@@ -45,6 +45,7 @@ pub mod steady {
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::body::Bodies;
 }
+pub(in crate::world) mod swim;
 #[doc(hidden)]
 pub mod walk;
 #[doc(hidden)]
@@ -69,7 +70,7 @@ use crate::world::{frame, humanoid as state_machine};
 use super::rows::{self, BodyId, Jacobian, Row, Step};
 use super::collide::Pose;
 use floor::{Footprint, Sensor, Surface};
-use state_machine::{CLIMBING, DEAD, FREEFALL, JUMPING, LANDED, RUNNING};
+use state_machine::{CLIMBING, DEAD, FREEFALL, JUMPING, LANDED, RUNNING, SWIMMING};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::physics::humanoid::in_kinds;
@@ -84,17 +85,11 @@ pub use in_kinds::{Drive, Feedback, WalkInput};
 pub(crate) use in_engine::Handle;
 #[doc(hidden)]
 pub use in_engine::{Controllers, Rig};
+pub(crate) use in_services::Input;
 use crate::world::physics::humanoid::in_services::DriveInServices as _;
 use crate::world::physics::humanoid::in_services::RigInServices as _;
 use crate::world::physics::humanoid::translation::in_services::GroupsInServices as _;
 use crate::world::physics::terrain::in_motion::GroundInMotion as _;
-
-/// Accepted input captured at the Humanoid's state step. Script writes in PreSimulation
-/// first drive the rig on the next frame, as in measure-humanoid/walking and jump-arc.
-pub(crate) struct Input {
-    pub id: InstanceId, pub root: InstanceId, pub state: u8, pub can_support: bool, pub walk: WalkInput,
-    pub legs: [Option<InstanceId>; 2], pub is_r15: bool, pub power_mode: bool, pub jump: f32,
-}
 
 struct Motors {
     controls: Handle,
@@ -165,7 +160,7 @@ impl rows::Source for Motors {
         let start = rows.len();
         let mut controls = self.controls.borrow_mut();
         controls.bind(step);
-        let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, .. } = &mut *controls;
+        let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, pushes, .. } = &mut *controls;
         let trial = translation.enabled && translation.prepare(step, activity, slots, rigs);
         let first = steady.first_emission(step.state.sched.frame);
         let decay = motion::turn_decay(step.dt);
@@ -303,6 +298,20 @@ impl rows::Source for Motors {
             }
             let mass = step.inverse_mass(body).recip();
             if !mass.is_finite() { continue; }
+            if r.swims() {
+                r.support_speed = None;
+                r.root_arm = pose.rot.transpose() * (pose.pos - step.centre(body));
+                let tick = step.fine_tick();
+                let jumps = step.state.humanoids.jumps(r.id);
+                if jumps && r.pushed.is_none() {
+                    r.pushed = Some(tick);
+                    pushes.push(r.id);
+                }
+                let jumps = jumps && r.pushed == Some(tick);
+                swim::emit(step, rows, r, body, pose, mass, jumps);
+                for row in &mut rows[first_row..] { row.mechanism = Some(r.id); }
+                continue;
+            }
             let contact = step.has_contact_candidate(body);
             let mut walking_off = false;
             if drive.state == CLIMBING && let Some(ladder) = ladder {
@@ -547,7 +556,12 @@ pub fn single_angular(body: BodyId, axis: Vec3, target: f32) -> Row {
 // servo response. A contact can add its own angular impulse in the same solve.
 fn contact_torque(rows: &mut Vec<Row>, step: &Step<'_>, body: BodyId, upright: Vec3, yaw: Option<f32>, free_spin: Vec3) {
     let target = Vec3::new(upright.x, yaw.unwrap_or(free_spin.y), upright.z);
-    let impulse = step.angular_impulse(body, target - free_spin);
+    torque(rows, step, body, target - free_spin);
+}
+
+/// The impulse that turns the body's spin by `change`, whatever else acts on it.
+fn torque(rows: &mut Vec<Row>, step: &Step<'_>, body: BodyId, change: Vec3) {
+    let impulse = step.angular_impulse(body, change);
     let magnitude = impulse.length();
     if magnitude > 0.0 && magnitude.is_finite() {
         let axis = Jacobian { linear: Vec3::ZERO, angular: impulse / magnitude };
@@ -559,7 +573,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     seat::install(engine);
     scale::install(engine);
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
-        holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(),
+        holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(), pushes: Vec::new(),
         walkers: walk::Batch::new(),
         steady: steady::Steady::new(), translation: translation::Groups::new(engine),
     }));
@@ -653,10 +667,15 @@ pub(in crate::world) fn speed_event(state: &mut State, id: InstanceId, report: S
         let Controllers { names, rigs, .. } = &mut *controls;
         let r = &mut rigs[i];
         let kind = match report { SpeedReport::Change => r.drive.state, SpeedReport::EnterDrive => RUNNING, SpeedReport::State(s) => s };
-        if !matches!(kind, RUNNING | CLIMBING) || state.dom.get(r.drive.root).is_none() { return false; }
+        if !matches!(kind, RUNNING | CLIMBING | SWIMMING) || state.dom.get(r.drive.root).is_none() { return false; }
         let v = state.dom.raw_get(r.drive.root, names.velocity).and_then(frame::vector_of).unwrap_or_default();
         let (event, speed) = if kind == CLIMBING {
             (names.climbing, v.y)
+        } else if kind == SWIMMING {
+            // (the root's own speed, which a turning body's centre doesn't have: 10.99 a frame after a Move the centre was at 7.22)
+            let read = |name| state.dom.raw_get(r.drive.root, name).and_then(frame::vector_of).unwrap_or_default();
+            let turn = frame::affine_of(state.dom.raw_get(r.drive.root, names.cframe)).matrix3;
+            (names.swimming, (v + read(names.angular_velocity).cross((turn * glam::Vec3A::from(r.root_arm)).into())).length())
         } else {
             let relative = r.relative_velocity(state, names, v);
             (names.running, relative.x.hypot(relative.z))

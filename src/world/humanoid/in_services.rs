@@ -10,8 +10,6 @@ pub const RAGDOLL: u8 = 1;
 #[doc(hidden)]
 pub const GETTING_UP: u8 = 2;
 #[doc(hidden)]
-pub const SWIMMING: u8 = 4;
-#[doc(hidden)]
 pub const FREEFALL: u8 = 5;
 #[doc(hidden)]
 pub const FLYING: u8 = 6;

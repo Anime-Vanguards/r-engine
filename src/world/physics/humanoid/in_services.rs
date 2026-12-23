@@ -8,8 +8,17 @@ use crate::world::humanoid::in_services::PHYSICS;
 use crate::world::humanoid::in_services::PLATFORM_STANDING;
 use crate::world::humanoid::in_services::RAGDOLL;
 use crate::world::humanoid::in_services::SEATED;
-use crate::world::humanoid::in_services::SWIMMING;
 use glam::Vec3;
+
+/// Accepted input captured at the Humanoid's state step. Script writes in PreSimulation
+/// first drive the rig on the next frame, as in measure-humanoid/walking and jump-arc.
+#[doc(hidden)]
+pub struct Input {
+    #[doc(hidden)]
+    pub id: InstanceId, #[doc(hidden)] pub root: InstanceId, #[doc(hidden)] pub state: u8, #[doc(hidden)] pub can_support: bool, #[doc(hidden)] pub walk: WalkInput,
+    #[doc(hidden)]
+    pub legs: [Option<InstanceId>; 2], #[doc(hidden)] pub is_r15: bool, #[doc(hidden)] pub power_mode: bool, #[doc(hidden)] pub jump: f32,
+}
 
 /// Methods of `Drive` that need what only this crate and those above it have
 #[doc(hidden)]
@@ -32,6 +41,7 @@ impl FeedbackInServices for Feedback {
         // Studio 0.747 state-requests, ordered state-transitions, ledge-to-floor and E09:
         // the upright trip lasted 2.996–3.029 s. Landed occupied two 60-Hz steps in E09.
         let to = match state {
+            RUNNING | FREEFALL if self.water && disabled & (1 << SWIMMING) == 0 => SWIMMING,
             RUNNING | FREEFALL if self.ladder && disabled & (1 << CLIMBING) == 0 => CLIMBING,
             FALLING_DOWN if self.age >= 3.0 - 1e-5 => GETTING_UP,
             // ragdoll-threshold: either speed at 1 recovered, 1.005 held. Two 0.8
@@ -45,7 +55,7 @@ impl FeedbackInServices for Feedback {
             LANDED if self.age >= 1.0 / 30.0 - 1e-6 => RUNNING,
             RUNNING if self.sampled && !self.ground && self.airborne >= 0.1 => FREEFALL,
             FLYING if self.ground => RUNNING,
-            SWIMMING => GETTING_UP,
+            SWIMMING if !self.water => GETTING_UP,
             CLIMBING if !self.ladder => RUNNING,
             _ => return None,
         };
@@ -56,17 +66,21 @@ impl FeedbackInServices for Feedback {
 /// Methods of `Rig` that need what only this crate and those above it have
 #[doc(hidden)]
 pub trait RigInServices: ::core::marker::Sized {
+    /// Whether the water carries it: a Swimming asked for on land lasts one step and stands as Running does.
+    fn swims(&self) -> bool;
     fn observe(&self, step: &Step<'_>, body: BodyId, pose: Pose) -> (floor::Observation, Option<climb::Ladder>);
 }
 
 impl RigInServices for Rig {
+    fn swims(&self) -> bool { self.drive.state == SWIMMING && self.feedback.water }
+
     fn observe(&self, step: &Step<'_>, body: BodyId, pose: Pose) -> (floor::Observation, Option<climb::Ladder>) {
         let drive = self.drive;
         // All 784 inside/outside preparations in climb-attach-range agreed.
         // Turning the root away prevented attachment even when Move pointed in.
         let climbs = matches!(drive.state, CLIMBING | RUNNING | FREEFALL);
         let front = if climbs { climb::reach(drive.is_r15, true) } else { 0.0 };
-        let senses = !matches!(drive.state, PHYSICS | SEATED | PLATFORM_STANDING)
+        let senses = !matches!(drive.state, PHYSICS | SEATED | PLATFORM_STANDING) && !self.swims()
             && (drive.state != DEAD || self.material_frame != Some(step.state.sched.frame))
             && drive.seeks_floor();
         let reach = drive.material_reach(true).max(drive.clearance);

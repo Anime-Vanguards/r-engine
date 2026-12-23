@@ -37,7 +37,7 @@ pub(in crate::world) fn set_collisions(engine: &Engine, id: InstanceId, root: In
     let hooks = engine.hooks.borrow();
     // dead-speed-reentry: with joints intact the requested Running frame
     // restored the walking mask before its callback, even at zero Health.
-    let walking = matches!(new_state, humanoid::GETTING_UP | humanoid::RUNNING);
+    let walking = !humanoid::limbs_collide(new_state);
     // No state sets the head. authored-recovery left a noncolliding one alone
     // in Ragdoll and GettingUp, dead-head-edges keep-false-before-death in a
     // death that kept the joints; humanoid.rs corpses gives it back after one
@@ -48,7 +48,7 @@ pub(in crate::world) fn set_collisions(engine: &Engine, id: InstanceId, root: In
             flag_limb(engine, &mut state, part, r15, !walking);
         }
     }
-    if walking { return; }
+    if walking || new_state == humanoid::SWIMMING { return; }
     // In death-collision only the separated root signalled CanCollide before Died.
     let torso = humanoid::limb_of(&state, reflection, id, if r15 { b"LowerTorso" } else { b"Torso" });
     let joined = torso.is_some_and(|t| joints::root_part(&mut state, reflection, t) == joints::root_part(&mut state, reflection, root));

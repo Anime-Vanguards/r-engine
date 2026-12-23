@@ -89,10 +89,11 @@ pub use r_engine_engine::world::humanoid::in_engine;
 pub use r_engine_services::world::humanoid::in_services;
 pub(crate) use in_kinds::{CLIMBING, JUMPING, RUNNING};
 use in_kinds::{Corpse, Walk};
+pub(crate) use in_engine::SWIMMING;
 pub use in_engine::{Humanoids, Names, unsaved};
 pub(crate) use in_services::{
     DEAD, FALLING_DOWN, FLYING, FREEFALL, GETTING_UP, LANDED, PHYSICS, PLATFORM_STANDING, RAGDOLL, SEATED,
-    SWIMMING, state_now,
+    state_now,
 };
 use in_services::{NONE, in_workspace, read_state};
 use crate::world::humanoid::in_services::NamesInServices as _;
@@ -190,14 +191,19 @@ fn doubled(state: &State, holder: InstanceId, name: &[u8]) -> bool {
     })
 }
 
-/// The collision flags a Humanoid in the Workspace gives its limbs where they stand: every limb's on (dead or in Ragdoll) or
+/// Whether every limb collides in `state`, not the torso alone (Swimming: a still swimmer rests on its feet; Studio 0.752).
+pub(super) fn limbs_collide(state: u8) -> bool {
+    matches!(state, DEAD | RAGDOLL | PHYSICS | SWIMMING)
+}
+
+/// The collision flags a Humanoid in the Workspace gives its limbs where they stand: every limb's on ([`limbs_collide`]) or
 /// the torso's alone. None: it gives none (outside, or another side's).
 fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> Option<bool> {
     if !in_workspace(state, &engine.reflection, names, id) || crate::loopback::is_copy(engine, id) {
         return None;
     }
     let now = state.humanoids.kept.get(&id).map_or(RUNNING, |kept| kept.state);
-    Some(matches!(now, DEAD | RAGDOLL | PHYSICS))
+    Some(limbs_collide(now))
 }
 
 fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
@@ -268,6 +274,13 @@ fn look_again(state: &mut State, holder: InstanceId) {
 fn torso_name(state: &State, names: &Names, id: InstanceId) -> &'static [u8] {
     let rig = state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum);
     if rig.is_some() && rig == names.r15 { b"UpperTorso" } else { b"Torso" }
+}
+
+/// Whether the Humanoid's torso is in Terrain water.
+fn in_water(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> bool {
+    !state.terrain.is_empty() && state.dom.at(id).parent
+        .and_then(|holder| part_named(state, reflection, names, holder, torso_name(state, names, id)))
+        .is_some_and(|torso| super::physics::humanoid::swim::in_water(state, names.cframe, torso))
 }
 
 /// Humanoid.RootPart (module documentation).
@@ -381,6 +394,18 @@ pub(super) fn entered(state: &mut State, reflection: &Reflection, node: Instance
         core::fire_computed_changed(state, reflection, node, jump);
     }
     start_over(state, node, with_model);
+}
+
+/// The end of a physics frame: Jump goes back to false on each swimmer it pushed.
+pub(super) fn swimmers_pushed(state: &mut State, reflection: &Reflection) {
+    let Some(control) = state.humanoids.control.clone() else { return };
+    let pushed = control.borrow_mut().pushed();
+    let Some(jump) = state.humanoids.names.as_ref().map(|names| names.jump).filter(|_| !pushed.is_empty()) else { return };
+    for id in pushed {
+        if let Some(kept) = state.humanoids.kept.get_mut(&id) { kept.jump = false; }
+        state.dom.exchange(id, jump, Value::Bool(false));
+        core::fire_computed_changed(state, reflection, id, jump);
+    }
 }
 
 /// A Humanoid in the Workspace starts over, stepped from the next step on.
@@ -597,7 +622,10 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
             return false;
         }
         let root = stepped_root(state, reflection, names, id);
-        let physical = state.humanoids.control.as_ref().and_then(|control| control.borrow_mut().feedback(id, delta as f32));
+        let physical = state.humanoids.control.clone().and_then(|control| {
+            let water = in_water(state, reflection, names, id);
+            control.borrow_mut().feedback(id, delta as f32, water)
+        });
         let remote = if engine.options.physics && engine.loopback.borrow().is_some() && let Some(part) = root {
             let body = super::joints::grid_root(state, reflection, part);
             super::ownership::remote(engine, state, body)
@@ -722,6 +750,10 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
     let sit = state.dom.boolean(id, names.sit) == Some(true);
     let platform = state.dom.boolean(id, names.platform_stand) == Some(true);
     let mounted = frame.server && super::physics::humanoid::seat::part(state, id).is_some();
+    let surfaced = state.humanoids.kept.get(&id).is_some_and(|kept| kept.state == SWIMMING && kept.jump)
+        && frame.root.is_some_and(|root| super::physics::humanoid::swim::at_surface(state, names.cframe, root));
+    let starts_wet = state.humanoids.control.is_some() && state.humanoids.kept.get(&id).is_some_and(|kept| kept.fresh)
+        && in_water(state, reflection, names, id);
     let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
     kept.owned |= free || mounted;
     kept.healthy = [frame.root.is_some() && health > 0.0, kept.healthy[0]];
@@ -746,8 +778,9 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
     }
     // (a jump: Jump set, from a state that takes one, the root free to move now and something to jump with; the last two read only
     // when the rest holds)
-    let jump_state = matches!(kept.state, RUNNING | SEATED | PLATFORM_STANDING) || kept.state == CLIMBING && frame.physical.is_some_and(|s| s.ladder);
-    let wants = kept.jump && moves && jump_state && kept.enabled(JUMPING);
+    let jump_state = matches!(kept.state, RUNNING | SEATED | PLATFORM_STANDING) || kept.state == CLIMBING && frame.physical.is_some_and(|s| s.ladder)
+        || surfaced;
+    let wants = (kept.jump || frame.obstacle) && moves && jump_state && kept.enabled(JUMPING);
     let kept = match frame.root {
         Some(root) if wants => {
             if self::free(state, reflection, names, root) && jump_power(state, names, id) > 0.0 {
@@ -778,7 +811,8 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         return Next::Go(FALLING_DOWN);
     }
     if fresh {
-        return Next::Start;
+        // (one put in the water swims from its first step, and never says Running: tools/parity/probes/studio_humanoid_swim.luau)
+        return if starts_wet && moves && kept.enabled(SWIMMING) { Next::Go(SWIMMING) } else { Next::Start };
     }
     if moves && let Some(sensors) = frame.physical {
         return sensors.next(kept.state, kept.disabled).map_or(Next::Stay, Next::Go);
@@ -824,7 +858,7 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
             }
         }
         // (Physics too: Studio 0.751, recording physics-probes/eng-phys/humanoid_states/2026-12-17-063503-63ffe7)
-        if engine.options.physics && matches!((from, to), (_, DEAD | RAGDOLL | PHYSICS) | (RAGDOLL | PHYSICS, GETTING_UP | RUNNING) | (DEAD, RUNNING))
+        if engine.options.physics && (limbs_collide(to) || matches!((from, to), (RAGDOLL | PHYSICS, GETTING_UP | RUNNING) | (DEAD, RUNNING) | (SWIMMING, _)))
             && let Some(root) = frame.root {
             let r15 = engine.state.borrow().dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15;
             ragdoll::set_collisions(engine, id, root, r15, to);

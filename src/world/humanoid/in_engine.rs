@@ -6,6 +6,9 @@ use crate::reflection::EnumItemId;
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
+#[doc(hidden)]
+pub const SWIMMING: u8 = 4;
+
 /// What the rules read, interned once.
 pub struct Names {
     #[doc(hidden)]
@@ -127,6 +130,12 @@ pub struct Humanoids {
     /// The roots of the walks under way, and their Humanoids
     #[doc(hidden)]
     pub walking: Vec<(InstanceId, InstanceId)>,
+}
+
+impl Humanoids {
+    /// Whether Jump of Humanoid `id` is set.
+    #[doc(hidden)]
+    pub fn jumps(&self, id: InstanceId) -> bool { self.kept.get(&id).is_some_and(|kept| kept.jump) }
 }
 
 impl Names {

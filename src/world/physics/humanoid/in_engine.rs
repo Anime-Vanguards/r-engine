@@ -68,6 +68,12 @@ pub struct Rig {
     pub changed: bool,
     #[doc(hidden)]
     pub reported_speed: f32,
+    /// The step of this frame a swimmer's Jump pushed it in ([`Controllers::pushed`]).
+    #[doc(hidden)]
+    pub pushed: Option<usize>,
+    /// Where a swimmer's root is from its body's centre of mass, along the root's axes.
+    #[doc(hidden)]
+    pub root_arm: Vec3,
     #[doc(hidden)]
     pub binding: activity::Binding,
     #[doc(hidden)]
@@ -84,6 +90,8 @@ impl Rig {
         self.launch_pending = next == JUMPING;
         self.jumped_from_climb = self.drive.state == CLIMBING && next == JUMPING;
         self.turning.reset();
+        // (entering the water fires Swimming with 0 and says the speed from there: world/humanoid.rs state_events)
+        if next == SWIMMING { self.reported_speed = 0.0; }
     }
 
     #[doc(hidden)]
@@ -127,6 +135,9 @@ pub struct Controllers {
     pub translation: translation::Groups,
     #[doc(hidden)]
     pub changed: Vec<InstanceId>,
+    /// The swimmers a Jump pushed in this frame.
+    #[doc(hidden)]
+    pub pushes: Vec<InstanceId>,
 }
 
 impl Controllers {
@@ -137,11 +148,22 @@ impl Controllers {
     }
 
     #[doc(hidden)]
-    pub fn feedback(&mut self, id: InstanceId, delta: f32) -> Option<Feedback> {
+    pub fn feedback(&mut self, id: InstanceId, delta: f32, water: bool) -> Option<Feedback> {
         let i = self.index(id)?;
         let r = &mut self.rigs[i];
         r.feedback.age += delta;
+        r.feedback.water = water;
         Some(r.feedback)
+    }
+
+    /// The swimmers a Jump pushed in this frame, each said once.
+    #[doc(hidden)]
+    pub fn pushed(&mut self) -> Vec<InstanceId> {
+        let pushed = std::mem::take(&mut self.pushes);
+        for &id in &pushed {
+            if let Some(i) = self.index(id) { self.rigs[i].pushed = None; }
+        }
+        pushed
     }
 
     fn remove(&mut self, id: InstanceId) {

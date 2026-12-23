@@ -1,0 +1,55 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_humanoid_swim/20261223T154459Z-b513
+# captured: 2026-12-23
+R6 still: Swimming at 0 3.0 0, its top to 0 1.0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 forward: Swimming at 0 0.4 -13.3, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 sideways: Swimming at 13.3 0.4 0, its top to 1.0 0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 up: Swimming at 0 12.3 -0.6, its top to 0 0.9 -0.4, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 down: Swimming at 0 -12.5 -0.6, its top to 0 -0.9 -0.4, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 up and across: Swimming at 9.6 9.5 0, its top to 0.9 0.5 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 half forward: Swimming at 0 0.5 -6.6, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 forward at WalkSpeed 32: Swimming at 0 0.4 -26.5, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 forward at WalkSpeed 100: Swimming at 0 0.4 -82.9, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 forward at WalkSpeed 8: Swimming at 0 0.5 -6.6, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 forward at WalkSpeed 0: Swimming at 0 3.0 0, its top to 0 1.0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R6 floats: Swimming, its root -1.3 over the surface
+R6 on a floor 2 under the surface: Swimming, its root 3.0 over it, floor Air, limbs collide
+R6 on a floor 2.5 under the surface: Swimming, its root 3.0 over it, floor Air, limbs collide
+R6 on a floor 3 under the surface: Swimming, its root 3.0 over it, floor Air, limbs collide
+R6 on a floor 3.5 under the surface: Swimming, its root 3.0 over it, floor Air, limbs collide
+R6 Jump under water: 2.1 faster, Jump reads false, Swimming
+R6 Jump, its torso at the surface: Jumping Freefall, limbs off
+R6 Jump, its floor 6.7 under the surface: Jumping Freefall, limbs off
+R6 Jump, its floor 7.5 under the surface: swims on, limbs collide
+R6 Jump, its torso at the surface, Jumping off: swims on, limbs collide
+R6 Jump, its torso at the surface, JumpPower 0: swims on, limbs collide
+R6 dropped in: Running Freefall Swimming
+R6 with Swimming off: swims false, falls true
+R6 ChangeState(Swimming) on land: Swimming GettingUp Running, limbs off
+R15 still: Swimming at 0 5.5 0, its top to 0 1.0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 forward: Swimming at 0 1.6 -11.1, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 sideways: Swimming at 11.1 1.6 0, its top to 1.0 0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 up: Swimming at 0 9.9 -0.1, its top to 0 0.9 -0.4, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 down: Swimming at 0 -9.4 -0.1, its top to 0 -0.9 -0.4, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 up and across: Swimming at 7.9 9.4 0, its top to 0.9 0.5 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 half forward: Swimming at 0 1.6 -5.6, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 forward at WalkSpeed 32: Swimming at 0 1.6 -22.2, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 forward at WalkSpeed 100: Swimming at 0 1.6 -45.7, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 forward at WalkSpeed 8: Swimming at 0 1.6 -5.6, its top to 0 0 -1.0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 forward at WalkSpeed 0: Swimming at 0 5.5 0, its top to 0 1.0 0, Swimming fired first with 0, last within 6% true, floor Air, limbs collide
+R15 floats: Swimming, its root -0.2 over the surface
+R15 on a floor 2 under the surface: Running, its root 3.2 over it, floor Plastic, limbs off
+R15 on a floor 2.5 under the surface: Running, its root 3.2 over it, floor Plastic, limbs off
+R15 on a floor 3 under the surface: Swimming, its root 3.2 over it, floor Air, limbs collide
+R15 on a floor 3.5 under the surface: Swimming, its root 3.3 over it, floor Air, limbs collide
+R15 Jump under water: 2.1 faster, Jump reads false, Swimming
+R15 Jump, its torso at the surface: Jumping Freefall, limbs off
+R15 Jump, its floor 6.7 under the surface: Jumping Freefall, limbs off
+R15 Jump, its floor 7.5 under the surface: swims on, limbs collide
+R15 Jump, its torso at the surface, Jumping off: swims on, limbs collide
+R15 Jump, its torso at the surface, JumpPower 0: swims on, limbs collide
+R15 dropped in: Running Freefall Swimming
+R15 with Swimming off: swims false, falls true
+R15 ChangeState(Swimming) on land: Swimming GettingUp Running, limbs off
+R6 without its water: GettingUp Running Freefall, limbs off
+R15 without its water: GettingUp Running Freefall, limbs off

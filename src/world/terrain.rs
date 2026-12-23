@@ -315,6 +315,24 @@ impl Voxels {
         }
     }
 
+    /// How many studs of the column at `at`, from `half` under it to `half` over it, are under water: a cell holds it from its bottom
+    /// up, as high as it is full (world/physics/humanoid/swim.rs)
+    pub fn water_between(&self, at: Vec3, half: f32) -> f32 {
+        let (low, high) = (at.y - half, at.y + half);
+        if self.is_empty() || !at.is_finite() || !half.is_finite() {
+            return 0.0;
+        }
+        let index = |value: f32| (value / CELL).floor() as i32;
+        let (x, z) = (index(at.x), index(at.z));
+        let depth = |y: i32| {
+            let cell = self.get(IVec3::new(x, y, z));
+            let bottom = y as f32 * CELL;
+            let top = if cell.material == WATER { bottom + cell.read() as f32 * CELL } else { bottom };
+            (top.min(high) - bottom.max(low)).max(0.0)
+        };
+        (index(low)..=index(high)).map(depth).sum()
+    }
+
     /// Whether a chunk has a cell
     #[doc(hidden)]
     pub fn holds(&self, chunk: IVec3) -> bool {

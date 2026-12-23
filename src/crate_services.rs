@@ -1121,6 +1121,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::humanoid::in_engine::Names;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::world::humanoid::in_engine::SWIMMING;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::JUMPING;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::RUNNING;
     }
@@ -1367,6 +1368,8 @@ pub mod world {
             #[allow(unused_imports)] pub(crate) use crate::world::humanoid::in_services::FREEFALL;
             #[allow(unused_imports)] pub(crate) use crate::world::humanoid::in_services::LANDED;
             #[allow(unused_imports)] pub(crate) use crate::world::physics::humanoid::floor::Footprint;
+            #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+            #[allow(unused_imports)] pub(crate) use r_engine_engine::world::humanoid::in_engine::SWIMMING;
             #[allow(unused_imports)] pub(crate) use r_engine_engine::world::physics::humanoid::in_engine::Rig;
             #[allow(unused_imports)] pub(crate) use r_engine_engine::world::physics::rows::in_engine::Step;
             #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::CLIMBING;
@@ -1374,6 +1377,7 @@ pub mod world {
             #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::RUNNING;
             #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::physics::humanoid::in_kinds::Drive;
             #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::physics::humanoid::in_kinds::Feedback;
+            #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::physics::humanoid::in_kinds::WalkInput;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::body::BodyId;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::Pose;
         }

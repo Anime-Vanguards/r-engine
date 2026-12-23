@@ -14,7 +14,7 @@ pub struct Names {
     #[doc(hidden)]
     pub seat: crate::ClassId, #[doc(hidden)] pub vehicle_seat: crate::ClassId, #[doc(hidden)] pub truss: crate::ClassId,
     #[doc(hidden)]
-    pub velocity: NameId, #[doc(hidden)] pub angular_velocity: NameId, #[doc(hidden)] pub running: NameId, #[doc(hidden)] pub climbing: NameId,
+    pub velocity: NameId, #[doc(hidden)] pub angular_velocity: NameId, #[doc(hidden)] pub cframe: NameId, #[doc(hidden)] pub running: NameId, #[doc(hidden)] pub climbing: NameId, #[doc(hidden)] pub swimming: NameId,
 }
 
 impl Names {
@@ -24,8 +24,8 @@ impl Names {
             auto_rotate: r.name_id("AutoRotate")?, slope: r.name_id("MaxSlopeAngle")?, material: r.name_id("Material")?,
             floor: r.name_id("FloorMaterial")?, air: r.enum_item("Material", "Air")?, gravity: r.name_id("Gravity")?, group: r.name_id("CollisionGroupId")?,
             seat: r.class_id("Seat")?, vehicle_seat: r.class_id("VehicleSeat")?, truss: r.class_id("TrussPart")?,
-            velocity: r.name_id("AssemblyLinearVelocity")?, angular_velocity: r.name_id("AssemblyAngularVelocity")?,
-            running: r.name_id("Running")?, climbing: r.name_id("Climbing")?,
+            velocity: r.name_id("AssemblyLinearVelocity")?, angular_velocity: r.name_id("AssemblyAngularVelocity")?, cframe: r.name_id("CFrame")?,
+            running: r.name_id("Running")?, climbing: r.name_id("Climbing")?, swimming: r.name_id("Swimming")?,
         })
     }
 }
@@ -114,4 +114,7 @@ pub struct Feedback {
     pub seat: Option<InstanceId>,
     #[doc(hidden)]
     pub ladder: bool,
+    /// Its torso is in Terrain water ([`swim::in_water`]), as of the Humanoid's last state step.
+    #[doc(hidden)]
+    pub water: bool,
 }

@@ -558,6 +558,115 @@ fn a_torso_or_head_without_a_neck_beside_the_first_kills() {
     }
 }
 
+/// The speeds and depths are the R6 rig's in tools/parity/probes/studio_humanoid_swim.luau (Studio 0.752).
+#[test]
+fn a_rig_in_terrain_water_swims_floats_and_gets_up() {
+    check(RunContext::Server, r#"
+        local states, speeds = {}, {}
+        h.StateChanged:Connect(function(_, to) table.insert(states, to.Name) end)
+        h.Swimming:Connect(function(speed) table.insert(speeds, speed) end)
+        workspace.Terrain:FillBlock(CFrame.new(0, 100, 0), Vector3.new(400, 80, 400), Enum.Material.Water)
+        local function near(value, wanted, by, what)
+            assert(math.abs(value - wanted) <= by, `{what}: {value}, not {wanted}`)
+        end
+        model:PivotTo(CFrame.new(0, 90, 0))
+        frames(60)
+        assert(h:GetState() == Enum.HumanoidStateType.Swimming, h:GetState().Name)
+        assert(h.FloorMaterial == Enum.Material.Air)
+        assert(speeds[1] == 0, tostring(speeds[1]))
+        near(root.AssemblyLinearVelocity.Y, 3.01, 0.05, "rises")
+        near(root.CFrame.UpVector.Y, 1, 0.01, "upright")
+        local rises = root.AssemblyLinearVelocity.Y
+        h.Jump = true
+        frames(1)
+        assert(not h.Jump and h:GetState() == Enum.HumanoidStateType.Swimming)
+        near(root.AssemblyLinearVelocity.Y - rises, 1.89, 0.1, "one push up for a Jump")
+        frames(1)
+        h:Move(Vector3.new(0, 0, -1))
+        frames(90)
+        near(root.AssemblyLinearVelocity.Z, -13.26, 0.1, "swims forward")
+        near(root.CFrame.UpVector.Z, -1, 0.02, "lies along its way")
+        near(speeds[#speeds], 13.26, 0.7, "Swimming")
+        h:Move(Vector3.new(0, -1, 0))
+        frames(90)
+        near(root.AssemblyLinearVelocity.Y, -12.46, 0.02, "dives")
+        near(root.CFrame.UpVector.Y, -0.898, 0.005, "head down, a slope of a half off")
+        near(root.CFrame.UpVector.Z, -0.44, 0.005, "head down, a slope of a half off")
+        h:Move(Vector3.zero)
+        frames(60)
+        model:PivotTo(CFrame.new(0, 90, 0))
+        h:Move(Vector3.new(1, 1, 0))
+        frames(90)
+        near(root.AssemblyLinearVelocity.X, 9.596, 0.02, "swims up and across")
+        near(root.AssemblyLinearVelocity.Y, 9.509, 0.02, "swims up and across")
+        near(root.CFrame.UpVector.X, 0.866, 0.005, "at 30 degrees")
+        near(root.CFrame.LookVector.Y, -0.866, 0.005, "its front down")
+        h:Move(Vector3.zero)
+        model:PivotTo(CFrame.new(0, 136, 0))
+        frames(400)
+        near(root.Position.Y, 138.7, 0.05, "floats")
+        table.clear(states)
+        h.Jump = true
+        frames(4)
+        assert(states[1] == "Jumping" and states[2] == "Freefall", table.concat(states, " "))
+        assert(root.AssemblyLinearVelocity.Y > 30, tostring(root.AssemblyLinearVelocity.Y))
+        assert(not model["Left Leg"].CanCollide)
+        frames(600)
+        near(root.Position.Y, 138.7, 0.05, "floats again")
+        assert(model["Left Leg"].CanCollide)
+        table.clear(states)
+        workspace.Terrain:Clear()
+        frames(30)
+        assert(table.concat(states, " ") == "GettingUp Running Freefall", table.concat(states, " "))
+    "#);
+}
+
+/// Every limb of a swimmer collides, so one too heavy to rise stands on its feet, whatever its HipHeight
+/// (tools/parity/probes/studio_humanoid_swim.luau).
+#[test]
+fn a_still_swimmer_rests_on_its_feet() {
+    check(RunContext::Server, r#"
+        for _, part in model:GetChildren() do
+            if part:IsA("BasePart") then part.CustomPhysicalProperties = PhysicalProperties.new(3, 0.3, 0.5) end
+        end
+        local bottom = Instance.new("Part")
+        bottom.Anchored, bottom.Size, bottom.Position = true, Vector3.new(40, 1, 40), Vector3.new(0, 79.5, 0)
+        bottom.Parent = workspace
+        workspace.Terrain:FillBlock(CFrame.new(0, 100, 0), Vector3.new(80, 40, 80), Enum.Material.Water)
+        assert(not model["Left Leg"].CanCollide)
+        h.HipHeight = 1.5
+        model:PivotTo(CFrame.new(0, 85, 0))
+        frames(150)
+        assert(h:GetState() == Enum.HumanoidStateType.Swimming, h:GetState().Name)
+        for _, name in { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+            assert(model[name].CanCollide, name)
+        end
+        assert(math.abs(root.Position.Y - 83) < 0.06, `rests at {root.Position.Y - 80} over the bottom`)
+        workspace.Terrain:Clear()
+        frames(60)
+        assert(h:GetState() == Enum.HumanoidStateType.Running, h:GetState().Name)
+        assert(not model["Left Leg"].CanCollide and not model["Right Arm"].CanCollide and model.Torso.CanCollide)
+    "#);
+}
+
+/// Swimming switched off: the rig falls through the water; on land a Swimming asked for lasts one step.
+#[test]
+fn a_rig_swims_only_where_it_may_and_there_is_water() {
+    check(RunContext::Server, r#"
+        local states = {}
+        h.StateChanged:Connect(function(_, to) table.insert(states, to.Name) end)
+        h:ChangeState(Enum.HumanoidStateType.Swimming)
+        frames(10)
+        assert(table.concat(states, " ") == "Swimming GettingUp Running", table.concat(states, " "))
+        workspace.Terrain:FillBlock(CFrame.new(0, 100, 0), Vector3.new(400, 80, 400), Enum.Material.Water)
+        h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+        model:PivotTo(CFrame.new(0, 130, 0))
+        frames(30)
+        assert(h:GetState() == Enum.HumanoidStateType.Freefall, h:GetState().Name)
+        assert(root.AssemblyLinearVelocity.Y < -50, tostring(root.AssemblyLinearVelocity))
+    "#);
+}
+
 #[test]
 fn intact_dead_rig_retains_zero_planar_speed_on_level_feet() {
     check(RunContext::Server, r#"

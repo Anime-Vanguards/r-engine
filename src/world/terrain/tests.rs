@@ -96,6 +96,18 @@ fn crater_leaves_water() {
     assert_eq!(voxels.get(at(16, 16, 15)), Cell::EMPTY);
 }
 
+/// The height of a column under water: whole cells, a cell filled halfway from its bottom, and nothing for rock or a dry column
+#[test]
+fn water_between_two_heights() {
+    let mut voxels = Voxels::default();
+    voxels.set(at(0, 0, 0), Cell::of(WATER, 256));
+    voxels.set(at(0, 1, 0), Cell::of(WATER, 128));
+    voxels.set(at(1, 0, 0), Cell::of(ROCK, 256));
+    let wet = |x: f32, y: f32, half: f32| voxels.water_between(Vec3::new(x, y, 2.0), half);
+    assert_eq!([wet(2.0, 2.0, 1.0), wet(2.0, 6.0, 1.0), wet(2.0, 6.0, 3.0), wet(2.0, 0.0, 1.0)], [2.0, 1.0, 3.0, 1.0]);
+    assert_eq!([wet(2.0, 7.0, 0.5), wet(6.0, 2.0, 1.0), wet(-2.0, 2.0, 1.0), wet(f32::NAN, 2.0, 1.0)], [0.0; 4]);
+}
+
 /// studio_terrain_voxels_fillball fill-r4-corner: a radius-4 ball on a cell corner fills its 8 cells at (4 − √12)/4 + 0.5,
 /// 163/256.
 #[test]

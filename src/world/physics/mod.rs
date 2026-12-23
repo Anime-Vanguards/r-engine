@@ -224,6 +224,8 @@ pub mod humanoid {
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::collide::Pose;
     #[allow(unused_imports)]
+    pub(crate) use crate::world::humanoid::in_engine::SWIMMING;
+    #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Sensor, Surface};
     #[allow(unused_imports)]
     pub(crate) use crate::in_engine::State;
