@@ -3,6 +3,8 @@
 //! runtime). Each test starts a fresh engine without a project.
 
 #[allow(unused_imports)]
+use r_engine::gui::features::FeaturesInGui as _;
+#[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;

@@ -48,6 +48,11 @@ pub mod fetches {
 }
 pub use r_engine_base::files;
 pub mod gui {
+    pub mod features {
+        #[doc(hidden)]
+        pub mod in_kinds;
+        #[allow(unused_imports)] pub(crate) use crate::gui::features::in_kinds::Features;
+    }
     pub mod hit {
         #[doc(hidden)]
         pub mod in_kinds;

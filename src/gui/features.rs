@@ -9,6 +9,13 @@
 //! seven fonts: `calt`, `liga`, `zero` and `ss03`, whether the font has them or not) and refuses the others, naming the whole entry
 //! ("Unsupported feature: kern off"). Of a list with more than one bad entry the first is named.
 
+
+#[doc(hidden)]
+pub use r_engine_kinds::gui::features::in_kinds;
+pub(crate) mod in_gui;
+pub use in_kinds::Features;
+#[doc(hidden)]
+pub use in_gui::FeaturesInGui;
 /// The supported subset
 #[doc(hidden)]
 pub const SUPPORTED: [&str; 4] = ["calt", "liga", "ss03", "zero"];

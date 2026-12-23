@@ -85,6 +85,8 @@ pub struct TextObject<'a> {
     pub box_wrap: bool,
     /// Content of a BillboardGui sent as a ScreenGui (gui::world): TextScaled text takes the billboard's rule.
     pub billboard: bool,
+    /// `OpenTypeFeatures`: what the text is shaped with beside its font's own features
+    pub features: super::features::Features,
 }
 
 /// `LayoutText`'s result as the layout reads it.

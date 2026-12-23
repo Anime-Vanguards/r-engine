@@ -1,6 +1,21 @@
 #[allow(unused_imports)]
+use r_engine::gui::features::FeaturesInGui as _;
+#[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 use super::*;
+
+/// Source: studio-automation ui-text/opentype-features-drawn/2026-12-21-061033-58aa64-auto
+#[test]
+fn a_refused_entry_leaves_the_whole_list_out() {
+    let tags = |text| Features::of(text).tags().collect::<Vec<_>>();
+    assert_eq!(tags("zero"), ["zero"]);
+    assert_eq!(tags("-liga,zero"), ["-liga", "zero"]);
+    assert_eq!(tags("liga=0, ss03, calt off"), ["-calt", "-liga", "ss03"]);
+    assert_eq!(tags("liga,-liga"), ["-liga"]);
+    for text in ["", "onum", "zero,onum", "zero,", "-kern,-liga", "zero[1:3]"] {
+        assert_eq!(Features::of(text).is_default(), text != "zero,", "{text:?}");
+    }
+}
 
 /// Source: docs https://create.roblox.com/docs/reference/engine/classes/TextLabel#OpenTypeFeaturesError
 /// Source: studio-automation ui-text/opentype-features-later/2026-12-19-073700-81d5a2-auto

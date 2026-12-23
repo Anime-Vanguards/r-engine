@@ -331,6 +331,8 @@ pub struct StickyKey {
     #[doc(hidden)]
     pub line_height: Option<u64>,
     #[doc(hidden)]
+    pub features: crate::gui::features::Features,
+    #[doc(hidden)]
     pub x_alignment: Option<u32>,
     #[doc(hidden)]
     pub direction: Option<u32>,

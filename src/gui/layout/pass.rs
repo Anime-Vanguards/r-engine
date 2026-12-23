@@ -18,6 +18,7 @@ use crate::{
     ClassId, Hooks, InstanceId, K, NameId, Reflection, State,
     gui::{
         cache_counts::{self, Cache},
+        features::Features,
         num::{clamp, f32r, lmax, lmin},
         styled::{self, Part, PartRef},
         text::{SizeConstraint, TextDirection, TextLayouter, TextMeasure, TextObject, Truncate},
@@ -30,6 +31,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::gui::layout::pass::in_kinds;
 pub(crate) use in_kinds::{Line, ListScratch, Resolved};
+use crate::gui::features::in_gui::FeaturesInGui as _;
 
 const INF: f64 = f64::INFINITY;
 const MEMO_LIMIT: usize = 8;
@@ -558,6 +560,15 @@ fn text_object<'s>(
         // keeping only the whitespace that fits on a line; rich text wraps as in a label
         box_wrap: !rich && reflection.class(state.dom.at(id).class).is_a(ids.c.TextBox),
         billboard: false,
+        features: features_of(state, ids, seen, id),
+    }
+}
+
+/// OpenTypeFeatures as the text is shaped with it
+fn features_of(state: &State, ids: &Ids, seen: bool, id: InstanceId) -> Features {
+    match read(state, seen, id, ids.n.OpenTypeFeatures) {
+        Some(Value::String(text)) if !text.as_bytes().is_empty() => Features::of(&String::from_utf8_lossy(text.as_bytes())),
+        _ => Features::default(),
     }
 }
 
@@ -664,7 +675,7 @@ impl<'a> Pass<'a> {
             let key = self.text_measure_key(id, scale, localized.as_ref());
             let mut hasher = FxHasher::default();
             (key.text, key.family, key.weight, key.italic, key.text_size, key.rich).hash(&mut hasher);
-            (key.line_height, key.x_alignment, key.direction, key.scale, key.pixel_scale, key.constraint).hash(&mut hasher);
+            (key.line_height, key.features, key.x_alignment, key.direction, key.scale, key.pixel_scale, key.constraint).hash(&mut hasher);
             self.code(id, n.TextYAlignment).hash(&mut hasher);
             hasher.finish()
         };
@@ -1069,6 +1080,7 @@ impl<'a> Pass<'a> {
             text_size: self.num(id, n.TextSize).map(number_key),
             rich: lays_out_rich(self.state, &self.l.ids, self.reflection, seen, id),
             line_height: self.num(id, n.LineHeight).map(number_key),
+            features: features_of(self.state, &self.l.ids, seen, id),
             x_alignment: match self.get(id, n.TextXAlignment) {
                 Some(Value::EnumItem(item)) => Some(*item),
                 _ => None,

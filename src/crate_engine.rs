@@ -51,6 +51,9 @@ pub mod fetches {
 }
 pub use r_engine_base::files;
 pub mod gui {
+    pub mod features {
+        pub use r_engine_kinds::gui::features::in_kinds;
+    }
     pub mod hit {
         pub use r_engine_kinds::gui::hit::in_kinds;
         pub mod world {

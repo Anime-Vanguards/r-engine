@@ -274,7 +274,7 @@ names!(
     Size, Position, AnchorPoint, Rotation, Visible, ZIndex, AutomaticSize, SizeConstraint, BorderMode,
     BorderSizePixel, PaddingLeft, PaddingRight, PaddingTop, PaddingBottom, MinSize, MaxSize,
     AspectRatio, AspectType, DominantAxis, Scale, Text, PlaceholderText, RichText, FontFace,
-    TextWrapped, TextScaled, TextSize, LineHeight, TextTruncate, TextXAlignment, TextYAlignment,
+    TextWrapped, TextScaled, TextSize, LineHeight, OpenTypeFeatures, TextTruncate, TextXAlignment, TextYAlignment,
     MinTextSize, MaxTextSize, LayoutOrder, SortOrder, FillDirection, HorizontalAlignment,
     VerticalAlignment, Padding, Wraps, HorizontalFlex, VerticalFlex, ItemLineAlignment, FlexMode,
     GrowRatio, ShrinkRatio, CellSize, CellPadding, FillDirectionMaxCells, StartCorner, CurrentPage,

@@ -12,6 +12,7 @@ pub(crate) struct StickyProbe<'s> {
     pub text_size: Option<u64>,
     pub rich: bool,
     pub line_height: Option<u64>,
+    pub features: crate::gui::features::Features,
     pub x_alignment: Option<u32>,
     pub direction: Option<u32>,
     pub scale: u64,
@@ -29,6 +30,7 @@ impl StickyProbe<'_> {
             && self.text_size == key.text_size
             && self.rich == key.rich
             && self.line_height == key.line_height
+            && self.features == key.features
             && self.x_alignment == key.x_alignment
             && self.direction == key.direction
             && self.scale == key.scale
@@ -45,6 +47,7 @@ impl StickyProbe<'_> {
             text_size: self.text_size,
             rich: self.rich,
             line_height: self.line_height,
+            features: self.features,
             x_alignment: self.x_alignment,
             direction: self.direction,
             scale: self.scale,
