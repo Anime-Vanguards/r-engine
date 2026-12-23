@@ -708,6 +708,16 @@ export function physicsRecorded(name) {
 	}
 }
 
+// The Studio build that recorded a scenario's takes, by its file, or null
+export function physicsStudio(name) {
+	try {
+		const { studio } = read(join(ROOT, PHYSICS, 'expected', `${name}.json`));
+		return /^\d+\.\d+\./.test(studio ?? '') ? studio : null;
+	} catch {
+		return null;
+	}
+}
+
 // Why a scenario isn't measured: it has no takes an allowed source recorded (an older file, or none at all), or its takes aren't
 // where CI can read them, or they cover only part of its run
 const hasTakes = (name) => existsSync(join(ROOT, PHYSICS, 'expected', `${name}.json`));
@@ -725,8 +735,8 @@ const SCENES = {
 
 // The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
 // run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
-// from a simulator, or none at all, leave it not measured. `scenarios`, `recorded` and `taken` stand in for the files in tests.
-export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, taken = hasTakes, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording, listed = physicsProbeGroups() } = {}) {
+// from a simulator, or none at all, leave it not measured. `scenarios`, `recorded`, `studioOf` and `taken` stand in for the files in tests.
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, studioOf = physicsStudio, taken = hasTakes, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording, listed = physicsProbeGroups() } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
 	const add = (name) => {
@@ -737,8 +747,9 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		return [g, { name: name.split('/').slice(1).join('/') || name, path: `${PHYSICS}/scenarios/${name}.luau` }];
 	};
 	const scored = new Set();
-	// (the scenarios scored against takes an allowed source recorded: only they may name the scoreboard's Studio)
+	// (the scenarios scored against takes an allowed source recorded: only they name a Studio, the one that recorded them)
 	let measured = 0, automation = 0;
+	const studios = new Set();
 	for (const row of report.rows) {
 		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
 		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
@@ -752,6 +763,7 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 			continue;
 		}
 		if (source === 'automation') automation++;
+		studios.add((studioOf(row.name) ?? report.studio).split('.').slice(0, 2).join('.'));
 		if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); measured++; }
 		else { g.failing.push({ ...scenario, ...physicsMiss(row) }); measured++; }
 	}
@@ -765,12 +777,12 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 	const gaps = gapGroup(documented, exercised);
 	// (the documented-behaviour probes, from the probe records, when the caller has them)
 	const probes = rows ? listedGroups(listed, rows, recordingOf, 'Physics') : { groups: [], files: [], measured: 0, automation: 0 };
-	const on = [...new Set([...(measured ? [report.studio.split('.').slice(0, 2).join('.')] : []), ...versions(probes.files)])].sort();
+	const on = [...new Set([...studios, ...versions(probes.files)])].sort();
 	return {
 		id: 'physics',
 		name: 'Physics',
 		match: 'Physics scenes and rules that r-engine simulates the same as Roblox.',
-		// (the scoreboard names its Studio only when an accepted recording measured a scene; the scripts name theirs)
+		// (a Studio is named only when an accepted recording measured a scene; the scripts name theirs)
 		roblox: `${on.length ? `Roblox Studio ${on.join(' and ')} and ` : ''}Roblox's documentation`,
 		how: [
 			'Each scene is built by a script and runs in r-engine and in Roblox, with its default physics solver. Both record where its parts are, how fast they move and what they touch, in every frame. A scene matches when r-engine is as close to Roblox\'s recordings in every frame as those recordings are to each other.',

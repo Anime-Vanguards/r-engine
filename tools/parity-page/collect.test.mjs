@@ -401,6 +401,9 @@ test('a physics scenario matches only against takes in the repository that name 
 	const tool = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { ...allowed, recorded: (name) => recorded.has(name) && 'automation' });
 	assert.deepEqual([tool.groups[0].match, tool.groups[0].total], [1, 3]);
 	assert.ok(tool.how.some((p) => p.startsWith('All 2 recorded scenes here use recordings made with our own automation tool.')));
+	// (the page names the Studio that recorded the measured takes; the scoreboard's own names the older ones, which don't count)
+	const newer = physicsCategory({ solver: 'legacy', studio: '0.747.0.1', rows }, { ...allowed, recorded: (name) => recorded.has(name) && 'automation', studioOf: () => '0.751.0.1' });
+	assert.match(newer.roblox, /^Roblox Studio 0\.751 and Roblox's documentation$/);
 });
 
 test('every scenario in the repository is a physics case, scored by CI or not', () => {
