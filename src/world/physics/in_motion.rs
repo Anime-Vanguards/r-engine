@@ -1466,7 +1466,7 @@ impl PhysicsInMotion for Physics {
         for id in self.sources.invalid_rotations.get_mut().drain(..) {
             b.meta[id].invalid_rotation = true;
             b.meta[id].recheck = false;
-            b.meta[id].quiet = 0.0;
+            b.meta[id].rest = Default::default();
         }
         if emitted { self.sources.record_support(b); }
         self.sources.keep_carried_awake(b);

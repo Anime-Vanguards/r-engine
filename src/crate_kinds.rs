@@ -821,13 +821,14 @@ pub mod world {
             pub use r_engine_solver::world::physics::skateboard::*;
             #[doc(hidden)]
             pub mod in_kinds;
-            
             pub use crate::world::physics::skateboard::in_kinds::Names;
+            #[allow(unused_imports)] pub(crate) use crate::world::physics::skateboard::in_kinds::STEER_START;
         }
         pub mod sleep {
             #[doc(hidden)]
             pub mod in_kinds;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::body::BodyId;
+            pub use r_engine_solver::world::physics::sleep::in_solver;
         }
         pub use r_engine_solver::world::physics::solver;
         pub use r_engine_solver::world::physics::stiffness;

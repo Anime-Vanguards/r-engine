@@ -297,7 +297,7 @@ impl Sources {
     pub fn keep_carried_awake(&mut self, bodies: &mut Bodies) {
         for source in &mut self.list {
             if !source.active() { continue; }
-            source.carried(&mut |id| if bodies.live(id) { bodies.meta[id].quiet = 0.0; });
+            source.carried(&mut |id| if bodies.live(id) { bodies.meta[id].rest = Default::default(); });
         }
     }
 

@@ -3,9 +3,22 @@ use crate::InstanceId;
 use super::{body::{Bodies, BodyId}, events::Events, island::Islands};
 
 #[doc(hidden)]
+pub use r_engine_solver::world::physics::sleep::in_solver;
+#[doc(hidden)]
 pub use r_engine_kinds::world::physics::sleep::in_kinds;
+pub(crate) use in_solver::Rest;
 pub(crate) use in_kinds::LINEAR;
-use in_kinds::{ACCELERATION, BALL_RIM, CONTACT_QUIET_TIME, FREE_QUIET_TIME, NONE, RIM, Support};
+use in_kinds::{ACCELERATION, CONTACT_QUIET_TIME, FREE_QUIET_TIME, NONE, RIM, Support};
+// The spin limit holds at the corner of the part's box, for a ball too (Studio 0.751, automation/client/zz_rim: cubes of 1 to 8
+// studs, a plate, a rod, a slab, a wedge, cylinders and balls all stop at 0.42 studs/s there).
+const BALL_CORNER: f32 = 1.732_050_8;
+// It is a running average of that speed that is tested, which starts at 0 when the body wakes: a new spin of 0.48 studs/s sleeps
+// after 32 frames and one of 0.485 only once it has slowed to 0.42, a glider given a spin of 1.2 sleeps 5 frames later, and a
+// block that spun at 12 for two seconds and is slowed to 0.05 stays awake 1.13 s more (Studio 0.751, automation/client/zz_rim_start,
+// zz_rim_high and zz_land_sleep; this time puts 93 such stops within 3 frames of the recordings on average).
+const SPIN_AVERAGE_TIME: f32 = 0.245;
+// A body that nothing touches or holds needs that long awake, but only its last five frames quiet (the same recordings).
+const FREE_SPELL: f32 = 19.0 / 240.0;
 
 #[derive(Default)]
 #[doc(hidden)]
@@ -45,7 +58,7 @@ impl Sleep {
 
     pub fn wake(&mut self, bodies: &mut Bodies, id: BodyId, events: &mut Events) -> bool {
         let root = self.group[id];
-        bodies.meta[id].quiet = 0.0;
+        bodies.meta[id].rest.quiet = 0.0;
         let mut woke = root != NONE;
         if woke { self.release(bodies, root, false, None, events); }
         while self.supports[id].first != NONE {
@@ -89,7 +102,7 @@ impl Sleep {
             self.group[current] = NONE;
             bodies.meta[current].recheck = keep_quiet;
             bodies.meta[current].rate_change = rate_change;
-            if !keep_quiet { bodies.meta[current].quiet = 0.0; }
+            if !keep_quiet { bodies.meta[current].rest = Rest::default(); }
             bodies.meta[current].prepared = false;
             bodies.activate(current);
             events.woke(&bodies.parts[bodies.meta[current].parts.clone()]);
@@ -140,6 +153,7 @@ impl Sleep {
     }
 
     pub fn finish(&mut self, bodies: &mut Bodies, islands: &mut Islands, dt: f32, gravity: Vec3) -> bool {
+        let share = 1.0 - (-dt / SPIN_AVERAGE_TIME).exp();
         for &id in &bodies.awake {
             let m = &mut bodies.meta[id];
             let (v, w) = (bodies.velocity.linear[id], bodies.velocity.spin[id]);
@@ -148,14 +162,22 @@ impl Sleep {
             // Studio 0.747 unsupported-drift, two client takes: 0.2 studs/s and 0.2 rad/s
             // stopped at frame 34 after release at frame 3, with either CanCollide value.
             let free_rest = gravity == Vec3::ZERO;
-            let rim_limit = if matches!(m.flight_shape, super::FlightShape::Ball) { BALL_RIM } else { RIM };
+            let free = free_rest && !m.contact && !m.constrained;
+            let corner = if matches!(m.flight_shape, super::FlightShape::Ball) { m.radius * BALL_CORNER } else { m.radius };
+            let spin = w.length() * corner;
+            m.rest.awake += dt;
+            m.rest.spin += (spin - m.rest.spin) * share;
+            // (what touches a floor or hangs in a joint waits the whole time once either speed is low: with a hinge, a ball socket and on a
+            // floor without friction a new spin of 0.43 to 0.48 sleeps after 32 frames too, and one of 0.5 only once it has slowed: Studio
+            // 0.751, automation/client/zz_rim_held. One slowed from a fast spin waits 0.4 to 1.1 s for its average there, not followed)
+            let spin = if free { m.rest.spin } else { m.rest.spin.min(spin) };
             let balanced = !m.recheck || (bodies.pos[id] - m.start).length_squared() <= (LINEAR * dt).powi(2);
             let rest = balanced && !m.held && (m.contact || m.constrained || free_rest) && v.length_squared() < LINEAR * LINEAR
-                && w.length() * m.radius < rim_limit && dv < ACCELERATION * dt && dw < ACCELERATION * dt;
-            m.quiet = if rest { m.quiet + dt } else { 0.0 };
+                && spin < RIM && dv < ACCELERATION * dt && dw < ACCELERATION * dt;
+            m.rest.quiet = if rest { m.rest.quiet + dt } else { 0.0 };
             let root = islands.root(id);
-            let quiet_time = if m.contact { CONTACT_QUIET_TIME } else { FREE_QUIET_TIME };
-            islands.quiet[root] &= m.quiet >= quiet_time;
+            islands.quiet[root] &= if free { m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= FREE_SPELL }
+                else { m.rest.quiet >= if m.contact { CONTACT_QUIET_TIME } else { FREE_QUIET_TIME } };
         }
         self.put_quiet_islands_to_sleep(bodies, islands)
     }

@@ -465,12 +465,6 @@
 			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
 		}
 	],
-	"docs_climb_controller_balance": [
-		{
-			"line": "BalanceSpeed 0.25 turns at 0",
-			"why": "Studio 0.751's ClimbController with BalanceSpeed 0.25 has stopped turning when the case reads it (the case's docs conflict names the recording); r-engine still turns at 0.25. Open: CLIMB-BALANCE"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",

@@ -82,7 +82,7 @@ pub struct Assembly {
     #[doc(hidden)]
     pub changed: bool,
     #[doc(hidden)]
-    pub quiet: f32,
+    pub rest: super::sleep::Rest,
     #[doc(hidden)]
     pub recheck: bool,
     #[doc(hidden)]
@@ -404,7 +404,7 @@ impl Bodies {
         let old_parts = reuse.map_or(0..0, |id| self.meta[id].parts.clone());
         let old_shapes = reuse.map_or(0..0, |id| self.meta[id].shapes.clone());
         let recheck = reuse.is_some_and(|id| self.meta[id].recheck && !anchored) && self.parts[old_parts.clone()] == *members;
-        let quiet = reuse.filter(|_| recheck).map_or(0.0, |id| self.meta[id].quiet);
+        let rest = reuse.filter(|_| recheck).map_or_else(Default::default, |id| self.meta[id].rest);
         let parts = self.part_space.resize(old_parts, members.len(), self.parts.len());
         let shapes = self.shape_space.resize(old_shapes, pieces.colliders.len(), self.shapes.len());
         let valid = Self::valid(&body) && pieces.poses.iter().all(|p| p.pos.is_finite() && p.rot.is_finite());
@@ -421,7 +421,7 @@ impl Bodies {
             root, mass: body.mass, joint_pose_scale: if inverse_mass > 0.0 { body.mass.powf(0.7) } else { 1.0 },
             valid, invalid_rotation: false, settled: false, visual_parts: 0, world, parts: parts.clone(), shapes: shapes.clone(),
             first, anchored, has_deferred: false, refresh: true, prepared: false, near: false, pair_epoch: 0, stride: 1, driven_rate: Default::default(), rate_change, min_edge: f32::INFINITY, through: 0, flight_end: 0, contact: false, constrained: false, held: false,
-            reframe: false, changed: false, quiet, recheck, resized_asleep: false, radius: 0.0,
+            reframe: false, changed: false, rest, recheck, resized_asleep: false, radius: 0.0,
             last_pose_dt: 0.0, flight_shape: super::FlightShape::Other, flight_drift: Default::default(), early_half_step, start: body.centre, start_rot: Quat::IDENTITY, last_linear: Vec3::ZERO, last_spin: Vec3::ZERO, board: None, board_flight: None,
             predicted: Motion { linear: Vec3::ZERO, omega: Vec3::ZERO, moved: Vec3::ZERO, single_position: None, turn: Quat::IDENTITY, centre: None },
         });
@@ -621,7 +621,7 @@ impl Bodies {
         self.local_inverse[id] = inverse;
         self.inv_inertia[id] = inverse;
         self.meta[id].refresh = true;
-        self.meta[id].quiet = 0.0;
+        self.meta[id].rest = Default::default();
     }
 
     #[doc(hidden)]

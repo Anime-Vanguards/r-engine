@@ -8,9 +8,6 @@ use super::*;
 pub const LINEAR: f32 = 0.325;
 #[doc(hidden)]
 pub const RIM: f32 = 0.42;
-// Both 0.747 sleep-speeds takes stop a radius-0.5 ball at 0.5 rad/s. A radius-one ball at 0.3 stays awake.
-#[doc(hidden)]
-pub const BALL_RIM: f32 = 0.25;
 #[doc(hidden)]
 pub const ACCELERATION: f32 = 0.24;
 // Both 0.747 sleep-speeds server takes stopped the slow boxes on frame 110 after the write on 80.

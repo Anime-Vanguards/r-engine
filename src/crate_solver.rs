@@ -173,6 +173,11 @@ pub mod world {
         pub mod rate;
         pub mod rows;
         pub mod skateboard;
+        pub mod sleep {
+            #[doc(hidden)]
+            pub mod in_solver;
+            #[allow(unused_imports)] pub(crate) use crate::world::physics::sleep::in_solver::Rest;
+        }
         pub mod solver;
         pub mod stiffness;
         #[allow(unused_imports)] pub(crate) use crate::world::gravity;

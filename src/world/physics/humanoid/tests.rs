@@ -1054,7 +1054,7 @@ fn humanoid_idle_rig_sleeps_on_its_floor() {
     let body = &scene.bodies.meta[id];
     let driver = controls.rigs.iter().find(|rig| rig.drive.root == root).unwrap();
     assert!(scene.sleep.sleeping(id), "quiet={} v={} spin={} support={:?} motor={:?} floor={:?} state={} awake={} reframed={} dirty={}",
-        body.quiet, scene.bodies.velocity.linear[id], scene.bodies.velocity.spin[id], body.support, driver.support_speed,
+        body.rest.quiet, scene.bodies.velocity.linear[id], scene.bodies.velocity.spin[id], body.support, driver.support_speed,
         driver.floor_part, driver.drive.state, scene.bodies.awake.len(), scene.reframed.len(), scene.dirty);
     assert_eq!(scene.awake_parts, 7);
 }

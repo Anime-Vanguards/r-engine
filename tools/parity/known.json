@@ -575,12 +575,6 @@
 			"why": "a cost comparison: whether a write in the DataModel takes longer than out of it is measured in real time, so it follows the machine and Studio's own work, not a rule (LEDGER-r-engine C7, the work clock)"
 		}
 	],
-	"docs_climb_controller_balance": [
-		{
-			"line": "BalanceSpeed 0.25 turns at 0",
-			"why": "Studio 0.751's ClimbController with BalanceSpeed 0.25 has stopped turning when the case reads it (the case's docs conflict names the recording); r-engine still turns at 0.25. Open: CLIMB-BALANCE"
-		}
-	],
 	"studio_animation_joint": [
 		{
 			"line": "animation.soft.state true false",
@@ -1719,12 +1713,6 @@
 		{
 			"line": "cloud face 1",
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
-		}
-	],
-	"studio_physics_constraint_motion": [
-		{
-			"line": "PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees",
-			"why": "Studio's AlignOrientation stops its block a little off the goal: 0.003 to 0.13 degrees at Responsiveness 5 to 200 in a session of our own automation tool, a different amount at each and by no rule we could read from them. r-engine's reaches the goal at Responsiveness 20 and over"
 		}
 	],
 	"studio_scaling_metadata": [

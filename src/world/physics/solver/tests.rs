@@ -271,7 +271,8 @@ fn rigid_physics_parallel_narrowphase_and_broadphase_bit_identical_across_worker
                 bodies.velocity.linear[id] = Vec3::ZERO;
                 bodies.meta[id].last_linear = Vec3::ZERO;
                 bodies.meta[id].contact = true;
-                bodies.meta[id].quiet = 1.0;
+                bodies.meta[id].rest.awake = 1.0;
+                bodies.meta[id].rest.quiet = 1.0;
             }
             assert!(sleep.finish(&mut bodies, &mut sleep_islands, 1.0 / 60.0, Vec3::ZERO));
             bodies.awake.retain(|&id| !sleep.sleeping(id));

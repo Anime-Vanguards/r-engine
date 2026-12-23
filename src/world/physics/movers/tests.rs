@@ -519,6 +519,62 @@ fn movers_rigid_goal_edit_caps_travel_at_the_physical_step_duration() {
     "#);
 }
 
+/// Studio 0.751 (recordings automation/client/zz_rim_start/20261223T184023Z-ad5a, zz_rim_high/20261223T184701Z-99c1 and
+/// zz_land_sleep): without gravity a two-stud block sleeps on its average spin at the corner of its box, which starts at 0
+#[test]
+fn a_free_body_sleeps_on_its_average_spin() {
+    play(r#"
+        workspace.Gravity = 0
+        local corner = math.sqrt(3)
+        local function block(x, rim, shape)
+            local p = Instance.new("Part")
+            p.Shape, p.Size, p.Position, p.CanCollide = shape or Enum.PartType.Block, Vector3.one*2, V(x,300,0), false
+            p.Parent = workspace
+            p.AssemblyAngularVelocity = V(0,rim/corner,0)
+            return p
+        end
+        local still = function(p) return p.AssemblyAngularVelocity == Vector3.zero end
+        local slow, ball, quick = block(0,0.47), block(10,0.47,Enum.PartType.Ball), block(20,0.52)
+        local glider, spinner = block(30,0), block(40,3)
+        glider.AssemblyLinearVelocity = V(0,0,5)
+        for _=1,60 do step:Wait() end
+        assert(still(slow) and still(ball), "a spin of 0.47 studs a second at the corner sleeps")
+        assert(not still(quick), "one of 0.52 does not until it slows")
+        glider.AssemblyLinearVelocity,glider.AssemblyAngularVelocity = Vector3.zero,V(0,1/corner,0)
+        spinner.AssemblyAngularVelocity = V(0,0.2/corner,0)
+        for _=1,10 do step:Wait() end
+        assert(still(glider), "a glider given a spin sleeps within five frames, before the average has risen")
+        assert(not still(spinner), "a block that spun fast waits for its average to fall")
+        for _=1,45 do step:Wait() end
+        assert(still(spinner), "and sleeps once it has")
+    "#);
+}
+
+/// Studio 0.751 (recording automation/client/zz_rim_held/20261224T225219Z-bfe8, three takes): a block on a hinge sleeps by the same
+/// limit, under gravity
+#[test]
+fn a_hinged_body_sleeps_on_its_average_spin() {
+    play(r#"
+        local function hinged(x, rim)
+            local post, p, hinge = Instance.new("Part"), Instance.new("Part"), Instance.new("HingeConstraint")
+            post.Anchored, post.CanCollide, p.CanCollide = true, false, false
+            post.Size, p.Size = Vector3.one, Vector3.one*2
+            post.Position, p.Position = V(x,300,0), V(x,300,0)
+            local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+            a.Axis, b.Axis = Vector3.yAxis, Vector3.yAxis
+            a.Parent, b.Parent = post, p
+            hinge.Attachment0, hinge.Attachment1, hinge.Parent = a, b, post
+            post.Parent, p.Parent = workspace, workspace
+            p.AssemblyAngularVelocity = V(0,rim/math.sqrt(3),0)
+            return p
+        end
+        local slow, quick = hinged(0,0.46), hinged(20,0.52)
+        for _=1,45 do step:Wait() end
+        assert(slow.AssemblyAngularVelocity == Vector3.zero, "a spin of 0.46 studs a second at the corner sleeps")
+        assert(quick.AssemblyAngularVelocity ~= Vector3.zero, "one of 0.52 does not until it slows")
+    "#);
+}
+
 #[test]
 fn movers_wake_a_sleeping_member_and_follow_it_across_assembly_changes() {
     play(r#"
