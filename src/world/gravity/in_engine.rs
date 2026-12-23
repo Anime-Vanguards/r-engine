@@ -88,7 +88,8 @@ pub fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part:
     let own = |kind: super::super::convex::Kind, mass: f32| {
         let (exact, centre, inertia) = super::super::convex::mass_properties(kind, (size * 0.5).max(Vec3::ZERO));
         let scale = if exact > 0.0 { f64::from(mass) / exact } else { 0.0 };
-        (mass, super::super::convex::inertia_matrix(&inertia, scale), centre.as_vec3())
+        let tensor = if SCALED_INERTIA { scaled_tensor(kind, size) * density } else { super::super::convex::inertia_matrix(&inertia, scale) };
+        (mass, tensor, centre.as_vec3())
     };
     // The float32 order of a ball's and a corner wedge's mass and a wedge's centre: a ball d³·(π/6)·ρ, a corner wedge
     // (x·y·z·f32(1/3))·ρ, a wedge's centre (0, −y·f32(1/6), z·f32(1/6)). Unverified: it was fitted to Studio 0.749 simulator
@@ -104,7 +105,8 @@ pub fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part:
         let across = (3.0 * r * r + h * h) / 12.0;
         let unit_mass = std::f32::consts::FRAC_PI_4;
         let unit_across = unit_mass * 1.75 / 12.0;
-        (std::f32::consts::PI * r * r * h, Vec3::new(0.5 * r * r, across, across), Vec3::new(h, 2.0 * r, 2.0 * r),
+        // (as every shape's: its box's volume times the unit shape's; shape_torques.luau tells it from pi r r h)
+        (h * (2.0 * r) * (2.0 * r) * unit_mass, Vec3::new(0.5 * r * r, across, across), Vec3::new(h, 2.0 * r, 2.0 * r),
             Vec3::new(unit_mass * 0.125, unit_across, unit_across))
     } else if (shape.is_some() && shape == setup.wedge_shape) || (shape.is_none() && Some(class) == setup.wedge_part) {
         let (mass, inertia, centre) = own(super::super::convex::Kind::Wedge, (volume * 0.5) * density);
@@ -119,6 +121,18 @@ pub fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part:
     let mass = volume * density;
     let diagonal = if SCALED_INERTIA { scaled_inertia(unit, dimensions) * density } else { moments * mass };
     (mass, Mat3::from_diagonal(diagonal), Vec3::ZERO)
+}
+
+/// [`scaled_inertia`] of a shape whose axes are not its principal ones: the unit shape's products of inertia scale as its second
+/// moments do (Studio 0.751, client and server: every torque of tools/parity/probes/shape_torques.luau's wedges and corner wedges, of
+/// six sizes and three turns, to the bit).
+fn scaled_tensor(kind: super::super::convex::Kind, size: Vec3) -> Mat3 {
+    let (.., unit) = super::super::convex::mass_properties(kind, Vec3::splat(0.5));
+    let unit = super::super::convex::inertia_matrix(&unit, 1.0);
+    let moments = scaled_inertia(Vec3::new(unit.x_axis.x, unit.y_axis.y, unit.z_axis.z), size);
+    let volume = size.x * size.y * size.z;
+    let (xy, xz, yz) = (unit.x_axis.y * size.x * size.y * volume, unit.x_axis.z * size.x * size.z * volume, unit.y_axis.z * size.y * size.z * volume);
+    Mat3::from_cols(Vec3::new(moments.x, xy, xz), Vec3::new(xy, moments.y, yz), Vec3::new(xz, yz, moments.z))
 }
 
 /// Motion at a point on a fixed assembly, relative to its authored root position.

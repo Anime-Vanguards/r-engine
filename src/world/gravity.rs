@@ -90,7 +90,7 @@ pub use r_engine_world::world::gravity::in_world;
 pub use r_engine_anim::world::gravity::in_anim;
 #[doc(hidden)]
 pub use r_engine_services::world::gravity::in_services;
-pub(crate) use in_solver::LocalMass;
+pub(crate) use in_solver::{LocalMass, finite_inverse_inertia, gravity_delta};
 #[doc(hidden)]
 pub use in_solver::{Body, FlightDrift, Motion};
 pub(crate) use in_kinds::{
@@ -565,6 +565,9 @@ pub(super) fn material_properties(setup: &Setup, material: EnumItemId) -> [f32; 
 
 /// Both 0.747 events/inertia takes give 0.006868132390 about X for the density-0.7 brick.
 /// The rotated branch in welded-mesh-roots distinguishes the first row from the first column by one float step.
+/// At a determinant of 1e-6 or less it is the cofactors alone, not divided by it: a small part's TorqueToAngularAcceleration reads
+/// near nothing (Studio 0.751, client and server alike, tools/parity/probes/shape_torques.luau: undivided up to 2.0e-7, divided from
+/// 7.6e-6 up). A solver's step takes [`finite_inverse_inertia`].
 fn inverse_inertia(inertia: Mat3) -> Mat3 {
     let cofactors = Mat3::from_cols(
         inertia.y_axis.cross(inertia.z_axis),
@@ -572,6 +575,9 @@ fn inverse_inertia(inertia: Mat3) -> Mat3 {
         inertia.x_axis.cross(inertia.y_axis),
     );
     let determinant = inertia.row(0).dot(cofactors.row(0));
+    if determinant.abs() <= 1e-6 {
+        return cofactors.transpose();
+    }
     cofactors.transpose() * determinant.recip()
 }
 

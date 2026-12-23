@@ -695,6 +695,20 @@ fn part_methods_answer_as_a_client_does() {
         local Block = Part("Block", false, Vector3.new(2, 4, 6))
         local Torque = Block:AngularAccelerationToTorque(Vector3.new(1, 2, 3))
         assert(Torque:FuzzyEq(Vector3.new(145.6, 224, 168), 1e-3), `the torque {Torque}`)
+        -- (a wedge's, turned: part_world.luau, Studio 0.751, to the bit)
+        local Wedge = Instance.new("WedgePart")
+        Wedge.Size, Wedge.CFrame = Vector3.new(2, 4, 6), CFrame.new(340, 60, 40) * CFrame.fromEulerAnglesXYZ(0.3, 0.5, 0.7)
+        Wedge.Parent = workspace
+        local Spin = Vector3.new(0.5, -1, 2)
+        for Case, Pair in {
+            { Wedge:AngularAccelerationToTorque(Vector3.new(1, 2, 3)), Vector3.new(30.7628136, 90.3408508, 40.577919) },
+            { Wedge:AngularAccelerationToTorque(Vector3.new(1, 2, 3), Spin), Vector3.new(96.5496674, 92.20047, 25.0610142) },
+            { Wedge:TorqueToAngularAcceleration(Vector3.new(10, 20, 30)), Vector3.new(0.471707165, 0.477545172, 2.02935839) },
+            { Wedge:TorqueToAngularAcceleration(Vector3.new(10, 20, 30), Spin), Vector3.new(-0.927767515, 0.505194068, 2.4630568) },
+        } do
+            assert(Pair[1] == Pair[2], `a wedge's torque {Case}: {Pair[1]}, the client's {Pair[2]}`)
+        end
+        Wedge:Destroy()
         Is(Anchor:AngularAccelerationToTorque(Vector3.one).X, math.huge, "an anchored assembly")
         Is(Anchor:TorqueToAngularAcceleration(Vector3.one), Vector3.zero, "an anchored assembly's acceleration")
         -- Resize: the face moves out, the opposite one stays; blocked by a part that can collide
