@@ -1,0 +1,64 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; frame time 219.7 fps (mean 4.55 ms, sd 1.33 ms, 2.01-11.99 ms over 60 Heartbeats) / 233.5 fps (mean 4.28 ms, sd 1.08 ms, 2.00-6.70 ms over 60 Heartbeats); recording parity/studio_humanoid_standing/2026-12-23-125356-aa3072
+# captured: 2026-12-23
+R15 hip 2, all collide: height 3.00, Running, Concrete, HipHeight 2.00, collide: Head HumanoidRootPart LowerTorso UpperTorso
+R15 hip 2, root alone doesn't: height 3.00, Running, Concrete, HipHeight 2.00, collide: Head LowerTorso UpperTorso
+R15 hip 2, none collide: height 3.00, Running, Concrete, HipHeight 2.00, collide: LowerTorso UpperTorso
+R6 hip 0, all collide: height 3.00, Running, Concrete, HipHeight 0.00, collide: Head HumanoidRootPart Torso
+R6 hip 0, root alone doesn't: height 3.00, Running, Concrete, HipHeight 0.00, collide: Head Torso
+R6 hip 0, none collide: height 3.00, Running, Concrete, HipHeight 0.00, collide: Torso
+R15 hip 2, none collide, slab neither: fell through, Freefall, Air, HipHeight 2.00, collide: LowerTorso UpperTorso
+R6 hip 0, none collide, slab neither: fell through, Freefall, Air, HipHeight 0.00, collide: Torso
+R15 hip 1, none collide: height 2.00, Running, Concrete, HipHeight 1.00, collide: LowerTorso UpperTorso
+mixed hip 1, none collide: height 2.00, Running, Concrete, HipHeight 1.00, collide: none
+R15 hip 0.5, none collide: height 1.50, Running, Concrete, HipHeight 0.50, collide: LowerTorso UpperTorso
+mixed hip 0.5, none collide: height 1.50, Running, Concrete, HipHeight 0.50, collide: none
+R15 hip 0.1, none collide: height 1.10, Running, Concrete, HipHeight 0.10, collide: LowerTorso UpperTorso
+mixed hip 0.1, none collide: height 1.10, Running, Concrete, HipHeight 0.10, collide: none
+R15 hip 0, none collide: lies at 0.6, Freefall, Air, HipHeight 0.00, collide: LowerTorso UpperTorso
+mixed hip 0, none collide: fell through, Freefall, Air, HipHeight 0.00, collide: none
+R15 hip -0.5, none collide: lies at 0.6, Freefall, Air, HipHeight -0.50, collide: LowerTorso UpperTorso
+mixed hip -0.5, none collide: fell through, Freefall, Air, HipHeight -0.50, collide: none
+R15 hip -1, none collide: lies at 0.6, Freefall, Air, HipHeight -1.00, collide: LowerTorso UpperTorso
+mixed hip -1, none collide: fell through, Freefall, Air, HipHeight -1.00, collide: none
+R15 hip 0, all collide: lies at 1.0, Freefall, Air, HipHeight 0.00, collide: Head HumanoidRootPart LowerTorso UpperTorso
+mixed hip 0, all collide: lies at 3.0, Freefall, Air, HipHeight 0.00, collide: Head HumanoidRootPart Left Arm Left Leg Right Arm Right Leg Torso
+mixed hip 0, root alone doesn't: lies at 3.0, Freefall, Air, HipHeight 0.00, collide: Head Left Arm Left Leg Right Arm Right Leg Torso
+root hip 0: fell through, Freefall, Air, HipHeight 0.00, collide: none
+root hip 1: height 2.00, Running, Concrete, HipHeight 1.00, collide: none
+mixed hip 0, root 1 high: fell through, Freefall, Air, HipHeight 0.00, collide: none
+mixed hip 0, root 4 high: fell through, Freefall, Air, HipHeight 0.00, collide: none
+mixed hip 0, starts standing: height 1.00, Running, Concrete, HipHeight 0.00, collide: none
+root 2 high, hip -0.01, starts standing: height 0.99, Running, Concrete, HipHeight -0.01, collide: none
+root 2 high, hip -0.1, starts standing: height 0.90, Running, Concrete, HipHeight -0.10, collide: none
+root 2 high, hip -0.19, starts standing: height 0.81, Running, Concrete, HipHeight -0.19, collide: none
+root 2 high, hip -0.21, starts standing: fell through, Freefall, Air, HipHeight -0.21, collide: none
+root 4 high, hip -0.39, starts standing: height 1.61, Running, Concrete, HipHeight -0.39, collide: none
+root 4 high, hip -0.41, starts standing: fell through, Freefall, Air, HipHeight -0.41, collide: none
+root 1 high, hip -0.09, starts standing: height 0.41, Running, Concrete, HipHeight -0.09, collide: none
+root 1 high, hip -0.11, starts standing: fell through, Freefall, Air, HipHeight -0.11, collide: none
+mixed hip 0, four scales: fell through, Freefall, Air, HipHeight -1.00, collide: none
+mixed hip 0, a height scale: fell through, Freefall, Air, HipHeight -1.00, collide: none
+mixed hip 0, four scales, automatic scaling off: fell through, Freefall, Air, HipHeight 0.00, collide: none
+mixed hip 2, four scales: fell through, Freefall, Air, HipHeight -1.00, collide: none
+root hip 2, four scales: fell through, Freefall, Air, HipHeight -1.00, collide: none
+mixed hip 0, moved Humanoid: fell through, Freefall, Air, HipHeight -1.00, collide: none
+mixed hip 2, moved Humanoid: fell through, Freefall, Air, HipHeight -1.00, collide: none
+R15 hip 2, all collide: walks, height 3.00, Running
+R15 hip 2, root alone doesn't: walks, height 3.00, Running
+R15 hip 2, none collide: walks, height 3.00, Running
+R6 hip 0, all collide: walks, height 3.00, Running
+R6 hip 0, root alone doesn't: walks, height 3.00, Running
+R6 hip 0, none collide: walks, height 3.00, Running
+R15 hip 1, none collide: walks, height 2.00, Running
+mixed hip 1, none collide: walks, height 2.00, Running
+R15 hip 0.5, none collide: walks, height 1.50, Running
+mixed hip 0.5, none collide: walks, height 1.50, Running
+R15 hip 0.1, none collide: walks, height 1.10, Running
+mixed hip 0.1, none collide: walks, height 1.10, Running
+root hip 1: walks, height 2.00, Running
+mixed hip 0, starts standing: walks, fell through, Freefall
+root 2 high, hip -0.01, starts standing: walks, height 0.99, Running
+root 2 high, hip -0.1, starts standing: walks, height 0.90, Running
+root 2 high, hip -0.19, starts standing: walks, height 0.81, Running
+root 4 high, hip -0.39, starts standing: walks, height 1.61, Running
+root 1 high, hip -0.09, starts standing: walks, height 0.41, Running

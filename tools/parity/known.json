@@ -543,6 +543,12 @@
 			"why": "Studio 0.751 reads Failure for an empty id, r-engine None: the content services are being worked on apart"
 		}
 	],
+	"studio_humanoid_standing": [
+		{
+			"line": "mixed hip 0, starts standing: ",
+			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
+		}
+	],
 	"table_breadth": [
 		{
 			"line": "json fan 10000x1000: ok 20020001",

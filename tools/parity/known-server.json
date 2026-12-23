@@ -113,6 +113,12 @@
 			"why": "an empty id's status is the session's: a Studio 0.751 play test's server reads Failure (both sessions), its clients Failure in one session and None in the next with nothing a script did changing it, and a server our own automation tool ran reads None (two sessions); r-engine, where nothing has asked for an empty id, reads None"
 		}
 	],
+	"studio_humanoid_standing": [
+		{
+			"line": "mixed hip 0, starts standing: ",
+			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
+		}
+	],
 	"studio_preload_properties": [
 		{
 			"line": "SpecialMesh.MeshId of no asset ",

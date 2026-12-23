@@ -78,11 +78,21 @@ impl Drive {
     fn material_reach(self, tracking: bool) -> f32 {
         material_reach(self.is_r15, tracking, self.clearance, self.size.y)
     }
+
+    /// Whether the body looks for a floor at all. An R15 whose HipHeight is exactly 0 never finds the one it drops towards, though a
+    /// thousandth of a stud more or less does (studio_humanoid_standing). Studio also holds one that starts at rest at exactly half its
+    /// root's height, until it moves; here it falls at once.
+    fn seeks_floor(self) -> bool {
+        !self.is_r15 || self.clearance != self.size.y * 0.5
+    }
 }
 
 fn material_reach(is_r15: bool, tracking: bool, clearance: f32, root_height: f32) -> f32 {
     // vertical-reach and reach-dimensions: acquisition and retention differed
     // on both rigs. These fits include short and tall roots and changed R6 legs.
+    // An R15 with a negative HipHeight finds the floor from as far as an R6 of its standing height does: 14 of 14 boundaries, for roots
+    // 1, 2 and 4 studs tall on a client and a server. How far it keeps one was not measured apart.
+    if is_r15 && clearance < root_height * 0.5 { return 1.4 * clearance - 0.05 * root_height; }
     let (target, root) = match (is_r15, tracking) {
         (false, false) => (1.4, -0.05),
         (false, true) => (1.8, -0.25),
@@ -190,11 +200,9 @@ impl Rig {
         // Turning the root away prevented attachment even when Move pointed in.
         let climbs = matches!(drive.state, CLIMBING | RUNNING | FREEFALL);
         let front = if climbs { climb::reach(drive.is_r15, true) } else { 0.0 };
-        // The zero-HipHeight R15 fixture remained in Freefall even while its torso
-        // was resting on the slab (standing-dimensions, both roles).
         let senses = !matches!(drive.state, PHYSICS | SEATED | PLATFORM_STANDING)
             && (drive.state != DEAD || self.material_frame != Some(step.state.sched.frame))
-            && (!drive.is_r15 || drive.clearance > drive.size.y * 0.5);
+            && drive.seeks_floor();
         let reach = drive.material_reach(true).max(drive.clearance);
         let footprint = Footprint::from_pose(pose, drive.size, reach, front);
         let observation = if senses && reach > 0.0 {
