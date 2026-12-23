@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_sensor_floor_places/20261223T122411Z-bc77
+# captured: 2026-12-23
+a root 0.5 wide along 1 0 0: a post is found with its near edge out to 0.20
+a root 0.5 wide along 0 0 1: a post is found with its near edge out to 0.20
+a root 1 wide along 1 0 0: a post is found with its near edge out to 0.45
+a root 1 wide along 0 0 1: a post is found with its near edge out to 0.45
+a root 2 wide along 1 0 0: a post is found with its near edge out to 0.95
+a root 2 wide along 0 0 1: a post is found with its near edge out to 0.95
+a root 3 wide along 1 0 0: a post is found with its near edge out to 1.40
+a root 3 wide along 0 0 1: a post is found with its near edge out to 1.40
+a root 4 wide along 1 0 0: a post is found with its near edge out to 1.90
+a root 4 wide along 0 0 1: a post is found with its near edge out to 1.90
+a root 8 wide along 1 0 0: a post is found with its near edge out to 3.80
+a root 8 wide along 0 0 1: a post is found with its near edge out to 3.80
+a root leaning 0 degrees, SearchDistance 3, finds floors from 0.95 to 3.90 below its centre, 60 of them
+a root leaning 20 degrees, SearchDistance 3, finds floors from 1.05 to 4.00 below its centre, 60 of them
+a root leaning 40 degrees, SearchDistance 3, finds floors from 1.20 to 4.15 below its centre, 60 of them
+a root leaning 44 degrees, SearchDistance 3, finds floors from 1.25 to 4.20 below its centre, 60 of them
+a root leaning 46 degrees, SearchDistance 3, finds floors from 1.25 to 4.20 below its centre, 60 of them
+a root leaning 60 degrees, SearchDistance 3, finds floors from 1.25 to 4.20 below its centre, 60 of them
+done
