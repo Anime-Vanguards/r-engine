@@ -42,7 +42,7 @@ impl Alignment {
                     _ => AlignType::All,
                 };
                 let frame = props.cframe();
-                Goal::Orientation { world: frame.matrix3.into(), kind: mode, look_at: frame.translation.into() }
+                Goal::Orientation { world: crate::world::frame::goal_rotation(&frame), kind: mode, look_at: frame.translation.into() }
             }
             _ => Goal::Position { world: props.vector(k.position), centre: old || props.boolean(k.centre), parent: old },
         };

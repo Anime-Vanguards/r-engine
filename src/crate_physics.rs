@@ -559,6 +559,7 @@ pub mod world {
     }
     pub mod frame {
         pub use r_engine_base::world::frame::in_base;
+        pub use r_engine_engine::world::frame::in_engine;
         pub use r_engine_kinds::world::frame::in_kinds;
         #[doc(hidden)]
         pub mod in_physics;

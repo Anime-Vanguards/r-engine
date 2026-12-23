@@ -10,21 +10,46 @@ fn a_primary_axis_write_takes_the_worlds_up_for_the_secondary_axis() {
     let wanted = Affine3A::from_rotation_x(0.4) * Affine3A::from_rotation_y(0.8) * Affine3A::from_rotation_z(-0.3);
     let (x, y) = (Vec3::from(wanted.matrix3.x_axis), Vec3::from(wanted.matrix3.y_axis));
     // SecondaryAxis written first is lost
-    let first = with_primary_axis(&with_secondary_axis(&Affine3A::IDENTITY, y), x);
+    let first = with_primary_axis(&with_goal_secondary_axis(&Affine3A::IDENTITY, y), x);
     assert!(close(first.matrix3.x_axis.into(), x) && close(first.matrix3.y_axis.into(), Vec3::new(0.0035, 1.0, -0.0040)), "{first:?}");
     // written after, it stays
-    let second = with_secondary_axis(&with_primary_axis(&Affine3A::IDENTITY, x), y);
+    let second = with_goal_secondary_axis(&with_primary_axis(&Affine3A::IDENTITY, x), y);
     assert!(close(second.matrix3.x_axis.into(), x) && close(second.matrix3.y_axis.into(), y), "{second:?}");
+    // its third column is the Y before it x its own, and what it turns to is square all the same
+    assert!(close(second.matrix3.z_axis.into(), Vec3::new(0.1806, -0.0014, -0.2025)), "{second:?}");
+    assert!(close(goal_rotation(&second).z_axis, wanted.matrix3.z_axis.into()), "{second:?}");
+    assert!(close(with_goal_secondary_axis(&second, y * 2.0).matrix3.z_axis.into(), Vec3::ZERO));
+    assert_eq!(with_goal_secondary_axis(&second, second.matrix3.y_axis.into()), second);
+    assert_eq!(with_goal_secondary_axis(&second, x), second);
     let up = with_primary_axis(&Affine3A::IDENTITY, Vec3::new(0.0, 3.0, 0.0));
     assert!(close(up.matrix3.x_axis.into(), Vec3::Y) && close(up.matrix3.y_axis.into(), Vec3::NEG_X), "{up:?}");
     assert_eq!(with_primary_axis(&second, Vec3::ZERO), second);
-    // the axis it has leaves SecondaryAxis alone at any length, its opposite turns both round, and a short one is taken
-    let kept = with_secondary_axis(&Affine3A::IDENTITY, y);
+    // the axis it has leaves SecondaryAxis alone at any length, and a short one is taken
+    let kept = with_goal_secondary_axis(&Affine3A::IDENTITY, y);
     assert_eq!(with_primary_axis(&kept, Vec3::new(2.0, 0.0, 0.0)), kept);
     let back = with_primary_axis(&Affine3A::IDENTITY, Vec3::NEG_X);
     assert!(close(back.matrix3.x_axis.into(), Vec3::NEG_X) && close(back.matrix3.y_axis.into(), Vec3::NEG_Y), "{back:?}");
     let short = with_primary_axis(&Affine3A::IDENTITY, Vec3::new(0.0, 0.00005, 0.0));
     assert!(close(short.matrix3.x_axis.into(), Vec3::Y) && close(short.matrix3.y_axis.into(), Vec3::NEG_X), "{short:?}");
+}
+
+/// Studio 0.752, tools/parity/expected/align_orientation_frame.txt
+#[test]
+fn a_primary_axis_write_takes_the_worlds_up_or_back() {
+    let diagonal = std::f32::consts::FRAC_1_SQRT_2;
+    for (axis, y, z) in [
+        ([-1.0, -2.0, -3.0], [-0.1690, 0.8452, -0.5071], [0.9487, 0.0, -0.3162]),
+        ([3.0, -1.0, 0.5], [0.3162, 0.9487, 0.0], [-0.1482, 0.0494, 0.9877]),
+        ([1.0, 1.0, 1.0], [-diagonal, diagonal, 0.0], [-0.4082, -0.4082, 0.8165]),
+        ([1.0, 1.0, 1.2], [-0.3452, 0.8422, -0.4142], [-0.7682, 0.0, 0.6402]),
+        ([-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
+        ([-1.0, 0.0, 0.001], [0.0, 1.0, 0.0], [-0.001, 0.0, -1.0]),
+        ([-3.0, -1.0, 2.5], [-0.1906, 0.9687, 0.1588], [-0.6402, 0.0, -0.7682]),
+        ([0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+    ] {
+        let made = with_primary_axis(&Affine3A::IDENTITY, Vec3::from_array(axis)).matrix3;
+        assert!(close(made.y_axis.into(), Vec3::from_array(y)) && close(made.z_axis.into(), Vec3::from_array(z)), "{axis:?}: {made:?}");
+    }
 }
 
 #[test]

@@ -16,10 +16,13 @@ pub use r_engine_project::world::frame::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::world::frame::in_kinds;
 #[doc(hidden)]
+pub use r_engine_engine::world::frame::in_engine;
+#[doc(hidden)]
 pub use r_engine_physics::world::frame::in_physics;
 pub use in_base::from_affine;
 pub use in_project::{orthonormalized_within, stored_rotation};
 pub use in_kinds::{affine_of, cframe_value, to_affine, vector_of};
+pub use in_engine::goal_rotation;
 pub use in_physics::{stored_transform, translation};
 
 /// A simulated part's rotation after one more physics step that doesn't turn it: R (3 − RᵀR) / 2, which takes out what R is off from
@@ -184,25 +187,31 @@ fn axis_taken(transform: &Affine3A, axis: Vec3) -> Option<Affine3A> {
     Some(axes_frame(x, old_y, position))
 }
 
-/// An AlignOrientation's goal with its PrimaryAxis written: X is the axis made unit, and Y is the world's up less its part along X,
-/// whatever SecondaryAxis was before (Studio 0.751, recording physics-probes/eng-phys/constraint_rules/2026-12-17-085533-1b58ff:
-/// SecondaryAxis written first is lost, and PrimaryAxis 0, 3, 0 gives SecondaryAxis -1, 0, 0, which back x X is). A zero axis leaves
-/// the goal as it was, and so does the axis it has at any length; one 0.00005 long is taken, and the opposite of the axis it has
-/// turns X and Y round (align_axes/2026-12-17-094229-70dbd9).
+/// An AlignOrientation's goal with its PrimaryAxis written: X is the axis made unit, whatever SecondaryAxis was before (one
+/// written first is lost), and the world's up or back gives the rest, whichever X leans less to (back on a tie): Y is up less its
+/// part along X, or Y is back x X, and Z = X x Y. Studio 0.752, tools/parity/probes/align_orientation_frame.luau, 27 directions
+/// from the start frame: 1, 1, 1 and -1, 0, 0 take back, 1, 1, 1.2 and -1, 0, 0.001 take up. A zero axis leaves the goal as it
+/// was, and so does one whose unit vector is the axis it has, to the bit (1, 1e-7, 0 over 1, 0, 0 is taken); one 0.00005 long is
+/// taken (Studio 0.751, align_axes/2026-12-17-094229-70dbd9).
 pub fn with_primary_axis(transform: &Affine3A, axis: Vec3) -> Affine3A {
     if axis == Vec3::ZERO || !axis.is_finite() { return *transform; }
     let x = unit_twice(axis);
-    let (held, position) = (Vec3::from(transform.matrix3.x_axis), translation(transform));
-    let along = x.dot(held);
-    if along > 1.0 - 1e-6 { return *transform; }
-    if along < -1.0 + 1e-6 {
-        return Affine3A::from_mat3_translation(Mat3::from_cols(-held, -Vec3::from(transform.matrix3.y_axis), transform.matrix3.z_axis.into()), position);
-    }
-    if x.cross(Vec3::Y).length() < AXIS_MIN {
-        let y = unit_twice(Vec3::Z.cross(x) + Vec3::ZERO);
-        return Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position);
-    }
-    axes_frame(x, Vec3::Y, position)
+    if x == Vec3::from(transform.matrix3.x_axis) { return *transform; }
+    let position = translation(transform);
+    if x.z.abs() > x.y.abs() { return axes_frame(x, Vec3::Y, position); }
+    let y = unit_twice(Vec3::Z.cross(x) + Vec3::ZERO);
+    Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position)
+}
+
+/// An AlignOrientation's goal with its SecondaryAxis written: X stays and the axis less its part along X, made unit, is Y, as an
+/// Attachment's ([`with_secondary_axis`]), but Z is the Y it had x the new one: not a unit vector, and zero where a longer or
+/// shorter axis the way of the one it has is written. The very axis it has changes nothing (Studio 0.752, the same probe; what it
+/// turns to follows X and Y, [`goal_rotation`]).
+pub fn with_goal_secondary_axis(transform: &Affine3A, secondary: Vec3) -> Affine3A {
+    let (x, held) = (Vec3::from(transform.matrix3.x_axis), Vec3::from(transform.matrix3.y_axis));
+    if !secondary.is_finite() || secondary == held || x.cross(secondary).length() < AXIS_MIN { return *transform; }
+    let y = unit_twice(secondary - x.dot(secondary) * x);
+    Affine3A::from_mat3_translation(Mat3::from_cols(x, y, held.cross(y)), translation(transform))
 }
 
 /// An Attachment's frame with its SecondaryAxis written (as [`with_axis`] was measured): X stays; while X x the axis is shorter

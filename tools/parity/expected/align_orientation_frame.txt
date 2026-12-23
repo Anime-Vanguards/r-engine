@@ -1,0 +1,99 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 97 of 97 lines all 3 sessions print alike; frame time 232.5 fps (mean 4.30 ms, sd 1.77 ms, 0.00-12.02 ms over 60 Heartbeats) / 187.9 fps (mean 5.32 ms, sd 3.91 ms, 0.00-16.84 ms over 60 Heartbeats) / 36.7 fps (mean 27.24 ms, sd 106.92 ms, 0.00-839.33 ms over 60 Heartbeats); recording parity/align_orientation_frame/2026-12-23-093405-b1c9b9
+# captured: 2026-12-23
+secondary 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+secondary 2 SecondaryAxis: X 1.0000 0 0, Y 0 0.4472 -0.8944, Z -0.9487 0 0
+secondary 3 SecondaryAxis: X 1.0000 0 0, Y 0 0.4472 -0.8944, Z 0 0 0
+secondary 4 SecondaryAxis: X 1.0000 0 0, Y 0 0 -1.0000, Z -0.4472 0 0
+secondary leaning 1 SecondaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 0
+secondary leaning 2 SecondaryAxis: X 1.0000 0 0, Y 0 0.4472 0.8944, Z 0.8944 0 0
+primary 1 PrimaryAxis: X 0.2673 0.5345 0.8018, Y -0.1690 0.8452 -0.5071, Z -0.9487 0 0.3162
+primary 2 PrimaryAxis: X 0.2673 0.5345 0.8018, Y -0.1690 0.8452 -0.5071, Z -0.9487 0 0.3162
+primary 3 PrimaryAxis: X -0.2673 -0.5345 -0.8018, Y -0.1690 0.8452 -0.5071, Z 0.9487 0 -0.3162
+primary 4 PrimaryAxis: X 0.9370 -0.3123 0.1562, Y 0.3162 0.9487 0, Z -0.1482 0.0494 0.9877
+primary then secondary 1 PrimaryAxis: X 0.2673 0.5345 0.8018, Y -0.1690 0.8452 -0.5071, Z -0.9487 0 0.3162
+primary then secondary 2 SecondaryAxis: X 0.2673 0.5345 0.8018, Y -0.9340 0.3483 0.0792, Z 0.2435 0.4870 0.7305
+primary then secondary 3 SecondaryAxis: X 0.2673 0.5345 0.8018, Y 0.9526 -0.2722 -0.1361, Z -0.0259 -0.0517 -0.0776
+secondary then primary 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.6000 0.8000, Z 0.8000 0 0
+secondary then primary 2 PrimaryAxis: X 0.2673 0.5345 0.8018, Y -0.1690 0.8452 -0.5071, Z -0.9487 0 0.3162
+secondary then opposite primary 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.6000 0.8000, Z 0.8000 0 0
+secondary then opposite primary 2 PrimaryAxis: X -1.0000 0 0, Y 0 -1.0000 0, Z 0 0 1.0000
+secondary then opposite primary 3 SecondaryAxis: X -1.0000 0 0, Y 0 0.4472 0.8944, Z -0.8944 0 0
+secondary then the primary it has 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.6000 0.8000, Z 0.8000 0 0
+secondary then the primary it has 2 PrimaryAxis: X 1.0000 0 0, Y 0 0.6000 0.8000, Z 0.8000 0 0
+frame then secondary 1 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+frame then secondary 2 SecondaryAxis: X 0.6656 -0.0053 -0.7463, Y 0.0035 1.0000 -0.0040, Z -0.1806 0.0014 0.2025
+frame then secondary 3 SecondaryAxis: X 0.6656 -0.0053 -0.7463, Y 0.7463 0.0047 0.6656, Z 0.6656 -0.0053 -0.7463
+frame then primary 1 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+frame then primary 2 PrimaryAxis: X 0 1.0000 0, Y -1.0000 0 0, Z 0 0 1.0000
+frame then primary 3 SecondaryAxis: X 0 1.0000 0, Y 0.7071 0 0.7071, Z 0 0.7071 0
+axes then frame 1 PrimaryAxis: X 0 1.0000 0, Y -1.0000 0 0, Z 0 0 1.0000
+axes then frame 2 SecondaryAxis: X 0 1.0000 0, Y 0.7071 0 0.7071, Z 0 0.7071 0
+axes then frame 3 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+frame over a frame 1 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+frame over a frame 2 CFrame: X -0.9252 0.2561 -0.2802, Y -0.1723 0.3744 0.9111, Z 0.3382 0.8912 -0.3022
+frame over a frame 3 SecondaryAxis: X -0.9252 0.2561 -0.2802, Y 0.3769 0.5324 -0.7579, Z -0.7689 0.2129 -0.2328
+opposite secondary 1 SecondaryAxis: X 1.0000 0 0, Y 0 -1.0000 0, Z 0 0 0
+opposite secondary 2 SecondaryAxis: X 1.0000 0 0, Y 0 0 1.0000, Z -1.0000 0 0
+opposite secondary 3 SecondaryAxis: X 1.0000 0 0, Y 0 0 -1.0000, Z 0 0 0
+along the primary 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+along the primary 2 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+along the primary 3 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+the secondary it has 1 SecondaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+the secondary it has 2 SecondaryAxis: X 1.0000 0 0, Y 0 0 1.0000, Z 1.0000 0 0
+the secondary it has 3 SecondaryAxis: X 1.0000 0 0, Y 0 0 1.0000, Z 1.0000 0 0
+world primaries over a frame 1 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+world primaries over a frame 2 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+world primaries over a frame 3 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+world primaries over a frame 4 PrimaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+world primary turned round 1 CFrame: X 0.6656 -0.0053 -0.7463, Y 0.2059 0.9625 0.1768, Z 0.7174 -0.2713 0.6417
+world primary turned round 2 PrimaryAxis: X -1.0000 0 0, Y 0 -1.0000 0, Z 0 0 1.0000
+world primary turned round 3 SecondaryAxis: X -1.0000 0 0, Y 0 0.7071 0.7071, Z -0.7071 0 0
+world primary turned round 4 PrimaryAxis: X -1.0000 0 0, Y 0 0.7071 0.7071, Z -0.7071 0 0
+near the world's opposite 1 PrimaryAxis: X -1.0000 0.0010 0, Y -0.0010 -1.0000 0, Z 0 0 1.0000
+near the world's opposite 2 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+near the world's opposite 3 PrimaryAxis: X -1.0000 0.0002 0, Y -0.0002 -1.0000 0, Z 0 0 1.0000
+near the world's opposite 4 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+near the world's opposite 5 PrimaryAxis: X -1.0000 0 0, Y 0 -1.0000 0, Z 0 0 1.0000
+near the primary it has 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+near the primary it has 2 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+near the primary it has 3 PrimaryAxis: X 1.0000 0.0002 0, Y -0.0002 1.0000 0, Z 0 0 1.0000
+near the primary it has 4 PrimaryAxis: X 1.0000 0.0010 0, Y -0.0010 1.0000 0, Z 0 0 1.0000
+opposite of a leaning primary 1 PrimaryAxis: X 0.7071 0.7071 0, Y -0.7071 0.7071 0, Z 0 0 1.0000
+opposite of a leaning primary 2 SecondaryAxis: X 0.7071 0.7071 0, Y 0 0 1.0000, Z 0.7071 0.7071 0
+opposite of a leaning primary 3 PrimaryAxis: X -0.7071 -0.7071 0, Y 0.7071 -0.7071 0, Z 0 0 1.0000
+along the world's up 1 PrimaryAxis: X 0 -1.0000 0, Y 1.0000 0 0, Z 0 0 1.0000
+along the world's up 2 PrimaryAxis: X 0.0005 1.0000 0, Y -1.0000 0.0005 0, Z 0 0 1.0000
+along the world's up 3 PrimaryAxis: X 0 1.0000 0, Y -1.0000 0 0, Z 0 0 1.0000
+nearly the primary it has 1 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+nearly the primary it has 2 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+nearly the primary it has 3 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+nearly the primary it has 4 SecondaryAxis: X 1.0000 0 0, Y 0 0.7071 0.7071, Z 0.7071 0 0
+nearly the primary it has 5 PrimaryAxis: X 1.0000 0 0, Y 0 1.0000 0, Z 0 0 1.0000
+over the start 1 PrimaryAxis: X 0.5774 0.5774 0.5774, Y -0.7071 0.7071 0, Z -0.4082 -0.4082 0.8165
+over the start 1 PrimaryAxis: X 0.5392 0.5392 0.6470, Y -0.3452 0.8422 -0.4142, Z -0.7682 0 0.6402
+over the start 1 PrimaryAxis: X 0.5392 0.5392 -0.6470, Y -0.3452 0.8422 0.4142, Z 0.7682 0 0.6402
+over the start 1 PrimaryAxis: X 0.5025 0.5025 0.7035, Y -0.2921 0.8646 -0.4089, Z -0.8137 0 0.5812
+over the start 1 PrimaryAxis: X 0.4990 0.4990 0.7085, Y -0.2873 0.8666 -0.4080, Z -0.8176 0 0.5758
+over the start 1 PrimaryAxis: X -0.4990 -0.4990 0.7085, Y -0.2873 0.8666 0.4080, Z -0.8176 0 -0.5758
+over the start 1 PrimaryAxis: X 0.7107 0 0.7035, Y 0 1.0000 0, Z -0.7035 0 0.7107
+over the start 1 PrimaryAxis: X 0.7071 0 0.7071, Y 0 1.0000 0, Z -0.7071 0 0.7071
+over the start 1 PrimaryAxis: X 0.7036 0 0.7106, Y 0 1.0000 0, Z -0.7106 0 0.7036
+over the start 1 PrimaryAxis: X 0 0.7107 0.7035, Y -1.0000 0 0, Z 0 -0.7035 0.7107
+over the start 1 PrimaryAxis: X 0 0.7071 0.7071, Y -1.0000 0 0, Z 0 -0.7071 0.7071
+over the start 1 PrimaryAxis: X 0 0.7036 0.7106, Y 0 0.7106 -0.7036, Z -1.0000 0 0
+over the start 1 PrimaryAxis: X 0 -0.7036 -0.7106, Y 0 0.7106 -0.7036, Z 1.0000 0 0
+over the start 1 PrimaryAxis: X -0.9370 0.3123 0.1562, Y -0.3162 -0.9487 0, Z 0.1482 -0.0494 0.9877
+over the start 1 PrimaryAxis: X -0.7442 -0.2481 0.6202, Y -0.1906 0.9687 0.1588, Z -0.6402 0 -0.7682
+over the start 1 PrimaryAxis: X 0.0631 0.9468 0.3156, Y -0.9978 0.0665 0, Z -0.0210 -0.3149 0.9489
+over the start 1 PrimaryAxis: X 0.0479 0.7182 0.6942, Y -0.9978 0.0665 0, Z -0.0462 -0.6927 0.7198
+over the start 1 PrimaryAxis: X 0.0463 0.6947 0.7178, Y -0.0447 0.7193 -0.6932, Z -0.9979 0 0.0644
+over the start 1 PrimaryAxis: X 0 0 1.0000, Y 0 1.0000 0, Z -1.0000 0 0
+over the start 1 PrimaryAxis: X 0 0 -1.0000, Y 0 1.0000 0, Z 1.0000 0 0
+over the start 1 PrimaryAxis: X 0.7071 0 -0.7071, Y 0 1.0000 0, Z 0.7071 0 0.7071
+over the start 1 PrimaryAxis: X 0.0010 0 1.0000, Y 0 1.0000 0, Z -1.0000 0 0.0010
+over the start 1 PrimaryAxis: X 0 0.0010 1.0000, Y 0 1.0000 -0.0010, Z -1.0000 0 0
+over the start 1 PrimaryAxis: X 0 0.0010 -1.0000, Y 0 1.0000 0.0010, Z 1.0000 0 0
+over the start 1 PrimaryAxis: X -1.0000 0 0.0010, Y 0 1.0000 0, Z -0.0010 0 -1.0000
+over the start 1 PrimaryAxis: X -0.8944 0 0.4472, Y 0 1.0000 0, Z -0.4472 0 -0.8944
+over the start 1 PrimaryAxis: X 0 1.0000 0.0010, Y -1.0000 0 0, Z 0 -0.0010 1.0000
+done

@@ -682,6 +682,12 @@ pub fn write_secondary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_secondary_axis(t, frame::vector_of(value)?))
 }
 
+/// An AlignOrientation's SecondaryAxis (frame::with_goal_secondary_axis)
+#[doc(hidden)]
+pub fn write_goal_secondary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+    Some(frame::with_goal_secondary_axis(t, frame::vector_of(value)?))
+}
+
 #[doc(hidden)]
 pub fn write_cframe(_: &Affine3A, value: &Value) -> Option<Affine3A> {
     cframe_of(value)

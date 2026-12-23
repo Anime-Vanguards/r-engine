@@ -766,6 +766,9 @@ pub mod world {
     }
     pub mod frame {
         pub use r_engine_base::world::frame::in_base;
+        #[doc(hidden)]
+        pub mod in_engine;
+        #[allow(unused_imports)] pub(crate) use crate::world::frame::in_engine::goal_rotation;
         #[allow(unused_imports)] pub(crate) use r_engine_base::world::frame::in_base::from_affine;
         pub use r_engine_kinds::world::frame::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::frame::in_kinds::affine_of;
