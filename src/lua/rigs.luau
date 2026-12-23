@@ -621,8 +621,7 @@ end
 -- where they are. Every attachment without an OriginalPosition gets one first: its position in its part (a JointRotation's, in its
 -- shoulder attachment, the shoulder's). A Motor6D rig's joints then take their attachments' CFrames. A ball socket's
 -- MaxFrictionTorque follows the volume of its part (within two float steps; the default description's values are as measured), and
--- HipHeight the right leg's length from the root's bottom to the foot's (within a float step; the default description's as
--- measured; unchanged when no part changes height).
+-- HipHeight the lesser of the two legs' lengths from the root's bottom to the foot's (unchanged when no part changes height).
 local SCALING = {
 	-- { Normal, Slender }: measured at BodyTypeScale 1 with ProportionScale 0 and 1 (each factor's float32 bits)
 	Head = { V(0.942, 0.942, 0.942), V(0.8962891697883606, 0.942, 0.8962892293930054) },
@@ -648,12 +647,11 @@ local function KindOf(Name)
 	return nil
 end
 -- The default description's (BodyTypeScale 0.3, ProportionScale 1, the others 1) friction torques, by the kind of part holding the
--- socket, and its HipHeight, as measured
+-- socket, as measured
 local DEFAULT_FRICTION = {
 	Hand = 16.1796341, LowerArm = 55.8828011, UpperArm = 47.9370308, Foot = 25.2530556, LowerLeg = 67.2404175, UpperTorso = 40.5195007,
 	UpperLeg = 24.0251923, Head = 37.7048035,
 }
-local DEFAULT_HIP_HEIGHT = 2.19242311
 -- The description's colour of each body part (R15's and R6's)
 local COLOURS = {
 	Head = "HeadColor", UpperTorso = "TorsoColor", LowerTorso = "TorsoColor", Torso = "TorsoColor", LeftUpperArm = "LeftArmColor",
@@ -717,19 +715,39 @@ local function KeepVector(Item, Name, Current)
 	if Kept then return if Kept:IsA("Vector3Value") then Kept.Value else Current end
 	return SaveVector(Item, Name, Current)
 end
+-- From the root's lower face down to a foot's sole, added up from the sole in float32: half the foot and its ankle pivot, then each
+-- limb's upper pivot before its lower one, then the lower torso's root pivot before its hip's, the root's pivot and half the root
+-- (studio_hip_height_sums: all 156 heights of 52 random rigs at three body heights).
 local function LegHipHeight(Model, Root, Foot, Side)
-	local Authored = Side ~= nil
-	Side = Side or "Right"
 	local function Y(Part, Name)
 		local Holder = Model:FindFirstChild(Part)
 		local A = Holder and Holder:FindFirstChild(Name)
-		return if A and (not Authored or A:IsA("Attachment")) then RawGet(A, "CFrame").Y else 0
+		return V(0, if A and A:IsA("Attachment") then RawGet(A, "CFrame").Y else 0, 0)
 	end
 	local Hip, Knee, Ankle = Side .. "HipRigAttachment", Side .. "KneeRigAttachment", Side .. "AnkleRigAttachment"
 	local Thigh, Shin = Side .. "UpperLeg", Side .. "LowerLeg"
-	local AnkleY = Y("HumanoidRootPart", "RootRigAttachment") - Y("LowerTorso", "RootRigAttachment") + Y("LowerTorso", Hip)
-		- Y(Thigh, Hip) + Y(Thigh, Knee) - Y(Shin, Knee) + Y(Shin, Ankle) - Y(Side .. "Foot", Ankle)
-	return -Root.Size.Y / 2 - (AnkleY - Foot.Size.Y / 2)
+	local Up = V(0, Foot.Size.Y, 0) / 2 + Y(Side .. "Foot", Ankle)
+	Up = Up + Y(Shin, Knee) - Y(Shin, Ankle)
+	Up = Up + Y(Thigh, Hip) - Y(Thigh, Knee)
+	Up = Up + Y("LowerTorso", "RootRigAttachment") - Y("LowerTorso", Hip)
+	return (Up - Y("HumanoidRootPart", "RootRigAttachment") - V(0, Root.Size.Y, 0) / 2).Y
+end
+-- With both legs the body stands at the lesser of their two heights, and at the greater when they are more than a twentieth apart (hip
+-- sockets well apart): every height the Studio 0.751 play-test recordings give, client and server (studio_leg_correction,
+-- studio_hip_levels, studio_hip_height_sums, humanoid_descriptions and description_scales). studio_leg_near_level: two heights 0.0495
+-- of the greater apart gave the lesser, 0.0505 the greater, on legs of three lengths.
+local LEVEL_HEIGHTS = 0.05
+local function EitherHeight(Left, Right)
+	if Left and Right then
+		local Less, More = math.min(Left, Right), math.max(Left, Right)
+		return if More - Less > LEVEL_HEIGHTS * More then More else Less
+	end
+	return Left or Right
+end
+-- The HipHeight of a body a description has just sized, from its legs' parts by name; nil without a foot
+local function SizedHipHeight(Model, Root)
+	local Left, Right = Model:FindFirstChild("LeftFoot"), Model:FindFirstChild("RightFoot")
+	return EitherHeight(Left and LegHipHeight(Model, Root, Left, "Left"), Right and LegHipHeight(Model, Root, Right, "Right"))
 end
 local function JointParts(Joint)
 	if Joint:IsA("Motor6D") then return Joint.Part0, Joint.Part1 end
@@ -756,32 +774,27 @@ local function RigAttachment(Part, JointName)
 	local A = Part and Part:FindFirstChild(JointName .. "RigAttachment")
 	return if A and A:IsA("Attachment") then A else nil
 end
--- `Shorter`: the side whose leg is the shorter before a scale write evens the two out ([LegCorrection]); nil takes the legs as they are.
-local function StandingHipHeight(Model, Root, Lower, Shorter)
+-- studio_leg_near_level: a part's size or a pivot that evening the legs out, or the root's pivot over the hips, would move by up to
+-- 0.00315 studs stayed where it was, and one of 0.0036 moved.
+local NEAR = math.sqrt(1e-5)
+local function StandingHipHeight(Model, Root, Lower)
 	if Lower then
-		-- Either child-owned leg works on its own. With both, the body stands on the one whose hip socket is lower, and on the shorter
-		-- one when the sockets are level: within 5e-7 of all 60 heights three Studio 0.751 play-test recordings give, client and
-		-- server (studio_leg_correction, studio_hip_levels, humanoid_descriptions and description_scales). Their last float32 digit
-		-- follows no sum of the leg's lengths found so far.
+		-- (either child-owned leg works on its own)
 		local Heights = {}
 		for _, Side in { "Left", "Right" } do
 			local _, _, Foot = BoundLeg(Model, Lower, Side)
 			Heights[Side] = if Foot then LegHipHeight(Model, Root, Foot, Side) else nil
 		end
-		local Left, Right = Heights.Left, Heights.Right
-		if Left and Right then
-			local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
-			local Drop = if LeftHip and RightHip then RawGet(LeftHip, "CFrame").Y - RawGet(RightHip, "CFrame").Y else 0
-			if math.abs(Drop) > 1e-4 then
-				return if Drop < 0 then Left else Right
-			end
-			return if (Shorter or if Left < Right then "Left" else "Right") == "Left" then Left else Right
-		end
-		return Left or Right or 0
+		return EitherHeight(Heights.Left, Heights.Right) or 0
 	end
 	local Pivot = RigAttachment(Root, "Root")
 	local PivotY = if Pivot then RawGet(Pivot, "CFrame").Y else 0
 	return -PivotY - Root.Size.Y / 2
+end
+
+-- `Next`, unless it is near enough to `Now` to leave that
+local function Unless(Now, Next)
+	return if math.abs(Next - Now) < NEAR then Now else Next
 end
 
 local function VerticalFactor(Kind, BodyType, Proportion)
@@ -795,10 +808,10 @@ end
 
 -- A shorter leg is stretched from its hip pivot to its sole until it is as long as the other (Studio 0.751, a play test's client and
 -- server: every size, pivot and leg length studio_leg_correction and studio_hip_levels print). Both legs are scaled first; the ratio
--- is their two lengths', each added up segment by segment in float32, so it is worked out again at each scale. A part's size is its
--- scaled size times the ratio, and its pivots are their saved places times (scaled size / saved size) * ratio. The torso's hips and the
--- saved originals stay. Returns each stretched part's ratio, or nil when the legs are level but for float noise (the default body's
--- are 2.2e-6 of their length apart and keep their own sizes; the limit, 1e-5, is r-engine's own), and the shorter leg's side.
+-- is their two lengths', each added up from the sole in float32, so it is worked out again at each scale. A part's size and its pivots
+-- are their saved values times (scaled size / saved size) * ratio: every digit of the 52 rigs of studio_hip_height_sums at three
+-- heights each. The torso's hips and the saved originals stay, and so does every size and pivot that would change by less than NEAR
+-- (the default body's legs are 2.2e-6 of their length apart and keep their own). Returns each stretched part's ratio.
 local function LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	if not Lower then return end
 	local function SavedY(Item, Name, Current)
@@ -818,15 +831,14 @@ local function LegCorrection(Model, Lower, BodyType, Proportion, Height)
 		local ShinTop, ShinBottom, FootTop = PivotY(Shin, Knee, OfShin), PivotY(Shin, Ankle, OfShin), PivotY(Foot, Ankle, OfFoot)
 		if not (ThighTop and ThighBottom and ShinTop and ShinBottom and FootTop) then return end
 		local Sole = V(0, ScaledHeight(SavedY(Foot, "OriginalSize", Foot.Size.Y), OfFoot, Height), 0) / 2
-		local Length = (((ThighTop - ThighBottom) + (ShinTop - ShinBottom)) + (FootTop + Sole)).Y
-		if Length > 0 then return { Length = Length, Side = Side, Thigh = Thigh, Shin = Shin, Foot = Foot } end
+		local Length = (ThighTop + ((ShinTop + (FootTop + Sole)) - ShinBottom) - ThighBottom).Y
+		if Length > 0 then return { Length = Length, Thigh = Thigh, Shin = Shin, Foot = Foot } end
 	end
 	local A, B = Read("Left"), Read("Right")
 	if not A or not B then return end
 	if B.Length < A.Length then A, B = B, A end
-	if B.Length - A.Length <= 1e-5 * B.Length then return nil, A.Side end
 	local Ratio = (V(0, B.Length, 0) / V(1, A.Length, 1)).Y
-	return { [A.Thigh] = Ratio, [A.Shin] = Ratio, [A.Foot] = Ratio }, A.Side
+	return { [A.Thigh] = Ratio, [A.Shin] = Ratio, [A.Foot] = Ratio }
 end
 
 -- scaling-metadata called BuildRigFromAttachments on a connected R15 before the
@@ -910,12 +922,10 @@ local function Scale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth
 		end
 	end
 	UpdateMotorOffsets(Model, false)
-	if Default then
-		Humanoid.HipHeight = DEFAULT_HIP_HEIGHT
-	elseif Type ~= 0 or Height ~= 1 then
-		local Foot = Model:FindFirstChild("RightFoot")
-		if Root and Foot then
-			Humanoid.HipHeight = LegHipHeight(Model, Root, Foot)
+	if Type ~= 0 or Height ~= 1 then
+		local Hip = Root and SizedHipHeight(Model, Root)
+		if Hip then
+			Humanoid.HipHeight = Hip
 		end
 	end
 end
@@ -956,7 +966,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	local TorsoPivot = RigAttachment(Lower, "Root")
 	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
 	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
-	local Correction, Shorter = LegCorrection(Model, Lower, BodyType, Proportion, Height)
+	local Correction = LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	local Sized = false
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
@@ -969,17 +979,22 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		if Kind == "Head" then continue end
 		local Factor, Stretch = VerticalFactor(Kind, BodyType, Proportion), Correction and Correction[Part]
 		local Y = ScaledHeight(Original.Y, Factor, Height)
-		-- (what a stretched part's pivots are multiplied by: its scaled size over its saved one, times the ratio)
+		-- (what a stretched part's size and pivots are multiplied by: its scaled size over its saved one, times the ratio)
 		local Grown = if Stretch then (V(0, Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0) else nil
-		if Stretch then Y = (V(0, Y, 0) * V(0, Stretch, 0)).Y end
+		if Stretch then Y = Unless(Y, (V(0, Original.Y, 0) * Grown).Y) end
 		if Size.Y ~= Y then Part.Size, Sized = V(Size.X, Y, Size.Z), true end
 		if Part ~= Root or Lower then
 			for _, A in Part:GetChildren() do
 				if not A:IsA("Attachment") or A == RootPivot then continue end
 				local P = RawGet(A, "CFrame").Position
-				local NewY = if Part == Root then P.Y * (Part.Size.Y / Size.Y) else
-					if Grown then (V(0, KeepVector(A, "OriginalPosition", P).Y, 0) * Grown).Y
-					else ScaledHeight(KeepVector(A, "OriginalPosition", P).Y, Factor, Height)
+				local NewY
+				if Part == Root then
+					NewY = P.Y * (Part.Size.Y / Size.Y)
+				else
+					local Saved = KeepVector(A, "OriginalPosition", P).Y
+					NewY = ScaledHeight(Saved, Factor, Height)
+					if Grown then NewY = Unless(NewY, (V(0, Saved, 0) * Grown).Y) end
+				end
 				if P.Y ~= NewY then MoveTo(A, V(P.X, NewY, P.Z), true) end
 			end
 		end
@@ -993,7 +1008,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		-- humanoid_descriptions give, Studio 0.751, client and server; the other way round is a step off on a description's body)
 		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
 		local P = RawGet(RootPivot, "CFrame").Position
-		if P.Y ~= Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
+		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
 	end
 	UpdateMotorOffsets(Model, true)
 	-- scaling-joint-owner and hip-levels: either child-owned leg can supply the
@@ -1001,7 +1016,7 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	-- A height that differs from the one it has by float noise is not written: a body of HipHeight 2 whose legs come to 1.99999857 keeps
 	-- 2 at a scale of 1, and reads 1.99999857 once it has been another height in between (Studio 0.751, client and server:
 	-- studio_leg_correction "motor-equal"). The limit is r-engine's own.
-	local Standing = StandingHipHeight(Model, Root, Lower, Shorter)
+	local Standing = StandingHipHeight(Model, Root, Lower)
 	if math.abs(Standing - Humanoid.HipHeight) > 1e-5 then Humanoid.HipHeight = Standing end
 	return Sized
 end
@@ -1213,7 +1228,7 @@ end
 -- (OriginalSize * factor) * (WidthScale, HeightScale, DepthScale) (the Head's HeadScale on every axis) and each attachment in it at
 -- (OriginalPosition * factor) * the same, HumanoidRootPart's factor 1, as Scale above makes a description's body; the originals are
 -- saved first where they are missing (the part's Size, the attachment's position), the joints follow their attachments and HipHeight
--- the right leg. Unlike Scale it starts from the originals every time, so a body scaled before comes back to its default size.
+-- the lesser of the legs' heights. Unlike Scale it starts from the originals every time, so a body scaled before comes back to its default size.
 -- HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size / OriginalSize, times the
 -- scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
 -- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
@@ -1258,11 +1273,9 @@ local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Dep
 		end
 	end
 	UpdateMotorOffsets(Model, true)
-	local Foot = Model:FindFirstChild("RightFoot")
-	if Default then
-		Humanoid.HipHeight = DEFAULT_HIP_HEIGHT
-	elseif Root and Foot then
-		Humanoid.HipHeight = LegHipHeight(Model, Root, Foot)
+	local Hip = Root and SizedHipHeight(Model, Root)
+	if Hip then
+		Humanoid.HipHeight = Hip
 	end
 	return Sized
 end

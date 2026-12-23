@@ -2686,8 +2686,7 @@ fn apply_description_sets_scales_colours_and_the_applied_description() {
     );
     for wanted in [
         "print: unplaced false Humanoid::ApplyDescription() DataModel was not available",
-        // (HipHeight a float step from the measured 2.92451453: the right leg's length, as a description's rig takes it)
-        "print: values true 1.2000000476837158 0.5 2.9245150089263916",
+        "print: values true 1.2000000476837158 0.5 2.9245145320892334",
         "print: sizes 1.6008691787719727, 2.1914961338043213, 0.9487499594688416 1.2701376676559448, 1.2848643064498901, 1.2719576358795166 1.600000023841858, 2.4000000953674316, 0.8999999761581421",
         "print: colours true 1, 0, 0 1, 0, 0 0, 0, 0",
         "print: kept true HumanoidDescription 1.2000000476837158 nil",
