@@ -26,7 +26,8 @@
 //!   `Lighting` while they are there (so are the post effects it parents to the CurrentCamera: Studio
 //!   draws them as it draws Lighting's). The place's own (r-object's stage: `--lighting-from`'s) leave with
 //!   the run's taking its own of their class out of Lighting and come back with them.
-//!   A recording that states its Lighting holds those there before the recorder was installed too.
+//!   A recording that states its Lighting holds those there before the recorder was installed too. A loopback client's holds
+//!   its server's place's, so at frame 0 the stage's of their classes leave.
 //! - The Terrain's Clouds (a Clouds in the Workspace's Terrain, the only place Roblox draws one) play on
 //!   r-object's `Workspace.Terrain.Clouds` as Lighting's own properties do: every write of the run, its setup's
 //!   at frame 0 (the engine's clouds stand in for the place's, r-object's stage). No Clouds is recorded as an instance.
@@ -1334,6 +1335,10 @@ impl Recorder {
             if unplaced_lighting(engine) || joined_lighting(engine) {
                 state.states_lighting = true;
                 state.names.entry(None).or_default().used.insert(LIGHTING.to_string());
+                // (a loopback client's recording holds its server's place's sky and effects as instances of its own, which the
+                // playback moves into Lighting: those of the same classes in a Lighting lent to it, r-object's `--lighting-from`,
+                // leave at frame 0, or both would be drawn)
+                state.stage.extend(engine.with_server(|_, server| lighting_classes(server)).unwrap_or_default().into_iter().map(|class| (0, class, false)));
             } else {
                 state.ignored.extend(engine.state.borrow().dom.children_of(lighting).iter().copied());
             }
@@ -4539,6 +4544,17 @@ fn core_gui_switches(inner: &mut Inner, state: &State) {
         let frame = inner.frame;
         inner.core_gui.push((frame, enabled, topbar));
     }
+}
+
+/// The classes of the skies, atmospheres and post effects in the engine's Lighting, each once.
+fn lighting_classes(engine: &Rc<Engine>) -> Vec<String> {
+    let Some(lighting) = super::services::find_service(engine, engine.world().game, "Lighting") else { return Vec::new() };
+    let state = engine.state.borrow();
+    let classes = state.dom.children_of(lighting).iter().map(|&child| state.dom.at(child).class).filter(|&class| LIGHTING_CHILDREN.iter().any(|name| is_a(engine, class, name)));
+    let mut names: Vec<String> = classes.map(|class| class_name(engine, class).to_string()).collect();
+    names.sort_unstable();
+    names.dedup();
+    names
 }
 
 /// The place's own look leaving Lighting and coming back: a sky, atmosphere or post effect the
