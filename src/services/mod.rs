@@ -2456,8 +2456,26 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
             behaviors.add_method(input, n, constant(|lua| vector2(lua, 0.0, 0.0)));
         }
         if let Some(n) = name(reflection, "GetImageForKeyCode") {
-            // (a key's image is a Roblox asset the client picks: a stand-in)
-            behaviors.add_method(input, n, stand_in("UserInputService", "GetImageForKeyCode", |lua| string_value(lua, "")));
+            let gamepad_enabled = device.gamepad_enabled();
+            let key_code = reflection.enum_id("KeyCode");
+            // (measured via the public scripting API in a disposable Windows Studio session on 2026-12-22, with
+            // GamepadEnabled false, identical across all 292 Enum.KeyCode items in Edit, Play client and Play server;
+            // connected gamepads and brands are unmeasured and still report missing with the empty stand-in; arguments
+            // are checked by lua/arguments.rs CHECKED_STAND_INS)
+            behaviors.add_method(input, n, method(move |lua, engine, _, args| {
+                let image = if gamepad_enabled {
+                    None
+                } else {
+                    let item = key_code.and_then(|id| convert::coerce_enum_arg(lua, engine, id, args.get(1)));
+                    let name = item.map(|i| &*engine.reflection.enum_item_info(i).name).unwrap_or_default();
+                    key_image(name, engine.gamepad_brand.get())
+                };
+                let Some(image) = image else {
+                    engine.missing(lua, "UserInputService", "GetImageForKeyCode")?;
+                    return Ok(values([string_value(lua, "")?]));
+                };
+                Ok(values([string_value(lua, image)?]))
+            }));
         }
         if let Some(n) = name(reflection, "GetStringForKeyCode") {
             behaviors.add_method(input, n, method(|lua, engine, _, args| {
@@ -2483,6 +2501,43 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
 pub enum GamepadBrand {
     Xbox,
     PlayStation,
+}
+
+/// UserInputService:GetImageForKeyCode for a KeyCode's name when no gamepad is connected (`GamepadEnabled` false, `gamepad` None):
+/// measured via the public scripting API (`Enum.KeyCode:GetEnumItems()`) in a disposable Windows Studio session on 2026-12-22,
+/// identical across all 292 items in Edit, Play client and Play server. Returns `None` when a connected gamepad brand is set
+/// (unmeasured: the caller reports `missing` and answers the empty stand-in).
+pub(crate) fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
+    if gamepad.is_some() {
+        return None;
+    }
+    Some(match name {
+        "ButtonA" => "rbxasset://textures/ui/Controls/DefaultController/ButtonA@2x.png",
+        "ButtonB" => "rbxasset://textures/ui/Controls/DefaultController/ButtonB@2x.png",
+        "ButtonX" => "rbxasset://textures/ui/Controls/DefaultController/ButtonX@2x.png",
+        "ButtonY" => "rbxasset://textures/ui/Controls/DefaultController/ButtonY@2x.png",
+        "ButtonL1" => "rbxasset://textures/ui/Controls/DefaultController/ButtonL1@2x.png",
+        "ButtonL2" => "rbxasset://textures/ui/Controls/DefaultController/ButtonL2@2x.png",
+        "ButtonL3" => "rbxasset://textures/ui/Controls/DefaultController/ButtonL3@2x.png",
+        "ButtonR1" => "rbxasset://textures/ui/Controls/DefaultController/ButtonR1@2x.png",
+        "ButtonR2" => "rbxasset://textures/ui/Controls/DefaultController/ButtonR2@2x.png",
+        "ButtonR3" => "rbxasset://textures/ui/Controls/DefaultController/ButtonR3@2x.png",
+        "ButtonStart" => "rbxasset://textures/ui/Controls/DefaultController/ButtonStart@2x.png",
+        "ButtonSelect" => "rbxasset://textures/ui/Controls/DefaultController/ButtonSelect@2x.png",
+        "ButtonUp" => "rbxasset://textures/ui/Controls/DefaultController/ButtonUp@2x.png",
+        "ButtonDown" => "rbxasset://textures/ui/Controls/DefaultController/ButtonDown@2x.png",
+        "ButtonLeft" => "rbxasset://textures/ui/Controls/DefaultController/ButtonLeft@2x.png",
+        "ButtonRight" => "rbxasset://textures/ui/Controls/DefaultController/ButtonRight@2x.png",
+        "ButtonCenter" => "rbxasset://textures/ui/Controls/DefaultController/ButtonCenter@2x.png",
+        "ButtonBack" => "rbxasset://textures/ui/Controls/DefaultController/ButtonBack@2x.png",
+        "DPadUp" => "rbxasset://textures/ui/Controls/DefaultController/DPadUp@2x.png",
+        "DPadDown" => "rbxasset://textures/ui/Controls/DefaultController/DPadDown@2x.png",
+        "DPadLeft" => "rbxasset://textures/ui/Controls/DefaultController/DPadLeft@2x.png",
+        "DPadRight" => "rbxasset://textures/ui/Controls/DefaultController/DPadRight@2x.png",
+        "Thumbstick1" => "rbxasset://textures/ui/Controls/DefaultController/Thumbstick1@2x.png",
+        "Thumbstick2" => "rbxasset://textures/ui/Controls/DefaultController/Thumbstick2@2x.png",
+        _ => "",
+    })
 }
 
 /// UserInputService:GetStringForKeyCode (its page of Roblox's API reference) for a KeyCode's name: "a string representing a key the
