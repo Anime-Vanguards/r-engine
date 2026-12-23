@@ -35,6 +35,7 @@ use super::broadphase::{self, Entry};
 use super::convex;
 use crate::meshes_collision::query::Sweep;
 use super::grid::{self, Passed, Walked};
+use super::round::{self, Rounded};
 use super::{cframe_arg, cframe_name, frame, vector_arg};
 use crate::{
     Engine, InstanceId, K, NameId, Reflection, State,
@@ -1052,7 +1053,7 @@ pub fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
     (local - local.clamp(-half, half)).length() <= radius
 }
 
-/// How deep two parts must overlap for GetPartsInPart and GetTouchingParts to report each other: parts that only touch
+/// How deep two parts must overlap for GetTouchingParts to report each other: parts that only touch
 /// report nothing. For GetTouchingParts on two anchored blocks, face contact reporting nothing and 0.01 stud of overlap
 /// counting are Studio 0.751's (tools/parity/probes/studio_touch_query.luau); the rest of the rule and its bounds were
 /// fitted to Studio 0.749 simulator probes from before 2026-12-17, which are not an allowed source, and stay unverified.
@@ -1061,16 +1062,46 @@ pub fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
 #[doc(hidden)]
 pub const QUERY_OVERLAP: f32 = 1e-4;
 
-/// Whether `solid` overlaps the part `query` by more than [`QUERY_OVERLAP`], each as its own shape (GetPartsInPart: a wedge's and
-/// a corner wedge's own, measured; a ball's sphere; anything else its box)
+/// How deep a part must overlap GetPartsInPart's for it to be listed, whatever the two shapes (Studio 0.751, a server and a client:
+/// blocks, cylinders, balls, wedges and corner wedges of four sizes, turned six ways, tools/parity/probes/query_part_overlap.luau)
+const PART_OVERLAP: f32 = 2e-4;
+
+/// Whether `solid` overlaps the part `query` by more than [`PART_OVERLAP`], each as its own shape
 pub fn overlaps_part(solid: &Solid, query: &Solid) -> bool {
+    overlaps_by(solid, query, PART_OVERLAP)
+}
+
+/// Whether two parts overlap by more than `by` studs, each as its own shape
+pub(super) fn overlaps_by(solid: &Solid, query: &Solid, by: f32) -> bool {
     let centre = |s: &Solid| frame::translation(&s.frame);
     match (&solid.shape, &query.shape) {
-        (&Shape::Ball(a), &Shape::Ball(b)) => (centre(solid) - centre(query)).length() < a + b - QUERY_OVERLAP,
-        (_, &Shape::Ball(radius)) => part_gap(solid, centre(query)) < radius - QUERY_OVERLAP,
-        (&Shape::Ball(radius), _) => part_gap(query, centre(solid)) < radius - QUERY_OVERLAP,
-        _ => convex::depth(&solid.polytope(), &query.polytope()) > QUERY_OVERLAP,
+        (&Shape::Cylinder(..), _) | (_, &Shape::Cylinder(..)) => {
+            let (a, b) = (solid.polytope(), query.polytope());
+            round::overlap(&rounded(solid, &a), &rounded(query, &b), by.into())
+        }
+        (&Shape::Ball(a), &Shape::Ball(b)) => (centre(solid) - centre(query)).length() < a + b - by,
+        (_, &Shape::Ball(radius)) => part_gap(solid, centre(query)) < radius - by,
+        (&Shape::Ball(radius), _) => part_gap(query, centre(solid)) < radius - by,
+        _ => convex::depth(&solid.polytope(), &query.polytope()) > by,
     }
+}
+
+/// `solid` for [`round::overlap`]; `flat` is its polytope
+fn rounded<'a>(solid: &Solid, flat: &'a convex::Polytope) -> Rounded<'a> {
+    match solid.shape {
+        Shape::Cylinder(half_length, radius) => Rounded::cylinder(flat.center, flat.axes[0], half_length.into(), radius.into()),
+        Shape::Ball(radius) => Rounded::Ball { center: flat.center, margin: radius.into() },
+        _ => Rounded::Flat(flat),
+    }
+}
+
+/// Whether a part of `world` that a part of the collision group `group` collides with, none of `without`'s own, is near `solid` (its
+/// world box's walk) and passes `keep`
+pub(super) fn any_collidable(engine: &Engine, world: InstanceId, without: &[InstanceId], group: &[u8], solid: &Solid, keep: impl Fn(&Solid) -> bool) -> bool {
+    let (center, reach) = world_reach(solid);
+    let mut filter = Filter { exclude_instances: Listed { given: true, ids: without.to_vec() }, ..Filter::default() };
+    filter.collide_as(engine, world, group);
+    !overlapping(engine, world, filter, center, Some(reach), false, |_, other| keep(other)).is_empty()
 }
 
 /// How far `point` is from `solid` as GetPartsInPart meets it: a wedge's or a corner wedge's hull (negative inside), else its box

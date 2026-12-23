@@ -742,6 +742,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     }
     pub mod query;
+    pub mod round;
     pub mod sound {
         pub use r_engine_engine::world::sound::in_engine;
         pub use r_engine_kinds::world::sound::in_kinds;

@@ -1,0 +1,141 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/query_part_overlap/20261223T211413Z-bff6
+# captured: 2026-12-23
+Block 2, 2, 2 flat: 0.99980, from the floor 0.99980
+Block 2, 2, 2 tilted 0.05: 1.04853, from the floor 1.04853
+Block 2, 2, 2 tilted 0.5: 1.35681, from the floor 1.35681
+Block 2, 2, 2 tilted 1: 1.38157, from the floor 1.38157
+Block 2, 2, 2 rolled 0.4: 1.31028, from the floor 1.31028
+Block 2, 2, 2 turned three ways: 1.66753, from the floor 1.66753
+Block 1, 4, 4 flat: 1.99980, from the floor 1.99980
+Block 1, 4, 4 tilted 0.05: 2.02229, from the floor 2.02229
+Block 1, 4, 4 tilted 0.5: 1.99468, from the floor 1.99468
+Block 1, 4, 4 tilted 1: 1.50114, from the floor 1.50114
+Block 1, 4, 4 rolled 0.4: 2.62076, from the floor 2.62076
+Block 1, 4, 4 turned three ways: 2.52141, from the floor 2.52141
+Block 0.5, 0.5, 0.5 flat: 0.24980, from the floor 0.24980
+Block 0.5, 0.5, 0.5 tilted 0.05: 0.26198, from the floor 0.26198
+Block 0.5, 0.5, 0.5 tilted 0.5: 0.33905, from the floor 0.33905
+Block 0.5, 0.5, 0.5 tilted 1: 0.34524, from the floor 0.34524
+Block 0.5, 0.5, 0.5 rolled 0.4: 0.32742, from the floor 0.32742
+Block 0.5, 0.5, 0.5 turned three ways: 0.41673, from the floor 0.41673
+Block 6, 1, 1 flat: 0.49980, from the floor 0.49980
+Block 6, 1, 1 tilted 0.05: 0.64911, from the floor 0.64911
+Block 6, 1, 1 tilted 0.5: 1.87687, from the floor 1.87687
+Block 6, 1, 1 tilted 1: 2.79436, from the floor 2.79436
+Block 6, 1, 1 rolled 0.4: 0.65504, from the floor 0.65504
+Block 6, 1, 1 turned three ways: 2.19010, from the floor 2.19010
+Cylinder 2, 2, 2 flat: 0.99980, from the floor 0.99980
+Cylinder 2, 2, 2 tilted 0.05: 1.04609, from the floor 1.04609
+Cylinder 2, 2, 2 tilted 0.5: 1.33896, from the floor 1.33896
+Cylinder 2, 2, 2 tilted 1: 1.36248, from the floor 1.36248
+Cylinder 2, 2, 2 rolled 0.4: 0.99980, from the floor 0.99980
+Cylinder 2, 2, 2 turned three ways: 1.36325, from the floor 1.36325
+Cylinder 1, 4, 4 flat: 1.99980, from the floor 1.99980
+Cylinder 1, 4, 4 tilted 0.05: 2.01985, from the floor 2.01985
+Cylinder 1, 4, 4 tilted 0.5: 1.97683, from the floor 1.97683
+Cylinder 1, 4, 4 tilted 1: 1.48205, from the floor 1.48205
+Cylinder 1, 4, 4 rolled 0.4: 1.99980, from the floor 1.99980
+Cylinder 1, 4, 4 turned three ways: 1.93197, from the floor 1.93197
+Cylinder 0.5, 0.5, 0.5 flat: 0.24980, from the floor 0.24980
+Cylinder 0.5, 0.5, 0.5 tilted 0.05: 0.25954, from the floor 0.25954
+Cylinder 0.5, 0.5, 0.5 tilted 0.5: 0.32119, from the floor 0.32119
+Cylinder 0.5, 0.5, 0.5 tilted 1: 0.32615, from the floor 0.32615
+Cylinder 0.5, 0.5, 0.5 rolled 0.4: 0.24980, from the floor 0.24980
+Cylinder 0.5, 0.5, 0.5 turned three ways: 0.32632, from the floor 0.32632
+Cylinder 6, 1, 1 flat: 0.49976, from the floor 0.49976
+Cylinder 6, 1, 1 tilted 0.05: 0.64663, from the floor 0.64663
+Cylinder 6, 1, 1 tilted 0.5: 1.85902, from the floor 1.85902
+Cylinder 6, 1, 1 tilted 1: 2.77527, from the floor 2.77527
+Cylinder 6, 1, 1 rolled 0.4: 0.49976, from the floor 0.49976
+Cylinder 6, 1, 1 turned three ways: 2.02840, from the floor 2.02840
+Ball 2, 2, 2 flat: 0.99980, from the floor 0.99980
+Ball 2, 2, 2 tilted 0.05: 0.99980, from the floor 0.99980
+Ball 2, 2, 2 tilted 0.5: 0.99980, from the floor 0.99980
+Ball 2, 2, 2 tilted 1: 0.99980, from the floor 0.99980
+Ball 2, 2, 2 rolled 0.4: 0.99980, from the floor 0.99980
+Ball 2, 2, 2 turned three ways: 0.99980, from the floor 0.99980
+Ball 1, 4, 4 flat: 0.49980, from the floor 0.49980
+Ball 1, 4, 4 tilted 0.05: 0.49980, from the floor 0.49980
+Ball 1, 4, 4 tilted 0.5: 0.49980, from the floor 0.49980
+Ball 1, 4, 4 tilted 1: 0.49980, from the floor 0.49980
+Ball 1, 4, 4 rolled 0.4: 0.49980, from the floor 0.49980
+Ball 1, 4, 4 turned three ways: 0.49980, from the floor 0.49980
+Ball 0.5, 0.5, 0.5 flat: 0.24980, from the floor 0.24980
+Ball 0.5, 0.5, 0.5 tilted 0.05: 0.24980, from the floor 0.24980
+Ball 0.5, 0.5, 0.5 tilted 0.5: 0.24980, from the floor 0.24980
+Ball 0.5, 0.5, 0.5 tilted 1: 0.24980, from the floor 0.24980
+Ball 0.5, 0.5, 0.5 rolled 0.4: 0.24980, from the floor 0.24980
+Ball 0.5, 0.5, 0.5 turned three ways: 0.24980, from the floor 0.24980
+Ball 6, 1, 1 flat: 0.49980, from the floor 0.49980
+Ball 6, 1, 1 tilted 0.05: 0.49980, from the floor 0.49980
+Ball 6, 1, 1 tilted 0.5: 0.49980, from the floor 0.49980
+Ball 6, 1, 1 tilted 1: 0.49980, from the floor 0.49980
+Ball 6, 1, 1 rolled 0.4: 0.49980, from the floor 0.49980
+Ball 6, 1, 1 turned three ways: 0.49980, from the floor 0.49980
+Wedge 2, 2, 2 flat: 0.99980, from the floor 0.99980
+Wedge 2, 2, 2 tilted 0.05: 1.04853, from the floor 1.04853
+Wedge 2, 2, 2 tilted 0.5: 1.35681, from the floor 1.35681
+Wedge 2, 2, 2 tilted 1: 1.38157, from the floor 1.38157
+Wedge 2, 2, 2 rolled 0.4: 1.31028, from the floor 1.31028
+Wedge 2, 2, 2 turned three ways: 1.66753, from the floor 1.66753
+Wedge 1, 4, 4 flat: 1.99980, from the floor 1.99980
+Wedge 1, 4, 4 tilted 0.05: 2.02229, from the floor 2.02229
+Wedge 1, 4, 4 tilted 0.5: 1.99468, from the floor 1.99468
+Wedge 1, 4, 4 tilted 1: 1.50114, from the floor 1.50114
+Wedge 1, 4, 4 rolled 0.4: 2.62076, from the floor 2.62076
+Wedge 1, 4, 4 turned three ways: 2.52141, from the floor 2.52141
+Wedge 0.5, 0.5, 0.5 flat: 0.24980, from the floor 0.24980
+Wedge 0.5, 0.5, 0.5 tilted 0.05: 0.26198, from the floor 0.26198
+Wedge 0.5, 0.5, 0.5 tilted 0.5: 0.33905, from the floor 0.33905
+Wedge 0.5, 0.5, 0.5 tilted 1: 0.34524, from the floor 0.34524
+Wedge 0.5, 0.5, 0.5 rolled 0.4: 0.32742, from the floor 0.32742
+Wedge 0.5, 0.5, 0.5 turned three ways: 0.41673, from the floor 0.41673
+Wedge 6, 1, 1 flat: 0.49980, from the floor 0.49980
+Wedge 6, 1, 1 tilted 0.05: 0.64911, from the floor 0.64911
+Wedge 6, 1, 1 tilted 0.5: 1.87687, from the floor 1.87687
+Wedge 6, 1, 1 tilted 1: 2.79436, from the floor 2.79436
+Wedge 6, 1, 1 rolled 0.4: 0.65504, from the floor 0.65504
+Wedge 6, 1, 1 turned three ways: 2.19010, from the floor 2.19010
+CornerWedge 2, 2, 2 flat: 0.99980, from the floor 0.99980
+CornerWedge 2, 2, 2 tilted 0.05: 1.04853, from the floor 1.04853
+CornerWedge 2, 2, 2 tilted 0.5: 1.35681, from the floor 1.35681
+CornerWedge 2, 2, 2 tilted 1: 1.38157, from the floor 1.38157
+CornerWedge 2, 2, 2 rolled 0.4: 1.31028, from the floor 1.31028
+CornerWedge 2, 2, 2 turned three ways: 1.66753, from the floor 1.66753
+CornerWedge 1, 4, 4 flat: 1.99980, from the floor 1.99980
+CornerWedge 1, 4, 4 tilted 0.05: 2.02229, from the floor 2.02229
+CornerWedge 1, 4, 4 tilted 0.5: 1.99468, from the floor 1.99468
+CornerWedge 1, 4, 4 tilted 1: 1.50114, from the floor 1.50114
+CornerWedge 1, 4, 4 rolled 0.4: 2.62076, from the floor 2.62076
+CornerWedge 1, 4, 4 turned three ways: 2.52141, from the floor 2.52141
+CornerWedge 0.5, 0.5, 0.5 flat: 0.24980, from the floor 0.24980
+CornerWedge 0.5, 0.5, 0.5 tilted 0.05: 0.26198, from the floor 0.26198
+CornerWedge 0.5, 0.5, 0.5 tilted 0.5: 0.33905, from the floor 0.33905
+CornerWedge 0.5, 0.5, 0.5 tilted 1: 0.34524, from the floor 0.34524
+CornerWedge 0.5, 0.5, 0.5 rolled 0.4: 0.32742, from the floor 0.32742
+CornerWedge 0.5, 0.5, 0.5 turned three ways: 0.41673, from the floor 0.41673
+CornerWedge 6, 1, 1 flat: 0.49980, from the floor 0.49980
+CornerWedge 6, 1, 1 tilted 0.05: 0.64911, from the floor 0.64911
+CornerWedge 6, 1, 1 tilted 0.5: 1.87687, from the floor 1.87687
+CornerWedge 6, 1, 1 tilted 1: 2.79436, from the floor 2.79436
+CornerWedge 6, 1, 1 rolled 0.4: 0.65504, from the floor 0.65504
+CornerWedge 6, 1, 1 turned three ways: 2.19010, from the floor 2.19010
+two of Block flat: 2.25066
+two of Block tilted 0.05: 2.21889
+two of Block tilted 0.5: 2.28039
+two of Block tilted 1: 2.52148
+two of Block rolled 0.4: 2.56114
+two of Block turned three ways: 2.68803
+two of Cylinder flat: 2.23811
+two of Cylinder tilted 0.05: 2.20806
+two of Cylinder tilted 0.5: 2.27103
+two of Cylinder tilted 1: 2.50007
+two of Cylinder rolled 0.4: 2.23811
+two of Cylinder turned three ways: 2.32492
+two of Ball flat: 1.99980
+two of Ball tilted 0.05: 1.99980
+two of Ball tilted 0.5: 1.99980
+two of Ball tilted 1: 1.99980
+two of Ball rolled 0.4: 1.99980
+two of Ball turned three ways: 1.99980

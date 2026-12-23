@@ -14,11 +14,14 @@ pub struct Filter {
     /// FilterDescendantsInstances, sorted, without repeats
     pub instances: Vec<InstanceId>,
     /// Each of `instances`' first place among the list's instances, the order a client checks them in
-    positions: Vec<u32>,
+    #[doc(hidden)]
+    pub positions: Vec<u32>,
     /// How many instances FilterDescendantsInstances holds, repeats counted
-    scanned: usize,
+    #[doc(hidden)]
+    pub scanned: usize,
     /// The list read with each instance's place (storage kept between queries)
-    pairs: Vec<(InstanceId, u32)>,
+    #[doc(hidden)]
+    pub pairs: Vec<(InstanceId, u32)>,
     /// ExcludeInstances
     pub exclude_instances: Listed,
     /// IncludeInstances
