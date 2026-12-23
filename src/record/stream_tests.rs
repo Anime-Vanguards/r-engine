@@ -245,6 +245,11 @@ fn run_script_typed(script_src: &str, frames: u32, options: StreamOptions) -> (V
 }
 
 fn run_script_serialized_bytes(script_src: &str, frames: u32, options: StreamOptions) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let (_, scene, playback, camera) = run_script_serialized(script_src, frames, options);
+    (scene, playback, camera)
+}
+
+fn run_script_serialized(script_src: &str, frames: u32, options: StreamOptions) -> (Vec<Streamed>, Vec<u8>, Vec<u8>, Vec<u8>) {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -261,12 +266,13 @@ fn run_script_serialized_bytes(script_src: &str, frames: u32, options: StreamOpt
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
     }
+    let mut takes = Vec::new();
     recorder.sample(&engine, 0);
-    let _ = recorder.take().expect("a take");
+    takes.push(recorder.take().expect("a take"));
     for frame in 1..=frames {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
         recorder.sample(&engine, frame);
-        let _ = recorder.take().expect("a take");
+        takes.push(recorder.take().expect("a take"));
     }
     let out = std::env::temp_dir().join(format!("r-engine-ser-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     recorder.write(&engine, &out, Map::new()).expect("write");
@@ -276,7 +282,7 @@ fn run_script_serialized_bytes(script_src: &str, frames: u32, options: StreamOpt
     let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
-    (scene, playback, camera)
+    (takes, scene, playback, camera)
 }
 
 #[test]
@@ -724,6 +730,10 @@ fn kill_switch_child_check() {
         return;
     }
     assert!(!super::typed_delta_enabled(), "typed_delta_enabled() must be false when R_ENGINE_TYPED_DELTA=0");
+    serialized_terrain_follows_the_recording();
+    serialized_terrain_first_read_on_a_later_frame();
+    wind_without_a_terrain_lookup();
+    forward_only_terrain_keeps_equal_time_edits();
 
     const SCRIPT_KS: &str = r#"
 local Players = game:GetService("Players")
@@ -1835,6 +1845,177 @@ fn terrain_sets(take: &LiveDeltaFrame) -> Vec<(String, Json)> {
         .collect()
 }
 
+/// Read the serialized transport independently of the recorder's Terrain track.
+fn streamed_terrain_root(take: &Streamed) -> Option<rbx_dom_weak::UstrMap<rbx_dom_weak::types::Variant>> {
+    let mut root = None;
+    if let Some(bytes) = &take.scene {
+        let dom = rbx_binary::from_reader(bytes.as_slice()).unwrap();
+        assert_eq!(dom.root().children().len(), take.parents.len());
+        for (&child, parent) in dom.root().children().iter().zip(&take.parents) {
+            let instance = dom.get_by_ref(child).unwrap();
+            if instance.class == "Terrain" {
+                assert!(parent.is_empty() && root.is_none());
+                assert_eq!(instance.name, "Terrain");
+                root = Some(instance.properties.clone());
+            }
+        }
+    }
+    root
+}
+
+fn streamed_terrain(take: &Streamed) -> (Option<Vec<u8>>, Vec<Json>) {
+    let root = streamed_terrain_root(take).map(|props| match props.get(&rbx_dom_weak::ustr("RVoxels")) {
+        Some(rbx_dom_weak::types::Variant::BinaryString(bytes)) => AsRef::<[u8]>::as_ref(bytes).to_vec(),
+        Some(rbx_dom_weak::types::Variant::String(text)) => text.as_bytes().to_vec(),
+        other => panic!("RVoxels: {other:?}"),
+    });
+    let playback: Json = serde_json::from_slice(&take.playback).unwrap();
+    let sets = playback["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Terrain").cloned().collect();
+    (root, sets)
+}
+
+#[test]
+fn serialized_terrain_follows_the_recording() {
+    check_terrain_recording("local terrain = workspace.Terrain", "");
+}
+
+#[test]
+fn serialized_terrain_first_read_on_a_later_frame() {
+    check_terrain_recording("", "local terrain = workspace.Terrain");
+}
+
+fn check_terrain_recording(start: &str, heartbeat: &str) {
+    let script = format!(r#"
+{start}
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    {heartbeat}
+    if frame == 1 then
+        terrain:FillBlock(CFrame.new(2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Grass)
+        terrain:FillBlock(CFrame.new(66, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Water)
+    elseif frame == 2 then
+        terrain:ReplaceMaterial(Region3.new(Vector3.zero, Vector3.new(4, 4, 4)), 4, Enum.Material.Grass, Enum.Material.Rock)
+        terrain.WaterTransparency = 0.5
+    elseif frame == 4 then
+        terrain:Clear()
+    end
+end)
+"#);
+    let (takes, scene, playback, camera) = run_script_serialized(&script, 5, StreamOptions::default());
+    let mut actions = Vec::new();
+    for (frame, take) in takes.iter().enumerate() {
+        let (root, sets) = streamed_terrain(take);
+        assert_eq!(root.is_some(), frame == 1, "frame {frame}");
+        if let Some(bytes) = root {
+            assert_eq!(voxel_chunks(&bytes), 0);
+        }
+        assert_eq!(sets.len(), usize::from(matches!(frame, 1 | 2 | 4)), "frame {frame}");
+        for action in &sets {
+            assert_eq!(action["at"], serde_json::json!(take.time));
+            let bytes = base64::decode(action["set"]["RVoxels"].as_str().unwrap()).unwrap();
+            let cells = voxel_cells(&bytes);
+            match frame {
+                1 => assert_eq!(cells, vec![((0, 0, 0), 2, 255), ((16, 0, 0), 1, 255)]),
+                2 => {
+                    assert_eq!(cells, vec![((0, 0, 0), 8, 255), ((16, 0, 0), 1, 255)]);
+                    assert_eq!(action["set"]["WaterTransparency"], 0.5);
+                }
+                4 => assert_eq!(voxel_chunks(&bytes), 0),
+                _ => unreachable!(),
+            }
+        }
+        actions.extend(sets);
+    }
+    let written: Json = serde_json::from_slice(&playback).unwrap();
+    let saved: Vec<_> = written["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Terrain").cloned().collect();
+    assert_eq!(actions, saved);
+    if super::typed_delta_enabled() {
+        let (typed, model, json, track) = run_script_typed(&script, 5, StreamOptions::default());
+        assert_eq!((scene, playback, camera), (model, json, track));
+        assert_eq!(voxel_chunks(typed[2].terrain.as_deref().unwrap()), 1);
+        assert!(typed[3].terrain.is_none());
+        let cleared = typed[4].terrain.as_deref().unwrap();
+        assert_eq!(voxel_chunks(cleared), 2);
+        assert!(voxel_cells(cleared).is_empty());
+    }
+}
+
+#[test]
+fn serialized_wind_root_gets_the_look_with_the_first_cells() {
+    let (takes, ..) = run_script_serialized(r#"
+workspace.GlobalWind = Vector3.new(4, 0, 2)
+local terrain = workspace.Terrain
+terrain.WaterTransparency = 0.5
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 1 then
+        terrain.WaterTransparency = 0.25
+    elseif frame == 2 then
+        terrain:FillBlock(CFrame.new(2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Water)
+    end
+end)
+"#, 2, StreamOptions::default());
+    let dom = rbx_binary::from_reader(takes[0].scene.as_deref().unwrap()).unwrap();
+    let terrain = dom.get_by_ref(at_path(&dom, "Terrain")).unwrap();
+    assert!(terrain.properties.contains_key(&rbx_dom_weak::ustr("GlobalWind")));
+    assert!(!terrain.properties.contains_key(&rbx_dom_weak::ustr("RVoxels")));
+    assert_eq!(streamed_terrain(&takes[1]), (None, Vec::new()));
+    let (root, sets) = streamed_terrain(&takes[2]);
+    assert!(root.is_none());
+    assert_eq!(sets.len(), 1);
+    assert_eq!(sets[0]["set"]["WaterTransparency"], 0.25);
+    assert!(sets[0]["set"]["RVoxels"].is_string());
+}
+
+#[test]
+fn forward_only_terrain_keeps_equal_time_edits() {
+    use crate::world::terrain::Cell;
+    use glam::IVec3;
+
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).unwrap();
+    let recorder = Recorder::install(&engine, 60.0);
+    recorder.stream();
+    recorder.keep_no_history();
+    crate::world::terrain(&engine, engine.world().workspace).unwrap();
+    let sample = || recorder.sample(&engine, 0);
+    let take = || {
+        let result = streamed_terrain(&recorder.take().unwrap());
+        assert!(recorder.inner.borrow().terrain.takes.is_empty());
+        result
+    };
+    sample();
+    assert_eq!(take(), (None, Vec::new()));
+    engine.state.borrow_mut().terrain.set(IVec3::ZERO, Cell { material: 2, occupancy: 255 });
+    sample();
+    let (root, actions) = take();
+    let joined = Recorder::install(&engine, 60.0);
+    joined.stream();
+    joined.keep_no_history();
+    joined.sample(&engine, 0);
+    assert_eq!(streamed_terrain(&joined.take().unwrap()), (root.clone(), Vec::new()));
+    assert_eq!(voxel_cells(&root.unwrap()), vec![((0, 0, 0), 2, 255)]);
+    assert!(actions.is_empty());
+    engine.state.borrow_mut().terrain.replace(IVec3::ZERO, IVec3::ZERO, 2, 1);
+    sample();
+    engine.state.borrow_mut().terrain.clear();
+    sample();
+    let (root, actions) = take();
+    assert!(root.is_none());
+    assert_eq!(actions.len(), 2);
+    assert!(actions.iter().all(|action| action["at"] == 0.0));
+    let bytes = |index: usize| base64::decode(actions[index]["set"]["RVoxels"].as_str().unwrap()).unwrap();
+    assert_eq!(voxel_cells(&bytes(0)), vec![((0, 0, 0), 1, 255)]);
+    assert_eq!(voxel_chunks(&bytes(1)), 0);
+    sample();
+    assert_eq!(take(), (None, Vec::new()));
+    drop(lua);
+    engine.teardown();
+}
+
 /// A host that draws each take is given the Terrain as the run changes it: nothing while there is none, its root and every filled
 /// chunk in the take that first holds a cell, then the changed chunks alone, an emptied one with no cell in it, and its properties
 /// as they change. A frame that changes nothing of it hands over nothing.
@@ -1888,8 +2069,17 @@ end)
 /// nothing else, and a host that draws each take is given it and its changes.
 #[test]
 fn the_wind_is_recorded_without_terrain() {
-    const SCRIPT: &str = r#"
-workspace.Terrain.WaterTransparency = 0.5
+    check_wind_recording("workspace.Terrain.WaterTransparency = 0.5");
+}
+
+#[test]
+fn wind_without_a_terrain_lookup() {
+    check_wind_recording("");
+}
+
+fn check_wind_recording(start: &str) {
+    let script = format!(r#"
+{start}
 local frame = 0
 game:GetService("RunService").Heartbeat:Connect(function()
     frame += 1
@@ -1899,18 +2089,31 @@ game:GetService("RunService").Heartbeat:Connect(function()
         workspace.GlobalWind = Vector3.zero
     end
 end)
-"#;
+"#);
     let wind = rbx_dom_weak::ustr("GlobalWind");
     let blows = |x: f32, z: f32| Some(rbx_dom_weak::types::Variant::Vector3(rbx_dom_weak::types::Vector3::new(x, 0.0, z)));
-    let (terrain, sets) = recorded_terrain(SCRIPT);
+    let (terrain, sets) = recorded_terrain(&script);
     let terrain = terrain.expect("a root Terrain for the wind");
     assert_eq!((terrain.len(), terrain.get(&wind).cloned()), (1, blows(0.0, 0.0)), "{terrain:?}");
     let sets: Vec<Json> = sets.iter().map(|action| action["set"].clone()).collect();
     assert_eq!(sets, vec![serde_json::json!({"GlobalWind": [4.0, 0.0, 2.0]}), serde_json::json!({"GlobalWind": [0.0, 0.0, 0.0]})]);
+    let (serialized, ..) = run_script_serialized(&script, 5, StreamOptions::default());
+    for (frame, take) in serialized.iter().enumerate() {
+        let root = streamed_terrain_root(take);
+        assert_eq!(root.as_ref(), (frame == 2).then_some(&terrain), "frame {frame}");
+        let playback: Json = serde_json::from_slice(&take.playback).unwrap();
+        let mut actions = playback["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Terrain");
+        if matches!(frame, 2 | 4) {
+            let action = actions.next().expect("a wind change");
+            assert_eq!(action["at"], serde_json::json!(take.time));
+            assert_eq!(action["set"], sets[frame / 2 - 1]);
+        }
+        assert!(actions.next().is_none());
+    }
     if !super::typed_delta_enabled() {
         return;
     }
-    let (mut takes, ..) = run_script_typed(SCRIPT, 5, StreamOptions::default());
+    let (mut takes, ..) = run_script_typed(&script, 5, StreamOptions::default());
     let root = root_terrain(&mut takes[2]).expect("the root Terrain once the wind blows");
     assert_eq!((root.len(), root.get(&wind).cloned()), (1, blows(4.0, 2.0)), "{root:?}");
     assert_eq!(terrain_sets(&takes[4]), vec![("GlobalWind".to_string(), serde_json::json!([0.0, 0.0, 0.0]))]);

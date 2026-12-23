@@ -3163,7 +3163,7 @@ fn is_frame_camera(state: &State, engine: &Engine, id: InstanceId) -> bool {
     false
 }
 
-/// The Workspace's Terrain: its voxels are not recorded, but what is parented to it is drawn in the
+/// The Workspace's Terrain: its voxels have their own track. What is parented to it is drawn in the
 /// world as Roblox draws it (measured in a capture Studio 2026-10-17: a Neon part and its particles
 /// under workspace.Terrain draw), recorded as roots. Effect modules can clone their meshes into it.
 fn is_drawn_terrain(state: &State, engine: &Engine, id: InstanceId) -> bool {
@@ -6316,12 +6316,7 @@ fn scene(inner: &Inner) -> Result<Vec<u8>, String> {
 /// The typed stream hands over Terrain separately. MaterialService is a record in both paths.
 fn file_roots(inner: &Inner) -> Vec<InstanceBuilder> {
     let mut roots = file_roots_without_terrain(inner);
-    if let Some((_, first)) = inner.terrain.takes.first()
-        && inner.terrain.states_any()
-    {
-        let stated = first.iter().filter(|(name, _)| inner.terrain.states(*name)).cloned();
-        roots.push(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(stated));
-    }
+    roots.extend(inner.terrain.root());
     roots
 }
 
@@ -6360,8 +6355,7 @@ struct TerrainTrack {
     drawn: bool,
     /// The wind blew at some take: it carries particles whether or not there is terrain
     windy: bool,
-    /// For a streaming recorder's typed takes ([`TerrainTrack::hand_over`]): the root Terrain was handed over, with its look or
-    /// with the wind alone
+    /// The stream has introduced the Terrain, with its look or with the wind alone.
     handed_root: bool,
     handed_look: bool,
     /// The voxels' version at the last take handed over
@@ -6381,6 +6375,12 @@ impl TerrainTrack {
 
     fn states_any(&self) -> bool {
         self.drawn || self.windy
+    }
+
+    fn root(&self) -> Option<InstanceBuilder> {
+        let (_, first) = self.takes.first().filter(|_| self.states_any())?;
+        let stated = first.iter().filter(|(name, _)| self.states(*name)).cloned();
+        Some(InstanceBuilder::new("Terrain").with_name(TERRAIN).with_properties(stated))
     }
 
     /// Puts what changed since the last typed take into `take`: the root Terrain when there is first a use for it, then its
@@ -6423,18 +6423,26 @@ const GLOBAL_WIND: &str = "GlobalWind";
 
 /// Takes the Terrain again when its voxels or look changed since the last sample. Its GlobalWind rides along: a recording has
 /// no Workspace, and the wind sways the Terrain's grass and carries particles. A streaming recorder's typed takes are given the
-/// chunks that changed alone; the whole voxels are taken for a recording that will be written.
+/// chunks that changed alone. Serialized takes and written recordings carry full snapshots.
 fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     let world = engine.world();
-    let Some(terrain) = state.dom.children_of(world.workspace).iter().copied().find(|&child| is_drawn_terrain(state, engine, child)) else { return };
+    // Workspace creates Terrain on first access. Record the empty world before a later fill, and the wind
+    // even when a script never looks up Terrain.
+    let terrain = state.dom.children_of(world.workspace).iter().copied().find(|&child| is_drawn_terrain(state, engine, child));
     let version = state.terrain.version();
     let (frame, at) = (inner.frame, time_of(inner, inner.frame));
-    let (typed, keeps) = (inner.stream.is_some() && inner.fast_paths, !inner.keep_none);
+    // Either end of the bridge can choose serialized takes, even with the engine's fast paths on.
+    let serialized = inner.stream.as_ref().is_some_and(|stream| stream.terrain.is_some());
+    let typed = inner.stream.is_some() && inner.fast_paths && !serialized;
+    let keeps = !inner.keep_none;
+    // Until the first take the host has not selected a format. A forward-only recorder
+    // drops these pending samples at the take, and never collects them once it takes typed.
+    let pending = serialized || inner.stream.as_ref().is_some_and(|stream| stream.first_take.is_none());
     let track = &mut inner.terrain;
     track.drawn |= state.terrain.count() > 0;
     let mut now: Vec<(Ustr, Variant)> = Vec::new();
     // (nothing reads the look of a Terrain without cells but a recording that may yet hold some)
-    if track.drawn || keeps {
+    if let Some(terrain) = terrain.filter(|_| track.drawn || keeps) {
         for (property, data_type) in encode::serialized_properties("Terrain") {
             if !TERRAIN_LOOK.contains(&property) {
                 continue;
@@ -6447,7 +6455,11 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     }
     if let Some(Value::Vector3(wind)) = engine.reflection.name_id(GLOBAL_WIND).and_then(|name| state.dom.raw_get(world.workspace, name)) {
         track.windy |= (wind.x, wind.y, wind.z) != (0.0, 0.0, 0.0);
-        now.push((ustr(GLOBAL_WIND), Variant::Vector3(*wind)));
+        let value = (ustr(GLOBAL_WIND), Variant::Vector3(*wind));
+        if terrain.is_none() && track.version == Some(version) && track.last.contains(&value) {
+            return;
+        }
+        now.push(value);
     }
     let mut take: Vec<(Ustr, Variant)> = now.into_iter().filter(|(name, value)| !track.last.iter().any(|(kept, held)| kept == name && held == value)).collect();
     for (name, value) in &take {
@@ -6467,11 +6479,14 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
         if typed && track.drawn {
             track.changed_voxels = Some(state.terrain.encode_since(track.handed_version));
         }
-        if keeps {
-            take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(state.terrain.encode().into())));
+        if keeps || (pending && track.drawn) {
+            // The first typed delta is already a full snapshot (since version zero).
+            let first = track.changed_voxels.as_ref().filter(|_| !keeps && typed);
+            let bytes = first.cloned().unwrap_or_else(|| state.terrain.encode());
+            take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(bytes.into())));
         }
     }
-    if keeps && !take.is_empty() {
+    if (keeps || (pending && track.states_any())) && !take.is_empty() {
         track.takes.push((frame, take));
     }
 }
@@ -6495,16 +6510,27 @@ fn terrain_actions(inner: &Inner, playback: &mut Playback) {
     if !inner.terrain.states_any() || inner.terrain.takes.len() < 2 {
         return;
     }
-    for (frame, take) in &inner.terrain.takes[1..] {
+    playback.actions.extend(terrain_sets(inner, 1, false));
+    playback.actions.sort_by(|a, b| a.0.total_cmp(&b.0));
+}
+
+/// Serialized takes and the written recording share the same full snapshots and action encoding.
+fn terrain_sets(inner: &Inner, from: usize, reveal_look: bool) -> impl Iterator<Item = (f64, Box<[u8]>)> {
+    // When only wind was drawn, the root and its sets omitted the look. Include its last
+    // values with the first new sample. A forward-only recorder first samples them with the cells.
+    let mut look = Map::new();
+    if reveal_look {
+        let previous = inner.terrain.takes[..from].iter().flat_map(|(_, take)| take);
+        let properties = previous.filter(|(name, _)| TERRAIN_LOOK.contains(&name.as_str()));
+        look.extend(properties.filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))));
+    }
+    inner.terrain.takes[from..].iter().filter_map(move |(frame, take)| {
         let at = time_of(inner, *frame);
         let stated = take.iter().filter(|(name, _)| inner.terrain.states(*name));
-        let set: Map<String, Json> = stated.filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))).collect();
-        if set.is_empty() {
-            continue;
-        }
-        playback.actions.push((at, serialize_element(&json!({ "at": at, "set": set, "target": TERRAIN }))));
-    }
-    playback.actions.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut set = std::mem::take(&mut look);
+        set.extend(stated.filter_map(|(name, value)| Some((name.to_string(), terrain_json(value)?))));
+        (!set.is_empty()).then(|| (at, serialize_element(&json!({ "at": at, "set": set, "target": TERRAIN }))))
+    })
 }
 
 /// How far a motion track's line may stray from a dropped key's position, in studs. A fixed distance: a bound that
