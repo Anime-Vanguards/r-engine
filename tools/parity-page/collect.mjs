@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA } from './render.mjs';
-import { automationNote, notMeasured } from './states.mjs';
+import { automationNote, notMeasured, parseNotMeasured } from './states.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PARITY = 'tools/parity';
@@ -101,6 +101,15 @@ const STOPPED = new WeakMap();
 // What the page calls the groups of scripts, where that is more than their name (which their page's address keeps)
 const SCRIPTS = { 'Client': 'Scripts on a client', 'Server': 'Scripts on a server', 'Client and server': 'Scripts on a server and its clients' };
 
+// Why a probe with no accepted recording isn't measured, as [reason, explanation]: what its own text says in a comment line,
+// `-- not measured (<reason>): <explanation>` (FORMAT.md), else `fallback`. Only such a probe is asked, so the line can't take
+// a measured probe out of the count.
+export function probeReason(path, fallback, source = existsSync(join(ROOT, path)) ? text(path) : '') {
+	const line = /^--\s*(not measured\b.*)$/im.exec(source);
+	const own = line && parseNotMeasured(line[1], path);
+	return own ? [own.reason, own.note] : [fallback];
+}
+
 // One group of Script API from a set's records. A probe matches only when every expected line printed alike and its expected
 // file is an allowed recording or written from the docs (recording()); any other probe, and each probe with no expected
 // file yet (unrecordedProbes()), isn't measured, with no results page (its lines are not Roblox's by an
@@ -113,7 +122,8 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 	const measured = scored.filter((row) => recordingOf(row.name));
 	const away = [...scored.filter((row) => !recordingOf(row.name)).map((row) => [row.name, 'old-source']), ...unrecorded.map((probe) => [probe, 'no-recording'])]
 		.sort(([a], [b]) => (a < b ? -1 : 1))
-		.map(([probe, reason]) => notMeasured({ name: probe, path: `${probes}/${probe}.luau` }, reason));
+		.map(([probe, reason]) => [{ name: probe, path: `${probes}/${probe}.luau` }, reason])
+		.map(([item, reason]) => notMeasured(item, ...probeReason(item.path, reason)));
 	const failing = measured.filter((row) => row.missing > 0).map((row) => ({
 		name: row.name,
 		path: path(row),
@@ -240,7 +250,7 @@ function memberGroup(name, members, by) {
 			group.match++;
 			group.passing.push(item);
 		} else if (probe?.status === 'differs') group.failing.push(item);
-		else group.notMeasured.push(notMeasured({ ...item, url: member.url }, probe?.status ?? 'no-test'));
+		else group.notMeasured.push(notMeasured({ ...item, url: member.url }, ...(probe && probe.status !== 'no-test' ? probeReason(probe.path, probe.status) : ['no-test'])));
 	}
 	return group;
 }
@@ -550,7 +560,7 @@ export function listedGroups(spec, rows, recordingOf, label) {
 			// (the headless sessions' captures are no allowed source: such a probe isn't measured whatever r-engine printed)
 			const sources = runs.map(([set]) => recordingOf(`${expectedDir(set)}/${base}.txt`));
 			if (!sources.every(Boolean)) {
-				group.notMeasured.push(notMeasured({ name: probe, path }, 'old-source'));
+				group.notMeasured.push(notMeasured({ name: probe, path }, ...probeReason(path, 'old-source')));
 				continue;
 			}
 			measured++;

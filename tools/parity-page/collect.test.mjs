@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes } from './collect.mjs';
+import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 import { hidesState } from './states.mjs';
@@ -259,6 +259,18 @@ test('only a Studio play test recording or the docs are a source: earlier captur
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test('a probe that cannot be measured says why in its own text, and only where it has no accepted recording', () => {
+	assert.deepEqual(probeReason('p.luau', 'old-source', '-- What it asks.\n-- not measured (not-recordable): Nobody may call it.\nprint(1)'), ['not-recordable', 'Nobody may call it.']);
+	assert.deepEqual(probeReason('p.luau', 'old-source', '-- What it asks.\nprint("-- not measured (no-test)")'), ['old-source']);
+	assert.throws(() => probeReason('p.luau', 'old-source', '-- not measured: later'), /must read/);
+	const rows = [{ name: 'character_blocking', total: 1, missing: 0 }, { name: 'track_write_price', total: 14, missing: 1 }];
+	const { group } = probeGroup('client', 'Client', rows, { recordingOf: () => null, unrecorded: [] });
+	assert.deepEqual(away(group), [['character_blocking', 'not-recordable'], ['track_write_price', 'recording-unclear']]);
+	assert.ok(group.notMeasured.every((c) => c.note && c.note.length < 160));
+	const measured = probeGroup('client', 'Client', rows, { recordingOf: () => 'studio', unrecorded: [], stopped: () => false }).group;
+	assert.deepEqual([measured.match, measured.failing.length, measured.notMeasured.length], [1, 1, 0]);
 });
 
 test('a probe with no allowed source, or with nothing recorded, is not measured: in the total, and no match', () => {
