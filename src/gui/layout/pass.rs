@@ -1057,10 +1057,10 @@ impl<'a> Pass<'a> {
         Rc::new(self.text.layout_text(self.engine, &object, width, height, scale, dpi, auto_width))
     }
 
-    /// Whether `id` is content of a BillboardGui sent as a ScreenGui (engine/world.rs).
+    /// Whether `id` is content of a BillboardGui, or of one sent as a ScreenGui (gui/world.rs).
     fn in_billboard(&self, id: InstanceId) -> bool {
         let root = self.l.find_root(self.state, self.reflection, id);
-        crate::gui::world::WorldGui::of(self.state, root) == Some(crate::gui::world::WorldGui::Billboard)
+        self.class(root) == self.l.ids.c.BillboardGui || crate::gui::world::WorldGui::of(self.state, root) == Some(crate::gui::world::WorldGui::Billboard)
     }
 
     /// TextMeasureKey, its text and family borrowed from the object: compared with a kept key as it is

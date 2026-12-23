@@ -83,7 +83,7 @@ pub struct TextObject<'a> {
     pub constraint: Option<SizeConstraint>,
     /// A TextBox laid out as plain text: wrap whitespace that does not fit starts the next line.
     pub box_wrap: bool,
-    /// Content of a BillboardGui sent as a ScreenGui (gui::world): TextScaled text takes the billboard's rule.
+    /// Content of a BillboardGui, or of one sent as a ScreenGui (gui::world): TextScaled text takes the billboard's rule.
     pub billboard: bool,
     /// `OpenTypeFeatures`: what the text is shaped with beside its font's own features
     pub features: super::features::Features,
@@ -225,4 +225,33 @@ pub fn rich_content(text: &str) -> String {
     }
     shown.push_str(rest);
     shown
+}
+
+/// A BillboardGui's TextScaled text in a box of `box_w` x `box_h` device px: its size at TextSize 100 (`at` a wrap width) and the
+/// factor it is scaled by. It is laid out once at TextSize 100 and scaled by 0.99 of the largest factor at which it fits, wrapped at
+/// the box's width over that factor, at most 1. TextBounds are that layout scaled, fractional at device scale 1. The fit and the factor
+/// are float32 (126 sizes of ui-world/billboard-text-sizes-1x, to the bit). Measured in
+/// Roblox 0.747 and 0.751 (r-interface recordings ui-world/billboard-text-aligned and -1x, 120 labels each: 267 x 100 at TextSize
+/// 100 reads 71.3691 x 26.73 in a box 27 px high, 89.1 x 33.3708 in one 90 px wide, and 48 x 18, 60 x 23 at device scale 1.5).
+#[doc(hidden)]
+pub fn billboard_scaled(box_w: f64, box_h: f64, at: impl Fn(f64) -> (f64, f64)) -> Option<(f64, f64, f64)> {
+    let fits = |(w, h): (f64, f64), k: f64| w * k <= box_w * (1.0 + 1e-12) && h * k <= box_h * (1.0 + 1e-12);
+    let mut fitting = at(f64::INFINITY);
+    if fitting.1.is_nan() || fitting.1 <= 0.0 {
+        return None;
+    }
+    // (the larger the factor, the narrower the lines: the ones that fit run from 0 to the largest, no taller than one line's)
+    let (mut low, mut high) = (0.0, box_h / fitting.1);
+    let tallest = at(box_w / high);
+    if fits(tallest, high) {
+        fitting = tallest;
+    } else {
+        for _ in 0..48 {
+            let middle = (low + high) / 2.0;
+            let size = at(box_w / middle);
+            if fits(size, middle) { (low, fitting) = (middle, size) } else { high = middle }
+        }
+    }
+    let fit = (box_h / fitting.1).min(if fitting.0 > 0.0 { box_w / fitting.0 } else { f64::INFINITY });
+    Some((fitting.0, fitting.1, f32r(f32r(0.99) * f32r(fit)).min(1.0)))
 }

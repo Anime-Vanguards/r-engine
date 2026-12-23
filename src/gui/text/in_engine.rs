@@ -81,7 +81,7 @@ impl TextLayouter for StudioText {
         let (absolute_x, absolute_y) = (text_bounds(exact_x), text_bounds(shown_y));
         let full_y = text_bounds(exact_y);
         let text_size = if object.scaled || bounded.is_some() { effective / scale } else { object.text_size };
-        TextMeasure {
+        let measured = TextMeasure {
             text_size,
             pixel_scale: dpi * scale,
             absolute_x,
@@ -96,6 +96,30 @@ impl TextLayouter for StudioText {
             last_run,
             key: 0,
             drawn: None,
+        };
+        // (TextScaled text in a BillboardGui; its TextFits stays the ScreenGui rule's)
+        if object.scaled && object.billboard && !auto_width && !text.is_empty() && box_w > 0.0 && box_h > 0.0 {
+            // (in device px at TextSize 100, its lines `line_height` apart)
+            let at = |limit: f64| {
+                let (w, h, _) = crate::text_measure::measure_runs(face, &text, 100.0 * dpi, limit, 1.0);
+                let line = crate::text_measure::line_height(face, 100.0 * dpi, 1.0);
+                (w, if line > 0.0 { line * (1.0 + ((h / line).round() - 1.0) * line_height) } else { h })
+            };
+            if let Some((w, h, k)) = billboard_scaled(box_w * dpi, box_h * dpi, at) {
+                // (a last digit over a whole px is that px: two lines of 24.75 px in a box 50 px high, 33.000004 here, read 33)
+                let bounds = |px: f64| if dpi == 1.0 { f32r(px * k) } else { text_bounds(f32r(px * k / dpi) - 1e-5) };
+                let (x, y) = (bounds(w), bounds(h));
+                return TextMeasure {
+                    text_size: 100.0 * k / scale,
+                    absolute_x: x,
+                    absolute_y: y,
+                    bounds_x: local_bounds(x, scale),
+                    bounds_y: local_bounds(y, scale),
+                    width: w * k,
+                    ..measured
+                };
+            }
         }
+        measured
     }
 }

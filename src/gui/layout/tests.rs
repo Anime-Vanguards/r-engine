@@ -306,6 +306,38 @@ fn a_billboard_sized_in_pixels_reads_its_size() {
     assert!(lines.iter().any(|line| line.starts_with("print: tag 544 85.333")), "{lines:#?}");
 }
 
+/// TextScaled text in a BillboardGui reads its layout at TextSize 100 scaled to 0.99 of the box, a fraction at device scale 1, and
+/// the same label in a ScreenGui whole pixels. Recorded in Roblox 0.751's client: r-interface's ui-world/billboard-text-aligned-1x
+/// (71.3691 x 26.73) and ui-world/billboard-text-aligned (48 x 18, the box a third smaller at device scale 1.5).
+#[test]
+fn a_billboards_scaled_text_block_reads_its_scaled_layout() {
+    let script = |width: f64, height: f64| {
+        format!(
+            r#"
+        return function(Target)
+        local Tag = Instance.new("BillboardGui")
+        Tag.Size = UDim2.fromOffset(400, 100)
+        Tag.Parent = game:GetService("CoreGui")
+        local Label = Instance.new("TextLabel")
+        Label.Font = Enum.Font.SourceSans
+        Label.Text = "iiiiii nnn"
+        Label.TextScaled = true
+        Label.Size = UDim2.fromOffset({width}, {height})
+        Label.Parent = Tag
+        task.spawn(function()
+            task.wait()
+            print(string.format("bounds %.4f %.4f", Label.TextBounds.X, Label.TextBounds.Y))
+        end)
+        end
+    "#
+        )
+    };
+    let lines = run(&script(120.0, 27.0), 1.0, 0.1);
+    assert!(lines.iter().any(|line| line == "print: bounds 71.3691 26.7300"), "{lines:#?}");
+    let lines = run(&script(80.0, 18.0), 1.5, 0.1);
+    assert!(lines.iter().any(|line| line == "print: bounds 48.0000 18.0000"), "{lines:#?}");
+}
+
 #[test]
 fn layout_api_matches_luau() {
     let lines = run(API_SCRIPT, 1.5, 0.1);
