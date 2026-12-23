@@ -734,6 +734,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set("NamedSecret", super::lua_fn(lua, |lua, name: LuaValue| super::secret::named(lua, &name))?)?;
     // SharedTableRegistry:GetSharedTable: a new handle of the SharedTable a name holds (shared_table.rs `fresh_handle`)
     r.set("SharedTableHandle", super::lua_fn(lua, |lua, held: LuaAnyUserData| super::shared_table::fresh_handle(lua, &held))?)?;
+    // a session of a place that was never published (the profile's game.published false), whose stores are refused
+    r.set("Unpublished", engine.options.profile.game.published == Some(false))?;
     // SharedTableRegistry's mark on a table it holds (shared_table.rs `mark_value`; anything else is left alone)
     r.set(
         "MarkSharedTable",
