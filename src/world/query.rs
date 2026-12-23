@@ -967,14 +967,17 @@ fn sweep_growing_sphere(solid: &Solid, center: Vec3, radius: f32, gradient: f32,
 fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
     let index = take_in_of(engine, world)?;
     let gradient = filter.gradient;
-    let largest = (1.0 + gradient).max(1.0);
     let (center, extent) = match moving {
-        Growing::Sphere(center, radius) => (*center, Vec3::splat(radius * largest)),
+        Growing::Sphere(center, radius) => (*center, Vec3::splat(radius * (1.0 + gradient).max(1.0))),
         Growing::Shape(shapes) => {
             let [shape, own] = &**shapes;
-            let end = shape.grown(own, f64::from(largest - 1.0), glam::DVec3::ZERO);
-            let reach = |axis: glam::DVec3| { let (lo, hi) = end.interval(axis); (hi - end.center.dot(axis)).max(end.center.dot(axis) - lo) as f32 };
-            (end.center.as_vec3(), Vec3::new(reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z)))
+            // (as it starts and as it ends: it lies between the two on the way)
+            let ends = [*shape, shape.grown(own, f64::from(gradient), glam::DVec3::ZERO)];
+            let reach = |axis: glam::DVec3| {
+                let at = shape.center.dot(axis);
+                ends.iter().map(|end| { let (lo, hi) = end.interval(axis); (hi - at).max(at - lo) }).fold(0.0, f64::max) as f32
+            };
+            (shape.center.as_vec3(), Vec3::new(reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z)))
         }
     };
     let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
@@ -1890,7 +1893,10 @@ pub fn install(engine: &Rc<Engine>) {
             return missed(lua, engine, world, filter);
         }
         if filter.gradient != 0.0 {
-            let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5);
+            // (a negative side makes the box flat and moves it by that side's half, as [`cast_shape`] does, and the move grows with
+            // the box: a (1, -2, 1) one cast down with a SizeGradient of 1 meets a slab 9 studs below at 8.5714; Studio 0.751,
+            // tools/parity/probes/block_negative_growing.luau)
+            let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5).shifted(size.min(Vec3::ZERO).as_dvec3() * 0.5);
             let hit = cast_growing(engine, world, &filter, &Growing::Shape(Box::new([shape(size), shape(own)])), direction, None);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);

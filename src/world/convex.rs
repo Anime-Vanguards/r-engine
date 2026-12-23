@@ -297,6 +297,8 @@ pub struct Polytope {
     /// Its frame's axes (unit) and its box's half extents (a hull's box)
     pub axes: [DVec3; 3],
     pub half: DVec3,
+    /// The point it grows about ([`Polytope::grown`]): its centre, but for a box [`Polytope::shifted`] from it
+    pivot: DVec3,
     vertices: [DVec3; 8],
     vertex_count: u8,
     normals: [DVec3; 5],
@@ -320,7 +322,7 @@ impl Polytope {
         normals[..3].copy_from_slice(&axes);
         let mut edges = [DVec3::ZERO; 6];
         edges[..3].copy_from_slice(&axes);
-        Polytope { center, axes, half, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3 }
+        Polytope { center, axes, half, pivot: center, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3 }
     }
 
     /// `hull` in `frame` (unit axes)
@@ -355,7 +357,7 @@ impl Polytope {
                 edge_count += 1;
             }
         }
-        Polytope { center, axes, half: hull.half.as_dvec3(), vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
+        Polytope { center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
     }
 
     pub fn vertices(&self) -> &[DVec3] {
@@ -370,12 +372,13 @@ impl Polytope {
         })
     }
 
-    /// The same shape moved by `by` and grown by `gradient` times `own`, its shape before a margin, about its centre
+    /// The same shape moved by `by` and grown by `gradient` times `own`, its shape before a margin, about the point it grows about
     pub fn grown(&self, own: &Polytope, gradient: f64, by: DVec3) -> Polytope {
         let mut grown = self.moved(by);
         for (vertex, own_vertex) in grown.vertices[..self.vertex_count as usize].iter_mut().zip(own.vertices()) {
-            *vertex += (*own_vertex - own.center) * gradient;
+            *vertex += (*own_vertex - own.pivot) * gradient;
         }
+        grown.center += (own.center - own.pivot) * gradient;
         grown.half += own.half * gradient;
         grown
     }
@@ -384,10 +387,17 @@ impl Polytope {
     pub fn moved(&self, by: DVec3) -> Polytope {
         let mut moved = *self;
         moved.center += by;
+        moved.pivot += by;
         for vertex in &mut moved.vertices[..self.vertex_count as usize] {
             *vertex += by;
         }
         moved
+    }
+
+    /// The same shape moved by `by` along its own axes, still growing about the point it did
+    pub fn shifted(&self, by: DVec3) -> Polytope {
+        let by = self.axes[0] * by.x + self.axes[1] * by.y + self.axes[2] * by.z;
+        Polytope { pivot: self.pivot, ..self.moved(by) }
     }
 
     /// Half its extent along `axis` (a box's projected half extents)
@@ -478,9 +488,9 @@ pub fn sweep_growing(a: &Polytope, own: &Polytope, gradient: f64, direction: Vec
     let mut normal = DVec3::ZERO;
     for axis in &axes[..count] {
         let ((a0, a1), (own0, own1), (b0, b1)) = (a.interval(*axis), own.interval(*axis), b.interval(*axis));
-        let (speed, center) = (direction.dot(*axis), own.center.dot(*axis));
+        let (speed, pivot) = (direction.dot(*axis), own.pivot.dot(*axis));
         // (how far each of the shape's ends is past the one of `b` it must reach, how fast that grows, and the normal there)
-        for (past, rate, facing) in [(a1 - b0, speed + gradient * (own1 - center), -*axis), (b1 - a0, -speed - gradient * (own0 - center), *axis)] {
+        for (past, rate, facing) in [(a1 - b0, speed + gradient * (own1 - pivot), -*axis), (b1 - a0, -speed - gradient * (own0 - pivot), *axis)] {
             if rate.abs() < 1e-12 {
                 if past < 0.0 {
                     return None;
