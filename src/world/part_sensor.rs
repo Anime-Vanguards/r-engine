@@ -103,11 +103,11 @@ pub fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
 /// sensor; tools/parity/probes/studio_physics_sensor_reads.luau).
 #[doc(hidden)]
 pub fn before_step(engine: &Engine, names: &Names) {
+    if !engine.options.server() { return; }
     let count = engine.state.borrow().dom.tracked_count(names.sensor);
     if count == 0 { return; }
     let mut fresh = names.fresh.borrow_mut();
     fresh.clear();
-    if !engine.options.server() { return; }
     {
         let state = engine.state.borrow();
         let worked = names.worked.borrow();
@@ -146,31 +146,41 @@ fn store(engine: &Engine, names: &Names, sensor: InstanceId, sensed: Option<Sens
     }
 }
 
-fn sense(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
+/// The world a part is in, where it is there and half its size; `filter` then sees what it collides with outside its assembly.
+fn around(engine: &Engine, names: &Names, filter: &mut query::Filter, part: InstanceId) -> Option<(InstanceId, Affine3A, Vec3)> {
     let r = &engine.reflection;
-    let mut filter = names.filter.borrow_mut();
-    let (world, at, half, distance, ladder, classic, group) = {
+    let (world, at, half, group) = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;
-        let part = state.dom.parent_of(sensor).filter(|&part| r.class(state.dom.at(part).class).is_a(names.part))?;
         let world = world_root_of(state, r, names.world, part)?;
         // (a humanoid's own assembly is not its floor)
         filter.leave_out(&joints::assembly_parts(state, r, part));
-        let number = |name| match state.dom.raw_get(sensor, name) {
-            Some(Value::Number(n)) if n.is_finite() => n.max(0.0) as f32,
-            _ => 0.0,
-        };
         let half = state.dom.raw_get(part, names.size).and_then(frame::vector_of).map_or(Vec3::ONE, |size| size * 0.5);
-        let mode = state.dom.raw_get(sensor, names.mode).and_then(Value::as_enum);
-        let ladder = mode.is_some() && names.ladder.contains(&mode);
-        let classic = mode.is_some() && mode == names.classic_floor;
         let group = match state.dom.raw_get(part, names.group) {
             Some(Value::String(group)) => group.clone(),
             _ => "Default".into(),
         };
-        (world, world_cframe(state, engine, part), half, number(names.distance), ladder, classic, group)
+        (world, world_cframe(state, engine, part), half, group)
     };
     filter.collide_as(engine, world, group.as_bytes());
+    Some((world, at, half))
+}
+
+fn sense(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
+    let mut filter = names.filter.borrow_mut();
+    let (part, distance, ladder, classic) = {
+        let state = engine.state.borrow();
+        let part = state.dom.parent_of(sensor).filter(|&part| engine.reflection.class(state.dom.at(part).class).is_a(names.part))?;
+        let number = |name| match state.dom.raw_get(sensor, name) {
+            Some(Value::Number(n)) if n.is_finite() => n.max(0.0) as f32,
+            _ => 0.0,
+        };
+        let mode = state.dom.raw_get(sensor, names.mode).and_then(Value::as_enum);
+        let ladder = mode.is_some() && names.ladder.contains(&mode);
+        let classic = mode.is_some() && mode == names.classic_floor;
+        (part, number(names.distance), ladder, classic)
+    };
+    let (world, at, half) = around(engine, names, &mut filter, part)?;
     let cast = |origin: Vec3, direction: Vec3| query::probe_ray(engine, world, &filter, origin, direction);
     if ladder {
         rungs(&at, half, distance, cast, |part| names.truss.is_some() && names.truss == engine.state.borrow().dom.get(part).map(|part| part.class))
@@ -179,6 +189,27 @@ fn sense(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
     } else {
         floor(&at, half, distance, |frame, size, direction| query::probe_box(engine, world, &filter, frame, size, direction))
     }.map(|hit| Sensed { part: hit.part, point: hit.position, normal: hit.normal })
+}
+
+/// The floor a GroundController finds by itself when its manager names no GroundSensor: ClassicFloor's rays, down to [`UNAIDED`] times
+/// `offset` (its GroundOffset) and half the root's height under the root's centre, and not quite to there. One that `stood` on a
+/// floor at the step before keeps it down to [`KEPT`] times `offset` and [`UNAIDED`] times half the height (Studio 0.751, three
+/// sessions of our own automation tool: roots 1, 2 and 4 high with offsets 0.5, 1, 3 and 5). A sensor in the root that
+/// the manager doesn't name changes nothing, and the rays go down the world whatever the UpDirection. Studio 0.751,
+/// tools/parity/probes/ground_without_sensor.luau and studio_physics_ground_reach.luau. Under a root that leans the lowest corner of
+/// the rays' box gives how far they reach; which of them starts there is not measured, so all of them do.
+#[doc(hidden)]
+pub fn unaided(engine: &Engine, names: &Names, root: InstanceId, offset: f32, stood: bool) -> Option<Sensed> {
+    let mut filter = names.filter.borrow_mut();
+    let (world, at, half) = around(engine, names, &mut filter, root)?;
+    let rot: glam::Mat3 = at.matrix3.into();
+    let under = (rot.transpose() * Vec3::Y).abs().dot(half) * CLASSIC;
+    let tall = half_height(&rot, half, Vec3::Y);
+    let reach = f64::from(if stood { KEPT } else { UNAIDED } * offset.max(0.0) + UNAIDED * tall) - f64::from(tall * CLASSIC);
+    let hit = below(&at, half, under, reach as f32 + LIFT, |origin, direction| query::probe_ray(engine, world, &filter, origin, direction))?;
+    // (from the height the rays start at in single precision, as a client has it: 24 of 24 edges, tools/parity/probes/ground_controller_rise.luau)
+    let fallen = f64::from(at.translation.y - under) - f64::from(hit.position.y);
+    (fallen < reach).then_some(Sensed { part: hit.part, point: hit.position, normal: hit.normal })
 }
 
 /// How far over its start a floor sensor's box is cast from, so that a floor right at the start is met, and how much wider the box
@@ -215,19 +246,26 @@ fn depth(rot: &glam::Mat3, half: Vec3) -> f64 {
 
 /// The share of its part's box that a ClassicFloor sensor's rays start at the bottom of.
 const CLASSIC: f32 = 0.8;
+/// How far under its root's centre a GroundController without a sensor finds a floor, over its GroundOffset and half its root's height.
+const UNAIDED: f32 = 1.4;
+/// What takes the place of [`UNAIDED`] for the GroundOffset once it stands on one.
+const KEPT: f32 = 1.8;
 
 /// ClassicFloor looks down along seven rays of SearchDistance: under the centre, the front and the back, and the four corners of the
 /// part's box at [`CLASSIC`] of its size, and a floor right where a ray starts or ends isn't found (Studio 0.751, recording
 /// physics-probes/eng-phys/sensor_classic/2026-12-17-073552-1213a3, of a part 2 x 2 x 1). Which ray's floor it reports when they differ
 /// is r-engine's own: the highest.
 fn classic_floor(at: &Affine3A, half: Vec3, distance: f32, cast: impl Fn(Vec3, Vec3) -> Option<query::Hit>) -> Option<query::Hit> {
-    let under = half_height(&at.matrix3.into(), half, Vec3::Y);
+    below(at, half, half_height(&at.matrix3.into(), half, Vec3::Y) * CLASSIC, distance, cast).filter(|hit| hit.distance < distance - LIFT)
+}
+
+/// The highest place that ClassicFloor's seven rays meet, from `under` below the part's centre down `length`.
+fn below(at: &Affine3A, half: Vec3, under: f32, length: f32, cast: impl Fn(Vec3, Vec3) -> Option<query::Hit>) -> Option<query::Hit> {
     let back = Vec3::from(at.matrix3.z_axis).with_y(0.0).normalize_or(Vec3::Z);
-    let (right, from) = (Vec3::Y.cross(back), Vec3::from(at.translation) - Vec3::Y * (under * CLASSIC));
-    let edge = 1e-3;
+    let (right, from) = (Vec3::Y.cross(back), Vec3::from(at.translation) - Vec3::Y * under);
     [(0.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)].into_iter()
-        .filter_map(|(x, z)| cast(from + (right * (x * half.x) + back * (z * half.z)) * CLASSIC, Vec3::NEG_Y * distance))
-        .filter(|hit| hit.normal.y > 0.0 && hit.distance > edge && hit.distance < distance - edge)
+        .filter_map(|(x, z)| cast(from + (right * (x * half.x) + back * (z * half.z)) * CLASSIC, Vec3::NEG_Y * length))
+        .filter(|hit| hit.normal.y > 0.0 && hit.distance > LIFT)
         .min_by(|a, b| a.distance.total_cmp(&b.distance))
 }
 

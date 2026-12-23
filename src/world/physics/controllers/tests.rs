@@ -62,6 +62,30 @@ fn a_walker_stands_on_a_moving_and_on_a_free_floor() {
         "#);
 }
 
+/// Studio 0.751 (three sessions of our own automation tool): a controller without a sensor keeps a floor it stands on down to
+/// 1.8 x GroundOffset + 1.4 x half the root's height, where it finds a new one down to 1.4 x both
+#[test]
+fn a_controller_without_a_sensor_keeps_its_floor() {
+    check(r#"
+            block(Vector3.new(0, 100, 0), Vector3.new(400, 2, 20), true)
+            workspace.Gravity = 0
+            for index, case in { { 6.7, true }, { 6.9, false } } do
+                local root, manager, moves = rig("GroundController", Vector3.new(-index * 20, 105, 0))
+                moves.GroundOffset, manager.GroundSensor = 3, nil
+                step(6)
+                assert(moves.Active)
+                root.CFrame = CFrame.new(-index * 20, 101 + case[1], 0)
+                step(6)
+                assert(moves.Active == case[2], case[1] .. " " .. tostring(moves.Active))
+                root.CFrame = CFrame.new(-index * 20, 141, 0)
+                step(6)
+                root.CFrame = CFrame.new(-index * 20, 101 + case[1], 0)
+                step(6)
+                assert(not moves.Active, "found anew at " .. case[1])
+            end
+        "#);
+}
+
 /// A root that comes to rest sleeps, and one whose controller is taken away falls
 #[test]
 fn a_root_falls_when_its_controller_or_its_floor_goes() {
