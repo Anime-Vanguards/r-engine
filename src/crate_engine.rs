@@ -229,6 +229,7 @@ pub mod meshes_collision {
     pub mod saved {
         pub use r_engine_kinds::meshes_collision::saved::in_kinds;
     }
+    #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
     pub use crate::meshes_collision::in_engine::Meshes;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::cached;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::cloned;
@@ -237,6 +238,10 @@ pub mod meshes_collision {
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::query_bounds;
     pub use crate::meshes_collision::in_engine::receive;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::received;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::meshes_collision::created::Created;
     #[allow(unused_imports)] pub(crate) use r_engine_project::project::plan::in_project::Unmodeled;
 }

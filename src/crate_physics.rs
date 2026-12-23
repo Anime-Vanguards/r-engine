@@ -237,6 +237,10 @@ pub mod meshes_collision {
     pub use crate::meshes_collision::in_physics::geometry;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_physics::has_indexed_meshes;
     pub use crate::meshes_collision::in_physics::ray_geometry;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     pub use r_engine_engine::meshes_collision::in_engine::Meshes;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::meshes_collision::in_engine::changed;
     pub use r_engine_engine::meshes_collision::in_engine::mass;

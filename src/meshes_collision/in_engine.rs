@@ -1,11 +1,12 @@
 //! What the crate `engine` has of `meshes_collision`, which itself is in `kinds`
 
 use super::*;
-use crate::dom::in_base::InstanceId;
-use crate::in_engine::State;
-use crate::reflection::ClassId;
-use crate::reflection::NameId;
-use crate::reflection::Reflection;
+use crate::ClassId;
+use crate::InstanceId;
+use crate::NameId;
+use crate::Reflection;
+use crate::State;
+use crate::Value;
 use crate::world::frame;
 use glam::Mat3;
 use glam::Vec3;
@@ -65,6 +66,8 @@ pub struct Meshes {
     pub triangle_mesh: ClassId,
     #[doc(hidden)]
     pub initial_size: NameId,
+    #[doc(hidden)]
+    pub mesh_id: Option<NameId>,
     /// Arena slots are cleared before reuse. No map lookup is needed on a part's mass or collider read.
     #[doc(hidden)]
     pub parts: RefCell<Vec<Option<Rc<Source>>>>,
@@ -91,6 +94,11 @@ impl Meshes {
     #[inline]
     pub fn is_mesh(&self, state: &State, part: InstanceId) -> bool {
         self.reflection.class(state.dom.at(part).class).is_a(self.triangle_mesh)
+    }
+
+    fn is_default_head(&self, state: &State, part: InstanceId) -> bool {
+        matches!(self.mesh_id.and_then(|name| state.dom.raw_get(part, name)),
+            Some(Value::String(uri)) if uri.as_bytes().strip_suffix(DEFAULT_HEAD.as_bytes()).is_some_and(|rest| !rest.last().is_some_and(u8::is_ascii_digit)))
     }
 
     #[doc(hidden)]
@@ -175,6 +183,9 @@ pub fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option
         Some(Mass { moments, bounds: source.collision_bounds() })
     });
     let Some(mass) = mass else {
+        if matches!(source.input, Input::Empty) && meshes.is_default_head(state, part) {
+            return Some(DEFAULT_HEAD_MASS.scaled(size, size.max(Vec3::splat(0.05)), density, false));
+        }
         let (volume, tensor, centre) = physical_box(size);
         return Some((volume * density, tensor * density, centre));
     };

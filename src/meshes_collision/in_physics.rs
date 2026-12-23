@@ -1,10 +1,10 @@
 //! What the crate `physics` has of `meshes_collision`, which itself is in `kinds`
 
 use super::*;
-use crate::dom::in_base::InstanceId;
-use crate::in_engine::Engine;
-use crate::in_engine::State;
-use crate::reflection::NameId;
+use crate::Engine;
+use crate::InstanceId;
+use crate::NameId;
+use crate::State;
 use crate::world::frame;
 use crate::world::physics::collide::Pose;
 use crate::world::physics::collide::Shape;
@@ -23,7 +23,7 @@ pub fn install(engine: &Engine) {
     let reflection = &engine.reflection;
     let (Some(class), Some(initial_size)) = (reflection.class_id("TriangleMeshPart"), reflection.name_id("InitialSize")) else { return };
     engine.state.borrow_mut().mesh_collision = Some(Box::new(Meshes {
-        reflection: reflection.clone(), triangle_mesh: class, initial_size,
+        reflection: reflection.clone(), triangle_mesh: class, initial_size, mesh_id: reflection.name_id("MeshId"),
         parts: Default::default(), empty: OnceCell::new(), surfaces: Default::default(), created: Default::default(),
     }));
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {

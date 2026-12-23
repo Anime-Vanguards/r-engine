@@ -724,6 +724,8 @@ In the two 0.747 takes, a downward ray on the saved tetrahedron at X 1.3, Z 0.2 
 
 A welded Massless follower with incomplete saved mass contributes zero to AssemblyMass and AssemblyCenterOfMass. Both members use the identity tensor for the torque conversion methods. If the incomplete part contributes mass, the assembly reports NaN mass and the root’s centre before its first completed physics step. The members then leave Workspace. A finite CFrame lets a detached part serve as the input to GetPartsInPart. Reparenting puts it back among the query targets.
 
+The head of a default R15 rig carries no saved physics data. It weighs as its mesh does, 0.694426 of its box, with the mesh's own centre and inertia, whatever its `Size` ([probe](../tools/parity/probes/studio_head_mass.luau)).
+
 Three and four welded children that were explicitly unanchored contribute in release order, with the highest-RootPriority child exchanged with the last, so changing the release order alone can change the final float of AssemblyMass and some inertia components. This is unverified: it was fitted to simulator recordings that are no longer an allowed source.
 
 A playing 0.747 client measured a mass of 9.5 at unit density for a pair of disjoint blocks in every fidelity, both as an EditableMesh-created MeshPart and as a union. Doubling each dimension raised the mass to 76. The bounding box enclosed 54 cubic studs. A ray through the gap hit the Box and Hull surfaces. A saved tetrahedron weighed 4/3 and had local center (0.5, 0.5, 0.5). Removing its mass fields gave mass 8 at unit density while leaving the tetrahedral collision surface in place.

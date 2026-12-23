@@ -97,6 +97,22 @@ pub struct Mass {
     pub bounds: Option<Bounds>,
 }
 
+/// The mesh of the default R15 head, which live rigs carry with no saved physics data. Its MeshPart, CollisionFidelity Box, weighs as
+/// its mesh does and not as its box: these are the Mass, CenterOfMass and torque readings of one with Size (1, 1, 1) and density 1
+/// divided out (Studio 0.751, tools/parity/probes/studio_head_mass.luau); sizes (2, 2, 2), (1, 2, 3) and (3, 1, 0.5) scale from them.
+#[doc(hidden)]
+pub const DEFAULT_HEAD: &str = "123480233606534";
+#[doc(hidden)]
+pub const DEFAULT_HEAD_MASS: Mass = Mass {
+    moments: Moments {
+        volume: 0.694_426_06,
+        centre: Vec3::new(9.202_242e-6, 0.001_586_134_4, -2.879_588_1e-5),
+        diag: Vec3::new(0.088_712_8, 0.079_376_76, 0.088_505_04),
+        cross: Vec3::new(2.713_581_8e-6, 2.080_364_3e-6, 0.000_462_663_24),
+    },
+    bounds: Some(Bounds::Part),
+};
+
 fn box_squares(size: Vec3) -> Vec3 {
     let sq = size * size;
     Vec3::new(sq.y + sq.z, sq.x + sq.z, sq.x + sq.y)

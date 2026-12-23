@@ -331,6 +331,10 @@ pub mod meshes_collision {
         pub use r_engine_physics::meshes_collision::saved::*;
     }
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_anim::created;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     pub use r_engine_engine::meshes_collision::in_engine::Meshes;
     pub use r_engine_engine::meshes_collision::in_engine::mass;
     pub use r_engine_engine::meshes_collision::in_engine::receive;
