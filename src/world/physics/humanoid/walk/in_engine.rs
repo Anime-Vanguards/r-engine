@@ -125,10 +125,14 @@ impl Runner {
         if !tiles() { return false; }
         let Shape::Box { half } = &piece.shape else { return false };
         let under = Bounds::of_collider(piece);
-        let top = self.origin.y + self.half.y;
-        b.meta[piece.body].anchored && piece.pose.rot.y_axis == Vec3::Y && piece.pose.pos.y + half.y <= top && !piece.interested
+        let floor = self.origin.y + self.half.y;
+        let top = piece.pose.pos.y + half.y;
+        // (the rider stands on the mean of its five walk rays, which a lower box under any of them brings down)
+        let rays = if top < floor { 0.8 * self.drive.size.z } else { 0.0 };
+        let (lo, hi) = (self.roots.lo - rays, self.roots.hi + rays);
+        b.meta[piece.body].anchored && piece.pose.rot.y_axis == Vec3::Y && top <= floor && !piece.interested
             && matches!(piece.floor_geometry, FloorGeometry::Collider)
-            && (under.hi.x < self.roots.lo.x || self.roots.hi.x < under.lo.x || under.hi.z < self.roots.lo.z || self.roots.hi.z < under.lo.z)
+            && (under.hi.x < lo.x || hi.x < under.lo.x || under.hi.z < lo.z || hi.z < under.lo.z)
     }
 
     #[doc(hidden)]

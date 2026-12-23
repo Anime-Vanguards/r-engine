@@ -50,6 +50,28 @@ fn check(context: RunContext, case: &str) {
 }
 
 #[test]
+fn a_ledge_among_the_five_walk_rays_holds_their_mean_height() {
+    // Readings of 2026-12-23 (two Roblox 0.751 play tests): a character that stood with one of the five
+    // rays over a one-stud box stood 0.2 stud up, and one standing beside a box its rays miss stood on the floor.
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, r#"
+            local floor = Instance.new("Part")
+            floor.Name, floor.Anchored, floor.Size, floor.Position, floor.Parent = "LedgeFloor", true, Vector3.new(60, 1, 60), Vector3.new(500, -.5, 0), workspace
+            local box = Instance.new("Part")
+            box.Name, box.Anchored, box.Size, box.Parent = "LedgeBox", true, Vector3.new(8, 1, 6), workspace
+            for _, case in { { 3.7, .2 }, { 3.3, .4 }, { 2.9, .6 }, { 3.9, 0 } } do
+                box.Position = Vector3.new(500, .5, case[1])
+                root.CFrame = CFrame.new(500, h.HipHeight + 3 + case[2], 0)
+                root.AssemblyLinearVelocity = Vector3.zero
+                frames(90)
+                local up = root.Position.Y - 3 - h.HipHeight
+                assert(math.abs(up - case[2]) < .002, `{case[1]}: {up}`)
+            end
+        "#);
+    }
+}
+
+#[test]
 fn walking_batch_dead_heads_still_recover_on_motion_after_detaching() {
     // A death that broke the joints gives the model's head CanCollide back
     // each step, a replacement's too. With BreakJointsOnDeath off it never
@@ -1097,7 +1119,9 @@ fn humanoid_senses_a_narrow_opening_at_the_measured_floor_relative_heights() {
         (2, 0.0, 3.01, 3.01, false), (2, 0.0, 3.01, 2.96, false), (2, 0.5, 3.46, 3.47, true),
         (2, 0.0, 3.46, 3.47, false), (3, 0.0, 3.1999985, 3.2000015, false),
     ] {
-        check(RunContext::Server, &format!(r#"
+        let (engine, lua) = scene(RunContext::Server);
+        run(&lua, &engine, &format!(r#"{RIG}
+            frames(75)
             root.Size = Vector3.new(2, {root_y}, 1)
             h.AutoRotate, h.HipHeight, h.WalkSpeed = false, {hip}, 0
             frames(90)
@@ -1107,12 +1131,21 @@ fn humanoid_senses_a_narrow_opening_at_the_measured_floor_relative_heights() {
             end
             wall("Lower", 0.5, {low})
             wall("Upper", {high}, 6.1)
-            local entered = false
-            h.StateChanged:Connect(function(_, state) if state == Enum.HumanoidStateType.Climbing then entered = true end end)
+            shared.entered = false
+            h.StateChanged:Connect(function(_, state) if state == Enum.HumanoidStateType.Climbing then shared.entered = true end end)
             h:Move(-Vector3.zAxis)
-            frames(6)
-            assert(entered == {climbs}, tostring(entered) .. " at " .. tostring(root.Position))
+            local held = CFrame.new(0, root.Position.Y, 0)
+            function shared.hold()
+                root.CFrame, root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = held, Vector3.zero, Vector3.zero
+            end
         "#));
+        // (the recording's root stays exactly there for all 4,202 frames. Standing free it would rise by a fifth of the wall top
+        // under its front ray, so it is put back before every tick)
+        for _ in 0..24 {
+            run(&lua, &engine, "shared.hold()");
+            crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
+        }
+        run(&lua, &engine, &format!("assert(shared.entered == {climbs}, `{low} to {high}: {{shared.entered}}`)"));
     }
 }
 

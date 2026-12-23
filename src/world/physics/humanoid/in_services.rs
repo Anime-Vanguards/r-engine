@@ -74,8 +74,8 @@ impl RigInServices for Rig {
         let observation = if senses && reach > 0.0 {
             let can_step = drive.state == RUNNING && self.support_speed.is_some();
             let direction = drive.walk.scaled();
-            let sample_walk = drive.state == RUNNING && direction != Vec3::ZERO && self.material_frame != Some(step.state.sched.frame);
-            footprint.sense(step, body, self.sensor, direction.normalize_or_zero(), can_step, sample_walk)
+            let sample_ledge = drive.state == RUNNING && self.material_frame != Some(step.state.sched.frame);
+            footprint.sense(step, body, self.sensor, direction.normalize_or_zero(), can_step, sample_ledge && direction != Vec3::ZERO, sample_ledge)
         } else { floor::Observation::default() };
         let ladder = if observation.possible_ladder || drive.state == CLIMBING || !senses && climbs {
             let sample_floor = observation.wall_floor.filter(|&y| {

@@ -54,9 +54,9 @@ impl Footprint {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn sense(&self, step: &Step<'_>, owner: BodyId, sensor: Sensor, facing: Vec3, can_step: bool, sample_walk: bool) -> Observation {
+    pub fn sense(&self, step: &Step<'_>, owner: BodyId, sensor: Sensor, facing: Vec3, can_step: bool, sample_walk: bool, sample_ledge: bool) -> Observation {
         let mut extent = self.right.abs() * self.half.x + self.back.abs() * self.half.z;
-        if sample_walk { extent = extent.max(self.walk_span().abs()); }
+        if sample_ledge { extent = extent.max(self.walk_span().abs()); }
         let leading = facing * (facing.dot(self.right).abs() * self.half.x + facing.dot(self.back).abs() * self.half.z);
         if can_step { extent = extent.max(leading.abs()); }
         let face = self.centre - self.back * self.front;
@@ -71,6 +71,7 @@ impl Footprint {
         let mut tread: Option<Surface> = None;
         let mut possible_ladder = false;
         let mut possible_slope = false;
+        let mut possible_ledge = false;
         let mut clear = true;
         // step-dimensions: a four-stud standing height allowed a 3.2-stud step
         // with a two-stud root, and a 2.4-stud step with a four-stud root.
@@ -83,11 +84,15 @@ impl Footprint {
             if !sensor.allows(piece) { return; }
             let Some((pose, surface)) = FloorRay::for_piece(step, piece) else { return };
             let level = tie_level(step, piece);
-            if sample_walk && (!matches!(surface, FloorRay::Primitive(Shape::Box { .. })) || pose.rot.y_axis.y.abs() != 1.0) {
-                possible_slope = true;
-            }
             let inverse = pose.rot.transpose();
             let local = inverse * (self.centre - pose.pos);
+            if sample_ledge {
+                if let FloorRay::Primitive(Shape::Box { half }) = &surface && pose.rot.y_axis.y.abs() == 1.0 {
+                    // A box that reaches under all five walk rays gives them one height. One that ends among them is a ledge.
+                    let span = (inverse * self.walk_span()).abs();
+                    possible_ledge |= local.x.abs() + span.x >= half.x || local.z.abs() + span.z >= half.z;
+                } else { possible_slope |= sample_walk; }
+            }
             let d = inverse * (Vec3::NEG_Y * self.reach);
             let x = inverse * (self.right * self.half.x);
             let z = inverse * (self.back * self.half.z);
@@ -153,8 +158,11 @@ impl Footprint {
             let base = centre.filter(|s| s.height > sample.height).unwrap_or(sample);
             tread.filter(|s| s.part != base.part && s.height > base.height).unwrap_or(base)
         });
-        let walk_plane = if possible_slope && floor.is_some() {
-            self.walk_plane(step, owner, sensor, min_depth)
+        let walk_plane = if (possible_slope || possible_ledge) && floor.is_some() {
+            self.walk_plane(step, owner, sensor, min_depth).map(|plane| {
+                let level = plane.flat && floor.is_some_and(|s| (s.height - plane.height).abs() <= 0.0001);
+                WalkPlane { level, ..plane }
+            }).filter(|plane| possible_slope || plane.ledge())
         } else { None };
         // A toe can already be over a riser while the root still faces its wall.
         let wall_floor = centre.filter(|s| possible_ladder && s.normal == Vec3::Y && step.inverse_mass(s.body) == 0.0
@@ -201,7 +209,10 @@ impl Footprint {
         // On the slow 30-degree crossings, the suspension used the mean of the
         // five hit heights at frame start, then -n.y * dot(n.xz, travel.xz)
         // during the frame. Extrapolating each face to the root missed by 0.114 stud.
-        Some(WalkPlane { normal, origin: self.centre, height: self.centre.y - depth / 5.0, stationary })
+        // A character that walked off a one-stud pad came down by the same mean: its target fell 0.2 stud as each ray passed the edge,
+        // and one standing with a single ray over the pad stood 0.2 stud up (Roblox 0.751 client readings of 2026-12-23: steps of
+        // 0.3 to 2 studs up and down and gaps, walked at 16 and 6.4 studs/s, every printed digit).
+        Some(WalkPlane { normal, origin: self.centre, height: self.centre.y - depth / 5.0, stationary, flat: uniform && first == Vec3::Y, level: false })
     }
 }
 

@@ -8,7 +8,7 @@ pub mod activity {
 pub mod floor {
     pub use r_engine_services::world::physics::humanoid::floor::*;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Sensor, Surface};
+    pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Sensor, Surface, WalkPlane};
 }
 #[doc(hidden)]
 pub mod climb {
@@ -190,6 +190,9 @@ impl rows::Source for Motors {
             r.parts_frame = Some(step.state.sched.frame);
             let verify = walkers.check && r.first_observation.is_some() && r.material_frame == Some(step.state.sched.frame);
             let (observation, ladder) = r.first_observation.take().unwrap_or_else(|| r.observe(step, body, pose));
+            // slopes-steps: at each pavement/ramp crossing the same blend
+            // drove every tick in the frame, including after a ray crossed the seam.
+            if r.material_frame != Some(step.state.sched.frame) { r.walk_plane = observation.walk_plane; }
             if verify {
                 let (expected, climb) = r.observe(step, body, pose);
                 let bits = |s: floor::Surface| (s.body, s.part, s.point.to_array().map(f32::to_bits), s.height.to_bits(),
@@ -207,13 +210,11 @@ impl rows::Source for Motors {
             } else { (pose.pos.y, None) };
             let isolated_floor = walk_pairs.is_some();
             let floor = observation.floor.filter(|_| drive.state != DEAD);
-            // slopes-steps: at each pavement/ramp crossing the same blend
-            // drove every tick in the frame, including after a ray crossed the seam.
-            if r.material_frame != Some(step.state.sched.frame) { r.walk_plane = observation.walk_plane; }
             r.feedback.ladder = ladder.is_some();
+            let walk_plane = r.walk_plane.filter(|_| drive.state == RUNNING && floor.is_some_and(|s| step.inverse_mass(s.body) == 0.0));
+            let ledge = walk_plane.is_some_and(floor::WalkPlane::ledge);
             let lift = floor.map_or(0.0, |s| {
-                let height = r.walk_plane.filter(|_| drive.state == RUNNING && step.inverse_mass(s.body) == 0.0)
-                    .and_then(|plane| plane.support_height(pose.pos)).unwrap_or(s.height);
+                let height = walk_plane.and_then(|plane| plane.support_height(pose.pos)).unwrap_or(s.height);
                 height + drive.clearance - support_y
             });
             let lift = r.sampled_lift(incoming, floor, lift);
@@ -250,7 +251,7 @@ impl rows::Source for Motors {
             // A supported rider raised above the target can coast or be pulled
             // back on this tick. The direct-write and lowered-floor controls
             // agree. Larger HipHeight changes keep their existing suspension.
-            let above_target = isolated_floor && sensed && lift < 0.0;
+            let above_target = (isolated_floor || ledge) && sensed && lift < 0.0;
             let lowering = if above_target { motion::pulls_down(lift, drive_relative.y, drive.clearance, step.dt) } else { lowering };
             // In walking/other both roots kept ground traction while a side
             // contact gave them small positive vertical speeds. A loaded spring
@@ -366,7 +367,7 @@ impl rows::Source for Motors {
                     let speed = motion::support_speed(lift, v, step.dt);
                     // yaw-height-cadence: after a 0.20-stud rise at g=24, upward speed
                     // lost at most 0.4 per four ticks, even while the floor was sensed.
-                    if isolated_floor && lift >= 0.0 { speed.max(v - drive.gravity * step.dt) } else { speed }
+                    if isolated_floor && !ledge && lift >= 0.0 { speed.max(v - drive.gravity * step.dt) } else { speed }
                 };
                 let target = if r.onset && !isolated_floor {
                     // standing-onset: hold position for two velocity ticks and integrate
@@ -684,7 +685,7 @@ pub(in crate::world) fn observe_replica(engine: &Engine, state: &mut State, id: 
     let sensor = Sensor { pair_margin: false, group: super::group_index(state, root, names.group).map_or(0, |g| 1 << g),
         material_name: names.material, truss: names.truss };
     let footprint = Footprint::from_pose(pose, root_size, reach, 0.0);
-    let floor = footprint.sense(&step, body, sensor, Vec3::ZERO, false, false).floor;
+    let floor = footprint.sense(&step, body, sensor, Vec3::ZERO, false, false, false).floor;
     let machine = state_machine::state_now(state, &engine.reflection, id);
     let material = floor.filter(|_| machine != Some(DEAD)).and_then(|s| s.material).unwrap_or(names.air);
     let seat = floor.filter(|s| pose.pos.y - s.height <= clearance + 0.00001
