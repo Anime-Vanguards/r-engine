@@ -563,6 +563,7 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::services::players::in_engine::in_players;
         pub use r_engine_lualib::services::players::in_lualib;
         #[allow(unused_imports)] pub(crate) use r_engine_lualib::services::players::in_lualib::join;
+        pub use r_engine_motion::services::players::in_motion;
         pub use r_engine_services::services::players::*;
         pub use r_engine_sync::services::players::in_sync;
     }

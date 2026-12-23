@@ -734,9 +734,17 @@ pub mod services {
         pub use r_engine_guiserv::services::physics::*;
     }
     pub mod players {
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::services::players::in_engine::kicked_itself;
         pub use r_engine_lualib::services::players::in_lualib;
         pub use r_engine_services::services::players::*;
+        #[doc(hidden)]
+        pub mod in_motion;
+        #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        #[allow(unused_imports)] pub(crate) use crate::services::players::in_motion::load_character;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Muted;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::services::players::in_engine::kicked_itself;
     }
     pub use r_engine_guiserv::services::text_focus;
     pub mod tools {

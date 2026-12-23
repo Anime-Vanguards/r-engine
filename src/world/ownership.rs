@@ -9,7 +9,9 @@
 //! Automatic ownership gives each player its character, and any other free assembly to the player whose character is
 //! nearest, within a radius that grows while the player stays ([`AUTO_RADIUS`]). A server script's write of such a body's
 //! motion takes it back for three seconds ([`SERVER_WRITE_HOLD`]). R_ENGINE_AUTO_OWNER_DISTANCE=0 keeps every such body the
-//! server's.
+//! server's. The server takes a player's character back when its Humanoid dies and steps the corpse itself, its loose parts
+//! too; an NPC's corpse stays with the owner a script gave it (tools/parity/probes/loopback/dead_head_replication.luau, Studio
+//! 0.747).
 //!
 //! A new owner goes on from its own view of the body, and a former one keeps its own last state until the new owner's
 //! poses reach it: a grant carries no motion, and a client
@@ -112,7 +114,7 @@ fn snapshot(state: &State, engine: &Engine, root: InstanceId, h: Option<Instance
         frame: frame::affine_of(named("CFrame")),
         linear: named("AssemblyLinearVelocity").and_then(frame::vector_of).unwrap_or(Vec3::ZERO),
         angular: named("AssemblyAngularVelocity").and_then(frame::vector_of).unwrap_or(Vec3::ZERO),
-        state: h.and_then(|id| super::humanoid::state_now(state, &engine.reflection, id)),
+        state: h.and_then(|id| Some((id, super::humanoid::state_now(state, &engine.reflection, id)?))),
     })
 }
 
@@ -241,7 +243,7 @@ fn owns(state: &State, root: InstanceId, player: InstanceId, serial: u64) -> boo
         && state.ownership.owner(root) == Some(player)
 }
 
-/// Server: an owner's pose of `root` (and its humanoid's state, for its character), unless the body can take none
+/// Server: an owner's pose of `root` (and the state of the Humanoid it carries), unless the body can take none
 fn apply_pose(engine: &Engine, state: &mut State, player: InstanceId, root: InstanceId, motion: Motion) {
     if state.dom.get(root).is_none()
         || !state.dom.is_descendant_of(root, engine.world().workspace)
@@ -256,17 +258,24 @@ fn apply_pose(engine: &Engine, state: &mut State, player: InstanceId, root: Inst
     state.ownership.from_player = Some(player);
     gravity::receive_motion(engine, state, root, motion.frame, motion.linear, motion.angular);
     state.ownership.from_player = None;
-    if let Some(to) = motion.state
-        && let Some((h, body)) = character_body(state, engine, player)
-        && body == root {
+    if let Some((h, to)) = motion.state
+        && let Some(part) = super::humanoid::root_part(state, &engine.reflection, h)
+        && joints::grid_root(state, &engine.reflection, part) == root {
         super::humanoid::receive_state(engine, state, h, to);
     }
 }
 
 /// Server: automatic ownership by distance ([`AUTO_RADIUS`]). A free assembly in the Workspace that is no character, was
 /// first seen [`AUTO_DELAY`] frames ago or more and is not one a server write took back goes to the player whose character
-/// root is nearest, if it lies within that player's radius (`players`: each connected player's join frame).
-fn by_distance(engine: &Engine, state: &mut State, players: &FxHashMap<InstanceId, u64>, wanted: &mut FxHashMap<InstanceId, InstanceId>) {
+/// root is nearest, if it lies within that player's radius (`players`: each connected player's join frame). The parts of `corpses`,
+/// the players' dead characters, go to no one.
+fn by_distance(
+    engine: &Engine,
+    state: &mut State,
+    players: &FxHashMap<InstanceId, u64>,
+    corpses: &[InstanceId],
+    wanted: &mut FxHashMap<InstanceId, InstanceId>,
+) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_AUTO_OWNER_DISTANCE, &ON, |v| v != Some("0")) {
         return;
@@ -294,6 +303,9 @@ fn by_distance(engine: &Engine, state: &mut State, players: &FxHashMap<InstanceI
             }
             let first = *seen.entry(root).or_insert_with(|| before.get(&root).copied().unwrap_or(now));
             if now < first + AUTO_DELAY || state.ownership.characters.contains_key(&root) || state.ownership.taken.contains_key(&root) {
+                continue;
+            }
+            if corpses.iter().any(|&model| state.dom.is_descendant_of(root, model)) {
                 continue;
             }
             let nearest = centres
@@ -348,11 +360,15 @@ fn assign(engine: &Engine, frame_end: bool) {
     let now = state.sched.heartbeat_count;
     state.ownership.characters.clear();
     let mut players = FxHashMap::default();
+    let mut corpses = Vec::new();
     for player in links.iter().filter_map(|b| connected_player(b)) {
         players.insert(player, *state.ownership.joined.entry(player).or_insert(now));
-        if let Some((_, root)) = character_body(&mut state, engine, player)
-            && !joints::is_anchored(&state, root) {
-            state.ownership.characters.insert(root, player);
+        if let Some((h, root)) = character_body(&mut state, engine, player) {
+            if super::humanoid::is_dead(&state, h) {
+                corpses.extend(character(&state, engine, player));
+            } else if !joints::is_anchored(&state, root) {
+                state.ownership.characters.insert(root, player);
+            }
         }
     }
     state.ownership.joined.retain(|player, _| players.contains_key(player));
@@ -370,7 +386,7 @@ fn assign(engine: &Engine, frame_end: bool) {
     }
     let mut wanted = std::mem::take(&mut state.ownership.desired);
     wanted.clear();
-    by_distance(engine, &mut state, &players, &mut wanted);
+    by_distance(engine, &mut state, &players, &corpses, &mut wanted);
     wanted.extend(&state.ownership.characters);
     for (&root, &owner) in state.ownership.manual.iter().chain(&state.ownership.held) {
         if let Some(player) = owner {
@@ -469,6 +485,21 @@ pub(super) fn restore_velocities(state: &mut State, reflection: &crate::Reflecti
     state.ownership.transient_velocity = pending;
 }
 
+/// Client: the Humanoid each of the `bodies` it moves carries, whose state goes to the server with the body's pose: its own
+/// character's, else an NPC's. So an NPC that dies on the client of a lost neck is dead on the server too, and the server's Health
+/// 0 comes back (Studio 0.747: tools/parity/probes/loopback/neck_lost_replication.luau).
+fn carried(state: &mut State, engine: &Engine, bodies: &FxHashMap<InstanceId, u64>) -> FxHashMap<InstanceId, InstanceId> {
+    let mut found = FxHashMap::default();
+    for (body, h) in super::humanoid::moved_by(state, &engine.reflection, bodies) {
+        found.entry(body).or_insert(h);
+    }
+    if let Some(player) = engine.world().local_player
+        && let Some((h, body)) = character_body(state, engine, player) {
+        found.insert(body, h);
+    }
+    found
+}
+
 pub(crate) fn finish_step(engine: &Engine) {
     let Some(endpoint) = engine.loopback() else { return };
     if endpoint.side != Side::Client {
@@ -479,14 +510,13 @@ pub(crate) fn finish_step(engine: &Engine) {
         super::physics::events::reports::send(engine, &mut state, &endpoint.bridge, &FxHashMap::default());
         return;
     }
-    let player_body = engine.world().local_player.and_then(|p| character_body(&mut state, engine, p));
     let roots = std::mem::take(&mut state.ownership.local);
+    let humanoids = carried(&mut state, engine, &roots);
     for (&root, &serial) in &roots {
         if state.dom.get(root).is_none() || !state.dom.is_descendant_of(root, engine.world().workspace) || joints::is_anchored(&state, root) {
             continue;
         }
-        let h = player_body.filter(|&(_, body)| body == root).map(|(h, _)| h);
-        let Some(current) = snapshot(&state, engine, root, h) else { continue };
+        let Some(current) = snapshot(&state, engine, root, humanoids.get(&root).copied()) else { continue };
         if state.ownership.last.get(&root) != Some(&current) {
             send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion: current });
             state.ownership.last.insert(root, current);
@@ -574,6 +604,8 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     match *msg {
         Packet::Pose { root, serial, motion } => {
             let Some(root) = ids.to_server.get(root) else { return };
+            let mut motion = motion;
+            motion.state = motion.state.and_then(|(h, to)| Some((ids.to_server.get(h)?, to)));
             // (`--receive-buffer`: the pose shows SERVER_DELAY frames on, if the player still owns the body then)
             if state.ownership.receive_buffer {
                 let now = state.sched.heartbeat_count;

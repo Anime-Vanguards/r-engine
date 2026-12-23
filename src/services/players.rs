@@ -188,7 +188,8 @@ pub fn write_character(engine: &Engine, player: InstanceId, value: Value) -> boo
 }
 
 /// What a spawn copies (StarterPack's, StarterGui's and the player's StarterGear's children), a project's waiting children made first
-fn materialize_templates(engine: &Engine, player: InstanceId) {
+#[doc(hidden)]
+pub fn materialize_templates(engine: &Engine, player: InstanceId) {
     let templates: Vec<InstanceId> = {
         let state = engine.state.borrow();
         let names = state.collection.departures.names.and_then(|names| names.spawn);
@@ -209,53 +210,28 @@ fn materialize_templates(engine: &Engine, player: InstanceId) {
     }
 }
 
-/// A server's load of a character the engine's Luau built and placed (server.luau LoadCharacter, measured in Roblox 0.747 sessions
-/// of a server and a client: tools/parity/probes/loopback/character_load.luau): CharacterRemoving with the old character, the old one
-/// leaving its parent, the player's Backpack made again ([`respawn_backpack`]), CharacterAdded, Character's Changed
-/// ([`set_character`]); then CharacterAppearanceLoaded when the appearance loaded with it (`appearance`); then the new character
-/// entering the Workspace. The PlayerGui's guis ([`reset_player_gui`]) come with it: the player's first spawn copies StarterGui's
-/// before the character enters the Workspace (a 0.747 client starts their LocalScripts before the character's: loopback_tests.rs
-/// a_rojo_place_boots_its_run_context_scripts_where_a_session_does), a later one makes those that reset on spawn again after it (a
-/// 0.747 client gets CharacterAdded before their PlayerGui.ChildAdded: r-interface play's GUI/screen guis recording; on the
-/// server, where they fall against the Workspace's ChildAdded is not measured). The old character is destroyed a second on, as a
-/// written one is. A server's first load then makes its SpawnerService ([`make_spawner`]). The engine's own step: muted (the
-/// call's price is the caller's, server.luau).
+/// Client: a `Msg::Fire` on its player that is no event but its server's word that the player's character loaded on a SpawnLocation
+/// (whether it was): the client makes its own SpawnerService then, none for a load without one ([`make_spawner`]).
 #[doc(hidden)]
-pub fn load_character(engine: &Rc<Engine>, player: InstanceId, model: InstanceId, appearance: bool) {
-    materialize_templates(engine, player);
-    let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    let (workspace, first) = {
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        let Some(names) = state.collection.departures.names else { return };
-        let first = !state.collection.departures.spawned.contains(&player);
-        set_character(&mut state, &engine.reflection, &hooks, player, Value::Instance(model), true, Spawn::Load);
-        if appearance && let Some(event) = names.appearance_loaded {
-            core::fire_event(&mut state, player, event, vec![Value::Instance(model)]);
-        }
-        if first {
-            reset_player_gui(&mut state, &engine.reflection, &hooks, player);
-        }
-        (state.collection.departures.workspace, first)
-    };
-    let _ = crate::lua::instance::set_parent(engine, model, workspace);
-    if !first {
-        reset_player_gui(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), player);
+pub fn loaded_on_spawn(client: &Rc<Engine>, name: NameId) -> bool {
+    let told = client.reflection.name(name) == "LoadCharacter";
+    if told {
+        make_spawner(client);
     }
-    make_spawner(engine);
-    drop(muted);
+    told
 }
 
 /// A server's SpawnerService: made by its first character load (LoadCharacter and its family, the engine's own loads), once the
 /// character is in the Workspace, as the DataModel's last child (its ChildAdded after the load's events), not Archivable, its Parent
 /// locked (Destroy and Parent writes refused), its Name writable; a game script's GetService and FindService answer it from then on,
-/// nil before (services/mod.rs). A script's Character write makes none. Measured in Roblox 0.747, two sessions:
-/// tools/parity/probes/loopback/character_placement.luau. (A client makes its own when its character spawns on a SpawnLocation:
-/// not followed, backlog CLIENT-SPAWNER-SERVICE.)
-fn make_spawner(engine: &Rc<Engine>) {
+/// nil before (services/mod.rs). A script's Character write makes none. A client makes its own when its player's character loads on
+/// a SpawnLocation, not at a load without one ([`loaded_on_spawn`]). Measured in Roblox 0.747, two sessions:
+/// tools/parity/probes/loopback/character_placement.luau.
+#[doc(hidden)]
+pub fn make_spawner(engine: &Rc<Engine>) {
     let game = {
         let state = engine.state.borrow();
-        if state.collection.departures.spawner || !state.collection.departures.server {
+        if state.collection.departures.spawner {
             return;
         }
         state.collection.game
@@ -279,7 +255,7 @@ fn make_spawner(engine: &Rc<Engine>) {
     engine.state.borrow_mut().dom.at_mut(spawner).set_flag(flags::PARENT_LOCKED, true);
 }
 
-/// Whether a server's SpawnerService is made ([`make_spawner`]): until then a game script's GetService and FindService of it answer nil
+/// Whether this side's SpawnerService is made ([`make_spawner`]): until then a game script's GetService and FindService of it answer nil
 pub(crate) fn spawner_made(state: &State) -> bool {
     state.collection.departures.spawner
 }
@@ -384,7 +360,8 @@ pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 
 /// Whether a Character change is a spawn: a server script's write of an instance
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Spawn {
+#[doc(hidden)]
+pub enum Spawn {
     No,
     /// The player gets a new Backpack with StarterGear's and StarterPack's copies before CharacterAdded ([`respawn_backpack`]) and,
     /// when the new character is in the DataModel, StarterGui's guis again after it ([`reset_player_gui`])
@@ -398,7 +375,8 @@ pub(crate) enum Spawn {
 /// it is an instance; then Changed and the property's signal (Changed's hooks after). With `takes_out` the old character is also
 /// destroyed a second on, unless the place's PlayerCharacterDestroyBehavior is Disabled or it is destroyed already. The value it
 /// holds: nothing. Returns whether the value changed.
-pub(crate) fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, player: InstanceId, new: Value, takes_out: bool, spawn: Spawn) -> bool {
+#[doc(hidden)]
+pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, player: InstanceId, new: Value, takes_out: bool, spawn: Spawn) -> bool {
     let Some(names) = state.collection.departures.names else { return false };
     let held = match state.dom.at(player).stored(names.character) {
         Some(Value::Instance(old)) => Some(*old),
@@ -552,7 +530,8 @@ fn respawn_backpack(state: &mut State, reflection: &Reflection, hooks: &Hooks, p
 /// after CharacterAdded and before Character's Changed, the guis in the PlayerGui that reset on spawn are destroyed, the last
 /// first, and StarterGui's are copied in again in StarterGui's order; the player's first spawn copies all of StarterGui's. A gui
 /// that resets is any but a LayerCollector whose ResetOnSpawn is false (a Folder resets). Muted, as [`respawn_backpack`].
-fn reset_player_gui(state: &mut State, reflection: &Reflection, hooks: &Hooks, player: InstanceId) {
+#[doc(hidden)]
+pub fn reset_player_gui(state: &mut State, reflection: &Reflection, hooks: &Hooks, player: InstanceId) {
     let Some(names) = state.collection.departures.names else { return };
     let (Some(spawn), Some(class), Some(game)) = (names.spawn, names.player_gui, state.collection.game) else { return };
     let Some(gui) = state.dom.find_child_of_class(player, class) else { return };

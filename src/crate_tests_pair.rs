@@ -32,6 +32,7 @@ pub(crate) mod profiler_prices_tests;
 pub(crate) mod profiler_vm_tests;
 pub use ::std::path::PathBuf;
 pub use r_engine_test_help::test_temp;
+mod loopback_character_tests;
 pub mod player_scripts {
     pub use r_engine::player_scripts::*;
     pub mod tests {

@@ -441,7 +441,8 @@ fn hidden_service(engine: &Engine, name: &str) -> bool {
     if HIDDEN_SERVICES.binary_search(&name).is_err() {
         return !engine.options.edit_mode() && !engine.options.server() && name == "ClusterPacketCache";
     }
-    // (a server's SpawnerService once its first character load made it: players.rs make_spawner)
+    // (a server's SpawnerService once its first character load made it, a client's once its character loaded on a SpawnLocation:
+    // players.rs make_spawner)
     if name == "SpawnerService" && players::spawner_made(&engine.state.borrow()) {
         return false;
     }

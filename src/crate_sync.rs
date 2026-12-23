@@ -560,6 +560,7 @@ pub mod services {
     }
     pub mod players {
         pub use r_engine_lualib::services::players::in_lualib;
+        pub use r_engine_motion::services::players::in_motion;
         pub use r_engine_services::services::players::*;
         #[doc(hidden)]
         pub mod in_sync;

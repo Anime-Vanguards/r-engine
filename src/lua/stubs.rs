@@ -366,9 +366,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "SpawnCharacter",
-        super::lua_fn(lua, move |_, (player, model, appearance): (LuaValue, LuaValue, bool)| {
+        super::lua_fn(lua, move |_, (player, model, appearance, on_spawn): (LuaValue, LuaValue, bool, bool)| {
             let (player, model) = (instance_of(&player)?, instance_of(&model)?);
-            crate::services::players::load_character(&e, player, model, appearance);
+            crate::services::players::load_character(&e, player, model, appearance, on_spawn);
             Ok(())
         })?,
     )?;

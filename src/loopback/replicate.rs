@@ -2384,7 +2384,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::services::physics::apply_model_snapshot(client, copy, *snapshot);
         }
         Msg::Fire { id, name, values } => {
-            if super::regions::told(client, endpoint, name, &values) {
+            if super::regions::told(client, endpoint, name, &values) || crate::services::players::loaded_on_spawn(client, name) {
                 return Ok(());
             }
             let Some(copy) = live(id) else { return Ok(()) };
@@ -2710,7 +2710,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             crate::services::physics::apply_model_snapshot(client, copy, (**snapshot).clone());
         }
         Msg::Fire { id, name, values } => {
-            if super::regions::told(client, endpoint, *name, values) {
+            if super::regions::told(client, endpoint, *name, values) || crate::services::players::loaded_on_spawn(client, *name) {
                 return Ok(());
             }
             let Some(copy) = live(*id) else { return Ok(()) };

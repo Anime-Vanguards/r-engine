@@ -73,6 +73,7 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
+use rustc_hash::FxHashMap;
 
 use super::{camera, frame, joints, parts, physics::humanoid::{WalkInput, ragdoll}};
 use crate::{
@@ -103,7 +104,7 @@ use crate::world::physics::humanoid::in_services::FeedbackInServices as _;
 const RUNNING_NO_PHYSICS: u8 = 10;
 const STRAFING_NO_PHYSICS: u8 = 11;
 
-/// How long a MoveTo walks before MoveToFinished(false), and how near the point ends it (measured: 0.99 studs does, 1 does not)
+/// How long a MoveTo walks before MoveToFinished(false)
 const WALK_SECONDS: f64 = 8.0;
 
 /// How near its point ends a MoveTo: what the root covers in a sixteenth of a second at the speed it has, whichever way it moves, and
@@ -969,6 +970,27 @@ fn jump_power(state: &State, names: &Names, id: InstanceId) -> f64 {
     state.dom.number(id, if with_power { names.jump_power } else { names.jump_height }).unwrap_or(0.0)
 }
 
+/// The Humanoids in the Workspace whose assembly is one of `bodies`, each after that assembly's root (world/ownership.rs).
+pub(super) fn moved_by(state: &mut State, reflection: &Reflection, bodies: &FxHashMap<InstanceId, u64>) -> Vec<(InstanceId, InstanceId)> {
+    let Some(names) = state.humanoids.names.clone() else { return Vec::new() };
+    let mut found = Vec::new();
+    for place in 0..state.humanoids.placed.len() {
+        let id = state.humanoids.placed[place];
+        if let Some(root) = stepped_root(state, reflection, &names, id) {
+            let body = super::joints::grid_root(state, reflection, root);
+            if bodies.contains_key(&body) {
+                found.push((body, id));
+            }
+        }
+    }
+    found
+}
+
+/// Whether the Humanoid is Dead on this side.
+pub(super) fn is_dead(state: &State, id: InstanceId) -> bool {
+    state.humanoids.kept.get(&id).is_some_and(|kept| kept.state == DEAD)
+}
+
 /// The state as a loopback run's server sends it to its client (NetworkHumanoidState, which no script reads and no Changed names).
 fn send(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, to: u8) {
     if engine.options.server() && engine.loopback.borrow().is_some() {
@@ -976,7 +998,8 @@ fn send(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, to: u
     }
 }
 
-/// A movement state from the character's owning client, on the server (world/ownership.rs); a dead Humanoid stays dead.
+/// The state of a Humanoid a client moves, its character's or an NPC's, on the server (world/ownership.rs); a dead Humanoid stays
+/// dead.
 pub(super) fn receive_state(engine: &Engine, state: &mut State, id: InstanceId, to: u8) {
     if to >= NONE { return; }
     if to != DEAD && state.dom.number(id, K::Health as NameId).is_some_and(|h| h <= 0.0)
@@ -1205,10 +1228,10 @@ fn switch_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow
 }
 
 fn change_state(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, to: u8) -> Result<(), Flow> {
-    let physical = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        if state.dom.boolean(id, names.evaluate) == Some(false) {
+    if engine.state.borrow().dom.boolean(id, names.evaluate) == Some(false) {
+        {
+            let mut state = engine.state.borrow_mut();
+            let state = &mut *state;
             let kept = state.humanoids.kept.entry(id).or_default();
             let from = kept.unevaluated.unwrap_or(RUNNING);
             if to != NONE {
@@ -1217,7 +1240,6 @@ fn change_state(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, t
                     state_events(state, names, id, from, to);
                 }
             }
-            return Ok(());
         }
         // (its Sounds change with it, before the frame's rule looks at them: tools/parity/probes/loopback/character_sounds_water.luau)
         super::character_sounds::take_moves(engine, false);

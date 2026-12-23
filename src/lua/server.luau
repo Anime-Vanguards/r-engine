@@ -2105,7 +2105,8 @@ end })[1]
 --   or its team's colour), else one of those it may use picked at random, else (0, 100, 0); on a spawn a random point of its top a
 --   stud in from the edges, or its centre when that top is small for the copy's box (Place); the character turned to the spawn's
 --   heading, its pivot as high above the point as it was above its lowest point, plus 0.01. A spawn with a Duration gives the
---   character a ForceField for that long. A server's first load makes its SpawnerService (services/players.rs make_spawner).
+--   character a ForceField for that long. A server's first load makes its SpawnerService, a load on a spawn the client's own
+--   (services/players.rs make_spawner).
 -- - When: a load that takes the avatar's appearance (Player.CanLoadCharacterAppearance on, no StarterCharacter) waits for it on
 --   R15, 11 frames for LoadCharacter and LoadCharacterBlocking and 29 for LoadCharacterAsync (10 to 12 and 27 to 30 measured:
 --   Roblox's web), 1 for a description's, 36 for a join's (JOIN_APPEARANCE); then it spawns, CharacterAppearanceLoaded among its
@@ -2418,7 +2419,7 @@ end
 		if Avatar and R6 then
 			Undressed[Model] = true
 		end
-		R.SpawnCharacter(Player, Model, Avatar ~= nil and not R6)
+		R.SpawnCharacter(Player, Model, Avatar ~= nil and not R6, Spawn ~= nil)
 		Mute(false)
 		if Avatar and R6 then
 			-- (an R6 rig's appearance comes after its spawn)

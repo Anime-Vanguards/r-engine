@@ -43,8 +43,9 @@ pub struct Motion {
     pub linear: Vec3,
     #[doc(hidden)]
     pub angular: Vec3,
+    /// The Humanoid the body carries (the sender's id) and its state
     #[doc(hidden)]
-    pub state: Option<u8>,
+    pub state: Option<(InstanceId, u8)>,
 }
 
 #[derive(Clone)]

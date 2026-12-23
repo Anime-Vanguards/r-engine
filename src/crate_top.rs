@@ -478,6 +478,7 @@ pub mod services {
     pub mod players {
         pub use r_engine_engine::services::players::in_engine;
         pub use r_engine_kinds::services::players::in_kinds;
+        pub use r_engine_motion::services::players::in_motion;
     }
     pub mod query {
         pub use r_engine_kinds::services::query::in_kinds;
