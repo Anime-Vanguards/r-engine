@@ -1,6 +1,7 @@
 //! In both six-tick-birth FUZZ takes, seed 8 held its height during pairs of
 //! force updates. Seed 163 used four separate advances when its sharp turn began.
 use glam::Vec3;
+use crate::State;
 use super::{BodyId, Rig, RUNNING, Step, floor::Observation};
 
 #[doc(hidden)]
@@ -18,6 +19,8 @@ pub struct Groups {
     pub riders: Vec<Rider>,
     #[doc(hidden)]
     pub qualified_tick: Option<usize>,
+    /// The tick a rider last moved by pairs: [`Groups::whole_pairs`]
+    paired_tick: Option<usize>,
 }
 
 #[derive(Default)]
@@ -32,9 +35,23 @@ pub struct Rider {
 }
 
 impl Groups {
-    pub fn from_environment() -> Self {
-        Self { enabled: crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_PAIRED_TRANSLATION).as_deref() == Some("1"), ..Self::default() }
+    /// On for a client with a player of its own, whose character Roblox steps so (0.751 client readings of 2026-12-23 over
+    /// steps of 0.3 to 2 studs). `R_ENGINE_HUMANOID_PAIRED_TRANSLATION=0` turns it off there and `=1` on everywhere.
+    pub fn new(engine: &crate::Engine) -> Self {
+        let own = engine.options.run_context == crate::RunContext::Client && engine.options.local_player;
+        let enabled = match crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_PAIRED_TRANSLATION).as_deref() {
+            Some("0") => false,
+            Some("1") => true,
+            _ => own,
+        };
+        Self { enabled, ..Self::default() }
     }
+
+    /// Whether a rider moved by pairs on the last tick before `next`. The frames of those readings then ended on whole pairs:
+    /// every one took an even number of ticks, and the odd ones came with single advances.
+    fn whole_pairs(&self, next: usize) -> bool { self.enabled && self.paired_tick.is_some_and(|tick| tick + 1 == next) }
+
+    pub fn paired(&mut self, tick: usize) { self.paired_tick = Some(tick); }
 
     pub fn added(&mut self, count: usize) {
         if self.enabled { self.riders.resize_with(count, Rider::default); }
@@ -56,6 +73,9 @@ impl Rider {
         if (current - previous).abs() > 0.2 + rounding { self.settling_after_resize = true; }
     }
 
+    /// Whether the last sample opened or closed a pair.
+    pub fn pairing(&self) -> bool { self.open.is_some() || self.closed.is_some() }
+
     /// Returns the height for the spring and, on an isolated floor, whether
     /// walking permits paired yaw updates. A sharp turn may still request singles.
     pub fn sample(&mut self, step: &Step<'_>, body: BodyId, r: &mut Rig, observation: Option<Observation>,
@@ -68,11 +88,12 @@ impl Rider {
         let Some(observation) = observation else { return ordinary };
         let Some(s) = observation.floor else { return ordinary };
         let drive = r.drive;
+        let ledge = r.walk_plane.is_some_and(super::floor::WalkPlane::ledge);
         let moving_speed = velocity.with_y(0.0).length();
         let travel = moving_speed.max(drive.speed) * (2.0 * step.dt);
         if drive.state != RUNNING || !drive.can_support || r.launch_pending || r.saw_air || r.touchdown_brake
-            || pose.rot.y_axis.y != 1.0 || s.normal != Vec3::Y || !observation.clear || observation.possible_ladder
-            || observation.flat_margin <= travel || pose.pos.y - s.height > drive.material_reach(r.in_range)
+            || pose.rot.y_axis.y != 1.0 || s.normal != Vec3::Y || !observation.clear
+            || !ledge && (observation.possible_ladder || observation.flat_margin <= travel) || pose.pos.y - s.height > drive.material_reach(r.in_range)
             || !step.uncoupled(body) || step.inverse_mass(s.body) != 0.0
             || step.velocities(s.body) != (Vec3::ZERO, Vec3::ZERO) || self.impulse_frame == Some(step.state.sched.frame)
             || !step.adaptive_translation() { return ordinary; }
@@ -90,7 +111,10 @@ impl Rider {
         // At WalkSpeed 21 the axis and diagonal goals reached 21, while the
         // normalized 26.565-degree goal rounded below it (walking-rate-endpoints).
         const FINE_SPEED: f32 = 21.0;
-        let fast_goal = drive.walk.velocity(drive.speed).length() >= FINE_SPEED;
+        // Going up steps of 0.3 to 2 studs at 16 studs/s, pairs held up to 5.26 studs/s of rise. The frames that began at 7.41 or
+        // more had single advances, for at least 48 ticks.
+        const FINE_RISE: f32 = 7.0;
+        let fast_goal = drive.walk.velocity(drive.speed).length() >= FINE_SPEED || ledge && velocity.y > FINE_RISE;
         let active = last_walk.filter(|w| w.body == body && w.root == drive.root && w.floor == s.part && w.next_tick == tick);
         // Both early stops and 24-to-16 changes held the first 60 ticks. On a
         // late change the next frame used two singles before its first pair.
@@ -122,4 +146,10 @@ impl Rider {
         }
         (pose.pos.y, Some(true))
     }
+}
+
+/// Whether the frame that starts at `next` ends on a whole pair.
+#[doc(hidden)]
+pub fn whole_pairs(state: &State, next: usize) -> bool {
+    state.humanoids.control.as_ref().is_some_and(|handle| handle.borrow().translation.whole_pairs(next))
 }

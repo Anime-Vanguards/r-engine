@@ -1,7 +1,6 @@
 //! What the crate `motion` has of `world::physics::humanoid::translation`, which itself is in `engine`
 
 use super::*;
-use crate::in_engine::State;
 use glam::Vec3;
 
 pub(crate) fn enabled(state: &State) -> bool {

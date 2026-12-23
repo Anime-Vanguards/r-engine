@@ -57,6 +57,8 @@ pub mod translation {
     pub use r_engine_services::world::physics::humanoid::translation::in_services::GroupsInServices;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::body::BodyId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::State;
 }
 
 use std::{cell::RefCell, rc::Rc};
@@ -208,6 +210,7 @@ impl rows::Source for Motors {
             let (support_y, walk_pairs) = if translation.enabled && let Some(track) = translation.rider(index) {
                 track.sample(step, body, r, trial.then_some(observation), pose, v)
             } else { (pose.pos.y, None) };
+            if translation.rider(index).is_some_and(|track| track.pairing()) { translation.paired(step.fine_tick()); }
             let isolated_floor = walk_pairs.is_some();
             let floor = observation.floor.filter(|_| drive.state != DEAD);
             r.feedback.ladder = ladder.is_some();
@@ -552,7 +555,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
         holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(),
         walkers: walk::Batch::new(),
-        steady: steady::Steady::new(), translation: translation::Groups::from_environment(),
+        steady: steady::Steady::new(), translation: translation::Groups::new(engine),
     }));
     let humanoid = engine.reflection.class_id("Humanoid")?;
     for (name, relative) in [("GetMoveVelocity", false), ("GetRelativeVelocityAtFloor", true)] {

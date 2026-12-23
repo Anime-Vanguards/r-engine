@@ -50,7 +50,7 @@ fn one_world_interval_can_start_different_physical_steps() {
     ] {
         let mut world = FineClock::new(Some(residue), None);
         let dgt = f64::from(residue) / 240.0;
-        let frame = world.increment(opportunities as f64 / 240.0, false);
+        let frame = world.increment(opportunities as f64 / 240.0, false, false);
         let change = RateChange { tick: frame.first + FineClock::birth_prefix(Some(dgt), frame.first), before: 1 };
         let intervals = |stride| {
             let body = Clock::new(stride, Some(change));

@@ -386,9 +386,10 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     let mut state = engine.state.borrow_mut();
     let links = state.joints.physics_links.as_ref().is_some_and(|ends| !ends.is_empty());
     let Some(scene) = &state.physics else { return (true, false) };
+    let pairs = humanoid::translation::whole_pairs(&state, scene.clock.next);
     let fixed = scene.clock.first_slots.is_none() && scene.clock.measured_birth.is_some() && scene.fixed(&state, engine.world().workspace);
     let scene = state.physics.as_mut().expect("installed physics state");
-    let schedule = scene.clock.increment(delta, fixed);
+    let schedule = scene.clock.increment(delta, fixed, pairs);
     let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links;
     if !topology && !scene.has_work() { return (true, false); }
     let Some(setup) = state.gravity.setup.clone() else { return (true, false) };

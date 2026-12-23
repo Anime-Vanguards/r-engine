@@ -976,6 +976,7 @@ pub mod world {
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::LogLine;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::MotionHooks;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Options;
+#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::RunContext;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptError;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptResult;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::UnemulatedMode;

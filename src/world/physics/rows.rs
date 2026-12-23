@@ -59,7 +59,8 @@ impl FineClock {
         Self { frame_first: usize::from(origin), next: usize::from(origin), first_slots: None, measured_birth, phase_override, origin, remainder: 0.0 }
     }
 
-    pub fn increment(&mut self, delta: f64, fixed: bool) -> Schedule {
+    /// `pairs`: the frame ends on a whole pair of ticks, and one left over waits for the next frame.
+    pub fn increment(&mut self, delta: f64, fixed: bool, pairs: bool) -> Schedule {
         // Keep the signed remainder if an observed short first callback deferred some fine ticks,
         // or a longer one used ticks in advance. Measured frame times already contain their catch-up.
         let elapsed = self.remainder + delta * 240.0;
@@ -74,6 +75,7 @@ impl FineClock {
                     ordinary.clamp(observed - 3, observed)
                 } else { observed }
             }
+            _ if pairs && ordinary > 0 && !self.next.wrapping_add(ordinary).is_multiple_of(2) => ordinary - 1,
             _ => ordinary,
         };
         let schedule = Schedule { first: self.next, count, slice: 0, frame_dt: delta as f32 };
