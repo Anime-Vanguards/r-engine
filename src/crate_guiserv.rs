@@ -869,16 +869,15 @@ pub mod world {
         pub use r_engine_sound::world::sound::*;
         #[doc(hidden)]
         pub mod in_guiserv;
-        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_guiserv::install;
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::asset_file;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::length_of;
         pub use r_engine_anim::world::sound::in_anim::play;
         pub use r_engine_anim::world::sound::in_anim::resume;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::state_of;
+        
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::sound::in_engine::DefaultGetters;
-        pub use r_engine_services::world::sound::in_services;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::world::sound::in_services::asset_file;
     }
     pub mod terrain {
         pub use r_engine_anim::world::terrain::in_anim;

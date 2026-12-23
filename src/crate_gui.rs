@@ -245,6 +245,7 @@ pub mod output {
 }
 pub mod path2d;
 pub mod player_scripts {
+    pub use r_engine_anim::player_scripts::in_anim;
     pub use r_engine_kinds::player_scripts::in_kinds;
 }
 pub use r_engine_base::profile;

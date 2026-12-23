@@ -851,7 +851,6 @@ pub mod world {
         pub use r_engine_anim::world::sound::in_anim::resume;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::step;
         pub use r_engine_guiserv::world::sound::in_guiserv;
-        pub use r_engine_services::world::sound::in_services;
         pub use r_engine_sound::world::sound::*;
     }
     pub mod terrain {

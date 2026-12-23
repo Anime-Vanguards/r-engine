@@ -122,8 +122,7 @@ pub fn enable_cold(engine: &Engine, loading: Loading) {
 
 /// `<stem>.<extension>` in the first of the `--animations` folders that has one: a sound given ahead as a clip is (world/sound.rs
 /// length_of)
-#[doc(hidden)]
-pub fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
+pub(crate) fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
     let slot = loader(engine).borrow();
     let directories = &slot.loading.as_ref()?.directories;
     directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))

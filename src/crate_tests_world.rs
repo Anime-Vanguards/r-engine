@@ -60,3 +60,7 @@ pub mod sort {
     pub use r_engine::sort::*;
     pub use r_engine::sort::order::by;
 }
+pub mod player_scripts {
+    pub use r_engine::player_scripts::*;
+    pub use r_engine_test_help::player_scripts::tests;
+}

@@ -1,6 +1,7 @@
 //! What the crate `anim` has of `world::sound`, which itself is in `sound`
 
 use super::*;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// Reads the asset's length of a Sound in the DataModel that nothing asked of before: it has been loaded since before any script ran
@@ -69,7 +70,7 @@ pub fn resume(engine: &Rc<Engine>, id: InstanceId) -> Option<super::super::World
 
 /// The length of SoundId `uri`, read once an engine: an asset id's from `<id>.ogg` or `<id>.mp3` in an `--animations` folder, else
 /// from the download cache, `<state dir>/sounds/<id>` (fetched into it as keyframes are, crate::fetches::have: not `--offline`
-/// beyond the worker's own cache). None while a live engine
+/// beyond the worker's own cache); a `rbxasset://sounds/` file from the user's Studio install. None while a live engine
 /// downloads it: the Sound loads at a later step.
 #[doc(hidden)]
 pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
@@ -85,8 +86,13 @@ pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
     let found = (|| {
         let trimmed = text.trim_start();
         if trimmed.len() >= 11 && trimmed.as_bytes()[..11].eq_ignore_ascii_case(b"rbxasset://") {
-            // (a client's character sounds' content, whose lengths a client reads: world/character_sounds.rs)
-            return super::super::character_sounds::length(trimmed).ok_or_else(|| "r-engine has none of Studio's own content files".to_string());
+            // (a client's character sounds' content, whose lengths a client reads: world/character_sounds.rs; Studio's others from the
+            // user's own install)
+            if let Some(seconds) = super::super::character_sounds::length(trimmed) {
+                return Ok(seconds);
+            }
+            let file = asset_file(engine, uri).ok_or_else(|| "no Roblox Studio install here holds this file".to_string())?;
+            return crate::sound_length::of_file(&file).map(crate::sound_length::Length::seconds);
         }
         let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
         if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
@@ -113,6 +119,32 @@ pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
     }
     engine.state.borrow_mut().sounds.lengths.insert(uri.clone(), found.clone());
     Some(found)
+}
+
+/// The file of SoundId `uri` [`length_of`] reads, when it is on this machine: an `--animations` folder's `<id>.ogg` or `<id>.mp3`, else
+/// the download cache's `<state dir>/sounds/<id>` (fetched by [`length_of`] as the sound loaded); `rbxasset://sounds/<file>` where the
+/// user's own Studio install holds it (player_scripts.rs `install`), read in place
+#[doc(hidden)]
+pub fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
+    const CONTENT_SOUNDS: &str = "rbxasset://sounds/";
+    let text = String::from_utf8_lossy(uri.as_bytes());
+    let trimmed = text.trim();
+    if trimmed.get(..CONTENT_SOUNDS.len()).is_some_and(|start| start.eq_ignore_ascii_case(CONTENT_SOUNDS)) {
+        let name = &trimmed[CONTENT_SOUNDS.len()..];
+        // (a file of that folder itself, not a path out of it)
+        if name.is_empty() || name.contains(['/', '\\', ':']) || name == ".." {
+            return None;
+        }
+        let file = crate::player_scripts::install()?.join("content").join("sounds").join(name);
+        return file.is_file().then_some(file);
+    }
+    let asset = crate::content_id::asset(&text)?;
+    if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+        return Some(given);
+    }
+    let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone();
+    let cached = cache.join(asset.file_stem());
+    cached.is_file().then_some(cached)
 }
 
 /// The first step after the DataModel was made or a loopback client's copies came in ([`joined`]): each Sound in it that is Playing
