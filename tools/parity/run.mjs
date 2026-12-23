@@ -281,8 +281,9 @@ export function readKnown(server = false, loopback = false) {
 // plugin's code ("context=edit")
 export function serverProbe(name) {
 	const options = probeOptions(name);
-	// (a probe captured by hand has its client's capture only: a server run would print lines nothing judges)
-	return !options.device && !options.rendered && !options.context && !options.topbar && options.capture !== "hand";
+	// (a probe captured by hand has its client's capture alone, where nothing judges a server's lines, or a server's as well)
+	const captured = options.capture !== "hand" || fs.existsSync(path.join(EXPECTED_SERVER, `${name}.txt`));
+	return captured && !options.device && !options.rendered && !options.context && !options.topbar;
 }
 
 // ("topbar": a probe of Roblox's top bar, captured on a client running its core scripts with a 58 px inset on a 1280 x 720 screen;
