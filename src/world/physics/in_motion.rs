@@ -187,6 +187,7 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
     }));
     drop(hooks);
     events::install(engine);
+    events::install_touching_parts(engine);
     movers::install(engine);
     if let Some(sensor) = sensor { controllers::install(engine, sensor); }
     if let (Some(workspace), Some(count)) = (r.class_id("Workspace"), r.name_id("GetNumAwakeParts")) {
@@ -199,9 +200,10 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
     constraints::install(engine);
 }
 
-/// Without physics nothing keeps the awake count: Workspace:GetNumAwakeParts answers 0 and reports itself, like the
-/// Humanoid states physics decides (world/humanoid.rs).
-pub(crate) fn install_count_without_physics(engine: &Rc<Engine>) {
+/// What scripts read of physics where it is off: the parts a part touches, and no awake count, which nothing keeps
+/// (Workspace:GetNumAwakeParts answers 0 and reports itself, like the Humanoid states physics decides: world/humanoid.rs).
+pub(crate) fn install_without_physics(engine: &Rc<Engine>) {
+    events::install_touching_parts(engine);
     let r = &engine.reflection;
     if let (Some(workspace), Some(count)) = (r.class_id("Workspace"), r.name_id("GetNumAwakeParts")) {
         engine.behaviors.borrow_mut().add_method(workspace, count, crate::services::method(|lua, engine, _, _| {
@@ -1436,6 +1438,7 @@ impl PhysicsInMotion for Physics {
         let Frame { gravity: g, workspace, dt, .. } = frame;
         let b = &mut self.bodies;
         humanoid::walk::finish(state, b, frame);
+        super::super::humanoid::swimmers_pushed(state, &engine.reflection);
         for i in 0..b.awake.len() {
             let id = b.awake[i];
             let m = &mut b.meta[id];

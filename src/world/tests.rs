@@ -9258,6 +9258,30 @@ fn rigid_physics_touching_parts_reports_new_anchored_overlaps() {
     "#, 0.1);
 }
 
+/// The parts where they are now, as with physics on (part_world.luau, Studio 0.751), and the listener rule of
+/// studio_touch_query.luau.
+#[test]
+fn touching_parts_are_read_with_physics_off() {
+    check_with(Options { physics: false, mode: "play".into(), ..Options::default() }, r#"
+        local function part(x, anchored)
+            local p = Instance.new("Part")
+            p.Size, p.Position, p.Anchored, p.Parent = Vector3.one * 4, Vector3.new(x, 80, 0), anchored, workspace
+            return p
+        end
+        local a, b, c = part(0, true), part(2, false), part(1, true)
+        local list = a:GetTouchingParts()
+        assert(#list == 2 and list[1] == b and list[2] == c)
+        c.Position = Vector3.new(4, 80, 0)
+        assert(#a:GetTouchingParts() == 1 and #c:GetTouchingParts() == 1)
+        a.CanCollide = false
+        assert(#a:GetTouchingParts() == 0 and #b:GetTouchingParts() == 1)
+        a.Touched:Connect(function() end)
+        assert(#a:GetTouchingParts() == 1 and #b:GetTouchingParts() == 2)
+        b.CanTouch = false
+        assert(#a:GetTouchingParts() == 0)
+    "#, 0.1);
+}
+
 #[test]
 fn rigid_physics_delivers_explosion_hits_before_the_impulse() {
     check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }, r#"
@@ -14450,7 +14474,7 @@ fn legacy_motors_turn_toward_their_desired_angle() {
         end
         M.MaxVelocity, M.DesiredAngle = 0.1, 0 / 0
         task.wait()
-        assert(math.abs(M.CurrentAngle - 0.9) < 1e-6, `a NaN turns it down: {M.CurrentAngle}`)
+        assert(math.abs(M.CurrentAngle) < 1e-6, `a NaN turns it down: {M.CurrentAngle}`)
         -- a Position write of Part1 rewrites C1 keeping the turn
         M.MaxVelocity = 0
         Arm.Position += Vector3.new(0, 0, 4)

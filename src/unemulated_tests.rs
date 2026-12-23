@@ -105,7 +105,6 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	Is("boolean false", Humanoid:HasStatus(Enum.Status.Poison))
 	Is("string ", game:GetService("ModerationService"):CreateReviewableContentKey("x"))
 	Is("table 0", Analyzer:GetSpectrum())
-	Is("table 0", Instance.new("Part"):GetTouchingParts())
 	Is("EnumItem Enum.AssetFetchStatus.Success", Instance.new("AudioTextToSpeech"):LoadAsync())
 	Is("Vector3 0, 0, 0", Humanoid:GetMoveVelocity())
 	Is("Vector2 0, 0", Instance.new("ScrollingFrame"):GetScrollVelocity())
@@ -144,7 +143,7 @@ end
     let counts: std::collections::HashMap<&str, u64> =
         summary["unemulated"].as_array().unwrap().iter().map(|entry| (entry["member"].as_str().unwrap(), entry["count"].as_u64().unwrap())).collect();
     // (GetScrollVelocity answers: lua/services.luau)
-    assert_eq!(counts.len(), 16, "{summary}");
+    assert_eq!(counts.len(), 15, "{summary}");
     assert!(!counts.contains_key("ScrollingFrame.GetScrollVelocity"), "{summary}");
     assert_eq!((counts["AudioAnalyzer.GetSpectrum"], counts["UIDragDetector.AddConstraintFunction"], counts["AvatarCreationService.LoadGeneratedAvatarAsync"]), (3, 2, 2));
     assert_eq!(counts["AssetService.CreateTextureAsync"], 1);
@@ -929,9 +928,9 @@ end
 #[test]
 fn a_member_is_named_by_the_class_that_declares_it() {
     let harness = r#"return function(Context)
-	local Part, Wedge = Instance.new("Part"), Instance.new("WedgePart")
-	for _, Used in { Part, Part, Wedge } do
-		print(pcall(function() return #Used:GetTouchingParts() end))
+	local Air, Water = Instance.new("AtmosphereSensor"), Instance.new("BuoyancySensor")
+	for _, Used in { Air, Air, Water } do
+		print(pcall(function() return select('#', Used:Sense()) end))
 	end
 end
 "#;
@@ -939,12 +938,12 @@ end
     let report = run_harness("Declaring", harness, &["--run-context", "server", "--unemulated", "report"]);
     let error = run_harness("Declaring", harness, &["--run-context", "server", "--unemulated", "error"]);
     for summary in [&report, &error] {
-        assert_eq!(summary["unemulated"], json!([{ "member": "BasePart.GetTouchingParts", "count": 3, "first": at }]), "{summary}");
-        assert_eq!(missing_lines(summary)[0], format!("BasePart.GetTouchingParts is not emulated @ {at}"), "{summary}");
+        assert_eq!(summary["unemulated"], json!([{ "member": "SensorBase.Sense", "count": 3, "first": at }]), "{summary}");
+        assert_eq!(missing_lines(summary)[0], format!("SensorBase.Sense is not emulated @ {at}"), "{summary}");
     }
     assert_eq!(missing_lines(&report).len(), 1, "{report}");
     assert_eq!(other_lines(&report), vec!["print: true 0".to_string(); 3], "{report}");
-    assert_eq!(other_lines(&error), vec![format!("print: false {at}: BasePart.GetTouchingParts is not emulated"); 3], "{error}");
+    assert_eq!(other_lines(&error), vec![format!("print: false {at}: SensorBase.Sense is not emulated"); 3], "{error}");
 }
 
 /// Properties and events are named so too, with what a report says after the member's name kept; what is no class's member
@@ -979,21 +978,21 @@ fn ordered_lines(summary: &Json) -> Vec<String> {
 #[test]
 fn strict_every_use_writes_its_line_in_order() {
     let harness = r#"return function(Context)
-	local Part, Wedge = Instance.new("Part"), Instance.new("WedgePart")
-	for Test, Used in { Part, Part, Wedge } do
+	local Air, Water = Instance.new("AtmosphereSensor"), Instance.new("BuoyancySensor")
+	for Test, Used in { Air, Air, Water } do
 		print("test " .. Test)
-		pcall(function() Used:GetTouchingParts() end)
+		pcall(function() Used:Sense() end)
 	end
 	print("test 4")
 	print(pcall(loadstring("local Nothing = nil return Nothing.x", "Chunk")))
 	print("test 5")
-	print(pcall(loadstring("return #Instance.new('Part'):GetTouchingParts()", "Chunk")))
+	print(pcall(loadstring("return select('#', Instance.new('BuoyancySensor'):Sense())", "Chunk")))
 end
 "#;
     let report = run_harness("Ordered", harness, &["--run-context", "server", "--load-string", "--unemulated", "report"]);
     let error = run_harness("Ordered", harness, &["--run-context", "server", "--load-string", "--unemulated", "error"]);
     let at = "ReplicatedStorage.RInterfaceFixtures.Ordered:5";
-    let used = format!("missing: BasePart.GetTouchingParts is not emulated @ {at}");
+    let used = format!("missing: SensorBase.Sense is not emulated @ {at}");
     let vm = r#"print: false [string "Chunk"]:1: attempt to index nil with 'x'"#;
     assert_eq!(ordered_lines(&report), ["print: test 1", used.as_str(), "print: test 2", "print: test 3", "print: test 4", vm, "print: test 5", "print: true 0"], "{report}");
     assert_eq!(
@@ -1008,14 +1007,14 @@ end
             "print: test 4",
             vm,
             "print: test 5",
-            r#"missing: BasePart.GetTouchingParts is not emulated @ [string "Chunk"]:1"#,
-            r#"print: false [string "Chunk"]:1: BasePart.GetTouchingParts is not emulated"#,
+            r#"missing: SensorBase.Sense is not emulated @ [string "Chunk"]:1"#,
+            r#"print: false [string "Chunk"]:1: SensorBase.Sense is not emulated"#,
         ],
         "{error}"
     );
     for summary in [&report, &error] {
         assert_eq!(summary["errors"], 0, "{summary}");
-        assert_eq!(summary["unemulated"], json!([{ "member": "BasePart.GetTouchingParts", "count": 4, "first": at }]), "{summary}");
+        assert_eq!(summary["unemulated"], json!([{ "member": "SensorBase.Sense", "count": 4, "first": at }]), "{summary}");
     }
 }
 
@@ -1025,7 +1024,7 @@ end
 fn strict_lines_past_the_output_cap_fail_the_run() {
     let capped = |name: &str, line: &str| {
         let harness = format!("return function(Context)
-	local Part = Instance.new(\"Part\")
+	local Part = Instance.new(\"BuoyancySensor\")
 	for _ = 1, 1000000 do
 		{line}
 	end
@@ -1033,7 +1032,7 @@ end
 ");
         run_harness(name, &harness, &["--run-context", "server", "--unemulated", "error", "--max-output-bytes", "20000"])
     };
-    let used = capped("CappedUses", "pcall(function() Part:GetTouchingParts() end)");
+    let used = capped("CappedUses", "pcall(function() Part:Sense() end)");
     let printed = capped("CappedPrints", "print(Part.Name)");
     assert_eq!(used["status"], "error");
     assert_eq!((&used["status"], &used["failure"]), (&printed["status"], &printed["failure"]));

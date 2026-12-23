@@ -206,8 +206,7 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
             || dom.get(humanoid).and_then(|node| node.parent).is_some_and(|character| within(old, character) || within(new, character)));
     }));
     let reflection = &engine.reflection;
-    let (Some(class), Some(method), Some(collide), Some(touch)) = (reflection.class_id("BasePart"),
-        reflection.name_id("GetTouchingParts"), reflection.name_id("CanCollide"), reflection.name_id("CanTouch")) else { return };
+    let Some(class) = reflection.class_id("BasePart") else { return };
     if let Some(anchored) = reflection.name_id("Anchored") {
         let r = reflection.clone();
         engine.hooks.borrow_mut().add_property_hook_for(&[anchored], Box::new(move |state, id, _| {
@@ -218,6 +217,19 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
             }
         }));
     }
+}
+
+/// BasePart:GetTouchingParts, which reads the parts where they are now, so it answers with physics off too.
+pub(super) fn install_touching_parts(engine: &std::rc::Rc<Engine>) {
+    let reflection = &engine.reflection;
+    let (Some(class), Some(method), Some(collide), Some(touch)) = (reflection.class_id("BasePart"),
+        reflection.name_id("GetTouchingParts"), reflection.name_id("CanCollide"), reflection.name_id("CanTouch")) else { return };
+    let events: Vec<_> = ["Touched", "TouchEnded"].iter().filter_map(|name| reflection.name_id(name)).collect();
+    // (without a physics scene, which keeps the parts listened to, by the part's own listeners)
+    let listened = move |state: &State, part: InstanceId| match &state.physics {
+        Some(scene) => scene.events.interested.contains(&part),
+        None => events.iter().any(|&event| instance::has_event_handlers(state, part, event)),
+    };
     engine.behaviors.borrow_mut().add_method(class, method, crate::services::method(move |lua, engine, part, _| {
         let root = joints::world_root(&engine.state.borrow(), &engine.reflection, part);
         let mut found = Vec::new();
@@ -234,16 +246,15 @@ pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
             // both report the free block first, then each other, even before a physics step.
             query::walk_box(engine, world, centre - half, centre + half, grid::UNANCHORED, |near, _| {
                 let state = engine.state.borrow();
-                let Some(scene) = &state.physics else { return };
                 let own_collide = state.dom.boolean(part, collide) != Some(false);
                 let own_touch = state.dom.boolean(part, touch) != Some(false);
-                let own_interest = scene.events.interested.contains(&part);
+                let own_interest = listened(&state, part);
                 for (other, entry) in near {
                     if *other == part { continue; }
                     // Studio 0.747 events/touch-query: a listener on either side enables both readbacks.
                     // A zero gap returns no parts, while 0.01 studs of overlap does.
                     let reported = own_collide && entry.can_collide || own_touch && state.dom.boolean(*other, touch) != Some(false)
-                        && (own_interest || scene.events.interested.contains(other));
+                        && (own_interest || listened(&state, *other));
                     if reported && parts_overlap(&state, &entry.solid, &own) {
                         found.push(*other);
                     }

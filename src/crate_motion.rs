@@ -1093,7 +1093,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::physics::in_motion::collision_filter;
         #[allow(unused_imports)] pub(crate) use crate::world::physics::in_motion::group_index;
         #[allow(unused_imports)] pub(crate) use crate::world::physics::in_motion::install;
-        #[allow(unused_imports)] pub(crate) use crate::world::physics::in_motion::install_count_without_physics;
+        #[allow(unused_imports)] pub(crate) use crate::world::physics::in_motion::install_without_physics;
         pub use crate::world::physics::in_motion::on_mobile_support;
         pub use crate::world::physics::in_motion::set_test_clock;
         pub use crate::world::physics::in_motion::step;

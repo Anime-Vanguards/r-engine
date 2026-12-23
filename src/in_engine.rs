@@ -901,7 +901,7 @@ impl Engine {
     }
 
     /// The class a report names `member` of `class` by: the one that declares it, so a member has one name and one count
-    /// whichever subclass a script used it on (a Part's and a WedgePart's GetTouchingParts are `BasePart.GetTouchingParts`).
+    /// whichever subclass a script used it on (an AtmosphereSensor's and a BuoyancySensor's Sense are `SensorBase.Sense`).
     /// `member` may say more after its name (`MoveTo (the walk)`). `class` itself where it is no class or has no such member
     /// (`Global.DebuggerManager`).
     fn declaring_label<'a>(&'a self, class: &'a str, member: &str) -> &'a str {
