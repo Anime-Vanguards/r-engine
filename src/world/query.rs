@@ -1203,7 +1203,7 @@ pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) 
         if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
             continue;
         }
-        let position = box_cast::witness(&moving.cast(), direction.as_dvec3(), &other.cast())
+        let position = box_cast::witness(|d| moving.cast().support(d), direction.as_dvec3(), |d| other.cast().support(d))
             .map_or(moving.center + direction * t - normal * moving.radius(normal), |at| at.as_vec3());
         best = Some(Hit { part: *part, position, normal, distance, material: None });
     }
@@ -1231,12 +1231,28 @@ pub(crate) fn cast_polytope(near: &[(InstanceId, Entry)], sees: impl Fn(Instance
     best
 }
 
-/// A cast shape that RaycastParams.SizeGradient scales on the way: "SizeGradient scales the shape's own size, not Margin", but for
+/// A cast shape that RaycastParams.SizeGradient may scale on the way: "SizeGradient scales the shape's own size, not Margin", but for
 /// a sphere, "radius and margin are one and the same", "so both scale together".
 enum Growing {
     Sphere(Vec3, f32),
     /// The shape with its margin, and without
     Shape(Box<[convex::Polytope; 2]>),
+}
+
+impl Growing {
+    /// Its centre at the start, and how far it reaches from there along each axis at its largest
+    fn reach(&self, gradient: f32) -> (Vec3, Vec3) {
+        let largest = (1.0 + gradient).max(1.0);
+        match self {
+            Growing::Sphere(center, radius) => (*center, Vec3::splat(radius * largest)),
+            Growing::Shape(shapes) => {
+                let [shape, own] = &**shapes;
+                let end = shape.grown(own, f64::from(largest - 1.0), glam::DVec3::ZERO);
+                let reach = |axis: glam::DVec3| { let (lo, hi) = end.interval(axis); (hi - end.center.dot(axis)).max(end.center.dot(axis) - lo) as f32 };
+                (end.center.as_vec3(), Vec3::new(reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z)))
+            }
+        }
+    }
 }
 
 /// How far `point` is from `solid`, at most 0 inside.
@@ -1280,16 +1296,7 @@ fn sweep_growing_sphere(solid: &Solid, center: Vec3, radius: f32, gradient: f32,
 fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
     let index = take_in_of(engine, world)?;
     let gradient = filter.gradient;
-    let largest = (1.0 + gradient).max(1.0);
-    let (center, extent) = match moving {
-        Growing::Sphere(center, radius) => (*center, Vec3::splat(radius * largest)),
-        Growing::Shape(shapes) => {
-            let [shape, own] = &**shapes;
-            let end = shape.grown(own, f64::from(largest - 1.0), glam::DVec3::ZERO);
-            let reach = |axis: glam::DVec3| { let (lo, hi) = end.interval(axis); (hi - end.center.dot(axis)).max(end.center.dot(axis) - lo) as f32 };
-            (end.center.as_vec3(), Vec3::new(reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z)))
-        }
-    };
+    let (center, extent) = moving.reach(gradient);
     let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
         let state = engine.state.borrow();
         let mut best: Option<Hit> = None;
@@ -1845,13 +1852,15 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
         return None;
     }
     if filter.gradient != 0.0 {
-        return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None);
+        let moving = Growing::Sphere(center, radius);
+        let hit = cast_growing(engine, world, filter, &moving, direction, None);
+        return shape_on_terrain(engine, world, filter, || moving, direction, hit);
     }
     let swept = (center.min(center + direction) - Vec3::splat(radius), center.max(center + direction) + Vec3::splat(radius));
     let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
     let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, None));
     charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
-    hit
+    shape_on_terrain(engine, world, filter, || Growing::Sphere(center, radius), direction, hit)
 }
 
 /// A Raycast's hit and what it is charged for: its world's ray walk along its path cut at [`RAY_CUT`] ([`walk_ray`]), the first of
@@ -1896,24 +1905,54 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
     on_terrain(engine, world, filter, origin, reach, hit)
 }
 
-/// The Terrain's surface where a ray meets it before `hit`, else `hit` (measured: tools/parity/probes/studio_terrain_surface.luau, and that
-/// the Terrain's CanQuery and CanCollide keep no ray off it)
-fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
+/// The Terrain, when `filter` lets a cast in `world` meet it (measured: tools/parity/probes/studio_terrain_surface.luau, and that the
+/// Terrain's CanQuery and CanCollide keep no ray off it)
+fn seen_terrain(engine: &Engine, world: InstanceId, filter: &Filter) -> Option<InstanceId> {
     if world != engine.world().workspace || engine.state.borrow().terrain.count() == 0 {
-        return hit;
+        return None;
     }
     let part = super::terrain(engine, world)?;
     let state = engine.state.borrow();
-    if !filter.groups_pass(&state, part) || !filter.admits(&state, part) {
-        return hit;
-    }
-    let Some((time, normal, material)) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water) else { return hit };
+    (filter.groups_pass(&state, part) && filter.admits(&state, part)).then_some(part)
+}
+
+/// The Terrain's surface where a ray meets it no later than `hit`, else `hit` (in Studio a part's top level with the ground gives way to
+/// it for a ray, a sphere and most boxes)
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
+    let Some(part) = seen_terrain(engine, world, filter) else { return hit };
+    let Some((time, normal, material)) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water) else { return hit };
     let distance = (f64::from(direction.length()) * time) as f32;
-    if hit.is_some_and(|hit| hit.distance <= distance) {
+    if hit.is_some_and(|hit| hit.distance < distance) {
         return hit;
     }
     let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
     Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+}
+
+/// The Terrain's surface where a cast shape meets it no later than `hit`, else `hit` (measured: tools/parity/probes/studio_terrain_casts.luau).
+/// A box or a wedge touches a triangle where the GJK witness says, as it does a part's box; a cylinder is cast as its box, as
+/// against parts.
+fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: impl FnOnce() -> Growing, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
+    let Some(part) = seen_terrain(engine, world, filter) else { return hit };
+    let (moving, gradient, along) = (moving(), f64::from(filter.gradient), direction.as_dvec3());
+    let (center, reach) = moving.reach(filter.gradient);
+    let found = super::terrain::sweep(&engine.state.borrow().terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match &moving {
+        Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
+        Growing::Shape(shapes) => {
+            let [shape, own] = &**shapes;
+            let triangle = convex::Polytope::of_triangle(corners);
+            let (time, normal) = convex::sweep_growing(shape, own, gradient, direction, &triangle).filter(|(time, _)| *time < before)?;
+            let grown = shape.grown(own, gradient * time, glam::DVec3::ZERO);
+            let point = box_cast::witness(|d| grown.support(d), along, |d| triangle.support(d));
+            Some((time, normal, point.unwrap_or_else(|| convex::contact(&grown.moved(along * time), normal, &triangle).as_dvec3())))
+        }
+    });
+    let Some((time, normal, point, material)) = found else { return hit };
+    let distance = (along.length() * time) as f32;
+    if hit.is_some_and(|hit| hit.distance < distance) {
+        return hit;
+    }
+    Some(Hit { part, position: point.as_vec3(), normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
 }
 
 /// The place in `near` of the entry whose solid `solid` is (that one, not an equal copy)
@@ -2152,9 +2191,11 @@ pub fn install(engine: &Rc<Engine>) {
         if !finite_path(frame::translation(&frame), direction) || size.min_element() < -SHAPECAST_SIDE {
             return missed(lua, engine, world, filter);
         }
+        let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5);
+        let growing = || Growing::Shape(Box::new([shape(size), shape(own)]));
         if filter.gradient != 0.0 {
-            let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5);
-            let hit = cast_growing(engine, world, &filter, &Growing::Shape(Box::new([shape(size), shape(own)])), direction, None);
+            let hit = cast_growing(engine, world, &filter, &growing(), direction, None);
+            let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
@@ -2166,6 +2207,7 @@ pub fn install(engine: &Rc<Engine>) {
         let enter = |entry: &Entry, extra: f32| sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t);
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
         charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
+        let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -2218,16 +2260,17 @@ pub fn install(engine: &Rc<Engine>) {
         };
         // the part being cast is never hit (documented); what it holds can be
         let center = frame::translation(&cast.frame);
+        let growing = || match cast.shape {
+            Shape::Ball(radius) => Growing::Sphere(center, radius),
+            _ => {
+                let own = Solid { shape: shape_of(&engine.state.borrow(), engine, part, own), ..cast };
+                Growing::Shape(Box::new([cast.polytope(), own.polytope()]))
+            }
+        };
         if filter.gradient != 0.0 {
-            let moving = match cast.shape {
-                Shape::Ball(radius) => Growing::Sphere(center, radius),
-                _ => {
-                    let own = Solid { shape: shape_of(&engine.state.borrow(), engine, part, own), ..cast };
-                    Growing::Shape(Box::new([cast.polytope(), own.polytope()]))
-                }
-            };
             charge_query(engine, crate::cost::SHAPECAST_CALL);
-            let hit = cast_growing(engine, world, &filter, &moving, direction, Some(part));
+            let hit = cast_growing(engine, world, &filter, &growing(), direction, Some(part));
+            let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
@@ -2248,6 +2291,7 @@ pub fn install(engine: &Rc<Engine>) {
         let first = if matches!(cast.shape, Shape::Ball(_)) { crate::cost::SPHERE_MET } else { crate::cost::BLOCK_MET };
         charge_query(engine, crate::cost::SHAPECAST_CALL);
         charge_cast(engine, counts, first, crate::cost::BLOCK_CROSSED, crate::cost::kind::DEFAULTED);
+        let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));

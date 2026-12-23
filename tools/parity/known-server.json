@@ -1835,6 +1835,20 @@
 			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
 		}
 	],
+	"studio_terrain_casts": [
+		{
+			"line": "big sphere from 7 down ",
+			"why": "the normal's Z is 0.925, which rounds up here and down in Studio"
+		},
+		{
+			"line": "turned box end 63 ",
+			"why": "the box touches the ground along an edge: Studio's Position is another point of it"
+		},
+		{
+			"line": "blob 0.00 1.00 0.00 7 turned box ",
+			"why": "the last distance is 14.805, which rounds up here and down in Studio"
+		}
+	],
 	"studio_terrain_surface": [
 		{
 			"line": "flat at once ",
@@ -1847,14 +1861,6 @@
 		{
 			"line": "flat 0.4 ",
 			"why": "WriteVoxels keeps 0.2 and 0.4 a 256th higher than Studio does (world/terrain.rs), which puts the ground 0.02 stud higher"
-		},
-		{
-			"line": "sphere",
-			"why": "a sphere or block cast meets no Terrain in r-engine yet"
-		},
-		{
-			"line": "block ",
-			"why": "a sphere or block cast meets no Terrain in r-engine yet"
 		},
 		{
 			"line": "blob 1.00 0.00 0.00 1 ",

@@ -1,0 +1,223 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 221 of 221 lines alike in two sessions
+# captured: 2026-12-23
+sphere flat Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+sphere slant Terrain 34.47 normal 0.00 1.00 0.00 Grass at 31.13 6.00 35.49
+sphere from 7 down Terrain 0.25 normal 0.87 0.50 0.00 Grass at 32.00 6.00 31.70
+sphere from 7 up nil
+sphere from 5 down nil
+sphere from 5 up nil
+sphere from 1 down nil
+sphere from 1 up nil
+sphere from below Terrain 36.50 normal 0.00 -1.00 0.00 Grass at 33.30 -2.00 31.70
+sphere end 63 Terrain 33.97 normal 0.45 0.89 0.00 Grass at 62.63 4.69 31.70
+sphere end 65 Terrain 35.25 normal 0.87 0.50 0.00 Grass at 64.00 4.00 31.70
+sphere end 67 nil
+sphere end 69 nil
+sphere slope Terrain 52.17 normal 0.00 0.89 -0.45 Grass at 16.30 6.50 111.98
+sphere lone Grass Terrain 9.17 normal 0.00 1.00 0.00 Grass at 123.10 43.33 42.70
+sphere lone Brick Terrain 8.50 normal 0.00 1.00 0.00 Brick at 163.10 44.00 42.70
+sphere lone Brick side Terrain 8.50 normal -1.00 0.00 0.00 Brick at 160.00 43.10 43.40
+sphere water Terrain 26.50 normal 0.00 1.00 0.00 Water at 12.30 12.00 176.30
+sphere under water Terrain 32.50 normal 0.00 1.00 0.00 Sand at 12.30 6.00 176.30
+big sphere flat Terrain 30.00 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+big sphere slant Terrain 31.82 normal 0.00 1.00 0.00 Grass at 30.30 6.00 35.20
+big sphere from 7 down Terrain 0.21 normal 0.32 0.20 0.92 Grass at 32.00 6.00 28.00
+big sphere from 7 up nil
+big sphere from 5 down nil
+big sphere from 5 up nil
+big sphere from 1 down nil
+big sphere from 1 up nil
+big sphere from below Terrain 34.00 normal 0.00 -1.00 0.00 Grass at 33.30 -2.00 31.70
+big sphere end 63 Terrain 31.18 normal 0.45 0.89 0.00 Grass at 61.51 5.24 31.70
+big sphere end 65 Terrain 32.18 normal 0.45 0.89 0.00 Grass at 63.51 4.24 31.70
+big sphere end 67 Terrain 33.74 normal 0.83 0.57 0.00 Grass at 64.00 4.00 31.70
+big sphere end 69 nil
+big sphere slope Terrain 49.31 normal 0.00 0.83 -0.55 Grass at 16.30 7.36 113.51
+big sphere lone Grass Terrain 6.67 normal 0.00 1.00 0.00 Grass at 123.10 43.33 42.70
+big sphere lone Brick Terrain 6.00 normal 0.00 1.00 0.00 Brick at 163.10 44.00 42.70
+big sphere lone Brick side Terrain 6.00 normal -1.00 0.00 0.00 Brick at 160.00 43.10 43.40
+big sphere water Terrain 24.00 normal 0.00 1.00 0.00 Water at 12.30 12.00 176.30
+big sphere under water Terrain 30.00 normal 0.00 1.00 0.00 Sand at 12.30 6.00 176.30
+box flat Terrain 33.50 normal 0.00 1.00 0.00 Grass
+box slant Terrain 35.53 normal 0.00 1.00 0.00 Grass
+box from 7 down Terrain 0.50 normal 0.00 1.00 0.00 Grass
+box from 7 up nil
+box from 5 down nil
+box from 5 up nil
+box from 1 down nil
+box from 1 up nil
+box from below Terrain 37.50 normal 0.00 -1.00 0.00 Grass
+box end 63 Terrain 34.65 normal 0.45 0.89 0.00 Grass
+box end 65 nil
+box end 67 nil
+box end 69 nil
+box slope Terrain 52.59 normal 0.00 0.89 -0.45 Grass
+box lone Grass Terrain 10.17 normal 0.00 1.00 0.00 Grass
+box lone Brick Terrain 9.50 normal 0.00 1.00 0.00 Brick
+box lone Brick side Terrain 9.00 normal -1.00 0.00 0.00 Brick
+box water Terrain 27.50 normal 0.00 1.00 0.00 Water
+box under water Terrain 33.50 normal 0.00 1.00 0.00 Sand
+big box flat Terrain 31.00 normal 0.00 1.00 0.00 Grass
+big box slant Terrain 32.88 normal 0.00 1.00 0.00 Grass
+big box from 7 down nil
+big box from 7 up nil
+big box from 5 down nil
+big box from 5 up nil
+big box from 1 down nil
+big box from 1 up nil
+big box from below Terrain 35.00 normal 0.00 -1.00 0.00 Grass
+big box end 63 Terrain 31.15 normal 0.45 0.89 0.00 Grass
+big box end 65 Terrain 32.15 normal 0.45 0.89 0.00 Grass
+big box end 67 nil
+big box end 69 nil
+big box slope Terrain 49.12 normal 0.00 0.83 -0.55 Grass
+big box lone Grass Terrain 7.67 normal 0.00 1.00 0.00 Grass
+big box lone Brick Terrain 7.00 normal 0.00 1.00 0.00 Brick
+big box lone Brick side Terrain 7.00 normal -1.00 0.00 0.00 Brick
+big box water Terrain 25.00 normal 0.00 1.00 0.00 Water
+big box under water Terrain 31.00 normal 0.00 1.00 0.00 Sand
+turned box flat Terrain 32.51 normal 0.00 1.00 0.00 Grass at 33.95 6.00 32.62
+turned box slant Terrain 34.47 normal 0.00 1.00 0.00 Grass at 31.78 6.00 36.42
+turned box from 7 down Terrain 0.04 normal 0.20 0.96 0.20 Grass at 32.85 6.00 31.15
+turned box from 7 up nil
+turned box from 5 down nil
+turned box from 5 up nil
+turned box from 1 down nil
+turned box from 1 up nil
+turned box from below Terrain 36.51 normal 0.00 -1.00 0.00 Grass at 32.65 -2.00 30.78
+turned box end 63 Terrain 34.46 normal 0.45 0.89 0.00 Grass at 62.23 4.89 30.31
+turned box end 65 Terrain 35.51 normal 0.59 0.81 0.00 Grass at 64.00 4.00 30.54
+turned box end 67 nil
+turned box end 69 nil
+turned box slope Terrain 51.89 normal 0.00 0.89 -0.45 Grass at 16.95 6.62 112.22
+turned box lone Grass Terrain 9.38 normal 0.44 0.90 0.00 Grass at 123.33 43.33 43.07
+turned box lone Brick Terrain 8.51 normal 0.00 1.00 0.00 Brick at 163.75 44.00 43.62
+turned box lone Brick side Terrain 8.41 normal -0.80 0.00 0.60 Brick at 160.00 43.35 44.00
+turned box water Terrain 26.51 normal 0.00 1.00 0.00 Water at 12.95 12.00 177.22
+turned box under water Terrain 32.51 normal 0.00 1.00 0.00 Sand at 12.95 6.00 177.22
+wedge flat Terrain 33.00 normal 0.00 1.00 0.00 Grass
+wedge slant Terrain 35.00 normal 0.00 1.00 0.00 Grass
+wedge from 7 down nil
+wedge from 7 up nil
+wedge from 5 down nil
+wedge from 5 up nil
+wedge from 1 down nil
+wedge from 1 up nil
+wedge from below Terrain 37.00 normal 0.00 -1.00 0.00 Grass
+wedge end 63 Terrain 34.15 normal 0.45 0.89 0.00 Grass
+wedge end 65 nil
+wedge end 67 nil
+wedge end 69 nil
+wedge slope Terrain 52.09 normal 0.00 0.89 -0.45 Grass
+wedge lone Grass Terrain 9.67 normal 0.00 1.00 0.00 Grass
+wedge lone Brick Terrain 9.00 normal 0.00 1.00 0.00 Brick
+wedge lone Brick side Terrain 9.00 normal -1.00 0.00 0.00 Brick
+wedge water Terrain 27.00 normal 0.00 1.00 0.00 Water
+wedge under water Terrain 33.00 normal 0.00 1.00 0.00 Sand
+ball flat Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+ball slant Terrain 34.47 normal 0.00 1.00 0.00 Grass at 31.13 6.00 35.49
+ball from 7 down Terrain 0.25 normal 0.87 0.50 0.00 Grass at 32.00 6.00 31.70
+ball from 7 up nil
+ball from 5 down nil
+ball from 5 up nil
+ball from 1 down nil
+ball from 1 up nil
+ball from below Terrain 36.50 normal 0.00 -1.00 0.00 Grass at 33.30 -2.00 31.70
+ball end 63 Terrain 33.97 normal 0.45 0.89 0.00 Grass at 62.63 4.69 31.70
+ball end 65 Terrain 35.25 normal 0.87 0.50 0.00 Grass at 64.00 4.00 31.70
+ball end 67 nil
+ball end 69 nil
+ball slope Terrain 52.17 normal 0.00 0.89 -0.45 Grass at 16.30 6.50 111.98
+ball lone Grass Terrain 9.17 normal 0.00 1.00 0.00 Grass at 123.10 43.33 42.70
+ball lone Brick Terrain 8.50 normal 0.00 1.00 0.00 Brick at 163.10 44.00 42.70
+ball lone Brick side Terrain 8.50 normal -1.00 0.00 0.00 Brick at 160.00 43.10 43.40
+ball water Terrain 26.50 normal 0.00 1.00 0.00 Water at 12.30 12.00 176.30
+ball under water Terrain 32.50 normal 0.00 1.00 0.00 Sand at 12.30 6.00 176.30
+blob 1.00 0.00 0.00 1 sphere 13.15 13.26 13.66 13.66 13.99 16.93 17.21 12.80 12.80
+blob 1.00 0.00 0.00 1 box 13.54 13.60 14.94 14.06 14.05 16.92 20.30 13.24 13.24
+blob 1.00 0.00 0.00 1 turned box 14.21 13.12 13.75 13.90 13.88 16.57 17.65 13.11 12.66
+blob 1.00 0.00 0.00 3 sphere 16.08 16.45 14.76 13.33 12.98 13.23 12.96 13.18 13.52
+blob 1.00 0.00 0.00 3 box 16.89 17.06 15.80 13.68 13.46 13.58 13.32 13.49 13.74
+blob 1.00 0.00 0.00 3 turned box 16.81 16.56 15.43 13.18 12.94 12.97 13.01 12.94 13.15
+blob 1.00 0.00 0.00 5 sphere 13.95 12.73 12.80 14.44 13.77 13.38 13.60 13.85 14.53
+blob 1.00 0.00 0.00 5 box 13.84 12.87 12.87 13.84 13.82 13.79 13.84 14.13 14.54
+blob 1.00 0.00 0.00 5 turned box 15.33 13.19 12.43 13.83 14.26 13.21 13.34 13.55 14.16
+blob 1.00 0.00 0.00 7 sphere 14.02 12.61 12.72 12.94 13.21 13.13 13.35 13.80 19.81
+blob 1.00 0.00 0.00 7 box 13.86 12.79 12.90 13.34 13.57 13.59 13.63 14.06 20.89
+blob 1.00 0.00 0.00 7 turned box 14.54 13.01 12.46 12.67 12.97 13.06 13.05 13.49 20.22
+blob -1.00 0.00 0.00 1 sphere 13.71 13.39 13.50 13.54 13.46 13.33 13.36 13.52 16.34
+blob -1.00 0.00 0.00 1 box 13.95 13.84 13.88 13.99 13.86 13.73 13.73 13.88 17.18
+blob -1.00 0.00 0.00 1 turned box 13.58 13.16 13.34 13.31 13.39 13.12 13.18 14.04 17.00
+blob -1.00 0.00 0.00 3 sphere 17.12 16.28 16.65 17.21 13.82 13.41 13.05 12.91 13.09
+blob -1.00 0.00 0.00 3 box 17.15 16.70 16.86 19.24 13.86 13.85 13.29 13.27 13.48
+blob -1.00 0.00 0.00 3 turned box 16.76 16.07 16.56 17.12 13.42 13.20 12.69 12.83 13.58
+blob -1.00 0.00 0.00 5 sphere 15.62 13.94 13.70 13.64 12.93 13.18 17.63 14.53 14.68
+blob -1.00 0.00 0.00 5 box 14.89 14.24 14.12 14.12 13.42 13.46 16.58 14.59 14.59
+blob -1.00 0.00 0.00 5 turned box 15.37 13.81 13.46 14.10 12.75 13.24 18.47 14.40 16.26
+blob -1.00 0.00 0.00 7 sphere 17.58 16.49 13.98 12.98 12.20 12.84 13.01 13.25 14.11
+blob -1.00 0.00 0.00 7 box 17.51 16.17 13.90 13.02 12.61 12.93 13.42 13.59 14.10
+blob -1.00 0.00 0.00 7 turned box 17.33 16.19 13.57 12.72 12.33 12.74 12.85 13.30 14.70
+blob 0.00 1.00 0.00 1 sphere 22.33 14.44 13.84 13.55 13.36 13.26 13.29 13.54 13.84
+blob 0.00 1.00 0.00 1 box 22.52 15.06 14.73 14.49 14.33 14.23 14.23 14.22 14.42
+blob 0.00 1.00 0.00 1 turned box 22.25 14.12 13.87 13.54 13.42 13.52 13.46 13.40 14.27
+blob 0.00 1.00 0.00 3 sphere 13.99 13.62 13.67 14.66 16.53 15.98 13.34 12.76 12.99
+blob 0.00 1.00 0.00 3 box 14.48 14.12 14.19 15.11 16.51 15.64 13.90 13.57 13.79
+blob 0.00 1.00 0.00 3 turned box 13.79 13.32 13.72 14.95 16.41 15.57 13.07 12.67 13.37
+blob 0.00 1.00 0.00 5 sphere 13.00 12.82 13.38 14.08 14.08 13.73 13.09 12.54 13.13
+blob 0.00 1.00 0.00 5 box 13.84 13.73 14.09 15.00 14.90 14.57 13.82 13.41 13.92
+blob 0.00 1.00 0.00 5 turned box 12.89 12.87 13.73 14.52 14.52 13.80 12.98 12.70 13.53
+blob 0.00 1.00 0.00 7 sphere 13.33 13.27 16.48 15.39 14.29 14.04 14.32 14.94 15.08
+blob 0.00 1.00 0.00 7 box 14.09 14.09 17.34 15.46 15.02 14.94 14.58 14.58 14.63
+blob 0.00 1.00 0.00 7 turned box 13.62 13.64 16.39 14.92 14.05 14.08 14.62 14.72 14.80
+blob 0.00 -1.00 0.00 1 sphere 13.61 12.57 12.37 12.38 12.91 13.09 13.33 13.66 14.17
+blob 0.00 -1.00 0.00 1 box 14.31 13.20 13.20 13.21 13.73 14.03 14.23 14.52 14.78
+blob 0.00 -1.00 0.00 1 turned box 14.10 12.89 12.80 12.70 12.85 13.06 13.28 13.56 14.04
+blob 0.00 -1.00 0.00 3 sphere 13.94 13.29 13.54 13.54 14.09 15.70 13.85 13.71 14.37
+blob 0.00 -1.00 0.00 3 box 14.50 14.08 14.09 14.14 14.74 17.25 14.29 14.37 14.95
+blob 0.00 -1.00 0.00 3 turned box 14.30 13.51 13.26 13.32 14.68 15.26 14.13 14.14 16.22
+blob 0.00 -1.00 0.00 5 sphere 13.20 13.11 13.89 13.91 13.21 12.88 12.82 14.12 21.04
+blob 0.00 -1.00 0.00 5 box 14.05 13.98 14.24 14.59 14.03 13.70 13.70 14.21 21.44
+blob 0.00 -1.00 0.00 5 turned box 13.62 13.24 14.41 14.26 13.53 13.03 12.86 14.03 20.72
+blob 0.00 -1.00 0.00 7 sphere 15.31 13.51 13.48 13.53 13.61 14.46 16.77 13.28 13.30
+blob 0.00 -1.00 0.00 7 box 14.40 14.20 14.31 14.46 14.34 14.37 17.52 14.27 14.27
+blob 0.00 -1.00 0.00 7 turned box 16.55 13.41 13.39 13.55 13.70 13.81 16.53 13.68 14.14
+blob 0.00 0.00 1.00 1 sphere 16.56 13.93 13.16 12.97 13.08 13.25 13.43 13.65 14.11
+blob 0.00 0.00 1.00 1 box 16.18 14.05 13.07 12.90 13.00 13.10 13.28 13.61 14.94
+blob 0.00 0.00 1.00 1 turned box 16.32 14.12 12.98 12.96 13.17 13.51 14.11 13.65 14.19
+blob 0.00 0.00 1.00 3 sphere 13.98 13.12 13.34 13.42 13.30 13.00 13.50 13.92 22.42
+blob 0.00 0.00 1.00 3 box 28.29 12.92 13.06 13.34 13.15 12.99 13.23 13.77 32.30
+blob 0.00 0.00 1.00 3 turned box 13.59 13.04 13.14 13.40 13.15 13.00 13.31 13.85 23.14
+blob 0.00 0.00 1.00 5 sphere 17.40 16.58 16.29 13.83 13.64 13.74 14.21 13.88 14.29
+blob 0.00 0.00 1.00 5 box 17.57 16.48 16.04 13.64 13.44 13.70 14.14 13.83 24.36
+blob 0.00 0.00 1.00 5 turned box 17.19 16.34 16.12 13.73 13.57 13.72 15.16 13.84 14.82
+blob 0.00 0.00 1.00 7 sphere 13.35 12.98 13.09 13.51 14.09 13.80 13.82 15.93 17.46
+blob 0.00 0.00 1.00 7 box 13.27 12.86 13.00 13.42 13.87 13.77 13.73 16.32 17.34
+blob 0.00 0.00 1.00 7 turned box 13.15 12.79 13.17 13.81 14.66 13.73 13.77 16.38 17.39
+blob 0.00 0.00 -1.00 1 sphere 13.47 13.36 16.85 13.99 13.70 13.86 13.90 14.92 16.97
+blob 0.00 0.00 -1.00 1 box 13.38 13.31 16.65 13.89 13.51 13.81 13.56 14.96 21.93
+blob 0.00 0.00 -1.00 1 turned box 13.44 13.31 16.19 13.51 13.63 13.78 13.64 14.29 16.63
+blob 0.00 0.00 -1.00 3 sphere 13.49 12.87 12.38 12.83 13.01 13.47 13.04 12.94 13.68
+blob 0.00 0.00 -1.00 3 box 13.26 12.54 12.21 12.72 12.92 13.31 12.87 12.85 13.53
+blob 0.00 0.00 -1.00 3 turned box 13.34 12.58 12.32 12.71 12.91 13.25 12.96 12.78 13.44
+blob 0.00 0.00 -1.00 5 sphere 13.15 12.68 13.16 13.37 12.55 12.04 11.91 12.20 13.24
+blob 0.00 0.00 -1.00 5 box 13.02 12.43 12.89 13.05 12.31 11.71 11.68 11.95 13.11
+blob 0.00 0.00 -1.00 5 turned box 13.22 12.73 12.99 13.12 12.42 11.78 11.82 12.07 12.89
+blob 0.00 0.00 -1.00 7 sphere 13.86 13.12 13.10 13.27 12.92 12.13 12.04 12.45 14.29
+blob 0.00 0.00 -1.00 7 box 23.49 13.01 13.06 13.05 12.74 11.89 11.80 12.16 15.49
+blob 0.00 0.00 -1.00 7 turned box 14.41 13.12 12.98 13.31 13.54 12.74 12.11 12.42 13.95
+margin ray 53.28 6.27 111.53
+sphere growing Terrain 51.09 normal 0.00 0.89 -0.45 Grass at 16.30 6.71 112.41
+big sphere growing Terrain 46.52 normal 0.00 0.83 -0.55 Grass at 16.30 8.21 114.80
+box growing Terrain 51.65 normal 0.00 0.83 -0.55 Grass
+big box growing Terrain 46.25 normal 0.00 0.95 -0.31 Grass
+turned box growing Terrain 50.65 normal 0.00 0.89 -0.45 Grass at 17.36 6.91 112.81
+wedge growing Terrain 50.85 normal 0.00 0.83 -0.55 Grass
+ball growing Terrain 51.09 normal 0.00 0.89 -0.45 Grass at 16.30 6.71 112.41
+sphere over a part level with the ground Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+big sphere over a part level with the ground Terrain 30.00 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+box over a part level with the ground Terrain 33.50 normal 0.00 1.00 0.00 Grass
+big box over a part level with the ground Terrain 31.00 normal 0.00 1.00 0.00 Grass
+turned box over a part level with the ground Terrain 32.51 normal 0.00 1.00 0.00 Grass at 33.95 6.00 32.62
+wedge over a part level with the ground Terrain 33.00 normal 0.00 1.00 0.00 Grass
+ball over a part level with the ground Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
+done

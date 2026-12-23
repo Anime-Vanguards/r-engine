@@ -1,7 +1,7 @@
 //! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
 //! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
-//! (world/physics/terrain.rs) and rays meet it (world/terrain_surface.rs); overlap queries, sphere and block casts don't.
+//! (world/physics/terrain.rs) and rays and cast shapes meet it (world/terrain_surface.rs); overlap queries don't.
 //!
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
@@ -814,8 +814,18 @@ pub(super) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Ve
 /// material's name, a slot's base material for a slot of the place's own
 pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, glam::DVec3, &'static str)> {
     let (time, normal, material) = super::terrain_surface::ray(voxels, origin, direction, ignore_water)?;
+    Some((time, normal, material_name(voxels, material)))
+}
+
+/// Where a shape cast first meets it ([`super::terrain_surface::sweep`]), with the material's name as [`ray`] gives it
+pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water: bool, meet: impl Fn([glam::DVec3; 3], f64) -> Option<(f64, glam::DVec3, glam::DVec3)>) -> Option<(f64, glam::DVec3, glam::DVec3, &'static str)> {
+    let (time, normal, point, material) = super::terrain_surface::sweep(voxels, lo, hi, direction, ignore_water, meet)?;
+    Some((time, normal, point, material_name(voxels, material)))
+}
+
+fn material_name(voxels: &Voxels, material: u8) -> &'static str {
     let base = voxels.slot(material).map_or(material, |slot| slot.base);
-    Some((time, normal, MATERIALS.get(usize::from(base)).copied().unwrap_or("Grass")))
+    MATERIALS.get(usize::from(base)).copied().unwrap_or("Grass")
 }
 
 /// The voxels' version ([`Voxels::version`])

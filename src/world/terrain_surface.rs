@@ -12,6 +12,8 @@
 //! - Each pair of a solid cell and an empty neighbour has a quad between the 4 vertices around it, split where the two vertices
 //!   beside its first have one material, else from its first to its third.
 //! - A ray meets a face from outside only, and reads the material of the corner nearest to where it does (the largest barycentric weight).
+//! - A cast shape meets the same triangles, also from outside only, and each by itself: one it touches at the start lets it through, while
+//!   those further on still stop it (tools/parity/probes/studio_terrain_casts.luau).
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
 //! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 98 read another
@@ -141,6 +143,88 @@ pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: 
     }
 }
 
+/// Where a shape whose box is `lo`..`hi` (as large as it gets on the way) first meets the surface along `direction`: the share of it up
+/// to there, the normal, the point, and the material as a cell holds it. `meet` gives the first three for a triangle of the surface met
+/// before a share.
+pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water: bool, meet: impl Fn([DVec3; 3], f64) -> Option<(f64, DVec3, DVec3)>) -> Option<(f64, DVec3, DVec3, u8)> {
+    if voxels.count() == 0 || lo.min(hi).min_element() < -1e9 || lo.max(hi).max_element() > 1e9 {
+        return None;
+    }
+    let (lo, hi, direction) = (lo.as_dvec3(), hi.as_dvec3(), direction.as_dvec3());
+    let (from, to) = (lo.min(lo + direction), hi.max(hi + direction));
+    let mut best: Option<(f64, DVec3, DVec3, u8)> = None;
+    for wet in [false, true] {
+        if wet && ignore_water {
+            break;
+        }
+        let drop = if wet { DVec3::Y * WATER_DROP } else { DVec3::ZERO };
+        // (a cell's faces reach the centres of the cells around it)
+        let cells = |at: DVec3| (at + drop) / f64::from(CELL) - 0.5;
+        let mut boxes = vec![((cells(from).floor()).as_ivec3(), cells(to).ceil().as_ivec3())];
+        while let Some((low, high)) = boxes.pop() {
+            let chunk = low.div_euclid(IVec3::splat(CHUNK));
+            if chunk == high.div_euclid(IVec3::splat(CHUNK)) && !voxels.holds(chunk) {
+                continue;
+            }
+            let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
+            let Some(enter) = meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction) else { continue };
+            if best.is_some_and(|(time, ..)| time < enter) {
+                continue;
+            }
+            let size = high - low;
+            if size != IVec3::ZERO {
+                // the half the shape comes to first is looked at first
+                let axis = size.max_position();
+                let middle = low[axis] + size[axis] / 2;
+                let (mut first, mut second) = ((low, high), (low, high));
+                (first.1[axis], second.0[axis]) = (middle, middle + 1);
+                boxes.extend(if direction[axis] < 0.0 { [first, second] } else { [second, first] });
+                continue;
+            }
+            let held = voxels.get(low);
+            if !if wet { water(held) } else { solid(held) } {
+                continue;
+            }
+            let at = (low.as_dvec3() + 0.5) * f64::from(CELL) - drop;
+            for (axis, sign) in (0..3).flat_map(|axis| [(axis, 1), (axis, -1)]) {
+                let beside = voxels.get(low + IVec3::AXES[axis] * sign);
+                if solid(beside) || wet && water(beside) {
+                    continue;
+                }
+                between(voxels, low, axis, sign, wet, |face| {
+                    for i in 1..face.len - 1 {
+                        let corners = [0, i, i + 1].map(|i| at + face.corners[i].as_dvec3());
+                        let [a, b, c] = corners;
+                        if (b - a).cross(c - a).dot(direction) < 0.0
+                            && let Some((time, normal, point)) = meet(corners, best.map_or(1.0, |(time, ..)| time))
+                        {
+                            best = Some((time, normal, point, face.materials[nearest(weights(point, corners), i)]));
+                        }
+                    }
+                });
+            }
+        }
+    }
+    best
+}
+
+/// When a point at the origin going along `direction` enters the box `lo`..`hi`, 0 if it starts there; None if it does not in its whole way
+fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
+    let (mut enter, mut leave) = (0.0f64, 1.0f64);
+    for axis in 0..3 {
+        if direction[axis] == 0.0 {
+            if lo[axis] > 0.0 || hi[axis] < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = (lo[axis] / direction[axis], hi[axis] / direction[axis]);
+        enter = enter.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    (enter <= leave).then_some(enter)
+}
+
 fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(f64, DVec3, u8)> {
     // In cubes between cells' centres: a face's corners lie one in each of the 4 cubes around the pair of centres it parts, and so
     // does every point of it.
@@ -171,8 +255,7 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
                             if let Some((time, normal, weights)) = meet(origin, direction, [0, i, i + 1].map(|i| face.corners[i].as_dvec3()))
                                 && best.is_none_or(|(best, ..)| time < best)
                             {
-                                let nearest = if weights[0] >= weights[1] && weights[0] >= weights[2] { 0 } else if weights[1] >= weights[2] { i } else { i + 1 };
-                                best = Some((time, normal, face.materials[nearest]));
+                                best = Some((time, normal, face.materials[nearest(weights, i)]));
                             }
                         }
                     });
@@ -186,8 +269,7 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
 
 /// Where a ray meets a triangle's outer side: the share of `direction`, the normal, and the corners' weights there
 fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, DVec3, [f64; 3])> {
-    let (u, v) = (b - a, c - a);
-    let normal = u.cross(v);
+    let normal = (b - a).cross(c - a);
     let into = normal.dot(direction);
     if into >= 0.0 {
         return None;
@@ -196,12 +278,23 @@ fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, 
     if !(0.0..=1.0).contains(&time) {
         return None;
     }
-    let at = origin + direction * time - a;
+    let weights = weights(origin + direction * time, [a, b, c]);
+    // (corners are f32: a ray through an edge meets one of its two faces)
+    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal.normalize(), weights))
+}
+
+/// The barycentric weights of a point on a triangle's plane
+fn weights(at: DVec3, [a, b, c]: [DVec3; 3]) -> [f64; 3] {
+    let (u, v, at) = (b - a, c - a, at - a);
+    let normal = u.cross(v);
     let area = normal.length_squared();
     let (second, third) = (at.cross(v).dot(normal) / area, u.cross(at).dot(normal) / area);
-    let weights = [1.0 - second - third, second, third];
-    // (corners are f32: a ray through an edge meets one of its two faces)
-    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal / area.sqrt(), weights))
+    [1.0 - second - third, second, third]
+}
+
+/// Which corner of a face a point is nearest to, by its weights in the triangle of the face's corners 0, `i` and `i + 1`
+fn nearest(weights: [f64; 3], i: usize) -> usize {
+    if weights[0] >= weights[1] && weights[0] >= weights[2] { 0 } else if weights[1] >= weights[2] { i } else { i + 1 }
 }
 
 /// Visits the unit cubes from `from` along `along`, each with when the ray enters and leaves it, between two shares of `along`, while
@@ -316,6 +409,51 @@ mod tests {
             assert(workspace:Raycast(V(15.7, 50, 0.3), down).Instance == lid, "the part above")
             lid.Position = V(15.7, -5, 0.3)
             met(workspace:Raycast(V(15.7, 50, 0.3), down), 2, M.Sand)
+        "#);
+    }
+
+    /// studio_terrain_casts.luau: over a slab with the ground at 6 and its end at x 64, where a sphere, a box and a wedge stop
+    #[test]
+    fn cast_shapes_stop_on_the_ground() {
+        let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        crate::lua::start(&vm, &engine).unwrap();
+        crate::world::tests::run(&vm, &engine, r#"
+            local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
+            terrain:FillBlock(CFrame.new(32, 2, 32), V(64, 4, 64), M.Grass)
+            local down = V(0, -80, 0)
+            local function met(result, distance, normal, at)
+                assert(result and result.Instance == terrain and result.Material == M.Grass, tostring(result))
+                assert(math.abs(result.Distance - distance) < 1e-3, `{result.Distance}, not {distance}`)
+                assert((result.Normal - normal).Magnitude < 1e-3, `{result.Normal}, not {normal}`)
+                assert(not at or (result.Position - at).Magnitude < 1e-2, `{result.Position}, not {at}`)
+            end
+            local over, up, slope = V(33.3, 40, 31.7), Vector3.yAxis, V(0.44721, 0.89443, 0)
+            met(workspace:Spherecast(over, 1.5, down), 32.5, up, V(33.3, 6, 31.7))
+            met(workspace:Spherecast(V(62.3, 40, 31.7), 1.5, down), 33.47295, slope, V(61.62918, 5.18541, 31.7))
+            met(workspace:Spherecast(V(65.3, 40, 31.7), 1.5, down), 35.25167, V(0.86666, 0.49889, 0), V(64, 4, 31.7))
+            assert(workspace:Spherecast(V(66.3, 40, 31.7), 1.5, down) == nil, "beside the slab")
+            met(workspace:Spherecast(V(33.3, 7, 31.7), 1.5, V(0, -40, 0)), 0.25167, V(0.86660, 0.49900, 0), V(32, 6, 31.7))
+            local size, turn = V(2, 1, 3), CFrame.Angles(math.rad(20), math.rad(35), math.rad(50))
+            met(workspace:Blockcast(CFrame.new(over), size, down), 33.5, up, V(33.53333, 6, 30.97143))
+            met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
+            met(workspace:Blockcast(turn + V(65.3, 40, 31.7), size, down), 35.51146, V(0.58595, 0.81035, 0), V(64, 4, 30.54220))
+            assert(workspace:Blockcast(CFrame.new(65.3, 40, 31.7), size, down) == nil, "beside the slab")
+            assert(workspace:Blockcast(CFrame.new(33.3, 3, 31.7), size, V(0, 40, 0)) == nil, "out of the ground")
+            local wedge, margin, grow, without = Instance.new("WedgePart"), RaycastParams.new(), RaycastParams.new(), RaycastParams.new()
+            wedge.Size, margin.Margin, grow.SizeGradient, without.FilterDescendantsInstances = V(2, 2, 3), 0.5, 1, { terrain }
+            met(workspace:Shapecast(wedge, down, nil, CFrame.new(V(62.3, 40, 31.7))), 33.65, slope)
+            met(workspace:Raycast(over, down, margin), 33.5, up, V(33.3, 6, 31.7))
+            met(workspace:Spherecast(over, 1.5, down, grow), 31.90184, up, V(33.3, 6, 31.7))
+            met(workspace:Blockcast(CFrame.new(over), V(6, 6, 6), down, grow), 29.87952, up)
+            assert(workspace:Spherecast(over, 1.5, down, without) == nil, "filtered out")
+            local lid = Instance.new("Part")
+            lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(8, 2, 8), V(33, 5.5, 32), workspace
+            assert(workspace:Spherecast(over, 1.5, down).Instance == lid, "the part above")
+            lid.Position = V(33, 5, 32)
+            met(workspace:Spherecast(over, 1.5, down), 32.5, up)
+            terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
+            assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
         "#);
     }
 }
