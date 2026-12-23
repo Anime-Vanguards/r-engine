@@ -227,8 +227,11 @@ fn key(uri: &str) -> &str {
     uri.strip_prefix("rbxassetid://").unwrap_or(uri)
 }
 
+/// None before a request, but for an empty id: that one reads Failure before a script has asked for anything (Studio 0.751, every
+/// unmodified play test's server and three clients of four: service_answers and engine_data_methods; the fourth client read None).
 pub(crate) fn status(engine: &Engine, uri: &str) -> &'static str {
-    requests(engine).borrow().get(key(uri)).and_then(|request| request.status).map_or("None", Status::name)
+    let unasked = if uri.is_empty() { "Failure" } else { "None" };
+    requests(engine).borrow().get(key(uri)).and_then(|request| request.status).map_or(unasked, Status::name)
 }
 
 pub(crate) fn queue_size(engine: &Engine) -> usize {

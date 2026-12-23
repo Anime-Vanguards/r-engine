@@ -20448,7 +20448,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
         local RS = game:GetService("RunService")
         for Index = 1, 3 do RS:BindToRenderStep("shared", Index, function() end) end
         RS:UnbindFromRenderStep("shared")
-        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true))
+        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true), game:GetService("ContentProvider"):GetAssetFetchStatus("").Name, game:GetService("ContentProvider"):GetAssetFetchStatus("rbxassetid://1").Name)
         local Script = Instance.new("Script")
         print("caps", Try(function() Script.RunContext = Enum.RunContext.Client end), Try(function() return Instance.new("Model").LevelOfDetail end), Try(function() return game:GetService("ScriptContext").ErrorDetailed:Connect(print) end))
         "#,
@@ -20465,7 +20465,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
             "print: url 0%2E1%2D0%5F%7Ea",
             "print: query Test:15: invalid argument #2 (string expected, got boolean) Test:15: missing argument #2 (string expected) Test:15: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 0",
             "warn: RunService:UnbindFromRenderStep removed different functions with same reference name shared 3 times.",
-            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId",
+            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId Failure None",
             "print: caps The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud) The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud) The current thread cannot connect 'ErrorDetailed' (lacking capability RobloxScript)",
         ],
         "{output:?}"
