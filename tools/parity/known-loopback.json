@@ -1,4 +1,10 @@
 {
+	"character_mood_changes": [
+		{
+			"line": "client: Animation replaced, after: stopped, destroyed, played New 666, played New 666, played Animation 676; playing 1 New 666",
+			"why": "Studio 0.751 logs a third Played, of the animation that was replaced, after the new one's two; one scene, its rule not worked out yet"
+		}
+	],
 	"neck_lost_replication": [
 		{
 			"line": "server: client npc, server neck gone: Dead health 0 died 1",
@@ -97,18 +103,6 @@
 		{
 			"line": "client: send ok sent",
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
-		}
-	],
-	"studio_terrain_emptied_replicates": [
-		{
-			"line": "client: cells counted after Clear: 2168",
-			"why": "Studio's CountCells gives the client's 2148 cells with each 8-cell block's count rounded up to even; r-engine counts single cells, as that rule does not hold in every scene recorded (src/world/terrain.rs notes)"
-		}
-	],
-	"studio_terrain_replicates": [
-		{
-			"line": "client: cells counted after Clear: 6",
-			"why": "Studio's CountCells gives the client's 3 cells with each 8-cell block's count rounded up to even; r-engine counts single cells, as that rule does not hold in every scene recorded (src/world/terrain.rs notes)"
 		}
 	]
 }

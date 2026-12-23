@@ -473,14 +473,6 @@
 		{
 			"line": "readonly UIGridLayout.AbsoluteCellCount",
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
-		},
-		{
-			"line": "service GuiService.IsWindows",
-			"why": "read-only property: IsWindows is the capture machine's platform (true); r-engine's client profile says false"
-		},
-		{
-			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"rigid_constraints": [
@@ -537,22 +529,10 @@
 			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
 		}
 	],
-	"service_answers": [
-		{
-			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",
-			"why": "Studio 0.751 reads Failure for an empty id, r-engine None: the content services are being worked on apart"
-		}
-	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: ",
 			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
-		}
-	],
-	"table_breadth": [
-		{
-			"line": "json fan 10000x1000: ok 20020001",
-			"why": "r-engine stops a copy past its own guard of 4,194,304 values (lua/bindable.rs COPY_VALUES); a 0.747 client and server wrote all 10,000,000"
 		}
 	],
 	"plugin_services": [
@@ -615,64 +595,6 @@
 		{
 			"line": "AvatarCreationService.ValidateUGCFullBodyAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.",
 			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
-		}
-	],
-	"stores_sync": [
-		{
-			"line": "GetSortedMap string error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap number error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap fraction error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap bool error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap table error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap array error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap vector error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap instance error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap enum error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap empty error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap long error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap 50 error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetQueue name error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetHashMap name error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
 		}
 	],
 	"gui_write_place": [
@@ -2349,16 +2271,6 @@
 		{
 			"line": "WebViewService | nil | nil | nil | nil | nil",
 			"why": "a play test's client holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
-		}
-	],
-	"studio_terrain_count_cells_edges": [
-		{
-			"line": "countcells ok 1 282",
-			"why": "Studio 0.751 counts 282 where the scene's cells hold 261 non-empty ones; r-engine prints \"countcells ok 1 261\" (it counts the non-empty cells). Studio's rule is not known: blocks of 8 cells rounded up to even, which fit three smaller recordings, give 288 here (recording eng-api-2/terrain-probes/client/parity/studio_terrain_count_cells_edges/2026-12-18-164733-fb8328)"
-		},
-		{
-			"line": "non-empty 261 count 282",
-			"why": "the same count: r-engine prints \"non-empty 261 count 261\" (recording eng-api-2/terrain-probes/client/parity/studio_terrain_count_cells_edges/2026-12-18-164733-fb8328)"
 		}
 	],
 	"text_bounds_cloud": [
