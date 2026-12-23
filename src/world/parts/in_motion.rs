@@ -25,7 +25,7 @@ pub fn install(engine: &Rc<Engine>) {
     };
 
     add(base_part, "GetRootPart", method(|lua, engine, id, _| {
-        let root = joints::root_part(&mut engine.state.borrow_mut(), &engine.reflection, id);
+        let root = joints::shown_root(&mut engine.state.borrow_mut(), &engine.reflection, id);
         Ok(values([match root {
             Some(root) => instance_value(lua, engine, root)?,
             None => LuaValue::Nil,

@@ -378,7 +378,7 @@ fn get_joints_keeps_a_clients_list() {
 }
 
 /// JointInstance.Active and WeldConstraint.Active: an edge of the assembly's tree (the Weld kinds first, then WeldConstraint, Motor and
-/// Motor6D, then the joints touching the better ranked part, then the newer).
+/// Motor6D, then the joints touching the better ranked part, then the one made last).
 #[test]
 fn active_marks_the_joints_of_an_assemblys_tree() {
     check_play(
@@ -401,6 +401,193 @@ fn active_marks_the_joints_of_an_assemblys_tree() {
         Is(Both.Active, false, "two anchored parts")
         local Loose = Instance.new("Weld")
         Is(Loose.Active, false, "a loose weld")
+        "#,
+    );
+}
+
+/// Of a square of welds the tree leaves out the one made first of the two that miss the root, whichever was given its parts,
+/// parented or switched on last, in the Workspace or before its model comes in; a part's children keep the order they came to it in as
+/// the tree grew and was turned round (Studio 0.751: tools/parity/probes/part_walk_ages.luau, three of its random graphs last).
+#[test]
+fn a_cycle_keeps_the_joint_made_last() {
+    check_play(
+        r#"
+        local function Square(Placed, Making, Naming, Parenting, After)
+            local Model, By, Welds = Instance.new("Model"), {}, {}
+            for _, Letter in { "H", "A", "X", "B" } do
+                By[Letter] = Part(Letter, false, if Letter == "H" then Vector3.new(3, 3, 3) else nil, Model)
+            end
+            if Placed then
+                Model.Parent = workspace
+            end
+            for _, Pair in { "HA", "HB", Making[1], Making[2] } do
+                Welds[Pair] = Instance.new("Weld")
+            end
+            for _, Pair in { "HA", "HB", Naming[1], Naming[2] } do
+                Welds[Pair].Part0, Welds[Pair].Part1 = By[string.sub(Pair, 1, 1)], By[string.sub(Pair, 2, 2)]
+            end
+            for _, Pair in { "HA", "HB", Parenting[1], Parenting[2] } do
+                Welds[Pair].Parent = By[string.sub(Pair, 1, 1)]
+            end
+            Model.Parent = workspace
+            if After then
+                After(Welds.AX, By)
+            end
+            return `{Names(By.H:GetConnectedParts(true))} {Welds.AX.Active} {Welds.BX.Active}`
+        end
+        local First, Second = { "AX", "BX" }, { "BX", "AX" }
+        for _, Placed in { true, false } do
+            for _, Naming in { First, Second } do
+                for _, Parenting in { First, Second } do
+                    Is(Square(Placed, First, Naming, Parenting), "H,B,X,A false true", "AX made first")
+                    Is(Square(Placed, Second, Naming, Parenting), "H,B,A,X true false", "BX made first")
+                end
+            end
+            Is(Square(Placed, First, First, First, function(Weld)
+                Weld.Enabled = false
+                Weld.Enabled = true
+            end), "H,B,X,A false true", "off and on")
+            Is(Square(Placed, First, First, First, function(Weld, By)
+                Weld.Part0, Weld.Part1 = By.X, By.A
+            end), "H,B,X,A false true", "turned round")
+        end
+        local function Graph(Letters, Pairs, Copied)
+            local Model, By = Instance.new("Model"), {}
+            for Letter in string.gmatch(Letters, ".") do
+                By[Letter] = Part(Letter, false, if Letter == "H" then Vector3.new(3, 3, 3) else nil, Model)
+            end
+            for Pair in string.gmatch(Pairs, "%S+") do
+                local Weld = Instance.new("Weld")
+                Weld.Name = Pair
+                Weld.Part0, Weld.Part1 = By[string.sub(Pair, 1, 1)], By[string.sub(Pair, 2, 2)]
+                Weld.Parent = Weld.Part0
+            end
+            if Copied then
+                Model = Model:Clone()
+            end
+            Model.Parent = workspace
+            local Out = Names(Model.H:GetConnectedParts(true))
+            for Pair in string.gmatch(Pairs, "%S+") do
+                Out ..= if Model:FindFirstChild(Pair, true).Active then "" else " " .. Pair
+            end
+            return Out
+        end
+        Is(Graph("ECABDH", "DE CH EC DA BC AE"), "H,C,E,A,D,B DE", "graph 19")
+        Is(Graph("CABDEFH", "CE HD CA FD AD BC BH"), "H,D,A,F,B,C,E CA", "graph 24")
+        Is(Graph("CABDEFH", "CE HD CA FD AD BC BH", true), "H,B,C,E,D,F,A CA", "graph 24 cloned")
+        Is(Graph("EAFCDHB", "DE EA FC DB FA FH"), "H,F,A,E,D,B,C", "graph 44")
+        "#,
+    );
+}
+
+/// An assembly's tree is kept as its joints come and go: a joint that leaves gives its place to one left out or lets go of the side it
+/// held, one back in comes last, a part's last child takes the place of one that leaves it, and a constraint to a better part makes
+/// that part's side the root's (Studio 0.751: three graphs of tools/parity/probes/part_walk_edits.luau and the lists of
+/// rigid_constraints.luau).
+#[test]
+fn an_assemblys_tree_is_kept_as_its_joints_come_and_go() {
+    check_play(
+        r#"
+        local function Graph(Letters, Pairs)
+            local By, Welds, Edges = {}, {}, string.split(Pairs, " ")
+            for Letter in string.gmatch(Letters, ".") do
+                By[Letter] = Part(Letter, false, if Letter == "H" then Vector3.one * 3 else nil)
+            end
+            for _, Pair in Edges do
+                Welds[Pair] = Join("Weld", By[string.sub(Pair, 1, 1)], By[string.sub(Pair, 2, 2)], Pair)
+            end
+            local function Walk()
+                local Out = Names(By.H.AssemblyRootPart:GetConnectedParts(true))
+                for _, Pair in Edges do
+                    Out ..= if Welds[Pair].Active or not Welds[Pair].Enabled then "" else " " .. Pair
+                end
+                return Out
+            end
+            return By, Welds, Walk
+        end
+        local function Edited(Welds, Walk, Edits)
+            for _, Edit in Edits do
+                Welds[Edit[1]].Enabled = false
+                Is(Walk(), Edit[2], `{Edit[1]} off`)
+                Welds[Edit[1]].Enabled = true
+                Is(Walk(), Edit[3], `{Edit[1]} on`)
+            end
+        end
+        local _, Welds, Walk = Graph("EBCHDA", "CB DH BE HB CA EH")
+        Is(Walk(), "H,E,B,C,A,D BE", "pair 2")
+        Edited(Welds, Walk, {
+            { "CB", "H,E,B,D BE", "H,E,B,C,A,D BE" },
+            { "HB", "H,E,B,C,A,D", "H,B,C,A,E,D BE" },
+            { "DH", "H,E,B,C,A BE", "H,D,E,B,C,A BE" },
+            { "HB", "H,E,B,C,A,D", "H,B,C,A,E,D BE" },
+            { "BE", "H,B,C,A,E,D", "H,B,C,A,E,D BE" },
+        })
+        local By
+        By, Welds, Walk = Graph("CADHB", "AC CH CD HB")
+        Is(Walk(), "H,B,C,D,A", "rod 1")
+        local Big, Rod = Part("Z", false, Vector3.one * 5), Instance.new("RodConstraint")
+        Rod.Attachment0, Rod.Attachment1 = Instance.new("Attachment"), Instance.new("Attachment")
+        Rod.Attachment0.Parent, Rod.Attachment1.Parent = By.B, Big
+        Rod.Parent = Big
+        Is(Walk(), "B,H,C,D,A", "a rod to a bigger part")
+        Edited(Welds, Walk, { { "AC", "B,H,C,D", "B,H,C,A,D" }, { "CD", "B,H,C,A", "B,H,C,D,A" } })
+        Rod.Enabled = false
+        Is(Walk(), "H,B,C,D,A", "the rod off")
+        By, Welds, Walk = Graph("CADBH", "AC DH BD AD")
+        Is(Walk(), "H,D,A,C,B", "rod 4")
+        Edited(Welds, Walk, { { "BD", "H,D,A,C", "H,D,B,A,C" }, { "AD", "H,D,B", "H,D,A,C,B" }, { "DH", "H", "H,D,B,A,C" } })
+
+        local P = Part("P", false)
+        local Q, J = {}, {}
+        for At = 1, 5 do
+            Q[At] = Part("Q" .. At, false)
+        end
+        local function Link(Kind, Other, Name)
+            local X = Instance.new(Kind)
+            X.Name = Name
+            if Kind == "Weld" then
+                X.Part0, X.Part1 = P, Other
+            else
+                X.Attachment0, X.Attachment1 = Instance.new("Attachment"), Instance.new("Attachment")
+                X.Attachment0.Parent, X.Attachment1.Parent = P, Other
+                if Kind == "AnimationConstraint" then
+                    X.IsKinematic = true
+                end
+            end
+            X.Parent = Other
+            table.insert(J, X)
+            return X
+        end
+        local function Lists(Want, Case)
+            local Out = `{Names(P:GetConnectedParts(true))} {P.AssemblyRootPart.Name}`
+            for _, X in J do
+                Out ..= if X.Active then "" else " " .. X.Name
+            end
+            Is(Out, Want, Case)
+        end
+        local W, A, R = Link("Weld", Q[1], "W1"), Link("AnimationConstraint", Q[2], "AC2"), Link("RigidConstraint", Q[3], "RC3")
+        Link("Weld", Q[4], "W4")
+        Lists("Q4,P,Q3,Q2,Q1 Q4", "lists made")
+        A.IsKinematic = false
+        Lists("Q4,P,Q3,Q1 Q4 AC2", "lists ac dynamic")
+        A.IsKinematic = true
+        Lists("Q4,P,Q2,Q3,Q1 Q4", "lists ac kinematic")
+        A.Enabled = false
+        Lists("Q4,P,Q3,Q1 Q4 AC2", "lists ac off")
+        A.Enabled = true
+        Lists("Q4,P,Q2,Q3,Q1 Q4", "lists ac on")
+        local At = R.Attachment1
+        R.Attachment1 = nil
+        Lists("Q4,P,Q2,Q1 Q4 RC3", "lists rc no attachment1")
+        R.Attachment1 = At
+        Lists("Q4,P,Q3,Q2,Q1 Q4", "lists rc attachment1 back")
+        local D = Link("AnimationConstraint", Q[5], "ACd5")
+        D.IsKinematic = false
+        W.Enabled = false
+        W.Enabled = true
+        Lists("P,Q1,Q3,Q2,Q4 P ACd5", "lists dynamic made")
+        D.IsKinematic = true
+        Lists("Q5,P,Q4,Q3,Q2,Q1 Q5", "lists dynamic kinematic")
         "#,
     );
 }

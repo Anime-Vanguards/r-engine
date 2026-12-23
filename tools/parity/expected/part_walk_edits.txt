@@ -1,0 +1,555 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/part_walk_edits/20261223T200820Z-cf73
+# captured: 2026-12-23
+pair 1 parts EHCBAD dachb welds HB ED BA HE CA HC | hc ca bd ad
+  start HCAEDB/BA/HB HE HC  hcadb//hc 
+  off ad HCAEDB/BA/HB HE HC  hca//hc 
+  on ad HCAEDB/BA/HB HE HC  hcadb//hc 
+  off ED HCAEB/BA/HB HE HC  hcadb//hc 
+  on ED HCAEDB/BA/HB HE HC  hcadb//hc 
+  off CA HCEDBA//HB HE HC  hcadb//hc 
+  on CA HCAEDB/BA/HB HE HC  hcadb//hc 
+  off ED HCAEB/BA/HB HE HC  hcadb//hc 
+  on ED HCAEDB/BA/HB HE HC  hcadb//hc 
+  off hc HCAEDB/BA/HB HE HC  h//
+  on hc HCAEDB/BA/HB HE HC  hcadb//hc 
+pair 2 parts EBCHDA dhbac welds CB DH BE HB CA EH | da dh db cb
+  start HEBCAD/BE/DH HB EH  hdbca//dh 
+  off CB HEBD/BE/DH HB EH  hdbca//dh 
+  on CB HEBCAD/BE/DH HB EH  hdbca//dh 
+  off HB HEBCAD//DH EH  hdbca//dh 
+  on HB HBCAED/BE/DH EH HB  hdbca//dh 
+  off DH HEBCA/BE/HB EH  hdbca//dh 
+  on DH HDEBCA/BE/HB EH DH  hdbca//dh 
+  off HB HEBCAD//DH EH  hdbca//dh 
+  on HB HBCAED/BE/DH EH HB  hdbca//dh 
+  off BE HBCAED//DH EH HB  hdbca//dh 
+  on BE HBCAED/BE/DH EH HB  hdbca//dh 
+pair 3 parts BHEDCA dchab welds BE CD CA BH HD | bd dh ac dc
+  start HDCABE//BH HD  hdcab//dh 
+  off dc HDCABE//BH HD  hdb//dh 
+  on dc HDCABE//BH HD  hdcab//dh 
+  off CA HDCBE//BH HD  hdcab//dh 
+  on CA HDCABE//BH HD  hdcab//dh 
+  off ac HDCABE//BH HD  hdcb//dh 
+  on ac HDCABE//BH HD  hdcab//dh 
+  off CD HDBE//BH HD  hdcab//dh 
+  on CD HDCABE//BH HD  hdcab//dh 
+  off bd HDCABE//BH HD  hdca//dh 
+  on bd HDCABE//BH HD  hdbca//dh 
+pair 4 parts EBDHAC hacdb welds BC BE DB HD AB | hd ha db ca
+  start HDBACE//HD  hacdb//hd ha 
+  off db HDBACE//HD  hacd//hd ha 
+  on db HDBACE//HD  hacdb//hd ha 
+  off AB HDBCE//HD  hacdb//hd ha 
+  on AB HDBACE//HD  hacdb//hd ha 
+  off BE HDBCA//HD  hacdb//hd ha 
+  on BE HDBECA//HD  hacdb//hd ha 
+  off DB HD//HD  hacdb//hd ha 
+  on DB HDBCEA//HD  hacdb//hd ha 
+  off BC HDBEA//HD  hacdb//hd ha 
+  on BC HDBCEA//HD  hacdb//hd ha 
+pair 5 parts CABHED bhadc welds AB DH CA HA EC | ab db bh cb
+  start HABCED//DH HA  hbcda//bh 
+  off bh HABCED//DH HA  h//
+  on bh HABCED//DH HA  hbcda//bh 
+  off db HABCED//DH HA  hbca//bh 
+  on db HABCED//DH HA  hbdca//bh 
+  off ab HABCED//DH HA  hbcd//bh 
+  on ab HABCED//DH HA  hbacd//bh 
+  off db HABCED//DH HA  hbca//bh 
+  on db HABCED//DH HA  hbdca//bh 
+  off AB HACED//DH HA  hbdca//bh 
+  on AB HABCED//DH HA  hbdca//bh 
+pair 6 parts DBAECH hdcab welds AB DB AH CD ED | ab ha hd cd
+  start HABDEC//AH  hdcab//ha hd 
+  off CD HABDE//AH  hdcab//ha hd 
+  on CD HABDCE//AH  hdcab//ha hd 
+  off DB HAB//AH  hdcab//ha hd 
+  on DB HABDCE//AH  hdcab//ha hd 
+  off CD HABDE//AH  hdcab//ha hd 
+  on CD HABDCE//AH  hdcab//ha hd 
+  off AH H// hdcab//ha hd 
+  on AH HABDCE//AH  hdcab//ha hd 
+  off AB HA//AH  hdcab//ha hd 
+  on AB HABDCE//AH  hdcab//ha hd 
+pair 7 parts EHADBC acbdh welds CH DH BA HA EH | dh dc cb bd ca
+  start HEABDC//CH DH HA EH  hdbca/dc/dh 
+  off DH HABEC//CH EH HA  hdbca/dc/dh 
+  on DH HDABEC//CH EH HA DH  hdbca/dc/dh 
+  off CH HABED//DH EH HA  hdbca/dc/dh 
+  on CH HCABED//DH EH HA CH  hdbca/dc/dh 
+  off dc HCABED//DH EH HA CH  hdbca//dh 
+  on dc HCABED//DH EH HA CH  hdbca/dc/dh 
+  off BA HCAED//DH EH HA CH  hdbca/dc/dh 
+  on BA HCABED//DH EH HA CH  hdbca/dc/dh 
+  off HA HCED//DH EH CH  hdbca/dc/dh 
+  on HA HABCED//DH EH CH HA  hdbca/dc/dh 
+pair 8 parts BCDEHA hbdca welds CB DE EH DB AE | cd hd bh da
+  start HEADBC//EH  hbdac//hd bh 
+  off EH H// hbdac//hd bh 
+  on EH HEADBC//EH  hbdac//hd bh 
+  off da HEADBC//EH  hbdc//hd bh 
+  on da HEADBC//EH  hbdac//hd bh 
+  off cd HEADBC//EH  hbda//hd bh 
+  on cd HEADBC//EH  hbdca//hd bh 
+  off AE HEDBC//EH  hbdca//hd bh 
+  on AE HEADBC//EH  hbdca//hd bh 
+  off EH H// hbdca//hd bh 
+  on EH HEADBC//EH  hbdca//hd bh 
+pair 9 parts ECDBHA hacbd welds AC CE DB HE CD | hc cb dh ah
+  start HECDBA//HE  hadcb//hc dh ah 
+  off CE HE//HE  hadcb//hc dh ah 
+  on CE HECADB//HE  hadcb//hc dh ah 
+  off CD HECA//HE  hadcb//hc dh ah 
+  on CD HECDBA//HE  hadcb//hc dh ah 
+  off DB HECDA//HE  hadcb//hc dh ah 
+  on DB HECDBA//HE  hadcb//hc dh ah 
+  off ah HECDBA//HE  hdcb//hc dh 
+  on ah HECDBA//HE  hadcb//hc dh ah 
+  off ah HECDBA//HE  hdcb//hc dh 
+  on ah HECDBA//HE  hadcb//hc dh ah 
+pair 10 parts ECAHDB chbda welds EC BC EH AE AH DE | dc ch ca bh
+  start HAEDCB/AE/EH AH  hbcad//ch bh 
+  off EC HAED/AE/EH AH  hbcad//ch bh 
+  on EC HAECBD/AE/EH AH  hbcad//ch bh 
+  off BC HAECD/AE/EH AH  hbcad//ch bh 
+  on BC HAECBD/AE/EH AH  hbcad//ch bh 
+  off AE HAECBD//EH AH  hbcad//ch bh 
+  on AE HAECBD/AE/EH AH  hbcad//ch bh 
+  off EC HAED/AE/EH AH  hbcad//ch bh 
+  on EC HAECBD/AE/EH AH  hbcad//ch bh 
+  off DE HAECB/AE/EH AH  hbcad//ch bh 
+  on DE HAEDCB/AE/EH AH  hbcad//ch bh 
+pair 11 parts AHEBCD abdch welds HB AC HD EH HA | ad ba cd ah
+  start HACEDB//HB HD EH HA  hadcb//ah 
+  off ad HACEDB//HB HD EH HA  hab//ah 
+  on ad HACEDB//HB HD EH HA  hadcb//ah 
+  off AC HAEDB//HB HD EH HA  hadcb//ah 
+  on AC HACEDB//HB HD EH HA  hadcb//ah 
+  off EH HACDB//HB HD HA  hadcb//ah 
+  on EH HEACDB//HB HD HA EH  hadcb//ah 
+  off ad HEACDB//HB HD HA EH  hab//ah 
+  on ad HEACDB//HB HD HA EH  hadcb//ah 
+  off HB HACDE//EH HD HA  hadcb//ah 
+  on HB HBACDE//EH HD HA HB  hadcb//ah 
+pair 12 parts BHEACD hcbda welds BH HE CA DH AE BC | cb ab ch dc
+  start HDEABC/CA/BH HE DH  hcdba//ch 
+  off ab HDEABC/CA/BH HE DH  hcdb//ch 
+  on ab HDEABC/CA/BH HE DH  hcdba//ch 
+  off ch HDEABC/CA/BH HE DH  h//
+  on ch HDEABC/CA/BH HE DH  hcbad//ch 
+  off BH HEACBD//DH HE  hcbad//ch 
+  on BH HBCEAD/CA/DH HE BH  hcbad//ch 
+  off ch HBCEAD/CA/DH HE BH  h//
+  on ch HBCEAD/CA/DH HE BH  hcbad//ch 
+  off HE HBCAED//DH BH  hcbad//ch 
+  on HE HEABCD/CA/DH BH HE  hcbad//ch 
+pair 13 parts CDEBHA dbcha welds DE AD DB DC BH | bd dc ch ab
+  start HBDACE//BH  hcdba//ch 
+  off DB HB//BH  hcdba//ch 
+  on DB HBDACE//BH  hcdba//ch 
+  off dc HBDACE//BH  hc//ch 
+  on dc HBDACE//BH  hcdba//ch 
+  off ab HBDACE//BH  hcdb//ch 
+  on ab HBDACE//BH  hcdba//ch 
+  off ch HBDACE//BH  h//
+  on ch HBDACE//BH  hcdba//ch 
+  off DB HB//BH  hcdba//ch 
+  on DB HBDACE//BH  hcdba//ch 
+pair 14 parts HECDBA chadb welds BH DA CH CD HE | dh ha db ch
+  start HECDAB//BH CH HE  hcadb//dh ha ch 
+  off db HECDAB//BH CH HE  hcad//dh ha ch 
+  on db HECDAB//BH CH HE  hcadb//dh ha ch 
+  off CD HECB//BH CH HE  hcadb//dh ha ch 
+  on CD HECDAB//BH CH HE  hcadb//dh ha ch 
+  off dh HECDAB//BH CH HE  hac//ch ha 
+  on dh HECDAB//BH CH HE  hdbac//ch ha dh 
+  off CD HECB//BH CH HE  hdbac//ch ha dh 
+  on CD HECDAB//BH CH HE  hdbac//ch ha dh 
+  off ch HECDAB//BH CH HE  hadb//dh ha 
+  on ch HECDAB//BH CH HE  hcadb//dh ha ch 
+pair 15 parts EADCHB dhcab welds DC EA BE AH AB AD | dh bd ha dc
+  start HADCBE/EA/AH  hadcb//dh ha 
+  off BE HAEDCB//AH  hadcb//dh ha 
+  on BE HADCBE/EA/AH  hadcb//dh ha 
+  off AB HAEBDC//AH  hadcb//dh ha 
+  on AB HABEDC/EA/AH  hadcb//dh ha 
+  off bd HABEDC/EA/AH  hadc//dh ha 
+  on bd HABEDC/EA/AH  hadbc//dh ha 
+  off BE HAEBDC//AH  hadbc//dh ha 
+  on BE HABEDC/EA/AH  hadbc//dh ha 
+  off AD HABE/EA/AH  hadbc//dh ha 
+  on AD HADCBE/EA/AH  hadbc//dh ha 
+pair 16 parts HCBDAE cabdh welds CA CH EB HB CE DH | bd ac dh bc
+  start HDBCEA/EB/CH HB DH  hdbca//dh 
+  off CH HBECAD//DH HB  hdbca//dh 
+  on CH HCEABD/EB/DH HB CH  hdbca//dh 
+  off CE HCABED//DH HB CH  hdbca//dh 
+  on CE HCEABD/EB/DH HB CH  hdbca//dh 
+  off HB HCEBAD//DH CH  hdbca//dh 
+  on HB HBCEAD/EB/DH CH HB  hdbca//dh 
+  off ac HBCEAD/EB/DH CH HB  hdbc//dh 
+  on ac HBCEAD/EB/DH CH HB  hdbca//dh 
+  off DH HCEAB/EB/HB CH  hdbca//dh 
+  on DH HDCEAB/EB/HB CH DH  hdbca//dh 
+pair 17 parts EDABHC dcbah welds ED BA EA BD CA HB | hb cd ba bc
+  start HBACED/ED/HB  hbcda//hb 
+  off cd HBACED/ED/HB  hbca//hb 
+  on cd HBACED/ED/HB  hbcda//hb 
+  off ED HBACED//HB  hbcda//hb 
+  on ED HBACED/ED/HB  hbcda//hb 
+  off HB H/ED/ hbcda//hb 
+  on HB HBACED/ED/HB  hbcda//hb 
+  off BD HBACED//HB  hbcda//hb 
+  on BD HBDACE/ED/HB  hbcda//hb 
+  off HB H/ED/ hbcda//hb 
+  on HB HBACED/ED/HB  hbcda//hb 
+pair 18 parts CHBDEA bhcad welds CH BE HA HB DH | bc ac bh dh db
+  start HDBEAC//CH HA HB DH  hdbca/db/bh dh 
+  off DH HBEAC//CH HA HB  hdbca/db/bh dh 
+  on DH HDBEAC//CH HA HB DH  hdbca/db/bh dh 
+  off DH HBEAC//CH HA HB  hdbca/db/bh dh 
+  on DH HDBEAC//CH HA HB DH  hdbca/db/bh dh 
+  off CH HBEAD//DH HA HB  hdbca/db/bh dh 
+  on CH HCBEAD//DH HA HB CH  hdbca/db/bh dh 
+  off HA HBECD//DH CH HB  hdbca/db/bh dh 
+  on HA HABECD//DH CH HB HA  hdbca/db/bh dh 
+  off bc HABECD//DH CH HB HA  hdb/db/bh dh 
+  on bc HABECD//DH CH HB HA  hdbca/db/bh dh 
+pair 19 parts ADBCHE hdcba welds AC BA AD DE CH | dc bh hd hc ah
+  start HCADEB//CH  hacdb/dc/bh hd hc ah 
+  off DE HCADB//CH  hacdb/dc/bh hd hc ah 
+  on DE HCADEB//CH  hacdb/dc/bh hd hc ah 
+  off hd HCADEB//CH  hcdab//bh ah hc 
+  on hd HCADEB//CH  hdcab/dc/bh ah hc hd 
+  off BA HCADE//CH  hdcab/dc/bh ah hc hd 
+  on BA HCABDE//CH  hdcab/dc/bh ah hc hd 
+  off AC HC//CH  hdcab/dc/bh ah hc hd 
+  on AC HCADEB//CH  hdcab/dc/bh ah hc hd 
+  off CH H// hdcab/dc/bh ah hc hd 
+  on CH HCADEB//CH  hdcab/dc/bh ah hc hd 
+pair 20 parts ECHBAD cbhad welds HE BE BA BD EC HB | cb bd ch ah
+  start HBDAEC/BE/HE HB  hacbd//ch ah 
+  off ah HBDAEC/BE/HE HB  hcbd//ch 
+  on ah HBDAEC/BE/HE HB  hacbd//ch ah 
+  off ch HBDAEC/BE/HE HB  ha//ah 
+  on ch HBDAEC/BE/HE HB  hcbda//ah ch 
+  off BA HBDEC/BE/HE HB  hcbda//ah ch 
+  on BA HBADEC/BE/HE HB  hcbda//ah ch 
+  off EC HBADE/BE/HE HB  hcbda//ah ch 
+  on EC HBADEC/BE/HE HB  hcbda//ah ch 
+  off EC HBADE/BE/HE HB  hcbda//ah ch 
+  on EC HBADEC/BE/HE HB  hcbda//ah ch 
+pair 21 parts EBDHAC dbcah welds HE BD AE BC BE | da bd bh cb
+  start HEBCDA//HE  hbcda//bh 
+  off bd HEBCDA//HE  hbc//bh 
+  on bd HEBCDA//HE  hbdac//bh 
+  off bh HEBCDA//HE  h//
+  on bh HEBCDA//HE  hbdac//bh 
+  off BE HEA//HE  hbdac//bh 
+  on BE HEBCDA//HE  hbdac//bh 
+  off da HEBCDA//HE  hbdc//bh 
+  on da HEBCDA//HE  hbdac//bh 
+  off AE HEBCD//HE  hbdac//bh 
+  on AE HEABCD//HE  hbdac//bh 
+pair 22 parts BHCEAD dbcha welds BA AE BH HC EB ED DC | dc hb ha bd
+  start HCDEAB/BA.EB/BH HC  habdc//hb ha 
+  off BA HCDEAB/EB/BH HC  habdc//hb ha 
+  on BA HCDEAB/BA.EB/BH HC  habdc//hb ha 
+  off BA HCDEAB/EB/BH HC  habdc//hb ha 
+  on BA HCDEAB/BA.EB/BH HC  habdc//hb ha 
+  off DC HCBEDA/BA/BH HC  habdc//hb ha 
+  on DC HCDEAB/BA.EB/BH HC  habdc//hb ha 
+  off ha HCDEAB/BA.EB/BH HC  hbdc//hb 
+  on ha HCDEAB/BA.EB/BH HC  habdc//hb ha 
+  off dc HCDEAB/BA.EB/BH HC  habd//hb ha 
+  on dc HCDEAB/BA.EB/BH HC  habdc//hb ha 
+pair 23 parts BDCAEH bhcda welds BC HD AE BD AC | hd da ba hb cb
+  start HDBCAE//HD  hbcad/da/hd hb 
+  off BD HD//HD  hbcad/da/hd hb 
+  on BD HDBCAE//HD  hbcad/da/hd hb 
+  off HD H// hbcad/da/hd hb 
+  on HD HDBCAE//HD  hbcad/da/hd hb 
+  off AC HDBC//HD  hbcad/da/hd hb 
+  on AC HDBCAE//HD  hbcad/da/hd hb 
+  off HD H// hbcad/da/hd hb 
+  on HD HDBCAE//HD  hbcad/da/hd hb 
+  off ba HDBCAE//HD  hbcda//hd hb 
+  on ba HDBCAE//HD  hbacd/da/hd hb 
+pair 24 parts HDBCAE adbhc welds BD EH HD CH DA | ah ac da db
+  start HCDABE//EH HD CH  hadbc//ah 
+  off da HCDABE//EH HD CH  hac//ah 
+  on da HCDABE//EH HD CH  hadbc//ah 
+  off ah HCDABE//EH HD CH  h//
+  on ah HCDABE//EH HD CH  hacdb//ah 
+  off CH HDABE//EH HD  hacdb//ah 
+  on CH HCDABE//EH HD CH  hacdb//ah 
+  off da HCDABE//EH HD CH  hac//ah 
+  on da HCDABE//EH HD CH  hadbc//ah 
+  off CH HDABE//EH HD  hadbc//ah 
+  on CH HCDABE//EH HD CH  hadbc//ah 
+rod 1 parts CADHB welds AC CH CD HB to B big
+  start HBCDA//CH HB 
+  rod BHCDA//CH HB 
+  off AC BHCD//CH HB 
+  on AC BHCAD//CH HB 
+  off CD BHCA//CH HB 
+  on CD BHCDA//CH HB 
+  off CD BHCA//CH HB 
+  on CD BHCDA//CH HB 
+  rod off HBCDA//CH HB 
+  rod on BHCDA//CH HB 
+rod 2 parts BDAHC welds AD AH BD CH to H big
+  start HCADB//AH CH 
+  rod HCADB//AH CH RodConstraint
+  off BD HCAD//AH CH RodConstraint
+  on BD HCADB//AH CH RodConstraint
+  off AD HCA//AH CH RodConstraint
+  on AD HCADB//AH CH RodConstraint
+  off AD HCA//AH CH RodConstraint
+  on AD HCADB//AH CH RodConstraint
+  rod off HCADB//AH CH 
+  rod on HCADB//AH CH RodConstraint
+rod 3 parts HBDCA welds BH BD BC BA AD to B small
+  start HBCAD/BD/BH 
+  rod HBCAD/BD/BH 
+  off BC HBAD/BD/BH 
+  on BC HBCAD/BD/BH 
+  off BC HBAD/BD/BH 
+  on BC HBCAD/BD/BH 
+  off BC HBAD/BD/BH 
+  on BC HBCAD/BD/BH 
+  rod off HBCAD/BD/BH 
+  rod on HBCAD/BD/BH 
+rod 4 parts CADBH welds AC DH BD AD to H big
+  start HDACB//DH 
+  rod HDACB//DH RodConstraint
+  off BD HDAC//DH RodConstraint
+  on BD HDBAC//DH RodConstraint
+  off AD HDB//DH RodConstraint
+  on AD HDACB//DH RodConstraint
+  off DH H//RodConstraint
+  on DH HDBAC//RodConstraintDH 
+  rod off HDBAC//DH 
+  rod on HDBAC//DH RodConstraint
+rod 5 parts HBDCA welds DB BH BA CH CB to D big
+  start HCBAD/CB/BH CH 
+  rod DBHCA/CB/BH CH 
+  off CB DBHCA//BH CH 
+  on CB DBHCA/CB/BH CH 
+  off DB HBAC/CB/BH CH 
+  on DB DBHCA/CB/BH CH 
+  off DB HBAC/CB/BH CH 
+  on DB DBHCA/CB/BH CH 
+  rod off HBDAC/CB/BH CH 
+  rod on DBHCA/CB/BH CH 
+rod 6 parts BACDH welds DA CB BA HA to A small
+  start HADBC//HA 
+  rod HADBC//HA 
+  off CB HADB//HA 
+  on CB HADBC//HA 
+  off DA HABC//HA 
+  on DA HADBC//HA 
+  off DA HABC//HA 
+  on DA HADBC//HA 
+  rod off HADBC//HA 
+  rod on HADBC//HA 
+rod 7 parts HBADC welds HD DA HB CD AB to A big
+  start HBADC/DA/HD HB 
+  rod ABHDC/DA/HD HB 
+  off CD ABHD/DA/HD HB 
+  on CD ABHDC/DA/HD HB 
+  off AB ADHBC//HD HB 
+  on AB ABHDC/DA/HD HB 
+  off DA ABHDC//HD HB 
+  on DA ABHDC/DA/HD HB 
+  rod off HBADC/DA/HD HB 
+  rod on ABHDC/DA/HD HB 
+rod 8 parts CHDAB welds DC HB HC CA to C big
+  start HCADB//HB HC 
+  rod CHBAD//HB HC 
+  off HB CHAD//HC 
+  on HB CHBAD//HC HB 
+  off CA CHBD//HC HB 
+  on CA CAHBD//HC HB 
+  off CA CHBD//HC HB 
+  on CA CAHBD//HC HB 
+  rod off HCADB//HC HB 
+  rod on CHBAD//HC HB 
+rod 9 parts CDABH welds CD DA BA AH to A small
+  start HABDC//AH 
+  rod HABDC//AH 
+  off BA HADC//AH 
+  on BA HABDC//AH 
+  off AH H//
+  on AH HABDC//AH 
+  off CD HABD//AH 
+  on CD HABDC//AH 
+  rod off HABDC//AH 
+  rod on HABDC//AH 
+rod 10 parts AHBDC welds AH CB BA HD to C big
+  start HDABC//AH HD 
+  rod CBAHD//AH HD 
+  off AH HD//HD 
+  on AH CBAHD//HD AH 
+  off AH HD//HD 
+  on AH CBAHD//HD AH 
+  off BA HAD//HD AH 
+  on BA CBAHD//HD AH 
+  rod off HABCD//HD AH 
+  rod on CBAHD//HD AH 
+rod 11 parts HCDAB welds CB HC HA HD HB to A big
+  start HBDAC/CB/HC HA HD HB 
+  rod AHDBC/CB/HC HA HD HB 
+  off HB AHDCB//HC HA HD 
+  on HB AHBDC/CB/HC HA HD HB 
+  off HD AHBC/CB/HC HA HB 
+  on HD AHDBC/CB/HC HA HB HD 
+  off HC AHBCD//HD HA HB 
+  on HC AHCBD/CB/HD HA HB HC 
+  rod off HACBD/CB/HD HA HB HC 
+  rod on AHCBD/CB/HD HA HB HC 
+rod 12 parts HDBAC welds AH AC HB DH to A small
+  start HDBAC//AH HB DH 
+  rod HDBAC//AH HB DH 
+  off DH HBAC//AH HB 
+  on DH HDBAC//AH HB DH 
+  off AH HBD//DH HB 
+  on AH HACBD//DH HB AH 
+  off AC HABD//DH HB AH 
+  on AC HACBD//DH HB AH 
+  rod off HACBD//DH HB AH 
+  rod on HACBD//DH HB AH 
+rod 13 parts DCABH welds HA CD AC CB to B big
+  start HACBD//HA 
+  rod BCAHD//HA 
+  off HA H//
+  on HA BCAHD//HA 
+  off AC HA//HA 
+  on AC BCAHD//HA 
+  off HA H//
+  on HA BCAHD//HA 
+  rod off HACBD//HA 
+  rod on BCAHD//HA 
+rod 14 parts CHDBA welds DC AB CH BD to B big
+  start HCDBA//CH 
+  rod BDCHA//CH 
+  off BD HCD//CH 
+  on BD BDCHA//CH 
+  off DC HC//CH 
+  on DC BDCHA//CH 
+  off CH H//
+  on CH BDCHA//CH 
+  rod off HCDBA//CH 
+  rod on BDCHA//CH 
+rod 15 parts AHDCB welds AH DB DA AC DH to B small
+  start HDBAC/DA/AH DH 
+  rod HDBAC/DA/AH DH 
+  off DA HDBAC//AH DH 
+  on DA HDBAC/DA/AH DH 
+  off DA HDBAC//AH DH 
+  on DA HDBAC/DA/AH DH 
+  off AC HDBA/DA/AH DH 
+  on AC HDBAC/DA/AH DH 
+  rod off HDBAC/DA/AH DH 
+  rod on HDBAC/DA/AH DH 
+rod 16 parts ABHCD welds HD AB AH HC to C big
+  start HCABD//HD AH HC 
+  rod CHABD//HD AH HC 
+  off HD CHAB//HC AH 
+  on HD CHDAB//HC AH HD 
+  off HD CHAB//HC AH 
+  on HD CHDAB//HC AH HD 
+  off HD CHAB//HC AH 
+  on HD CHDAB//HC AH HD 
+  rod off HCDAB//HC AH HD 
+  rod on CHDAB//HC AH HD 
+rod 17 parts DCAHB welds AD BC HA DC to D big
+  start HADCB//HA 
+  rod DAHCB//HA 
+  off HA H//
+  on HA DAHCB//HA 
+  off BC DAHC//HA 
+  on BC DAHCB//HA 
+  off HA H//
+  on HA DAHCB//HA 
+  rod off HADCB//HA 
+  rod on DAHCB//HA 
+rod 18 parts CHDBA welds AH CH BD HD to D small
+  start HDBCA//AH CH HD 
+  rod HDBCA//AH CH HD 
+  off CH HDBA//AH HD 
+  on CH HCDBA//AH HD CH 
+  off AH HDBC//CH HD 
+  on AH HADBC//CH HD AH 
+  off BD HADC//CH HD AH 
+  on BD HADBC//CH HD AH 
+  rod off HADBC//CH HD AH 
+  rod on HADBC//CH HD AH 
+rod 19 parts BDHCA welds HD CH DB AH to H big
+  start HACDB//HD CH AH 
+  rod HACDB//HD CH AH RodConstraint
+  off CH HADB//HD RodConstraintAH 
+  on CH HCADB//HD RodConstraintAH CH 
+  off DB HCAD//HD RodConstraintAH CH 
+  on DB HCADB//HD RodConstraintAH CH 
+  off HD HAC//CH RodConstraintAH 
+  on HD HDBAC//CH RodConstraintAH HD 
+  rod off HDBAC//CH HD AH 
+  rod on HDBAC//CH HD AH RodConstraint
+rod 20 parts CHADB welds HA CD HC BH to D big
+  start HBCDA//HA HC BH 
+  rod DCHBA//HA HC BH 
+  off BH DCHA//HA HC 
+  on BH DCHBA//HA HC BH 
+  off CD HCBA//HA HC BH 
+  on CD DCHBA//HA HC BH 
+  off BH DCHA//HA HC 
+  on BH DCHBA//HA HC BH 
+  rod off HCDBA//HA HC BH 
+  rod on DCHBA//HA HC BH 
+rod 21 parts CBDHA welds CB CH BH DB AC to H small
+  start HBDCA/CB/CH BH 
+  rod HBDCA/CB/CH BH RodConstraint
+  off AC HBDC/CB/CH BH RodConstraint
+  on AC HBDCA/CB/CH BH RodConstraint
+  off DB HBCA/CB/CH BH RodConstraint
+  on DB HBDCA/CB/CH BH RodConstraint
+  off CH HBCAD//RodConstraintBH 
+  on CH HCABD/CB/RodConstraintBH CH 
+  rod off HBDCA/CB/CH BH 
+  rod on HBDCA/CB/CH BH RodConstraint
+rod 22 parts ABDHC welds DA AB HA CH DC to B big
+  start HCDAB/DA/HA CH 
+  rod BAHCD/DA/HA CH 
+  off HA BADCH//CH 
+  on HA BAHCD/DA/CH HA 
+  off AB HACD/DA/CH HA 
+  on AB BAHCD/DA/CH HA 
+  off DC BADHC//CH HA 
+  on DC BAHCD/DA/CH HA 
+  rod off HABCD/DA/CH HA 
+  rod on BAHCD/DA/CH HA 
+rod 23 parts BCHAD welds DB HB AH BC CA to A big
+  start HACBD/BC/HB AH 
+  rod AHBDC/BC/HB AH 
+  off AH ACBHD//HB 
+  on AH AHBDC/BC/HB AH 
+  off CA AHBCD//HB AH 
+  on CA ACHBD/BC/HB AH 
+  off HB ACBDH//AH 
+  on HB ACHBD/BC/AH HB 
+  rod off HACBD/BC/AH HB 
+  rod on AHBDC/BC/AH HB 
+rod 24 parts HABDC welds AC HA BA DH to H small
+  start HDABC//HA DH 
+  rod HDABC//HA DH RodConstraint
+  off DH HABC//HA RodConstraint
+  on DH HDABC//HA RodConstraintDH 
+  off BA HDAC//HA RodConstraintDH 
+  on BA HDABC//HA RodConstraintDH 
+  off BA HDAC//HA RodConstraintDH 
+  on BA HDABC//HA RodConstraintDH 
+  rod off HDABC//HA DH 
+  rod on HDABC//HA DH RodConstraint

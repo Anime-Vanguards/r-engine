@@ -103,8 +103,7 @@ impl Setup {
 
     /// Where a joint of `class` comes in [`claims`]' order: a Weld, ManualWeld, Snap, Glue or ManualGlue 0, a RigidConstraint 1, a
     /// WeldConstraint 2, a Motor 3, a Motor6D 4, an AnimationConstraint 5.
-    #[doc(hidden)]
-    pub fn union_rank(&self, class: ClassId) -> u8 {
+    fn union_rank(&self, class: ClassId) -> u8 {
         self.ranks.get(class as usize).copied().unwrap_or(0)
     }
 }
@@ -157,11 +156,21 @@ pub struct Joints {
     /// detach_listed; check_index)
     #[doc(hidden)]
     pub single_count: FxHashMap<InstanceId, usize>,
-    /// When each listed joint was listed, by a count of the listings ([`Listed::stamp`]: a newer joint is the later listed)
+    /// When each listed joint was listed, and what it was then ([`listed::Listing`]: a newer joint is the later listed)
     #[doc(hidden)]
-    pub listed_stamps: FxHashMap<InstanceId, u64>,
+    pub listed_stamps: FxHashMap<InstanceId, listed::Listing>,
+    /// A count of the listings, and one of them and of the joints that left the lists: the order of both
     #[doc(hidden)]
     pub listings: u64,
+    pub(crate) list_changes: u64,
+    /// The latest joints that left each part's list while it kept others: the order an assembly's tree lists a part's children in
+    /// depends on them (world/parts.rs assembly_tree)
+    #[doc(hidden)]
+    pub left: FxHashMap<InstanceId, std::collections::VecDeque<listed::Link>>,
+    /// The listed constraints between two parts, the AnimationConstraints among them, that can make a mechanism of assemblies
+    /// (mechanism.rs)
+    #[doc(hidden)]
+    pub pair_constraints: FxHashSet<InstanceId>,
     /// Indexed joints whose links must be worked out again before the next walk ([`relink`]): their homes or their parts' changed,
     /// or a part they name was freed
     #[doc(hidden)]
@@ -1658,11 +1667,21 @@ pub fn rotate_parts(state: &State, reflection: &Reflection, joint: InstanceId) -
 pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setup, joint: InstanceId, moving: Option<&Moving>) -> Refreshed {
     // (the list of every kind first, by the same rule: [`Joints::listed`])
     let listed = listed_now(state, reflection, setup, joint, moving);
-    let joints = &mut state.joints;
-    if joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part)) != listed {
-        joints.detach_listed(joint);
+    if state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part)) != listed {
+        state.joints.detach_listed(joint);
         if let Some(parts) = listed {
-            joints.add_listed(joint, parts);
+            let (class, made) = (state.dom.at(joint).class, state.dom.at(joint).serial);
+            let kind = setup.kind(class);
+            let order = match kind {
+                Kind::Solver(_) => Some(CONSTRAINT),
+                Kind::Attached if !kinematic(state, setup, joint) => Some(CONSTRAINT),
+                kind if kind.rigid() => Some(setup.union_rank(class)),
+                _ => None,
+            };
+            state.joints.add_listed(joint, parts, made, order);
+            if parts[0] != parts[1] && matches!(kind, Kind::Solver(_) | Kind::Attached) {
+                state.joints.pair_constraints.insert(joint);
+            }
         }
     }
     let now = listed.filter(|_| setup.kind(state.dom.at(joint).class).unjoined());
@@ -1845,7 +1864,7 @@ pub fn root_rank(state: &State, reflection: &Reflection, setup: &Setup, part: In
     (!massless, priority, face * multiplier)
 }
 
-/// BasePart.AssemblyRootPart: nil for a part outside a WorldRoot (the Workspace or a WorldModel), an anchored part
+/// BasePart.AssemblyRootPart, but for an assembly a constraint holds to another ([`shown_root`]): nil for a part outside a WorldRoot (the Workspace or a WorldModel), an anchored part
 /// itself, else the root of the assembly the part is in, as [`assemblies_of`] picks it (measured in a Studio 0.746 playing
 /// client: the joints' kind and direction, the parts' names and the order they were parented in do not matter; of equal
 /// parts the later made one is the root). Read from the part's kept component: no walk while nothing it depends on changed.
@@ -2521,4 +2540,17 @@ pub fn note_turning(state: &mut State, reflection: &Reflection, setup: &Setup, m
     if velocity != 0.0 && current != desired {
         state.joints.turning.insert(motor);
     }
+}
+
+/// The joint two touching faces make ([`Surfaces::joint`]): its class, whether it turns (a Rotate, RotateV or RotateP), and
+/// whether the other part, not the calling one, is its Part0.
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct SurfaceJoint {
+    #[doc(hidden)]
+    pub class: ClassId,
+    #[doc(hidden)]
+    pub turning: bool,
+    #[doc(hidden)]
+    pub others: bool,
 }

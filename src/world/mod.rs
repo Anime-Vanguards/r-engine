@@ -120,6 +120,8 @@ pub mod joints {
     pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, Shapes};
     pub use crate::world::joints::in_world::{property_changed, reparented, move_alone};
     #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, tree_links};
+    #[allow(unused_imports)]
     pub(crate) use r_engine_base::reflection::{ClassId, NameId, Reflection};
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::{Hooks, State};
@@ -128,7 +130,7 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::joints::in_kinds::{Kind, inverse, motor_transform, turn_z};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, is_anchored, parts_of, setup_of, world_root};
+    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, SurfaceJoint, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, is_anchored, parts_of, setup_of, world_root};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)]

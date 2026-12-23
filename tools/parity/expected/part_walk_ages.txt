@@ -1,0 +1,166 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/part_walk_ages/2026-12-23-112934-dc6c06
+# captured: 2026-12-23
+made AX named AX parented AX placed H H,B,X,A H HA,HB left out AX
+made AX named AX parented BX placed H H,B,X,A H HA,HB left out AX
+made AX named BX parented AX placed H H,B,X,A H HA,HB left out AX
+made AX named BX parented BX placed H H,B,X,A H HA,HB left out AX
+made BX named AX parented AX placed H H,B,A,X H HA,HB left out BX
+made BX named AX parented BX placed H H,B,A,X H HA,HB left out BX
+made BX named BX parented AX placed H H,B,A,X H HA,HB left out BX
+made BX named BX parented BX placed H H,B,A,X H HA,HB left out BX
+AX off and on placed H H,B,X,A H HA,HB left out AX
+AX out and back placed H H,B,X,A H HA,HB left out AX
+AX under another part placed H H,B,X,A H HA,HB left out AX
+AX off X and back placed H H,B,X,A H HA,HB left out AX
+AX turned round placed H H,B,X,A H HA,HB left out AX
+AX off, a frame, on placed H H,B,X,A H HA,HB left out AX
+A out and back placed H H,A,B,X H HB,HA left out AX
+X out and back placed H H,B,X,A H HA,HB left out AX
+the model out and back placed H H,B,X,A H HA,HB left out AX
+the model out, a frame, back placed H H,B,X,A H HA,HB left out AX
+made AX named AX parented AX model H H,B,X,A H HA,HB left out AX
+made AX named AX parented BX model H H,B,X,A H HA,HB left out AX
+made AX named BX parented AX model H H,B,X,A H HA,HB left out AX
+made AX named BX parented BX model H H,B,X,A H HA,HB left out AX
+made BX named AX parented AX model H H,B,A,X H HA,HB left out BX
+made BX named AX parented BX model H H,B,A,X H HA,HB left out BX
+made BX named BX parented AX model H H,B,A,X H HA,HB left out BX
+made BX named BX parented BX model H H,B,A,X H HA,HB left out BX
+AX off and on model H H,B,X,A H HA,HB left out AX
+AX out and back model H H,B,X,A H HA,HB left out AX
+AX under another part model H H,B,X,A H HA,HB left out AX
+AX off X and back model H H,B,X,A H HA,HB left out AX
+AX turned round model H H,B,X,A H HA,HB left out AX
+AX off, a frame, on model H H,B,X,A H HA,HB left out AX
+A out and back model H H,A,B,X H HB,HA left out AX
+X out and back model H H,B,X,A H HA,HB left out AX
+the model out and back model H H,B,X,A H HA,HB left out AX
+the model out, a frame, back model H H,B,X,A H HA,HB left out AX
+graph 1 parts FDCAHBE welds CB DF AD FE BF DC HD
+graph 1 H H,D,A,C,F,E,B H HD left out CB
+graph 1 out and back H H,D,A,C,F,E,B H HD left out CB
+graph 2 parts DBCHA welds DH CA HC BD DC
+graph 2 H H,D,B,C,A H HC,DH left out DC
+graph 3 parts ABCHD welds CB BA BD BH
+graph 3 H H,B,D,C,A H BH left out 
+graph 3 cloned H H,B,D,C,A H BH left out 
+graph 4 parts CABH welds CB CH CA
+graph 4 H H,C,B,A H CH left out 
+graph 4 out and back H H,C,B,A H CH left out 
+graph 5 parts BAECDH welds DB BA HD AC EA
+graph 5 H H,D,B,A,C,E H HD left out 
+graph 6 parts EADCBH welds EA DA BE CE CA HA
+graph 6 H H,A,C,E,B,D H HA left out EA
+graph 6 cloned H H,A,C,E,B,D H HA left out EA
+graph 7 parts DAHBC welds AD DH BD BC
+graph 7 H H,D,B,C,A H DH left out 
+graph 7 out and back H H,D,B,C,A H DH left out 
+graph 8 parts ABFDHCE welds FD CA FE FA HD AB AE
+graph 8 H H,D,F,A,E,C,B H HD left out FE
+graph 9 parts ADCEHBF welds AD DH FE CD BD ED
+graph 9 H H,D,B,E,F,C,A H DH left out 
+graph 9 cloned H H,D,B,E,F,C,A H DH left out 
+graph 10 parts DABHC welds CD AD HC AB HD
+graph 10 H H,C,D,A,B H HD,HC left out CD
+graph 10 out and back H H,C,D,A,B H HD,HC left out CD
+graph 11 parts ACHB welds BA HB HA AC
+graph 11 H H,B,A,C H HA,HB left out BA
+graph 12 parts BACH welds BH BC AB CH
+graph 12 H H,B,A,C H CH,BH left out BC
+graph 12 cloned H H,B,A,C H CH,BH left out BC
+graph 13 parts DAFBCEH welds BC AD EB BF FA EH
+graph 13 H H,E,B,C,F,A,D H EH left out 
+graph 13 out and back H H,E,B,C,F,A,D H EH left out 
+graph 14 parts FDCEABH welds BE EH DF DC CE FA
+graph 14 H H,E,B,C,D,F,A H EH left out 
+graph 15 parts CABH welds HB AC CB
+graph 15 H H,B,C,A H HB left out 
+graph 15 cloned H H,B,C,A H HB left out 
+graph 16 parts HABC welds BA HA BH AC
+graph 16 H H,B,A,C H HA,BH left out BA
+graph 16 out and back H H,B,A,C H HA,BH left out BA
+graph 17 parts AHCDB welds DC AH HC AB BC
+graph 17 H H,C,B,D,A H AH,HC left out AB
+graph 18 parts DCBEHAF welds AE AF DC CB HD EB BD
+graph 18 H H,D,B,E,A,F,C H HD left out DC
+graph 18 cloned H H,D,B,E,A,F,C H HD left out DC
+graph 19 parts ECABDH welds DE CH EC DA BC AE
+graph 19 H H,C,E,A,D,B H CH left out DE
+graph 19 out and back H H,C,E,A,D,B H CH left out DE
+graph 20 parts BACH welds AC HC HB BA
+graph 20 H H,C,B,A H HB,HC left out AC
+graph 21 parts BDHEFCA welds DB DF AC HC HE HD AF
+graph 21 H H,C,A,F,E,D,B H HD,HE,HC left out DF
+graph 21 cloned H H,C,A,F,E,D,B H HD,HE,HC left out DF
+graph 22 parts AHBC welds CB AB AH
+graph 22 H H,A,B,C H AH left out 
+graph 22 out and back H H,A,B,C H AH left out 
+graph 23 parts HADBC welds HD BC AH BH HC
+graph 23 H H,C,B,D,A H AH,HD,BH,HC left out BC
+graph 24 parts CABDEFH welds CE HD CA FD AD BC BH
+graph 24 H H,D,A,F,B,C,E H BH,HD left out CA
+graph 24 cloned H H,B,C,E,D,F,A H HD,BH left out CA
+graph 25 parts BHCEFDA welds CH DE BH EH EF BA
+graph 25 H H,E,D,F,C,B,A H BH,CH,EH left out 
+graph 25 out and back H H,E,D,F,C,B,A H BH,CH,EH left out 
+graph 26 parts HABC welds AB HA CA HC
+graph 26 H H,C,A,B H HA,HC left out CA
+graph 27 parts CHADB welds AD HC BC DH HA
+graph 27 H H,D,A,C,B H HC,HA,DH left out AD
+graph 27 cloned H H,D,A,C,B H HC,HA,DH left out AD
+graph 28 parts BDHEAC welds DB HE DA CA DH
+graph 28 H H,E,D,A,C,B H DH,HE left out 
+graph 28 out and back H H,E,D,A,C,B H DH,HE left out 
+graph 29 parts BHACDE welds AC BH HD BA HE BD HC
+graph 29 H H,E,D,C,B,A H BH,HC,HD,HE left out AC,BD
+graph 30 parts HEADCB welds HE AB EA CA CD DA ED
+graph 30 H H,E,D,C,A,B H HE left out EA,CA
+graph 30 cloned H H,E,D,C,A,B H HE left out EA,DA
+graph 31 parts ACBH welds AC BC AH
+graph 31 H H,A,C,B H AH left out 
+graph 31 out and back H H,A,C,B H AH left out 
+graph 32 parts BEDAHC welds EA BE DC ED HE
+graph 32 H H,E,A,D,C,B H HE left out 
+graph 33 parts HBADC welds AB DH BH CB
+graph 33 H H,D,B,C,A H BH,DH left out 
+graph 33 cloned H H,D,B,C,A H BH,DH left out 
+graph 34 parts CAHB welds AB HA CH HB CA
+graph 34 H H,B,A,C H CH,HA,HB left out AB,CA
+graph 34 out and back H H,B,A,C H CH,HA,HB left out AB,CA
+graph 35 parts HDEABC welds CD DB DH DA DE HB
+graph 35 H H,B,D,C,A,E H DH,HB left out DB
+graph 36 parts DHACB welds DH HB CA DA
+graph 36 H H,B,D,A,C H DH,HB left out 
+graph 36 cloned H H,B,D,A,C H DH,HB left out 
+graph 37 parts CAHBD welds AC BH DA BC HC DC
+graph 37 H H,B,C,D,A H HC,BH left out AC,BC
+graph 37 out and back H H,B,C,D,A H HC,BH left out AC,BC
+graph 38 parts CDBFHAE welds AD FA FB CH AH FC EF DB CD
+graph 38 H H,A,C,F,E,D,B H CH,AH left out AD,FA,FB
+graph 39 parts BHAC welds AH HB CH
+graph 39 H H,C,A,B H HB,AH,CH left out 
+graph 39 cloned H H,C,A,B H HB,AH,CH left out 
+graph 40 parts HABCD welds AH CA CD AB DH
+graph 40 H H,D,C,A,B H AH,DH left out CA
+graph 40 out and back H H,D,C,A,B H AH,DH left out CA
+graph 41 parts CHBAFDE welds FD FH AH BE HC BH
+graph 41 H H,F,D,A,B,E,C H HC,BH,AH,FH left out 
+graph 42 parts BACH welds AH HC CB BA
+graph 42 H H,A,B,C H HC,AH left out CB
+graph 42 cloned H H,A,C,B H HC,AH left out BA
+graph 43 parts HEDACB welds CE AE EH EB CB HD DC
+graph 43 H H,D,C,B,E,A H EH,HD left out CE,EB
+graph 43 out and back H H,D,C,B,E,A H EH,HD left out CE,EB
+graph 44 parts EAFCDHB welds DE EA FC DB FA FH
+graph 44 H H,F,A,E,D,B,C H FH left out 
+graph 45 parts FECHDBA welds EC FB FE CD CH ED AC AH BA
+graph 45 H H,A,B,C,D,E,F H CH,AH left out EC,FB,AC
+graph 45 cloned H H,A,B,C,D,E,F H CH,AH left out EC,FB,AC
+graph 46 parts BCHDA welds BC DH BH CA
+graph 46 H H,D,B,C,A H BH,DH left out 
+graph 46 out and back H H,D,B,C,A H BH,DH left out 
+graph 47 parts BHEADFC welds AH DF HB CD AB BE AF DE
+graph 47 H H,A,F,B,E,D,C H HB,AH left out DF,AB
+graph 48 parts BECHDA welds DE EC HA AD BE HC
+graph 48 H H,A,D,C,E,B H HC,HA left out DE
+graph 48 cloned H H,A,D,E,B,C H HC,HA left out EC

@@ -112,32 +112,6 @@ use super::frame;
 use crate::{ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State, instance as core, value::Value};
 
 #[doc(hidden)]
-pub use r_engine_kinds::world::joints::in_kinds;
-#[doc(hidden)]
-pub use r_engine_engine::world::joints::in_engine;
-pub(crate) mod in_physics;
-use in_kinds::{
-    Body, Centre, Hang, KEEPING, Kind, Later, Memo, Moving, PairLinks, STEPS, clean_flip, counted, inverse, keeping, motor_transform, pair_key,
-    pair_order, step, turn_z,
-};
-pub use in_kinds::Point;
-#[doc(hidden)]
-pub use in_kinds::{Indexed, PartJoints, SiblingOrder};
-pub(crate) use in_engine::{
-    grid_root, is_anchored, link_count, mass_centre, root_first,
-};
-use in_engine::{
-    Assemblies, Assembly, Component, KeptRoots, Setup, across_edge, alive, anchored, assemblies_of,
-    attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld, drop_flipped,
-    edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic, link_in,
-    linked_pair, list_logged, listed_now, members, note_turning, order_from, parts_of, reference,
-    refresh_attached, refresh_centres, reindex, relink, root_rank, scan_and_take, setup_of, sibling_order,
-    take_homes, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
-};
-pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
-use crate::world::joints::in_physics::JointsInPhysics as _;
-
-#[doc(hidden)]
 pub mod listed {
     pub use r_engine_engine::world::joints::listed::*;
     #[doc(hidden)]
@@ -155,6 +129,36 @@ pub mod listed {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::State;
 }
+#[doc(hidden)]
+pub mod mechanism;
+pub(super) use listed::{CONSTRAINT, Link, inner_links, tree_links};
+pub use mechanism::shown_root;
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::joints::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::joints::in_engine;
+pub(crate) mod in_physics;
+use in_kinds::{
+    Body, Centre, Hang, KEEPING, Kind, Later, Memo, Moving, PairLinks, STEPS, clean_flip, counted, inverse, keeping, motor_transform, pair_key,
+    pair_order, step, turn_z,
+};
+pub use in_kinds::Point;
+#[doc(hidden)]
+pub use in_kinds::{Indexed, PartJoints, SiblingOrder};
+pub(crate) use in_engine::{
+    grid_root, is_anchored, link_count, mass_centre, root_first,
+};
+use in_engine::{
+    Assemblies, Assembly, Component, KeptRoots, Setup, SurfaceJoint, across_edge, alive, anchored, assemblies_of,
+    attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld, drop_flipped,
+    edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic, link_in,
+    linked_pair, list_logged, listed_now, members, note_turning, order_from, parts_of, reference,
+    refresh_attached, refresh_centres, reindex, relink, root_rank, scan_and_take, setup_of, sibling_order,
+    take_homes, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
+};
+pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
+use crate::world::joints::in_physics::JointsInPhysics as _;
 
 /// How many parts' walks a component keeps for its AssemblyMass reads ([`Memo::bodies`])
 const KEPT_BODIES: usize = 8;
@@ -357,7 +361,7 @@ pub fn install(engine: &Rc<Engine>) {
     engine.hooks.borrow_mut().instance_freed.push(Box::new(forget));
     if let Some(root_name) = name("AssemblyRootPart") {
         engine.behaviors.borrow_mut().add_getter(base_part, root_name, crate::services::getter(|lua, engine, id| {
-            let root = root_part(&mut engine.state.borrow_mut(), &engine.reflection, id);
+            let root = shown_root(&mut engine.state.borrow_mut(), &engine.reflection, id);
             match root {
                 Some(root) => crate::lua::instance_value(lua, engine, root).map_err(crate::lua::Flow::from),
                 None => Ok(mlua::Value::Nil),
@@ -479,6 +483,7 @@ fn forget(state: &mut State, id: InstanceId) {
         joints.detach_listed(joint);
     }
     joints.single_count.remove(&id);
+    joints.left.remove(&id);
     if let Some(slot) = joints.transformed.get_mut(id.index as usize) {
         *slot = 0;
     }
@@ -859,13 +864,6 @@ pub struct JointEntry {
     /// The part it joins the part to
     #[doc(hidden)]
     pub other: InstanceId,
-    /// When it was listed: a newer joint was listed later ([`Joints::listed_stamps`])
-    #[doc(hidden)]
-    pub stamp: u64,
-    /// Its kind's place in the order a tree takes links in ([`Setup::union_rank`]: the Weld kinds 0, RigidConstraint 1,
-    /// WeldConstraint 2, Motor 3, Motor6D 4, AnimationConstraint 5)
-    #[doc(hidden)]
-    pub rank: u8,
     #[doc(hidden)]
     pub weld_constraint: bool,
     /// A RigidConstraint (BreakJoints leaves it)
@@ -892,8 +890,6 @@ pub fn part_joints(state: &mut State, reflection: &Reflection, part: InstanceId)
             Some(JointEntry {
                 joint,
                 other: if part0 == part { part1 } else { part0 },
-                stamp: state.joints.listed_stamps.get(&joint).copied().unwrap_or(0),
-                rank: setup.union_rank(class),
                 weld_constraint: kind == Kind::WeldConstraint,
                 rigid_constraint: Some(class) == setup.rigid_constraint,
                 solver_or_rotate: matches!(kind, Kind::Solver(_) | Kind::Rotate),
@@ -3238,19 +3234,6 @@ pub struct Listed {
 pub fn make_joints_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_MAKE_JOINTS, &ON, |value| value != Some("0"))
-}
-
-/// The joint two touching faces make ([`Surfaces::joint`]): its class, whether it turns (a Rotate, RotateV or RotateP), and
-/// whether the other part, not the calling one, is its Part0.
-#[derive(Clone, Copy)]
-#[doc(hidden)]
-pub struct SurfaceJoint {
-    #[doc(hidden)]
-    pub class: ClassId,
-    #[doc(hidden)]
-    pub turning: bool,
-    #[doc(hidden)]
-    pub others: bool,
 }
 
 /// Whether `part` and `other` are joined already for JoinToOutsiders: an active joint of the kinds the index keeps between them

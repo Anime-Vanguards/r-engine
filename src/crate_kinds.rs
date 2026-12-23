@@ -617,6 +617,7 @@ pub mod world {
             pub mod in_kinds;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::in_kinds::Ends;
             #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+            #[allow(unused_imports)] pub(crate) use rustc_hash::FxHashMap;
         }
         /// What a property written to a part means to its kept component ([`Joints::watch`])
         #[doc(hidden)]

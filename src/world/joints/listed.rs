@@ -1,5 +1,6 @@
 //! Parts keep one ordered list of rigid joints, solver constraints and Rotate joints.
 //! Studio 0.747 part_tree_kinds and part_joint_lists, and Studio 0.751 studio_joint_membership, measured the swaps.
+use rustc_hash::FxHashSet;
 use super::{InstanceId, Joints, NameId, Reflection, Setup, State, Value, attachments, reference};
 use crate::reflection::EnumItemId;
 
@@ -52,6 +53,98 @@ pub fn enclosing_part(state: &State, setup: &Setup, mut id: Option<InstanceId>) 
     None
 }
 
+/// The place of a constraint between two parts (an AnimationConstraint that is not kinematic too) in the order a tree leaves joints
+/// out in ([`Link::order`]): after every kind that links ([`Setup::union_rank`], 0 to 5).
+#[doc(hidden)]
+pub const CONSTRAINT: u8 = 6;
+
+/// A joint as its parts' lists took it up: when, among all that came to lists and left them, its creation serial, and its kind's
+/// place among an assembly's joints (none for one that no tree holds: a one-ended constraint, a Rotate joint).
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct Listing {
+    #[doc(hidden)]
+    pub stamp: u64,
+    made: u32,
+    order: Option<u8>,
+}
+
+/// A joint between two parts while it was in their lists, as an assembly's tree meets it (world/parts.rs assembly_tree).
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct Link {
+    #[doc(hidden)]
+    pub joint: InstanceId,
+    #[doc(hidden)]
+    pub parts: [InstanceId; 2],
+    /// Its creation serial: a newer joint was made later, whenever it was listed
+    #[doc(hidden)]
+    pub made: u32,
+    /// Its kind's place in the order a tree takes links in: the Weld kinds 0, RigidConstraint 1, WeldConstraint 2, Motor 3, Motor6D 4,
+    /// AnimationConstraint 5, [`CONSTRAINT`] 6
+    #[doc(hidden)]
+    pub order: u8,
+    /// When the lists took it up, and when they lost it (none while they hold it), by one count of both
+    #[doc(hidden)]
+    pub listed: u64,
+    #[doc(hidden)]
+    pub left: Option<u64>,
+}
+
+/// How many of the joints that left a part's list it remembers: the latest.
+const LEFT_KEPT: usize = 16;
+
+/// A read of a tree replays what came and went while that is no more than this many parts looked at.
+const REPLAYED: usize = 1_000_000;
+
+/// The joints that hold `part`'s assembly together, the constraints between two parts and what they lead to among them, and those that
+/// left the lists of its parts since: what its tree grows from. It ends at an anchored part, whose other joints change nothing on this
+/// side of it.
+#[doc(hidden)]
+pub fn tree_links(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<Link> {
+    let Some(setup) = super::setup_of(state) else { return Vec::new() };
+    super::ensure_scanned(state, reflection, &setup);
+    let joints = &state.joints;
+    let mut links: Vec<Link> = Vec::new();
+    let mut taken: FxHashSet<u64> = FxHashSet::default();
+    let mut seen: FxHashSet<InstanceId> = FxHashSet::default();
+    seen.insert(part);
+    let mut waiting = vec![part];
+    while let Some(at) = waiting.pop() {
+        if at != part && super::anchored(state, &setup, at) {
+            continue;
+        }
+        let here = joints.on_part(at).iter().filter_map(|&joint| joints.link(joint));
+        for link in here.chain(joints.left.get(&at).into_iter().flatten().copied()) {
+            super::step();
+            if taken.insert(link.listed) {
+                links.push(link);
+                waiting.extend(link.parts.into_iter().filter(|&other| seen.insert(other)));
+            }
+        }
+    }
+    if let Some(first) = links.iter().filter_map(|link| link.left).min() {
+        let since = links.iter().filter(|link| link.listed > first).count() + links.iter().filter(|link| link.left.is_some()).count();
+        if since * seen.len() > REPLAYED {
+            links.retain(|link| link.left.is_none());
+        }
+    }
+    links
+}
+
+/// The joints that link the parts of an assembly (`parts`) to each other.
+#[doc(hidden)]
+pub fn inner_links(state: &State, parts: &[InstanceId]) -> Vec<Link> {
+    let inside: FxHashSet<InstanceId> = parts.iter().copied().collect();
+    let mut links = Vec::new();
+    for &part in parts {
+        // (each once: from its first part)
+        let here = state.joints.on_part(part).iter().filter_map(|&joint| state.joints.link(joint));
+        links.extend(here.filter(|link| link.order < CONSTRAINT && link.parts[0] == part && inside.contains(&link.parts[1])));
+    }
+    links
+}
+
 impl Joints {
     #[doc(hidden)]
     pub fn naming(&self, attachment: InstanceId) -> &[InstanceId] {
@@ -63,7 +156,15 @@ impl Joints {
         self.listed.get(&part).map(Vec::as_slice).unwrap_or_default()
     }
 
-    pub(super) fn add_listed(&mut self, joint: InstanceId, parts: [InstanceId; 2]) {
+    /// A listed joint, as a tree meets it.
+    fn link(&self, joint: InstanceId) -> Option<Link> {
+        let Listing { stamp, made, order } = *self.listed_stamps.get(&joint)?;
+        let parts = self.listed_parts.get(&joint)?.map(|(part, _)| part);
+        order.map(|order| Link { joint, parts, made, order, listed: stamp, left: None })
+    }
+
+    /// `made`: the joint's creation serial; `order`: its place among an assembly's joints ([`Listing`]).
+    pub(super) fn add_listed(&mut self, joint: InstanceId, parts: [InstanceId; 2], made: u32, order: Option<u8>) {
         let [a, b] = parts;
         let places = if a == b {
             let count = self.single_count.entry(a).or_default();
@@ -86,13 +187,18 @@ impl Joints {
         };
         self.listed_parts.insert(joint, places);
         self.listings += 1;
-        self.listed_stamps.insert(joint, self.listings);
+        self.list_changes += 1;
+        let order = order.filter(|_| parts[0] != parts[1]);
+        self.listed_stamps.insert(joint, Listing { stamp: self.list_changes, made, order });
     }
 
     #[doc(hidden)]
     pub fn detach_listed(&mut self, joint: InstanceId) {
+        let gone = self.link(joint).map(|link| Link { left: Some(self.list_changes + 1), ..link });
         let Some(places) = self.listed_parts.remove(&joint) else { return };
+        self.list_changes += 1;
         self.listed_stamps.remove(&joint);
+        self.pair_constraints.remove(&joint);
         let single = places[0].0 == places[1].0;
         for &(part, slot) in &places[..if single { 1 } else { 2 }] {
             let Some(list) = self.listed.get_mut(&part) else { continue };
@@ -112,7 +218,17 @@ impl Joints {
             }
             list.swap_remove(slot);
             if let Some(&next) = list.get(slot) { moved(&mut self.listed_parts, next, part, slot); }
-            if list.is_empty() { self.listed.remove(&part); }
+            if list.is_empty() {
+                // (a part no joint names stands alone: what left it before is over)
+                self.listed.remove(&part);
+                self.left.remove(&part);
+            } else if let Some(gone) = gone {
+                let left = self.left.entry(part).or_default();
+                if left.len() == LEFT_KEPT {
+                    left.pop_front();
+                }
+                left.push_back(gone);
+            }
         }
     }
 }

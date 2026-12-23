@@ -850,8 +850,10 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::frame;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::Joints;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::Setup;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::anchored;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::assembly_parts;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::attachments;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::ensure_scanned;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::grid_root;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::is_anchored;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::link_count;
@@ -862,8 +864,10 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::root_first;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::root_part;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::rotate_parts;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::setup_of;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::stored;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::world_root;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::CONSTRAINT;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;

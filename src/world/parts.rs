@@ -13,7 +13,7 @@
 //!   outside every world.
 //! - GetConnectedParts(true) is every part a walk over those joints reaches (anchored ones too, past them), an empty list outside
 //!   every world: in a component that holds an anchored part, the order a stack walk from the part finds them in ([`stack_walk`]); in
-//!   one that holds none, its assembly's tree from the root, each part before its children, the child its newest joint holds first
+//!   one that holds none, its assembly's tree from the root, each part before its children, the child that came to it last first
 //!   ([`assembly_tree`], [`tree_walk`]).
 //! - JointInstance.Active (WeldConstraint, AnimationConstraint and RigidConstraint.Active alike): whether the joint is an edge of its
 //!   assembly's tree ([`assembly_tree`]): a joint between two anchored parts, between two assemblies, or one a tree leaves out (a
@@ -127,9 +127,9 @@ pub fn connected(state: &mut State, reflection: &Reflection, part: InstanceId, r
     if order.iter().any(|&each| joints::is_anchored(state, each)) {
         return stack_walk(&lists, part);
     }
-    let root = joints::root_part(state, reflection, part).unwrap_or(part);
-    let tree = assembly_tree(state, reflection, &lists, root);
-    tree_walk(&tree, root)
+    let root = joints::shown_root(state, reflection, part).unwrap_or(part);
+    let links = joints::tree_links(state, reflection, root);
+    tree_walk(&assembly_tree(state, reflection, &links, root), root)
 }
 
 /// `part`'s joints in its list that link it ([`joints::JointEntry::links`]: an AnimationConstraint that is not kinematic is listed and
@@ -159,87 +159,255 @@ fn stack_walk(lists: &FxHashMap<InstanceId, Vec<joints::JointEntry>>, start: Ins
     found
 }
 
-/// An assembly's tree: each part's children, with the joint and stamp that hold each, and the joints it is made of.
+/// An assembly's tree: each part's children, the one that came to it last first, and the joints it is made of.
 struct Tree {
-    children: FxHashMap<InstanceId, Vec<(u64, InstanceId)>>,
+    children: FxHashMap<InstanceId, Vec<InstanceId>>,
     edges: FxHashSet<InstanceId>,
 }
 
-/// The tree a client keeps for an assembly (`lists`: its parts' joint lists; `root` its root): its joints taken in turn, each joining
-/// its two parts unless they are joined already (a union over the parts), in the order (measured on 50 free assemblies of three to
-/// eight parts, cycles welded in every order, the root picked by size or RootPriority, other parts made bigger, and through
-/// JointInstance.Active): the Weld kinds before RigidConstraint, WeldConstraint, Motor, Motor6D and AnimationConstraint (as several
-/// anchored parts' union takes them: joints.rs claims), then the joints touching the better ranked part first (the root's own ranking, joints.rs part_rank), then the
-/// newer first. Each part then hangs from the part its tree joint holds it to.
-fn assembly_tree(state: &State, reflection: &Reflection, lists: &FxHashMap<InstanceId, Vec<joints::JointEntry>>, root: InstanceId) -> Tree {
-    let parts: Vec<InstanceId> = lists.keys().copied().collect();
-    let place: FxHashMap<InstanceId, usize> = parts.iter().enumerate().map(|(index, &part)| (part, index)).collect();
-    let ranks: Vec<(bool, bool, i64, f32)> = parts.iter().map(|&part| joints::part_rank(state, reflection, part)).collect();
-    let better = |a: &(bool, bool, i64, f32), b: &(bool, bool, i64, f32)| {
-        (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(a.3.total_cmp(&b.3))
-    };
-    // (each joint once: from the part it lists first)
-    let mut edges: Vec<(&joints::JointEntry, usize, usize, usize)> = Vec::new();
-    let mut taken: FxHashSet<InstanceId> = FxHashSet::default();
-    for (&part, entries) in lists {
-        for entry in entries {
-            let Some(&other) = place.get(&entry.other) else { continue };
-            if taken.insert(entry.joint) {
-                let here = place[&part];
-                let best = if better(&ranks[here], &ranks[other]).is_ge() { here } else { other };
-                edges.push((entry, here, other, best));
-            }
-        }
-    }
-    edges.sort_by(|a, b| a.0.rank.cmp(&b.0.rank).then_with(|| better(&ranks[b.3], &ranks[a.3])).then(b.0.stamp.cmp(&a.0.stamp)));
-    let mut parent: Vec<usize> = (0..parts.len()).collect();
-    fn find(parent: &mut [usize], mut at: usize) -> usize {
-        while parent[at] != at {
-            parent[at] = parent[parent[at]];
-            at = parent[at];
-        }
-        at
-    }
-    let mut adjacency: FxHashMap<InstanceId, Vec<(u64, InstanceId)>> = FxHashMap::default();
-    let mut tree_edges: FxHashSet<InstanceId> = FxHashSet::default();
-    for (entry, a, b, _) in edges {
-        let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
-        if ra == rb {
-            continue;
-        }
-        parent[ra] = rb;
-        tree_edges.insert(entry.joint);
-        adjacency.entry(parts[a]).or_default().push((entry.stamp, parts[b]));
-        adjacency.entry(parts[b]).or_default().push((entry.stamp, parts[a]));
-    }
-    // (rooted: each part's children, the newest joint's first)
-    let mut children: FxHashMap<InstanceId, Vec<(u64, InstanceId)>> = FxHashMap::default();
-    let mut seen: FxHashSet<InstanceId> = FxHashSet::default();
-    seen.insert(root);
-    let mut queue = vec![root];
-    while let Some(at) = queue.pop() {
-        for &(stamp, next) in adjacency.get(&at).map(Vec::as_slice).unwrap_or_default() {
-            if seen.insert(next) {
-                children.entry(at).or_default().push((stamp, next));
-                queue.push(next);
-            }
-        }
-    }
-    for list in children.values_mut() {
-        list.sort_by(|a, b| b.0.cmp(&a.0));
-    }
-    Tree { children, edges: tree_edges }
+/// The trees of some parts as their joints come and go ([`assembly_tree`]). Parts and joints go by their places in the read's lists.
+struct Growing {
+    /// Each joint's two parts, and its turn: of the joints of a ring the one with the last turn is left out
+    ends: Vec<[usize; 2]>,
+    turns: Vec<usize>,
+    /// Each part's place among them as a root (the best last), and whether it is anchored
+    standing: Vec<usize>,
+    anchored: Vec<bool>,
+    /// The part that holds each part and the joint it does so by, and each part's children: the last came last, but where one that left
+    /// had its place taken by the last
+    held: Vec<Option<(usize, usize)>>,
+    children: Vec<Vec<usize>>,
+    /// The joints a ring leaves out
+    spare: Vec<usize>,
+    /// Which parts are joined, and each set's root, until a joint leaves; from then on a part's root is looked for
+    joined: Option<(Vec<usize>, Vec<usize>)>,
 }
 
-/// A tree's parts from its root, each before its children (the newest joint's child first).
+impl Growing {
+    fn new(ends: Vec<[usize; 2]>, turns: Vec<usize>, standing: Vec<usize>, anchored: Vec<bool>) -> Self {
+        let count = standing.len();
+        let joined = Some(((0..count).collect(), (0..count).collect()));
+        Growing { ends, turns, standing, anchored, held: vec![None; count], children: vec![Vec::new(); count], spare: Vec::new(), joined }
+    }
+
+    /// The parts from `part` up to its root, itself first.
+    fn way_up(&self, part: usize) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(Some(part), |&at| self.held[at].map(|(holder, _)| holder))
+    }
+
+    /// `part`'s set (its root, once a joint has left) and its root.
+    fn root(&mut self, part: usize) -> (usize, usize) {
+        let Some((joined, roots)) = &mut self.joined else {
+            let root = self.way_up(part).last().unwrap_or(part);
+            return (root, root);
+        };
+        let mut at = part;
+        while joined[at] != at {
+            joined[at] = joined[joined[at]];
+            at = joined[at];
+        }
+        (at, roots[at])
+    }
+
+    /// Takes `child` from the part that holds it, whose last child gets its place.
+    fn cut(&mut self, child: usize) -> Option<(usize, usize)> {
+        let (holder, joint) = self.held[child].take()?;
+        if let Some(at) = self.children[holder].iter().rposition(|&other| other == child) {
+            self.children[holder].swap_remove(at);
+        }
+        Some((holder, joint))
+    }
+
+    /// Hangs `part` from `holder` by `joint`, its tree turned round: each part between it and its old root now holds the part that
+    /// held it, as the last of its children.
+    fn hang(&mut self, part: usize, holder: usize, joint: usize) {
+        let (mut part, mut holder, mut joint) = (part, holder, joint);
+        loop {
+            let before = self.cut(part);
+            self.held[part] = Some((holder, joint));
+            self.children[holder].push(part);
+            let Some((above, by)) = before else { break };
+            (holder, part, joint) = (part, above, by);
+        }
+    }
+
+    /// Makes `part` the root of its tree.
+    fn turn_round(&mut self, part: usize) {
+        if let Some((holder, joint)) = self.cut(part) {
+            self.hang(holder, part, joint);
+        }
+    }
+
+    /// A joint comes: it joins two trees, the better root's keeping it, or closes a ring, which leaves out its joint with the last turn.
+    fn take(&mut self, joint: usize) {
+        let [a, b] = self.ends[joint];
+        let ((of_a, root_a), (of_b, root_b)) = (self.root(a), self.root(b));
+        if of_a != of_b {
+            if self.anchored[root_a] && self.anchored[root_b] {
+                self.spare.push(joint);
+                return;
+            }
+            let keeps_a = self.standing[root_a] > self.standing[root_b];
+            if keeps_a {
+                self.hang(b, a, joint);
+            } else {
+                self.hang(a, b, joint);
+            }
+            if let Some((joined, roots)) = &mut self.joined {
+                joined[of_a] = of_b;
+                roots[of_b] = if keeps_a { root_a } else { root_b };
+            }
+            return;
+        }
+        // (the ways up from its two parts to the first part both have)
+        let above: FxHashSet<usize> = self.way_up(a).collect();
+        let Some(top) = self.way_up(b).find(|at| above.contains(at)) else { return };
+        let last = [a, b]
+            .into_iter()
+            .flat_map(|end| self.way_up(end).take_while(|&at| at != top).map(move |at| (at, end)))
+            .filter_map(|(at, end)| self.held[at].map(|(_, by)| (self.turns[by], at, end)))
+            .max_by_key(|&(turn, ..)| turn);
+        let Some((turn, cut, end)) = last else { return };
+        if turn < self.turns[joint] {
+            self.spare.push(joint);
+            return;
+        }
+        if let Some((_, by)) = self.cut(cut) {
+            self.spare.push(by);
+        }
+        self.hang(end, if end == a { b } else { a }, joint);
+    }
+
+    /// A joint leaves: the side it held hangs from the joint left out whose turn comes first of those that lead out of it, or is a tree
+    /// of its own, turned round to its best part.
+    fn lose(&mut self, joint: usize) {
+        if let Some(at) = self.spare.iter().position(|&other| other == joint) {
+            self.spare.swap_remove(at);
+            return;
+        }
+        let Some(child) = self.ends[joint].into_iter().find(|&end| self.held[end].is_some_and(|(_, by)| by == joint)) else { return };
+        self.joined = None;
+        self.cut(child);
+        let mut side = vec![child];
+        let mut index = 0;
+        while index < side.len() {
+            side.extend_from_slice(&self.children[side[index]]);
+            index += 1;
+        }
+        if !self.spare.is_empty() {
+            let inside: FxHashSet<usize> = side.iter().copied().collect();
+            let leads_out = |&(_, &other): &(usize, &usize)| {
+                let [a, b] = self.ends[other];
+                inside.contains(&a) != inside.contains(&b)
+            };
+            if let Some((at, &link)) = self.spare.iter().enumerate().filter(leads_out).min_by_key(|&(_, &other)| self.turns[other]) {
+                let [a, b] = self.ends[link];
+                let (end, holder) = if inside.contains(&a) { (a, b) } else { (b, a) };
+                self.spare.swap_remove(at);
+                self.hang(end, holder, link);
+                return;
+            }
+        }
+        if let Some(best) = side.into_iter().max_by_key(|&part| self.standing[part]) {
+            self.turn_round(best);
+        }
+    }
+}
+
+/// The tree a client keeps for an assembly, `links` being its joints and those that left it ([`joints::tree_links`]), `root` its root.
+/// One tree holds the parts that joints and constraints lead to from each other, and it is changed as they come and go. A joint
+/// that comes joins the trees of its two parts: the better root's keeps its root (of equal ones the later made part's) and the other is
+/// turned round to hang from the joint. One that closes a ring puts out the ring's last one by turn, itself maybe. Where one leaves, the
+/// first by turn of those left out takes its place, or the side it held is turned round to its own best part. A child that leaves a part
+/// has its place taken by the part's last. The turns: the Weld kinds before RigidConstraint, WeldConstraint, Motor, Motor6D,
+/// AnimationConstraint (as several anchored parts' union takes them: joints.rs claims) and the constraints, then the joints touching the
+/// better ranked part first (the root's own ranking, joints.rs part_rank), then the one made last first, whenever it was given its parts,
+/// parented, switched on or listed. Studio 0.751, client and server alike: the 126 walks of tools/parity/probes/part_walk_ages.luau's
+/// random graphs and of part_walks.luau, the 768 of part_walk_edits.luau after welds and rods went off and on, rigid_constraints.luau's
+/// after an AnimationConstraint stopped being kinematic, and all their JointInstance.Active reads.
+///
+/// Here it grows again at each read, from the joints its parts' lists hold and the latest that left them; the ranks are those the parts
+/// have now, and a part destroyed since ranks last.
+fn assembly_tree(state: &State, reflection: &Reflection, links: &[joints::Link], root: InstanceId) -> Tree {
+    let mut parts: Vec<InstanceId> = vec![root];
+    let mut place: FxHashMap<InstanceId, usize> = FxHashMap::default();
+    place.insert(root, 0);
+    let ends: Vec<[usize; 2]> = links
+        .iter()
+        .map(|link| {
+            link.parts.map(|part| {
+                *place.entry(part).or_insert_with(|| {
+                    parts.push(part);
+                    parts.len() - 1
+                })
+            })
+        })
+        .collect();
+    let ranks: Vec<(bool, bool, i64, f32)> = parts
+        .iter()
+        .map(|&part| if state.dom.get(part).is_some() { joints::part_rank(state, reflection, part) } else { (false, false, i64::MIN, f32::NEG_INFINITY) })
+        .collect();
+    let better = |a: usize, b: usize| {
+        let (a, b) = (&ranks[a], &ranks[b]);
+        (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(a.3.total_cmp(&b.3))
+    };
+    let in_order = |mut list: Vec<usize>, order: &dyn Fn(usize, usize) -> std::cmp::Ordering| {
+        list.sort_by(|&a, &b| order(a, b));
+        let mut places = vec![0; list.len()];
+        for (at, index) in list.into_iter().enumerate() {
+            places[index] = at;
+        }
+        places
+    };
+    let serial = |part: usize| state.dom.get(parts[part]).map_or(0, |part| part.serial);
+    let standing = in_order((0..parts.len()).collect(), &|a, b| better(a, b).then_with(|| serial(a).cmp(&serial(b))));
+    let touches = |link: usize| {
+        let [a, b] = ends[link];
+        if better(a, b).is_ge() { a } else { b }
+    };
+    let turns = in_order((0..links.len()).collect(), &|a, b| {
+        links[a].order.cmp(&links[b].order).then_with(|| better(touches(b), touches(a))).then(links[b].made.cmp(&links[a].made))
+    });
+    let anchored = parts.iter().map(|&part| joints::is_anchored(state, part)).collect();
+
+    // (what came and went, in turn)
+    let mut changes: Vec<(u64, usize, bool)> = Vec::with_capacity(links.len());
+    for (index, link) in links.iter().enumerate() {
+        changes.push((link.listed, index, true));
+        changes.extend(link.left.map(|left| (left, index, false)));
+    }
+    changes.sort_unstable();
+    let mut grown = Growing::new(ends, turns, standing, anchored);
+    for (_, link, comes) in changes {
+        if comes {
+            grown.take(link);
+        } else {
+            grown.lose(link);
+        }
+    }
+    // (the root the assembly has, where the parts' ranks as they are now give another: its parts alone are turned round to it)
+    let rigid = |joint: usize| links[joint].order < joints::CONSTRAINT;
+    let top = std::iter::successors(Some(0), |&at| grown.held[at].filter(|&(_, joint)| rigid(joint)).map(|(holder, _)| holder)).last();
+    if let Some(top) = top.filter(|&top| top != 0) {
+        grown.cut(top);
+        grown.turn_round(0);
+    }
+    let holds = |child: usize| grown.held[child].filter(|&(_, joint)| rigid(joint));
+    let children = (0..parts.len())
+        .filter(|&at| !grown.children[at].is_empty())
+        .map(|at| (parts[at], grown.children[at].iter().rev().filter(|&&child| holds(child).is_some()).map(|&child| parts[child]).collect()))
+        .collect();
+    let edges = (0..parts.len()).filter_map(holds).map(|(_, joint)| links[joint].joint).collect();
+    Tree { children, edges }
+}
+
+/// A tree's parts from its root, each before its children (the one that came to it last first).
 fn tree_walk(tree: &Tree, root: InstanceId) -> Vec<InstanceId> {
     let mut found = Vec::new();
     let mut stack = vec![root];
     while let Some(at) = stack.pop() {
         found.push(at);
-        for &(_, child) in tree.children.get(&at).map(Vec::as_slice).unwrap_or_default().iter().rev() {
-            stack.push(child);
-        }
+        stack.extend(tree.children.get(&at).map(Vec::as_slice).unwrap_or_default().iter().rev());
     }
     found
 }
@@ -257,14 +425,14 @@ pub fn active(state: &mut State, reflection: &Reflection, joint: InstanceId) -> 
     if joints::root_part(state, reflection, second) != Some(root) {
         return false;
     }
-    let members = joints::assembly_parts(state, reflection, first);
-    let inside: FxHashSet<InstanceId> = members.iter().copied().collect();
-    let mut lists: FxHashMap<InstanceId, Vec<joints::JointEntry>> = FxHashMap::default();
-    for &part in members.iter() {
-        let entries = linking(state, reflection, part).into_iter().filter(|entry| inside.contains(&entry.other)).collect();
-        lists.insert(part, entries);
-    }
-    assembly_tree(state, reflection, &lists, root).edges.contains(&joint)
+    // (an anchored assembly's as its joints are now: how its tree changed isn't measured)
+    let links = if joints::is_anchored(state, root) {
+        let members = joints::assembly_parts(state, reflection, first);
+        joints::inner_links(state, &members)
+    } else {
+        joints::tree_links(state, reflection, root)
+    };
+    assembly_tree(state, reflection, &links, root).edges.contains(&joint)
 }
 
 /// An edit session's GetJoints ([`joints_of`], unmeasured): the constraints, Rotate, RotateP and RotateV joints active at `part`

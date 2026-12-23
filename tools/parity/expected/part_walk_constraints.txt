@@ -1,0 +1,142 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 140 of 140 lines all 3 sessions print alike; frame time 145.3 fps (mean 6.88 ms, sd 2.60 ms, 3.97-17.01 ms over 60 Heartbeats) / 142.8 fps (mean 7.00 ms, sd 2.68 ms, 4.02-21.92 ms over 60 Heartbeats) / 155.7 fps (mean 6.42 ms, sd 2.10 ms, 3.94-16.90 ms over 60 Heartbeats); recording parity/part_walk_constraints/2026-12-20-125427-edc816
+# captured: 2026-12-20
+pair made A root B all B,A own A,B | B root B all B,A own B,A
+pair stepped A root B all B,A own A,B | B root B all B,A own B,A
+pair-weld made A root B all B,A own A,B | B root B all B,A own B,A
+pair-weld stepped A root B all B,A own A,B | B root B all B,A own B,A
+hinge-from-first made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-from-first stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-from-first off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-first off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-first on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-from-first on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-from-second made A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-second stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-second off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-second off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-second on A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-from-second on-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-to-first made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-to-first stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-to-first off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-to-first off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-to-first on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-to-first on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-after made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-after stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-after off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-after off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-after on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-after on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-made-first made C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+outside-made-first stepped C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+outside-made-first off C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+outside-made-first off-stepped C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+outside-made-first on C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+outside-made-first on-stepped C root C all C own C | A root B all B,A own A,B | B root B all B,A own B,A
+rope-from-first made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rope-from-first stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rope-from-first off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+rope-from-first off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+rope-from-first on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rope-from-first on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rod-from-first made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rod-from-first stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rod-from-first off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+rod-from-first off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+rod-from-first on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+rod-from-first on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+ball-from-second made A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+ball-from-second stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+ball-from-second off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+ball-from-second off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+ball-from-second on A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+ball-from-second on-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-and-weld made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-and-weld stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-and-weld off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-and-weld off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+hinge-and-weld on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+hinge-and-weld on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-anchored made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-anchored stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-anchored off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+outside-anchored off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+outside-anchored on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-anchored on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-bigger made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-bigger stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-bigger off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+outside-bigger off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+outside-bigger on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+outside-bigger on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger made A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger off A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger off-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger on A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+first-bigger on-stepped A root A all A,B own A,B | B root A all A,B own B,A | C root C all C own C
+second-bigger made A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+second-bigger stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+second-bigger off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+second-bigger off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+second-bigger on A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+second-bigger on-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C
+chain made A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B
+chain stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B
+chain-hinge-start made A root A all A,B,C own A,B | B root A all A,B,C own B,A,C | C root A all A,B,C own C,B | D root D all D own D
+chain-hinge-start stepped A root A all A,B,C own A,B | B root A all A,B,C own B,A,C | C root A all A,B,C own C,B | D root D all D own D
+chain-hinge-start off A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-start off-stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-start on A root A all A,B,C own A,B | B root A all A,B,C own B,A,C | C root A all A,B,C own C,B | D root D all D own D
+chain-hinge-start on-stepped A root A all A,B,C own A,B | B root A all A,B,C own B,A,C | C root A all A,B,C own C,B | D root D all D own D
+chain-hinge-middle made A root B all B,C,A own A,B | B root B all B,C,A own B,A,C | C root B all B,C,A own C,B | D root D all D own D
+chain-hinge-middle stepped A root B all B,C,A own A,B | B root B all B,C,A own B,A,C | C root B all B,C,A own C,B | D root D all D own D
+chain-hinge-middle off A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-middle off-stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-middle on A root B all B,C,A own A,B | B root B all B,C,A own B,A,C | C root B all B,C,A own C,B | D root D all D own D
+chain-hinge-middle on-stepped A root B all B,C,A own A,B | B root B all B,C,A own B,A,C | C root B all B,C,A own C,B | D root D all D own D
+chain-hinge-end made A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-end stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-end off A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-end off-stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-end on A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+chain-hinge-end on-stepped A root C all C,B,A own A,B | B root C all C,B,A own B,A,C | C root C all C,B,A own C,B | D root D all D own D
+star made H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H
+star stepped H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H
+star-hinge made H root H all H,C,B,A own H,A,B,C | A root H all H,C,B,A own A,H | B root H all H,C,B,A own B,H | C root H all H,C,B,A own C,H | X root X all X own X
+star-hinge stepped H root H all H,C,B,A own H,A,B,C | A root H all H,C,B,A own A,H | B root H all H,C,B,A own B,H | C root H all H,C,B,A own C,H | X root X all X own X
+star-hinge off H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H | X root X all X own X
+star-hinge off-stepped H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H | X root X all X own X
+star-hinge on H root H all H,C,B,A own H,A,B,C | A root H all H,C,B,A own A,H | B root H all H,C,B,A own B,H | C root H all H,C,B,A own C,H | X root X all X own X
+star-hinge on-stepped H root H all H,C,B,A own H,A,B,C | A root H all H,C,B,A own A,H | B root H all H,C,B,A own B,H | C root H all H,C,B,A own C,H | X root X all X own X
+star-hinge-leaf made H root B all B,H,C,A own H,A,B,C | A root B all B,H,C,A own A,H | B root B all B,H,C,A own B,H | C root B all B,H,C,A own C,H | X root X all X own X
+star-hinge-leaf stepped H root B all B,H,C,A own H,A,B,C | A root B all B,H,C,A own A,H | B root B all B,H,C,A own B,H | C root B all B,H,C,A own C,H | X root X all X own X
+star-hinge-leaf off H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H | X root X all X own X
+star-hinge-leaf off-stepped H root C all C,H,B,A own H,A,B,C | A root C all C,H,B,A own A,H | B root C all C,H,B,A own B,H | C root C all C,H,B,A own C,H | X root X all X own X
+star-hinge-leaf on H root B all B,H,C,A own H,A,B,C | A root B all B,H,C,A own A,H | B root B all B,H,C,A own B,H | C root B all B,H,C,A own C,H | X root X all X own X
+star-hinge-leaf on-stepped H root B all B,H,C,A own H,A,B,C | A root B all B,H,C,A own A,H | B root B all B,H,C,A own B,H | C root B all B,H,C,A own C,H | X root X all X own X
+two-pairs made A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-pairs stepped A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-pairs off A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-pairs off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-pairs on A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-pairs on-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root D all D,C own C,D | D root D all D,C own D,C
+two-constraints made A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+two-constraints stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+two-constraints off A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+two-constraints off-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+two-constraints on A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+two-constraints on-stepped A root B all B,A own A,B | B root B all B,A own B,A | C root C all C own C | D root D all D own D
+hub made H root H all H,U own H,U | S root S all S own S | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub stepped H root H all H,U own H,U | S root S all S own S | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub off H root U all U,H own H,U | S root S all S own S | T root T all T own T | U root U all U,H own U,H | V root V all V own V
+hub off-stepped H root U all U,H own H,U | S root S all S own S | T root T all T own T | U root U all U,H own U,H | V root V all V own V
+hub on H root H all H,U own H,U | S root S all S own S | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub on-stepped H root H all H,U own H,U | S root S all S own S | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub-no-hinge made H root H all H,U own H,U | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub-no-hinge stepped H root H all H,U own H,U | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub-no-hinge off H root U all U,H own H,U | T root T all T own T | U root U all U,H own U,H | V root V all V own V
+hub-no-hinge off-stepped H root U all U,H own H,U | T root T all T own T | U root U all U,H own U,H | V root V all V own V
+hub-no-hinge on H root H all H,U own H,U | T root T all T own T | U root H all H,U own U,H | V root V all V own V
+hub-no-hinge on-stepped H root H all H,U own H,U | T root T all T own T | U root H all H,U own U,H | V root V all V own V
