@@ -94,9 +94,11 @@ pub fn install(engine: &Rc<Engine>) {
         behaviors.add_method(world_root, bulk, method(move |lua, engine, _, args| {
             let BulkMoves { moves, mode } = bulk_moves(lua, engine, args, base_part)?;
             // (the default mode fires every event; Studio: 1.03 us a part, FireCFrameChanged 0.42)
-            let each = match mode {
-                Some(item) if &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged" => crate::cost::BULK_MOVED,
-                _ => crate::cost::BULK_MOVED_ALL_EVENTS,
+            // (and how many changes each move counts for the children beside a MeshPart a part holds: cost.rs mesh_siblings, one with
+            // FireCFrameChanged, a CFrame write's with every event)
+            let (each, changes) = match mode {
+                Some(item) if &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged" => (crate::cost::BULK_MOVED, 1),
+                _ => (crate::cost::BULK_MOVED_ALL_EVENTS, crate::cost::part_changes("CFrame", false)),
             };
             // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
             // the emitters it carries: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_COLD_EMITTER)
@@ -120,8 +122,14 @@ pub fn install(engine: &Rc<Engine>) {
                     }
                 }
                 // (a part stores the rotation as a client does: frame::stored_rotation, measured through BulkMoveTo too)
+                let version = engine.state.borrow().dom.at(id).version;
                 set_cframe(engine, id, &frame::stored_transform(&target));
-                engine.state.borrow().sched.charge(each);
+                let state = engine.state.borrow();
+                let part = state.dom.at(id);
+                let siblings = if part.version == version { 0 } else { crate::lua::instance::mesh_siblings(engine, &state, part.class, id) };
+                let each = each + crate::cost::mesh_siblings(siblings, changes);
+                state.sched.charge(each);
+                drop(state);
                 // (booked to the call, so a boundary profile shows what BulkMoveTo's parts cost)
                 crate::boundary::add_cost(each);
             }

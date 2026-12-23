@@ -2643,6 +2643,38 @@ pub fn part_changes(property: &str, id_changed: bool) -> u32 {
         _ => 1,
     }
 }
+/// A change to a MeshPart in the Workspace whose parent is a part, beyond its price, for each child the parent has (the MeshPart
+/// itself included) and each change a client makes of the part ([`sibling_changes`]). Studio 0.751, os.clock around 100 writes, the
+/// median of 30 frames: a CFrame write under a Part cost 11.4 to 11.8 us with 100 children, 28.8 to 30.2 with 300, 55.0 to 56.1 with
+/// 600 and 183 to 199 with 2,000 in a client that draws, and 2.5 to 3.2 under a Folder with any number (three sessions); 14.0 to 17.3
+/// with 100, 64.0 to 65.5 with 600 and 104 to 118 with 1,000 in Studio's window (two sessions). A client that draws nothing pays 2.1 to
+/// 2.5 at 1,000: the cost belongs to the drawing. 18.3 ns fits the drawing client's 100, 300, 800 and 2,000 children and 22 the
+/// window's 100 and 1,000; 19 reads the counts left out (150, 200, 450, 600 and 1,500; 300 and 600) at x0.93 to x1.09. Every direct
+/// child counts, whatever its class; children further down, or beside the holder, don't. Any part that holds it does this but the
+/// Terrain; a Model, a Tool, an Accessory, an Attachment or a Decal doesn't, and no other class of part pays when it changes. Not
+/// modelled: a Decal or a Texture among the children costs 1.8 times another child (the dom keeps no count of them), and a Parent
+/// write from one part to another cost 22 to 25 us with 550 children in each (one run can't say whose children count). Not measured
+/// on a server, which is charged nothing.
+pub const MESH_SIBLING: f64 = 19e-9;
+/// How many changes a client counts of a MeshPart when `property` changes, each paying [`MESH_SIBLING`] for every child beside it.
+/// The same client with 600 children, a write's extra over the same write under a Folder, in changes of 18.3 ns a child: CFrame,
+/// Position, Orientation and Rotation 5, Size 4, Anchored, Color and BrickColor 3 and CollisionGroup 2, as [`part_changes`] has them;
+/// MaterialVariant and CustomPhysicalProperties 3.9 to 4.3; Material, PivotOffset, Massless, TextureID and AssemblyLinearVelocity 1.9 to
+/// 2.3; and 0.95 to 1.16 for an attribute, Transparency, LocalTransparencyModifier, Reflectance, CastShadow, CanCollide, CanQuery,
+/// CanTouch, Locked, Name, EnableFluidForces, AudioCanCollide, RootPriority and DoubleSided (Archivable to 1.4). A property not
+/// measured counts 1, the least any did. A write of the value it has counts none.
+pub fn sibling_changes(property: &str) -> u32 {
+    match property {
+        "MaterialVariant" | "CustomPhysicalProperties" => 4,
+        "Material" | "PivotOffset" | "Massless" | "TextureID" | "AssemblyLinearVelocity" => 2,
+        _ => part_changes(property, false),
+    }
+}
+/// What `changes` changes of a MeshPart cost for the `children` of the part that holds it ([`MESH_SIBLING`]): nothing for 0, which
+/// stands for any other parent
+pub fn mesh_siblings(children: u32, changes: u32) -> f64 {
+    f64::from(children) * f64::from(changes) * MESH_SIBLING
+}
 /// GetFullName (and an error that names an instance by it) beyond the call: each name it joins and each byte of its text. The same
 /// chains, named with 1, 6 or 60 bytes each: 4.46 us at 1,000 deep with 1-byte names, 5.34 with 6 bytes, 13.07 with 60; 18.96,
 /// 22.50 and 52.24 at 4,000.

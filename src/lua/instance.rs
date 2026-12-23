@@ -36,8 +36,9 @@ pub(crate) use in_services::{
     unimplemented_function,
 };
 use in_services::{
-    behavior_method, charge_work, checked, copy, finite, get_member, key_text, lua_method,
-    make_starting, part_stored, permitted, reveal_arguments, stand_in_signature,
+    behavior_method, changed_levels, charge_work, checked, copy, finite, get_member, key_text, lua_method,
+    make_starting, not_a_member, part_stored, pays_siblings, permitted, refused, reveal_arguments,
+    stand_in_signature,
 };
 pub use in_services::{class_name, clone, destroy, destroy_leaving, find_first_child, find_first_child_counting, fire_immediate, fire_immediate_costing, full_name, get, materialize, not_a_member_message, pivot_cold, reveal_bundle, set_parent, write_source};
 #[doc(hidden)]
@@ -216,6 +217,21 @@ fn replicated_price(engine: &Engine, state: &State, id: InstanceId, plan: &Write
 #[doc(hidden)]
 pub fn camera_placed(engine: &Engine, state: &State, class: ClassId, id: InstanceId) -> bool {
     engine.reflection.is_k(class, crate::reflection::KClass::Camera) && state.dom.is_descendant_of(id, engine.world().workspace)
+}
+
+/// How many children the part holding `id` has, which each change of a MeshPart in the Workspace pays for on a client (cost.rs
+/// mesh_siblings; the length the dom keeps of the list, so no write walks it): 0 for another class, a parent that is no part or is
+/// the Terrain, and off a playing client
+#[doc(hidden)]
+pub fn mesh_siblings(engine: &Engine, state: &State, class: ClassId, id: InstanceId) -> u32 {
+    if pays_siblings(engine, class) && state.dom.is_descendant_of_home(id, engine.world().workspace) { held_children(engine, state, id) } else { 0 }
+}
+
+#[inline]
+fn held_children(engine: &Engine, state: &State, id: InstanceId) -> u32 {
+    let Some(holder) = state.dom.at(id).parent.and_then(|parent| state.dom.get(parent)) else { return 0 };
+    let part = engine.reflection.class(holder.class).flags & crate::reflection::class_flags::BASE_PART != 0;
+    if part && !engine.reflection.is_k(holder.class, crate::reflection::KClass::Terrain) { holder.children.len() as u32 } else { 0 }
 }
 
 /// What is above a part and whether it is in the Workspace, for its change's price (dom.rs Dom::ancestry; cost.rs ancestor_levels);
@@ -426,16 +442,17 @@ pub fn finish_script_write(
     if changed {
         if flags & wf::IS_PART != 0 {
             let ancestry = part_ancestry_only(engine, state, id);
+            let siblings = if plan.siblings > 0 && placed { held_children(engine, state, id) } else { 0 };
             let above = |changes: u32| {
                 (if levels == 0 { 0.0 } else { crate::cost::world_levels(levels, changes) })
                     + crate::cost::ancestor_levels(&ancestry, placed, changes)
             };
+            let whole = || above(u32::from(plan.part_changes)) + crate::cost::mesh_siblings(siblings, u32::from(plan.siblings));
             if !state.sched.is_muted() {
-                paid += above(u32::from(plan.part_changes));
+                paid += whole();
             } else {
                 let root = touched.pivot_root.take_if(|root| *root == id).is_some();
-                let changes = if root { u32::from(plan.part_changes) } else { 1 };
-                let extra = above(changes);
+                let extra = if root { whole() } else { above(1) + crate::cost::mesh_siblings(siblings, 1) };
                 if extra > 0.0 {
                     state.sched.charge_priced(extra);
                 }
@@ -534,7 +551,9 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
         let replicated = if crate::loopback::replicate::replication(engine, &state, id).is_some() { crate::cost::REPLICATED_ATTRIBUTE } else { 0.0 };
         // (less out of the DataModel: cost.rs ATTRIBUTE_OUT_OF_DATA_MODEL)
         let outside = if in_data_model(engine, &state, id) { 0.0 } else { crate::cost::ATTRIBUTE_OUT_OF_DATA_MODEL };
-        state.sched.charge(crate::cost::ATTRIBUTE_CHANGED - outside + cold + replicated);
+        // (and one change for the children beside a MeshPart a part holds: cost.rs sibling_changes)
+        let siblings = crate::cost::mesh_siblings(mesh_siblings(engine, &state, state.dom.at(id).class, id), 1);
+        state.sched.charge(crate::cost::ATTRIBUTE_CHANGED - outside + cold + replicated + siblings);
         let hooks = engine.hooks.borrow();
         if !hooks.attribute_changed.is_empty() {
             let text = String::from_utf8_lossy(name.as_bytes()).into_owned();

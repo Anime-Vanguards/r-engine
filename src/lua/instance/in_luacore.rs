@@ -18,7 +18,11 @@ pub struct WritePlan {
     /// `cost::part_changes(property, false)` for a `BasePart` (1..=5), 0 otherwise.
     #[doc(hidden)]
     pub part_changes: u8,
+    /// `cost::sibling_changes(property)` where a change pays for the children of the part holding this one ([`pays_siblings`]), 0
+    /// otherwise.
+    #[doc(hidden)]
+    pub siblings: u8,
 }
 
 #[doc(hidden)]
-pub const EMPTY_WRITE_PLAN: WritePlan = WritePlan { price: [0.0; 4], replicated: [0.0, 0.0], flags: 0, part_changes: 0 };
+pub const EMPTY_WRITE_PLAN: WritePlan = WritePlan { price: [0.0; 4], replicated: [0.0, 0.0], flags: 0, part_changes: 0, siblings: 0 };

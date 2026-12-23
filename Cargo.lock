@@ -1520,6 +1520,7 @@ dependencies = [
  "r-engine-guiserv",
  "r-engine-kinds",
  "r-engine-luacore",
+ "r-engine-project",
  "r-engine-script",
  "r-engine-services",
  "r-engine-sound",

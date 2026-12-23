@@ -391,3 +391,126 @@ fn server_writes_of_some_members_cost_more_to_replicate() {
     let layer = crate::cost::REPLICATED_WRITE[0] * crate::cost::REPLICATED_UNDER_LAYER * 1e9;
     near(&found, "layer ReplicatedStorage", found["layer ServerStorage"] + layer, 1.0, "server");
 }
+
+/// Each change of a MeshPart in the Workspace that a part holds costs a client more for every child of that part, by how many
+/// changes the setter makes (cost.rs mesh_siblings, sibling_changes: measured in Roblox 0.751, in Studio's window and in a client that
+/// draws). The same write costs what it did when the MeshPart has a Folder for a parent, when a plain Part is what moves, when the
+/// children are further down or beside the holder, outside the Workspace, and on a server, which was not measured. All were charged
+/// nothing for the children before.
+#[test]
+fn a_mesh_part_pays_for_the_children_of_the_part_that_holds_it() {
+    let source = r#"
+local function Make(Class, Parent)
+	local Made = Instance.new(Class)
+	if Made:IsA("BasePart") then
+		Made.Anchored = true
+	end
+	Made.Parent = Parent
+	return Made
+end
+local function Fill(Class, Parent, Count)
+	for _ = 1, Count do
+		Make(Class, Parent)
+	end
+end
+-- a `Moved` in a `Holder` that has 300 children, the moved part one of them
+local function Held(Holder, Moved, Where)
+	local Root = Make(Holder, Where or workspace)
+	local Part = Make(Moved, Root)
+	Fill("Attachment", Root, 299)
+	return Part
+end
+local Here, There = CFrame.new(0, 50, 0), CFrame.new(0, 60, 0)
+local Setters = {
+	CFrame = function(Part) Part.CFrame = Here Part.CFrame = There end,
+	Position = function(Part) Part.Position = Here.Position Part.Position = There.Position end,
+	Orientation = function(Part) Part.Orientation = Vector3.new(0, 10, 0) Part.Orientation = Vector3.new(0, 20, 0) end,
+	PivotTo = function(Part) Part:PivotTo(Here) Part:PivotTo(There) end,
+	Size = function(Part) Part.Size = Vector3.one Part.Size = Vector3.one * 2 end,
+	Color = function(Part) Part.Color = Color3.new(1, 0, 0) Part.Color = Color3.new(0, 1, 0) end,
+	Material = function(Part) Part.Material = Enum.Material.Wood Part.Material = Enum.Material.Metal end,
+	PivotOffset = function(Part) Part.PivotOffset = CFrame.new(1, 0, 0) Part.PivotOffset = CFrame.identity end,
+	CustomPhysicalProperties = function(Part)
+		Part.CustomPhysicalProperties = PhysicalProperties.new(1, 0.3, 0.5)
+		Part.CustomPhysicalProperties = PhysicalProperties.new(2, 0.3, 0.5)
+	end,
+	Massless = function(Part) Part.Massless = true Part.Massless = false end,
+	Attribute = function(Part) Part:SetAttribute("Held", 1) Part:SetAttribute("Held", 2) end,
+	Transparency = function(Part) Part.Transparency = 0.25 Part.Transparency = 0.5 end,
+	BulkMoveTo = function(Part)
+		workspace:BulkMoveTo({ Part }, { Here }, Enum.BulkMoveMode.FireCFrameChanged)
+		workspace:BulkMoveTo({ Part }, { There }, Enum.BulkMoveMode.FireCFrameChanged)
+	end,
+	BulkMoveToAll = function(Part)
+		workspace:BulkMoveTo({ Part }, { Here })
+		workspace:BulkMoveTo({ Part }, { There })
+	end,
+	Kept = function(Part) Part.CFrame = There Part.CFrame = There end,
+}
+local function Rows(Name, Part, Only)
+	for Setter, Set in Setters do
+		if not Only or Setter == Only then
+			Set(Part)
+			Row(Name .. " " .. Setter, function() Set(Part) end)
+		end
+	end
+end
+local Storage = game:GetService("ReplicatedStorage")
+Rows("Folder", Held("Folder", "MeshPart"))
+Rows("Part", Held("Part", "MeshPart"))
+Rows("MeshPart", Held("MeshPart", "MeshPart"), "CFrame")
+Rows("plain", Held("Part", "Part"), "CFrame")
+-- (a Model's PivotTo counts one change of each part it carries)
+for _, Moved in { "Part", "MeshPart" } do
+	Rows("Model of a " .. Moved, Held("Part", Moved, Make("Model", workspace)).Parent.Parent, "PivotTo")
+end
+-- (the Terrain is a part that doesn't)
+local Ground = workspace.Terrain
+Fill("Attachment", Ground, 300)
+Rows("Terrain", Make("MeshPart", Ground), "CFrame")
+Rows("stored Folder", Held("Folder", "MeshPart", Storage), "CFrame")
+Rows("stored Part", Held("Part", "MeshPart", Storage), "CFrame")
+-- (one child of its own holder, 300 more a level down and 300 beside the holder in a part)
+local Outer = Make("Part", workspace)
+Fill("Attachment", Outer, 300)
+local Alone = Make("MeshPart", Make("Folder", Outer))
+Rows("Folder in a Part", Alone, "CFrame")
+local Single = Make("MeshPart", Make("Part", workspace))
+Fill("Attachment", Single, 300)
+Rows("only child", Single, "CFrame")
+"#;
+    let client = prices(false, source);
+    let child = crate::cost::MESH_SIBLING * 1e9;
+    let folder = |setter: &str| client[&format!("Folder {setter}")];
+    for (setter, changes) in [
+        ("CFrame", 5.0),
+        ("Position", 5.0),
+        ("Orientation", 5.0),
+        ("PivotTo", 5.0),
+        ("Size", 4.0),
+        ("Color", 3.0),
+        ("Material", 2.0),
+        ("PivotOffset", 2.0),
+        ("CustomPhysicalProperties", 4.0),
+        ("Massless", 2.0),
+        ("Attribute", 1.0),
+        ("Transparency", 1.0),
+        ("BulkMoveTo", 1.0),
+        ("BulkMoveToAll", 5.0),
+        ("Kept", 0.0),
+    ] {
+        near(&client, &format!("Part {setter}"), folder(setter) + 300.0 * changes * child, 1.0, "client");
+    }
+    near(&client, "MeshPart CFrame", folder("CFrame") + 1500.0 * child, 1.0, "client");
+    near(&client, "plain CFrame", folder("CFrame"), 1.0, "client");
+    near(&client, "Terrain CFrame", folder("CFrame"), 1.0, "client");
+    near(&client, "Model of a MeshPart PivotTo", client["Model of a Part PivotTo"] + 300.0 * child, 1.0, "client");
+    near(&client, "stored Part CFrame", client["stored Folder CFrame"], 1.0, "client");
+    near(&client, "only child CFrame", folder("CFrame") + 5.0 * child, 1.0, "client");
+    // (a level further down costs its own walk, cost.rs ANCESTOR_LEVEL, and nothing for the 300)
+    near(&client, "Folder in a Part CFrame", folder("CFrame") + 5.0 * crate::cost::ANCESTOR_LEVEL[0] * 1e9, 1.0, "client");
+    let server = prices(true, source);
+    for setter in ["CFrame", "PivotTo", "Transparency", "BulkMoveToAll"] {
+        near(&server, &format!("Part {setter}"), server[&format!("Folder {setter}")], 1.0, "server");
+    }
+}

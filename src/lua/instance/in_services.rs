@@ -489,22 +489,37 @@ pub fn not_a_member_message(engine: &Engine, id: InstanceId, key: &[u8]) -> Stri
 /// clock muted) the call's own price does not hold them, so they are charged on top of it: the part a PivotTo moves as a
 /// script's change would be, each other part it changes one change's worth.
 #[doc(hidden)]
-pub fn changed_levels(state: &State, id: InstanceId, property: &str, id_changed: bool, levels: u32, ancestry: Option<(crate::dom::Ancestry, bool)>) -> f64 {
-    // (the WorldModels above, and the levels and Models a part's change walks: cost.rs world_levels, ancestor_levels)
+pub fn changed_levels(
+    state: &State,
+    id: InstanceId,
+    property: &str,
+    id_changed: bool,
+    levels: u32,
+    ancestry: Option<(crate::dom::Ancestry, bool)>,
+    siblings: u32,
+) -> f64 {
+    // (the WorldModels above, the levels and Models a part's change walks, and the children beside a MeshPart: cost.rs
+    // world_levels, ancestor_levels, mesh_siblings)
     let above = |changes: u32| {
         (if levels == 0 { 0.0 } else { crate::cost::world_levels(levels, changes) })
             + ancestry.map_or(0.0, |(ancestry, placed)| crate::cost::ancestor_levels(&ancestry, placed, changes))
     };
+    let whole = || above(crate::cost::part_changes(property, id_changed)) + crate::cost::mesh_siblings(siblings, crate::cost::sibling_changes(property));
     if !state.sched.is_muted() {
-        return above(crate::cost::part_changes(property, id_changed));
+        return whole();
     }
     let root = state.sched.touched.borrow_mut().pivot_root.take_if(|root| *root == id).is_some();
-    let changes = if root { crate::cost::part_changes(property, id_changed) } else { 1 };
-    let price = above(changes);
+    let price = if root { whole() } else { above(1) + crate::cost::mesh_siblings(siblings, 1) };
     if price > 0.0 {
         state.sched.charge_priced(price);
     }
     0.0
+}
+
+/// Whether a change of a `class` pays for the children beside it at all ([`mesh_siblings`])
+#[doc(hidden)]
+pub fn pays_siblings(engine: &Engine, class: ClassId) -> bool {
+    engine.reflection.is_k(class, crate::reflection::KClass::MeshPart) && !engine.options.edit_mode() && !engine.options.server()
 }
 
 /// A script's Source written by code allowed to write it, as the property's setter and ScriptEditorService:UpdateSourceAsync write it: the text
@@ -682,7 +697,8 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
         [0.0, 0.0]
     };
     let part_changes = if is_part { crate::cost::part_changes(property, false) as u8 } else { 0 };
-    WritePlan { price, replicated, flags, part_changes }
+    let siblings = if pays_siblings(engine, class) { crate::cost::sibling_changes(property) as u8 } else { 0 };
+    WritePlan { price, replicated, flags, part_changes, siblings }
 }
 
 pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
@@ -701,7 +717,7 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
     core::set_parent(&mut state, &engine.reflection, &hooks, id, parent).map_err(Flow::Error)?;
     if moved && is_part && state.dom.get(id).is_some() {
         let (_, levels) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
-        let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None) } else { 0.0 };
+        let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None, 0) } else { 0.0 };
         if seconds > 0.0 {
             state.sched.charge(seconds);
             crate::boundary::add_cost(seconds);

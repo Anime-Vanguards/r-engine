@@ -122,7 +122,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                     let levels = if name == K::Parent as NameId {
                         0.0
                     } else if changed {
-                        changed_levels(&state, id, property, id_changed, levels, part_ancestry(engine, &state, class, id))
+                        changed_levels(&state, id, property, id_changed, levels, part_ancestry(engine, &state, class, id), mesh_siblings(engine, &state, class, id))
                     } else {
                         if state.sched.is_muted() {
                             state.sched.touched.borrow_mut().pivot_root.take_if(|root| *root == id);
