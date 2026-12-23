@@ -97,14 +97,17 @@ pub fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
     work_out(engine, names, sensor, now);
 }
 
-/// A sensor that nothing has read yet works its outputs out before a step: one made some frames before its floor does not find
-/// that floor when it is first read, and one whose floor is made in the frame it is made in does (the same recording).
+/// On a server a sensor that nothing has read yet works its outputs out before a step: one made some frames before its floor does
+/// not find that floor when it is first read, and one whose floor is made in the frame it is made in does (the same recording). On
+/// a client the first read works them out, however many frames before it the floor was made (Studio 0.751, an anchored part's
+/// sensor; tools/parity/probes/studio_physics_sensor_reads.luau).
 #[doc(hidden)]
 pub fn before_step(engine: &Engine, names: &Names) {
     let count = engine.state.borrow().dom.tracked_count(names.sensor);
     if count == 0 { return; }
     let mut fresh = names.fresh.borrow_mut();
     fresh.clear();
+    if !engine.options.server() { return; }
     {
         let state = engine.state.borrow();
         let worked = names.worked.borrow();

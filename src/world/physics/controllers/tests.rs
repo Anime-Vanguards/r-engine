@@ -2,9 +2,13 @@
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use crate::{Options, world::tests::check_with};
+use crate::{Options, RunContext, world::tests::check_with};
 
 fn check(source: &str) {
+    check_on(RunContext::Client, source);
+}
+
+fn check_on(side: RunContext, source: &str) {
     let setup = r#"
             local post = game:GetService("RunService").PostSimulation
             local function step(n) for _ = 1, n do post:Wait() end end
@@ -30,7 +34,8 @@ fn check(source: &str) {
                 return root, manager, moves
             end
         "#;
-    check_with(Options { physics: true, mode: "play".into(), ..Options::default() }, &format!("{setup}\n{source}"), 10.0);
+    let local_player = side == RunContext::Client;
+    check_with(Options { physics: true, mode: "play".into(), run_context: side, local_player, ..Options::default() }, &format!("{setup}\n{source}"), 10.0);
 }
 
 /// A walker on a floor that moves goes with it, and pushes a floor that is free down with its weight
@@ -214,11 +219,17 @@ fn a_floor_sensor_starts_lower_under_a_part_that_leans() {
         "#);
 }
 
-/// Studio 0.751 (recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965): a sensor that has been read, or
-/// has seen a step, keeps its outputs until its own inputs change
+/// Studio 0.751 (recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965): a sensor that has been read, or on a
+/// server has seen a step, keeps its outputs until its own inputs change. A client's looks when it is first read, however long
+/// ago it was made (tools/parity/probes/studio_physics_sensor_reads.luau).
 #[test]
 fn a_sensor_keeps_its_outputs_until_its_own_inputs_change() {
-    check(r#"
+    for side in [RunContext::Client, RunContext::Server] {
+        check_on(side, &format!("local Server = {}\n{SENSOR_READS}", side == RunContext::Server));
+    }
+}
+
+const SENSOR_READS: &str = r#"
             local function sensor(x)
                 local made = Instance.new("ControllerPartSensor")
                 made.SearchDistance = 5
@@ -233,7 +244,10 @@ fn a_sensor_keeps_its_outputs_until_its_own_inputs_change() {
             local late = sensor(40)
             step(2)
             floor(40)
-            assert(late.SensedPart == nil, "a sensor found a floor made after a step")
+            assert((late.SensedPart == nil) == Server, "a sensor first read some steps after it was made")
+            late = sensor(200)
+            assert(late.SensedPart == nil)
+            floor(200)
             late.SearchDistance = 5
             assert(late.SensedPart == nil, "the same SearchDistance looked again")
             late.SearchDistance = 6
@@ -268,8 +282,7 @@ fn a_sensor_keeps_its_outputs_until_its_own_inputs_change() {
             step(2)
             written.UpdateType = Enum.SensorUpdateType.OnRead
             assert(written.SensedPart == holder, "back on OnRead it looked again")
-        "#);
-}
+        "#;
 
 /// Studio 0.751 (recording physics-probes/eng-phys/swim_turns/2026-12-17-101753-06f1e5): a swimming root lying on its side rolls
 /// about its length until its right side is level, which the Roll properties limit, and turns its top to a new FacingDirection
