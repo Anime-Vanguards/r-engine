@@ -1859,41 +1859,8 @@ R.PivotBasis = function(Self)
 	return Best
 end
 
--- How far MoveTo raises a model so no part of it overlaps a part that can collide (measured: a model moved into a floor stands on
--- it, a turned part by its box across the world's axes, and onto what it then meets in turn; parts with CanCollide off are passed
--- through). A client lands a few float steps higher (62.0000076 for 62): not followed.
-local function Lift(Self, Parts, Delta)
-	local Params = OverlapParams.new()
-	Params.FilterType = Enum.RaycastFilterType.Exclude
-	Params.FilterDescendantsInstances = { Self }
-	Params.RespectCanCollide = true
-	local Root = Self:FindFirstAncestorWhichIsA("WorldRoot") or workspace
-	local function Reach(Frame, Size)
-		local _, _, _, R00, R01, R02, R10, R11, R12, R20, R21, R22 = Frame:GetComponents()
-		return Vector3.new(math.abs(R00) * Size.X + math.abs(R01) * Size.Y + math.abs(R02) * Size.Z, math.abs(R10) * Size.X + math.abs(R11) * Size.Y + math.abs(R12) * Size.Z, math.abs(R20) * Size.X + math.abs(R21) * Size.Y + math.abs(R22) * Size.Z) / 2
-	end
-	local Raised = 0
-	for _ = 1, 64 do
-		local Need = 0
-		for _, Part in Parts do
-			local Frame = RawGet(Part, "CFrame") + Delta + Vector3.new(0, Raised, 0)
-			local Half = Reach(Frame, RawGet(Part, "Size"))
-			local Bottom = Frame.Position.Y - Half.Y
-			for _, Hit in Root:GetPartBoundsInBox(CFrame.new(Frame.Position), Half * 2, Params) do
-				local HitFrame = RawGet(Hit, "CFrame")
-				Need = math.max(Need, HitFrame.Position.Y + Reach(HitFrame, RawGet(Hit, "Size")).Y - Bottom)
-			end
-		end
-		if Need <= 0 then
-			break
-		end
-		Raised += Need
-	end
-	return Raised
-end
-
 -- Model:MoveTo and Model:move: the pivot's position to Position, every part translated by the same amount (their rotations kept to
--- the bit), raised clear of what can collide (Lift). A model whose pivot is unset then stores its new box's pivot moved once more
+-- the bit), raised clear of what can collide (world/lift.rs: a part ends a few float32 steps above what it stands on). A model whose pivot is unset then stores its new box's pivot moved once more
 -- (the old pivot plus twice the move, measured: the box moves with the parts, then the move is added); a stored pivot moves once;
 -- a PrimaryPart's moves with it. Nothing for a model outside the DataModel or with no parts. Priced as PivotTo (not measured).
 R.MoveModel = Priced(function(Self, Position)
@@ -1913,10 +1880,14 @@ R.MoveModel = Priced(function(Self, Position)
 		return
 	end
 	local Delta = Position - GetPivotInner(Self).Position
-	Delta += Vector3.new(0, Lift(Self, Parts, Delta), 0)
+	local Raised, Heights = R.LiftModel(Self:FindFirstAncestorWhichIsA("WorldRoot") or workspace, Self, Parts, Delta, Delta.Y)
+	if Raised then
+		Delta = Vector3.new(Delta.X, Raised, Delta.Z)
+	end
 	Together(function()
-		for _, Part in Parts do
-			Part.CFrame = RawGet(Part, "CFrame") + Delta
+		for Index, Part in Parts do
+			local Moved = RawGet(Part, "CFrame") + Delta
+			Part.CFrame = if Heights then Moved.Rotation + Vector3.new(Moved.X, Heights[Index], Moved.Z) else Moved
 		end
 		for _, Inner in Models do
 			local Stored = StoredPivot(Inner)

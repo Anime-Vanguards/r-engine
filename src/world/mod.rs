@@ -138,7 +138,8 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use crate::world::frame;
 }
-pub(crate) mod lift;
+#[doc(hidden)]
+pub mod lift;
 #[doc(hidden)]
 pub use r_engine_physics::world::round;
 #[doc(hidden)]

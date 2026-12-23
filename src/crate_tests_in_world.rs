@@ -511,6 +511,10 @@ pub use r_engine_test_help::world::tests::*;
         pub use r_engine::world::terrain_saved::*;
         mod tests;
     }
+    pub mod lift {
+        pub use r_engine::world::lift::*;
+        mod tests;
+    }
     pub mod round {
         pub use r_engine::world::convex::Polytope;
         pub use r_engine::world::round::*;

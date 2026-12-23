@@ -359,7 +359,6 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     )?;
     let cframe_prop = engine.reflection.name_id("CFrame");
     let size_prop = crate::reflection::K::Size as crate::NameId;
-    let can_collide_prop = engine.reflection.name_id("CanCollide");
     // R.PlaceBox(Model, DirectPartsOnly): world-axis X/Y bounds of a character model's BaseParts from DOM
     // properties directly (avoiding Luau CFrame/Vector3 allocations). When DirectPartsOnly is true, also
     // returns the direct BasePart list and total descendant count for PivotParts / PivotCharge.
@@ -441,47 +440,6 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
             Ok((bottom, upper, left, right, parts, desc_count))
         })?,
     )?;
-    // R.PlaceLowest(Model, DirectPartsOnly): lowest world-Y point among collidable BaseParts (server.luau Place Centred pass).
-    let e = engine.clone();
-    stubs.raw_set(
-        "PlaceLowest",
-        super::super::lua_fn(lua, move |_, (target, direct_only): (LuaValue, bool)| {
-            let root = instance_of(&target)?;
-            let mut lowest = f64::INFINITY;
-            if let (Some(cf_prop), Some(cc_prop)) = (cframe_prop, can_collide_prop) {
-                let state = e.state.borrow();
-                let reflection = &e.reflection;
-                let dom = &state.dom;
-                if direct_only {
-                    for &child in dom.at(root).children.slice() {
-                        let inst = dom.at(child);
-                        if reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0
-                            && matches!(dom.raw_get_of(inst, cc_prop), Some(crate::value::Value::Bool(true)))
-                        {
-                            let low = part_low_y(dom, inst, cf_prop, size_prop);
-                            if low < lowest { lowest = low; }
-                        }
-                    }
-                } else {
-                    let mut stack: Vec<InstanceId> = dom.at(root).children.slice().to_vec();
-                    while let Some(id) = stack.pop() {
-                        let inst = dom.at(id);
-                        if reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0
-                            && matches!(dom.raw_get_of(inst, cc_prop), Some(crate::value::Value::Bool(true)))
-                        {
-                            let low = part_low_y(dom, inst, cf_prop, size_prop);
-                            if low < lowest { lowest = low; }
-                        }
-                        let kids = inst.children.slice();
-                        if !kids.is_empty() {
-                            stack.extend_from_slice(kids);
-                        }
-                    }
-                }
-            }
-            Ok(lowest)
-        })?,
-    )?;
     // R.PartCount(Model): number of descendant BaseParts without allocating a Luau descendants table.
     let e = engine.clone();
     stubs.raw_set(
@@ -540,29 +498,6 @@ fn part_xy_span(dom: &crate::dom::Dom, instance: &crate::dom::Instance, cframe_p
     let half_x = (r00.abs() * sx + r01.abs() * sy + r02.abs() * sz) / 2.0;
     let half_y = (r10.abs() * sx + r11.abs() * sy + r12.abs() * sz) / 2.0;
     (x, y, half_x, half_y)
-}
-
-/// Lowest world-Y point of a BasePart's world-axis box from its DOM CFrame and Size.
-#[inline]
-fn part_low_y(dom: &crate::dom::Dom, instance: &crate::dom::Instance, cframe_prop: crate::NameId, size_prop: crate::NameId) -> f64 {
-    let (y, r10, r11, r12) = match dom.raw_get_of(instance, cframe_prop) {
-        Some(crate::value::Value::Dom(v)) => match **v {
-            rbx_dom_weak::types::Variant::CFrame(cf) => (
-                cf.position.y as f64,
-                cf.orientation.y.x as f64,
-                cf.orientation.y.y as f64,
-                cf.orientation.y.z as f64,
-            ),
-            _ => (0.0, 0.0, 1.0, 0.0),
-        },
-        _ => (0.0, 0.0, 1.0, 0.0),
-    };
-    let (sx, sy, sz) = match dom.raw_get_of(instance, size_prop) {
-        Some(crate::value::Value::Vector3(s)) => (s.x as f64, s.y as f64, s.z as f64),
-        _ => (0.0, 0.0, 0.0),
-    };
-    let half_y = (r10.abs() * sx + r11.abs() * sy + r12.abs() * sz) / 2.0;
-    y - half_y
 }
 
 /// R.DrawImageTransformed's arguments: the target's pixels, width and combine type's name, the clipped area (x1, y1, x2, y2), the

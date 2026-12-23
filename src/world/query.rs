@@ -1072,7 +1072,8 @@ pub fn overlaps_part(solid: &Solid, query: &Solid) -> bool {
 }
 
 /// Whether two parts overlap by more than `by` studs, each as its own shape
-pub(super) fn overlaps_by(solid: &Solid, query: &Solid, by: f32) -> bool {
+#[doc(hidden)]
+pub fn overlaps_by(solid: &Solid, query: &Solid, by: f32) -> bool {
     let centre = |s: &Solid| frame::translation(&s.frame);
     match (&solid.shape, &query.shape) {
         (&Shape::Cylinder(..), _) | (_, &Shape::Cylinder(..)) => {
@@ -1097,7 +1098,8 @@ fn rounded<'a>(solid: &Solid, flat: &'a convex::Polytope) -> Rounded<'a> {
 
 /// Whether a part of `world` that a part of the collision group `group` collides with, none of `without`'s own, is near `solid` (its
 /// world box's walk) and passes `keep`
-pub(super) fn any_collidable(engine: &Engine, world: InstanceId, without: &[InstanceId], group: &[u8], solid: &Solid, keep: impl Fn(&Solid) -> bool) -> bool {
+#[doc(hidden)]
+pub fn any_collidable(engine: &Engine, world: InstanceId, without: &[InstanceId], group: &[u8], solid: &Solid, keep: impl Fn(&Solid) -> bool) -> bool {
     let (center, reach) = world_reach(solid);
     let mut filter = Filter { exclude_instances: Listed { given: true, ids: without.to_vec() }, ..Filter::default() };
     filter.collide_as(engine, world, group);

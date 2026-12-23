@@ -2180,10 +2180,9 @@ end
 	-- twice the box's width times its height ((X - 2)(Z - 2) >= 2 * width * height, a side under 2 holding nothing) gives a random
 	-- point of that inset top; else its centre, the base the spawn's centre's height. The model is turned to the spawn's heading about
 	-- its pivot (its own turn replaced, a tilt too), then put so its pivot is that far above the base plus 0.01, in float32 steps
-	-- (f32(f32(base + 0.01) + height)): a tilted copy lands as high as its tilt made it. On the centre it is then lifted until no part
-	-- that can collide is in the spawn, as Model:MoveTo lifts a model (a client lands a few float steps higher: 12.500008 for 12.5, the
-	-- steps depending on where the copy was made: not followed). With no spawn the base is (0, 100, 0). `Height`: the default R15's
-	-- measured height of its pivot above its lowest point (R15_HEIGHT).
+	-- (f32(f32(base + 0.01) + height)): a tilted copy lands as high as its tilt made it. On the centre it is then lifted clear of what
+	-- can collide, as Model:MoveTo lifts a model (world/lift.rs: 12.500008 on a top at 11.5). With no spawn the base is (0, 100, 0).
+	-- `Height`: the default R15's measured height of its pivot above its lowest point (R15_HEIGHT).
 	local function PivotParts(Model, Parts, Target, From)
 		R.PivotBegin(Model, From)
 		R.BeginMoves()
@@ -2202,8 +2201,8 @@ end
 	-- float32 fits all six); a copy of that body as a StarterCharacter lands by its boxes. Every part of the body a server places is
 	-- also turned about 1e-7 (not followed).
 	local R15_HEIGHT = 3.0000112056732178
-	local function Place(Model, Spawn, Height, DirectPartsOnly)
-		local Base, Heading, Centred, Top = Vector3.new(0, 100, 0), CFrame.identity, false, 0
+	local function Place(Model, Old, Spawn, Height, DirectPartsOnly)
+		local Base, Heading = Vector3.new(0, 100, 0), CFrame.identity
 		local Pivot = Model:GetPivot()
 		if Spawn then
 			local Look = Spawn.CFrame.LookVector
@@ -2229,31 +2228,40 @@ end
 		end
 		if Spawn then
 			local Size, Frame = Spawn.Size, Spawn.CFrame
-			Top = Frame.Position.Y + Size.Y / 2
 			if math.max(Size.X - 2, 0) * math.max(Size.Z - 2, 0) >= 2 * (Right - Left) * (Upper - Bottom) then
 				local Offset = Frame:VectorToWorldSpace(Vector3.new((Draw() * 2 - 1) * (Size.X / 2 - 1), 0, (Draw() * 2 - 1) * (Size.Z / 2 - 1)))
 				Base = Frame.Position + Vector3.new(Offset.X, Size.Y / 2, Offset.Z)
 			else
-				Base, Centred = Frame.Position, true
+				Base = Frame.Position
 			end
 		end
 		local Above = Height or Pivot.Y - Bottom
-		Pivot = Model:GetPivot()
-		local Y = F32(Base.Y + 0.01) + Above
-		if Centred then
-			local Lowest = R.PlaceLowest(Model, DirectPartsOnly == true)
-			-- (how far the turned copy's lowest part that can collide is below its pivot)
-			Lowest = Y + Lowest - Pivot.Y
-			if Lowest < Top then
-				Y += Top - Lowest
+		local function PlaceAt(Y)
+			local From = Model:GetPivot()
+			local Final = From.Rotation + Vector3.new(Base.X, Y, Base.Z)
+			if DirectPartsOnly then
+				PivotParts(Model, Parts, Final, From)
+				Charge(PivotCharge)
+			else
+				Model:PivotTo(Final)
 			end
 		end
-		local Final = Pivot.Rotation + Vector3.new(Base.X, Y, Base.Z)
-		if DirectPartsOnly then
-			PivotParts(Model, Parts, Final, Pivot)
-			Charge(PivotCharge)
-		else
-			Model:PivotTo(Final)
+		local Y = F32(F32(Base.Y + Above) + F32(0.01))
+		PlaceAt(Y)
+		-- (raised clear of what stands there, on any spawn and with none: loopback/character_spawn_blocked.luau; the character it takes the place
+		-- of, still in the world here, lifts nothing: loopback/character_spawn.luau's six loads in turn)
+		local Placed = Parts
+		if not Placed then
+			Placed = {}
+			for _, Each in Model:GetDescendants() do
+				if Each:IsA("BasePart") then
+					table.insert(Placed, Each)
+				end
+			end
+		end
+		local Raised = R.LiftModel(workspace, Model, Placed, Vector3.zero, Y, Old)
+		if Raised then
+			PlaceAt(Raised)
 		end
 	end
 
@@ -2395,7 +2403,7 @@ end
 			Rigs.Dress(Model, Humanoid, Avatar, false)
 		end
 		local Spawn = SpawnOf(Player)
-		Place(Model, Spawn, if Template == nil and not R6 then R15_HEIGHT else nil, Template == nil and not UsedStarterHumanoid and OwnCount == 0 and Description == nil)
+		Place(Model, Player.Character, Spawn, if Template == nil and not R6 then R15_HEIGHT else nil, Template == nil and not UsedStarterHumanoid and OwnCount == 0 and Description == nil)
 		if Spawn and Spawn.Duration > 0 then
 			local Field = Make("ForceField", "ForceField", Model)
 			local Duration = Spawn.Duration

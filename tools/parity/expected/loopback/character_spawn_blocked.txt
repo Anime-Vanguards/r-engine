@@ -1,0 +1,36 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/character_spawn_blocked/20261223T223312Z-bdbb
+# captured: 2026-12-23
+server: no spawn, nothing there 101.010002 101.010002
+server: no spawn, a block there 103 103
+server: no spawn, a roof half a stud over the feet 103 103
+server: small, nothing there 12.5000076 12.5000076
+server: small, a block on it 14.5000086 14.5000086
+server: small, a block beside it in reach 15.5000114 15.5000114
+server: small, a block that cannot collide 12.5000076 12.5000076
+server: small, a roof over it 14.5000086 14.5000086
+server: small, a roof clear of it 15.600008 15.600008
+server: small and passed through 11.0100002 11.0100002
+server: large, nothing there 11.5100002 11.5100002
+server: large, covered by a block 13.5000114 13.5000114
+server: large, a low roof 13.5000114 13.5000114
+server: large, two blocks 16.0000134 16.0000134
+server: large, a block that cannot collide 11.5100002 11.5100002
+server: a loose part 14.5000086 14.5000086
+server: another character, anchored 14.5000086 14.5000086
+server: another character, loose 14.5000086 14.5000086
+server: a character of the player's name 14.5000086 14.5000086
+server: a block of a group that passes through 12.5000076 12.5000076
+server: a block out of queries 14.5000086 14.5000086
+server: an unseen block 14.5000086 14.5000086
+server: a turned block 14.9037752 14.9037752
+server: a ball 15.5000114 15.5000114
+server: grass 12.5000076 12.5000076
+server: water 12.5000076 12.5000076
+server: a turned spawn 12.5000076 12.5000076
+server: a tilted spawn 12.5805569 12.5805569
+server: a thin spawn at 0.1 1.20002699 1.20002699
+server: a thin spawn at 3.3 4.40002728 4.40002728
+server: a thin spawn at 25.7 26.8000278 26.8000278
+server: a thin spawn at 400.45 401.550018 401.550018
+server: a thin spawn at 0.43333333333333335 1.53336024 1.53336024

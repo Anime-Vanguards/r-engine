@@ -1308,6 +1308,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let services = modules::load_engine_luau_in(lua, engine, SERVICES, "=r-interface.services", Some(shared.clone()))?;
     crate::cost::engine_luau(lua, services)?.call::<()>(r.clone())?;
     crate::world::model_bounds::install(lua, engine)?;
+    crate::world::lift::install(lua, engine, &r)?;
     // A server's own services (DataStores, MemoryStores, MessagingService, the server side of remotes)
     if engine.options.server() {
         let server = modules::load_engine_luau_in(lua, engine, SERVER, "=r-interface.server", Some(shared))?;

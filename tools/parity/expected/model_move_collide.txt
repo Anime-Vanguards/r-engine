@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/model_move_collide/20261223T142943Z-220b
+# captured: 2026-12-23
+one part into the floor 0.00
+one that cannot collide -2.00
+one that cannot be queried 0.00
+one that can move 0.00
+two, the upper one clear 0.00 and 6.00
+two, the lower one in 3.00 and 0.00
+two, the lower one in that cannot collide 1.00 and -2.00
+two, the primary one in that cannot collide -2.00 and 4.00
+a floor that cannot collide -2.00
+a floor that cannot be queried 0.00

@@ -1,0 +1,150 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/model_move_lift_steps/20261223T124304Z-fece
+# captured: 2026-12-23
+under one 0 0.03125 0.03125
+under one 1 0.0697999969 0.0698242188
+under one 2 0.108350001 0.10836792
+under one 3 0.146899998 0.146911621
+under one 4 0.185450003 0.185455322
+under one 5 0.224000007 0.224029541
+under one 6 0.262549996 0.262573242
+under one 7 0.301099986 0.301116943
+under one 8 0.339650005 0.339660645
+under one 9 0.378199995 0.378204346
+under one 10 0.416750014 0.416778564
+under one 11 0.455300003 0.455322266
+under one 12 0.493849993 0.493850708
+under one 13 0.532400012 0.532409668
+under one 14 0.570949972 0.570953369
+under one 15 0.609499991 0.609512329
+under one 16 0.64805001 0.64805603
+under one 17 0.686600029 0.686599731
+under one 18 0.725149989 0.725158691
+under one 19 0.763700008 0.763702393
+under one 20 0.802250028 0.802261353
+under one 21 0.840799987 0.840805054
+under one 22 0.879350007 0.879364014
+under one 23 0.917900026 0.917907715
+under one 24 0.956449986 0.956451416
+one to two 0 1.03125 0.0312492251
+one to two 1 1.0703 0.0703185797
+one to two 2 1.10935 0.109356761
+one to two 3 1.14839999 0.148425996
+one to two 4 1.18745001 0.187464178
+one to two 5 1.2265 0.22650224
+one to two 6 1.26554999 0.265571594
+one to two 7 1.3046 0.304609656
+one to two 8 1.34365001 0.343679011
+one to two 9 1.3827 0.382717133
+one to two 10 1.42175001 0.421755195
+one to two 11 1.46079999 0.460808992
+one to two 12 1.49985 0.499862671
+one to two 13 1.53890002 0.538900614
+one to two 14 1.57795 0.57795465
+one to two 15 1.61699998 0.617008567
+one to two 16 1.65605003 0.656062126
+one to two 17 1.69510001 0.695100069
+one to two 18 1.73414999 0.734153748
+one to two 19 1.77319998 0.773207545
+one to two 20 1.81225002 0.812261224
+one to two 21 1.8513 0.851299286
+one to two 22 1.89034998 0.890353084
+one to two 23 1.92940003 0.929406703
+one to two 24 1.96845001 0.968460381
+near the middle, one to two 0 1.41 0.410024941
+near the middle, one to two 1 1.41784999 0.417876363
+near the middle, one to two 2 1.42570001 0.425727844
+near the middle, one to two 3 1.43355 0.433579206
+near the middle, one to two 4 1.44139999 0.441430569
+near the middle, one to two 5 1.44925001 0.449250817
+near the middle, one to two 6 1.4571 0.45710218
+near the middle, one to two 7 1.46495 0.464953601
+near the middle, one to two 8 1.47279999 0.472805023
+near the middle, one to two 9 1.48065001 0.480656385
+near the middle, one to two 10 1.4885 0.488507867
+near the middle, one to two 11 1.49634999 0.496359289
+near the middle, one to two 12 1.50419998 0.504210651
+near the middle, one to two 13 1.51204997 0.512062073
+near the middle, one to two 14 1.51990002 0.519913495
+near the middle, one to two 15 1.52775002 0.52774924
+two to three 0 2.03125 0.0249999762
+two to three 1 2.0727 0.0727090836
+two to three 2 2.11415 0.114165783
+two to three 3 2.1556 0.155622721
+two to three 4 2.19705001 0.197079539
+two to three 5 2.2385 0.238504291
+two to three 6 2.27994999 0.279961169
+two to three 7 2.32139999 0.321418047
+two to three 8 2.36285001 0.362874866
+two to three 9 2.4043 0.404331684
+two to three 10 2.44575 0.445756435
+two to three 11 2.48719999 0.487213373
+two to three 12 2.52864999 0.528654158
+two to three 13 2.57010001 0.570111156
+two to three 14 2.61154997 0.611551881
+two to three 15 2.653 0.653008819
+two to three 16 2.69445002 0.694449723
+two to three 17 2.73589998 0.735906482
+two to three 18 2.77735001 0.777363241
+two to three 19 2.81879997 0.818804145
+two to three 20 2.86025 0.860260963
+two to three 21 2.90170002 0.901701748
+two to three 22 2.94314998 0.943158567
+two to three 23 2.98460001 0.984599471
+two to three 24 3.02604997 1.02605605
+near the middle, two to three 0 2.44 0.440017283
+near the middle, two to three 1 2.44784999 0.447872639
+near the middle, two to three 2 2.45570001 0.455727935
+near the middle, two to three 3 2.46355 0.463551283
+near the middle, two to three 4 2.47139999 0.47140646
+near the middle, two to three 5 2.47925001 0.479261816
+near the middle, two to three 6 2.48710001 0.487101138
+near the middle, two to three 7 2.49495 0.494956434
+near the middle, two to three 8 2.50279999 0.50281173
+near the middle, two to three 9 2.51064998 0.510650992
+near the middle, two to three 10 2.51849997 0.518506408
+near the middle, two to three 11 2.52635002 0.526361704
+near the middle, two to three 12 2.53420001 0.534201086
+near the middle, two to three 13 2.54205 0.542056382
+near the middle, two to three 14 2.5499 0.549911678
+near the middle, two to three 15 2.55774999 0.557751
+ten to eleven 0 9.95999998 0.954517722
+ten to eleven 1 10.06185 1.06187987
+ten to eleven 2 10.1637 1.16371584
+ten to eleven 3 10.26555 1.26555181
+ten to eleven 4 10.3674001 1.36740685
+ten to eleven 5 10.46925 1.46926188
+ten to eleven 6 10.5711 1.57111692
+ten to eleven 7 10.67295 1.67295313
+ten to eleven 8 10.7747999 1.77480817
+ten to eleven 9 10.87665 1.87666297
+ten to eleven 10 10.9785 1.97851801
+ten to eleven 11 11.0803499 2.08035374
+near the middle, under one 0 0.409999996 0.410003662
+near the middle, under one 1 0.417849988 0.417877197
+near the middle, under one 2 0.425700009 0.425720215
+near the middle, under one 3 0.43355 0.433563232
+near the middle, under one 4 0.441399992 0.44140625
+near the middle, under one 5 0.449250013 0.449249268
+near the middle, under one 6 0.457100004 0.457122803
+near the middle, under one 7 0.464949995 0.46496582
+near the middle, under one 8 0.472799987 0.472808838
+near the middle, under one 9 0.480650008 0.480651855
+near the middle, under one 10 0.488499999 0.488510132
+near the middle, under one 11 0.49634999 0.496353149
+near the middle, under one 12 0.504199982 0.504211426
+near the middle, under one 13 0.512049973 0.512054443
+near the middle, under one 14 0.519900024 0.51991272
+near the middle, under one 15 0.527750015 0.527755737
+far 0 20.85 0.850001454
+far 1 24.22 0.850012243
+far 2 27.59 0.850014448
+far 3 30.96 0.850007296
+far 4 34.33 0.850005627
+far 5 37.7 0.850012958
+far 6 41.07 0.850004077
+far 7 44.44 -43.5900002
+far 8 47.81 -46.9599991
+far 9 51.18 -50.3300018
+far 10 54.55 -53.7000008
+far 11 57.92 -57.0699997

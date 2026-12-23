@@ -819,7 +819,26 @@ fn model_methods_answer_as_a_client_does() {
         OA.CFrame, OA.CanCollide = CFrame.new(1000, 60, 40), true
         O.Parent = workspace
         O:MoveTo(Vector3.new(900, 60, 40))
-        Is(OA.Position, Vector3.new(900, 62, 40), "on the floor")
+        Is(OA.Position.Y, 62.000003814697266, "on the floor")
+        O:Destroy()
+        -- (the places tools/parity/probes/model_move_lifts.luau records against a floor whose top is at -1)
+        Floor.CFrame = CFrame.new(0, -2, 0)
+        local function Moves(Case, To, Want, Turn, Change)
+            local Each = Instance.new("Model")
+            local Made = Part("Made", true, Vector3.new(2, 2, 2), Each)
+            Made.CFrame, Made.CanCollide = CFrame.new(0, 200, 0) * (Turn or CFrame.identity), true
+            if Change then Change(Made) end
+            Each.PrimaryPart, Each.Parent = Made, workspace
+            Each:MoveTo(To)
+            assert(math.abs(Made.Position.Y - Want) < 1e-6, `{Case}: {Made.Position.Y}, the client's {Want}`)
+            Each:Destroy()
+        end
+        Moves("into the floor", Vector3.new(0, -2, 0), 6.84335828e-06)
+        Moves("0.001 into its side", Vector3.new(10.999, -2, 0), -1)
+        Moves("0.01 into its side", Vector3.new(10.99, -2, 0), 6.84335828e-06)
+        Moves("beside it", Vector3.new(11, -2, 0), -2)
+        Moves("turned", Vector3.new(0, -2, 0), 0.357039452, CFrame.Angles(0, 0, 0.5))
+        Moves("a ball beside its edge", Vector3.new(10.8, -1.2, 0), -0.399993896, nil, function(Made) Made.Shape = Enum.PartType.Ball end)
         for _, Name in { "SetIdentityOrientation", "ResetOrientationToIdentity" } do
             local Before = PA.CFrame
             P[Name](P)
