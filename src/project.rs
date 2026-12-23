@@ -4716,6 +4716,9 @@ pub struct Prescan {
     enabled: bool,
 }
 
+// Each pending receiver can hold a whole directory tree, even after its worker finishes.
+const MAX_ROJO_LISTINGS: usize = 4;
+
 impl Prescan {
     /// A prescan that lists nothing ahead: [`Prescan::mount`] and [`Prescan::mount_data`] list what they mount (a
     /// template's mount, whose listings are the template's)
@@ -4805,6 +4808,9 @@ impl Prescan {
             let path = normalize(raw).trim_end_matches('/').to_string();
             if self.rojo.contains_key(&path) {
                 continue;
+            }
+            if self.rojo.len() >= MAX_ROJO_LISTINGS {
+                return index;
             }
             let Ok(metadata) = std::fs::metadata(&path) else { return index + 1 };
             if !metadata.is_dir() {
@@ -6884,6 +6890,43 @@ mod studio_index_tests {
         prescan.mount_at(engine, &mounts[0]).unwrap();
         let error = prescan.mount_at(engine, &mounts[1]).err().unwrap();
         assert_eq!(error, "Folder/Rejected: Folder is not a service (paths start with one, e.g. ReplicatedStorage/Folder/Rejected)");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rojo_prescan_bounds_pending_listings_and_mounts_every_batch_in_order() {
+        let dir = unique_dir("rojo-batches");
+        let path = normalize(dir.to_str().unwrap());
+        let mut mounts = Vec::new();
+        let mut expected = Vec::new();
+        for i in (0..2 * MAX_ROJO_LISTINGS + 1).rev() {
+            let name = format!("Root{i}");
+            std::fs::create_dir(dir.join(&name)).unwrap();
+            mounts.push(Mount::parse(&format!("ReplicatedStorage/Batch/{name}={path}/{name}"), false).unwrap());
+            expected.push(name);
+        }
+        let engine = Engine::new(Options::default()).unwrap();
+        let mut prescan = Prescan::start(&[], &engine.reflection);
+        let next = prescan.start_rojo(&mounts, &engine.reflection);
+        // No mount has consumed a listing yet, including any that finished during scheduling.
+        assert_eq!(prescan.rojo.len(), MAX_ROJO_LISTINGS);
+        assert_eq!(next, MAX_ROJO_LISTINGS);
+        for name in &expected[..next] {
+            assert!(prescan.rojo.contains_key(&format!("{path}/{name}")));
+        }
+
+        let tree = crate::rojo::Tree { file: dir.join("default.project.json"), mounts, missing: Vec::new() };
+        let spec = ProjectSpec { rojo: Some(tree), ..Default::default() };
+        let emu = Emulator::start_with_prescan(engine, &spec, prescan).unwrap();
+        let engine = &emu.engine;
+        let storage = services::find_service(engine, engine.world().game, "ReplicatedStorage").unwrap();
+        let state = engine.state.borrow();
+        let batch = find_child(&state, storage, "Batch").unwrap();
+        let children = state.dom.children_of(batch);
+        assert_eq!(children.len(), expected.len());
+        for (&child, name) in children.iter().zip(expected) {
+            assert_eq!(state.dom.at(child).name.as_bytes(), name.as_bytes());
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
