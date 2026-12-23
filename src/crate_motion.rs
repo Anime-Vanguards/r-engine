@@ -52,6 +52,7 @@ pub mod derived {
 pub mod dom {
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::clear_map;
     pub use r_engine_engine::dom::*;
+    pub use r_engine_world::dom::in_world;
 }
 pub mod editable {
     #[allow(unused_imports)] pub(crate) use r_engine_base::editable::in_base::PIXEL_BYTES;

@@ -2451,7 +2451,8 @@ impl Dom {
     }
 
     #[inline]
-    fn motion_changed(&mut self, id: InstanceId, changed_mask: u8, names: [NameId; 5]) {
+    #[doc(hidden)]
+    pub fn motion_changed(&mut self, id: InstanceId, changed_mask: u8, names: [NameId; 5]) {
         if changed_mask != 0 {
             let instance = self.at_mut(id);
             let class = instance.class;

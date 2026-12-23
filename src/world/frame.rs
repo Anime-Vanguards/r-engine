@@ -22,6 +22,20 @@ pub use in_project::{orthonormalized_within, stored_rotation};
 pub use in_kinds::{affine_of, cframe_value, to_affine, vector_of};
 pub use in_physics::{stored_transform, translation};
 
+/// A simulated part's rotation after one more physics step that doesn't turn it: R (3 − RᵀR) / 2, which takes out what R is off from
+/// a rotation, worked out in double and kept in float32. The entries near 1 move by a float step at most and the small ones settle over
+/// a few steps (98 rotations of free parts in zero gravity, each reproduced to the last bit at every reading: Studio 0.751,
+/// tools/parity/probes/studio_free_rotation_steps.luau).
+pub fn settled(rotation: &dom::Matrix3) -> dom::Matrix3 {
+    let r = [rotation.x, rotation.y, rotation.z].map(|row| [f64::from(row.x), f64::from(row.y), f64::from(row.z)]);
+    let off = |i: usize, j: usize| (if i == j { 3.0 } else { 0.0 }) - (0..3).map(|k| r[k][i] * r[k][j]).sum::<f64>();
+    let row = |i: usize| {
+        let entry = |j: usize| ((0..3).map(|k| r[i][k] * off(k, j)).sum::<f64>() * 0.5) as f32;
+        dom::Vector3::new(entry(0), entry(1), entry(2))
+    };
+    dom::Matrix3::new(row(0), row(1), row(2))
+}
+
 pub fn vector_value(vector: Vec3) -> Value {
     Value::Vector3(dom::Vector3::new(vector.x, vector.y, vector.z))
 }

@@ -22,6 +22,7 @@ pub use r_engine_base::data;
 pub mod derived;
 pub mod dom {
     pub use r_engine_engine::dom::*;
+    pub use r_engine_world::dom::in_world;
 }
 pub mod editable {
     #[allow(unused_imports)] pub(crate) use r_engine_base::editable::in_base::PIXEL_BYTES;

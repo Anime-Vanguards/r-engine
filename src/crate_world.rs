@@ -36,6 +36,10 @@ pub mod derived {
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
 }
 pub mod editable {
     pub use r_engine_engine::editable::*;
@@ -103,8 +107,8 @@ pub mod instance {
     #[doc(hidden)]
     pub mod in_world;
     pub use crate::instance::in_world::notify_changed;
+    #[allow(unused_imports)] pub(crate) use crate::instance::in_world::notify_changed_hooks;
     pub use crate::instance::in_world::raw_set;
-    
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;

@@ -109,6 +109,7 @@ pub(crate) use in_world::part_point;
 use in_world::{from_root, write_motion};
 use in_anim::motion_at;
 pub(crate) use in_services::pivot_read;
+use crate::dom::in_world::DomInWorld as _;
 
 pub fn install(engine: &Rc<Engine>) {
     let reflection = &engine.reflection;
@@ -774,6 +775,14 @@ fn free_flight(input: Input, body: Option<Body>, g: Vec3, dt: f32) -> (Motion, V
     let steps = if input.first { 4 } else { 1 };
     let mut ticks = std::iter::repeat_n(dt / steps as f32, steps);
     flight_steps::<false>(input, body, (|_, _| g, |_, _, _| None), None, &mut FlightDrift::default(), None, |_, _| ticks.next().map(|dt| (dt, 0.0)))
+}
+
+/// The rotation of a single free part that isn't turning, `ticks` physics steps on ([`frame::settled`]); true once it no longer changes.
+pub(super) fn settle_rotation(state: &mut State, setup: &Setup, part: InstanceId, ticks: usize) -> bool {
+    state.quiet_write = true;
+    let settled = state.dom.settle_rotation(part, setup.cframe, ticks);
+    state.quiet_write = false;
+    settled
 }
 
 /// BasePart's mass and impulses: Mass, AssemblyMass, AssemblyCenterOfMass and GetMass() read the masses above; ApplyImpulse,

@@ -49,6 +49,7 @@ pub mod derived {
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
+    pub use r_engine_world::dom::in_world;
 }
 pub mod editable {
     pub use r_engine_engine::editable::*;

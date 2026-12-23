@@ -1,4 +1,6 @@
 #[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
@@ -795,5 +797,37 @@ fn terrain_in_another_parts_assembly_gets_no_body() {
             frames(5)
             falls_through("every joined part left out")
             assert((near.Position - held).Magnitude < 0.001, "near moved to " .. tostring(near.Position))
+        "#);
+}
+
+/// Recorded in Studio 0.751, a rotation of the kind studio_free_rotation_steps.luau reads: its smallest entry took several steps to
+/// settle.
+#[test]
+fn rigid_physics_a_rotation_it_does_not_turn_settles() {
+    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+    let lua = mlua::Lua::new();
+    lua::start(&lua, &engine).unwrap();
+    run(&lua, &engine, r#"
+            local post = game:GetService("RunService").PostSimulation
+            local function frames(n) for _ = 1, n do post:Wait() end end
+            local Given = { 0.722490549, 0.4314349, 0.540251195, -0.463976234, -0.276762396, 0.841503739, 0.512575269, -0.85864222, 0.000217319233 }
+            local function made(x, anchored)
+                local part = Instance.new("Part")
+                part.Anchored, part.CFrame = anchored, CFrame.new(x, 500, 0, table.unpack(Given))
+                part.Parent = workspace
+                return function()
+                    local out = {}
+                    for i, value in { part.CFrame:GetComponents() } do
+                        if i > 3 then table.insert(out, string.format("%.9g", value)) end
+                    end
+                    return table.concat(out, " ")
+                end
+            end
+            local free, held = made(0, false), made(20, true)
+            local was = held()
+            assert(free() == was)
+            frames(40)
+            assert(held() == was, held())
+            assert(free() == "0.722490549 0.4314349 0.540251195 -0.463976264 -0.276762396 0.841503799 0.512575328 -0.85864222 0.000217337321", free())
         "#);
 }

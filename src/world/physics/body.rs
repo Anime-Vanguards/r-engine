@@ -22,6 +22,9 @@ pub struct Assembly {
     pub valid: bool,
     #[doc(hidden)]
     pub invalid_rotation: bool,
+    /// Its rotation has stopped changing by rounding ([`crate::world::gravity::settle_rotation`]).
+    #[doc(hidden)]
+    pub settled: bool,
     #[doc(hidden)]
     pub radius: f32,
     #[doc(hidden)]
@@ -416,7 +419,7 @@ impl Bodies {
             published_awake: 0,
             support: None,
             root, mass: body.mass, joint_pose_scale: if inverse_mass > 0.0 { body.mass.powf(0.7) } else { 1.0 },
-            valid, invalid_rotation: false, visual_parts: 0, world, parts: parts.clone(), shapes: shapes.clone(),
+            valid, invalid_rotation: false, settled: false, visual_parts: 0, world, parts: parts.clone(), shapes: shapes.clone(),
             first, anchored, has_deferred: false, refresh: true, prepared: false, near: false, pair_epoch: 0, stride: 1, driven_rate: Default::default(), rate_change, min_edge: f32::INFINITY, through: 0, flight_end: 0, contact: false, constrained: false, held: false,
             reframe: false, changed: false, quiet, recheck, resized_asleep: false, radius: 0.0,
             last_pose_dt: 0.0, flight_shape: super::FlightShape::Other, flight_drift: Default::default(), early_half_step, start: body.centre, start_rot: Quat::IDENTITY, last_linear: Vec3::ZERO, last_spin: Vec3::ZERO, board: None, board_flight: None,
@@ -604,6 +607,7 @@ impl Bodies {
 
     pub fn set_frame(&mut self, id: BodyId, body: Body) {
         self.meta[id].flight_end = 0;
+        self.meta[id].settled = false;
         if self.meta[id].mass != body.mass {
             self.meta[id].mass = body.mass;
             self.meta[id].joint_pose_scale = if !self.meta[id].anchored && body.mass.is_finite() && body.mass > 0.0 { body.mass.powf(0.7) } else { 1.0 };
