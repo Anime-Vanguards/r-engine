@@ -13882,14 +13882,14 @@ fn json_encode_refuses_cycles_and_deep_nesting() {
 }
 
 /// JSONEncode writes a table out each time it appears, as Roblox does (a 0.747 client wrote 10,000,000 values, 20 MB, in
-/// 0.31 s), and stops past r-engine's guard on a copy (lua/bindable.rs `COPY_VALUES`, every value written counted) with its own
+/// 0.31 s), and stops past r-engine's guard on what it writes (lua/bindable.rs `JSON_VALUES`, every value written counted) with its own
 /// error: the same 100,000 zeros held 100,000 times (10^10 values, 20 GB of text without the guard) and a tree of
-/// `{ t, t }` 40 deep raise it once 4,194,304 values are written (about 8 MB); a table of 1,000 zeros held 1,000 times is
-/// written whole.
+/// `{ t, t }` 40 deep raise it once 16,777,216 values are written (about 32 MB); a table of 1,000 zeros held 1,000 times and one
+/// held 10,000 times, as the client's, are written whole.
 #[test]
 fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears() {
     let (lua, engine) = start();
-    let guard = crate::lua::bindable::COPY_VALUES;
+    let guard = crate::lua::bindable::JSON_VALUES;
     let output = run(
         &lua,
         &engine,
@@ -13909,6 +13909,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         Try("at the guard", table.create(GUARD - 1, 0))
         Try("past the guard", table.create(GUARD, 0))
         Try("fan", table.create(1000, table.create(1000, 0)))
+        Try("wide fan", table.create(10000, table.create(1000, 0)))
         "#
         .replace("GUARD", &guard.to_string()),
     );
@@ -13920,6 +13921,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         format!("print: at the guard true {}", 2 * (guard - 1) + 1),
         format!("print: past the guard false {past}"),
         "print: fan true 2002001".to_string(),
+        "print: wide fan true 20020001".to_string(),
     ];
     assert_eq!(output, wanted);
 }
