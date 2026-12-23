@@ -6495,10 +6495,10 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
 fn terrain_json(value: &Variant) -> Option<Json> {
     Some(match value {
         Variant::Bool(flag) => json!(flag),
-        Variant::Float32(number) => json!(round(f64::from(*number))),
-        Variant::Float64(number) => json!(round(*number)),
-        Variant::Color3(color) => json!([round(f64::from(color.r)), round(f64::from(color.g)), round(f64::from(color.b))]),
-        Variant::Vector3(vector) => json!([round(f64::from(vector.x)), round(f64::from(vector.y)), round(f64::from(vector.z))]),
+        Variant::Float32(number) => encode::number(f64::from(*number)),
+        Variant::Float64(number) => encode::number(*number),
+        Variant::Color3(color) => json!([encode::number(f64::from(color.r)), encode::number(f64::from(color.g)), encode::number(f64::from(color.b))]),
+        Variant::Vector3(vector) => json!([encode::number(f64::from(vector.x)), encode::number(f64::from(vector.y)), encode::number(f64::from(vector.z))]),
         Variant::MaterialColors(colors) => json!(base64::encode(colors.encode())),
         Variant::BinaryString(bytes) => json!(base64::encode(AsRef::<[u8]>::as_ref(bytes))),
         _ => return None,

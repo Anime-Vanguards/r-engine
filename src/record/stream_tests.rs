@@ -733,6 +733,7 @@ fn kill_switch_child_check() {
     serialized_terrain_follows_the_recording();
     serialized_terrain_first_read_on_a_later_frame();
     wind_without_a_terrain_lookup();
+    terrain_updates_spell_non_finite_numbers();
     forward_only_terrain_keeps_equal_time_edits();
 
     const SCRIPT_KS: &str = r#"
@@ -1872,6 +1873,47 @@ fn streamed_terrain(take: &Streamed) -> (Option<Vec<u8>>, Vec<Json>) {
     let playback: Json = serde_json::from_slice(&take.playback).unwrap();
     let sets = playback["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Terrain").cloned().collect();
     (root, sets)
+}
+
+#[test]
+fn terrain_updates_spell_non_finite_numbers() {
+    use rbx_dom_weak::types::{Color3, Variant};
+    use serde_json::json;
+
+    assert_eq!(super::terrain_json(&Variant::Float32(f32::NAN)), Some(json!("nan")));
+    assert_eq!(super::terrain_json(&Variant::Float64(f64::NEG_INFINITY)), Some(json!("-inf")));
+    let color = Variant::Color3(Color3::new(0.125, f32::INFINITY, f32::NAN));
+    assert_eq!(super::terrain_json(&color), Some(json!([0.125, "inf", "nan"])));
+
+    const SCRIPT: &str = r#"
+workspace.GlobalWind = Vector3.new(4, 0, 2)
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 1 then
+        workspace.GlobalWind = Vector3.new(math.huge, 0 / 0, -math.huge)
+    else
+        workspace.GlobalWind = Vector3.new(1, 0, 3)
+    end
+end)
+"#;
+    let (serialized, scene, playback, camera) = run_script_serialized(SCRIPT, 2, StreamOptions::default());
+    let written: Json = serde_json::from_slice(&playback).unwrap();
+    let winds = |entries: &Json| -> Vec<Json> {
+        entries["actions"].as_array().unwrap().iter().filter(|action| action["target"] == "Terrain").map(|action| action["set"]["GlobalWind"].clone()).collect()
+    };
+    let expected = [json!(["inf", "nan", "-inf"]), json!([1.0, 0.0, 3.0])];
+    assert_eq!(winds(&written), expected);
+    for (take, wind) in serialized[1..].iter().zip(&expected) {
+        assert_eq!(winds(&serde_json::from_slice(&take.playback).unwrap()), std::slice::from_ref(wind));
+    }
+    if super::typed_delta_enabled() {
+        let (typed, model, json, track) = run_script_typed(SCRIPT, 2, StreamOptions::default());
+        assert_eq!((scene, playback, camera), (model, json, track));
+        for (take, wind) in typed[1..].iter().zip(expected) {
+            assert_eq!(terrain_sets(take), vec![("GlobalWind".to_string(), wind)]);
+        }
+    }
 }
 
 #[test]
