@@ -1088,6 +1088,10 @@ pub mod world {
             pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
             pub use r_engine_solver::world::physics::skateboard::*;
         }
+        pub mod sleep {
+            pub use r_engine_engine::world::physics::sleep::*;
+            #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::physics::sleep::in_kinds::LINEAR;
+        }
         pub mod summaries;
         pub mod terrain {
             pub use r_engine_engine::world::physics::terrain::*;

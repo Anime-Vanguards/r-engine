@@ -4,8 +4,7 @@
 //! rows that bring the root's velocity to what they ask for, with at most the forces and torques they name.
 //!
 //! The reference gives each controller's goal, speeds and limits, not how quickly it closes in on its goal. The pace a turn closes
-//! in at is measured in Studio ([`approach`]); that a root under its GroundOffset rises at [`RISE`] of what is missing each
-//! second is r-engine's own.
+//! in at is measured in Studio ([`approach`]), and so is how a root under its GroundOffset is raised ([`RISE`]).
 use std::{cell::RefCell, rc::Rc};
 use glam::{Mat3, Vec3};
 use crate::{ClassId, Engine, InstanceId, NameId, State, Value, lua::convert};
@@ -23,8 +22,12 @@ pub(crate) use in_engine::{Registry, Shared};
 use in_engine::{Control, Drive, Names, Surface};
 use crate::world::physics::controllers::in_motion::DriveInMotion as _;
 
-/// How much of the missing height a root under its GroundOffset gains in a second.
-const RISE: f32 = 12.0;
+/// How fast a root under its GroundOffset is raised (studs a second), and the share of what is missing that is left after a 240th of
+/// a second near the end. It is moved there without gaining speed: its velocity reads 0 all the way up, with gravity and without
+/// (Studio 0.751, three sessions of our own automation tool, a client's roots under offsets 1, 3 and 6 with a sensor and without
+/// one: every height to 0.0001 studs).
+const RISE: f32 = 9.99;
+const LEFT: f32 = 1.0 / 9.0;
 
 /// The share of its GroundOffset a root comes to rest at.
 const REST: f32 = 0.99;
@@ -60,6 +63,8 @@ struct Controllers {
     registry: Shared,
     /// The roots standing on a body that can move, and that body
     links: Vec<(BodyId, BodyId)>,
+    /// The roots still being raised to their GroundOffset
+    rising: Vec<BodyId>,
 }
 
 /// The controller `manager` activates and the root it drives. "It does not guarantee that the specified ControllerBase is, in fact,
@@ -255,7 +260,7 @@ impl Source for Controllers {
     }
 
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>) {
-        let Self { registry, links } = self;
+        let Self { registry, links, rising } = self;
         links.clear();
         for drive in registry.borrow().drives.iter() {
             let Some(id) = step.body(drive.root).filter(|&id| step.awake(id) && step.inverse_mass(id) > 0.0) else { continue };
@@ -265,9 +270,13 @@ impl Source for Controllers {
             let (linear, spin) = step.velocities(id);
             let body = Body { id, rot: pose.rot, position: pose.pos, linear, spin, mass: step.inverse_mass(id).recip(), dt: cadence.dt };
             let first = rows.len();
-            drive.emit(step, rows, &body, links);
+            drive.emit(step, rows, &body, links, rising);
             for row in &mut rows[first..] { row.mechanism = Some(drive.manager); }
         }
+    }
+
+    fn carried(&mut self, keep: &mut dyn FnMut(BodyId)) {
+        for id in self.rising.drain(..) { keep(id); }
     }
 
     fn supports(&self) -> &[(BodyId, BodyId)] { &self.links }
@@ -330,5 +339,5 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {
             }));
         }
     }
-    rows::register(engine, Controllers { registry: shared, links: Vec::new() });
+    rows::register(engine, Controllers { registry: shared, links: Vec::new(), rising: Vec::new() });
 }

@@ -5,7 +5,14 @@ use glam::Vec3;
 
 /// Methods of `Drive` that need what only this crate and those above it have
 pub(crate) trait DriveInMotion: ::core::marker::Sized {
-    fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, links: &mut Vec<(BodyId, BodyId)>);
+    fn emit(
+        &self,
+        step: &Step<'_>,
+        rows: &mut Vec<Row>,
+        body: &Body,
+        links: &mut Vec<(BodyId, BodyId)>,
+        rising: &mut Vec<BodyId>,
+    );
     /// Keeps the root's top along UpDirection and turns it to FacingDirection; with none, stops its turning unless it `spins` on.
     #[allow(clippy::too_many_arguments)]
     fn upright(
@@ -22,7 +29,7 @@ pub(crate) trait DriveInMotion: ::core::marker::Sized {
 }
 
 impl DriveInMotion for Drive {
-    fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, links: &mut Vec<(BodyId, BodyId)>) {
+    fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, links: &mut Vec<(BodyId, BodyId)>, rising: &mut Vec<BodyId>) {
         let (root_up, look) = (body.rot.y_axis, -body.rot.z_axis);
         let up = self.up;
         match self.control {
@@ -31,20 +38,27 @@ impl DriveInMotion for Drive {
                 let slope = normal.dot(up);
                 if slope <= 0.0 { return; }
                 // "If the root part is below this offset from the ground, a force is applied to raise up to this height. If it's
-                // above, nothing happens": the push only stops a fall at the offset.
+                // above, nothing happens": one that falls goes past the offset within the step, is stopped there and raised again
+                // (Studio 0.751, the sessions of [`RISE`]).
                 // The offset counts from the root's bottom (Studio 0.751, recording physics-probes/eng-phys/controllers/2026-12-17-053224-a536fc).
                 let height = (body.position - point).dot(normal) / slope - part_sensor::half_height(&body.rot, half, up);
                 // It comes to rest a hundredth of the offset lower, but one at the offset already stays there (recording
                 // physics-probes/eng-phys/ground_offset/2026-12-17-060246-6fdfaa).
                 let missing = offset * REST - height;
-                let rise = if height > offset { missing / body.dt } else { (missing * RISE).min(missing / body.dt).max(0.0) };
-                let bounds = [0.0, f32::INFINITY];
-                match floor {
-                    Some(floor) => {
-                        links.push((body.id, floor));
-                        rows.push(Row::point([floor, body.id], [point - step.centre(floor), Vec3::ZERO], up, rise, bounds));
-                    }
-                    None => rows.push(Row::single(body.id, Jacobian { linear: up, angular: Vec3::ZERO }, rise + up.dot(carried), bounds)),
+                if let Some(floor) = floor { links.push((body.id, floor)); }
+                if height <= offset {
+                    let bounds = [0.0, f32::INFINITY];
+                    // (as fast up as keeps it off the slope it moves along: tools/parity/probes/studio_physics_ground_speed.luau, 9.4 3.4 0
+                    // on one of 20 degrees at 10)
+                    let climb = -(body.linear - carried).reject_from_normalized(up).dot(normal) / slope;
+                    let mut push = match floor {
+                        Some(floor) => Row::point([floor, body.id], [point - step.centre(floor), Vec3::ZERO], up, climb, bounds),
+                        None => Row::single(body.id, Jacobian { linear: up, angular: Vec3::ZERO }, up.dot(carried) + climb, bounds),
+                    };
+                    let rise = (missing * (1.0 - LEFT.powf(body.dt * 240.0)) / body.dt).clamp(0.0, RISE);
+                    push.position_target = Some(rise);
+                    rows.push(push);
+                    if rise > super::super::sleep::LINEAR { rising.push(body.id); }
                 }
                 // (a root out of reach of its offset stands on nothing: no friction)
                 if missing < -0.5 { return self.upright(step, rows, body, balance, GROUND_BALANCE, Turn { speed: turn, torque: f32::INFINITY }, GROUND_TURN, false); }

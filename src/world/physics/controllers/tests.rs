@@ -62,12 +62,23 @@ fn a_walker_stands_on_a_moving_and_on_a_free_floor() {
         "#);
 }
 
-/// Studio 0.751 (three sessions of our own automation tool): a controller without a sensor keeps a floor it stands on down to
+/// Studio 0.751 (three sessions of our own automation tool): a root under its GroundOffset is raised by 9.99 studs a second
+/// without gaining speed, to 0.99 of the offset, and a controller without a sensor keeps a floor it stands on down to
 /// 1.8 x GroundOffset + 1.4 x half the root's height, where it finds a new one down to 1.4 x both
 #[test]
-fn a_controller_without_a_sensor_keeps_its_floor() {
+fn a_root_is_raised_to_its_offset_and_keeps_its_floor() {
     check(r#"
             block(Vector3.new(0, 100, 0), Vector3.new(400, 2, 20), true)
+            for index, gravity in { 0, 196.2 } do
+                workspace.Gravity = gravity
+                local root, _, moves = rig("GroundController", Vector3.new(index * 20, 103, 0))
+                moves.GroundOffset = 3
+                step(6)
+                near(root.Position.Y, 103 + 0.1 * 9.99, 0.05)
+                near(root.AssemblyLinearVelocity.Y, 0, 0.001)
+                step(60)
+                near(root.Position.Y, 104.97, 0.001)
+            end
             workspace.Gravity = 0
             for index, case in { { 6.7, true }, { 6.9, false } } do
                 local root, manager, moves = rig("GroundController", Vector3.new(-index * 20, 105, 0))
@@ -82,6 +93,17 @@ fn a_controller_without_a_sensor_keeps_its_floor() {
                 root.CFrame = CFrame.new(-index * 20, 101 + case[1], 0)
                 step(6)
                 assert(not moves.Active, "found anew at " .. case[1])
+            end
+            -- one that walks up or down a slope goes along it, as fast as on the level (Studio 0.751: 9.4 3.4 0 on 20 degrees)
+            workspace.Gravity = 196.2
+            for index, turn in { 20, -20 } do
+                local floor = block(Vector3.zero, Vector3.new(400, 2, 20), true)
+                floor.CFrame = CFrame.new(0, 300, index * 40) * CFrame.Angles(0, 0, math.rad(turn))
+                local root, manager, moves = rig("GroundController", floor.CFrame * Vector3.new(0, 4, 0))
+                moves.GroundOffset, manager.BaseMoveSpeed, manager.MovingDirection = 2, 10, Vector3.xAxis
+                step(60)
+                near(root.AssemblyLinearVelocity.X, 9.397, 0.02)
+                near(root.AssemblyLinearVelocity.Y, 3.42 * math.sign(turn), 0.02)
             end
         "#);
 }

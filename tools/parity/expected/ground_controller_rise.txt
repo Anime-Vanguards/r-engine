@@ -1,0 +1,29 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/ground_controller_rise/20261223T143928Z-2645
+# captured: 2026-12-23
+a root 1 tall, GroundOffset 0.5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111000000000000000000000, back from far away 100000000000000000000000000000000
+a root 1 tall, GroundOffset 1, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111000000000000000000, back from far away 110000000000000000000000000000000
+a root 1 tall, GroundOffset 3, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111111100000000000000, back from far away 100000000000000000000000000000000
+a root 1 tall, GroundOffset 5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111111110000000000000, back from far away 110000000000000000000000000000000
+a root 2 tall, GroundOffset 0.5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111110000000000000000000000000, back from far away 110000000000000000000000000000000
+a root 2 tall, GroundOffset 1, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111000000000000000000000, back from far away 100000000000000000000000000000000
+a root 2 tall, GroundOffset 3, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111100000000000000000, back from far away 110000000000000000000000000000000
+a root 2 tall, GroundOffset 5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111111000000000000000, back from far away 110000000000000000000000000000000
+a root 4 tall, GroundOffset 0.5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111000000000000000000000000000, back from far away 100000000000000000000000000000000
+a root 4 tall, GroundOffset 1, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111110000000000000000000000000, back from far away 110000000000000000000000000000000
+a root 4 tall, GroundOffset 3, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111110000000000000000000, back from far away 100000000000000000000000000000000
+a root 4 tall, GroundOffset 5, its centre at 1.38 to 2.02 x (the offset + half its height) in steps of 0.02: lifted off its floor 111111111111111100000000000000000, back from far away 100000000000000000000000000000000
+gravity 0, GroundOffset 6, its bottom from 0.5, without a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 5.940
+gravity 0, GroundOffset 6, its bottom from 0.5, with a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 5.940
+gravity 0, GroundOffset 8, its bottom from 1, without a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 7.920
+gravity 0, GroundOffset 8, its bottom from 1, with a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 7.920
+gravity 0, GroundOffset 3, its bottom from 3, with a sensor: stops at 3.000
+gravity 0, GroundOffset 1, its bottom from 0.2, with a sensor: stops at 0.990
+gravity 0, GroundOffset 3, its bottom from 4, with a sensor: stops at 4.000
+gravity 196.2, GroundOffset 6, its bottom from 0.5, without a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 5.940
+gravity 196.2, GroundOffset 6, its bottom from 0.5, with a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 5.940
+gravity 196.2, GroundOffset 8, its bottom from 1, without a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 7.920
+gravity 196.2, GroundOffset 8, its bottom from 1, with a sensor: raised by 9.99 studs a second at a velocity of 0.00, stops at 7.920
+gravity 196.2, GroundOffset 3, its bottom from 3, with a sensor: stops at 3.000
+gravity 196.2, GroundOffset 1, its bottom from 0.2, with a sensor: stops at 0.990
+gravity 196.2, GroundOffset 3, its bottom from 4, with a sensor: stops at 2.970
