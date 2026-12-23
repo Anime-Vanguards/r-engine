@@ -1453,8 +1453,7 @@ fn get_image_for_key_code_matches_default_desktop_measurement() {
         Refused("Expected ':' not '.' calling member function GetImageForKeyCode", Enum.KeyCode.ButtonA)
     "##;
 
-    let mut edit = Options::default();
-    edit.unemulated = crate::UnemulatedMode::Report;
+    let edit = Options { unemulated: crate::UnemulatedMode::Report, ..Options::default() };
     let mut play_client = client();
     play_client.unemulated = crate::UnemulatedMode::Report;
     let mut play_server = server();
