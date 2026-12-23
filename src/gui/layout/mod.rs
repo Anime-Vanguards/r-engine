@@ -373,6 +373,21 @@ pub(crate) struct Sticky {
     pub text_box: Option<f64>,
 }
 
+/// A label's text as it was laid out for its last text input (pass.rs `Pass::fresh_text`).
+#[derive(Clone, Copy)]
+pub(crate) struct FreshText {
+    /// The inputs' hash: the text, its font, size, spacing, alignments and scale
+    pub inputs: u64,
+    /// The content box it stands in now (local px)
+    pub room: (f64, f64),
+    /// TextBounds (absolute px)
+    pub bounds: (f64, f64),
+    /// The bounds TextFits compares with the box (local px, `TextMeasure::fit_x`)
+    pub fit: (f64, f64),
+    /// Whether the box has changed since
+    pub resized: bool,
+}
+
 /// Reused per-call vectors of LayoutChildren (no allocation per laid-out container).
 #[derive(Default)]
 pub(crate) struct Scratch {
@@ -576,6 +591,8 @@ pub struct Layout {
     /// Text objects whose new TextBounds a client's first read does not see yet (pass.rs `holds_text_bounds`): the value
     /// that read leaves for the next one, or the frame's layout (pass.rs `Pass::release_held_bounds`)
     pub(crate) held_bounds: FxHashMap<InstanceId, (f64, f64)>,
+    /// What a label's own box does not lay out again (pass.rs `Pass::fresh_text`): text that neither wraps, scales nor truncates
+    pub(crate) fresh_texts: FxHashMap<InstanceId, FreshText>,
     /// A server's layout (gui::install): an 800 x 600 screen, only what its scripts read
     pub server: bool,
     /// The LayerCollectors a server's scripts' reads laid out, laid out again at every frame while in the DataModel
@@ -665,6 +682,7 @@ impl Layout {
             query_checked: None,
             update_all_clean: None,
             held_bounds: FxHashMap::default(),
+            fresh_texts: FxHashMap::default(),
             server,
             server_roots: Vec::new(),
             kept: FxHashMap::default(),
@@ -1098,7 +1116,10 @@ impl Layout {
         if name == n.ZIndex && class.is_a(c.GuiObject) {
             return;
         }
+        // (an alignment written lays out again the text whose box a new Size alone had changed: pass.rs `Pass::fresh_text`)
+        let realigned = (name == n.TextXAlignment || name == n.TextYAlignment) && self.fresh_texts.get(&id).is_some_and(|fresh| fresh.resized);
         let appearance = flags & P::APPEARANCE != 0
+            && !realigned
             && !(name == n.TextXAlignment
                 && class.is_a(c.GuiObject)
                 && !matches!(crate::gui::styled::seen_get(state, self.styled.get(), id.into(), n.AutomaticSize), Some(crate::Value::EnumItem(item)) if Some(*item) == self.ids.automatic_none));
@@ -1183,6 +1204,7 @@ impl Layout {
         self.sticky.take(id);
         self.text_carries.take(id);
         self.held_bounds.remove(&id);
+        self.fresh_texts.remove(&id);
         if let Some(index) = self.carry_stores.take(id) {
             self.carry_maps[index].clear();
         }

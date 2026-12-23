@@ -4,12 +4,13 @@
 //! its incremental rules, roots and scrolling. Function names and comments follow the Luau; every
 //! expression keeps the Luau's evaluation order and float32 steps so results are bit-identical.
 
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 
 use super::{
-    Carry, CarryEntry, CarryList, Layout, Memo, MemoEntry, SizeArgs, Sized, Sticky, StickyProbe,
+    Carry, CarryEntry, CarryList, FreshText, Layout, Memo, MemoEntry, SizeArgs, Sized, Sticky, StickyProbe,
     ids::{E, F, Ids},
     record::{Cells, Opt, Rect, Record, ScrollBars, TextInfo, Transform, absolute_position, rotation_about},
 };
@@ -664,13 +665,52 @@ impl<'a> Pass<'a> {
         let info = self.layout_text(id, text_box.unwrap_or(width), height, scale, false);
         self.l.held_bounds.remove(&id);
         let n = self.l.ids.n;
-        self.set_vector(id, n.TextBounds, info.absolute_x, info.absolute_y);
-        let fits = self.text_fits(id, &info, width, height);
+        let fresh = self.fresh_text(id, &info, (width, height), scale);
+        let (x, y) = fresh.map_or((info.absolute_x, info.absolute_y), |fresh| fresh.bounds);
+        self.set_vector(id, n.TextBounds, x, y);
+        let fits = self.text_fits(id, &info, fresh, width, height);
         self.set_bool(id, n.TextFits, fits);
     }
 
+    /// The text of a label or button that neither wraps, scales, truncates nor sizes itself, as it was laid out for its last text
+    /// input. A new Size alone lays nothing out again: TextBounds stay what they were, and TextFits compares them with the new box
+    /// (`text_fits`). "a  b   c    d" at 32 px, 101 wide in a 200 x 100 label, reads 101 still in one of 100 x 30 where a label made
+    /// at that size reads 80 (its last run of spaces, which alone overflows, left out). The text, TextSize, LineHeight or an
+    /// alignment written since lays it out in the box it has; the same text again, Position, Visible and TextColor3 do not
+    /// (Studio 0.751, recording ui-text/text-resize-unwrapped). Not measured: a TextBox, a font or MaxVisibleGraphemes written.
+    fn fresh_text(&mut self, id: InstanceId, info: &TextMeasure, room: (f64, f64), scale: f64) -> Option<FreshText> {
+        let n = self.l.ids.n;
+        let class = self.class(id);
+        let automatic = self.code(id, n.AutomaticSize);
+        let truncate = self.code(id, n.TextTruncate);
+        if (class != self.l.ids.c.TextLabel && class != self.l.ids.c.TextButton)
+            || self.is_true(id, n.TextWrapped)
+            || self.is_true(id, n.TextScaled)
+            || (automatic != E::NONE && automatic != E::EMPTY)
+            || (truncate != E::NONE && truncate != E::EMPTY)
+        {
+            self.l.fresh_texts.remove(&id);
+            return None;
+        }
+        let inputs = {
+            let localized = self.localized_text(id);
+            let key = self.text_measure_key(id, scale, localized.as_ref());
+            let mut hasher = FxHasher::default();
+            (key.text, key.family, key.weight, key.italic, key.text_size, key.rich).hash(&mut hasher);
+            (key.line_height, key.x_alignment, key.direction, key.scale, key.pixel_scale, key.constraint).hash(&mut hasher);
+            self.code(id, n.TextYAlignment).hash(&mut hasher);
+            hasher.finish()
+        };
+        let fresh = match self.l.fresh_texts.get(&id) {
+            Some(kept) if kept.inputs == inputs => FreshText { room, resized: kept.resized || kept.room != room, ..*kept },
+            _ => FreshText { inputs, room, bounds: (info.absolute_x, info.absolute_y), fit: (info.fit_x, info.fit_y), resized: false },
+        };
+        self.l.fresh_texts.insert(id, fresh);
+        Some(fresh)
+    }
+
     /// Whether a text object's text as laid out fits its content box (local px)
-    fn text_fits(&self, id: InstanceId, info: &TextMeasure, box_w: f64, box_h: f64) -> bool {
+    fn text_fits(&self, id: InstanceId, info: &TextMeasure, fresh: Option<FreshText>, box_w: f64, box_h: f64) -> bool {
         let n = self.l.ids.n;
         let slack_w = lmax(1e-6, box_w * 4.0 * f64::from(f32::EPSILON));
         let slack_h = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
@@ -681,9 +721,18 @@ impl<'a> Pass<'a> {
         // ui-layout/automatic-size/2026-12-16-115239-60530f, "Two\nlines" in 18 px, 36 high in a box 20 high, does not fit.
         // What counts the height there is the label's AutomaticSize, not its lines: recordings of 2026-12-17,
         // ui-text/text-alignment-pixels, three lines in a box 20 high without one fit, and ui-text/text-autosize, an 18 px line
-        // in a box AutomaticSize.X leaves 14 high does not.)
+        // in a box AutomaticSize.X leaves 14 high does not.
+        // It counts for rich text too, unless it is empty, and for any text whose box alone has changed: recording
+        // ui-text/text-resize-unwrapped, a 32 px "x" in a 100 x 30 label fits, a rich one does not, nor the plain one resized to it.)
+        if let Some(fresh) = fresh.filter(|fresh| fresh.resized) {
+            return fresh.fit.0 <= box_w + slack_w && fresh.fit.1 <= box_h + slack_h;
+        }
         let automatic = self.code(id, n.AutomaticSize);
-        let height_counts = self.is_true(id, n.TextWrapped) || self.is_true(id, n.TextScaled) || (automatic != E::NONE && automatic != E::EMPTY);
+        let seen = self.l.styled.get();
+        let height_counts = self.is_true(id, n.TextWrapped)
+            || self.is_true(id, n.TextScaled)
+            || (automatic != E::NONE && automatic != E::EMPTY)
+            || (lays_out_rich(self.state, &self.l.ids, self.reflection, seen, id) && !display_text(self.state, &self.l.ids, self.reflection, seen, id).is_empty());
         info.layout_fits && info.fit_x <= box_w + slack_w && (!height_counts || info.fit_y <= box_h + slack_h)
     }
 
@@ -3593,7 +3642,9 @@ impl<'a> Pass<'a> {
             // its clip is not laid out for drawing and keeps the TextBounds of the AutomaticCanvasSize measure
             // (129.33 x 100, laid out 143 px wide in the padded canvas) where one any part of which shows reports
             // its 154 px box's (151.33 x 80), its centre in the window or not.
-            let mut bounds = (info.absolute_x, info.absolute_y);
+            let room = (record.content.w / record.scale, record.content.h / record.scale);
+            let fresh = self.fresh_text(id, &info, room, record.scale);
+            let mut bounds = fresh.map_or((info.absolute_x, info.absolute_y), |fresh| fresh.bounds);
             // (a tree held by nothing reports no TextBounds, as a client measures no text there: `unheld`; its text is laid out
             // as anywhere, so what that kept serves the tree once parented)
             if self.loose {
@@ -3614,9 +3665,7 @@ impl<'a> Pass<'a> {
                 }
                 self.set_vector(id, n_bounds, bounds.0, bounds.1);
             }
-            let box_w = record.content.w / record.scale;
-            let box_h = record.content.h / record.scale;
-            let fits = !self.loose && self.text_fits(id, &info, box_w, box_h);
+            let fits = !self.loose && self.text_fits(id, &info, fresh, room.0, room.1);
             self.set_bool(id, n_fits, fits);
             record.text = Some(info);
         }
