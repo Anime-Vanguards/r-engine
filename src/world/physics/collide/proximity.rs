@@ -1,5 +1,5 @@
 //! Distances between the sharp boundaries used by spatial queries.
-use glam::{DVec3, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 use std::sync::{Arc, OnceLock};
 use super::{contacts, cylinder, poly, sat, support, Pose, Shape};
 
@@ -54,6 +54,13 @@ pub fn query_primitive(shape: Shape) -> Shape {
             Shape::Hull { hull: Arc::clone(unit), scale: Vec3::select(active, half, Vec3::ONE) }
         }
     }
+}
+
+/// A flat outline with its `corners` in X and Z.
+#[doc(hidden)]
+pub fn level_sheet(corners: &[Vec2]) -> Shape {
+    let corners = corners.iter().map(|corner| DVec3::new(f64::from(corner.x), 0.0, f64::from(corner.y))).collect();
+    Shape::Hull { hull: Arc::new(super::Hull::query_sheet(corners, DVec3::Y)), scale: Vec3::ONE }
 }
 
 /// Return the last separating axis before normalization and the actual target witness.

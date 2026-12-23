@@ -1,6 +1,6 @@
 //! Casts against the original, scaled mesh pieces.
 use std::rc::Rc;
-use glam::{Affine3A, DVec3, Mat3, Vec3};
+use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
 use crate::{InstanceId, State};
 use crate::world::{frame, physics::collide::{self, Pose, Shape}, query::{Hit, Shape as QueryShape, Solid}};
 use crate::world::broadphase::Entry;
@@ -52,6 +52,10 @@ impl Body {
 
     fn block(frame: &Affine3A, size: Vec3) -> Self {
         Self { parts: Parts::One(collide::query_primitive(Shape::Box { half: size.abs() * 0.5 })), pose: pose(frame) }
+    }
+
+    fn level(frame: &Affine3A, corners: &[Vec2; 5]) -> Self {
+        Self { parts: Parts::One(collide::level_sheet(corners)), pose: pose(frame) }
     }
 
     fn any(&self, mut visit: impl FnMut(&Shape) -> bool) -> bool {
@@ -357,6 +361,11 @@ impl Query {
         Some(Self { body: Body::block(frame, size), mesh: false })
     }
 
+    fn for_level(state: &State, frame: &Affine3A, corners: &[Vec2; 5]) -> Option<Self> {
+        state.mesh_collision.as_ref()?;
+        Some(Self { body: Body::level(frame, corners), mesh: false })
+    }
+
     fn may_use(&self, state: &State, target: &Solid) -> bool {
         self.mesh || (matches!(target.shape, QueryShape::Box(_))
             && state.mesh_collision.as_ref().is_some_and(|meshes| meshes.is_mesh(state, target.part)))
@@ -405,6 +414,8 @@ impl Query {
 pub(crate) enum Sweep<'a> {
     Sphere(Vec3, f32),
     Block(&'a Affine3A, Vec3),
+    /// A flat outline: its corners in the frame's X and Z, in order around it
+    Level(&'a Affine3A, &'a [Vec2; 5]),
     Part(&'a Solid),
 }
 
@@ -417,6 +428,7 @@ impl Sweep<'_> {
         let (moving, except) = match *self {
             Self::Sphere(center, r) => (Query::for_sphere(state, center, r), None),
             Self::Block(frame, size) => (Query::for_block(state, frame, size), None),
+            Self::Level(frame, corners) => (Query::for_level(state, frame, corners), None),
             Self::Part(solid) => (Query::for_part(state, solid), Some(solid.part)),
         };
         match moving {

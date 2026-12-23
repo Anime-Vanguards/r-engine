@@ -622,6 +622,7 @@ pub mod world {
             pub use r_engine_solver::world::physics::collide::*;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::Proximity;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::closest_features;
+            #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::level_sheet;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::point_cast;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::point_cast_axis;
             #[allow(unused_imports)] pub(crate) use r_engine_solver::world::physics::collide::proximity::proximity;

@@ -10,7 +10,7 @@
 //! casts rays along its parent's forward vector and senses a TrussPart, or rungs with openings under them ([`rungs`]). The reference
 //! gives neither the rays nor the spacing; they are measured. With nothing sensed, HitNormal is the world's up (Studio 0.751).
 use std::hash::{Hash, Hasher};
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, Vec2, Vec3};
 use rustc_hash::FxHasher;
 use crate::{Engine, InstanceId, Value};
 use super::{frame, joints, query, world_cframe, world_root_of};
@@ -24,6 +24,10 @@ pub(crate) use in_engine::Names;
 
 /// The share of its part's width and depth that a floor sensor's footprint covers, and of its half height that it starts under the centre.
 const FOOTPRINT: f32 = 0.95;
+/// How much wider that footprint is on each side (studs), and how far its nose reaches ahead of it, as a share of its own half depth
+/// ([`outline`]).
+const MARGIN: f32 = 0.01;
+const NOSE: f32 = 0.5;
 /// Under a part that leans: the share of its half width and depth that counts, and how much less of its half height (studs).
 const SIDE: f32 = 0.955;
 const HEEL: f32 = 0.2;
@@ -187,7 +191,7 @@ fn sense(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
     } else if classic {
         classic_floor(&at, half, distance, cast)
     } else {
-        floor(&at, half, distance, |frame, size, direction| query::probe_box(engine, world, &filter, frame, size, direction))
+        floor(&at, half, distance, |frame, corners, direction| query::probe_level(engine, world, &filter, frame, corners, direction))
     }.map(|hit| Sensed { part: hit.part, point: hit.position, normal: hit.normal })
 }
 
@@ -212,25 +216,34 @@ pub fn unaided(engine: &Engine, names: &Names, root: InstanceId, offset: f32, st
     (fallen < reach).then_some(Sensed { part: hit.part, point: hit.position, normal: hit.normal })
 }
 
-/// How far over its start a floor sensor's box is cast from, so that a floor right at the start is met, and how much wider the box
-/// is, so that one touching its side is.
+/// How far over its start a floor sensor's footprint is cast from, so that a floor right at the start is met.
 const LIFT: f32 = 1e-3;
 
 /// The highest place under the part's footprint: "It currently always senses along the negative up vector of the world." Studio
 /// 0.751 (recordings physics-probes/eng-phys/fit_floors/2026-12-17-070010-157f15 and sensor_floor_distance/2026-12-17-060246-59c828):
-/// the part's box is cast, a twentieth smaller each way, for SearchDistance, and the hit is at the place nearest under its centre.
+/// the part's [`outline`] is cast for SearchDistance, and the hit is at the place nearest under its centre.
 /// A floor right at the start of the cast is found and one right at its end is not, which the two recordings only agree on when
 /// the heights are compared with more digits than a part's place has.
-fn floor(at: &Affine3A, half: Vec3, distance: f32, cast: impl Fn(&Affine3A, Vec3, Vec3) -> Option<query::Hit>) -> Option<query::Hit> {
+fn floor(at: &Affine3A, half: Vec3, distance: f32, cast: impl Fn(&Affine3A, &[Vec2; 5], Vec3) -> Option<query::Hit>) -> Option<query::Hit> {
     let under = depth(&at.matrix3.into(), half);
     let back = Vec3::from(at.matrix3.z_axis).with_y(0.0).normalize_or(Vec3::Z);
     let start = f64::from(at.translation.y) - under;
     let from = Vec3::from(at.translation).with_y(start as f32 + LIFT);
     let frame = Affine3A::from_mat3_translation(glam::Mat3::from_cols(Vec3::Y.cross(back), Vec3::Y, back), from);
     // (cast a little further than it may find, so that what `fallen` allows at the end is met at all)
-    let hit = cast(&frame, (half * 2.0 * FOOTPRINT + LIFT * 2.0).with_y(0.0), Vec3::NEG_Y * (distance + LIFT * 3.0)).filter(|hit| hit.normal.y > 0.0)?;
+    let hit = cast(&frame, &outline(half), Vec3::NEG_Y * (distance + LIFT * 3.0)).filter(|hit| hit.normal.y > 0.0)?;
     let fallen = if hit.normal.y >= 1.0 - 1e-5 { start - f64::from(hit.position.y) } else { f64::from(hit.distance - LIFT) };
     (fallen >= 0.0 && fallen < f64::from(distance)).then_some(hit)
+}
+
+/// A floor sensor's footprint seen from above, in its part's X and Z: a rectangle [`FOOTPRINT`] of the part's width and depth and
+/// [`MARGIN`] wider, and a triangle on its front edge that comes to a point. Studio 0.751, recording
+/// physics-probes/eng-phys/sensor_floor_front/2026-12-17-082934-77940b: this gives each of its 9,065 places, under parts 1 to 4 wide
+/// and 1 to 3 deep, and tools/parity/probes/studio_physics_sensor_floor_places.luau and _reach.luau agree, under parts from half a
+/// stud to 8 studs wide or deep.
+fn outline(half: Vec3) -> [Vec2; 5] {
+    let [wide, deep] = [half.x, half.z].map(|half| half * FOOTPRINT + MARGIN);
+    [Vec2::new(-wide, deep), Vec2::new(wide, deep), Vec2::new(wide, -deep), Vec2::new(0.0, -deep * (1.0 + NOSE)), Vec2::new(-wide, -deep)]
 }
 
 /// How far under its part's centre a floor sensor starts: at [`FOOTPRINT`] of the part's half height along its own Y axis, or under

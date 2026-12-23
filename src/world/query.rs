@@ -25,7 +25,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
-use glam::{Affine3A, Mat3, Vec3};
+use glam::{Affine3A, Mat3, Vec2, Vec3};
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
@@ -1515,6 +1515,26 @@ pub fn probe_box(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Af
         let state = engine.state.borrow();
         Sweep::Block(frame, size).cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry),
             |parts| cast_box(parts, |part, entry| filter.sees(&state, part, entry), frame, size, direction, None))
+            .map(|hit| Hit { position: near.iter().find(|(part, _)| *part == hit.part).and_then(|(_, entry)| nearest_on_face(&entry.solid, hit.normal, centre)).unwrap_or(hit.position), ..hit })
+    })
+}
+
+/// The first part a level outline meets in `world`, for the engine's own sensing: its corners are in `frame`'s X and Z, in order
+/// around it. A shape cast that costs the work clock nothing.
+#[doc(hidden)]
+pub fn probe_level(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Affine3A, corners: &[Vec2; 5], direction: Vec3) -> Option<Hit> {
+    if !finite_path(frame.translation.into(), direction) || !finite_frame(frame) || !corners.iter().all(|corner| corner.is_finite()) {
+        return None;
+    }
+    let index = take_in_of(engine, world)?;
+    let (centre, shape) = (Vec3::from(frame.translation), convex::Polytope::of_level(frame, corners));
+    let reach = |axis: glam::DVec3| { let (lo, hi) = shape.interval(axis); (lo as f32, hi as f32) };
+    let ((x0, x1), (y0, y1), (z0, z1)) = (reach(glam::DVec3::X), reach(glam::DVec3::Y), reach(glam::DVec3::Z));
+    let (lo, hi) = (Vec3::new(x0, y0, z0), Vec3::new(x1, y1, z1));
+    walk_box(engine, index, lo.min(lo + direction), hi.max(hi + direction), grid::ANCHORED, |near, _| {
+        let state = engine.state.borrow();
+        Sweep::Level(frame, corners).cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry),
+            |parts| cast_polytope(parts, |part, entry| filter.sees(&state, part, entry), &shape, direction, None))
             .map(|hit| Hit { position: near.iter().find(|(part, _)| *part == hit.part).and_then(|(_, entry)| nearest_on_face(&entry.solid, hit.normal, centre)).unwrap_or(hit.position), ..hit })
     })
 }

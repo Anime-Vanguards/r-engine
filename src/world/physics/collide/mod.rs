@@ -28,6 +28,7 @@ pub mod cylinder;
 pub mod poly;
 #[doc(hidden)]
 pub mod proximity;
+pub(crate) use proximity::{closest_features, level_sheet, point_cast, point_cast_axis, proximity, query_primitive, Proximity};
 mod sat;
 #[doc(hidden)]
 pub mod support;

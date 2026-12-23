@@ -22,7 +22,7 @@
 //!   exact; the position is worked out from the two shapes' touching features ([`contact`]). A client's position along a contact
 //!   edge or face varies with its iterations (a cube on a slope: 5 of 8 positions match).
 
-use glam::{Affine3A, DVec3, Mat3, Vec3};
+use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
 
 /// Which of the two shapes
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -358,6 +358,26 @@ impl Polytope {
             }
         }
         Polytope { center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
+    }
+
+    /// A flat convex outline in `frame`'s X and Z (unit axes), from its corners in order around it, two of its sides parallel
+    pub fn of_level(frame: &Affine3A, corners: &[Vec2; 5]) -> Polytope {
+        let axes = axes_of_frame(frame);
+        let center = Vec3::from(frame.translation).as_dvec3();
+        let mut vertices = [DVec3::ZERO; 8];
+        for (vertex, corner) in vertices.iter_mut().zip(corners) {
+            *vertex = center + axes[0] * f64::from(corner.x) + axes[2] * f64::from(corner.y);
+        }
+        let (mut normals, mut edges, mut sides) = ([axes[1]; 5], [DVec3::ZERO; 6], 0);
+        for corner in 0..corners.len() {
+            let side = (vertices[(corner + 1) % corners.len()] - vertices[corner]).normalize_or_zero();
+            if sides < 4 && side != DVec3::ZERO && !edges[..sides].iter().any(|other| other.cross(side).length_squared() < 1e-14) {
+                (edges[sides], normals[sides + 1]) = (side, side.cross(axes[1]));
+                sides += 1;
+            }
+        }
+        let half = corners.iter().fold(Vec2::ZERO, |half, corner| half.max(corner.abs())).as_dvec2();
+        Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8 }
     }
 
     pub fn vertices(&self) -> &[DVec3] {

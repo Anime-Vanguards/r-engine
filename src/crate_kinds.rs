@@ -642,6 +642,8 @@ pub mod world {
     pub mod part_sensor {
         #[doc(hidden)]
         pub mod in_kinds;
+        #[allow(unused_imports)] pub(crate) use glam::Affine3A;
+        #[allow(unused_imports)] pub(crate) use glam::Vec3;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     }
     pub mod physics {
@@ -844,6 +846,8 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::convex;
         #[allow(unused_imports)] pub(crate) use crate::world::query::in_kinds::Shape;
         #[allow(unused_imports)] pub(crate) use crate::world::query::in_kinds::ShapeNames;
+        #[allow(unused_imports)] pub(crate) use glam::Affine3A;
+        #[allow(unused_imports)] pub(crate) use glam::Vec3;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::EnumItemId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
