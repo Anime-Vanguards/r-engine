@@ -6,7 +6,7 @@
 //   node tools/parity-page/collect.mjs --records <dir> --out <parity.json> [--results <results.json>]
 //     [--repo <owner/name>] [--commit <sha>]
 //
-// Every case ends in one of four states, and one that isn't measured gives a reason from states.mjs's list (FORMAT.md).
+// Every case ends in one of the page's states, and one that isn't measured gives a reason from states.mjs's list (FORMAT.md).
 //
 // --results writes each probe's results (its expected lines and the ones r-engine printed differently, which the probe
 // records carry) for build.mjs's results pages. --repo and --commit default to CI's GITHUB_REPOSITORY and GITHUB_SHA.
