@@ -40,6 +40,9 @@ const GROUND_BALANCE: Pace = Pace { tips: true, ..GROUND_TURN };
 const AIR_TURN: Pace = Pace { frequency: 20.0, foresees: 1.0, tips: false };
 const AIR_BALANCE: Pace = Pace { foresees: -1.0, ..AIR_TURN };
 const SWIM: Pace = Pace { frequency: 10.0, foresees: -1.0, tips: false };
+/// A swimming root whose top is this near to its FacingDirection, in radians, turns the rest of the way at once (Studio 0.751,
+/// recording automation/client/zz_turn_left: turns of 0.15 to 90 degrees, at BaseTurnSpeed 1 to 10, all close their last 0.1 degree so).
+const SWIM_CLOSES: f32 = 0.1 * std::f32::consts::PI / 180.0;
 
 struct Props<'a> { state: &'a State, id: InstanceId }
 

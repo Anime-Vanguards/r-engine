@@ -1025,12 +1025,6 @@
 			"why": "the last float32 digit of a scaled R15 body's HipHeight, and of the hip height and half the root the line adds up: 2.40000081 in Studio 0.751, 2.40000105 in r-engine. Every rig of the probe whose legs are all scaled has it; the order Roblox adds the leg's lengths in is worked out (studio_hip_height_sums) and not in r-engine yet"
 		}
 	],
-	"docs_swim_controller": [
-		{
-			"line": "a tenth of BaseTurnSpeed 5: pitch 0.5 roll 0",
-			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
-		}
-	],
 	"studio_hip_root_anchor": [
 		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",

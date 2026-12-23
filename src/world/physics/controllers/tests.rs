@@ -368,6 +368,33 @@ fn a_swim_controller_rolls_about_its_length() {
         "#);
 }
 
+/// Studio 0.751 (recording automation/client/zz_turn_left/20261223T190132Z-f359): a swimming root told to face 10 degrees to its
+/// right still turns 0.0874 degrees off after 38 frames, and has stopped at its goal 2 frames later
+#[test]
+fn a_swim_controller_closes_its_last_tenth_of_a_degree_at_once() {
+    check(r#"
+            workspace.Gravity = 0
+            local root = Instance.new("Part")
+            root.Size, root.CanCollide, root.CFrame = Vector3.new(2, 2, 2), false, CFrame.new(0, 300, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+            root.Parent = workspace
+            local manager = Instance.new("ControllerManager")
+            manager.RootPart, manager.BaseTurnSpeed, manager.FacingDirection = root, 5, Vector3.new(0, 0, -1)
+            local swim = Instance.new("SwimController")
+            swim.PitchMaxTorque, swim.PitchSpeedFactor, swim.RollMaxTorque, swim.RollSpeedFactor = 100000, 1, 100000, 1
+            swim.Parent = manager
+            manager.ActiveController = swim
+            manager.Parent = workspace
+            step(60)
+            local goal = CFrame.Angles(0, math.rad(-10), 0).LookVector
+            local function left() return math.deg(root.CFrame.UpVector:Cross(goal).Magnitude) end
+            manager.FacingDirection = goal
+            step(30)
+            assert(left() > 0.15 and root.AssemblyAngularVelocity.Magnitude > 0.02, `it is still turning: {left()}`)
+            step(15)
+            assert(left() < 0.002 and root.AssemblyAngularVelocity.Magnitude == 0, `it has stopped at its goal: {left()} {root.AssemblyAngularVelocity.Magnitude}`)
+        "#);
+}
+
 /// Studio 0.751 (recording physics-probes/eng-phys/controller_rules/2026-12-17-094229-e1d5e7): a ladder sensor on a part turned
 /// 10 degrees from a truss finds it and reports the way back along its own look; turned 30 degrees its rays miss the truss
 #[test]

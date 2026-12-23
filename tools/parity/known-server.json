@@ -459,12 +459,6 @@
 			"why": "Studio 0.751's AlignOrientation ends 0.1 degrees from the frame of the two axes; r-engine reaches it. Open: ALIGN-AXES-CFRAME"
 		}
 	],
-	"docs_swim_controller": [
-		{
-			"line": "a tenth of BaseTurnSpeed 5: pitch 0.5 roll 0",
-			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",

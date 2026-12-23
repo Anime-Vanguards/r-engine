@@ -115,10 +115,11 @@ impl DriveInMotion for Drive {
                 // (nor one straight behind it: an upright root told to face +Z only pitches, recording
                 // physics-probes/eng-phys/swim_turning/2026-12-17-075127-263303)
                 let angle = |x: f32, y: f32| if y.abs() > 1e-3 { y.atan2(x) } else { 0.0 };
-                let (pitched, rolled) = self.facing.map_or((0.0, 0.0), |facing| {
+                let (pitched, rolled, closes) = self.facing.map_or((0.0, 0.0, false), |facing| {
                     let (top, right) = (own(facing), own(facing.cross(up)));
-                    (angle(top.y, top.z), angle(right.x, right.y))
+                    (angle(top.y, top.z), angle(right.x, right.y), top.x.hypot(top.z).atan2(top.y) <= SWIM_CLOSES)
                 });
+                let pitch = if closes { Turn { speed: f32::INFINITY, ..pitch } } else { pitch };
                 let (tilted, back) = (body.rot.x_axis.dot(up), body.rot.z_axis.dot(up));
                 let level = if tilted.abs() > 1e-3 { tilted.atan2(back) } else { 0.0 };
                 let rolls = if level == 0.0 { Turn::RIGID } else { roll };
