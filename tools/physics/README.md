@@ -53,7 +53,7 @@ PH.note("end-height", brick.Position.Y)
 
 The recordings come from Studio 0.747.0.7471481. The runner takes no new ones: `capture` and `clock` stop with a message, and a scenario without a recording reports `missing truth`.
 
-Those takes were recorded through a simulator, which the sources rules of 2026-12-15 no longer accept as a source of what Roblox does. They still score r-engine for regressions (`--ci`, `known.json`), but the parity page (`tools/parity-page/collect.mjs`, `physicsRecorded()`) counts a scenario as matching only when its takes are in the repository and name, in a top-level `recording`, a recording of an unmodified Studio through its documented APIs, or one maintainers made with our own automation tool (`recordedWith`, below). Every scenario in `scenarios/` is a case there; the others are unmeasured misses.
+Those takes were recorded through a simulator, which the sources rules of 2026-12-15 no longer accept as a source of what Roblox does. They still score r-engine for regressions (`--ci`, `known.json`), but the parity page (`tools/parity-page/collect.mjs`, `physicsRecorded()`) counts a scenario as matching only when its takes are in the repository and name, in a top-level `recording`, a recording of an unmodified Studio through its documented APIs, or one maintainers made with our own automation tool (`recordedWith`, below). Every scenario in `scenarios/` is a case there; the others are listed as not measured, with what is missing.
 
 ### Takes recorded in Studio
 
