@@ -1,0 +1,19 @@
+{
+	"name": "placeMeta",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"Terrain": {
+				"$path": "terrain"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"$path": "sps"
+			},
+			"StarterCharacterScripts": {
+				"$path": "scs"
+			}
+		}
+	}
+}

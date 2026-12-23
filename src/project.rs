@@ -3228,7 +3228,7 @@ fn mount_plain_directory_as(
         .or_else(|| known.and_then(|name| reflection.class_id(name)));
     let implicit = explicit_class.is_none();
     let class_id = explicit_class.or_else(|| reflection.k(KClass::Folder)).expect("mounted class");
-    let child = {
+    let (child, placed_folder) = {
         let mut state = engine.state.borrow_mut();
         let child = ensure_child_class_indexed(&mut state, reflection, parent, name, class_id, mount, parent_index);
         if let Some((path, _, run_context)) = &init {
@@ -3249,10 +3249,11 @@ fn mount_plain_directory_as(
         }
         let folder = reflection.k(KClass::Folder);
         let rojo_folder = !made_by_file && meta_class.is_none_or(|(_, id)| Some(id) == folder);
-        if rojo_folder && Some(state.dom.at(child).class) != folder {
+        let placed_folder = rojo_folder && Some(state.dom.at(child).class) != folder;
+        if placed_folder {
             state.project.folder_dirs.insert(child);
         }
-        child
+        (child, placed_folder && known.is_some())
     };
     // Rojo makes an init script or init.csv as the file it is, named by the directory, so the meta file beside such a file
     // is `<directory>.meta.json` inside the directory (its own name, whatever a project node calls it); then init.meta.json
@@ -3266,7 +3267,9 @@ fn mount_plain_directory_as(
         }
     }
     if let (Some(meta), Some(file), false) = (meta, &meta_file, class_refused) {
-        apply_meta(engine, child, meta, file);
+        // (StarterPlayerScripts, StarterCharacterScripts and Terrain are a Folder's to Rojo when the file applies, as a service's is:
+        // `rojo build` 7.6.1 refuses a WaterWaveSize without className Terrain, "Unknown property Folder.WaterWaveSize")
+        apply_meta_as(engine, child, placed_folder.then_some("Folder"), meta, file);
     }
     mount_directory(engine, node, child, mount, relative);
     child
@@ -3312,7 +3315,8 @@ fn apply_meta(engine: &Engine, target: InstanceId, meta: json_model::Meta, path:
     apply_meta_as(engine, target, None, meta, path);
 }
 
-/// [`apply_meta`] with the values resolved by class `resolved_by`, when that is not the target's own ([`apply_service_meta`])
+/// [`apply_meta`] with the values resolved by class `resolved_by`, when that is not the target's own: a Folder's, where Rojo gives the
+/// Folder the class of the place's instance only after it applied the file ([`apply_service_meta`], [`mount_plain_directory_as`])
 fn apply_meta_as(engine: &Engine, target: InstanceId, resolved_by: Option<&str>, meta: json_model::Meta, path: &str) {
     if let Some(id) = &meta.id {
         note_rojo_id(&mut engine.state.borrow_mut(), target, id);

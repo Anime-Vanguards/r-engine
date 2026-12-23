@@ -330,5 +330,95 @@
 			"Project path: src/Workspace/default.project.json",
 			"File $path: x.png"
 		]
+	},
+	{
+		"name": "Terrain, no className",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"Terrain": {
+					"$path": "terrain"
+				}
+			}
+		},
+		"files": {
+			"terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "Terrain, no className beside a $className",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"Terrain": {
+					"$className": "Terrain",
+					"$path": "terrain"
+				}
+			}
+		},
+		"files": {
+			"terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "Terrain folder in the service's folder",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/Terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file src/Workspace/Terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "StarterPlayerScripts, no className",
+		"tree": {
+			"$className": "DataModel",
+			"StarterPlayer": {
+				"StarterPlayerScripts": {
+					"$path": "sps"
+				}
+			}
+		},
+		"files": {
+			"sps/init.meta.json": "{\"properties\":{\"Nope\":1},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file sps/init.meta.json",
+			"Unknown property Folder.Nope"
+		]
+	},
+	{
+		"name": "StarterCharacterScripts, no className",
+		"tree": {
+			"$className": "DataModel",
+			"StarterPlayer": {
+				"StarterCharacterScripts": {
+					"$path": "scs"
+				}
+			}
+		},
+		"files": {
+			"scs/init.meta.json": "{\"properties\":{\"Nope\":1},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file scs/init.meta.json",
+			"Unknown property Folder.Nope"
+		]
 	}
 ]

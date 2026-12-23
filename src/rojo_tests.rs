@@ -446,10 +446,11 @@ fn dumped_beside_rojos(root: &Path, words: &[&str], kept: impl Fn(&str) -> bool)
 /// a node named as something its parent's `$path` made is another instance, after it ("sameName", "paths" F15, "nested");
 /// `Rojo_Target_<Property>` attributes set Ref properties to the instances whose `$id`, meta or model `id` or `Rojo_Id` they
 /// name ("refs"); a folder that a service's `$path` names gives the service the values of its init.meta.json, under the node's own
-/// ("serviceMeta")
+/// ("serviceMeta"); a folder of Terrain, StarterPlayerScripts or StarterCharacterScripts gives it what its init.meta.json has for a
+/// Folder, or, with the instance's className in it, all it has ("placeMeta")
 #[test]
 fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
-    let cases: [(&str, &[&str]); 15] = [
+    let cases: [(&str, &[&str]); 16] = [
         ("implicit", &[]),
         ("explicit", &[]),
         ("attributes", &[]),
@@ -465,6 +466,7 @@ fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
         ("sameName", &[]),
         ("refs", &["Attribute Rojo_Target_Value is of type Float64 when it was expected to be a String"]),
         ("serviceMeta", &[]),
+        ("placeMeta", &[]),
     ];
     for (case, named) in cases {
         let root = properties_case(case);
@@ -552,9 +554,9 @@ fn a_services_folder_with_its_own_project_is_that_project() {
     service_folders_are_rojos("serviceProject", &["Lighting .Brightness", "Lighting @own", "ReplicatedStorage/K#2", "ReplicatedStorage/L#3", "Workspace/Terrain"], &made);
 }
 
-/// What `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses of a service's folder (tests/data/rojo-properties/serviceRefused.json, each
-/// with Rojo's words) is reported with its reason, and the project runs without it: `wanted` has the warnings each gives, and the
-/// lines a harness prints of what is there
+/// What `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses of a service's folder, or of Terrain's, StarterPlayerScripts' and
+/// StarterCharacterScripts' (tests/data/rojo-properties/serviceRefused.json, each with Rojo's words) is reported with its reason, and
+/// the project runs without it: `wanted` has the warnings each gives, and the lines a harness prints of what is there
 #[test]
 fn what_rojo_refuses_of_a_services_folder_is_reported() {
     let refused: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(properties_data().join("serviceRefused.json")).unwrap()).unwrap();
@@ -564,6 +566,9 @@ fn what_rojo_refuses_of_a_services_folder_is_reported() {
     // (the folder's own contents on the service, and those of the folder its project names)
     let as_it_is = "Gravity 196, a nil, M ModuleScript; beside: nil";
     let lib = "Gravity 196, a nil, M nil; beside: nil";
+    let placed = |folder: &str, property: &str, class: &str| {
+        format!(r#"{folder}/init.meta.json: error applying meta file (Unknown property Folder.{property}; Rojo refuses the build: it reads the file's properties as a Folder's without "className": "{class}" in it); not applied"#)
+    };
     let wanted: &[(&str, &[&str], &str)] = &[
         ("init.luau, $properties of the service", &[beside, "Unresolvable property in project at path default.project.json (Unknown property ModuleScript.Gravity; Rojo refuses the build)"], init),
         ("init.luau, $className of the service", &[beside, pair], init),
@@ -603,6 +608,11 @@ fn what_rojo_refuses_of_a_services_folder_is_reported() {
         ),
         ("project, a model file of two instances", &["Rojo currently only supports model files with one top-level instance (this one has 2)", "$path Two.rbxmx names nothing r-engine can mount; not mounted", "Rojo currently only supports model files with one top-level instance (this one has 2)"], as_it_is),
         ("project, a file of no type", &["$path x.png names nothing r-engine can mount; not mounted"], as_it_is),
+        ("Terrain, no className", &[&placed("terrain", "WaterWaveSize", "Terrain")], lib),
+        ("Terrain, no className beside a $className", &[&placed("terrain", "WaterWaveSize", "Terrain")], lib),
+        ("Terrain folder in the service's folder", &[&placed("src/Workspace/Terrain", "WaterWaveSize", "Terrain")], as_it_is),
+        ("StarterPlayerScripts, no className", &[&placed("sps", "Nope", "StarterPlayerScripts")], lib),
+        ("StarterCharacterScripts, no className", &[&placed("scs", "Nope", "StarterCharacterScripts")], lib),
     ];
     assert_eq!(refused.iter().map(|entry| entry["name"].as_str().unwrap()).collect::<Vec<_>>(), wanted.iter().map(|(name, ..)| *name).collect::<Vec<_>>());
     for (entry, (name, words, there)) in refused.iter().zip(wanted) {
@@ -619,8 +629,11 @@ fn what_rojo_refuses_of_a_services_folder_is_reported() {
                      local beside, held = nil, ''\n\
                      for _, child in game:GetChildren() do if child.Name == 'Workspace' and child ~= workspace then beside = child end end\n\
                      for _, child in if beside then beside:GetChildren() else {} do held ..= ' ' .. child.Name end\n\
-                     local M = workspace:FindFirstChild('M')\n\
-                     print(`there: Gravity {math.round(workspace.Gravity)}, a {workspace:GetAttribute('a')}, M {if M then M.ClassName else nil}; beside: {if beside then beside.ClassName else nil}{held}`)\n\
+                     local M, a = workspace:FindFirstChild('M'), workspace:GetAttribute('a')\n\
+                     local StarterPlayer = game:GetService('StarterPlayer')\n\
+                     for _, placed in { workspace.Terrain :: Instance, StarterPlayer.StarterPlayerScripts, StarterPlayer.StarterCharacterScripts } do a = a or placed:GetAttribute('a') end\n\
+                     if math.abs(workspace.Terrain.WaterWaveSize - 0.15) > 1e-3 then a = 'WaterWaveSize' end\n\
+                     print(`there: Gravity {math.round(workspace.Gravity)}, a {a}, M {if M then M.ClassName else nil}; beside: {if beside then beside.ClassName else nil}{held}`)\n\
                      end",
                 ),
             ],
