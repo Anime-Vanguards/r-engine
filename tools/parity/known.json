@@ -2192,35 +2192,5 @@
 			"line": "SpecialMesh before ",
 			"why": "Studio loads rbxasset://fonts/sword.mesh, which no file of its install holds; r-engine goes by the install's own files"
 		}
-	],
-	"animation_members": [
-		{
-			"line": "RegisterKeyframeSequence ok 1 string 3095d4159eee715bf6fdb5dc6a572731",
-			"why": "a Studio play test registers a clip and gives a hash of its content as the id (nil has one too); the probe asks for what a running game answers, and a player's client refuses, as r-engine does (a client our own automation tool ran, 2026-12-23)"
-		},
-		{
-			"line": "RegisterKeyframeSequence nil ok 1 string 8e136ca3d52a9fe1f9aae9ad345b1595",
-			"why": "a Studio play test registers a clip and gives a hash of its content as the id (nil has one too); the probe asks for what a running game answers, and a player's client refuses, as r-engine does (a client our own automation tool ran, 2026-12-23)"
-		},
-		{
-			"line": "RegisterAnimationClip ok 1 string 3095d4159eee715bf6fdb5dc6a572731",
-			"why": "a Studio play test registers a clip and gives a hash of its content as the id (nil has one too); the probe asks for what a running game answers, and a player's client refuses, as r-engine does (a client our own automation tool ran, 2026-12-23)"
-		},
-		{
-			"line": "KeyframeSequenceProvider GetAnimationsAsync ok Instance later",
-			"why": "GetAnimationsAsync asks the web for a user's animations: a signed-in Studio is answered, a client with no sign-in gets HTTP 403, as r-engine gives"
-		},
-		{
-			"line": "KeyframeSequenceProvider GetAnimations ok Instance later",
-			"why": "GetAnimationsAsync asks the web for a user's animations: a signed-in Studio is answered, a client with no sign-in gets HTTP 403, as r-engine gives"
-		},
-		{
-			"line": "AnimationClipProvider GetAnimationsAsync ok Instance later",
-			"why": "GetAnimationsAsync asks the web for a user's animations: a signed-in Studio is answered, a client with no sign-in gets HTTP 403, as r-engine gives"
-		},
-		{
-			"line": "AnimationClipProvider GetAnimations ok Instance later",
-			"why": "GetAnimationsAsync asks the web for a user's animations: a signed-in Studio is answered, a client with no sign-in gets HTTP 403, as r-engine gives"
-		}
 	]
 }
