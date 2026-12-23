@@ -298,6 +298,15 @@ export function renderedWithoutTopbar(name) {
 	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("no top-bar inset")));
 }
 
+// The device scale a rendered client probe's recording was drawn at: what its header says ("at device scale 1.5"), else that of the
+// display the Studio play tests are recorded on (parity/gui_objects_at_position/2026-12-20-171218-23b337 names it, and
+// parity/gui_layout/2026-12-16-183053-59840e has its sizes in thirds of a unit), else 1
+export const STUDIO_PLAY_SCALE = "1.5";
+export function renderedScale(name) {
+	const engine = readExpected(name)?.header.find(line => line.startsWith("# engine:"));
+	return engine?.match(/at device scale (\d+(?:\.\d+)?)/)?.[1] ?? (studioPlayClient(name) ? STUDIO_PLAY_SCALE : "1");
+}
+
 // Whether a probe's server expected file was recorded in a Studio play test's server, which steps as fast as its client: the
 // recordings that measure it read 238 to 241 frames a second (parity-server/docs_camera_fov/2026-12-18-203501-8dcc14,
 // parity-server/engine_threads/2026-12-18-213027-202400), and its frame-counting probes match at STUDIO_PLAY_FPS
@@ -367,9 +376,9 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	if (options.topbar && !server && !studioPlayClient(name)) context.push("--client-profile", options.topbar === "gamepad" ? TOPBAR_GAMEPAD_PROFILE : TOPBAR_PROFILE);
 	// ("device=phone": captured on the sim's phone, an 844 x 390 touch screen; r-engine's phone preset is that device)
 	if (options.device === "phone" && !server) context.push("--client-profile", "phone");
-	// ("device=desktop rendered": captured on a rendered 1920 x 1080 desktop client at device scale 1, whose GUI sits below a
-	// 58 px top-bar inset)
-	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", renderedWithoutTopbar(name) ? RENDERED_NO_TOPBAR_PROFILE : RENDERED_PROFILE, "--scale", "1");
+	// ("device=desktop rendered": captured on a rendered 1920 x 1080 desktop client, whose GUI sits below a 58 px top-bar inset, at
+	// the device scale renderedScale gives)
+	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", renderedWithoutTopbar(name) ? RENDERED_NO_TOPBAR_PROFILE : RENDERED_PROFILE, "--scale", renderedScale(name));
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)

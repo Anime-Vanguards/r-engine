@@ -116,6 +116,15 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(profile(rEngineRun("camera_steps", os.tmpdir()).args), RENDERED_PROFILE);
 });
 
+test("a rendered probe runs at its recording's device scale: the header's, a Studio play test's 1.5, else 1", () => {
+	const scale = name => { const args = rEngineRun(name, os.tmpdir()).args, at = args.indexOf("--scale"); return at < 0 ? null : args[at + 1]; };
+	assert.equal(scale("gui_objects_at_position"), "1.5", "its header says so");
+	assert.equal(scale("path2d_layout"), "1", "its header says so");
+	assert.equal(scale("gui_layout"), "1.5", "a Studio play test's client whose header names no scale");
+	assert.equal(scale("camera_steps"), "1", "a client of its own on a display of scale 1");
+	assert.equal(scale("part_world"), null, "not a rendered probe");
+});
+
 test("a top-bar probe recorded in a Studio play test's client runs under that client's profile; a gamepad-only one keeps its own", () => {
 	const profile = args => { const at = args.indexOf("--client-profile"); return at < 0 ? null : args[at + 1]; };
 	// (recording parity/topbar_inset/2026-12-18-210718-b68e90: the play client's bar reads TopbarInset 164,0,1920,58)

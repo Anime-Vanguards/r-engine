@@ -637,20 +637,6 @@
 			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		}
 	],
-	"gui_layout": [
-		{
-			"line": "clamped 2663 77.5 -1191.83325 1600.91663",
-			"why": "Studio's GUI here is drawn at 1.5 device pixels per unit (a 2880x1620 view for a 1920x1080 GUI), so sizes and positions land on thirds of a unit (217.333); r-engine lays out at one pixel per unit. A difference of the rendered client, not a layout rule (C8)"
-		},
-		{
-			"line": "Board 0 0 217.333328 61.3333321 0",
-			"why": "Studio's GUI here is drawn at 1.5 device pixels per unit (a 2880x1620 view for a 1920x1080 GUI), so sizes and positions land on thirds of a unit (217.333); r-engine lays out at one pixel per unit. A difference of the rendered client, not a layout rule (C8)"
-		},
-		{
-			"line": "BoardChild 55.8333321 14.3333321 105.666664 47 0",
-			"why": "Studio's GUI here is drawn at 1.5 device pixels per unit (a 2880x1620 view for a 1920x1080 GUI), so sizes and positions land on thirds of a unit (217.333); r-engine lays out at one pixel per unit. A difference of the rendered client, not a layout rule (C8)"
-		}
-	],
 	"side_refusals": [
 		{
 			"line": "AvatarCreationService.ValidateUGCAccessoryAsync: waits",
