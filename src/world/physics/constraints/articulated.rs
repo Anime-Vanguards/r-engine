@@ -82,7 +82,8 @@ impl Keys {
     }
 }
 
-struct Joint {
+#[doc(hidden)]
+pub struct Joint {
     id: InstanceId,
     ends: [End; 2],
     settings: Settings,
@@ -106,7 +107,8 @@ impl Joint {
         }
     }
 
-    fn check_active(&mut self, state: &mut State, engine: &Engine) -> bool {
+    #[doc(hidden)]
+    pub fn check_active(&mut self, state: &mut State, engine: &Engine) -> bool {
         // Studio 0.747 joint-coordinate-reads, two takes: disabling or clearing
         // an end acts immediately. A new or restored connection first reports
         // Active after physics has registered it. A sleeping connection persists.
@@ -149,24 +151,39 @@ impl Joint {
 
 // The editing hooks maintain the dense list used by the substep. The slot
 // lookup and hierarchy walks only run when the scene or its controls change.
-struct Registry {
-    keys: Rc<Keys>,
-    kinds: Vec<Option<Kind>>,
-    classes: Vec<(ClassId, Kind)>,
-    joints: Vec<Joint>,
-    index: FxHashMap<InstanceId, usize>,
-    pending: Vec<(InstanceId, Kind)>,
-    part_users: FxHashMap<InstanceId, Vec<InstanceId>>,
-    body_users: Vec<Vec<InstanceId>>,
-    awake: Vec<bool>,
-    binding: Vec<InstanceId>,
-    changed_users: Vec<InstanceId>,
-    running: Vec<usize>,
-    emitted: Vec<usize>,
+#[doc(hidden)]
+pub struct Registry {
+    #[doc(hidden)]
+    pub keys: Rc<Keys>,
+    #[doc(hidden)]
+    pub kinds: Vec<Option<Kind>>,
+    #[doc(hidden)]
+    pub classes: Vec<(ClassId, Kind)>,
+    #[doc(hidden)]
+    pub joints: Vec<Joint>,
+    #[doc(hidden)]
+    pub index: FxHashMap<InstanceId, usize>,
+    #[doc(hidden)]
+    pub pending: Vec<(InstanceId, Kind)>,
+    #[doc(hidden)]
+    pub part_users: FxHashMap<InstanceId, Vec<InstanceId>>,
+    #[doc(hidden)]
+    pub body_users: Vec<Vec<InstanceId>>,
+    #[doc(hidden)]
+    pub awake: Vec<bool>,
+    #[doc(hidden)]
+    pub binding: Vec<InstanceId>,
+    #[doc(hidden)]
+    pub changed_users: Vec<InstanceId>,
+    #[doc(hidden)]
+    pub running: Vec<usize>,
+    #[doc(hidden)]
+    pub emitted: Vec<usize>,
     /// The script Destroy call whose root's detach made the last pass over every constraint ([`Registry::update_all`]), with the
     /// DOM's write and direct-write versions then: while that call goes on and nothing was written since, another pass finds
     /// what that one left (`Registry::destroyed_inside`)
-    fresh: Option<(u64, u64, u64)>,
+    #[doc(hidden)]
+    pub fresh: Option<(u64, u64, u64)>,
 }
 
 impl Registry {
@@ -287,7 +304,8 @@ impl Registry {
     /// or with an end in it can join the solve, and no other constraint read anything that changed: the pass would find each
     /// constraint as the last one left it. (A Model's PrimaryPart let go, an engine write during the call, moves the versions
     /// on: the next move makes a pass again.)
-    fn destroyed_inside(&self, state: &State, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) -> bool {
+    #[doc(hidden)]
+    pub fn destroyed_inside(&self, state: &State, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) -> bool {
         let Some(call) = state.dom.destroy_call else { return false };
         new_parent.is_none()
             && self.fresh == Some((call, state.dom.write_version, state.dom.direct_version))
@@ -298,14 +316,16 @@ impl Registry {
 
     /// After a pass over every constraint ([`Registry::update_all`]) that a script's Destroy made as it took `id` out: what the
     /// moves of the rest of its subtree may reuse ([`Registry::destroyed_inside`])
-    fn note_pass(&mut self, state: &State, id: InstanceId, new_parent: Option<InstanceId>) {
+    #[doc(hidden)]
+    pub fn note_pass(&mut self, state: &State, id: InstanceId, new_parent: Option<InstanceId>) {
         self.fresh = match state.dom.destroy_call {
             Some(call) if new_parent.is_none() && state.dom.at(id).has(crate::dom::flags::DESTROYED) => Some((call, state.dom.write_version, state.dom.direct_version)),
             _ => None,
         };
     }
 
-    fn remove(&mut self, state: &mut State, id: InstanceId) {
+    #[doc(hidden)]
+    pub fn remove(&mut self, state: &mut State, id: InstanceId) {
         let Some(slot) = self.index.remove(&id) else { return };
         self.joints[slot].wake(state);
         self.forget_ends(state, slot);
@@ -316,7 +336,8 @@ impl Registry {
         }
     }
 
-    fn update(&mut self, state: &mut State, engine: &Engine, id: InstanceId, kind: Kind) {
+    #[doc(hidden)]
+    pub fn update(&mut self, state: &mut State, engine: &Engine, id: InstanceId, kind: Kind) {
         let ends = if matches!(kind, Kind::Rotate | Kind::DrivenRotate) { self.keys.rotate_ends(state, engine, id) } else { self.keys.endpoints(state, engine, id) };
         let Some(ends) = ends else {
             self.remove(state, id);
@@ -352,7 +373,8 @@ impl Registry {
         }
     }
 
-    fn update_all(&mut self, state: &mut State, engine: &Engine) {
+    #[doc(hidden)]
+    pub fn update_all(&mut self, state: &mut State, engine: &Engine) {
         if crate::testing::on() {
             PASSES.with(|passes| passes.set(passes.get() + 1));
         }
@@ -369,7 +391,8 @@ impl Registry {
 
     /// Reads again each Rotate, RotateP and RotateV whose Part0 or Part1 is `part` (none unless `R_ENGINE_ROTATE_HINGE` registered them).
     /// It looks at every one of them, a property read each, for each part that enters or leaves the tree alone.
-    fn update_rotates(&mut self, state: &mut State, engine: &Engine, part: InstanceId) {
+    #[doc(hidden)]
+    pub fn update_rotates(&mut self, state: &mut State, engine: &Engine, part: InstanceId) {
         let mut pending = std::mem::take(&mut self.pending);
         for &(class, kind) in &self.classes {
             if !matches!(kind, Kind::Rotate | Kind::DrivenRotate) { continue; }
@@ -420,7 +443,8 @@ impl Registry {
         self.changed_users = affected;
     }
 
-    fn changed(&mut self, state: &mut State, engine: &Engine, id: InstanceId, name: NameId) {
+    #[doc(hidden)]
+    pub fn changed(&mut self, state: &mut State, engine: &Engine, id: InstanceId, name: NameId) {
         self.fresh = None;
         let Some(instance) = state.dom.get(id) else { return };
         let class = instance.class;
@@ -443,7 +467,8 @@ impl Registry {
     }
 }
 
-struct Articulations(Rc<RefCell<Registry>>);
+#[doc(hidden)]
+pub struct Articulations(#[doc(hidden)] pub Rc<RefCell<Registry>>);
 
 impl Source for Articulations {
     fn active(&self) -> bool {
@@ -490,85 +515,6 @@ impl Source for Articulations {
             joint.warm.solved(rows);
         }
     }
-}
-
-#[doc(hidden)]
-pub fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
-    let reflection = &engine.reflection;
-    let mut classes: Vec<_> = CLASSES.iter().filter_map(|&(name, kind)| Some((reflection.class_id(name)?, kind))).collect();
-    if let Some(base) = reflection.class_id("PlaneConstraint") {
-        for class in &reflection.classes {
-            if class.id != base && class.is_a(base) { classes.push((class.id, Kind::Plane)); }
-        }
-    }
-    if let Some(class) = reflection.class_id("AnimationConstraint") { classes.push((class, Kind::Animation)); }
-    if rotate_hinge() {
-        classes.extend([("Rotate", Kind::Rotate), ("RotateP", Kind::DrivenRotate), ("RotateV", Kind::DrivenRotate)].iter()
-            .filter_map(|&(name, kind)| Some((reflection.class_id(name)?, kind))));
-    }
-    let mut kinds = vec![None; reflection.classes.len()];
-    let mut state = engine.state.borrow_mut();
-    for &(class, kind) in &classes {
-        kinds[class as usize] = Some(kind);
-        state.dom.count_of_class(class);
-    }
-    let properties = keys.properties();
-    let registry = Rc::new(RefCell::new(Registry { keys, kinds, classes, joints: Vec::new(), index: FxHashMap::default(),
-        pending: Vec::new(), part_users: FxHashMap::default(), body_users: Vec::new(), awake: Vec::new(), binding: Vec::new(),
-        changed_users: Vec::new(), running: Vec::new(), emitted: Vec::new(),
-        fresh: None }));
-    registry.borrow_mut().update_all(&mut state, engine);
-    drop(state);
-    if let Some(active) = reflection.name_id("Active") {
-        let mut behaviors = engine.behaviors.borrow_mut();
-        for &(class, kind) in &registry.borrow().classes {
-            // (an AnimationConstraint keeps world/joints.rs's Active)
-            if kind == Kind::Animation { continue; }
-            let registry = registry.clone();
-            behaviors.add_getter(class, active, crate::services::getter(move |_, engine, id| {
-                let mut state = engine.state.borrow_mut();
-                let mut registry = registry.borrow_mut();
-                let active = registry.index.get(&id).copied().is_some_and(|i| registry.joints[i].check_active(&mut state, engine));
-                Ok(mlua::Value::Boolean(active))
-            }));
-        }
-    }
-    rows::register(engine, Articulations(registry.clone()));
-    let mut hooks = engine.hooks.borrow_mut();
-    let weak = Rc::downgrade(engine);
-    let edits = registry.clone();
-    let watched = properties.clone();
-    // Edits are queued only with the physics scene present.
-    hooks.add_non_motion_hook(&properties, Box::new(move |state, id, name| {
-        if state.physics.is_some() && watched.binary_search(&name).is_ok() && let Some(engine) = weak.upgrade() {
-            edits.borrow_mut().changed(state, &engine, id, name);
-        }
-    }));
-    let weak = Rc::downgrade(engine);
-    let tree = registry.clone();
-    hooks.hierarchy_changed.push(Box::new(move |state, id, old_parent, new_parent| {
-        if state.physics.is_none() { return; }
-        let (Some(engine), Some(obj)) = (weak.upgrade(), state.dom.get(id)) else { return };
-        let mut registry = tree.borrow_mut();
-        if obj.children.is_empty() {
-            if let Some(kind) = registry.kinds[obj.class as usize] {
-                registry.update(state, &engine, id, kind);
-                return;
-            }
-            // (a Rotate's ends are parts, not attachments: a part that enters or leaves alone can start or end one)
-            if engine.reflection.is_a(obj.class, "BasePart") {
-                registry.update_rotates(state, &engine, id);
-                return;
-            }
-            if !engine.reflection.is_a(obj.class, "Attachment") { return; }
-        }
-        if registry.destroyed_inside(state, id, old_parent, new_parent) { return; }
-        registry.update_all(state, &engine);
-        registry.note_pass(state, id, new_parent);
-    }));
-    hooks.instance_freed.push(Box::new(move |state, id| {
-        registry.borrow_mut().remove(state, id);
-    }));
 }
 
 // (tests: how many passes over every constraint this thread made, Registry::update_all)

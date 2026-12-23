@@ -55,6 +55,31 @@ fn an_animation_constraint_s_max_force_limits_each_axis() {
     "#);
 }
 
+/// Studio 0.751 (tools/parity/probes/animation_constraints.luau, studio_animation_joint.luau): an AnimationConstraint that is not
+/// kinematic reads Active false when it is made, true once a step has run, false while it is disabled; a kinematic one at once
+#[test]
+fn an_animation_constraint_is_active_from_its_first_step() {
+    check(r#"
+        local _, _, joint = pair("AnimationConstraint", true)
+        joint.IsKinematic = false
+        assert(joint.Active == false, "before a step")
+        step(2)
+        assert(joint.Active == true, "after a step")
+        joint.Enabled = false
+        assert(joint.Active == false, "disabled")
+        step(2)
+        assert(joint.Active == false, "disabled, after a step")
+        joint.Enabled = true
+        step(2)
+        assert(joint.Active == true, "enabled again")
+        local _, _, rigid = pair("AnimationConstraint", true)
+        rigid.IsKinematic = true
+        assert(rigid.Active == true, "a kinematic one")
+        rigid.Enabled = false
+        assert(rigid.Active == false, "a kinematic one, disabled")
+    "#);
+}
+
 /// Studio 0.751 (recording physics-probes/eng-phys/constraint_motion/2026-12-17-094229-2ffbae): its MaxTorque limits the torque
 /// about each of Attachment0's axes, so a moment of inertia of 16/3 turns faster by 15 a second about Y and by 21.2 about 1, 1, 0
 #[test]

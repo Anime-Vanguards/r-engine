@@ -926,17 +926,6 @@ pub fn listed_pair(state: &mut State, reflection: &Reflection, joint: InstanceId
     state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part))
 }
 
-/// Studio 0.751 (tools/parity/probes/studio_joint_membership.luau): a two-body solver joint is active between distinct
-/// assemblies with at least one free end.
-#[doc(hidden)]
-pub fn solver_pair_active(state: &mut State, reflection: &Reflection, joint: InstanceId) -> bool {
-    let Some([a, b]) = listed_pair(state, reflection, joint) else { return false };
-    match (root_part(state, reflection, a), root_part(state, reflection, b)) {
-        (Some(i), Some(j)) => i != j && !(is_anchored(state, i) && is_anchored(state, j)),
-        _ => false,
-    }
-}
-
 /// How `part` ranks as an assembly's root (world/parts.rs): anchored first, then [`root_rank`]'s (not Massless, RootPriority, size
 /// score); the size score as its bits' order (a NaN last).
 #[doc(hidden)]

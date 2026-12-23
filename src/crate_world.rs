@@ -496,6 +496,7 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::Behaviors;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::MethodFn;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::find_service;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::getter;
 }
 pub mod signal {
     pub use r_engine_engine::signal::*;

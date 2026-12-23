@@ -598,7 +598,6 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::Behaviors;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::CollectionState;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::find_service;
-    #[allow(unused_imports)] pub(crate) use crate::services::in_engine::getter;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::in_data_model;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::note_tag;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::tag_added;

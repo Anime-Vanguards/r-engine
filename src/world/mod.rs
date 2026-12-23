@@ -169,6 +169,18 @@ pub mod physics {
         }
         pub mod articulated {
             pub use r_engine_engine::world::physics::constraints::articulated::*;
+            #[doc(hidden)]
+            pub mod in_world;
+            #[allow(unused_imports)]
+            pub(crate) use crate::world::physics::constraints::articulated::in_world::install;
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_solver::world::physics::constraints::articulated::in_solver::{CLASSES, Kind, rotate_hinge};
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_engine::in_engine::Engine;
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_engine::world::physics::constraints::inputs::Keys;
+            #[allow(unused_imports)]
+            pub(crate) use crate::world::physics::rows;
         }
         pub use r_engine_engine::world::physics::constraints::ball_socket;
         pub mod cylindrical {

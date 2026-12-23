@@ -218,19 +218,11 @@ pub fn install(engine: &Rc<Engine>) {
     }
 
     if let Some(active_name) = name("Active") {
-        let animation = class("AnimationConstraint");
-        let kinematic = name("IsKinematic");
-        for owner in [Some(joint_instance), class("WeldConstraint"), class("AnimationConstraint"), class("RigidConstraint")].into_iter().flatten() {
+        // (with physics on, an AnimationConstraint's is physics/constraints/articulated.rs's, which asks here for a kinematic one)
+        let animation = class("AnimationConstraint").filter(|_| !engine.options.physics || engine.options.edit_mode());
+        for owner in [Some(joint_instance), class("WeldConstraint"), animation, class("RigidConstraint")].into_iter().flatten() {
             behaviors.add_getter(owner, active_name, getter(move |_, engine, id| {
-                let mut state = engine.state.borrow_mut();
-                if state.physics.is_some() && Some(owner) == animation && kinematic.is_some_and(|k| state.dom.boolean(id, k) == Some(false)) {
-                    // animation_constraints reads false immediately after attachment. Studio 0.751's studio_animation_joint
-                    // reads true at frame 2, once the dynamic drive has entered the simulation (a parity run of r-engine
-                    // still reads false there: known-server.json).
-                    return Ok(LuaValue::Boolean(state.dom.boolean(id, active_name) == Some(true)
-                        && joints::solver_pair_active(&mut state, &engine.reflection, id)));
-                }
-                Ok(LuaValue::Boolean(active(&mut state, &engine.reflection, id)))
+                Ok(LuaValue::Boolean(active(&mut engine.state.borrow_mut(), &engine.reflection, id)))
             }));
         }
     }

@@ -592,7 +592,10 @@ pub mod world {
         pub mod constraints {
             pub use r_engine_anim::world::physics::constraints::*;
             pub use r_engine_engine::world::physics::constraints::animation;
-            pub use r_engine_engine::world::physics::constraints::articulated;
+            pub mod articulated {
+                pub use r_engine_engine::world::physics::constraints::articulated::*;
+                pub use r_engine_world::world::physics::constraints::articulated::in_world;
+            }
             pub use r_engine_engine::world::physics::constraints::cylindrical;
             pub mod distance {
                 pub use r_engine_engine::world::physics::constraints::distance::*;

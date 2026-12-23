@@ -5,6 +5,9 @@ pub mod animation {
 #[doc(hidden)]
 pub mod articulated {
     pub use r_engine_engine::world::physics::constraints::articulated::*;
+    pub use r_engine_world::world::physics::constraints::articulated::in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_world::world::physics::constraints::articulated::in_world::install;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::constraints::articulated::in_solver::{CLASSES, Kind, pose};
 }
@@ -20,6 +23,8 @@ pub mod cylindrical {
 pub mod distance {
     pub use r_engine_engine::world::physics::constraints::distance::*;
     pub use r_engine_world::world::physics::constraints::distance::in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_world::world::physics::constraints::distance::in_world::reel;
 }
 #[doc(hidden)]
 pub mod drive {

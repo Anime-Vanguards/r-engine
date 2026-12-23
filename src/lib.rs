@@ -795,6 +795,7 @@ pub mod world {
             }
             pub mod articulated {
                 pub use r_engine_engine::world::physics::constraints::articulated::*;
+                pub use r_engine_world::world::physics::constraints::articulated::in_world;
             }
             pub mod cylindrical {
                 pub use r_engine_engine::world::physics::constraints::cylindrical::*;
