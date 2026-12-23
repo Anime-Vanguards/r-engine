@@ -543,6 +543,13 @@ pub fn step(engine: &Engine, delta: f64) {
     }
 }
 
+/// A part's volume, as its mass counts it.
+pub(super) fn volume(state: &State, part: InstanceId) -> f32 {
+    let setup = state.gravity.setup.as_ref().expect("installed gravity");
+    let density = physical_properties(state, setup, part)[0];
+    if density > 0.0 { part_body::<false>(state, setup, part).0 / density } else { 0.0 }
+}
+
 /// A part's Mass and GetMass(): its mass ([`part_body`]), or 0 when it is Massless in an assembly another part roots (a Massless
 /// part alone, anchored, at the root of an all-Massless assembly or outside every world reads its mass: Studio 0.747, client and
 /// server, tools/parity/probes/assembly_mass.luau).
@@ -831,7 +838,8 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
     // AngularAccelerationToTorque(acceleration, spin = 0) and TorqueToAngularAcceleration(torque, spin = 0): through the assembly's
     // inertia about its centre of mass, I a + w x (I w) and its inverse; an anchored assembly, or a part outside every world, answers
     // inf and 0 (Studio 0.747, a playing client and its server: a lone block, a welded pair turned, a Ball, a Massless part alone;
-    // tools/parity/probes/part_methods.luau)
+    // tools/parity/probes/part_methods.luau), the inertia added up the joints' tree (0.751: studio_assembly_centres.luau, 70
+    // assemblies' torques to the bit)
     for (method_name, to_torque) in [("AngularAccelerationToTorque", true), ("TorqueToAngularAcceleration", false)] {
         let Some(method_id) = name(method_name) else { continue };
         let setup = setup.clone();
@@ -844,15 +852,13 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
                 match root {
                     Some(root) if state.dom.boolean(root, setup.anchored) != Some(true) => {
                         let parts = joints::assembly_parts(&mut state, &engine.reflection, id);
-                        let inertia = if engine.options.physics {
-                            let body = body_for_torque(&mut state, &engine.reflection, &setup, &parts, &mut TorqueParts::default());
-                            // A welded partial record gives both methods the identity tensor, even on a
-                            // Massless follower. A lone partial record still gives NaN before retirement.
-                            if parts.len() > 1 && (!body.inertia.is_finite() || parts[1..].iter().any(|&part| {
-                                massless(&state, &setup, part) && !part_body::<true>(&state, &setup, part).1.is_finite()
-                            })) { Mat3::IDENTITY } else { body.inertia }
-                        } else { body_of(&state, &setup, &parts).inertia };
-                        Some(inertia)
+                        let body = body_for_torque(&mut state, &engine.reflection, &setup, &parts, &mut TorqueParts::default());
+                        // A welded partial record gives both methods the identity tensor, even on a
+                        // Massless follower. A lone partial record still gives NaN before retirement.
+                        let partial = parts.len() > 1 && (!body.inertia.is_finite() || parts[1..].iter().any(|&part| {
+                            massless(&state, &setup, part) && !part_body::<true>(&state, &setup, part).1.is_finite()
+                        }));
+                        Some(if partial { Mat3::IDENTITY } else { body.inertia })
                     }
                     _ => None,
                 }
@@ -860,8 +866,7 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
             let answer = match inertia {
                 Some(inertia) if to_torque => inertia * given + spin.cross(inertia * spin),
                 Some(inertia) => {
-                    let inverse = if engine.options.physics { inverse_inertia(inertia) } else { inertia.inverse() };
-                    inverse * (given - spin.cross(inertia * spin))
+                    inverse_inertia(inertia) * (given - spin.cross(inertia * spin))
                 }
                 None if to_torque => Vec3::splat(f32::INFINITY),
                 None => Vec3::ZERO,

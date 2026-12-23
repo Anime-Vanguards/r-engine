@@ -310,7 +310,7 @@ pub struct Edge {
 }
 
 /// What the gravity step and the assembly reads work out from a component's parts, from each part asked: linked_parts' answer, the
-/// parts of its assembly ([`members`]), and AssemblyMass and AssemblyCenterOfMass ([`mass_centre`] over those), kept for each part
+/// parts of its assembly ([`members`]), and AssemblyMass and AssemblyCenterOfMass ([`kept_body`]), kept for each part
 /// of the assembly at once. The masses are forgotten when a part's Size, Massless, Material, CustomPhysicalProperties, Shape or
 /// Anchored changes (an Anchored write the assemblies with them); a part placed makes the centres stale ([`stored`]), and a move
 /// works out again those read since the last one ([`refresh_centres`]).
@@ -349,29 +349,28 @@ pub struct Memo {
 
 /// What a free assembly's AssemblyMass read summed ([`assembly_body`], kept by its root: an assembly with an anchored part reads inf and
 /// sums nothing): the parts in the order a walk from the root takes them up ([`walk_order`]), each with the part that took it up (its
-/// index in the order) and by which joint (none for the first), its mass as the assembly counts it once worked out, and the sums of
-/// those masses in turn up to some part (the read's answer is the last, as [`mass_centre`] adds them). Kept through the link changes
+/// index in the order) and by which joint (none for the first), its mass as the assembly counts it and its RootPriority once worked
+/// out, and the sum of those masses up the walk's tree ([`Body::mass`]). Kept through the link changes
 /// after which a walk from the part takes the same parts up in the same order but for some gone and some after them: a
 /// side split off is marked gone where it was ([`Body::cut`]: a walk of the parts left takes them up in the order they had); a side
 /// joined by a joint the walk takes up after every part of the order follows it ([`Body::extend`]); a side split off comes back where
 /// it was when the joint it left by links it again at the same place and nothing followed the order since ([`Body::restore`]); a side
 /// of one part joined anywhere else goes where the walk takes it up, the later parts' places moving up by one ([`Body::insert_one`]).
-/// The sums from the first part a change touched on are worked out again at the next read from the masses kept, a few ns a part, as a
-/// client's mass read after a link change stays flat (Studio 0.747: 0.3 to 1.1 us at 1,000 to 10,000 parts, an anchored assembly's;
-/// a free chain's too but for a join in its middle).
+/// The sum is worked out again at the next read from the masses kept, a few ns a part, where a client's mass read after a link change
+/// stays flat (Studio 0.747: 0.3 to 1.1 us at 1,000 to 10,000 parts, an anchored assembly's; a free chain's too but for a join in its
+/// middle).
 /// A body with more parts gone than kept is dropped, and worked out again at the next read.
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Body {
     order: Vec<InstanceId>,
     by: Vec<(u32, Option<InstanceId>)>,
-    own: Vec<Option<f32>>,
+    own: Vec<Option<(f32, i64)>>,
     gone: Vec<bool>,
     /// Each part's index in `order` (the one where it is, for a part that left and came back after it)
     at: FxHashMap<InstanceId, u32>,
-    /// The sums of the masses of the parts not gone, in turn, each at its part's index, up to the first part changed since
-    #[doc(hidden)]
-    pub sums: Vec<f32>,
+    /// The mass of the parts not gone, unless one changed since
+    total: Option<f32>,
     live: usize,
     /// The sides split off that may come back where they were: the part at their end, the joint and its place under the part it
     /// linked them to, and the order's length then
@@ -379,27 +378,19 @@ pub struct Body {
 }
 
 impl Body {
-    /// A walk's parts ([`walk_order`]) and their own masses, summed in turn
+    /// A walk's parts ([`walk_order`]), their own masses and RootPriorities, and the mass they were read to have
     #[doc(hidden)]
-    pub fn new(walk: Vec<(InstanceId, u32, Option<InstanceId>)>, own: &[f32]) -> Self {
-        let mut sum: f32 = std::iter::empty::<f32>().sum();
-        let sums = own
-            .iter()
-            .map(|&mass| {
-                sum += mass;
-                sum
-            })
-            .collect();
+    pub fn new(walk: Vec<(InstanceId, u32, Option<InstanceId>)>, own: Vec<(f32, i64)>, total: f32) -> Self {
+        let live = own.len();
         let at = walk.iter().enumerate().map(|(index, &(part, ..))| (part, index as u32)).collect();
         let (order, by) = walk.into_iter().map(|(part, by, link)| (part, (by, link))).unzip();
-        Body { order, by, own: own.iter().map(|&mass| Some(mass)).collect(), gone: vec![false; own.len()], at, sums, live: own.len(), cuts: Vec::new() }
+        Body { order, by, own: own.into_iter().map(Some).collect(), gone: vec![false; live], at, total: Some(total), live, cuts: Vec::new() }
     }
 
     /// The parts of `gone` split off, the side whose end `end` was linked by `joint` at `place` under the other end: each is marked
     /// gone where it is (false when one is not there, or when more are gone than kept: the body is no longer kept).
     #[doc(hidden)]
     pub fn cut<T>(&mut self, gone: &FxHashMap<InstanceId, T>, end: InstanceId, joint: InstanceId, place: u32) -> bool {
-        let mut first = usize::MAX;
         for part in gone.keys() {
             let Some(&index) = self.at.get(part) else { return false };
             let index = index as usize;
@@ -407,10 +398,9 @@ impl Body {
                 return false;
             }
             self.gone[index] = true;
-            first = first.min(index);
         }
         self.live -= gone.len();
-        self.sums.truncate(first);
+        self.total = None;
         self.cuts.push((end, joint, place, self.order.len()));
         2 * self.live >= self.order.len()
     }
@@ -441,6 +431,7 @@ impl Body {
             self.gone.push(false);
         }
         self.live += side.len();
+        self.total = None;
     }
 
     /// The side `side` (as [`extend`](Body::extend) takes it) linked by `joint` at `place` under `end` comes back where it was: when it
@@ -465,7 +456,7 @@ impl Body {
             self.gone[at as usize] = false;
         }
         self.live += indices.len();
-        self.sums.truncate(indices.iter().min().map_or(0, |&at| at as usize));
+        self.total = None;
         self.cuts.remove(cut);
         true
     }
@@ -473,7 +464,7 @@ impl Body {
     /// A side of one part (`side`, as [`extend`](Body::extend) takes it) linked by `joint` at `place` under `end` (`places` giving
     /// a joint's place under a part) joins where a walk of the joined parts takes it up: after the parts not gone that parts before
     /// `end` took up, and those `end` took up by joints before this one; before the rest, whose indices move up by one. The masses are
-    /// added again from it on at the next read; the sides split off no longer come back where they were ([`restore`](Body::restore)).
+    /// added again at the next read; the sides split off no longer come back where they were ([`restore`](Body::restore)).
     /// Whether it joined (`end` in the order, not gone).
     #[doc(hidden)]
     pub fn insert_one(&mut self, end: InstanceId, joint: InstanceId, place: u32, side: &[(InstanceId, u32, Option<InstanceId>)], places: impl Fn(InstanceId, InstanceId) -> u32) -> bool {
@@ -485,7 +476,7 @@ impl Body {
             by > from || by == from && link.is_some_and(|link| places(link, end) > place)
         };
         let at = (from as usize + 1..self.order.len()).find(|&index| !self.gone[index] && after(index)).unwrap_or(self.order.len());
-        let Body { order, by, own, gone, at: index_of, sums, live, cuts } = self;
+        let Body { order, by, own, gone, at: index_of, total, live, cuts } = self;
         order.insert(at, part);
         by.insert(at, (from, Some(joint)));
         own.insert(at, None);
@@ -504,26 +495,54 @@ impl Body {
         }
         index_of.insert(part, at as u32);
         *live += 1;
-        sums.truncate(at);
+        *total = None;
         cuts.clear();
         true
     }
 
-    /// The sum of the own masses of the parts not gone, in turn (each worked out by `own_of` once), from the last sum kept on.
+    /// The mass of the parts not gone, added up as the assembly's centre adds it (gravity/compound.rs `reduce`): each part's own after
+    /// those of the parts it took up, the lowest RootPriority's first and of equal ones the first taken up. Each part's own mass and
+    /// RootPriority are worked out by `own_of` once.
     #[doc(hidden)]
-    pub fn mass(&mut self, own_of: impl Fn(InstanceId) -> f32) -> f32 {
-        let mut sum = self.sums.last().copied().unwrap_or_else(|| std::iter::empty::<f32>().sum());
-        for index in self.sums.len()..self.order.len() {
-            if !self.gone[index] {
+    pub fn mass(&mut self, own_of: impl Fn(InstanceId) -> (f32, i64)) -> f32 {
+        if let Some(total) = self.total {
+            return total;
+        }
+        let live: Vec<usize> = (0..self.order.len()).filter(|&index| !self.gone[index]).collect();
+        let own: Vec<(f32, i64)> = live
+            .iter()
+            .map(|&index| {
                 let part = self.order[index];
-                sum += *self.own[index].get_or_insert_with(|| {
+                *self.own[index].get_or_insert_with(|| {
                     step();
                     own_of(part)
-                });
+                })
+            })
+            .collect();
+        // (each part's mass with those it took up; the parts one part took up stand together, after it)
+        let mut sums = vec![0.0f32; self.order.len()];
+        let mut end = live.len();
+        while end > 1 {
+            let by = self.by[live[end - 1]].0;
+            let mut start = end - 1;
+            while start > 1 && self.by[live[start - 1]].0 == by {
+                start -= 1;
             }
-            self.sums.push(sum);
+            let mut sum = 0.0f32;
+            let mut add = |place: usize| sum += sums[live[place]] + own[place].0;
+            if own[start..end].iter().all(|&(_, priority)| priority == own[start].1) {
+                (start..end).for_each(&mut add);
+            } else {
+                let mut taken: Vec<usize> = (start..end).collect();
+                taken.sort_by_key(|&place| own[place].1);
+                taken.into_iter().for_each(&mut add);
+            }
+            sums[by as usize] = sum;
+            end = start;
         }
-        sum
+        let total = live.first().map_or(0.0, |&root| sums[root] + own[0].0);
+        self.total = Some(total);
+        total
     }
 
     /// The parts not gone, in order

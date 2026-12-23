@@ -63,8 +63,9 @@ impl CompoundMass {
                     continue;
                 }
             }
-            // Where a release was unobserved, preserve the priority and joint-list traversal.
-            siblings.sort_unstable_by_key(|&i| (std::cmp::Reverse(priority(i)), i));
+            // Else the lowest priority is added first, and of equal ones the first in the joint list (Studio 0.751, a play test's
+            // server: one of studio_assembly_centres' 70 masses and 15 of its torques tell the first from the last).
+            siblings.sort_unstable_by_key(|&i| std::cmp::Reverse((priority(i), i)));
         }
         for &i in self.order.iter().rev() {
             let member = &mut self.members[i];

@@ -154,8 +154,9 @@ use in_engine::{
     attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld, drop_flipped,
     edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic, link_in,
     linked_pair, list_logged, listed_now, members, note_turning, order_from, parts_of, reference,
-    refresh_attached, refresh_centres, reindex, relink, root_rank, scan_and_take, setup_of, sibling_order,
-    take_homes, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
+    refresh_attached, refresh_centres, reindex, relink, root_priority, root_rank, scan_and_take, setup_of,
+    sibling_order, take_homes, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid,
+    world_of,
 };
 pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
 use crate::world::joints::in_physics::JointsInPhysics as _;
@@ -1021,8 +1022,8 @@ pub fn linked_parts_and_anchored_ready(state: &mut State, reflection: &Reflectio
 
 /// AssemblyMass and AssemblyCenterOfMass of `part`, as a client reads them (Studio 0.747, client and server,
 /// tools/parity/probes/assembly_mass.luau): over the parts of its assembly ([`members`]; two anchored parts welded together are two
-/// assemblies), each counted at its mass but a Massless one other than the root, the centre worked out about the root
-/// ([`mass_centre`]), so every part of the assembly reads the same; the mass is inf when the assembly holds an anchored part, from the
+/// assemblies), each counted at its mass but a Massless one other than the root, both added up the joints' tree to the root
+/// ([`centre_from_joint_frames`]), so every part of the assembly reads the same; the mass is inf when the assembly holds an anchored part, from the
 /// Anchored write on, and the centre still its parts'. A part linked to no other is an assembly of its own in a world (inf when
 /// anchored) and none outside every world, where it reads its own mass and position, anchored or not; it is its own root either
 /// way, so its Massless counts for nothing. `point` gives each part's position and mass (world/gravity.rs part_point). Kept with
@@ -1077,13 +1078,12 @@ pub fn kept_body(
                 return (mass, entry.at, entry.offset);
             }
         }
-        // (the root's walk, kept through the link changes since: the masses are added again from the first part they changed, nothing
-        // walked)
+        // (the root's walk, kept through the link changes since: the masses are added again, nothing walked)
         if !centre && state.mesh_collision.is_none()
             && let Some(root) = found.single_root().or_else(|| found.kept_root(part))
             && let Some(body) = bodies.get_mut(&root)
         {
-            let sum = body.mass(|other| counted(point(state, other), other == root));
+            let sum = body.mass(|other| (counted(point(state, other), other == root), root_priority(state, setup, other)));
             mass.insert(part, sum);
             return (sum, glam::Vec3::ZERO, glam::Vec3::ZERO);
         }
@@ -1117,21 +1117,21 @@ pub fn kept_body(
     if read && !listed {
         memo.reads.push(part);
     }
-    // (a free assembly's mass reads keep the walk from its root, the order its parts are summed in, for the link changes to come)
-    if free && rooted.is_none() {
+    // (a free assembly's mass reads keep the walk from its root, whose tree its parts are summed up, for the link changes to come;
+    // with physics on the order the parts were let go in counts too, which the walk doesn't hold)
+    if free && state.mesh_collision.is_none() {
         let kept = memo.bodies.len();
         match memo.bodies.get_mut(&root) {
             Some(body) => {
-                let sum = body.mass(|other| counted(point(state, other), other == root));
+                let sum = body.mass(|other| (counted(point(state, other), other == root), root_priority(state, setup, other)));
                 debug_assert!(body.parts().eq(order.iter().copied()), "a kept walk takes the assembly up in its order");
                 debug_assert_eq!(sum.to_bits(), total.to_bits(), "a kept walk sums the masses as the read does");
             }
             None if kept < KEPT_BODIES => {
                 let walk = walk_order(&found.links.borrow(), root, None);
                 debug_assert!(walk.iter().map(|&(other, ..)| other).eq(order.iter().copied()), "a walk from the root takes the assembly up in its order");
-                let own: Vec<f32> = points.iter().map(|&(_, own)| own).collect();
-                let body = Body::new(walk, &own);
-                debug_assert_eq!(body.sums.last().map(|sum| sum.to_bits()), Some(total.to_bits()), "a kept walk sums the masses as the read does");
+                let own = order.iter().zip(&points).map(|(&other, &(_, own))| (own, root_priority(state, setup, other))).collect();
+                let body = Body::new(walk, own, total);
                 memo.bodies.insert(root, body);
             }
             None => {}
@@ -1200,7 +1200,7 @@ fn joined_centre(
     state: &mut State, reflection: &Reflection, setup: &Setup, found: &Component,
     order: &[InstanceId], member: impl FnMut(glam::Vec3, f32),
 ) -> Option<(f32, glam::Vec3, glam::Vec3)> {
-    if state.mesh_collision.is_none() || order.len() == 1 { return None; }
+    if order.len() == 1 { return None; }
     let tree = assemblies_of(state, reflection, setup, found, order[0], None, true);
     let (assembly, ..) = tree.of(order[0])?;
     Some(centre_from_joint_frames(state, setup, assembly, member))

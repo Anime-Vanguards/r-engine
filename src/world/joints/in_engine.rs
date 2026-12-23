@@ -1835,7 +1835,8 @@ pub fn sibling_order(state: &State, setup: &Setup, part: InstanceId) -> SiblingO
     }
 }
 
-fn root_priority(state: &State, setup: &Setup, part: InstanceId) -> i64 {
+#[doc(hidden)]
+pub fn root_priority(state: &State, setup: &Setup, part: InstanceId) -> i64 {
     state.dom.number(part, setup.root_priority).unwrap_or(0.0) as i64
 }
 
@@ -2203,7 +2204,9 @@ pub fn assembly_parts(state: &mut State, reflection: &Reflection, part: Instance
     }
 }
 
-/// Each subtree passes its centre through its parent joint. The world velocity offset starts at the root part's own centre of mass.
+/// Each subtree passes its centre through its parent joint, so where the parts were last placed, a float step off or not, counts for
+/// nothing but the root's (Studio 0.751, a play test's server: tools/parity/probes/studio_assembly_centres.luau, the masses, centres
+/// and inertia of 70 assemblies of one to five blocks). The world velocity offset starts at the root part's own centre of mass.
 #[doc(hidden)]
 pub fn centre_from_joint_frames(
     state: &State, setup: &Setup, assembly: &Assembly, mut member: impl FnMut(glam::Vec3, f32),
@@ -2244,7 +2247,7 @@ pub fn refresh_centres(state: &State, setup: &Setup, found: &Component) {
             continue;
         }
         let (Some(order), Some(&total)) = (members.get(&part), mass.get(&part)) else { continue };
-        if state.mesh_collision.is_some() && order.len() > 1 {
+        if order.len() > 1 {
             let tree = found.tree.borrow();
             let Some((assembly, ..)) = tree.as_ref().and_then(|tree| tree.of(part)) else { continue };
             let (_, at, offset) = centre_from_joint_frames(state, setup, assembly, |_, _| {});

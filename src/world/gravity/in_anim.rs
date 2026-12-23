@@ -26,10 +26,8 @@ pub fn motion_at(lua: &Lua, engine: &Rc<Engine>, setup: &Setup, id: InstanceId, 
     let offset = point - Vec3::from(pose.translation);
     // Both Studio 0.747 events/point-velocity takes round the displacement through
     // the root's axes. At (310, 60, 40) the common point reads X = 0.312244773.
-    let offset = if engine.options.physics {
-        let axes = Mat3::from(pose.matrix3);
-        axes * (axes.transpose() * offset)
-    } else { offset };
+    let axes = Mat3::from(pose.matrix3);
+    let offset = axes * (axes.transpose() * offset);
     Ok((velocity + spin.cross(offset), spin))
 }
 
