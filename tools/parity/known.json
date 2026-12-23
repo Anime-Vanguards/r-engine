@@ -497,6 +497,46 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"slow motor placed true turned true\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
+	"studio_invalid_writes": [
+		{
+			"line": "Repaired-write Workspace 108 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 0 0 0",
+			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
+		},
+		{
+			"line": "Linear-write Workspace 120 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
+			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
+		},
+		{
+			"line": "Angular-write Workspace 132 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 1 2 3",
+			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
+		},
+		{
+			"line": "InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
+			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
+		}
+	],
+	"studio_joint_membership": [
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
+		},
+		{
+			"line": "hub.recursive hub,spoke3",
+			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
+		}
+	],
 	"service_answers": [
 		{
 			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",

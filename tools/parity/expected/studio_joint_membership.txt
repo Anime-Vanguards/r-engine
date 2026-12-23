@@ -1,0 +1,209 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 207 of 207 lines all 3 sessions print alike; frame time 23.4 fps (mean 42.67 ms, sd 31.76 ms, 8.02-142.18 ms over 60 Heartbeats) / 87.2 fps (mean 11.47 ms, sd 8.22 ms, 3.00-57.05 ms over 60 Heartbeats) / 136.1 fps (mean 7.35 ms, sd 4.05 ms, 2.99-30.22 ms over 60 Heartbeats); recording parity/studio_joint_membership/2026-12-23-094522-237897
+# captured: 2026-12-23
+HingeConstraint.state true true true true true true false
+BallSocketConstraint.state true true true true true true false
+PrismaticConstraint.state true true true true true true false
+CylindricalConstraint.state true true true true true true false
+UniversalConstraint.state true true true true true true false
+SpringConstraint.state true true true true true true false
+RopeConstraint.state true true true true true true false
+RodConstraint.state true true true true true true false
+TorsionSpringConstraint.state true true true true true true false
+PlaneConstraint.state true true true true true true false
+AlignPosition.state true true true true true true false
+AlignOrientation.state true true true true true true false
+LinearVelocity.state true true true true true false false
+AngularVelocity.state true true true true true false false
+VectorForce.state true true true true true true false
+Torque.state true true true true true true false
+LineForce.state true true true true true true false
+hub.joints joint1,joint2,joint3,joint4
+hub.attachments joint1,joint2,joint4
+hub.direct hub,spoke3
+hub.recursive hub,spoke3
+HingeConstraint.state true true true true true true false
+BallSocketConstraint.state true true true true true true false
+PrismaticConstraint.state true true true true true true false
+CylindricalConstraint.state true true true true true true false
+UniversalConstraint.state true true true true true true false
+SpringConstraint.state true true true true true true false
+RopeConstraint.state true true true true true true false
+RodConstraint.state true true true true true true false
+TorsionSpringConstraint.state true true true true true true false
+PlaneConstraint.state true true true true true true false
+AlignPosition.state true true true true true true false
+AlignOrientation.state true true true true true true false
+LinearVelocity.state true false true true true false false
+AngularVelocity.state true false true true true false false
+VectorForce.state true true true true true true false
+Torque.state true true true true true true false
+LineForce.state true true true true true true false
+hub.joints joint4,joint2,joint3
+hub.attachments joint1,joint2,joint4
+hub.direct hub,spoke3
+hub.recursive hub,spoke3
+HingeConstraint.state false false true true false false false
+BallSocketConstraint.state false false true true false false false
+PrismaticConstraint.state false false true true false false false
+CylindricalConstraint.state false false true true false false false
+UniversalConstraint.state false false true true false false false
+SpringConstraint.state false false true true false false false
+RopeConstraint.state false false true true false false false
+RodConstraint.state false false true true false false false
+TorsionSpringConstraint.state false false true true false false false
+PlaneConstraint.state false false true true false false false
+AlignPosition.state false false true true false false false
+AlignOrientation.state false false true true false false false
+LinearVelocity.state false false true true false false false
+AngularVelocity.state false false true true false false false
+VectorForce.state false false true true false false false
+Torque.state false false true true false false false
+LineForce.state false false true true false false false
+HingeConstraint.state true false true false false false false
+BallSocketConstraint.state true false true false false false false
+PrismaticConstraint.state true false true false false false false
+CylindricalConstraint.state true false true false false false false
+UniversalConstraint.state true false true false false false false
+SpringConstraint.state true false true false false false false
+RopeConstraint.state true false true false false false false
+RodConstraint.state true false true false false false false
+TorsionSpringConstraint.state true false true false false false false
+PlaneConstraint.state true false true false false false false
+AlignPosition.state true false true false false false false
+AlignOrientation.state true false true false false false false
+LinearVelocity.state true false true false true false false
+AngularVelocity.state true false true false true false false
+VectorForce.state true false true false true false false
+Torque.state true false true false true false false
+LineForce.state true false true false false false false
+HingeConstraint.state true false true false false false false
+BallSocketConstraint.state true false true false false false false
+PrismaticConstraint.state true false true false false false false
+CylindricalConstraint.state true false true false false false false
+UniversalConstraint.state true false true false false false false
+SpringConstraint.state true false true false false false false
+RopeConstraint.state true false true false false false false
+RodConstraint.state true false true false false false false
+TorsionSpringConstraint.state true false true false false false false
+PlaneConstraint.state true false true false false false false
+AlignPosition.state true false true false false false false
+AlignOrientation.state true false true false false false false
+LinearVelocity.state true false true false true false false
+AngularVelocity.state true false true false true false false
+VectorForce.state true false true false false false false
+Torque.state true false true false false false false
+LineForce.state true false true false false false false
+hub.joints joint4,joint3
+hub.attachments joint1,joint4
+hub.direct hub,spoke3
+hub.recursive hub,spoke3
+HingeConstraint.state true false true true true true true
+BallSocketConstraint.state true false true true true true true
+PrismaticConstraint.state true false true true true true true
+CylindricalConstraint.state true false true true true true true
+UniversalConstraint.state true false true true true true true
+SpringConstraint.state true false true true true true true
+RopeConstraint.state true false true true true true true
+RodConstraint.state true false true true true true true
+TorsionSpringConstraint.state true false true true true true true
+PlaneConstraint.state true false true true true true true
+AlignPosition.state true false true true true true true
+AlignOrientation.state true false true true true true true
+LinearVelocity.state true true true true true false true
+AngularVelocity.state true true true true true false true
+VectorForce.state true false true true true true true
+Torque.state true false true true true true true
+LineForce.state true false true true true true true
+HingeConstraint.state true false true true false false false
+BallSocketConstraint.state true false true true false false false
+PrismaticConstraint.state true false true true false false false
+CylindricalConstraint.state true false true true false false false
+UniversalConstraint.state true false true true false false false
+SpringConstraint.state true false true true false false false
+RopeConstraint.state true false true true false false false
+RodConstraint.state true false true true false false false
+TorsionSpringConstraint.state true false true true false false false
+PlaneConstraint.state true false true true false false false
+AlignPosition.state true false true true false false false
+AlignOrientation.state true false true true false false false
+LinearVelocity.state true true true true true false false
+AngularVelocity.state true true true true true false false
+VectorForce.state true false true true false false false
+Torque.state true false true true false false false
+LineForce.state true false true true false false false
+HingeConstraint.state true true true true true true false
+BallSocketConstraint.state true true true true true true false
+PrismaticConstraint.state true true true true true true false
+CylindricalConstraint.state true true true true true true false
+UniversalConstraint.state true true true true true true false
+SpringConstraint.state true true true true true true false
+RopeConstraint.state true true true true true true false
+RodConstraint.state true true true true true true false
+TorsionSpringConstraint.state true true true true true true false
+PlaneConstraint.state true true true true true true false
+AlignPosition.state true true true true true true false
+AlignOrientation.state true true true true true true false
+LinearVelocity.state true true true true true false false
+AngularVelocity.state true true true true true false false
+VectorForce.state true true true true true true false
+Torque.state true true true true true true false
+LineForce.state true true true true true true false
+hub.joints joint4,joint3,joint2
+hub.attachments joint1,joint4,joint2
+hub.direct hub,spoke3
+hub.recursive hub,spoke3
+HingeConstraint.state true false false false false false false
+BallSocketConstraint.state true false false false false false false
+PrismaticConstraint.state true false false false false false false
+CylindricalConstraint.state true false false false false false false
+UniversalConstraint.state true false false false false false false
+SpringConstraint.state true false false false false false false
+RopeConstraint.state true false false false false false false
+RodConstraint.state true false false false false false false
+TorsionSpringConstraint.state true false false false false false false
+PlaneConstraint.state true false false false false false false
+AlignPosition.state true false false false false false false
+AlignOrientation.state true false false false false false false
+LinearVelocity.state true false false false false false false
+AngularVelocity.state true false false false false false false
+VectorForce.state true false false false false false false
+Torque.state true false false false false false false
+LineForce.state true false false false false false false
+HingeConstraint.state true true true true true true false
+BallSocketConstraint.state true true true true true true false
+PrismaticConstraint.state true true true true true true false
+CylindricalConstraint.state true true true true true true false
+UniversalConstraint.state true true true true true true false
+SpringConstraint.state true true true true true true false
+RopeConstraint.state true true true true true true false
+RodConstraint.state true true true true true true false
+TorsionSpringConstraint.state true true true true true true false
+PlaneConstraint.state true true true true true true false
+AlignPosition.state true true true true true true false
+AlignOrientation.state true true true true true true false
+LinearVelocity.state true true true true true false false
+AngularVelocity.state true true true true true false false
+VectorForce.state true true true true true true false
+Torque.state true true true true true true false
+LineForce.state true true true true true true false
+hub.joints joint4,joint3,joint2,joint1
+hub.attachments joint1,joint4,joint2
+hub.direct hub,spoke3
+hub.recursive hub,spoke3
+HingeConstraint.state true true true true true true false
+BallSocketConstraint.state true true true true true true false
+PrismaticConstraint.state true true true true true true false
+CylindricalConstraint.state true true true true true true false
+UniversalConstraint.state true true true true true true false
+SpringConstraint.state true true true true true true false
+RopeConstraint.state true true true true true true false
+RodConstraint.state true true true true true true false
+TorsionSpringConstraint.state true true true true true true false
+PlaneConstraint.state true true true true true true false
+AlignPosition.state true true true true true true false
+AlignOrientation.state true true true true true true false
+LinearVelocity.state true true true true true false false
+AngularVelocity.state true true true true true false false
+VectorForce.state true true true true true true false
+Torque.state true true true true true true false
+LineForce.state true true true true true true false
