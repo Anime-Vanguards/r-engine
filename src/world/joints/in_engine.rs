@@ -2544,6 +2544,14 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
     }
 }
 
+/// What a clone of an instance of `class` leaves out: a Motor's CurrentAngle, which reads 0 on the copy (Studio 0.751,
+/// tools/parity/probes/motor_goal_writes.luau).
+#[doc(hidden)]
+pub fn unsaved_angle(state: &State, reflection: &Reflection, class: ClassId) -> Option<NameId> {
+    let setup = state.joints.setup.as_ref()?;
+    setup.motor.is_some_and(|motor| reflection.class(class).is_a(motor)).then_some(setup.current_angle).flatten()
+}
+
 /// Notes `motor` as turning when its CurrentAngle is not its DesiredAngle and it has a MaxVelocity ([`step_motors`]).
 #[doc(hidden)]
 pub fn note_turning(state: &mut State, reflection: &Reflection, setup: &Setup, motor: InstanceId) {
@@ -2554,6 +2562,31 @@ pub fn note_turning(state: &mut State, reflection: &Reflection, setup: &Setup, m
     let (current, desired, velocity) = (read(setup.current_angle), read(setup.desired_angle), read(setup.max_velocity));
     if velocity != 0.0 && current != desired {
         state.joints.turning.insert(motor);
+    }
+}
+
+/// The active joints a change took out of their parts' lists, and the parts whose lists they left, for its price (cost.rs
+/// JOINT_TAKEN_OUT, JOINT_LIST_LEFT).
+#[derive(Default)]
+#[doc(hidden)]
+pub struct TakenOut {
+    #[doc(hidden)]
+    pub joints: usize,
+    lists: FxHashSet<InstanceId>,
+}
+
+impl TakenOut {
+    /// A joint left the lists of `parts`.
+    #[doc(hidden)]
+    pub fn joint(&mut self, parts: [InstanceId; 2]) {
+        self.joints += 1;
+        self.lists.extend(parts);
+    }
+
+    /// What a playing client spends on them, beyond the Parent write.
+    #[doc(hidden)]
+    pub fn price(&self) -> f64 {
+        self.joints as f64 * crate::cost::JOINT_TAKEN_OUT + self.lists.len() as f64 * crate::cost::JOINT_LIST_LEFT
     }
 }
 

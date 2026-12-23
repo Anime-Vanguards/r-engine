@@ -207,12 +207,11 @@ pub fn install(engine: &Rc<Engine>) {
         list(lua, engine, &found)
     }));
 
-    // Motor:SetDesiredAngle writes DesiredAngle (a float argument)
+    // Motor:SetDesiredAngle writes DesiredAngle (a float argument), without its Changed event
     if let Some(motor) = class("Motor") {
         add(motor, "SetDesiredAngle", method(|lua, engine, id, args| {
             let angle = camera::float_argument(lua, engine, args, 1)?;
-            let key = LuaValue::String(lua.create_string("DesiredAngle")?);
-            crate::lua::instance::assign(lua, engine, id, &key, &LuaValue::Number(f64::from(angle)))?;
+            super::super::joints::aim(engine, id, angle, true);
             Ok(none())
         }));
     }

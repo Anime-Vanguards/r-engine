@@ -23,7 +23,6 @@ pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
     pub use r_engine_base::derived::in_base;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
     pub use r_engine_engine::derived::in_engine;
 }
 pub mod dom {
@@ -463,7 +462,6 @@ pub mod services {
         pub use r_engine_kinds::services::video_frame::in_kinds;
     }
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::MethodFn;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::getter;
 }
 pub mod signal {
     pub use r_engine_engine::signal::*;

@@ -29,6 +29,7 @@ pub mod derived {
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ReadFn;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ViewEvents;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::brick_color3;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::DeriveWrapper;

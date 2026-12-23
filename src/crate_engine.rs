@@ -870,6 +870,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::rotate_parts;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::setup_of;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::stored;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::unsaved_angle;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::world_root;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::CONSTRAINT;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;

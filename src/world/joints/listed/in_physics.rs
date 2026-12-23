@@ -4,7 +4,8 @@ use super::*;
 use crate::reflection::ClassId;
 use super::super::Kind;
 
-pub(crate) fn kind(reflection: &Reflection, class: ClassId) -> Kind {
+#[doc(hidden)]
+pub fn kind(reflection: &Reflection, class: ClassId) -> Kind {
     if ["Rotate", "RotateP", "RotateV"].iter().any(|name| reflection.is_a(class, name)) { return Kind::Rotate; }
     if !reflection.is_a(class, "Constraint") { return Kind::Other; }
     let ends = if ["VectorForce", "Torque"].iter().any(|name| reflection.is_a(class, name)) { Ends::Force }

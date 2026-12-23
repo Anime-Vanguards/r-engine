@@ -374,7 +374,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
             crate::luau_profile::engine_step("joints", || crate::world::joints::step_transforms(engine));
             // (the legacy motors turn toward their DesiredAngle: world/joints.rs step_motors)
-            crate::luau_profile::engine_step("joints", || crate::world::joints::step_motors(engine));
+            crate::luau_profile::engine_step("joints", || crate::world::joints::step_motors(engine, now, delta));
             let physics_signals = crate::luau_profile::engine_step("physics", || {
                 if engine.options.physics {
                     crate::world::physics::step(engine, delta)

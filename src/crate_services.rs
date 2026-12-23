@@ -1001,7 +1001,7 @@ pub mod styles {
         pub use r_engine_engine::styles::transition::*;
         pub use r_engine_gui::styles::transition::in_gui;
     }
-    
+    #[allow(unused_imports)] pub(crate) use crate::styles::in_services::install;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::Behaviors;
     #[allow(unused_imports)] pub(crate) use r_engine_gui::styles::resolve::pass;
@@ -1165,6 +1165,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::step;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::Shapes;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::Surfaces;
+        pub use r_engine_world::world::joints::in_world::install;
         pub use r_engine_world::world::joints::in_world::move_alone;
         pub use r_engine_world::world::joints::in_world::property_changed;
         pub use r_engine_world::world::joints::in_world::reparented;

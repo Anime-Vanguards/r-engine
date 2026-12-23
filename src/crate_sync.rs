@@ -701,6 +701,7 @@ pub mod world {
         pub use r_engine_services::world::joints::in_services::make_joints;
         pub use r_engine_services::world::joints::in_services::make_model_joints;
         pub use r_engine_services::world::joints::in_services::unjoin_from_outsiders;
+        pub use r_engine_world::world::joints::in_world::install;
         pub use r_engine_world::world::joints::in_world::move_alone;
         pub use r_engine_world::world::joints::in_world::property_changed;
         pub use r_engine_world::world::joints::in_world::reparented;

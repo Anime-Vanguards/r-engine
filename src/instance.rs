@@ -593,7 +593,8 @@ fn fire_changed_only(state: &mut State, reflection: &Reflection, id: InstanceId,
     fire_measured(state, signal, vec![Value::String(Str::from(reflection.name(name)))], SignalKind::Changed);
 }
 
-fn fire_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
+#[doc(hidden)]
+pub fn fire_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
     let Some(signals) = state.dom.at(id).cold().signals.as_deref() else {
         return;
     };
@@ -1125,6 +1126,9 @@ fn copy_one(
     // a server: tools/parity/probes/loopback/camera_not_replicated.luau))
     if props.get(K::CurrentCamera as NameId).is_some() && &*reflection.class(class).name == "ViewportFrame" {
         props.own_mut().retain(|(name, _)| *name != K::CurrentCamera as NameId);
+    }
+    if let Some(angle) = crate::world::joints::unsaved_angle(state, reflection, class).filter(|&angle| props.get(angle).is_some()) {
+        props.own_mut().retain(|(name, _)| *name != angle);
     }
     let copied_flags = source.flags
         & (flags::SCRIPT_CREATED | flags::STUDIO_ONLY | flags::MATERIALIZED | flags::JSON_MODULE | flags::HOLDS_REFS);

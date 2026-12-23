@@ -14391,11 +14391,11 @@ fn the_broadphase_follows_parts_moved_below_one_another() {
     }
 }
 
-/// The legacy motors (world/joints.rs legacy_angle, step_motors; Studio 0.747, a playing client and its server,
+/// The legacy motors (world/joints.rs legacy_angle, step_motors, holds; a playing client and its server, Studio 0.747 and 0.751,
 /// tools/parity/probes/part_rules.luau and rigid_joints.luau): CurrentAngle turns Part1 about C0's Z at once (from Part1's side the
-/// same way), each simulation step turns it toward DesiredAngle in quarter steps of MaxVelocity (none while less than a quarter step
-/// is left; a NaN turns it down), a Motor6D's Transform once written replaces its angle, a Position write's C1 keeps the turn, and a
-/// loose motor does not turn.
+/// same way), each simulation step turns it toward DesiredAngle by MaxVelocity a 60th of a second and lands on it (a NaN turns it
+/// down), a DesiredAngle near the one it has changes nothing, a Motor6D's Transform once written replaces its angle, a Position
+/// write's C1 keeps the turn, and a loose motor does not turn.
 #[test]
 fn legacy_motors_turn_toward_their_desired_angle() {
     let (lua, engine) = start_play();
@@ -14426,7 +14426,6 @@ fn legacy_motors_turn_toward_their_desired_angle() {
         M.DesiredAngle = 1
         task.wait()
         Is(M.CurrentAngle, 0.25, "no MaxVelocity, no turn")
-        -- (steps of a quarter of 0.25 land on 1 exactly)
         M.MaxVelocity = 0.25
         task.wait()
         Is(M.CurrentAngle, 0.5, "a frame turns MaxVelocity")
@@ -14436,8 +14435,19 @@ fn legacy_motors_turn_toward_their_desired_angle() {
         Is(M.CurrentAngle, 1, "it reaches DesiredAngle")
         Near(Arm.CFrame, Base.CFrame * CFrame.new(0, 0, 1.5) * CFrame.Angles(0, 0, 1) * CFrame.new(0, 0, 1.5), "turned there")
         M.DesiredAngle = 1.05
+        Is(M.DesiredAngle, 1, "a DesiredAngle near the one it has")
         task.wait()
-        Is(M.CurrentAngle, 1, "less than a quarter step left")
+        Is(M.CurrentAngle, 1, "it stays")
+        M.CurrentAngle, M.MaxVelocity, M.DesiredAngle = 0.1, 0.3, 0.9
+        for _, Angle in { "0.400000006", "0.700000048", "0.899999976", "0.899999976" } do
+            task.wait()
+            Is(string.format("%.9g", M.CurrentAngle), Angle, "it lands on DesiredAngle")
+        end
+        M.DesiredAngle = 0.1
+        for _, Angle in { "0.599999964", "0.299999952", "0.100000001" } do
+            task.wait()
+            Is(string.format("%.9g", M.CurrentAngle), Angle, "and back")
+        end
         M.MaxVelocity, M.DesiredAngle = 0.1, 0 / 0
         task.wait()
         assert(math.abs(M.CurrentAngle - 0.9) < 1e-6, `a NaN turns it down: {M.CurrentAngle}`)

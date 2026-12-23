@@ -128,3 +128,28 @@ impl JointsInPhysics for Joints {
         Some(found)
     }
 }
+
+/// Methods of `TakenOut` that need what only this crate and those above it have
+pub(crate) trait TakenOutInPhysics: ::core::marker::Sized {
+    /// Takes the active joints of `part` out of their parts' lists, the last named first (it is in no world now).
+    fn part(&mut self, joints: &mut Joints, part: InstanceId);
+}
+
+impl TakenOutInPhysics for TakenOut {
+    fn part(&mut self, joints: &mut Joints, part: InstanceId) {
+        // (the list of every kind by the same rule, no price of its own: [`Joints::listed`])
+        if let Some(list) = joints.listed.get(&part) {
+            for joint in last_named_first(joints, part, list.iter().copied()) {
+                joints.detach_listed(joint);
+            }
+        }
+        let Some(list) = joints.attached.get(&part) else { return };
+        let order = last_named_first(joints, part, list.iter().copied());
+        for joint in order {
+            if let Some(places) = joints.attached_parts.get(&joint) {
+                self.joint(places.map(|(part, _)| part));
+                joints.detach(joint);
+            }
+        }
+    }
+}
