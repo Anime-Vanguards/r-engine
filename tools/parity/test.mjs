@@ -182,9 +182,8 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	try {
 		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
 		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
-		// (and what run.mjs reads a recording's source with)
-		fs.mkdirSync(path.join(root, "tools", "parity-page"));
-		fs.copyFileSync(path.join(source, "..", "parity-page", "collect.mjs"), path.join(root, "tools", "parity-page", "collect.mjs"));
+		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
+		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
 		fs.writeFileSync(path.join(here, "probes", "waits.luau"), 'print("a client")\n');
 		fs.writeFileSync(path.join(here, "probes", "loopback", "waits.luau"), '-- parity: loopback seconds=5\n--- server\nP.player()\nprint("a server")\n--- client\nprint("a client")\n');
