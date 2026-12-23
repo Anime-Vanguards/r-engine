@@ -1,0 +1,450 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 448 of 480 lines all 3 sessions print alike; frame time 212.1 fps (mean 4.71 ms, sd 3.02 ms, 0.99-23.09 ms over 60 Heartbeats) / 202.2 fps (mean 4.95 ms, sd 3.25 ms, 0.00-16.12 ms over 60 Heartbeats) / 141.6 fps (mean 7.06 ms, sd 7.45 ms, 0.00-43.84 ms over 60 Heartbeats); recording parity/joined_part_digits/2026-12-23-095708-86326b
+# captured: 2026-12-23
+Weld 1 turned first joined 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+Weld 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+Weld 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+Weld 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+Weld 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0
+Weld 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0
+Weld 1 turned second joined 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned first, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned first, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned first, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned first, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+Weld 1 turned first, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+Weld 1 turned first, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Weld 1 turned first, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Weld 1 turned second, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned second, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned second, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+Weld 1 turned second, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+Weld 1 turned second, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+Weld 1 turned second, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Weld 1 turned second, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Weld 2 turned first before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Weld 2 turned first joined 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Weld 2 turned first joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Weld 2 turned first a frame later 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first turned part written 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first tip written 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first moved up 310 76 40 312 77.0000153 40.0000076
+Weld 2 turned first tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+Weld 2 turned first joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+Weld 2 turned second before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Weld 2 turned second joined 310 60 40 312 61 40
+Weld 2 turned second joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Weld 2 turned second joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Weld 2 turned second a frame later 310 60 40 312 61 40
+Weld 2 turned second turned part written 310 60 40 312 61 40
+Weld 2 turned second tip put back 310 60 40 312 61 40
+Weld 2 turned second joint gone 310 60 40 312 61 40
+Weld 2 turned first, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Weld 2 turned first, anchored joined 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Weld 2 turned first, anchored joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Weld 2 turned first, anchored a frame later 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first, anchored turned part written 310 60 40 312 61.0000114 40.0000076
+Weld 2 turned first, anchored tip written 310 59.9999962 39.9999962 312 61.0000076 40.0000038
+Weld 2 turned first, anchored moved up 310 76 39.9999962 312 77.0000153 40.0000038
+Weld 2 turned first, anchored tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+Weld 2 turned first, anchored joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+Weld 2 turned second, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Weld 2 turned second, anchored joined 310 60 40 312 61 40
+Weld 2 turned second, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Weld 2 turned second, anchored joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Weld 2 turned second, anchored a frame later 310 60 40 312 61 40
+Weld 2 turned second, anchored turned part written 310 60 40 312 61 40
+Weld 2 turned second, anchored tip written 310 59.9999962 39.9999962 312 60.9999962 39.9999962
+Weld 2 turned second, anchored moved up 310 76 39.9999962 312 77 39.9999962
+Weld 2 turned second, anchored tip put back 310 60 40 312 61 40
+Weld 2 turned second, anchored joint gone 310 60 40 312 61 40
+Weld 3 turned first joined 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first a frame later 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first turned part written 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first tip written 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first moved up 4010 636 1600 4012 637.000183 1600
+Weld 3 turned first tip put back 4010 619.999817 1600 4012 621 1600
+Weld 3 turned first joint gone 4010 619.999817 1600 4012 621 1600
+Weld 3 turned second joined 4010 620 1600 4012 621 1600
+Weld 3 turned second a frame later 4010 620 1600 4012 621 1600
+Weld 3 turned second turned part written 4010 620 1600 4012 621 1600
+Weld 3 turned second tip put back 4010 620 1600 4012 621 1600
+Weld 3 turned second joint gone 4010 620 1600 4012 621 1600
+Weld 3 turned first, anchored joined 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first, anchored a frame later 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first, anchored turned part written 4010 620 1600 4012 621.000183 1600
+Weld 3 turned first, anchored tip written 4010 620.000122 1600 4012 621.000305 1600
+Weld 3 turned first, anchored moved up 4010 636.000122 1600 4012 637.000305 1600
+Weld 3 turned first, anchored tip put back 4010 619.999817 1600 4012 621 1600
+Weld 3 turned first, anchored joint gone 4010 619.999817 1600 4012 621 1600
+Weld 3 turned second, anchored joined 4010 620 1600 4012 621 1600
+Weld 3 turned second, anchored a frame later 4010 620 1600 4012 621 1600
+Weld 3 turned second, anchored turned part written 4010 620 1600 4012 621 1600
+Weld 3 turned second, anchored tip written 4010 620.000122 1600 4012 621.000122 1600
+Weld 3 turned second, anchored moved up 4010 636.000122 1600 4012 637.000122 1600
+Weld 3 turned second, anchored tip put back 4010 620 1600 4012 621 1600
+Weld 3 turned second, anchored joint gone 4010 620 1600 4012 621 1600
+Motor6D 1 turned first joined 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+Motor6D 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+Motor6D 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+Motor6D 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+Motor6D 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0
+Motor6D 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0
+Motor6D 1 turned second joined 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned first, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned first, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned first, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned first, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+Motor6D 1 turned first, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+Motor6D 1 turned first, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Motor6D 1 turned first, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Motor6D 1 turned second, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned second, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned second, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+Motor6D 1 turned second, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+Motor6D 1 turned second, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+Motor6D 1 turned second, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Motor6D 1 turned second, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+Motor6D 2 turned first before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Motor6D 2 turned first joined 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Motor6D 2 turned first joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Motor6D 2 turned first a frame later 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first turned part written 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+Motor6D 2 turned first joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+Motor6D 2 turned second before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Motor6D 2 turned second joined 310 60 40 312 61 40
+Motor6D 2 turned second joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Motor6D 2 turned second joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Motor6D 2 turned second a frame later 310 60 40 312 61 40
+Motor6D 2 turned second turned part written 310 60 40 312 61 40
+Motor6D 2 turned second tip written 310 60 40 312 61 40
+Motor6D 2 turned second moved up 310 76 40 312 77 40
+Motor6D 2 turned second tip put back 310 60 40 312 61 40
+Motor6D 2 turned second joint gone 310 60 40 312 61 40
+Motor6D 2 turned first, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Motor6D 2 turned first, anchored joined 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Motor6D 2 turned first, anchored joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Motor6D 2 turned first, anchored a frame later 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first, anchored turned part written 310 60 40 312 61.0000114 40.0000076
+Motor6D 2 turned first, anchored tip written 310 59.9999962 39.9999962 312 61.0000076 40.0000038
+Motor6D 2 turned first, anchored moved up 310 76 39.9999962 312 77.0000153 40.0000038
+Motor6D 2 turned first, anchored tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+Motor6D 2 turned first, anchored joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+Motor6D 2 turned second, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+Motor6D 2 turned second, anchored joined 310 60 40 312 61 40
+Motor6D 2 turned second, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+Motor6D 2 turned second, anchored joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+Motor6D 2 turned second, anchored a frame later 310 60 40 312 61 40
+Motor6D 2 turned second, anchored turned part written 310 60 40 312 61 40
+Motor6D 2 turned second, anchored tip written 310 59.9999962 39.9999962 312 60.9999962 39.9999962
+Motor6D 2 turned second, anchored moved up 310 76 39.9999962 312 77 39.9999962
+Motor6D 2 turned second, anchored tip put back 310 60 40 312 61 40
+Motor6D 2 turned second, anchored joint gone 310 60 40 312 61 40
+Motor6D 3 turned first joined 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first a frame later 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first turned part written 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first tip written 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first moved up 4010 636 1600 4012 637.000183 1600
+Motor6D 3 turned first tip put back 4010 619.999817 1600 4012 621 1600
+Motor6D 3 turned first joint gone 4010 619.999817 1600 4012 621 1600
+Motor6D 3 turned second joined 4010 620 1600 4012 621 1600
+Motor6D 3 turned second a frame later 4010 620 1600 4012 621 1600
+Motor6D 3 turned second turned part written 4010 620 1600 4012 621 1600
+Motor6D 3 turned second tip put back 4010 620 1600 4012 621 1600
+Motor6D 3 turned second joint gone 4010 620 1600 4012 621 1600
+Motor6D 3 turned first, anchored joined 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first, anchored a frame later 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first, anchored turned part written 4010 620 1600 4012 621.000183 1600
+Motor6D 3 turned first, anchored tip written 4010 620.000122 1600 4012 621.000305 1600
+Motor6D 3 turned first, anchored moved up 4010 636.000122 1600 4012 637.000305 1600
+Motor6D 3 turned first, anchored tip put back 4010 619.999817 1600 4012 621 1600
+Motor6D 3 turned first, anchored joint gone 4010 619.999817 1600 4012 621 1600
+Motor6D 3 turned second, anchored joined 4010 620 1600 4012 621 1600
+Motor6D 3 turned second, anchored a frame later 4010 620 1600 4012 621 1600
+Motor6D 3 turned second, anchored turned part written 4010 620 1600 4012 621 1600
+Motor6D 3 turned second, anchored tip written 4010 620.000122 1600 4012 621.000122 1600
+Motor6D 3 turned second, anchored moved up 4010 636.000122 1600 4012 637.000122 1600
+Motor6D 3 turned second, anchored tip put back 4010 620 1600 4012 621 1600
+Motor6D 3 turned second, anchored joint gone 4010 620 1600 4012 621 1600
+ManualWeld 1 turned first joined 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+ManualWeld 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+ManualWeld 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+ManualWeld 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+ManualWeld 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0
+ManualWeld 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0
+ManualWeld 1 turned second joined 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned second a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+ManualWeld 1 turned second turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+ManualWeld 1 turned second tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+ManualWeld 1 turned second moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+ManualWeld 1 turned second tip put back 0 0 -3.57627869e-07 2 1 0
+ManualWeld 1 turned second joint gone 0 0 -3.57627869e-07 2 1 0
+ManualWeld 1 turned first, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned first, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned first, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned first, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+ManualWeld 1 turned first, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+ManualWeld 1 turned first, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+ManualWeld 1 turned first, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+ManualWeld 1 turned second, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned second, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned second, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+ManualWeld 1 turned second, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+ManualWeld 1 turned second, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+ManualWeld 1 turned second, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+ManualWeld 1 turned second, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+ManualWeld 2 turned first before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+ManualWeld 2 turned first joined 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+ManualWeld 2 turned first joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+ManualWeld 2 turned first a frame later 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first turned part written 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+ManualWeld 2 turned first joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+ManualWeld 2 turned second before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+ManualWeld 2 turned second joined 310 60 40 312 61 40
+ManualWeld 2 turned second joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+ManualWeld 2 turned second joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+ManualWeld 2 turned second a frame later 310 60 40 312 61 40
+ManualWeld 2 turned second turned part written 310 60 40 312 61 40
+ManualWeld 2 turned second tip written 310 60 40 312 61 40
+ManualWeld 2 turned second moved up 310 76 40 312 77 40
+ManualWeld 2 turned second tip put back 310 60 40 312 61 40
+ManualWeld 2 turned second joint gone 310 60 40 312 61 40
+ManualWeld 2 turned first, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+ManualWeld 2 turned first, anchored joined 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+ManualWeld 2 turned first, anchored joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+ManualWeld 2 turned first, anchored a frame later 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first, anchored turned part written 310 60 40 312 61.0000114 40.0000076
+ManualWeld 2 turned first, anchored tip written 310 59.9999962 39.9999962 312 61.0000076 40.0000038
+ManualWeld 2 turned first, anchored moved up 310 76 39.9999962 312 77.0000153 40.0000038
+ManualWeld 2 turned first, anchored tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+ManualWeld 2 turned first, anchored joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+ManualWeld 2 turned second, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+ManualWeld 2 turned second, anchored joined 310 60 40 312 61 40
+ManualWeld 2 turned second, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+ManualWeld 2 turned second, anchored joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+ManualWeld 2 turned second, anchored a frame later 310 60 40 312 61 40
+ManualWeld 2 turned second, anchored turned part written 310 60 40 312 61 40
+ManualWeld 2 turned second, anchored tip written 310 59.9999962 39.9999962 312 60.9999962 39.9999962
+ManualWeld 2 turned second, anchored moved up 310 76 39.9999962 312 77 39.9999962
+ManualWeld 2 turned second, anchored tip put back 310 60 40 312 61 40
+ManualWeld 2 turned second, anchored joint gone 310 60 40 312 61 40
+ManualWeld 3 turned first joined 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first a frame later 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first turned part written 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first tip written 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first moved up 4010 636 1600 4012 637.000183 1600
+ManualWeld 3 turned first tip put back 4010 619.999817 1600 4012 621 1600
+ManualWeld 3 turned first joint gone 4010 619.999817 1600 4012 621 1600
+ManualWeld 3 turned second joined 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second a frame later 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second turned part written 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second tip written 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second moved up 4010 636 1600 4012 637 1600
+ManualWeld 3 turned second tip put back 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second joint gone 4010 620 1600 4012 621 1600
+ManualWeld 3 turned first, anchored joined 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first, anchored a frame later 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first, anchored turned part written 4010 620 1600 4012 621.000183 1600
+ManualWeld 3 turned first, anchored tip written 4010 620.000122 1600 4012 621.000305 1600
+ManualWeld 3 turned first, anchored moved up 4010 636.000122 1600 4012 637.000305 1600
+ManualWeld 3 turned first, anchored tip put back 4010 619.999817 1600 4012 621 1600
+ManualWeld 3 turned first, anchored joint gone 4010 619.999817 1600 4012 621 1600
+ManualWeld 3 turned second, anchored joined 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second, anchored a frame later 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second, anchored turned part written 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second, anchored tip written 4010 620.000122 1600 4012 621.000122 1600
+ManualWeld 3 turned second, anchored moved up 4010 636.000122 1600 4012 637.000122 1600
+ManualWeld 3 turned second, anchored tip put back 4010 620 1600 4012 621 1600
+ManualWeld 3 turned second, anchored joint gone 4010 620 1600 4012 621 1600
+WeldConstraint 1 turned first joined 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+WeldConstraint 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+WeldConstraint 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+WeldConstraint 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+WeldConstraint 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0
+WeldConstraint 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0
+WeldConstraint 1 turned second joined 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned second a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+WeldConstraint 1 turned second turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08
+WeldConstraint 1 turned second tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08
+WeldConstraint 1 turned second moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08
+WeldConstraint 1 turned second tip put back 0 0 -3.57627869e-07 2 1 0
+WeldConstraint 1 turned second joint gone 0 0 -3.57627869e-07 2 1 0
+WeldConstraint 1 turned first, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned first, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned first, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned first, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+WeldConstraint 1 turned first, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+WeldConstraint 1 turned first, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+WeldConstraint 1 turned first, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+WeldConstraint 1 turned second, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned second, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned second, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+WeldConstraint 1 turned second, anchored tip written 0 -2.38418579e-07 -1.49011612e-07 2 1.00000012 2.98023224e-08
+WeldConstraint 1 turned second, anchored moved up 0 16 -1.49011612e-07 2 17 2.98023224e-08
+WeldConstraint 1 turned second, anchored tip put back -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+WeldConstraint 1 turned second, anchored joint gone -1.1920929e-07 0 -4.76837158e-07 1.99999988 1.00000072 0
+WeldConstraint 2 turned first before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+WeldConstraint 2 turned first joined 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+WeldConstraint 2 turned first joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+WeldConstraint 2 turned first a frame later 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first turned part written 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first tip written 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first moved up 310 76 40 312 77.0000153 40.0000076
+WeldConstraint 2 turned first tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+WeldConstraint 2 turned first joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+WeldConstraint 2 turned second before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+WeldConstraint 2 turned second joined 310 60 40 312 61 40
+WeldConstraint 2 turned second joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+WeldConstraint 2 turned second joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+WeldConstraint 2 turned second a frame later 310 60 40 312 61 40
+WeldConstraint 2 turned second turned part written 310 60 40 312 61 40
+WeldConstraint 2 turned second tip put back 310 60 40 312 61 40
+WeldConstraint 2 turned second joint gone 310 60 40 312 61 40
+WeldConstraint 2 turned first, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+WeldConstraint 2 turned first, anchored joined 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+WeldConstraint 2 turned first, anchored joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+WeldConstraint 2 turned first, anchored a frame later 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first, anchored turned part written 310 60 40 312 61.0000114 40.0000076
+WeldConstraint 2 turned first, anchored tip written 310 59.9999962 39.9999962 312 61.0000076 40.0000038
+WeldConstraint 2 turned first, anchored moved up 310 76 39.9999962 312 77.0000153 40.0000038
+WeldConstraint 2 turned first, anchored tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+WeldConstraint 2 turned first, anchored joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+WeldConstraint 2 turned second, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+WeldConstraint 2 turned second, anchored joined 310 60 40 312 61 40
+WeldConstraint 2 turned second, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+WeldConstraint 2 turned second, anchored joined tip 312 61 40 1 7.4505806e-09 2.98023224e-08 7.4505806e-09 1.00000012 1.49011612e-08 2.98023224e-08 1.49011612e-08 1
+WeldConstraint 2 turned second, anchored a frame later 310 60 40 312 61 40
+WeldConstraint 2 turned second, anchored turned part written 310 60 40 312 61 40
+WeldConstraint 2 turned second, anchored tip written 310 59.9999962 39.9999962 312 60.9999962 39.9999962
+WeldConstraint 2 turned second, anchored moved up 310 76 39.9999962 312 77 39.9999962
+WeldConstraint 2 turned second, anchored tip put back 310 60 40 312 61 40
+WeldConstraint 2 turned second, anchored joint gone 310 60 40 312 61 40
+WeldConstraint 3 turned first joined 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first a frame later 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first turned part written 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first tip written 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first moved up 4010 636 1600 4012 637.000183 1600
+WeldConstraint 3 turned first tip put back 4010 619.999817 1600 4012 621 1600
+WeldConstraint 3 turned first joint gone 4010 619.999817 1600 4012 621 1600
+WeldConstraint 3 turned second joined 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second a frame later 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second turned part written 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second tip written 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second moved up 4010 636 1600 4012 637 1600
+WeldConstraint 3 turned second tip put back 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second joint gone 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned first, anchored joined 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first, anchored a frame later 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first, anchored turned part written 4010 620 1600 4012 621.000183 1600
+WeldConstraint 3 turned first, anchored tip written 4010 620.000122 1600 4012 621.000305 1600
+WeldConstraint 3 turned first, anchored moved up 4010 636.000122 1600 4012 637.000305 1600
+WeldConstraint 3 turned first, anchored tip put back 4010 619.999817 1600 4012 621 1600
+WeldConstraint 3 turned first, anchored joint gone 4010 619.999817 1600 4012 621 1600
+WeldConstraint 3 turned second, anchored joined 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second, anchored a frame later 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second, anchored turned part written 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second, anchored tip written 4010 620.000122 1600 4012 621.000122 1600
+WeldConstraint 3 turned second, anchored moved up 4010 636.000122 1600 4012 637.000122 1600
+WeldConstraint 3 turned second, anchored tip put back 4010 620 1600 4012 621 1600
+WeldConstraint 3 turned second, anchored joint gone 4010 620 1600 4012 621 1600
+RigidConstraint 1 turned first joined 0 0 0 1.99999988 1 5.96046448e-08
+RigidConstraint 1 turned second joined 0 0 0 2 1 -5.96046448e-08
+RigidConstraint 1 turned second a frame later 0 1.86264515e-09 9.31322575e-10 2 0.999999881 -5.86733222e-08
+RigidConstraint 1 turned second turned part written 0 1.86264515e-09 9.31322575e-10 2 0.999999881 -5.86733222e-08
+RigidConstraint 1 turned second tip written -6.6174449e-24 1.80676579e-07 -4.3772161e-08 2 0.99999994 -1.03376806e-07
+RigidConstraint 1 turned second moved up -6.6174449e-24 16 -4.3772161e-08 2 17 -1.03376806e-07
+RigidConstraint 1 turned second tip put back -2.38418579e-07 0 -7.4505806e-08 2 0.999999702 -1.49011612e-08
+RigidConstraint 1 turned second joint gone -2.38418579e-07 0 -7.4505806e-08 2 0.999999702 -1.49011612e-08
+RigidConstraint 1 turned first, anchored joined 0 0 0 1.99999988 1 5.96046448e-08
+RigidConstraint 1 turned first, anchored a frame later 0 0 0 1.99999988 1 5.96046448e-08
+RigidConstraint 1 turned first, anchored turned part written 0 0 0 1.99999988 1 5.96046448e-08
+RigidConstraint 1 turned first, anchored tip written 0 -2.38418579e-07 -7.4505806e-08 2 1.00000012 4.47034836e-08
+RigidConstraint 1 turned first, anchored moved up 0 16 -7.4505806e-08 2 17 4.47034836e-08
+RigidConstraint 1 turned first, anchored tip put back 0 0 -1.93715096e-07 2 1.0000006 -1.49011612e-08
+RigidConstraint 1 turned first, anchored joint gone 0 0 -1.93715096e-07 2 1.0000006 -1.49011612e-08
+RigidConstraint 1 turned second, anchored joined 0 0 0 2 1 -5.96046448e-08
+RigidConstraint 1 turned second, anchored a frame later 0 0 0 2 1 -5.96046448e-08
+RigidConstraint 1 turned second, anchored turned part written 0 0 0 2 1 -5.96046448e-08
+RigidConstraint 1 turned second, anchored tip written 0 -1.1920929e-07 -5.96046448e-08 2 0.999999881 -5.96046448e-08
+RigidConstraint 1 turned second, anchored moved up 0 16 -5.96046448e-08 2 17 -5.96046448e-08
+RigidConstraint 1 turned second, anchored tip put back -2.38418579e-07 0 -1.34110451e-07 2 1 -7.4505806e-08
+RigidConstraint 1 turned second, anchored joint gone -2.38418579e-07 0 -1.34110451e-07 2 1 -7.4505806e-08
+RigidConstraint 2 turned first before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+RigidConstraint 2 turned first joined 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+RigidConstraint 2 turned first joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 0 7.4505806e-09 1.00000012 0 2.98023224e-08 1.49011612e-08 1
+RigidConstraint 2 turned first a frame later 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first turned part written 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first tip written 310 60 39.9999962 312 61.0000114 40.0000038
+RigidConstraint 2 turned first moved up 310 76 39.9999962 312 77.0000153 40.0000038
+RigidConstraint 2 turned first tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+RigidConstraint 2 turned first joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+RigidConstraint 2 turned second before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+RigidConstraint 2 turned second joined 310 60 40 312 61 40
+RigidConstraint 2 turned second joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+RigidConstraint 2 turned second joined tip 312 61 40 1 3.7252903e-08 2.98023224e-08 -2.23517418e-08 1 1.49011612e-08 0 -1.49011612e-08 1
+RigidConstraint 2 turned second a frame later 310 60 40 312 61 40
+RigidConstraint 2 turned second turned part written 310 60 40 312 61 40
+RigidConstraint 2 turned second tip written 310 60 40 312 61 40
+RigidConstraint 2 turned second moved up 310 76 40 312 77 40
+RigidConstraint 2 turned second tip put back 310 60 40 312 61 40
+RigidConstraint 2 turned second joint gone 310 60 40 312 61 40
+RigidConstraint 2 turned first, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+RigidConstraint 2 turned first, anchored joined 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+RigidConstraint 2 turned first, anchored joined tip 312 61.0000114 40.0000076 1 7.4505806e-09 0 7.4505806e-09 1.00000012 0 2.98023224e-08 1.49011612e-08 1
+RigidConstraint 2 turned first, anchored a frame later 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first, anchored turned part written 310 60 40 312 61.0000114 40.0000076
+RigidConstraint 2 turned first, anchored tip written 310 59.9999962 40 312 61.0000076 40.0000076
+RigidConstraint 2 turned first, anchored moved up 310 76 40 312 77.0000153 40.0000076
+RigidConstraint 2 turned first, anchored tip put back 310 59.9999847 39.9999924 312 60.9999962 40
+RigidConstraint 2 turned first, anchored joint gone 310 59.9999847 39.9999924 312 60.9999962 40
+RigidConstraint 2 turned second, anchored before 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655 312 61 40 1 0 0 0 1 0 0 0 1
+RigidConstraint 2 turned second, anchored joined 310 60 40 312 61 40
+RigidConstraint 2 turned second, anchored joined turned 310 60 40 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655
+RigidConstraint 2 turned second, anchored joined tip 312 61 40 1 3.7252903e-08 2.98023224e-08 -2.23517418e-08 1 1.49011612e-08 0 -1.49011612e-08 1
+RigidConstraint 2 turned second, anchored a frame later 310 60 40 312 61 40
+RigidConstraint 2 turned second, anchored turned part written 310 60 40 312 61 40
+RigidConstraint 2 turned second, anchored tip written 310 60 39.9999962 312 61 39.9999962
+RigidConstraint 2 turned second, anchored moved up 310 76 39.9999962 312 77 39.9999962
+RigidConstraint 2 turned second, anchored tip put back 310 60 40 312 61 40
+RigidConstraint 2 turned second, anchored joint gone 310 60 40 312 61 40
+RigidConstraint 3 turned first joined 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first a frame later 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first turned part written 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first tip written 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first moved up 4010 636 1600 4012 637.000183 1600
+RigidConstraint 3 turned first tip put back 4010 619.999817 1600 4012 621 1600
+RigidConstraint 3 turned first joint gone 4010 619.999817 1600 4012 621 1600
+RigidConstraint 3 turned second joined 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second a frame later 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second turned part written 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second tip put back 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second joint gone 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned first, anchored joined 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first, anchored a frame later 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first, anchored turned part written 4010 620 1600 4012 621.000183 1600
+RigidConstraint 3 turned first, anchored tip written 4010 620.000061 1600 4012 621.000244 1600
+RigidConstraint 3 turned first, anchored moved up 4010 636.000061 1600 4012 637.000244 1600
+RigidConstraint 3 turned first, anchored tip put back 4010 619.999817 1600 4012 621 1600
+RigidConstraint 3 turned first, anchored joint gone 4010 619.999817 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored joined 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored a frame later 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored turned part written 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored tip written 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored moved up 4010 636 1600 4012 637 1600
+RigidConstraint 3 turned second, anchored tip put back 4010 620 1600 4012 621 1600
+RigidConstraint 3 turned second, anchored joint gone 4010 620 1600 4012 621 1600
