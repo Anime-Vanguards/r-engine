@@ -454,7 +454,8 @@ test('every scenario in the repository is a physics case, scored by CI or not', 
 	// (the repository's scenarios and takes: the Studio 0.747 ones came from a simulator and name no recording)
 	const names = physicsScenarios();
 	assert.ok(names.length > 700 && names.includes('seed/ball-drop') && names.every((n) => n.includes('/')), `${names.length} scenarios`);
-	assert.equal(physicsRecorded('seed/ball-drop'), false);
+	assert.equal(physicsRecorded('seed/ball-drop'), 'automation');
+	assert.equal(physicsRecorded('measure-humanoid/idle-cost'), false);
 	assert.equal(physicsRecorded('no/such-scene'), false);
 });
 
