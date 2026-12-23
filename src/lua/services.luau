@@ -2296,14 +2296,16 @@ local AnalyticsTypes = {
 local function AnalyticsField(Field, Why)
 	return `AnalyticsService: Event field {Field} is invalid. {Why}`
 end
-local AnalyticsEmpty = "Because the field is empty."
--- (the characters as the line lists them; a newline ends its first line)
-local AnalyticsCharacters = "Because the field contains one of these characters: , \" ' \r \n"
-local function AnalyticsName(Field, Value)
-	if Value == "" then
-		return AnalyticsField(Field, AnalyticsEmpty)
+-- What is wrong with a text field, or nil: every method's texts alike (Studio 0.752: tools/parity/probes/studio_analytics_fields.luau).
+-- Its length is in bytes; `MayBeEmpty`: a field left out reads "" and is no problem. The characters are listed as the line lists them,
+-- so a newline ends its first line.
+local function AnalyticsText(Field, Value, MayBeEmpty)
+	if Value == "" and not MayBeEmpty then
+		return AnalyticsField(Field, "Because the field is empty.")
+	elseif #Value > 50 then
+		return AnalyticsField(Field, "Because the field is greater than 50 characters.")
 	elseif string.find(Value, "[,\"'\r\n]") then
-		return AnalyticsField(Field, AnalyticsCharacters)
+		return AnalyticsField(Field, "Because the field contains one of these characters: , \" ' \r \n ")
 	end
 	return nil
 end
@@ -2313,45 +2315,35 @@ local function AnalyticsStep(Step)
 	end
 	return nil
 end
--- each method's own fields, by its arguments after the player: the first problem's line, or nil
+-- each method's own fields, by its arguments after the player: the first problem's line, or nil (which of two bad fields is named was
+-- measured for the progression methods only: the level before the path)
 local AnalyticsRules = {
-	LogEconomyEvent = function(_, Currency, Amount)
-		if Currency == "" then
-			return AnalyticsField("currencyType", AnalyticsEmpty)
-		elseif Amount < 0 then
-			return AnalyticsField("amount < 0", "")
-		end
-		return nil
+	LogCustomEvent = function(Name)
+		return AnalyticsText("eventName", Name)
 	end,
-	LogFunnelStepEvent = function(_, _, Step)
-		return AnalyticsStep(Step)
+	LogEconomyEvent = function(_, Currency, Amount, _, Transaction, Sku)
+		return AnalyticsText("currencyType", Currency) or (if Amount < 0 then AnalyticsField("amount < 0", "") else nil)
+			or AnalyticsText("transactionType", Transaction) or AnalyticsText("itemSku", Sku, true)
 	end,
-	LogOnboardingFunnelStepEvent = function(Step)
-		return AnalyticsStep(Step)
+	LogFunnelStepEvent = function(Funnel, Session, Step, StepName)
+		return AnalyticsText("funnelName", Funnel) or AnalyticsText("funnelSessionId", Session, true) or AnalyticsStep(Step) or AnalyticsText("stepName", StepName, true)
+	end,
+	LogOnboardingFunnelStepEvent = function(Step, StepName)
+		return AnalyticsStep(Step) or AnalyticsText("stepName", StepName, true)
 	end,
 	LogJourneyEvent = function(Journey, Node)
-		local Problem = AnalyticsName("journeyName", Journey) or AnalyticsName("nodeName", Node)
-		if not Problem and string.sub(Node, 1, 2) == "__" then
-			Problem = AnalyticsField("nodeName", "Because the field starts with '__', which is reserved.")
-		end
-		return Problem
+		return AnalyticsText("journeyName", Journey) or AnalyticsText("nodeName", Node)
+			or (if string.sub(Node, 1, 2) == "__" then AnalyticsField("nodeName", "Because the field starts with '__', which is reserved.") else nil)
+	end,
+	LogProgressionEvent = function(Path, _, _, Level)
+		return AnalyticsText("levelName", Level) or AnalyticsText("progressionPathName", Path)
+	end,
+	LogProgressionStartEvent = function(Path, _, Level)
+		return AnalyticsText("levelName", Level) or AnalyticsText("progressionPathName", Path)
 	end,
 }
--- the progression methods: a level name before the path's
-local function ProgressionRule(Path, LevelName)
-	if LevelName == "" then
-		return AnalyticsField("levelName", AnalyticsEmpty)
-	end
-	return AnalyticsName("progressionPathName", Path)
-end
-AnalyticsRules.LogProgressionStartEvent = function(Path, _, LevelName)
-	return ProgressionRule(Path, LevelName)
-end
 AnalyticsRules.LogProgressionCompleteEvent = AnalyticsRules.LogProgressionStartEvent
 AnalyticsRules.LogProgressionFailEvent = AnalyticsRules.LogProgressionStartEvent
-AnalyticsRules.LogProgressionEvent = function(Path, _, _, LevelName)
-	return ProgressionRule(Path, LevelName)
-end
 for Name, Types in AnalyticsTypes do
 	Method("AnalyticsService", Name, function(_, ...)
 		local Arguments = table.pack(CastAll(Types, ...))
