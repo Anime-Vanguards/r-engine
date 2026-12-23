@@ -319,8 +319,8 @@ test('a probe with no allowed source, or with nothing recorded, is not measured:
 	assert.ok(scriptsCategory([tool.group], ['0.751'], false, tool).how.some((p) => p.startsWith('All 3 script runs here use recordings made with our own automation tool.')));
 	assert.ok(!category.how.some((p) => /automation tool/.test(p)));
 	// (the client folder's probes with no expected file wait for a recording; the server set has none such)
-	// (script_env_source_write runs at identity 4, which no recording at a game script's identity can give)
-	assert.ok(unrecordedProbes('client').includes('script_env_source_write'));
+	// (script_stops_source_write writes a script's Source, which no recording at a game script's identity can do)
+	assert.ok(unrecordedProbes('client').includes('script_stops_source_write'));
 	assert.deepEqual(unrecordedProbes('server'), []);
 });
 
