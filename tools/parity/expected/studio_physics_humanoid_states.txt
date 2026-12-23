@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 13 of 13 lines all 3 sessions print alike; frame time 85.8 fps (mean 11.66 ms, sd 19.06 ms, 0.00-78.38 ms over 60 Heartbeats) / 101.5 fps (mean 9.85 ms, sd 10.95 ms, 0.00-46.91 ms over 60 Heartbeats) / 60.5 fps (mean 16.54 ms, sd 30.62 ms, 0.00-121.03 ms over 60 Heartbeats); recording parity/studio_physics_humanoid_states/2026-12-23-085643-9d4fcc
+# captured: 2026-12-23
+R6 Running, ChangeState(None): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(Flying): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(RunningNoPhysics): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(StrafingNoPhysics): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(PlatformStanding): Running, its root 3.0 up, solid Head Torso
+R6 Running, ChangeState(Physics): Physics, its root 3.0 up, solid Head Left Arm Left Leg Right Arm Right Leg Torso
+R15 Running, ChangeState(None): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(Flying): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(RunningNoPhysics): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(StrafingNoPhysics): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(PlatformStanding): Running, its root 3.2 up, solid Head HumanoidRootPart LowerTorso UpperTorso
+R15 Running, ChangeState(Physics): Physics, its root 3.2 up, solid Head HumanoidRootPart LeftFoot LeftHand LeftLowerArm LeftLowerLeg LeftUpperArm LeftUpperLeg LowerTorso RightFoot RightHand RightLowerArm RightLowerLeg RightUpperArm RightUpperLeg UpperTorso
+done

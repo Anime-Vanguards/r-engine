@@ -1,0 +1,29 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 27 of 27 lines all 3 sessions print alike; frame time 76.7 fps (mean 13.03 ms, sd 18.04 ms, 0.00-71.17 ms over 60 Heartbeats) / 74.6 fps (mean 13.40 ms, sd 25.12 ms, 0.99-146.51 ms over 60 Heartbeats) / 68.9 fps (mean 14.50 ms, sd 20.25 ms, 0.00-100.54 ms over 60 Heartbeats); recording parity/studio_physics_vehicle_seat_floats/2026-12-23-085533-720415
+# captured: 2026-12-23
+ThrottleFloat = 1: ThrottleFloat reads 1.00, Throttle 1
+ThrottleFloat = 0.5: ThrottleFloat reads 0.50, Throttle 1
+ThrottleFloat = 0.4: ThrottleFloat reads 0.40, Throttle 0
+ThrottleFloat = 0: ThrottleFloat reads 0, Throttle 0
+ThrottleFloat = -0.4: ThrottleFloat reads -0.40, Throttle 0
+ThrottleFloat = -0.5: ThrottleFloat reads -0.50, Throttle -1
+ThrottleFloat = -0.9: ThrottleFloat reads -0.90, Throttle -1
+ThrottleFloat = -1: ThrottleFloat reads -1.00, Throttle -1
+ThrottleFloat = 2: ThrottleFloat reads 1.00, Throttle 1
+Throttle = 1: Throttle reads 1, ThrottleFloat 1.00
+Throttle = 0: Throttle reads 0, ThrottleFloat 0
+Throttle = -1: Throttle reads -1, ThrottleFloat -1.00
+Throttle = 3: Throttle reads 1, ThrottleFloat 1.00
+SteerFloat = 1: SteerFloat reads 1.00, Steer 1
+SteerFloat = 0.5: SteerFloat reads 0.50, Steer 1
+SteerFloat = 0.4: SteerFloat reads 0.40, Steer 0
+SteerFloat = 0: SteerFloat reads 0, Steer 0
+SteerFloat = -0.4: SteerFloat reads -0.40, Steer 0
+SteerFloat = -0.5: SteerFloat reads -0.50, Steer -1
+SteerFloat = -0.9: SteerFloat reads -0.90, Steer -1
+SteerFloat = -1: SteerFloat reads -1.00, Steer -1
+SteerFloat = 2: SteerFloat reads 1.00, Steer 1
+Steer = 1: Steer reads 1, SteerFloat 1.00
+Steer = 0: Steer reads 0, SteerFloat 0
+Steer = -1: Steer reads -1, SteerFloat -1.00
+Steer = 3: Steer reads 1, SteerFloat 1.00
+done

@@ -213,7 +213,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 			assert.equal(g.total, g.match + g.failing.length + (g.notMeasured ?? []).length, g.name);
 			assert.ok(!g.failing.some((f) => hidesState(f.note)), g.name);
 		}
-		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751 and Roblox's documentation$/);
+		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751( and 0\.\d+)* and Roblox's documentation$/);
 	} finally {
 		rmSync(records, { recursive: true, force: true });
 	}
