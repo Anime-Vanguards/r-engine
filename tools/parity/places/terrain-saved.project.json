@@ -1,0 +1,11 @@
+{
+	"name": "terrain-saved",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"Terrain": {
+				"$path": "terrain-saved/Terrain.rbxm"
+			}
+		}
+	}
+}

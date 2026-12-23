@@ -6340,8 +6340,8 @@ fn file_roots_without_terrain(inner: &Inner) -> Vec<InstanceBuilder> {
 /// The root Terrain's name in scene.rbxm and its actions' target
 const TERRAIN: &str = "Terrain";
 
-/// The Terrain property holding its voxels for r-object (r-object scene/terrain.rs: a format of our own; a place file's own
-/// SmoothGrid format is not documented)
+/// The Terrain property holding its voxels for r-object (r-object scene/terrain.rs: a format of our own, not the SmoothGrid of a
+/// place file, which Roblox does not document)
 const TERRAIN_VOXELS: &str = "RVoxels";
 
 /// The Terrain's properties that change its picture (Terrain's class page: Decoration, GrassLength, MaterialColors, Water*)

@@ -243,6 +243,7 @@ pub(crate) fn begin_project_with_prescan(
     }
     // (Rojo's Ref attributes, once everything a project builds is there)
     project::resolve_rojo_refs(engine);
+    crate::world::terrain_saved::load(engine);
     project::mount_stand_in_packages(engine, &place_roots);
     join_local_player(engine);
     mounting.phase(engine, "stand-ins, player");
