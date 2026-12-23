@@ -1,0 +1,9 @@
+{
+	"className": "Workspace",
+	"properties": {
+		"Gravity": 50
+	},
+	"attributes": {
+		"biome": "desert"
+	}
+}

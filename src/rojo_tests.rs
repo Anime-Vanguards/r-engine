@@ -498,6 +498,26 @@ fn a_roots_service_folder_gives_the_service_its_meta_file() {
     assert!(!lines.iter().any(|line| line.starts_with("warn:")), "{lines:?}");
 }
 
+/// Service folder fixture `case` run by `--rojo`, and by `--roots` but for the lines that start with one of `nodes` (what only the
+/// project file adds), has what `rojo build` 7.6.1 wrote, and says of each of `made` (a file or folder below src, the service, the class)
+/// that Rojo makes that instance of it, not the service; nothing else
+fn service_folders_are_rojos(case: &str, nodes: &[&str], made: &[(&str, &str, &str)]) {
+    for roots in [false, true] {
+        let root = properties_case(case);
+        let at = root.join(if roots { "src" } else { "default.project.json" }).to_string_lossy().into_owned();
+        let (dumped, expected, lines) = dumped_beside_rojos(&root, &[if roots { "--roots" } else { "--rojo" }, &at], |line| !roots || !nodes.iter().any(|node| line.starts_with(node)));
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(dumped, expected, "{case}, --roots: {roots}");
+        let mut warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/")).collect();
+        warnings.sort();
+        assert_eq!(warnings.len(), made.len(), "{warnings:?}");
+        for (warning, (at, service, class)) in warnings.iter().zip(made) {
+            let wanted = format!("/src/{at}: Rojo makes this a {class} named {service}, not the service; mounted so, beside the service, which gets nothing of it");
+            assert!(warning.ends_with(&wanted), "{warning}");
+        }
+    }
+}
+
 /// A service's folder that Rojo makes another instance of (an init script, an init.csv, an init.meta.json that names another class) is
 /// that instance, named as the service and beside it, with the folder's contents, the tree's nodes below the service and the meta
 /// files' values, as `rojo build` 7.6.1, 7.7.0 and 7.7.1 write it ("serviceInit"). The service gets nothing of it, which is said once for
@@ -505,31 +525,31 @@ fn a_roots_service_folder_gives_the_service_its_meta_file() {
 #[test]
 fn a_services_folder_rojo_makes_another_instance_of_stands_beside_the_service() {
     let made = [
-        ("Lighting", "Model"),
-        ("ReplicatedFirst", "LocalScript"),
-        ("ServerScriptService", "Script"),
-        ("ServerStorage", "LocalizationTable"),
-        ("SoundService", "ModuleScript"),
-        ("StarterPlayer", "ModuleScript"),
-        ("Workspace", "ModuleScript"),
+        ("Lighting", "Lighting", "Model"),
+        ("ReplicatedFirst", "ReplicatedFirst", "LocalScript"),
+        ("ServerScriptService", "ServerScriptService", "Script"),
+        ("ServerStorage", "ServerStorage", "LocalizationTable"),
+        ("SoundService", "SoundService", "ModuleScript"),
+        ("StarterPlayer", "StarterPlayer", "ModuleScript"),
+        ("Workspace", "Workspace", "ModuleScript"),
     ];
-    for roots in [false, true] {
-        let root = properties_case("serviceInit");
-        let at = root.join(if roots { "src" } else { "default.project.json" }).to_string_lossy().into_owned();
-        // (what only the project file adds)
-        let nodes = ["Workspace/M#2", "Workspace/Spawn", "ServerScriptService @own", "StarterPlayer/StarterCharacterScripts"];
-        let (dumped, expected, lines) = dumped_beside_rojos(&root, &[if roots { "--roots" } else { "--rojo" }, &at], |line| !roots || !nodes.iter().any(|node| line.starts_with(node)));
-        let _ = std::fs::remove_dir_all(&root);
-        assert!(expected.iter().any(|line| line == "Workspace ModuleScript"), "{expected:?}");
-        assert_eq!(dumped, expected, "--roots: {roots}");
-        let mut warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/")).collect();
-        warnings.sort();
-        assert_eq!(warnings.len(), made.len(), "{warnings:?}");
-        for (warning, (service, class)) in warnings.iter().zip(made) {
-            let wanted = format!("/src/{service}: Rojo makes this a {class} named {service}, not the service; mounted so, beside the service, which gets nothing of it");
-            assert!(warning.ends_with(&wanted), "{warning}");
-        }
-    }
+    service_folders_are_rojos("serviceInit", &["Workspace/M#2", "Workspace/Spawn", "ServerScriptService @own", "StarterPlayer/StarterCharacterScripts"], &made);
+}
+
+/// A service's folder that holds a default.project.json is that project, as `rojo build` 7.6.1, 7.7.0 and 7.7.1 write it
+/// ("serviceProject"): its tree's `$path`, `$className`, values, `$id` and child nodes are the service's, under the values and beside the
+/// child nodes of the outer project's node; its globIgnorePaths and emitLegacyScripts are its own; a project in the project, a project
+/// file and a model file count as they do elsewhere; the folder's other files, init scripts and meta file are not read. A tree of
+/// another class is that instance beside the service. A node named as an instance of the place (Terrain, StarterPlayerScripts,
+/// StarterCharacterScripts) is that instance over a `$path` that makes a Folder, one that says Folder too, or an optional one that is missing
+#[test]
+fn a_services_folder_with_its_own_project_is_that_project() {
+    let made = [
+        ("Chat/default.project.json", "Chat", "Script"),
+        ("StarterPack/default.project.json", "StarterPack", "ModuleScript"),
+        ("Teams/default.project.json", "Teams", "Model"),
+    ];
+    service_folders_are_rojos("serviceProject", &["Lighting .Brightness", "Lighting @own", "ReplicatedStorage/K#2", "ReplicatedStorage/L#3", "Workspace/Terrain"], &made);
 }
 
 /// What `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses of a service's folder (tests/data/rojo-properties/serviceRefused.json, each
@@ -541,13 +561,48 @@ fn what_rojo_refuses_of_a_services_folder_is_reported() {
     let beside = "src/Workspace: Rojo makes this a ModuleScript named Workspace, not the service";
     let pair = "which is a ModuleScript: Rojo takes both only when the $path is a Folder (Rojo refuses the build); mounted as the ModuleScript";
     let init = "Gravity 196, a nil, M nil; beside: ModuleScript M";
+    // (the folder's own contents on the service, and those of the folder its project names)
+    let as_it_is = "Gravity 196, a nil, M ModuleScript; beside: nil";
+    let lib = "Gravity 196, a nil, M nil; beside: nil";
     let wanted: &[(&str, &[&str], &str)] = &[
         ("init.luau, $properties of the service", &[beside, "Unresolvable property in project at path default.project.json (Unknown property ModuleScript.Gravity; Rojo refuses the build)"], init),
         ("init.luau, $className of the service", &[beside, pair], init),
         ("init.luau, $className ModuleScript", &[beside, pair], init),
         ("init.luau, meta names the service", &["className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build)", beside], init),
         ("init.luau, meta gives a property of the service", &["src/Workspace/init.meta.json: error applying meta file (Unknown property ModuleScript.Gravity; Rojo refuses the build); not applied", beside], init),
-        ("init.csv that is no table", &["src/Workspace/init.csv: not a valid LocalizationTable CSV file ("], "Gravity 196, a nil, M ModuleScript; beside: nil"),
+        ("init.csv that is no table", &["src/Workspace/init.csv: not a valid LocalizationTable CSV file ("], as_it_is),
+        (
+            "project, $properties of the service on a Folder",
+            &[r#"Unresolvable property in project at path src/Workspace/default.project.json (Unknown property Folder.Gravity; Rojo refuses the build: it reads the $properties as a Folder's without "$className": "Workspace" beside them)"#],
+            lib,
+        ),
+        ("project, meta of its $path gives a property of the service", &["src/Workspace/lib/init.meta.json: error applying meta file (Unknown property Folder.Gravity; Rojo refuses the build: "], lib),
+        ("project, $path to nothing", &["src/Workspace/default.project.json: $path gone names nothing r-engine can mount; not mounted"], as_it_is),
+        (
+            "project, $className beside a $path that names the service",
+            &[r#"src/Workspace/default.project.json: Workspace has "$className": "Workspace" and a $path to lib, which is a Workspace: Rojo takes both only when the $path is a Folder"#],
+            "Gravity 50, a nil, M nil; beside: nil",
+        ),
+        (
+            "project, $className beside a $path to a script",
+            &[r#"has "$className": "Workspace" and a $path to M.luau, which is a ModuleScript: Rojo takes both only"#, "src/Workspace/default.project.json: Rojo makes this a ModuleScript named Workspace, not the service"],
+            "Gravity 196, a nil, M nil; beside: ModuleScript",
+        ),
+        ("project, $className of the service in both", &["which is a Workspace: Rojo takes both only when the $path is a Folder (Rojo refuses the build); mounted as the Workspace"], "Gravity 50, a nil, M nil; beside: nil"),
+        ("project, neither $className nor $path", &["src/Workspace/default.project.json: the tree is missing some required information, a $className or a $path (Rojo refuses the build); mounted on the service"], lib),
+        ("project, not JSON", &[r#"src/Workspace/default.project.json: not a project r-engine can read (JSON with a "tree" object); the directory mounts as it is"#], "Gravity 196, a 1, M ModuleScript; beside: nil"),
+        // (the folder mounts as it is, and the file the $path names is in it: reported for each)
+        (
+            "project, a project file that has no tree",
+            &[
+                r#"src/Workspace/x.project.json: not a valid Rojo project (JSON with a "tree" object; Rojo refuses the build); not mounted"#,
+                "$path x.project.json names nothing r-engine can mount; not mounted",
+                r#"src/Workspace/x.project.json: not a valid Rojo project (JSON with a "tree" object; Rojo refuses the build); not mounted"#,
+            ],
+            as_it_is,
+        ),
+        ("project, a model file of two instances", &["Rojo currently only supports model files with one top-level instance (this one has 2)", "$path Two.rbxmx names nothing r-engine can mount; not mounted", "Rojo currently only supports model files with one top-level instance (this one has 2)"], as_it_is),
+        ("project, a file of no type", &["$path x.png names nothing r-engine can mount; not mounted"], as_it_is),
     ];
     assert_eq!(refused.iter().map(|entry| entry["name"].as_str().unwrap()).collect::<Vec<_>>(), wanted.iter().map(|(name, ..)| *name).collect::<Vec<_>>());
     for (entry, (name, words, there)) in refused.iter().zip(wanted) {

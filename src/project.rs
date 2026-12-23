@@ -2899,6 +2899,29 @@ const MAX_PROJECT_NESTING: u32 = 32;
 /// project, which doubles the mounts at every level within [`MAX_PROJECT_NESTING`]
 const MAX_PROJECTS_PER_MOUNT: u32 = 10_000;
 
+/// Why the mount follows no further project, past a limit above
+fn projects_stopped(mount: &MountCounts) -> Option<String> {
+    if mount.project_depth > MAX_PROJECT_NESTING {
+        Some(format!("project nesting too deep (past {MAX_PROJECT_NESTING} levels)"))
+    } else if mount.projects >= MAX_PROJECTS_PER_MOUNT {
+        Some(format!("more than {MAX_PROJECTS_PER_MOUNT} projects in one mount"))
+    } else {
+        None
+    }
+}
+
+/// Runs `f`, which mounts the tree of `project` (a file in `folder`), a project inside the mount's, with that project's own
+/// `globIgnorePaths` and `emitLegacyScripts`
+fn in_project<T>(engine: &Engine, project: &serde_json::Value, folder: &str, mount: &mut MountCounts, f: impl FnOnce(&mut MountCounts) -> T) -> T {
+    mount.projects += 1;
+    mount.project_depth += 1;
+    // (checked when the project was read: one whose setting is no boolean is not mounted as one)
+    let emit = emits_legacy_scripts(project).unwrap_or(true);
+    let result = with_project_ignored(engine, project, folder, || with_legacy_scripts(mount, emit, f));
+    mount.project_depth -= 1;
+    result
+}
+
 /// A nested project's tree mounted as the child `name` of `parent`. One whose `$path` is refused or names nothing mounts
 /// the directory as it is; one past a limit above is left an empty Folder, reported.
 #[allow(clippy::too_many_arguments)]
@@ -2912,32 +2935,17 @@ fn mount_nested_project(
     relative: &str,
     mut parent_index: Option<&mut ChildIndex>,
 ) -> InstanceId {
-    let stopped = if mount.project_depth > MAX_PROJECT_NESTING {
-        Some(format!("project nesting too deep (past {MAX_PROJECT_NESTING} levels)"))
-    } else if mount.projects >= MAX_PROJECTS_PER_MOUNT {
-        Some(format!("more than {MAX_PROJECTS_PER_MOUNT} projects in one mount"))
-    } else {
-        None
-    };
-    if let Some(reason) = stopped {
+    if let Some(reason) = projects_stopped(mount) {
         engine.warn(format!("{}/default.project.json: {reason}; not mounted", node.path));
         return ensure_child_indexed(&mut engine.state.borrow_mut(), &engine.reflection, parent, name, "Folder", mount, parent_index);
     }
-    mount.projects += 1;
-    mount.project_depth += 1;
     let project_file = format!("{}/default.project.json", node.path);
-    // (nested_project read the setting: a project that has another value is not mounted as one)
-    let emit = emits_legacy_scripts(project).unwrap_or(true);
-    let mounted = with_project_ignored(engine, project, &node.path, || {
-        let tree = project.get("tree").and_then(serde_json::Value::as_object)?;
-        with_legacy_scripts(mount, emit, |mount| mount_project_node(engine, node, &project_file, tree, parent, name, mount, relative, parent_index.as_deref_mut()))
-    });
-    let instance = match mounted {
+    let tree = project.get("tree").and_then(serde_json::Value::as_object);
+    let mounted = tree.and_then(|tree| in_project(engine, project, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, parent, name, mount, relative, parent_index.as_deref_mut())));
+    match mounted {
         Some(instance) => instance,
         None => mount_plain_directory_as(engine, node, parent, name, mount, relative, parent_index),
-    };
-    mount.project_depth -= 1;
-    instance
+    }
 }
 
 /// Whether a `$path` (split into `segments`) could name something outside its project file's folder: absolute (a leading
@@ -2946,8 +2954,32 @@ fn leaves_project_folder(path: &str, segments: &[&str]) -> bool {
     path.starts_with(['/', '\\']) || matches!(path.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic()) || segments.contains(&"..")
 }
 
-/// The target of a `$path` (`path`, split into `segments`), mounted as the child `name` of `parent`. It is looked up only in
-/// `base`'s listing, which holds nothing outside the project's folder. None when the listing has no such target.
+/// What a `$path` names in its project's folder ([`listed_target`])
+enum Listed<'a> {
+    /// The folder itself
+    Base,
+    Directory(&'a ScanNode),
+    /// A file, by its whole path, in the folder listed
+    File(&'a ScanNode, String),
+}
+
+/// The target of a `$path` (`path`, split into `segments`), looked up only in `base`'s listing, which holds nothing outside the
+/// project's folder, with the projects' `globIgnorePaths` as they are where the `$path` leads. None when the listing has no such target.
+fn listed_target<'a>(engine: &Engine, base: &'a ScanNode, path: &str, segments: &[&str]) -> Option<(Listed<'a>, Option<Rc<[IgnoreRule]>>)> {
+    let along = |path: &Path, target: &ScanNode| engine.state.borrow().project.ignored.as_deref().map(|rules| ignore_paths::along(rules, &base.path, path, &target.path));
+    let path = Path::new(path);
+    let Some((last, folders)) = segments.split_last() else {
+        return Some((Listed::Base, along(path, base)));
+    };
+    let folder = folders.iter().try_fold(base, |dir, segment| dir.dirs.get(*segment))?;
+    if let Some(dir) = folder.dirs.get(*last) {
+        return Some((Listed::Directory(dir), along(path, dir)));
+    }
+    let listed = folder.entries.iter().any(|entry| entry == last);
+    listed.then(|| (Listed::File(folder, format!("{}/{last}", folder.path)), along(path.parent().unwrap_or(Path::new("")), folder)))
+}
+
+/// The target of a `$path` ([`listed_target`]) mounted as the child `name` of `parent`. None when there is none, or it makes nothing.
 #[allow(clippy::too_many_arguments)]
 fn mount_listed_path(
     engine: &Engine,
@@ -2960,36 +2992,28 @@ fn mount_listed_path(
     relative: &str,
     parent_index: Option<&mut ChildIndex>,
 ) -> Option<InstanceId> {
-    // (the projects' `globIgnorePaths` as they are where the `$path` leads)
-    let along = |path: &Path, target: &ScanNode| engine.state.borrow().project.ignored.as_deref().map(|rules| ignore_paths::along(rules, &base.path, path, &target.path));
-    let path = Path::new(path);
-    let Some((last, folders)) = segments.split_last() else {
-        return Some(with_ignored(engine, along(path, base), || mount_plain_directory_as(engine, base, parent, name, mount, relative, parent_index)));
-    };
-    let folder = folders.iter().try_fold(base, |dir, segment| dir.dirs.get(*segment))?;
-    if let Some(dir) = folder.dirs.get(*last) {
-        return Some(with_ignored(engine, along(path, dir), || mount_directory_as(engine, dir, parent, name, mount, relative, parent_index)));
-    }
-    if !folder.entries.iter().any(|entry| entry == last) {
-        return None;
-    }
-    let full_path = format!("{}/{last}", folder.path);
-    let ignored = along(path.parent().unwrap_or(Path::new("")), folder);
-    with_ignored(engine, ignored, || mount_file(engine, &full_path, last, Some(name), parent, mount, parent_index, Some(folder)))
+    let (target, ignored) = listed_target(engine, base, path, segments)?;
+    with_ignored(engine, ignored, || match target {
+        Listed::Base => Some(mount_plain_directory_as(engine, base, parent, name, mount, relative, parent_index)),
+        Listed::Directory(dir) => Some(mount_directory_as(engine, dir, parent, name, mount, relative, parent_index)),
+        Listed::File(folder, file) => mount_file(engine, &file, segments.last()?, Some(name), parent, mount, parent_index, Some(folder)),
+    })
 }
 
 /// A node of a nested project's tree (`$path`s relative to `base`, the folder of `project_file`) mounted as the child `name` of
 /// `parent`, its `$properties` and `$attributes` given to it ([`apply_node_values`]), then its child nodes. A `$className` beside a
 /// `$path` gives the class when the `$path` makes a Folder, as Rojo's snapshot_project_node does (a project file's `$path` to an
 /// empty folder with `"$className": "Configuration"` is a Configuration; with another class Rojo refuses the build, and the
-/// `$path`'s class is kept, reported). None when its `$path` is refused or names nothing, reported unless Rojo allows that
-/// (`{ "optional": ... }`).
+/// `$path`'s class is kept, reported). `place`: the class of the place's instance the node is named as ([`place_class`]), which it
+/// takes when it names none and its `$path`, if any, makes a Folder; None for a project's top node, whose class is the outer node's
+/// to infer. None when its `$path` is refused or names nothing, reported unless Rojo allows that (`{ "optional": ... }`).
 #[allow(clippy::too_many_arguments)]
 fn mount_project_node(
     engine: &Engine,
     base: &ScanNode,
     project_file: &str,
     tree: &serde_json::Map<String, serde_json::Value>,
+    place: Option<&'static str>,
     parent: InstanceId,
     name: &str,
     mount: &mut MountCounts,
@@ -2997,7 +3021,8 @@ fn mount_project_node(
     mut parent_index: Option<&mut ChildIndex>,
 ) -> Option<InstanceId> {
     let reflection = &engine.reflection;
-    let class_name = tree.get("$className").and_then(|value| value.as_str()).filter(|class_name| reflection.class_id(class_name).is_some_and(|class| !reflection.class(class).service));
+    let named = tree.get("$className").and_then(|value| value.as_str());
+    let class_name = named.filter(|class_name| reflection.class_id(class_name).is_some_and(|class| !reflection.class(class).service));
     let optional = tree.get("$path").and_then(|value| value.get("optional")?.as_str());
     // (what was below the node's instance before its `$path` mounted, when it has child nodes: the rest its `$path` made, whose
     // names are other instances than the child nodes', as `rojo build` 7.6.1 makes them)
@@ -3017,22 +3042,29 @@ fn mount_project_node(
             if found.is_none() && optional.is_none() {
                 engine.warn(format!("{project_file}: $path {path} names nothing r-engine can mount; not mounted"));
             }
-            match (found, class_name) {
-                (Some(found), class_name) => {
-                    if let Some(class_name) = class_name
-                        && let Err(made) = take_node_class(engine, found, class_name)
-                    {
-                        engine.warn(class_refused(project_file, name, class_name, path, &made));
+            match (found, class_name.or(place)) {
+                (Some(found), _) => {
+                    match named {
+                        Some(class_name) => {
+                            if let Err(made) = take_node_class(engine, found, class_name) {
+                                engine.warn(class_refused(project_file, name, class_name, path, &made));
+                            }
+                        }
+                        None => take_place_class(engine, found, place),
                     }
                     found
                 }
-                // (an optional `$path` that is missing leaves a node with a `$className` that instance, its values and children, as
-                // `rojo build` 7.6.1 makes it; one without is left out with its children)
+                // (an optional `$path` that is missing leaves a node with a class, its `$className` or the place's, that instance, its
+                // values and children, as `rojo build` 7.6.1 makes it; one without is left out with its children)
                 (None, Some(class_name)) if optional.is_some() => ensure_child_indexed(&mut engine.state.borrow_mut(), reflection, parent, name, class_name, mount, parent_index),
                 (None, _) => return None,
             }
         }
-        None => ensure_child_indexed(&mut engine.state.borrow_mut(), reflection, parent, name, class_name.unwrap_or("Folder"), mount, parent_index),
+        None => {
+            let mut state = engine.state.borrow_mut();
+            // (below a service's own project: StarterPlayer's StarterPlayerScripts, Workspace's Terrain)
+            ensure_child_indexed(&mut state, reflection, parent, name, class_name.or(place).unwrap_or("Folder"), mount, parent_index)
+        }
     };
     if let Some(id) = tree.get("$id").and_then(serde_json::Value::as_str) {
         note_rojo_id(&mut engine.state.borrow_mut(), instance, id);
@@ -3041,32 +3073,49 @@ fn mount_project_node(
     if let Ok(Some(values)) = json_model::NodeValues::new(tree.get("$properties"), tree.get("$attributes"), relative, project_file) {
         apply_node_values(engine, instance, &values);
     }
-    let made: FxHashSet<Box<[u8]>> = match before {
-        Some(before) => {
-            let state = engine.state.borrow();
-            state.dom.children_of(instance).iter().filter(|child| !before.contains(child)).map(|&child| Box::from(state.dom.at(child).name.as_bytes())).collect()
-        }
-        None => FxHashSet::default(),
-    };
+    let made = before.map(|before| names_made(engine, instance, &before)).unwrap_or_default();
+    mount_child_nodes(engine, base, project_file, tree, instance, &made, mount, relative);
+    Some(instance)
+}
+
+/// The child nodes of a nested project's node ([`mount_project_node`]) mounted below `instance`, the node's own. `made`: the names
+/// of what its `$path` made there, which a child node of the same name stands beside.
+#[allow(clippy::too_many_arguments)]
+fn mount_child_nodes(
+    engine: &Engine,
+    base: &ScanNode,
+    project_file: &str,
+    tree: &serde_json::Map<String, serde_json::Value>,
+    instance: InstanceId,
+    made: &FxHashSet<Box<[u8]>>,
+    mount: &mut MountCounts,
+    relative: &str,
+) {
     for (child_name, child) in tree {
         if let (false, Some(child)) = (child_name.starts_with('$'), child.as_object()) {
             let beside = made.contains(child_name.as_bytes());
             let mounted_as = if beside { beside_name(child_name) } else { child_name.clone() };
-            let made = mount_project_node(engine, base, project_file, child, instance, &mounted_as, mount, &format!("{relative}/{child_name}"), None);
+            let place = place_class(&engine.reflection.class(engine.state.borrow().dom.at(instance).class).name, child_name);
+            let made = mount_project_node(engine, base, project_file, child, place, instance, &mounted_as, mount, &format!("{relative}/{child_name}"), None);
             if let (true, Some(made)) = (beside, made) {
                 rename(engine, made, child_name);
             }
         }
     }
-    Some(instance)
+}
+
+/// The names of the children of `instance` that were not there `before`
+fn names_made(engine: &Engine, instance: InstanceId, before: &FxHashSet<InstanceId>) -> FxHashSet<Box<[u8]>> {
+    let state = engine.state.borrow();
+    state.dom.children_of(instance).iter().filter(|child| !before.contains(child)).map(|&child| Box::from(state.dom.at(child).name.as_bytes())).collect()
 }
 
 /// Gives `found`, what a Rojo project node's `$path` made, the node's `$className`, as Rojo's snapshot_project_node takes the pair:
 /// a Folder becomes an instance of that class; anything else keeps its class, which Err names (Rojo refuses the build, the same
-/// class too). A class r-engine doesn't know, or a service's, gives nothing (a node of its own would be a Folder).
+/// class too). A class r-engine doesn't know gives nothing, nor does a service's over a Folder (a node of its own would be a Folder).
 fn take_node_class(engine: &Engine, found: InstanceId, class_name: &str) -> Result<(), String> {
     let reflection = &engine.reflection;
-    let Some(class) = reflection.class_id(class_name).filter(|&class| !reflection.class(class).service) else { return Ok(()) };
+    let Some(class) = reflection.class_id(class_name) else { return Ok(()) };
     let mut state = engine.state.borrow_mut();
     let made_class = state.dom.at(found).class;
     // (a directory Rojo makes a Folder of whose instance has another class, a place's StarterPlayerScripts say, is a Folder
@@ -3075,9 +3124,26 @@ fn take_node_class(engine: &Engine, found: InstanceId, class_name: &str) -> Resu
     if Some(made_class) != reflection.k(KClass::Folder) && !folder_dir {
         return Err(reflection.class(made_class).name.to_string());
     }
+    if reflection.class(class).service {
+        return Ok(());
+    }
     state.dom.set_class(reflection, found, class);
     state.project.implicit_dirs.retain(|&dir| dir != found);
     Ok(())
+}
+
+/// Gives `found`, what the `$path` of a Rojo project node without a `$className` made, the class of the place's instance the node is
+/// named as (`place`, [`place_class`]) when it is a Folder, whatever made it one: a meta file, a project or a model file that names
+/// Folder. Rojo's snapshot_project_node infers it so: `rojo build` 7.6.1 makes a `StarterPlayerScripts` node over a folder whose
+/// init.meta.json has className Folder a StarterPlayerScripts.
+fn take_place_class(engine: &Engine, found: InstanceId, place: Option<&'static str>) {
+    let reflection = &engine.reflection;
+    let Some(class) = place.and_then(|place| reflection.class_id(place)) else { return };
+    let mut state = engine.state.borrow_mut();
+    if Some(state.dom.at(found).class) == reflection.k(KClass::Folder) {
+        state.dom.set_class(reflection, found, class);
+        state.project.implicit_dirs.retain(|&dir| dir != found);
+    }
 }
 
 /// What to say about a node `name` of `project_file` whose `$className` and `$path` Rojo refuses together ([`take_node_class`])
@@ -3283,22 +3349,137 @@ enum OnService {
 }
 
 /// A scanned directory mounted on service `service` (a Rojo project node's `$path`, `<root>/<Service>`, a service's data root):
-/// its values and contents given to the service ([`directory_on_service`]), or, when Rojo makes another instance of it, that
-/// instance beside the service ([`mount_beside_service`]). The instance it is, and whether it has a class of its own, which no
-/// `$className` can stand beside.
+/// the tree of its `default.project.json`, else its own values and contents, given to the service ([`project_on_service`],
+/// [`plain_directory_on_service`]), or, when Rojo makes another instance of it, that instance beside the service
+/// ([`mount_beside_service`]). The instance it is, and whether it has a class of its own, which no `$className` can stand beside.
 fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> (InstanceId, bool) {
-    match directory_on_service(engine, node, service, service_name, mount) {
-        OnService::Other => {
-            let made = mount_beside_service(engine, service, service_name, &node.path, |game, name| mount_plain_directory_as(engine, node, game, name, mount, "", None));
-            (made, true)
+    let project_file = format!("{}/default.project.json", node.path);
+    let project = nested_project(engine, node);
+    if let Some((project, tree)) = project.as_ref().and_then(|project| Some((project, project.get("tree")?.as_object()?))) {
+        let made = match project_on_service(engine, node, &project_file, project, service, service_name, mount) {
+            Some(OnService::Other) => mount_beside_service(engine, service, service_name, &project_file, |game, name| {
+                in_project(engine, project, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, game, name, mount, "", None))
+            })
+            .map(|made| (made, true)),
+            on => on.map(|on| (service, on == OnService::Named)),
+        };
+        if let Some(made) = made {
+            return made;
         }
-        on => (service, on == OnService::Named),
     }
+    let on = plain_directory_on_service(engine, node, service, service_name, mount);
+    let beside = (on == OnService::Other).then(|| mount_beside_service(engine, service, service_name, &node.path, |game, name| Some(mount_plain_directory_as(engine, node, game, name, mount, "", None)))).flatten();
+    beside.map_or((service, on == OnService::Named), |made| (made, true))
 }
 
-/// Scanned directory `node` given to service `service`: the values of its `init.meta.json` ([`apply_service_meta`]), then its
-/// contents as the service's children. Nothing of it when Rojo makes another instance of it.
+/// Scanned directory `node`, which a `$path` in a service's project names, given to service `service` as [`mount_service_directory`]
+/// gives it the project's own. Nothing of it when Rojo makes another instance of it.
 fn directory_on_service(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> OnService {
+    nested_project(engine, node)
+        .and_then(|project| project_on_service(engine, node, &format!("{}/default.project.json", node.path), &project, service, service_name, mount))
+        .unwrap_or_else(|| plain_directory_on_service(engine, node, service, service_name, mount))
+}
+
+/// Project `project` (the file `project_file` in `folder`) given to service `service`, as `rojo build` 7.6.1 takes a service's
+/// `$path` to a project's directory: its tree's values and contents are the service's ([`tree_on_service`]). None, reported, when
+/// its tree is a `$path` that is refused or names nothing r-engine can mount: the directory mounts as it is. One past a limit gives
+/// nothing.
+fn project_on_service(engine: &Engine, folder: &ScanNode, project_file: &str, project: &serde_json::Value, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> Option<OnService> {
+    if let Some(reason) = projects_stopped(mount) {
+        engine.warn(format!("{project_file}: {reason}; not mounted"));
+        return Some(OnService::Folder);
+    }
+    let tree = project.get("tree")?.as_object()?;
+    in_project(engine, project, &folder.path, mount, |mount| tree_on_service(engine, folder, project_file, tree, service, service_name, mount))
+}
+
+/// The top node of a project's tree (`$path`s relative to `base`, the folder of `project_file`) given to service `service`: what its
+/// `$path` names, its `$properties` and `$attributes`, then its child nodes, as [`mount_project_node`] gives them to a child. Its class
+/// is its `$className`, else its `$path`'s; a Folder takes the service's class only once the node is built, so its `$properties` are a
+/// Folder's ("Unknown property Folder.Gravity"). Nothing is mounted when that class is another ([`OnService::Other`]).
+fn tree_on_service(engine: &Engine, base: &ScanNode, project_file: &str, tree: &serde_json::Map<String, serde_json::Value>, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> Option<OnService> {
+    let reflection = &engine.reflection;
+    let class_name = tree.get("$className").and_then(serde_json::Value::as_str);
+    let own = match class_name {
+        None | Some("Folder") => OnService::Folder,
+        Some(class_name) if class_name == service_name => OnService::Named,
+        Some(class_name) if reflection.class_id(class_name).is_some_and(|class| !reflection.class(class).service) => return Some(OnService::Other),
+        Some(class_name) => {
+            engine.warn(format!("{project_file}: \"$className\": \"{class_name}\" is no class r-engine makes of a project's node (Rojo builds an instance of that class, named {service_name}, not the service); mounted on the service"));
+            OnService::Folder
+        }
+    };
+    let before: FxHashSet<InstanceId> = engine.state.borrow().dom.children_of(service).iter().copied().collect();
+    let optional = tree.get("$path").and_then(|value| value.get("optional")?.as_str());
+    let on = match optional.or_else(|| tree.get("$path")?.as_str()) {
+        Some(path) => {
+            let segments: Vec<&str> = path.split(['/', '\\']).filter(|segment| !segment.is_empty() && *segment != ".").collect();
+            if leaves_project_folder(path, &segments) {
+                engine.warn(format!("{project_file}: $path {path} leaves the project's folder; not mounted"));
+                return None;
+            }
+            match (listed_path_on_service(engine, base, path, &segments, service, service_name, mount), class_name) {
+                (Some(OnService::Folder), _) => own,
+                // (mount_project_node, which mounts it beside the service, reports a `$className` there)
+                (Some(OnService::Other), _) => return Some(OnService::Other),
+                (Some(OnService::Named), class_name) => {
+                    if let Some(class_name) = class_name {
+                        engine.warn(class_refused(project_file, service_name, class_name, path, service_name));
+                    }
+                    OnService::Named
+                }
+                // (an optional `$path` that is missing leaves a node with a `$className` that instance, and nothing of one without)
+                (None, Some(_)) if optional.is_some() => own,
+                (None, None) if optional.is_some() => return Some(OnService::Folder),
+                (None, _) => {
+                    engine.warn(format!("{project_file}: $path {path} names nothing r-engine can mount; not mounted"));
+                    return None;
+                }
+            }
+        }
+        None => {
+            if class_name.is_none() {
+                engine.warn(format!("{project_file}: the tree is missing some required information, a $className or a $path (Rojo refuses the build); mounted on the service"));
+            }
+            own
+        }
+    };
+    if let Some(id) = tree.get("$id").and_then(serde_json::Value::as_str) {
+        note_rojo_id(&mut engine.state.borrow_mut(), service, id);
+    }
+    // (checked when the project was read)
+    if let Ok(Some(values)) = json_model::NodeValues::new(tree.get("$properties"), tree.get("$attributes"), service_name, project_file) {
+        apply_node_values_as(engine, service, (on == OnService::Folder).then_some("Folder"), &values);
+    }
+    mount_child_nodes(engine, base, project_file, tree, service, &names_made(engine, service, &before), mount, service_name);
+    Some(on)
+}
+
+/// The target of a `$path` ([`listed_target`]) of a service's project given to service `service`. None when there is none, or Rojo
+/// makes nothing of it. Nothing of it is mounted when Rojo makes another instance of it.
+fn listed_path_on_service(engine: &Engine, base: &ScanNode, path: &str, segments: &[&str], service: InstanceId, service_name: &str, mount: &mut MountCounts) -> Option<OnService> {
+    let (target, ignored) = listed_target(engine, base, path, segments)?;
+    with_ignored(engine, ignored, || match target {
+        Listed::Base => Some(plain_directory_on_service(engine, base, service, service_name, mount)),
+        Listed::Directory(dir) => Some(directory_on_service(engine, dir, service, service_name, mount)),
+        Listed::File(folder, file) if file.ends_with(".project.json") => {
+            let project = read_project_file(engine, &file, mount)?;
+            project_on_service(engine, folder, &file, &project, service, service_name, mount)
+        }
+        Listed::File(_, file) => match mount_service_model(engine, &file, service, service_name) {
+            Ok(made) => made.map(|made| if Some(made) == engine.reflection.k(KClass::Folder) { OnService::Folder } else { OnService::Named }),
+            Err(NotService::Other(_)) => Some(OnService::Other),
+            Err(NotService::Refused(problem)) => {
+                engine.warn(problem);
+                None
+            }
+        },
+    })
+}
+
+/// Scanned directory `node` given to service `service`, whatever project is in it: the values of its `init.meta.json`
+/// ([`apply_service_meta`]), then its contents as the service's children. Nothing of it when Rojo makes another instance of it.
+fn plain_directory_on_service(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> OnService {
     let on = apply_service_meta(engine, node, service, service_name, mount);
     if on != OnService::Other {
         mount_directory(engine, node, service, mount, service_name);
@@ -3309,10 +3490,10 @@ fn directory_on_service(engine: &Engine, node: &ScanNode, service: InstanceId, s
 /// Mounts what Rojo makes of `path`, which is mapped to service `service`, when that is no service: a child of the DataModel named as
 /// the service, as `rojo build` 7.6.1 writes it (a `Workspace` folder with an init.luau is a ModuleScript named Workspace). The
 /// service, which every place has, stays beside it and gets nothing of it, which is reported. `mounted` mounts it as a child of the
-/// instance and under the name it is given.
-fn mount_beside_service(engine: &Engine, service: InstanceId, service_name: &str, path: &str, mounted: impl FnOnce(InstanceId, &str) -> InstanceId) -> InstanceId {
+/// instance and under the name it is given, or nothing.
+fn mount_beside_service(engine: &Engine, service: InstanceId, service_name: &str, path: &str, mounted: impl FnOnce(InstanceId, &str) -> Option<InstanceId>) -> Option<InstanceId> {
     // (under a name of its own first: the service has the other)
-    let made = mounted(engine.world().game, &beside_name(service_name));
+    let made = mounted(engine.world().game, &beside_name(service_name))?;
     rename(engine, made, service_name);
     let class = {
         let mut state = engine.state.borrow_mut();
@@ -3320,7 +3501,7 @@ fn mount_beside_service(engine: &Engine, service: InstanceId, service_name: &str
         engine.reflection.class(state.dom.at(made).class).name.to_string()
     };
     engine.warn(format!("{path}: Rojo makes this a {class} named {service_name}, not the service; mounted so, beside the service, which gets nothing of it"));
-    made
+    Some(made)
 }
 
 /// Gives `service` the properties, attributes and id of the `init.meta.json` of `node`, the directory mounted on it, as `rojo
@@ -3328,13 +3509,10 @@ fn mount_beside_service(engine: &Engine, service: InstanceId, service_name: &str
 /// unless the file's className says otherwise, applies the file, and only then gives a Folder the service's class: a file that
 /// names the service's class sets the service's properties; one that names none (or Folder) sets what a Folder has, attributes
 /// and tags, and a property of the service in it is refused ("Unknown property Folder.Gravity"). What Rojo refuses is reported and
-/// not applied. A directory with a `default.project.json` is that project to Rojo, which reads no meta file beside it. The answer: what
-/// Rojo makes of the directory, which is another instance when it has an init script or an init.csv, or the file names another class.
+/// not applied. The answer: what Rojo makes of the directory, which is another instance when it has an init script or an init.csv, or
+/// the file names another class.
 fn apply_service_meta(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> OnService {
     let entry = |name: &str| node.entries.iter().find(|entry| opens_as(entry, name));
-    if entry("default.project.json").is_some() {
-        return OnService::Folder;
-    }
     // (an init.csv Rojo refuses is reported, and the directory is the service's)
     if INIT_SCRIPTS.iter().any(|&(name, _)| entry(name).is_some()) || entry("init.csv").is_some_and(|file| localization_contents(engine, &format!("{}/{file}", node.path), mount).is_some()) {
         return OnService::Other;
@@ -3409,20 +3587,28 @@ fn merge_values(engine: &Engine, target: InstanceId, dom: &WeakDom) {
 /// in place of every attribute it had. `Name` and `Parent` are left out, reported as Rojo warns of them; values Rojo refuses
 /// are reported and none of the node's are applied.
 fn apply_node_values(engine: &Engine, target: InstanceId, values: &json_model::NodeValues) {
+    apply_node_values_as(engine, target, None, values);
+}
+
+/// [`apply_node_values`] with the values resolved by class `resolved_by`, when that is not the target's own ([`tree_on_service`])
+fn apply_node_values_as(engine: &Engine, target: InstanceId, resolved_by: Option<&str>, values: &json_model::NodeValues) {
     let (class_name, name) = {
         let state = engine.state.borrow();
         let instance = state.dom.at(target);
         (engine.reflection.class(instance.class).name.to_string(), String::from_utf8_lossy(instance.name.as_bytes()).into_owned())
     };
     let file = &values.file;
-    let problem = match values.model(&class_name, &name) {
+    let problem = match values.model(resolved_by.unwrap_or(&class_name), &name) {
         Ok((dom, left_out)) => {
             for property in left_out {
                 engine.warn(format!("Property '{property}' cannot be set manually, ignoring. Attempted to set in '{name}' at {file}"));
             }
             return merge_values(engine, target, &dom);
         }
-        Err(json_model::MetaError::Property(problem)) => format!("Unresolvable property in project at path {file} ({problem}; Rojo refuses the build)"),
+        Err(json_model::MetaError::Property(problem)) => {
+            let why = resolved_by.map_or_else(String::new, |made| format!(": it reads the $properties as a {made}'s without \"$className\": \"{class_name}\" beside them"));
+            format!("Unresolvable property in project at path {file} ({problem}; Rojo refuses the build{why})")
+        }
         Err(json_model::MetaError::Attribute(problem)) => format!("Unresolvable attribute in project at path {file} ({problem}; Rojo refuses the build)"),
         Err(json_model::MetaError::Write(problem)) => format!("{file}: {} (Rojo refuses the build)", written_where(engine, target, &name, problem)),
     };
@@ -3655,40 +3841,30 @@ fn mount_project_file(
     mount: &mut MountCounts,
     parent_index: Option<&mut ChildIndex>,
 ) -> Option<InstanceId> {
-    let project = read_json(path);
-    let Some(tree) = project.as_ref().and_then(|project| project.get("tree")).and_then(serde_json::Value::as_object) else {
-        engine.warn(format!("{path}: not a valid Rojo project (JSON with a \"tree\" object; Rojo refuses the build); not mounted"));
-        mount.skipped += 1;
-        return None;
-    };
-    let project = project.as_deref()?;
-    let emit = match project_problem(project, path) {
-        Ok(emit) => emit,
-        Err(problem) => {
-            engine.warn(format!("{path}: not a valid Rojo project ({problem}; Rojo refuses the build); not mounted"));
-            mount.skipped += 1;
-            return None;
-        }
-    };
+    let project = read_project_file(engine, path, mount)?;
+    let tree = project.get("tree")?.as_object()?;
     let stem = &file_name[..file_name.len() - ".project.json".len()];
     let name = name.or_else(|| project.get("name")?.as_str()).unwrap_or(stem);
-    let stopped = if mount.project_depth > MAX_PROJECT_NESTING {
-        Some(format!("project nesting too deep (past {MAX_PROJECT_NESTING} levels)"))
-    } else if mount.projects >= MAX_PROJECTS_PER_MOUNT {
-        Some(format!("more than {MAX_PROJECTS_PER_MOUNT} projects in one mount"))
-    } else {
-        None
-    };
-    if let Some(reason) = stopped {
+    if let Some(reason) = projects_stopped(mount) {
         engine.warn(format!("{path}: {reason}; not mounted"));
         mount.skipped += 1;
         return None;
     }
-    mount.projects += 1;
-    mount.project_depth += 1;
-    let instance = with_project_ignored(engine, project, &folder.path, || with_legacy_scripts(mount, emit, |mount| mount_project_node(engine, folder, path, tree, parent, name, mount, "", parent_index)));
-    mount.project_depth -= 1;
-    instance
+    in_project(engine, &project, &folder.path, mount, |mount| mount_project_node(engine, folder, path, tree, None, parent, name, mount, "", parent_index))
+}
+
+/// The project a `*.project.json` file holds; None, reported, for one Rojo refuses
+fn read_project_file(engine: &Engine, path: &str, mount: &mut MountCounts) -> Option<std::sync::Arc<serde_json::Value>> {
+    let problem = match read_json(path).filter(|project| project.get("tree").is_some_and(serde_json::Value::is_object)) {
+        Some(project) => match project_problem(&project, path) {
+            Ok(_) => return Some(project),
+            Err(problem) => problem,
+        },
+        None => "JSON with a \"tree\" object".to_string(),
+    };
+    engine.warn(format!("{path}: not a valid Rojo project ({problem}; Rojo refuses the build); not mounted"));
+    mount.skipped += 1;
+    None
 }
 
 /// A mounted model file's instances made under `parent`; with `name` (Rojo: a model file is one instance, named by its file or
@@ -4064,7 +4240,8 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                     mount_file(engine, &path, &file_name, Some(last), parent, &mut mount, None, None)
                 }
             } else {
-                path_class = mount_service_model(engine, &path, service, service_name)?.is_some_and(|made| Some(made) != reflection.k(KClass::Folder));
+                let made = mount_service_model(engine, &path, service, service_name).map_err(|(NotService::Other(why) | NotService::Refused(why))| why)?;
+                path_class = made.is_some_and(|made| Some(made) != reflection.k(KClass::Folder));
                 Some(service)
             }
         }
@@ -4080,6 +4257,10 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
     if let (Some(mounted), Some(_), Some(named)) = (mounted, &beside, named) {
         rename(engine, mounted, named);
     }
+    if let (Some(mounted), Some(named), None, MountTarget::Path(_), true) = (mounted, named, &spec.node.class, &spec.target, spec.node.in_tree) {
+        let place = place_class(&reflection.class(engine.state.borrow().dom.at(parent).class).name, named);
+        take_place_class(engine, mounted, place);
+    }
     if let (Some(mounted), Some(before)) = (mounted, before) {
         let mut state = engine.state.borrow_mut();
         let made: FxHashSet<Box<[u8]>> = state.dom.children_of(mounted).iter().filter(|child| !before.contains(child)).map(|&child| Box::from(state.dom.at(child).name.as_bytes())).collect();
@@ -4091,6 +4272,7 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
         note_rojo_id(&mut engine.state.borrow_mut(), mounted, id);
     }
     if let (Some(mounted), Some(class), MountTarget::Path(path)) = (mounted, &spec.node.class, &spec.target)
+        && !reflection.class_by_name(&class.class_name).is_some_and(|c| c.service)
         && let Err(made) = take_node_class(engine, mounted, &class.class_name)
     {
         engine.warn(class_refused(&class.file, named.map_or(service_name, |last| last), &class.class_name, path, &made));
@@ -4103,6 +4285,14 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
     Ok(mount)
 }
 
+/// Why a file gives a service nothing ([`mount_service_model`])
+enum NotService {
+    /// Rojo makes another instance of it, named as the service
+    Other(String),
+    /// Rojo refuses it
+    Refused(String),
+}
+
 /// Service `service` given the model file at `path` (`.model.json`, `.rbxm` or `.rbxmx`) that a `$path` of its Rojo project node
 /// names, as `rojo build` 7.8.0 builds such a node (snapshot_project_node takes the class, properties and children of the file's
 /// snapshot): the values of the file's one top instance over the service's, and its children made below the service after the
@@ -4111,22 +4301,22 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
 /// something: a `.model.json` of white space gives nothing (Rojo: the service as it is), and one that doesn't decode is reported
 /// and gives nothing, as one in a directory is. Err when Rojo builds something other than the service there: any other file, or a
 /// model whose top instance is of another class, is an instance of that class named after the service (the file's class wins
-/// over the service's name), and a `.rbxm` / `.rbxmx` without exactly one top instance Rojo refuses.
-fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service_name: &str) -> Result<Option<ClassId>, String> {
+/// over the service's name), and a `.rbxm` / `.rbxmx` without exactly one top instance Rojo refuses ([`NotService`]).
+fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service_name: &str) -> Result<Option<ClassId>, NotService> {
     let file_name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     if !(file_name.ends_with(".model.json") || file_name.ends_with(".rbxm") || file_name.ends_with(".rbxmx")) {
-        return Err(format!("{service_name}={path}: only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a {service_name} can stand for a service; Rojo builds what this file makes, named {service_name}, not the service"));
+        return Err(NotService::Other(format!("{service_name}={path}: only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a {service_name} can stand for a service; Rojo builds what this file makes, named {service_name}, not the service")));
     }
     let Some(plan) = mounted_plan(engine, path) else { return Ok(None) };
     if plan.root_count() != 1 {
-        return Err(format!("{service_name}={path}: Rojo currently only supports model files with one top-level instance (this one has {})", plan.root_count()));
+        return Err(NotService::Refused(format!("{service_name}={path}: Rojo currently only supports model files with one top-level instance (this one has {})", plan.root_count())));
     }
     let reflection = &engine.reflection;
     let class = engine.state.borrow().dom.at(service).class;
     let made = plan.root_class();
     if let Some(made) = made.filter(|&made| made != class && Some(made) != reflection.k(KClass::Folder)) {
         let made = &reflection.class(made).name;
-        return Err(format!("{service_name}={path}: the model's top instance is a {made}, not a {service_name}; Rojo builds a {made} named {service_name}, not the service"));
+        return Err(NotService::Other(format!("{service_name}={path}: the model's top instance is a {made}, not a {service_name}; Rojo builds a {made} named {service_name}, not the service")));
     }
     crate::lua::instance::materialize(engine, service);
     {

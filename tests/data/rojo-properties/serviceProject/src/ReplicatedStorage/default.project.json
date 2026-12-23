@@ -1,0 +1,16 @@
+{
+	"name": "In",
+	"tree": {
+		"$path": "lib",
+		"$id": "shared",
+		"$attributes": {
+			"version": 3
+		},
+		"K": {
+			"$className": "Folder"
+		},
+		"L": {
+			"$className": "Folder"
+		}
+	}
+}

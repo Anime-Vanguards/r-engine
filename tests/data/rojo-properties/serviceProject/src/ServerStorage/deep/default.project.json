@@ -1,0 +1,9 @@
+{
+	"name": "Deep",
+	"tree": {
+		"$path": "x.project.json",
+		"$attributes": {
+			"deep": 1
+		}
+	}
+}
