@@ -6467,7 +6467,7 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     // drops these pending samples at the take, and never collects them once it takes typed.
     let pending = serialized || inner.stream.as_ref().is_some_and(|stream| stream.first_take.is_none());
     let track = &mut inner.terrain;
-    if !track.drawn && state.terrain.count() > 0 {
+    if !track.drawn && !state.terrain.is_empty() {
         // A wind-only root gets its look with the first cells, even if the properties were set earlier.
         track.drawn = true;
         track.changed_at = at;

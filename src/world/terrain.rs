@@ -7,10 +7,12 @@
 //! _fillball, _crater and _fillwedge; eng-api-2/studio-terrain-edges: studio_terrain_count_cells_edges): in float32
 //! arithmetic, all 53,497 cells those dumps hold exactly (the crater's with physics on, which explosions need).
 //!
-//! - **A cell** holds a material and an occupancy byte `b` (0 to 255). ReadVoxels reads `(b + 1) / 256`, and a cell with `b`
-//!   0 is empty: Air at 0 (measured: every occupancy Studio returned is k/256 with k = 0 or 2 to 256).
+//! - **A cell** holds a material and an occupancy byte `b` (0 to 255). ReadVoxels reads `(b + 1) / 256`; an empty cell is Air
+//!   and reads 0.
 //! - **A fill's occupancy** at a cell is a float `v` of the cell's centre, stored as `round(v · 255)` (0.25 reads 65/256, 0.5
-//!   reads 129/256); WriteVoxels stores `floor(v · 255)` (0.5 reads 0.5, 0.333 reads 85/256).
+//!   reads 129/256; a byte of 0 fills nothing); WriteVoxels writes the nearest 256th, 1/256 at least for a value above 0.
+//!   WriteVoxelChannels writes `floor(v · 255)` 256ths, a whole cell at 1, and ReadVoxelChannels reads a cell's 256ths over 255,
+//!   1 at most (studio_terrain_channels, Studio 0.752, client and server alike).
 //!   - FillBlock: in the block's own axes, the least of the three overlaps of the cell's span `[p − 2, p + 2]` with the block's
 //!     `[−h, h]`, over 4 (rotated blocks included: yaw45, tilted).
 //!   - FillBall: `(r − d) / 4 + 0.5`, d the distance from the ball's centre to the cell's.
@@ -28,9 +30,10 @@
 //! - **Regions** (ReadVoxels, WriteVoxels, FillRegion): the cells from `floor(min / 4)` to `floor(max / 4)`, the last one
 //!   excluded, so an unaligned region is read and written (a Region3 from +1 to +9 reads two cells, its first the cell at 0).
 //!
-//! Not matched: CountCells after studio_terrain_count_cells_edges' writes, where Studio counts 282 and the cells read back hold
-//! 261 non-empty ones (r-engine counts those). Studio counts single cells in 8-cell blocks rounded up to even (studio-terrain-count-3), but
-//! that rule gives 288 for the scene's own cells, so CountCells' rule is not known.
+//! - **CountCells** is no count of the non-empty cells but an estimate from how full the terrain is, taken per block of 8³ cells
+//!   ([`block_count`]): twice the block's mean occupancy in 256ths, each of three halvings rounded up. A full block counts its 512
+//!   cells, one cell alone 2 (studio_terrain_count_blocks, Studio 0.752, client and server alike; it also gives the 282 that
+//!   studio_terrain_count_cells_edges, 0.751, counts where 261 cells are not empty).
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -83,9 +86,24 @@ pub struct Cell {
 impl Cell {
     const EMPTY: Cell = Cell { material: AIR, occupancy: 0 };
 
+    /// A cell filled to `steps` 256ths with `material`, empty at 0
+    fn of(material: u8, steps: u16) -> Cell {
+        if material == AIR || steps == 0 { Cell::EMPTY } else { Cell { material, occupancy: (steps.min(256) - 1) as u8 } }
+    }
+
+    /// Whether nothing is in it (one filled to 1/256 has the byte 0 too)
+    fn is_empty(self) -> bool {
+        self.material == AIR
+    }
+
+    /// How full it is in 256ths, 0 for an empty cell
+    fn steps(self) -> u16 {
+        if self.is_empty() { 0 } else { u16::from(self.occupancy) + 1 }
+    }
+
     /// The occupancy ReadVoxels returns: `(b + 1) / 256`, 0 for an empty cell
     pub fn read(self) -> f64 {
-        if self.occupancy == 0 { 0.0 } else { (f64::from(self.occupancy) + 1.0) / 256.0 }
+        f64::from(self.steps()) / 256.0
     }
 }
 
@@ -199,6 +217,54 @@ fn split(cell: IVec3) -> (IVec3, usize) {
     (chunk, ((at.x * CHUNK + at.y) * CHUNK + at.z) as usize)
 }
 
+/// The material of a mean of 2 × 2 × 2 cells, ordered (x, y, z) with z fastest: they are joined in twos along X, then Z, then Y. The
+/// fuller of two gives its material, the farther one when they are as full; the upper one gives its when it is more than half as
+/// full as the lower. Two of one material add up (Studio 0.752, 110 patterns of up to four materials, some with empty cells, client
+/// and server alike: recording parity/studio_terrain_count_materials).
+fn mean_material(mut eight: [(u32, u8); 8]) -> u8 {
+    for (step, weight, nearer) in [(4, 1, &[0, 1, 2, 3][..]), (1, 1, &[0, 2]), (2, 2, &[0])] {
+        for &at in nearer {
+            let (near, far) = (eight[at], eight[at + step]);
+            // (an empty one has no say; a filled one weighs its occupancy as it is stored, 0 to 255)
+            let farther = far.0 > 0 && (near.0 == 0 || (far.0 - 1) * weight + u32::from(weight == 1) > near.0 - 1);
+            let (keeps, gives) = if farther { (far, near) } else { (near, far) };
+            let adds = if gives.0 > 0 && gives.1 == keeps.1 { gives.0 - 1 } else { 0 };
+            eight[at] = (keeps.0 + adds, keeps.1);
+        }
+    }
+    eight[0].1
+}
+
+/// How full one of a chunk's eight blocks of 8³ cells is, 0 to 256, as CountCells takes it: a cell's occupancy in 256ths, then three
+/// times the mean of 2 × 2 × 2 of them, each rounded up. Where all eight are filled with one material, the one at (1, 0, 1) is left
+/// out and the one at (1, 1, 0) counts twice (Studio 0.752, recording parity/studio_terrain_count_blocks).
+fn block_count(cells: &[Cell; CHUNK_CELLS], block: usize) -> u32 {
+    const CHUNK: usize = self::CHUNK as usize;
+    let mut side = CHUNK / 2;
+    let corner = [block >> 2, block >> 1 & 1, block & 1].map(|half| half * side);
+    // (each cell, then each mean, with its material; a mean is written over places read already)
+    let mut held = [(0u32, 0u8); CHUNK_CELLS / 8];
+    for (at, held) in held.iter_mut().enumerate() {
+        let [x, y, z] = [at / (side * side), at / side % side, at % side];
+        let cell = cells[((corner[0] + x) * CHUNK + corner[1] + y) * CHUNK + corner[2] + z];
+        *held = (u32::from(cell.steps()), cell.material);
+    }
+    while side > 1 {
+        let half = side / 2;
+        for at in 0..half * half * half {
+            let [x, y, z] = [at / (half * half), at / half % half, at % half].map(|place| place * 2);
+            let eight: [(u32, u8); 8] = std::array::from_fn(|of| held[((x + (of >> 2)) * side + y + (of >> 1 & 1)) * side + z + (of & 1)]);
+            let mut sum: u32 = eight.iter().map(|one| one.0).sum();
+            if eight.iter().all(|one| one.0 > 0 && one.1 == eight[0].1) {
+                sum = sum + eight[6].0 - eight[5].0;
+            }
+            held[at] = (sum.div_ceil(8), mean_material(eight));
+        }
+        side = half;
+    }
+    held[0].0
+}
+
 impl Voxels {
     pub fn get(&self, cell: IVec3) -> Cell {
         let (chunk, at) = split(cell);
@@ -207,7 +273,7 @@ impl Voxels {
 
     pub fn set(&mut self, cell: IVec3, value: Cell) {
         // (a cell made Air is empty, whatever it held: ReplaceMaterial to Air takes it out of CountCells, Studio 0.752)
-        let value = if value.occupancy == 0 || value.material == AIR { Cell::EMPTY } else { value };
+        let value = if value.is_empty() { Cell::EMPTY } else { value };
         let (key, at) = split(cell);
         let chunk = match self.chunks.get_mut(&key) {
             Some(chunk) if chunk.cells[at] == value => return,
@@ -229,8 +295,8 @@ impl Voxels {
                 self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
             }
         };
-        let was = chunk.cells[at].occupancy != 0;
-        let is = value.occupancy != 0;
+        let was = !chunk.cells[at].is_empty();
+        let is = !value.is_empty();
         self.version += 1;
         chunk.version = self.version;
         Arc::make_mut(&mut chunk.cells)[at] = value;
@@ -249,9 +315,15 @@ impl Voxels {
         }
     }
 
-    /// CountCells: the non-empty cells
+    /// CountCells: twice [`block_count`] of every block of 8³ cells
     pub fn count(&self) -> u64 {
-        self.filled
+        let blocks = |chunk: &Chunk| (0..8).map(|at| u64::from(block_count(&chunk.cells, at))).sum::<u64>();
+        2 * self.chunks.values().map(blocks).sum::<u64>()
+    }
+
+    /// Whether no cell is filled
+    pub fn is_empty(&self) -> bool {
+        self.filled == 0
     }
 
     /// Bumped by every change to a cell or a slot
@@ -344,8 +416,7 @@ impl Voxels {
     /// (tools/parity/probes/loopback/studio_terrain_replicates.luau): a client's own cells 1 to 64 cells from one the server fills
     /// all stay, and cells it erased stay erased. A server's Clear empties the client's own cells too, in every 32³ block the server
     /// has filled a cell in, one it emptied since included, and nowhere else; Air filled over nothing is no such cell (three sessions
-    /// alike, studio_terrain_emptied_replicates.luau: which cells go along the axes, and the 2168 counted, which are the cells left
-    /// with each 8-cell block's rounded up to even, as in the notes at the top). Own: a Clear forgets the blocks, so a second one
+    /// alike, studio_terrain_emptied_replicates.luau: which cells go along the axes, and the 2168 the client counts then). Own: a Clear forgets the blocks, so a second one
     /// right after it empties nothing. A chunk the client holds as the server did takes the server's whole.
     pub fn receive(&mut self, changes: &Changes) {
         for (index, slot) in &changes.slots {
@@ -409,7 +480,7 @@ impl Voxels {
                     for z in from_cell.z..=to_cell.z {
                         let at = IVec3::new(x, y, z);
                         let cell = self.get(at);
-                        if cell.occupancy != 0 && cell.material == from {
+                        if !cell.is_empty() && cell.material == from {
                             self.set(at, Cell { material: to, ..cell });
                         }
                     }
@@ -578,9 +649,10 @@ impl Fill {
 fn merge(old: Cell, fill: Fill, byte: u8) -> Cell {
     match fill {
         Fill::Crater if old.material == WATER => old,
+        Fill::Air | Fill::Crater if byte == 255 => Cell::EMPTY,
         Fill::Air | Fill::Crater => Cell { material: old.material, occupancy: old.occupancy.min(255 - byte) },
         Fill::Material(material) => {
-            if old.occupancy == 0 {
+            if old.is_empty() {
                 Cell { material, occupancy: byte }
             } else if old.material == material {
                 Cell { material, occupancy: old.occupancy.max(byte) }
@@ -604,15 +676,9 @@ fn fill_byte(value: f32) -> u8 {
     }
 }
 
-/// WriteVoxels' occupancy as a cell stores it: `floor(v · 255)`, 0 to 255
-fn written_byte(value: f32) -> u8 {
-    if value.is_nan() || value <= 0.0 {
-        0
-    } else if value >= 1.0 {
-        255
-    } else {
-        (value * 255.0).floor() as u8
-    }
+/// WriteVoxels' occupancy in 256ths: the nearest, and 1 at least for a value above 0
+fn written_steps(value: f32) -> u16 {
+    if value.is_nan() || value <= 0.0 { 0 } else { (value.min(1.0) * 256.0).round().max(1.0) as u16 }
 }
 
 fn centre(cell: IVec3) -> Vec3 {
@@ -760,14 +826,14 @@ fn edit<T>(engine: &Engine, write: impl FnOnce(&mut Voxels) -> T) -> T {
 /// occupancy's share of the cell) and its material's name, a slot's base material for a slot of the place's own (world/navigation.rs)
 pub(super) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Vec<(f32, f32, &'static str)> {
     let voxels = store(engine);
-    if voxels.count() == 0 {
+    if voxels.is_empty() {
         return Vec::new();
     }
     let at = |value: f32| (value / CELL).floor() as i32;
     (at(low)..=at(high))
         .filter_map(|y| {
             let cell = voxels.get(IVec3::new(at(x), y, at(z)));
-            if cell.occupancy == 0 {
+            if cell.is_empty() {
                 return None;
             }
             let base = voxels.slot(cell.material).map_or(cell.material, |slot| slot.base);
@@ -931,7 +997,8 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
             // (not measured: an entry that is no number)
             _ => return raise("Bad argument occupancy to 'WriteVoxels' (number expected)"),
         };
-        cells[index(at, count)].occupancy = written_byte(number as f32);
+        let cell = &mut cells[index(at, count)];
+        *cell = Cell::of(cell.material, written_steps(number as f32));
         Ok(())
     })?;
     edit(engine, |voxels| {
@@ -940,7 +1007,7 @@ fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Result<L
                 for z in 0..count.z {
                     let at = IVec3::new(x, y, z);
                     let cell = cells[index(at, count)];
-                    voxels.set(lo + at, if cell.material == AIR { Cell::EMPTY } else { cell });
+                    voxels.set(lo + at, cell);
                 }
             }
         }
@@ -983,30 +1050,34 @@ const CHANNELS: [(&str, Channel); 4] = [
     ("LiquidOccupancy", Channel::LiquidOccupancy),
 ];
 
-/// A cell as its channels: its slot, solid occupancy byte and liquid occupancy byte. A cell here holds one material, so water
+/// A cell as its channels: its slot, and its solid and its liquid occupancy in 256ths. A cell here holds one material, so water
 /// (the Water material) is liquid with no solid, and a cell with both keeps its solid (own: the liquid under solid terrain is
 /// not kept)
-fn split_cell(cell: Cell) -> (u8, u8, u8) {
+fn split_cell(cell: Cell) -> (u8, u16, u16) {
     match cell.material {
-        _ if cell.occupancy == 0 => (AIR, 0, 0),
-        WATER => (AIR, 0, cell.occupancy),
-        material => (material, cell.occupancy, 0),
+        WATER => (AIR, 0, cell.steps()),
+        material => (material, cell.steps(), 0),
     }
 }
 
-fn join_cell(slot: u8, solid: u8, liquid: u8) -> Cell {
-    if slot != AIR && slot != WATER && solid > 0 {
-        Cell { material: slot, occupancy: solid }
-    } else if liquid > 0 {
-        Cell { material: WATER, occupancy: liquid }
+fn join_cell(slot: u8, solid: u16, liquid: u16) -> Cell {
+    if slot != AIR && slot != WATER && solid > 0 { Cell::of(slot, solid) } else { Cell::of(WATER, liquid) }
+}
+
+/// An occupancy in 256ths as ReadVoxelChannels reads it: over 255, and 1 at most (ReadVoxels reads 256ths)
+fn channel_occupancy(steps: u16) -> f64 {
+    f64::from(steps.min(255)) / 255.0
+}
+
+/// WriteVoxelChannels' occupancy in 256ths: `floor(v · 255)`, and the whole cell at 1
+fn channel_steps(value: f32) -> u16 {
+    if value.is_nan() || value <= 0.0 {
+        0
+    } else if value >= 1.0 {
+        256
     } else {
-        Cell::EMPTY
+        (value * 255.0).floor() as u16
     }
-}
-
-/// An occupancy byte as ReadVoxels reads it
-fn occupancy(byte: u8) -> f64 {
-    Cell { material: GRASS, occupancy: byte }.read()
 }
 
 /// Terrain:ReadVoxelChannels(region, resolution, channelIds): "returns a dictionary keyed by channel ID", each a 3D array;
@@ -1041,8 +1112,8 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
                     let value = match channel {
                         Channel::SolidMaterial => items.get(usize::from(slot)).unwrap_or(&items[usize::from(GRASS)]).clone(),
                         Channel::SolidMaterialIndex => LuaValue::Number(f64::from(slot)),
-                        Channel::SolidOccupancy => LuaValue::Number(occupancy(solid)),
-                        Channel::LiquidOccupancy => LuaValue::Number(occupancy(liquid)),
+                        Channel::SolidOccupancy => LuaValue::Number(channel_occupancy(solid)),
+                        Channel::LiquidOccupancy => LuaValue::Number(channel_occupancy(liquid)),
                     };
                     line.raw_set(z + 1, value)?;
                 }
@@ -1072,7 +1143,7 @@ fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args:
     if !material.is_nil() && !slot_index.is_nil() {
         return raise("SolidMaterial and SolidMaterialIndex cannot be written together");
     }
-    let mut cells = vec![(AIR, 0u8, 0u8); cell_total(count) as usize];
+    let mut cells = vec![(AIR, 0u16, 0u16); cell_total(count) as usize];
     {
         let voxels = &engine.state.borrow().terrain;
         for x in 0..count.x {
@@ -1119,13 +1190,13 @@ fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args:
     }
     if !solid.is_nil() {
         entries(&solid, "SolidOccupancy", METHOD, count, |at, value| {
-            cells[index(at, count)].1 = written_byte(number(&value, "SolidOccupancy")? as f32);
+            cells[index(at, count)].1 = channel_steps(number(&value, "SolidOccupancy")? as f32);
             Ok(())
         })?;
     }
     if !liquid.is_nil() {
         entries(&liquid, "LiquidOccupancy", METHOD, count, |at, value| {
-            cells[index(at, count)].2 = written_byte(number(&value, "LiquidOccupancy")? as f32);
+            cells[index(at, count)].2 = channel_steps(number(&value, "LiquidOccupancy")? as f32);
             Ok(())
         })?;
     }
@@ -1202,8 +1273,8 @@ fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
                 for z in 0..size.z {
                     let at = IVec3::new(x, y, z);
                     let cell = cells[index(at, size)];
-                    if cell.occupancy != 0 || paste_empty {
-                        voxels.set(corner + at, if cell.occupancy == 0 { Cell::EMPTY } else { cell });
+                    if !cell.is_empty() || paste_empty {
+                        voxels.set(corner + at, cell);
                     }
                 }
             }
@@ -1457,9 +1528,9 @@ mod tests {
         let mut voxels = Voxels::default();
         voxels.fill_cells(IVec3::ZERO, IVec3::splat(2), 5);
         voxels.replace(IVec3::ZERO, IVec3::new(0, 1, 1), 5, AIR);
-        assert_eq!((voxels.count(), voxels.get(IVec3::ZERO) == Cell::EMPTY), (4, true));
+        assert_eq!((voxels.filled, voxels.get(IVec3::ZERO) == Cell::EMPTY), (4, true));
         voxels.replace(IVec3::ZERO, IVec3::splat(1), 5, AIR);
-        assert_eq!((voxels.count(), voxels.chunks.len()), (0, 0));
+        assert_eq!((voxels.filled, voxels.chunks.len()), (0, 0));
     }
 
     fn sum(voxels: &Voxels, lo: IVec3, hi: IVec3) -> f64 {
@@ -1487,7 +1558,7 @@ mod tests {
     fn fill_block_takes_the_least_overlap() {
         let mut voxels = Voxels::default();
         voxels.fill_block(&Affine3A::from_translation(Vec3::new(128.0, 128.0, 0.0)), Vec3::splat(24.0), ROCK);
-        assert_eq!(voxels.count(), 216);
+        assert_eq!(voxels.filled, 216);
         assert_eq!(sum(&voxels, at(28, 28, -4), at(36, 36, 4)), 216.0);
         let mut voxels = Voxels::default();
         voxels.fill_block(&Affine3A::from_translation(Vec3::new(257.0, 128.5, 2.0)), Vec3::splat(24.0), ROCK);
@@ -1497,7 +1568,7 @@ mod tests {
         assert_eq!(voxels.get(at(61, 29, -3)).read(), 0.50390625);
         let mut voxels = Voxels::default();
         voxels.fill_block(&Affine3A::from_translation(Vec3::new(640.0, 128.0, 0.0)), Vec3::splat(2.0), ROCK);
-        assert_eq!(voxels.count(), 8);
+        assert_eq!(voxels.filled, 8);
         assert_eq!(voxels.get(at(159, 31, -1)).read(), 0.25390625);
     }
 
@@ -1543,7 +1614,7 @@ mod tests {
     fn fill_ball_falls_off_with_distance() {
         let mut voxels = Voxels::default();
         voxels.fill_ball(Vec3::new(128.0, 128.0, 0.0), 4.0, ROCK);
-        assert_eq!(voxels.count(), 8);
+        assert_eq!(voxels.filled, 8);
         assert_eq!(voxels.get(at(31, 31, -1)).read(), 0.63671875);
     }
 
@@ -1577,20 +1648,22 @@ mod tests {
         assert_eq!(voxels.get(at(63, 32, 2)).occupancy, 223);
     }
 
-    /// studio_terrain_count_cells_edges write-odd: WriteVoxels stores floor(v · 255): 0.5 reads 0.5, 0.333 reads 85/256.
+    /// studio_terrain_count_cells_edges write-odd and studio_terrain_channels: WriteVoxels writes the nearest 256th, and at least
+    /// one for a value above 0.
     #[test]
-    fn written_occupancy_floors() {
-        assert_eq!(written_byte(0.5), 127);
-        assert_eq!(written_byte(0.333), 84);
-        assert_eq!(written_byte(1.5), 255);
-        assert_eq!(written_byte(-0.5), 0);
+    fn a_written_occupancy_is_the_nearest_256th() {
+        let written = [0.0, 0.001, 0.0039, 0.1, 0.3, 0.333, 0.5, 0.7, 0.997, 0.999, 1.5, -0.5].map(written_steps);
+        assert_eq!(written, [0, 1, 1, 26, 77, 85, 128, 179, 255, 256, 256, 0]);
         assert_eq!(fill_byte(0.5), 128);
+        assert_eq!(Cell::of(ROCK, 1), Cell { material: ROCK, occupancy: 0 });
+        assert_eq!(Cell::of(ROCK, 1).read(), 1.0 / 256.0);
+        assert_eq!((Cell::of(ROCK, 0), Cell::of(AIR, 9)), (Cell::EMPTY, Cell::EMPTY));
         assert_eq!(Cell { material: ROCK, occupancy: 127 }.read(), 0.5);
     }
 
     /// studio_terrain_count_cells_edges, through the methods: ReadVoxels' arrays and Size for aligned, unaligned, empty and flat
     /// regions, its errors, WriteVoxels read back cell by cell and its shape errors, the fills' errors, Plastic filling Grass,
-    /// FillRegion's whole cells and CountCells (the non-empty cells: Studio's count differs, in the notes at the top).
+    /// FillRegion's whole cells and CountCells.
     #[test]
     fn voxel_methods_answer_as_studio_does() {
         let (lua, engine) = super::super::tests::start();
@@ -1651,7 +1724,7 @@ mod tests {
             local fr = select(2, T:ReadVoxels(Region3.new(V(320, 128, 0), V(328, 132, 8)), 4))
             for x = 1, 2 do for z = 1, 2 do Cells += fr[x][1][z] end end
             assert(Cells == 4, Cells)
-            assert(T:CountCells() == 18, T:CountCells())
+            assert(T:CountCells() == 26, T:CountCells())
             "##,
         );
     }
@@ -1664,11 +1737,11 @@ mod tests {
         voxels.crater(Vec3::ZERO, 1.0e6);
         voxels.crater(Vec3::new(-1.0e10, 0.0, 0.0), 8.0);
         voxels.fill_ball(Vec3::new(-1.0e10, 0.0, 0.0), 4.0, ROCK);
-        assert_eq!(voxels.count(), 0);
+        assert_eq!(voxels.filled, 0);
         voxels.fill_block(&Affine3A::from_translation(Vec3::new(2.0, 2.0, 2.0)), Vec3::splat(4.0), ROCK);
-        assert_eq!(voxels.count(), 1);
+        assert_eq!(voxels.filled, 1);
         voxels.crater(Vec3::new(2.0, 2.0, 2.0), 1.0e6);
-        assert_eq!((voxels.count(), voxels.chunks.len()), (0, 0));
+        assert_eq!((voxels.filled, voxels.chunks.len()), (0, 0));
     }
 
     /// A chunk is made by its first filled cell and dropped with its last; cells in negative chunks keep their places.
@@ -1679,8 +1752,8 @@ mod tests {
         assert_eq!(voxels.get(at(-1, -17, 5)).occupancy, 9);
         assert_eq!(voxels.get(at(15, -1, 5)), Cell::EMPTY);
         assert_eq!(voxels.chunks.len(), 1);
-        voxels.set(at(-1, -17, 5), Cell { material: ROCK, occupancy: 0 });
-        assert_eq!((voxels.chunks.len(), voxels.count()), (0, 0));
+        voxels.set(at(-1, -17, 5), Cell::EMPTY);
+        assert_eq!((voxels.chunks.len(), voxels.filled), (0, 0));
     }
 
     /// Terrain:Clear "Clears the entire terrain, removing all material and occupancy data from every voxel"; ReplaceMaterial
@@ -1836,6 +1909,65 @@ mod tests {
         );
     }
 
+    /// What a cell written through ReadVoxels' own methods and through the channels reads back as in both (studio_terrain_channels,
+    /// Studio 0.752: 256ths in one, 255ths in the other).
+    #[test]
+    fn a_cells_occupancy_reads_in_256ths_and_its_channel_in_255ths() {
+        let written = [0.0, 1.0 / 256.0, 2.0 / 256.0, 3.0 / 256.0, 0.004, 0.25, 0.5, 0.7, 255.0 / 256.0, 0.999, 1.0].map(channel_steps);
+        assert_eq!(written, [0, 0, 1, 2, 1, 63, 127, 178, 254, 254, 256]);
+        assert_eq!([0, 1, 2, 64, 128, 254, 255, 256].map(channel_occupancy), [0.0, 1.0, 2.0, 64.0, 128.0, 254.0, 255.0, 255.0].map(|steps| steps / 255.0));
+    }
+
+    /// CountCells as studio_terrain_count_blocks recorded it (Studio 0.752, client and server): one cell, a full block, half
+    /// occupancies, and blocks tiled with one 2 × 2 × 2 pattern.
+    #[test]
+    fn count_cells_estimates_from_each_blocks_occupancy() {
+        let count = |of: &dyn Fn(i32, i32, i32) -> Option<(u8, u32)>| {
+            let mut voxels = Voxels::default();
+            for (x, y, z) in (0..512).map(|at| (at / 64, at / 8 % 8, at % 8)) {
+                if let Some((material, steps)) = of(x, y, z) {
+                    voxels.set(IVec3::new(x, y, z - 8), Cell { material, occupancy: (steps - 1) as u8 });
+                }
+            }
+            voxels.count()
+        };
+        assert_eq!(count(&|_, _, _| None), 0);
+        assert_eq!(count(&|x, y, z| (x + y + z == 0).then_some((GRASS, 256))), 2);
+        assert_eq!(count(&|_, _, _| Some((GRASS, 256))), 512);
+        assert_eq!(count(&|_, _, _| Some((WATER, 128))), 256);
+        let tiled = |materials: [u8; 8], steps: [u32; 8]| {
+            count(&|x, y, z| {
+                let at = (x % 2 * 4 + y % 2 * 2 + z % 2) as usize;
+                (steps[at] > 0).then_some((materials[at], steps[at]))
+            })
+        };
+        let (layers, mixed) = ([256, 256, 64, 64, 256, 256, 64, 64], [10, 20, 40, 60, 80, 200, 120, 140]);
+        for filled in [ROCK, WATER] {
+            assert_eq!([layers, mixed].map(|steps| tiled([filled; 8], steps)), [272, 148]);
+        }
+        let halves = [ROCK, ROCK, GRASS, GRASS, ROCK, ROCK, GRASS, GRASS];
+        assert_eq!([layers, mixed].map(|steps| tiled(halves, steps)), [320, 168], "two materials: a plain mean");
+        assert_eq!(tiled([ROCK; 8], [10, 20, 40, 60, 80, 200, 120, 0]), 134, "an empty cell: a plain mean");
+    }
+
+    /// Which of its materials a mean of eight cells takes (tools/parity/probes/studio_terrain_count_materials.luau, Studio 0.752: 1 Rock, 2 Water, 3 Grass,
+    /// 4 Sand; each cell's material and its occupancy in 256ths).
+    #[test]
+    fn a_mean_takes_its_fuller_half_and_the_upper_one_first() {
+        for (eight, material) in [
+            // the upper four win unless the lower ones are twice as full
+            ([(3, 231), (1, 0), (2, 185), (3, 0), (3, 0), (2, 0), (1, 0), (1, 78)], 2),
+            ([(4, 21), (1, 15), (3, 0), (4, 80), (3, 242), (3, 246), (1, 16), (4, 102)], 3),
+            // two halves as full: the farther along Z
+            ([(1, 49), (2, 227), (2, 83), (1, 200), (2, 77), (2, 48), (2, 118), (2, 23)], 1),
+            ([(2, 54), (2, 141), (2, 46), (1, 120), (2, 35), (2, 65), (2, 134), (1, 60)], 1),
+            ([(1, 0), (1, 134), (4, 0), (2, 13), (1, 0), (1, 200), (2, 141), (3, 190)], 3),
+            ([(4, 0), (3, 127), (3, 35), (3, 0), (2, 0), (1, 0), (4, 63), (4, 0)], 3),
+        ] {
+            assert_eq!(mean_material(eight.map(|(material, steps)| (steps, material))), material, "{eight:?}");
+        }
+    }
+
     /// Terrain:CopyRegion "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later"; TerrainRegion
     /// SizeInCells "the number of terrain cells along each axis of the stored region"; PasteRegion places "the
     /// lower-left-forward corner of the region" at `corner`, and pasteEmptyCells is "Whether to overwrite existing terrain with
@@ -1861,7 +1993,8 @@ mod tests {
             assert(At(10, 0, 0) == Enum.Material.Rock and At(11, 0, 0) == Enum.Material.Sand, tostring(At(11, 0, 0)))
             Terrain:PasteRegion(Copied, Vector3int16.new(10, 0, 0), true)
             assert(At(11, 0, 0) == Enum.Material.Air)
-            assert(Terrain:CountCells() == 2)
+            -- (two full cells, each alone in its block of 8 x 8 x 8: CountCells takes one for 2, studio_terrain_count_blocks)
+            assert(Terrain:CountCells() == 4, tostring(Terrain:CountCells()))
             "#,
         );
     }
@@ -1895,7 +2028,7 @@ mod tests {
         assert_eq!(at_cell, 4096);
         assert_eq!(found, Some(((16 + 2) * 16 + 3, 1, ROCK, 200)));
         voxels.clear();
-        assert_eq!((voxels.count(), voxels.encode().len()), (0, 9));
+        assert_eq!((voxels.filled, voxels.encode().len()), (0, 9));
     }
 
     /// The cells a client's Voxels holds beside its server's, after it received what the server had for it
@@ -1916,7 +2049,7 @@ mod tests {
         assert!(server.copy().is_none());
         server.fill_block(&Affine3A::IDENTITY, Vec3::splat(160.0), ROCK);
         client.receive(&server.copy().unwrap());
-        assert_eq!((client.encode(), client.count()), (server.encode(), server.count()));
+        assert_eq!((client.encode(), client.filled), (server.encode(), server.filled));
         server.replicate();
         assert!(!hears(&mut server, &mut client), "the join's copy is not sent again");
         // (an edited chunk is copied on the side that writes: the other's stays until it hears of it)
@@ -1938,10 +2071,10 @@ mod tests {
         server.clear();
         server.set(at(2, 2, 2), rock(3));
         assert!(hears(&mut server, &mut client));
-        assert_eq!((client.count(), client.encode()), (1, server.encode()));
+        assert_eq!((client.filled, client.encode()), (1, server.encode()));
         server.clear();
         assert!(hears(&mut server, &mut client));
-        assert_eq!((client.count(), client.encode()), (0, server.encode()));
+        assert_eq!((client.filled, client.encode()), (0, server.encode()));
         assert!(!hears(&mut server, &mut client));
     }
 
@@ -1965,7 +2098,7 @@ mod tests {
         assert_eq!([0, 1, 5].map(|x| client.get(at(x, 0, 0))), [cell(GRASS), cell(GRASS), Cell::EMPTY]);
         server.set(at(5, 0, 0), cell(GRASS));
         assert!(hears(&mut server, &mut client));
-        assert_eq!((client.get(at(5, 0, 0)), client.count()), (cell(GRASS), 3));
+        assert_eq!((client.get(at(5, 0, 0)), client.filled), (cell(GRASS), 3));
     }
 
     /// A server's Clear empties its client's own cells in the 32³ blocks the server filled a cell in, the one it emptied again included,
@@ -1989,7 +2122,7 @@ mod tests {
                 client.set(spot + IVec3::X * distance, cell(GRASS));
             }
         }
-        let own = client.count();
+        let own = client.filled;
         server.clear();
         server.set(spots[0], cell(ROCK));
         assert!(hears(&mut server, &mut client));
@@ -2000,7 +2133,7 @@ mod tests {
         assert!(lost(spots[3]).is_empty());
         assert_eq!((client.get(spots[0]), client.get(spots[1])), (cell(ROCK), Cell::EMPTY));
         // (31 of its own in each of the three blocks, and the server's cell that was not filled again)
-        assert_eq!(client.count(), own - 3 * 31 - 1);
+        assert_eq!(client.filled, own - 3 * 31 - 1);
         assert!(!hears(&mut server, &mut client));
     }
 
@@ -2051,7 +2184,7 @@ mod tests {
             let from = std::time::Instant::now();
             client.receive(&copy);
             receives.push(ms(from));
-            assert_eq!(client.count(), server.count());
+            assert_eq!(client.filled, server.filled);
         }
         let mut client = Voxels::default();
         client.receive(&server.copy().unwrap());
@@ -2068,7 +2201,7 @@ mod tests {
             applies.push(ms(from));
         }
         assert!(client.encode() == server.encode());
-        println!("{} cells in {} chunks", server.count(), server.chunks.len());
+        println!("{} cells in {} chunks", server.filled, server.chunks.len());
         took("a join, on the server", &mut copies);
         took("a join, on the client", &mut receives);
         took("one 4 x 4 x 4 cell edit itself", &mut edits);
