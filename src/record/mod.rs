@@ -367,6 +367,10 @@ const PLAYERS: &str = "~Players";
 const TEAMS: &str = "~Teams";
 /// The scene's StarterGui, holding a client's core GUI switches as boolean properties ([`Inner::core_gui`]).
 const STARTER_GUI: &str = "~StarterGui";
+/// The scene's empty folder for what goes to the top of the Workspace while it is recorded (comes back there, or is parented
+/// there after it appears): the scene's roots are the Workspace's content, so nothing else names that place, and a parent of
+/// "" takes an instance out of the world.
+const WORKSPACE_FOLDER: &str = "Workspace";
 /// What of a player's `leaderstats` (its first child of that name, whatever its class) the player list shows: its children of
 /// these classes, neither ObjectValue, Color3Value, Vector3Value, CFrameValue, BrickColorValue, RayValue nor anything inside a
 /// child (measured in 0.747 clients running their core scripts, two sessions alike; a stat keeps the name it had when it came,
@@ -1305,6 +1309,7 @@ impl Recorder {
         state.names.entry(None).or_default().used.insert(TEAMS.to_string());
         state.names.entry(None).or_default().used.insert(STARTER_GUI.to_string());
         state.names.entry(None).or_default().used.insert(TERRAIN.to_string());
+        state.names.entry(None).or_default().used.insert(WORKSPACE_FOLDER.to_string());
         state.client = engine.world().local_player.is_some();
         state.player_refs = PLAYER_REFS.map(|name| engine.reflection.name_id(name));
         for (name, property) in PLAYER_REFS.iter().zip(state.player_refs) {
@@ -4170,7 +4175,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         } else if let Some(root) = held_root {
             root.to_string()
         } else {
-            parent.map(|p| inner.records[p].path.clone()).unwrap_or_default()
+            parent.map(|p| inner.records[p].path.clone()).unwrap_or_else(|| WORKSPACE_FOLDER.to_string())
         },
         home_parent: parent,
         lighting_child: lighting,
@@ -4907,7 +4912,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
                     } else if let Some(holder) = held {
                         holder.to_string()
                     } else {
-                        parent.map(|p| inner.records[p].path.clone()).unwrap_or_default()
+                        parent.map(|p| inner.records[p].path.clone()).unwrap_or_else(|| WORKSPACE_FOLDER.to_string())
                     };
                     inner.touch(index).parents.push((frame, parent, path.clone()));
                     inner.records[index].parent_id = current_parent;
@@ -6353,6 +6358,7 @@ fn file_roots_without_terrain(inner: &Inner) -> Vec<InstanceBuilder> {
     if let Some(properties) = &inner.starting_lighting {
         roots.push(InstanceBuilder::new("Lighting").with_name(LIGHTING).with_properties(properties.iter().cloned()));
     }
+    roots.push(InstanceBuilder::new("Folder").with_name(WORKSPACE_FOLDER));
     roots
 }
 
