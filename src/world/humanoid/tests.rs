@@ -292,6 +292,9 @@ fn a_walk_ends_as_a_client_ends_it() {
 	Try("not there", function(H, Root) H:MoveTo(Root.Position + Vector3.new(1, 0, 0)) end)
 	Try("moved", function(H, Root) Root.CFrame += Vector3.new(30, 0, 0) end)
 	Try("not moved", function(H, Root) Root.CFrame = Root.CFrame end)
+	Try("fast", function(H, Root) H.WalkSpeed = 100 H:MoveTo(Root.Position + Vector3.new(1, 0, 0)) end)
+	Try("thrown", function(H, Root) Root.AssemblyLinearVelocity = Vector3.new(0, 0, 64) H:MoveTo(Root.Position + Vector3.new(3.9, 0, 0)) end)
+	Try("thrown, not there", function(H, Root) Root.AssemblyLinearVelocity = Vector3.new(0, 0, 64) H:MoveTo(Root.Position + Vector3.new(4.1, 0, 0)) end)
 	Try("asked after", function(H, Root) Root.CFrame += Vector3.new(1, 0, 0) H:MoveTo(Vector3.zero) end)
 	Try("root gone", function(H, Root) Root:Destroy() H.Parent.Torso:Destroy() end)
 	Try("part gone", function(H, Root) local X = Instance.new("Part") X.Parent = workspace H:MoveTo(Vector3.zero, X) X:Destroy() end)
@@ -310,12 +313,12 @@ fn a_walk_ends_as_a_client_ends_it() {
 	print(H.WalkToPoint, H.WalkToPart)
 "#);
     assert_eq!(
-        lines[..12],
-        ["there true", "not there ", "moved false", "not moved ", "asked after false", "root gone true", "part gone true", "Move ", "Move nowhere true", "WalkToPoint true", "time ", "more time false"]
+        lines[..15],
+        ["there true", "not there ", "moved false", "not moved ", "fast ", "thrown true", "thrown, not there ", "asked after false", "root gone true", "part gone true", "Move ", "Move nowhere true", "WalkToPoint true", "time ", "more time false"]
     );
-    assert_eq!(lines[12], "Argument 1 missing or nil Unable to cast string to Vector3 Unable to cast value to Object");
-    assert_eq!(lines[13], "-4, 2, -2 true");
-    assert_eq!(lines[14], "1, 2, 3 nil");
+    assert_eq!(lines[15], "Argument 1 missing or nil Unable to cast string to Vector3 Unable to cast value to Object");
+    assert_eq!(lines[16], "-4, 2, -2 true");
+    assert_eq!(lines[17], "1, 2, 3 nil");
 }
 
 /// RootPart is found by name under the Humanoid's parent, the torso's as the rig's type names it; a clone leaves out what a place

@@ -39,6 +39,8 @@ pub struct Names {
     #[doc(hidden)]
     pub platform_stand: NameId,
     #[doc(hidden)]
+    pub velocity: NameId,
+    #[doc(hidden)]
     pub walk_to_part: NameId,
     #[doc(hidden)]
     pub move_direction: NameId,

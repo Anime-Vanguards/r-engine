@@ -35,8 +35,8 @@
 //!   clone does not copy Sit, PlatformStand, Jump, MoveDirection, WalkToPoint, WalkToPart, CameraOffset and TargetPoint.
 //! - **MoveTo** sets WalkToPart (a BasePart, or nil) and WalkToPoint (in the part's space when there is one), WalkToPoint's Changed
 //!   firing even when it is the same, and starts an 8 second clock that counts only while there is a root to step. At a step
-//!   MoveToFinished fires true with the root within 1 stud of the point across the ground (under it, the height left out), with the
-//!   part gone from the Workspace, or with the root lost, and false when the clock has run out; it fires false at once when a script
+//!   MoveToFinished fires true with the root within 1 stud of the point across the ground (under it, the height left out), or within
+//!   a sixteenth of the root's speed when that is more ([`walk_reach`]), with the part gone from the Workspace, or with the root lost, and false when the clock has run out; it fires false at once when a script
 //!   moves the root (a CFrame changed, to the point itself too). Writing WalkToPoint starts a walk too, WalkToPart does not, Move in
 //!   some direction ends one without an event; death, anchoring and EvaluateStateMachine change nothing about it.
 //! - **Move** sets MoveDirection in the call (and its Changed) for a Humanoid in the DataModel; outside it the call changes nothing.
@@ -101,7 +101,14 @@ const STRAFING_NO_PHYSICS: u8 = 11;
 
 /// How long a MoveTo walks before MoveToFinished(false), and how near the point ends it (measured: 0.99 studs does, 1 does not)
 const WALK_SECONDS: f64 = 8.0;
-const WALK_REACH: f32 = 1.0;
+
+/// How near its point ends a MoveTo: what the root covers in a sixteenth of a second at the speed it has, whichever way it moves, and
+/// at least a stud. WalkSpeed has no part in it: an anchored root's walk at WalkSpeed 250 ends within a stud, one thrown up, back or
+/// aside at 64 within 4 (tools/parity/probes/humanoid_walk_reach.luau).
+fn walk_reach(state: &State, names: &Names, root: InstanceId) -> f32 {
+    let speed = state.dom.raw_get(root, names.velocity).and_then(frame::vector_of).unwrap_or_default().length();
+    (speed / 16.0).max(1.0)
+}
 
 /// Move's hold on each component of a direction, and the squared length at or below which it is none (measured: 0.003162 is,
 /// 0.0031623 is not)
@@ -1068,7 +1075,7 @@ fn walk(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceI
     let gone = part.is_some_and(|part| !in_workspace(state, reflection, names, part));
     let reached = || {
         let at = Vec3::from(frame::affine_of(state.dom.raw_get(root, names.cframe)).translation);
-        target(state, names, id, part).is_some_and(|point| (point.x - at.x).hypot(point.z - at.z) < WALK_REACH)
+        target(state, names, id, part).is_some_and(|point| (point.x - at.x).hypot(point.z - at.z) < walk_reach(state, names, root))
     };
     // (the frames' times are sums of their durations: eight seconds of them can fall a rounding short)
     let ended = if gone || reached() {
@@ -1204,7 +1211,7 @@ fn move_to(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: 
         match root_of(state, reflection, names, id) {
             Some(root) if in_workspace(state, reflection, names, id) => {
                 let at: Affine3A = frame::affine_of(state.dom.raw_get(root, names.cframe));
-                let there = (point.x - at.translation.x).hypot(point.z - at.translation.z) < WALK_REACH;
+                let there = (point.x - at.translation.x).hypot(point.z - at.translation.z) < walk_reach(state, names, root);
                 !there && (state.humanoids.kept.get(&id).is_some_and(|kept| kept.owned) || free(state, reflection, names, root))
             }
             _ => false,

@@ -93,6 +93,7 @@ impl NamesInServices for Names {
             evaluate: name("EvaluateStateMachine")?,
             sit: name("Sit")?,
             platform_stand: name("PlatformStand")?,
+            velocity: name("AssemblyLinearVelocity")?,
             walk_to_part: name("WalkToPart")?,
             move_direction: name("MoveDirection")?,
             jump: name("Jump")?,
