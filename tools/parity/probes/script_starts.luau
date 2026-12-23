@@ -28,7 +28,8 @@ if not player then
 	player = Context.Join()
 end
 local since = time()
-while not player.Character and time() - since < 5 do
+-- (one with its root part: a client's own character arrives before its parts, and one that fell out of the world has none left)
+while not (player.Character and player.Character:FindFirstChild("HumanoidRootPart")) and time() - since < 15 do
 	task.wait()
 end
 if not player.Character then

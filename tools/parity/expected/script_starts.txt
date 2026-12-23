@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 193 of 202 lines all 3 sessions print alike; recording parity/script_starts/2026-12-18-085501-79b046
-# captured: 2026-12-18
-no container CharacterPart
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 186 of 202 lines all 3 sessions print alike; frame time 208.9 fps (mean 4.79 ms, sd 1.72 ms, 2.01-12.83 ms over 60 Heartbeats) / 229.3 fps (mean 4.36 ms, sd 1.46 ms, 2.00-11.98 ms over 60 Heartbeats) / 237.8 fps (mean 4.21 ms, sd 0.89 ms, 2.01-6.04 ms over 60 Heartbeats); recording parity/script_starts/2026-12-23-202257-10b0ce
+# captured: 2026-12-23
 == where
 made all
 AtPlayerGui start
@@ -8,6 +7,7 @@ AtPlayerGuiScreenGui start
 AtBackpack start
 AtBackpackTool start
 AtCharacter start
+AtCharacterPart start
 AtPlayerScripts start
 AtPlayerScriptsFolder start
 AtReplicatedFirst start
@@ -23,9 +23,6 @@ A_s start
 A defer-after
 A M0 Heartbeat
 A_s s-defer
-A M1 PreAnimation
-A M1 PreSimulation
-A M1 PostSimulation
 A delay0
 A resumed
 A_s s-resumed
@@ -52,24 +49,17 @@ B M2 PreSimulation
 B M2 PostSimulation
 B M2 Heartbeat
 C M0 Heartbeat
-C M1 PreAnimation
 C before
 C after
 C spawn
 C handler end
-C M1 PreSimulation
 C defer-before
 C childadded C_s
 C_s start
 C defer-after
 C_s s-defer
-C M1 PostSimulation
 C delay0
 C_s s-resumed
-C M1 Heartbeat
-C M2 PreAnimation
-C M2 PreSimulation
-C M2 PostSimulation
 C M2 Heartbeat
 D yield
 D before
@@ -122,6 +112,9 @@ F_two start
 F M0 Heartbeat
 F_one s-defer
 F_two s-defer
+F M1 PreAnimation
+F M1 PreSimulation
+F M1 PostSimulation
 F_one s-resumed
 F_two s-resumed
 F M1 Heartbeat
@@ -159,12 +152,12 @@ H_s start
 H defer-after
 H M0 Heartbeat
 H_s s-defer
-H M1 PreAnimation
-H M1 PreSimulation
-H M1 PostSimulation
 H delay0
 H_s s-resumed
 H M1 Heartbeat
+H M2 PreAnimation
+H M2 PreSimulation
+H M2 PostSimulation
 H M2 Heartbeat
 == order
 defer-before

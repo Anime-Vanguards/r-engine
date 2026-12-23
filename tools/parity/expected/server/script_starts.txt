@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 184 of 196 lines all 3 sessions print alike; recording parity-server/script_starts/2026-12-18-085714-217d1c
-# captured: 2026-12-18
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 196 of 199 lines all 3 sessions print alike; frame time 240 fps (mean 4.17 ms, sd 1.00 ms, 2.00-7.02 ms over 60 Heartbeats) / 239.5 fps (mean 4.17 ms, sd 0.90 ms, 2.00-6.99 ms over 60 Heartbeats) / 241 fps (mean 4.15 ms, sd 0.84 ms, 2.77-6.02 ms over 60 Heartbeats); recording parity-server/script_starts/2026-12-23-195318-17bacb
+# captured: 2026-12-23
 == where
 made all
 AtWorkspace start
@@ -20,6 +20,9 @@ A_s start
 A defer-after
 A M0 Heartbeat
 A_s s-defer
+A M1 PreAnimation
+A M1 PreSimulation
+A M1 PostSimulation
 A delay0
 A resumed
 A_s s-resumed
@@ -79,12 +82,12 @@ D childadded D_s
 D_s start
 D defer-after
 D_s s-defer
-D M1 PreAnimation
-D M1 PreSimulation
-D M1 PostSimulation
 D delay0
 D_s s-resumed
 D M1 Heartbeat
+D M2 PreAnimation
+D M2 PreSimulation
+D M2 PostSimulation
 D M2 Heartbeat
 E before
 E after
@@ -122,6 +125,9 @@ F M1 PostSimulation
 F_one s-resumed
 F_two s-resumed
 F M1 Heartbeat
+F M2 PreAnimation
+F M2 PreSimulation
+F M2 PostSimulation
 F M2 Heartbeat
 G before
 G after
@@ -133,9 +139,15 @@ G_s start
 G defer-after
 G M0 Heartbeat
 G_s s-defer
+G M1 PreAnimation
+G M1 PreSimulation
+G M1 PostSimulation
 G delay0
 G_s s-resumed
 G M1 Heartbeat
+G M2 PreAnimation
+G M2 PreSimulation
+G M2 PostSimulation
 G M2 Heartbeat
 H before
 H after
