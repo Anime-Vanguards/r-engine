@@ -40,7 +40,10 @@ fn install_reads(engine: &Engine, movers: &Movers) {
             // Studio 0.747 joint-membership, both body identifiers, ordinary game-script identity.
             for member in ["GetDebugAppliedForce", "GetDebugAppliedTorque"] {
                 if let Some(name) = r.name_id(member) {
-                    behaviors.add_method(owner, name, method(|_, _, _, _| lua::raise("Querying applied forces is not currently supported.")));
+                    behaviors.add_method(owner, name, method(|lua, engine, _, args| {
+                        crate::world::camera_moves::int_argument(lua, engine, args, 1)?;
+                        lua::raise("Querying applied forces is not currently supported.")
+                    }));
                 }
             }
         }
