@@ -184,6 +184,10 @@ struct Kept {
     walk: Option<Walk>,
     /// Jump is set: the property as property_changed keeps it, read at each step
     jump: bool,
+    /// The server set that Jump, not this client
+    jump_sent: bool,
+    /// Jumped off its seat on its player's client, whose server still says Seated
+    left_seat: bool,
     /// MoveDirection is not none (Move alone sets it)
     moving: bool,
     move_fraction: f32,
@@ -191,7 +195,7 @@ struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { placed: false, state: RUNNING, fresh: true, owned: false, healthy: [false; 2], asked: None, lived: false, neck: false, necked: false, root: None, joint: None, unevaluated: None, disabled: 0, walk: None, jump: false, moving: false, move_fraction: 1.0 }
+        Kept { placed: false, state: RUNNING, fresh: true, owned: false, healthy: [false; 2], asked: None, lived: false, neck: false, necked: false, root: None, joint: None, unevaluated: None, disabled: 0, walk: None, jump: false, jump_sent: false, left_seat: false, moving: false, move_fraction: 1.0 }
     }
 }
 
@@ -821,6 +825,9 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
     if frame.server && let Some(chair) = chair {
         super::physics::humanoid::seat::attach(engine, chair, id, true);
     }
+    if !frame.server && leave_seat(engine, names, id, &frame) {
+        return true;
+    }
     let next = decide(&mut engine.state.borrow_mut(), reflection, names, id, &frame);
     match next {
         Next::Stay if frame.physical.is_some() => {
@@ -892,6 +899,10 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         let published = if state.humanoids.control.is_some() { state.dom.at(id).stored(names.network_state) } else { state.dom.raw_get(id, names.network_state) };
         let sent = published.and_then(Value::as_enum).map(|item| reflection.enum_item_info(item).value as u8);
         let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
+        kept.left_seat &= sent == Some(SEATED);
+        if kept.left_seat {
+            return Next::Stay;
+        }
         let fresh = std::mem::take(&mut kept.fresh) && frame.root.is_some();
         kept.asked = None;
         if frame.server {
@@ -1042,6 +1053,45 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
 fn moved_none(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId) {
     state.dom.exchange(id, names.move_direction, frame::vector_value(Vec3::ZERO));
     core::fire_computed_changed(state, reflection, id, names.move_direction);
+}
+
+/// A jump off a seat on the character's own client; whether it took the step. The client hears SeatPart, Sit, Jump, Seated(false, nil)
+/// and StateChanged in that order in its next step, and the SeatWeld's removal and the seat's Occupant once its server let go (Studio
+/// 0.751 through our own automation tool, a player on an anchored Seat). On an anchored seat the server moves the character, so the
+/// client asks it to jump; on a loose one the client moves it and jumps itself (`decide`). A Jump the server set is the server's.
+fn leave_seat(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame) -> bool {
+    {
+        let mut state = engine.state.borrow_mut();
+        let state = &mut *state;
+        let jumps = state.humanoids.kept.get(&id).is_some_and(|kept| kept.jump && !kept.jump_sent && kept.state == SEATED && kept.enabled(JUMPING));
+        if !jumps || frame.root.is_none() || super::physics::humanoid::seat::part(state, id).is_none()
+            || state.dom.number(id, K::Health as NameId).is_some_and(|health| health <= 0.0)
+            || jump_power(state, names, id) <= 0.0 || !super::ownership::leave_seat(engine, state, id) {
+            return false;
+        }
+        super::physics::humanoid::seat::left(engine, state, id);
+        if !frame.remote {
+            return false;
+        }
+        if let Some(kept) = state.humanoids.kept.get_mut(&id) {
+            kept.left_seat = true;
+        }
+    }
+    crate::lua::instance::set_property(engine, id, names.sit, Value::Bool(false));
+    jump_taken(engine, names, id);
+    go(engine, names, id, frame, JUMPING);
+    true
+}
+
+/// A player's jump off its seat, on the server (world/ownership.rs): the seat lets go, and a character this side moves jumps.
+pub(super) fn receive_leave_seat(engine: &Engine, state: &mut State, id: InstanceId) {
+    if !super::physics::humanoid::seat::leave(state, id) { return; }
+    let Some(names) = state.humanoids.names.clone() else { return };
+    let Some(root) = stepped_root(state, &engine.reflection, &names, id) else { return };
+    let body = joints::grid_root(state, &engine.reflection, root);
+    if !super::ownership::remote(engine, state, body) && let Some(kept) = state.humanoids.kept.get_mut(&id) {
+        kept.jump = true;
+    }
 }
 
 /// Jump back to false at a move to another state (Changed when it was set).
@@ -1635,7 +1685,9 @@ fn property_changed(state: &mut State, reflection: &Reflection, names: &Names, i
     if name == names.jump {
         if state.dom.at(id).class == names.humanoid {
             let on = state.dom.boolean(id, name) == Some(true);
-            state.humanoids.kept.entry(id).or_default().jump = on;
+            let sent = on && state.collection.tools.receiving();
+            let kept = state.humanoids.kept.entry(id).or_default();
+            (kept.jump, kept.jump_sent) = (on, sent);
         }
         return;
     }

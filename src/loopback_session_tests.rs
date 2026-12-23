@@ -1629,6 +1629,100 @@ return {
     }
 }
 
+/// A player's jump on its own client leaves a seat, anchored or loose, in the order Studio 0.751 gives (our own automation tool, a
+/// player on an anchored Seat): SeatPart, Sit, Jump, Seated(false, nil), StateChanged, then the weld's removal and Occupant from the
+/// server.
+#[test]
+fn a_clients_jump_leaves_its_seat() {
+    let summary = run_pair(
+        "seat-client-jump",
+        r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local Names = { "Seat", "VehicleSeat", "LooseSeat" }
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local step = Instance.new("RemoteEvent")
+        step.Name = "Step"
+        step.Parent = Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(400, 2, 40), Vector3.new(1000, -1, 0), workspace
+        local seats = {}
+        for i, name in Names do
+            local seat = Instance.new(if name == "VehicleSeat" then "VehicleSeat" else "Seat")
+            seat.Name, seat.Anchored, seat.Size = name, name ~= "LooseSeat", Vector3.new(2, 1, 2)
+            seat.Position, seat.Parent = Vector3.new(900 + i * 40, .5, 0), workspace
+            seats[name] = seat
+        end
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        root.CFrame = CFrame.new(880, 3.5, 0)
+        step.OnServerEvent:Wait()
+        for _, name in Names do
+            local seat = seats[name]
+            seat:Sit(h)
+            task.wait(1.5)
+            assert(h.SeatPart == seat and seat.Occupant == h, name .. " did not seat on the server")
+            local top = 0
+            local beat = game:GetService("RunService").Heartbeat:Connect(function() top = math.max(top, root.Position.Y) end)
+            step:FireClient(player, "jump", name)
+            task.wait(1.5)
+            beat:Disconnect()
+            print(name, "server", h.SeatPart, seat.Occupant, h.Sit, seat:FindFirstChild("SeatWeld"), top > 6)
+            step:FireClient(player, "say", name)
+            task.wait(.5)
+        end
+    end,
+    Client = function()
+        local player = Players.LocalPlayer
+        local model = player.Character or player.CharacterAdded:Wait()
+        local h = model:WaitForChild("Humanoid")
+        local step = Storage:WaitForChild("Step")
+        local log = {}
+        local function note(text) table.insert(log, text) end
+        h.Changed:Connect(function(key)
+            if key == "SeatPart" or key == "Sit" or key == "Jump" then note(`{key}={h[key]}`) end
+        end)
+        h.Seated:Connect(function(on, seat) note(`Seated({on},{seat})`) end)
+        h.StateChanged:Connect(function(from, to) note(`{from.Name}>{to.Name}`) end)
+        for _, name in Names do
+            local seat = workspace:WaitForChild(name)
+            seat.Changed:Connect(function(key)
+                if key == "Occupant" then note(`Occupant={seat.Occupant}`) end
+            end)
+            seat.ChildRemoved:Connect(function() note("-weld") end)
+        end
+        step.OnClientEvent:Connect(function(what, name)
+            if what == "jump" then
+                table.clear(log)
+                h.Jump = true
+            else
+                print(name, table.concat(log, " "))
+                print(name, "end", h.SeatPart, workspace[name].Occupant, h.Sit, h.Jump)
+            end
+        end)
+        step:FireServer()
+    end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "20"],
+    );
+    let lines = lines(&summary);
+    for name in ["Seat", "VehicleSeat", "LooseSeat"] {
+        // (each Changed read as it is heard: the signals are deferred, so Jump reads the false it was given in the same step)
+        let start = format!("client print: {name} Jump=");
+        let events = lines.iter().find(|line| line.starts_with(&start)).unwrap_or_else(|| panic!("{name}: {lines:#?}"));
+        assert!(events.contains("SeatPart=nil Sit=false Jump=false Seated(false,nil) Seated>Jumping "), "{name}: {events}");
+        for wanted in ["-weld", "Occupant=nil", "Freefall>Landed", "Landed>Running"] {
+            assert!(events.contains(wanted), "{name}: no {wanted} in {events}");
+        }
+        assert_eq!(events.matches("Seated").count(), 2, "{name}: {events}");
+        assert!(has(&lines, &format!("client print: {name} end nil nil false false")), "{name}: {lines:#?}");
+        assert!(has(&lines, &format!("server print: {name} server nil nil false nil true")), "{name}: {lines:#?}");
+    }
+}
+
 /// The server senses support for a client-driven rider and creates the seat weld when it touches.
 #[test]
 fn the_server_senses_the_local_characters_floor_and_seats_it() {
