@@ -1258,6 +1258,27 @@ pub fn bulk_moves(state: &mut State, moving: bool) {
     }
 }
 
+/// A WeldConstraint that links its parts again (switched on, or a part set) keeps the offset it had when they stand nearly as they
+/// did, less than 1e-5 studs away on each axis and turned by less than 1e-4 radians, and its part goes back there; otherwise it takes
+/// how they stand now ([`derive_weld`]). Studio 0.751, a server's: 42 limits, tools/parity/probes/weld_constraint_rejoin.luau.
+fn rejoin_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: InstanceId) {
+    let kept = weld_valid(state, setup, weld)
+        && match parts_of(state, setup, weld) {
+            [Some(part0), Some(part1)] => {
+                let held = frame::affine_of(state.dom.raw_get(weld, setup.cframe0));
+                let offset = inverse(&cframe_of(state, setup, part0)) * cframe_of(state, setup, part1);
+                let (a, b) = (held.matrix3, offset.matrix3);
+                // (twice the sine of the angle between them, by the axis it turns about)
+                let turned = (a.x_axis.cross(b.x_axis) + a.y_axis.cross(b.y_axis) + a.z_axis.cross(b.z_axis)).length() * 0.5;
+                (held.translation - offset.translation).abs().max_element() < 1e-5 && turned < 1e-4 && a.x_axis.dot(b.x_axis) + a.y_axis.dot(b.y_axis) + a.z_axis.dot(b.z_axis) > 0.0
+            }
+            _ => false,
+        };
+    if !kept {
+        derive_weld(state, reflection, setup, weld);
+    }
+}
+
 /// Part0's frame in Part1's across a joint with no Transform (a Weld's kind, a RigidConstraint): C1 * C0:Inverse(), composed so and
 /// not as the inverse of C0 * C1:Inverse(), whose last float32 digit differs. Studio 0.751, a play test's server and client: each
 /// AccessoryWeld's Handle beside the Head or Torso it is welded to, and a RigidConstraint's two attachments, which meet exactly
@@ -1569,7 +1590,7 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             refresh_attached(state, reflection, &setup, id, None);
         }
         if kind == Kind::WeldConstraint && links {
-            derive_weld(state, reflection, &setup, id);
+            rejoin_weld(state, reflection, &setup, id);
         }
         // (enabling or disabling a joint that links two parts: their kept components join or split)
         if let (true, Some((first, second, on))) = (name == setup.enabled && state.joints.quiet == 0 && state.joints.batch == 0, clean_flip(&flips)) {
@@ -2049,7 +2070,7 @@ fn repointed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
     let before = ordered(&state.joints, joint);
     let flips = reindex(state, reflection, setup, joint, true);
     if kind == Kind::WeldConstraint {
-        derive_weld(state, reflection, setup, joint);
+        rejoin_weld(state, reflection, setup, joint);
     }
     state.joints.unsettled = None;
     let started = match clean_flip(&flips) {

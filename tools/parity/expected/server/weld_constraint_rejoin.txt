@@ -1,0 +1,45 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/weld_constraint_rejoin/20261223T212644Z-cc11
+# captured: 2026-12-23
+Enabled 0 along back stays, from 1e-05
+Enabled 0 across back stays, from 1e-05
+Enabled 0 both back stays, from 1e-05
+Enabled 0.5 along unmoved stays, from 9.984e-06
+Enabled 0.5 across back stays, from 1e-05
+Enabled 0.5 both back stays, from 9.984e-06
+Enabled 1 along unmoved stays, from 9.954e-06
+Enabled 1 across back stays, from 1e-05
+Enabled 1 both back stays, from 9.954e-06
+Enabled 3 along unmoved stays, from 9.894e-06
+Enabled 3 across back stays, from 1e-05
+Enabled 3 both back stays, from 9.894e-06
+Enabled 10 along unmoved stays, from 1.001e-05
+Enabled 10 across back stays, from 1e-05
+Enabled 10 both back stays, from 1e-05
+Enabled 40 along unmoved stays, from 9.537e-06
+Enabled 40 across back stays, from 1e-05
+Enabled 40 both back stays, from 9.537e-06
+Enabled turned about X back stays, from 0.0001
+Enabled turned about Z back stays, from 0.0001
+Enabled turned three ways back stays, from 5.773e-05
+Part1 0 along back stays, from 1e-05
+Part1 0 across back stays, from 1e-05
+Part1 0 both back stays, from 1e-05
+Part1 0.5 along unmoved stays, from 9.984e-06
+Part1 0.5 across back stays, from 1e-05
+Part1 0.5 both back stays, from 9.984e-06
+Part1 1 along unmoved stays, from 9.954e-06
+Part1 1 across back stays, from 1e-05
+Part1 1 both back stays, from 9.954e-06
+Part1 3 along unmoved stays, from 9.894e-06
+Part1 3 across back stays, from 1e-05
+Part1 3 both back stays, from 9.894e-06
+Part1 10 along unmoved stays, from 1.001e-05
+Part1 10 across back stays, from 1e-05
+Part1 10 both back stays, from 1e-05
+Part1 40 along unmoved stays, from 9.537e-06
+Part1 40 across back stays, from 1e-05
+Part1 40 both back stays, from 9.537e-06
+Part1 turned about X back stays, from 0.0001
+Part1 turned about Z back stays, from 0.0001
+Part1 turned three ways back stays, from 5.773e-05

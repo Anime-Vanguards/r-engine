@@ -323,6 +323,154 @@ fn start_server() -> (Lua, Rc<Engine>) {
     (lua, engine)
 }
 
+/// A WeldConstraint switched on again takes its part back to where it held it when that is nearly where the part stands: less than
+/// 1e-5 studs on each axis and 1e-4 radians (Studio 0.751: tools/parity/probes/weld_constraint_rejoin.luau).
+#[test]
+fn a_weld_constraint_joined_again_keeps_a_near_offset() {
+    check_play(
+        r#"
+        local Base, Arm = Part("Base", true), Part("Arm", false)
+        Base.CFrame, Arm.CFrame = CFrame.identity, CFrame.new(0.5, 0, 0)
+        local Weld = Join("WeldConstraint", Base, Arm)
+        for _, Case in {
+            { CFrame.new(0, 9e-6, 9e-6), true }, { CFrame.new(0, 1.1e-5, 0), false }, { CFrame.Angles(9.8e-5, 0, 0), true },
+            { CFrame.Angles(5e-5, 5e-5, 5e-5), true }, { CFrame.Angles(6e-5, 6e-5, 6e-5), false }, { CFrame.Angles(0, 0, 1.1e-4), false },
+        } do
+            for _, Again in { "Enabled", "Part1" } do
+                Weld.Enabled = false
+                Arm.CFrame = CFrame.new(3, 0, 0)
+                Weld.Enabled = true
+                Weld.Enabled = false
+                Arm.CFrame = CFrame.new(0.5, 0, 0)
+                Weld.Enabled = true
+                local Was = Arm.CFrame
+                if Again == "Enabled" then Weld.Enabled = false else Weld.Part1 = nil end
+                Arm.CFrame = Was * Case[1]
+                local Put = Arm.CFrame
+                assert(Put ~= Was, "the part was moved")
+                if Again == "Enabled" then Weld.Enabled = true else Weld.Part1 = Arm end
+                Is(Arm.CFrame == Was, Case[2], `{Again} {Case[1]} goes back`)
+                Is(Arm.CFrame == Put, not Case[2], `{Again} {Case[1]} stays`)
+            end
+        end
+        "#,
+    );
+}
+
+/// A Motor holds the DesiredAngle it has over a write near it, a Motor6D one nearer still; a write that is taken fires CurrentAngle's
+/// events too, SetDesiredAngle those alone; a clone starts at 0 (Studio 0.751: tools/parity/probes/motor_goal_writes.luau,
+/// motor_goal_signals.luau).
+#[test]
+fn a_motor_takes_a_new_goal_and_says_so() {
+    check_play(
+        r#"
+        for _, Case in { { "Motor", 0, 0.0361, 0.0362 }, { "Motor", 1, 1.0723, 1.0724 }, { "Motor", 1, 0.9326, 0.9325 }, { "Motor6D", 0, 0.0009, 0.0011 }, { "Motor6D", 1, 1.0009, 1.0011 } } do
+            local Class, From, Near, Far = table.unpack(Case)
+            local Motor = Instance.new(Class)
+            Motor.DesiredAngle = From
+            Motor.DesiredAngle = Near
+            Is(Motor.DesiredAngle, From, `{Class} from {From} holds over {Near}`)
+            Motor.DesiredAngle = Far
+            Is(math.abs(Motor.DesiredAngle - Far) < 1e-6, true, `{Class} from {From} takes {Far}`)
+        end
+        for _, Class in { "Motor", "Motor6D" } do
+            local Motor = Instance.new(Class)
+            local Fired = {}
+            Motor.Changed:Connect(function(Name) table.insert(Fired, Name) end)
+            local function Said(Want, Label)
+                task.wait()
+                Is(table.concat(Fired, " "), Want, `{Class} {Label}`)
+                table.clear(Fired)
+            end
+            Motor.DesiredAngle = 0.5
+            Said("DesiredAngle CurrentAngle", "a new goal")
+            Motor.DesiredAngle = 0.5
+            Said("", "the same goal")
+            Motor:SetDesiredAngle(1.5)
+            Is(Motor.DesiredAngle, 1.5, "SetDesiredAngle")
+            Said("CurrentAngle", "SetDesiredAngle")
+            Motor.CurrentAngle = 0.25
+            Said("CurrentAngle", "an angle of its own")
+            Motor.DesiredAngle = math.huge
+            Is(Motor.DesiredAngle, math.huge, "an infinite goal")
+            local Copy = Motor:Clone()
+            Is(Copy.CurrentAngle, 0, "a clone's angle")
+            Is(Copy.DesiredAngle, math.huge, "a clone's goal")
+            Is(Motor.CurrentAngle, 0.25, "the original's angle")
+        end
+        "#,
+    );
+}
+
+/// An active constraint makes one mechanism of the assemblies it holds together: the best ranked part of them all is its root, and
+/// every other free assembly shows the part the mechanism's tree enters it at. Each line is a Studio 0.751 play client's and its
+/// server's answer (tools/parity/probes/part_walk_constraints.luau, studio_joint_membership.luau).
+#[test]
+fn a_constraint_roots_an_assembly_at_the_part_it_enters() {
+    check_play(
+        r#"
+        local function Hold(Kind, A, B)
+            local Made = Instance.new(Kind)
+            local A0, A1 = Instance.new("Attachment"), Instance.new("Attachment")
+            A0.Parent, A1.Parent = A, B
+            Made.Attachment0, Made.Attachment1 = A0, A1
+            Made.Parent = A
+            return Made
+        end
+        -- (parts in the order they are made: "*" anchored, "+" bigger)
+        local function Make(Parts)
+            local By = {}
+            for Text in string.gmatch(Parts, "%S+") do
+                local Name = string.sub(Text, 1, 1)
+                By[Name] = Part(Name, string.find(Text, "*", 1, true) ~= nil, if string.find(Text, "+", 1, true) then Vector3.new(3, 3, 3) else nil)
+            end
+            return By
+        end
+        local P = Make("A B C")
+        local Hinge = Hold("HingeConstraint", P.A, P.C)
+        Join("WeldConstraint", P.A, P.B)
+        Is(P.B.AssemblyRootPart.Name, "A", "the hinge's part, not the later made one")
+        Is(P.B:GetRootPart().Name, "A", "GetRootPart")
+        Is(P.C.AssemblyRootPart.Name, "C", "the part outside")
+        Is(Names(P.B:GetConnectedParts(true)), "A,B", "the walk starts there")
+        Hinge.Enabled = false
+        Is(P.A.AssemblyRootPart.Name, "B", "switched off")
+        Is(Names(P.A:GetConnectedParts(true)), "B,A", "the walk, switched off")
+        Hinge.Enabled = true
+        Is(P.B.AssemblyRootPart.Name, "A", "and on again")
+        P = Make("A+ B C")
+        Hold("HingeConstraint", P.B, P.C)
+        Join("WeldConstraint", P.A, P.B)
+        Is(P.B.AssemblyRootPart.Name, "A", "the assembly with the mechanism's best part keeps it")
+        P = Make("A B C*")
+        Hold("RopeConstraint", P.A, P.C)
+        Join("WeldConstraint", P.A, P.B)
+        Is(P.B.AssemblyRootPart.Name, "A", "held to an anchored part")
+        P = Make("A B C D")
+        Join("WeldConstraint", P.A, P.B)
+        Join("WeldConstraint", P.B, P.C)
+        Hold("BallSocketConstraint", P.B, P.D)
+        Is(P.A.AssemblyRootPart.Name, "B", "held by its middle")
+        Is(Names(P.A:GetConnectedParts(true)), "B,C,A", "the middle's walk")
+        P = Make("A B C D")
+        Join("WeldConstraint", P.A, P.B)
+        Join("WeldConstraint", P.C, P.D)
+        Hold("HingeConstraint", P.B, P.C)
+        Is(P.C.AssemblyRootPart.Name, "D", "the mechanism's root")
+        Is(P.A.AssemblyRootPart.Name, "B", "entered from the other pair")
+        -- through a second constraint: the tree goes on past the assembly it entered
+        P = Make("A B C D E F")
+        Join("WeldConstraint", P.A, P.B)
+        Join("WeldConstraint", P.C, P.D)
+        Hold("HingeConstraint", P.A, P.C)
+        Hold("RodConstraint", P.D, P.E)
+        Is(P.C.AssemblyRootPart.Name, "D", "entered by the rod")
+        Is(P.B.AssemblyRootPart.Name, "A", "entered by the hinge past it")
+        Is(P.F.AssemblyRootPart.Name, "F", "held by nothing")
+        "#,
+    );
+}
+
 /// GetRootPart is AssemblyRootPart; GetConnectedParts() the part and each of its joints' parts (one for each joint), GetConnectedParts(true)
 /// a free assembly's tree from its root (joints touching the better ranked part first, then the newer; each part before its children,
 /// the newest joint's child first) and a component holding an anchored part a stack walk from the part; outside every world the part
