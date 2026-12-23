@@ -1353,9 +1353,11 @@ fn typed_fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, de
     }
 }
 
+type SceneFragment = (Option<Vec<u8>>, Vec<String>, Vec<(String, String, String)>);
+
 /// The scene file's copies of records `from..to` (the first take's followed by the file's own roots), where each root goes,
 /// and the references this completes ([`Streamed`]).
-fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, terrain: Option<InstanceBuilder>) -> (Option<Vec<u8>>, Vec<String>, Vec<(String, String, String)>) {
+fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, terrain: Option<InstanceBuilder>) -> SceneFragment {
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let root = dom.root_ref();
     let mut roots: Vec<dom::Ref> = Vec::new();
