@@ -1,0 +1,15 @@
+{
+	"className": "Workspace",
+	"properties": {
+		"Gravity": 50,
+		"FallenPartsDestroyHeight": -100,
+		"Tags": [
+			"world",
+			"desert"
+		]
+	},
+	"attributes": {
+		"biome": "desert",
+		"level": 2
+	}
+}

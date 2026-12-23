@@ -1,0 +1,11 @@
+{
+	"id": "shared",
+	"properties": {
+		"Tags": [
+			"shared"
+		]
+	},
+	"attributes": {
+		"version": 3
+	}
+}
