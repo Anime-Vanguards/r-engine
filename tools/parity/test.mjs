@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
@@ -264,6 +264,20 @@ test("the templates' place holds what the sources probes make now (node tools/pa
 		else process.env.R_INTERFACE_STATE_DIR = state;
 		fs.rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("a profile field an engine doesn't know is left out of its runs, and nothing else is", () => {
+	const field = unknownField("r-engine exited 1: r-engine run: client profile inline: game.published is not a client profile field (the fields there: placeId, gameId)");
+	assert.deepEqual(field, ["game", "published"]);
+	assert.equal(unknownField('client profile inline: game.placeId: expected a number, got "x"'), undefined);
+	assert.equal(unknownField(undefined), undefined);
+	const profile = JSON.stringify({ device: { topbarInset: 58 }, game: { placeId: 5, published: false } });
+	const args = ["--seconds", "300", "--client-profile", profile, "--fps", "240"];
+	assert.deepEqual(withoutFields(args, [field]), args.with(3, JSON.stringify({ device: { topbarInset: 58 }, game: { placeId: 5 } })));
+	assert.deepEqual(withoutFields(args, [["data", "stores"]]), args);
+	assert.equal(withoutFields(args, undefined), args);
+	const preset = ["--client-profile", "phone"];
+	assert.equal(withoutFields(preset, [field]), preset);
 });
 
 test("probes read from one batch as from a process each, and the batch writes no file", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {

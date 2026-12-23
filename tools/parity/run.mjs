@@ -461,7 +461,37 @@ export function runEnvironment(environment = process.env) {
 	return { ...environment, R_ENGINE_ASSET_WORKER: process.execPath, R_ENGINE_ASSET_WORKER_ARGS: `'${path.join(HERE, "public-asset-worker.mjs")}'` };
 }
 
+// The profile fields an engine said it doesn't know, by engine: the merge train runs main's engine with a change's runner, whose
+// profiles may name a field the same change adds. That engine runs without it, as its own runner ran it.
+const UNKNOWN_FIELDS = new Map();
+
+// The profile field a failed run's message says its engine doesn't know (client_profile.rs `known`), as a path: ["game", "published"]
+export function unknownField(error) {
+	return /client profile inline: (\w+(?:\.\w+)*) is not a client profile field\b/.exec(error ?? "")?.[1].split(".");
+}
+
+// A run's arguments with the inline profile's `fields` left out
+export function withoutFields(args, fields) {
+	const at = args.indexOf("--client-profile") + 1;
+	if (at === 0 || !fields?.length || !args[at].startsWith("{")) return args;
+	const profile = JSON.parse(args[at]);
+	for (const field of fields) {
+		const section = field.slice(0, -1).reduce((value, key) => value?.[key], profile);
+		if (section) delete section[field.at(-1)];
+	}
+	return args.with(at, JSON.stringify(profile));
+}
+
 function runAlone(rEngine, run) {
+	const ran = runOnce(rEngine, { ...run, args: withoutFields(run.args, UNKNOWN_FIELDS.get(rEngine)) });
+	const field = unknownField(ran.errors[0]);
+	const known = UNKNOWN_FIELDS.get(rEngine) ?? [];
+	if (!field || known.some(other => other.join(".") === field.join("."))) return ran;
+	UNKNOWN_FIELDS.set(rEngine, [...known, field]);
+	return runAlone(rEngine, run);
+}
+
+function runOnce(rEngine, run) {
 	fs.writeFileSync(run.harness, run.text);
 	const timeout = aloneTimeoutMs(run);
 	const result = spawnSync(rEngine, ["run", "--harness", run.harness, ...run.args], {
@@ -582,7 +612,7 @@ export function runBatch(rEngine, runs) {
 				harness: run.text,
 				args: [
 					"--harness", run.harness,
-					...run.args,
+					...withoutFields(run.args, UNKNOWN_FIELDS.get(rEngine)),
 					...(run.args.includes("--max-output-bytes") ? [] : ["--max-output-bytes", String(256 * 1024 * 1024)]),
 					...(cap > 0 && !run.args.includes("--max-wall-seconds") ? ["--max-wall-seconds", String(cap)] : []),
 				],
@@ -626,7 +656,16 @@ export function runBatch(rEngine, runs) {
 		}
 	}
 	// (a process of its own is bounded by its own buffer, as `--no-batch` runs are: a job's output cap is the batch's)
-	for (const { id, run } of items) byId[id] ??= runAlone(rEngine, { ...run, args: withoutOutputCap(run.args) });
+	for (const { id, run } of items) {
+		if (byId[id]) continue;
+		const known = UNKNOWN_FIELDS.get(rEngine);
+		byId[id] = runAlone(rEngine, { ...run, args: withoutOutputCap(run.args) });
+		// (an engine that turned out not to know a field of the profiles: the others go through a batch again, without it)
+		if (UNKNOWN_FIELDS.get(rEngine) !== known) {
+			Object.assign(byId, runBatch(rEngine, Object.fromEntries(items.filter(other => !byId[other.id]).map(other => [other.id, other.run]))));
+			break;
+		}
+	}
 	if (asArray) return items.map(({ id }) => byId[id]);
 	return byId;
 }
