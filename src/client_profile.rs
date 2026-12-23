@@ -263,7 +263,18 @@ pub struct Settings {
     pub saved_quality_level: Option<String>,
     /// UserGameSettings:GetCameraYInvertValue() reads -1
     pub camera_y_inverted: Option<bool>,
+    /// The modes a player picks in Roblox's own settings menu and no script can write: an item's name for each of [`MODES`]
+    pub modes: [Option<String>; 5],
 }
+
+/// UserGameSettings' own modes: a profile's key, the property and its enum
+pub const MODES: [(&str, &str, &str); 5] = [
+    ("computerMovementMode", "ComputerMovementMode", "ComputerMovementMode"),
+    ("computerCameraMovementMode", "ComputerCameraMovementMode", "ComputerCameraMovementMode"),
+    ("touchMovementMode", "TouchMovementMode", "TouchMovementMode"),
+    ("touchCameraMovementMode", "TouchCameraMovementMode", "TouchCameraMovementMode"),
+    ("controlMode", "ControlMode", "ControlMode"),
+];
 
 /// The locale and country (`localization`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -576,7 +587,10 @@ const DEVICE: [&str; 12] = [
     "editableMemoryBytes",
 ];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
-const SETTINGS: [&str; 5] = ["preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted"];
+const SETTINGS: [&str; 10] = [
+    "preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted",
+    MODES[0].0, MODES[1].0, MODES[2].0, MODES[3].0, MODES[4].0,
+];
 const LOCALIZATION: [&str; 4] = ["localeId", "robloxLocaleId", "systemLocaleId", "countryRegion"];
 const OWNERSHIP: [&str; 6] = ["gamePasses", "assets", "bundles", "badges", "badgeDates", "subscriptions"];
 const SOCIAL: [&str; 3] = ["groups", "friends", "blocked"];
@@ -704,12 +718,17 @@ impl ClientProfile {
             {
                 return Err(format!("settings.preferredTransparency: expected 0 to 1, got {value}"));
             }
+            let mut modes: [Option<String>; 5] = Default::default();
+            for (mode, (key, _, items)) in modes.iter_mut().zip(MODES) {
+                *mode = enum_item(map, path, key, items)?;
+            }
             profile.settings = Settings {
                 preferred_text_size: enum_item(map, path, "preferredTextSize", "PreferredTextSize")?,
                 preferred_transparency: transparency,
                 reduced_motion: boolean(map, path, "reducedMotion")?,
                 saved_quality_level: enum_item(map, path, "savedQualityLevel", "SavedQualitySetting")?,
                 camera_y_inverted: boolean(map, path, "cameraYInverted")?,
+                modes,
             };
         }
         if let Some(value) = root.get("localization") {
@@ -1106,6 +1125,9 @@ impl ClientProfile {
         put(&mut map, "reducedMotion", &s.reduced_motion);
         put(&mut map, "savedQualityLevel", &s.saved_quality_level);
         put(&mut map, "cameraYInverted", &s.camera_y_inverted);
+        for (mode, (key, ..)) in s.modes.iter().zip(MODES) {
+            put(&mut map, key, mode);
+        }
         section("settings", map);
         let l = &self.localization;
         let mut map = Map::new();

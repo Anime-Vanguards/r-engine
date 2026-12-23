@@ -99,14 +99,15 @@ const CLIENT_READS: &str = include_str!("client_profile_tests/reads.luau");
 /// (1, not 0) and the policy table (all twelve keys, no external links), which follow a 0.747 client since (measured 2026-11-26), and the
 /// three unemulated ownership methods, which answer a value of their type since (lua/stand_ins.rs), and Player.LocaleId, the
 /// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2), and
-/// GetCore("GetBlockedUserIds"), an empty list where nobody is blocked (a 0.751 play test's client, service_answers.luau)
+/// GetCore("GetBlockedUserIds"), an empty list where nobody is blocked (a 0.751 play test's client, service_answers.luau), and the
+/// three modes a player picks in Roblox's menu, read since
 const DEFAULT_LINES: [&str; 30] = [
     r#"print player Player Player 1 0 Enum.MembershipType.None false en-us 0"#,
     r#"print inputs true true false false false false false"#,
     r#"print input Enum.PreferredInput.KeyboardAndMouse Enum.UserInputType.MouseMovement"#,
     r#"print gui false 0, 0 0, 0, 0, 0 Enum.PreferredTextSize.Medium 1 false"#,
     r#"print screen 1920, 1080 0, 0, 1920, 1080"#,
-    r#"print settings Enum.SavedQualitySetting.Automatic 1"#,
+    r#"print settings Enum.SavedQualitySetting.Automatic 1 Enum.ControlMode.Classic Enum.TouchMovementMode.Default Enum.ComputerMovementMode.Default"#,
     r#"print vr false"#,
     r#"print locale en-us en-us US"#,
     r#"print game 0 0 0 Enum.CreatorType.User  0  0 false"#,
@@ -152,7 +153,7 @@ fn without_a_profile_every_reader_answers_as_before() {
 const FULL: &str = r#"{
 	"identity": { "name": "Ada", "displayName": "Ada L", "userId": 5, "accountAge": 400, "membershipType": "Premium", "hasVerifiedBadge": true, "verified": true, "followUserId": 9 },
 	"device": { "kind": "phone", "inputs": { "accelerometer": true, "gyroscope": true, "vr": true }, "tenFootInterface": true, "viewport": [844, 390], "topbarInset": 58, "networkPing": 0.12 },
-	"settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true },
+	"settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true, "controlMode": "MouseLockSwitch", "touchMovementMode": "ClickToMove" },
 	"localization": { "localeId": "de-de", "robloxLocaleId": "de-de", "systemLocaleId": "de-de", "countryRegion": "DE" },
 	"policy": { "AreAdsAllowed": false, "AllowedExternalLinkReferences": [] },
 	"ownership": { "gamePasses": [11], "assets": [21], "bundles": "all", "badges": [41], "subscriptions": ["EXP-1"] },
@@ -181,7 +182,7 @@ fn each_field_changes_what_scripts_read() {
             // (Roblox's top bar: its band starts right of the menu and chat buttons, and a CoreUISafeInsets area is the screen below it)
             r#"print gui true 0, 58 164, 0, 844, 58 Enum.PreferredTextSize.Large 0.5 true"#,
             r#"print screen 844, 390 0, 0, 844, 332"#,
-            r#"print settings Enum.SavedQualitySetting.QualityLevel3 -1"#,
+            r#"print settings Enum.SavedQualitySetting.QualityLevel3 -1 Enum.ControlMode.MouseLockSwitch Enum.TouchMovementMode.ClickToMove Enum.ComputerMovementMode.Default"#,
             r#"print vr true"#,
             r#"print locale de-de de-de DE"#,
             r#"print game 10 11 12 Enum.CreatorType.User job-1 3 ps 13 true"#,

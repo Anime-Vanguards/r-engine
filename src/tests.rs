@@ -180,9 +180,9 @@ fn services_start_at_a_clients_sensitivities() {
     );
 }
 
-/// Studio 0.751, docs_input_play_8 on two clients. The setting is readable and the rejected write leaves it alone.
+/// Studio 0.751, docs_input_play_8 and a reading of 2026-12-23 on clients. The settings are readable and a rejected write leaves them alone.
 #[test]
-fn client_cannot_set_computer_movement_mode() {
+fn client_cannot_set_the_players_own_modes() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     run(
         &lua,
@@ -196,6 +196,22 @@ fn client_cannot_set_computer_movement_mode() {
         assert(not Ok)
         assert(Message == "The current thread cannot set 'character movement mode for computer devices' (lacking capability RobloxScript)", tostring(Message))
         assert(Settings.ComputerMovementMode == Enum.ComputerMovementMode.Default)
+        for _, Row in {
+            { "ComputerCameraMovementMode", "Orbital", "camera movement mode for computer devices" },
+            { "TouchMovementMode", "ClickToMove", "character movement mode for touch devices" },
+            { "TouchCameraMovementMode", "Orbital", "camera movement mode for touch devices" },
+            { "ControlMode", "MouseLockSwitch", "camera control mode" },
+        } do
+            local Name, Item, Label = unpack(Row)
+            local Before = Settings[Name]
+            local Took, Why = pcall(function()
+                Settings[Name] = Enum[Name][Item]
+            end)
+            assert(not Took and Why == `The current thread cannot set '{Label}' (lacking capability RobloxScript)`, tostring(Why))
+            assert(Settings[Name] == Before, Name)
+        end
+        Settings.RotationType = Enum.RotationType.CameraRelative
+        assert(Settings.RotationType == Enum.RotationType.CameraRelative)
         "#,
     );
 }

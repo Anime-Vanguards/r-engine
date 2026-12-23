@@ -85,7 +85,12 @@
 				"preferredTransparency": { "description": "GuiService.PreferredTransparency. Unset: 1", "type": "number", "minimum": 0, "maximum": 1 },
 				"reducedMotion": { "description": "GuiService.ReducedMotionEnabled. Unset: false", "type": "boolean" },
 				"savedQualityLevel": { "description": "UserGameSettings.SavedQualityLevel: an Enum.SavedQualitySetting item's name. Unset: Automatic", "type": "string" },
-				"cameraYInverted": { "description": "UserGameSettings:GetCameraYInvertValue() reads -1. Unset: false (1)", "type": "boolean" }
+				"cameraYInverted": { "description": "UserGameSettings:GetCameraYInvertValue() reads -1. Unset: false (1)", "type": "boolean" },
+				"computerMovementMode": { "description": "UserGameSettings.ComputerMovementMode, which the player picks in Roblox's settings menu: an Enum.ComputerMovementMode item's name. Unset: Default", "type": "string" },
+				"computerCameraMovementMode": { "description": "UserGameSettings.ComputerCameraMovementMode, which the player picks in Roblox's settings menu: an Enum.ComputerCameraMovementMode item's name. Unset: Default", "type": "string" },
+				"touchMovementMode": { "description": "UserGameSettings.TouchMovementMode, which the player picks in Roblox's settings menu: an Enum.TouchMovementMode item's name. Unset: Default", "type": "string" },
+				"touchCameraMovementMode": { "description": "UserGameSettings.TouchCameraMovementMode, which the player picks in Roblox's settings menu: an Enum.TouchCameraMovementMode item's name. Unset: Default", "type": "string" },
+				"controlMode": { "description": "UserGameSettings.ControlMode, which the player picks in Roblox's settings menu: an Enum.ControlMode item's name. Unset: Classic", "type": "string" }
 			}
 		},
 		"localization": {

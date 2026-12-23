@@ -40,7 +40,7 @@ fn every_field_reads_back() {
             "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12,
             "editableMemoryBytes": 83886080
         },
-        "settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true },
+        "settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true, "computerCameraMovementMode": "Orbital", "controlMode": "MouseLockSwitch" },
         "localization": { "localeId": "de-de", "robloxLocaleId": "de-de", "systemLocaleId": "de-de", "countryRegion": "DE" },
         "policy": { "AreAdsAllowed": false, "AllowedExternalLinkReferences": [] },
         "ownership": { "gamePasses": [1, 2], "assets": "all", "bundles": [], "badges": [5], "subscriptions": ["EXP-1"] },

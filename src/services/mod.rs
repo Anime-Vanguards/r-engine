@@ -1653,6 +1653,11 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         if let (Some(item), Some(settings_class), Some(n)) = (settings.saved_quality_level.clone(), class(reflection, "UserGameSettings"), name(reflection, "SavedQualityLevel")) {
             behaviors.add_getter(settings_class, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "SavedQualitySetting", &item)?)));
         }
+        for (mode, (_, member, items)) in settings.modes.iter().zip(crate::client_profile::MODES) {
+            if let (Some(item), Some(settings_class), Some(n)) = (mode.clone(), class(reflection, "UserGameSettings"), name(reflection, member)) {
+                behaviors.add_getter(settings_class, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, items, &item)?)));
+            }
+        }
         let last_input: Rc<str> = device.last_input_type(options.edit_mode()).into();
         if let Some(n) = name(reflection, "GetLastInputType") {
             behaviors.add_method(input, n, method(move |lua, engine, _, _| Ok(values([enum_item(lua, engine, "UserInputType", &last_input)?]))));
@@ -2249,12 +2254,19 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }));
     }
     if side == crate::lua::sides::Side::Client {
-        // The player's own menu setting has a different refusal from the developer's mode on Player
-        // (docs_input_play_8, a client on 0.751).
-        if let (Some(settings), Some(name)) = (class(&reflection, "UserGameSettings"), n("ComputerMovementMode")) {
+        // The player's own menu settings have a different refusal from the developer's modes on Player
+        // (docs_input_play_8 and a reading of 2026-12-23, clients on 0.751). RotationType, beside them, takes a script's write.
+        for (member, label) in [
+            ("ComputerMovementMode", "character movement mode for computer devices"),
+            ("ComputerCameraMovementMode", "camera movement mode for computer devices"),
+            ("TouchMovementMode", "character movement mode for touch devices"),
+            ("TouchCameraMovementMode", "camera movement mode for touch devices"),
+            ("ControlMode", "camera control mode"),
+        ] {
+            let (Some(settings), Some(name)) = (class(&reflection, "UserGameSettings"), n(member)) else { continue };
             behaviors.add_setter(settings, name, Rc::new(move |lua, engine, id, value| {
                 cast_write(lua, engine, id, name, &value)?;
-                raise("The current thread cannot set 'character movement mode for computer devices' (lacking capability RobloxScript)")
+                raise(format!("The current thread cannot set '{label}' (lacking capability RobloxScript)"))
             }));
         }
         for &(member, label) in PLAYER_MODES {
