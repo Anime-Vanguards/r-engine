@@ -11,6 +11,94 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
+	"model_move_lift_cylinder": [
+		{
+			"line": "size 2, 1, 1 rolled 0 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 1, 1 rolled 5 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 1, 1 rolled 11.25 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 1, 1 rolled 15 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 1, 1 rolled 22.5 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 1, 1 rolled 45 0.499956489",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "tilted 0.75 1.39269304",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "tilted 1 1.36268258",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 0.20000000298023224, 0.20000000298023224 tilted 0.5 0.549332768",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 0.20000000298023224, 0.20000000298023224 tilted 1 0.876370579",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 0.6000000238418579, 0.6000000238418579 tilted 0.25 0.527201831",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "size 2, 4, 2 tilted 1 1.36268258",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "rolled 20 then tilted 1 1.36268258",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		}
+	],
+	"query_part_overlap": [
+		{
+			"line": "Cylinder 0.5, 0.5, 0.5 tilted 0.05: 0.25954, from the floor 0.25954",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 0.5, 0.5, 0.5 tilted 0.5: 0.32119, from the floor 0.32119",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 6, 1, 1 flat: 0.49976, from the floor 0.49976",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 6, 1, 1 tilted 0.05: 0.64663, from the floor 0.64663",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 6, 1, 1 tilted 1: 2.77527, from the floor 2.77527",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 6, 1, 1 rolled 0.4: 0.49976, from the floor 0.49976",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "Cylinder 6, 1, 1 turned three ways: 2.02840, from the floor 2.02840",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		},
+		{
+			"line": "two of Cylinder turned three ways: 2.32492",
+			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+		}
+	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: ",
@@ -85,86 +173,6 @@
 		{
 			"line": "welds2 ray-tie block ",
 			"why": "a client's Blockcast and Spherecast pick among exact ties (two coincident tops) by their time of impact's iteration error, which depends on where the cast starts (measured, Studio 0.747, a client and a server: three lone coincident cubes cast from 0.5 to 35 studs above them take the first, but a Spherecast from 6 studs up the second, a Blockcast from 35 the second, Distance 34.7499962); r-engine takes the first in its walk (backlog Q-EDGES-GJK)"
-		}
-	],
-	"humanoid_descriptions": [
-		{
-			"line": "r15 placed hip 2.92451453 auto true",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "r15 async hip 1.97318089 auto true",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		}
-	],
-	"part_rules": [
-		{
-			"line": "obstacle move touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "obstacle MoveTo touching 900 62.0000076 40 1 0 0 0 1 0 0 0 1 900 68.0000153 40 800 67.0000229 40 1 0 0 0 1 0 0 0 1",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "obstacle turned-unanchored 900 62.3570328 40 0.87758255 -0.47942555 0 0.47942555 0.87758255 0 0 0 1",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		},
-		{
-			"line": "motor reached 0.799999893 1110 60 40 0.696706772 -0.717356026 0 0.717356026 0.696706772 0 0 0 1",
-			"why": "float32 steps in where a moved or turned part ends up: Studio 0.751's positions carry the last digits r-engine's exact ones lack (recording 2026-12-18)"
-		}
-	],
-	"part_walks": [
-		{
-			"line": "sq3 model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "chord-a model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "chord-b model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "chord-c model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "chord-d model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "chord-e model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		},
-		{
-			"line": "ring-b model H ",
-			"why": "a model taken into the Workspace whole: a client adds its joints to their parts' lists in an order of its own (a weld under a part made later before one under an earlier part); r-engine follows the order measured through UnjoinFromOutsiders, so a cycle's tree keeps another joint"
-		}
-	],
-	"part_world": [
-		{
-			"line": "torque H ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "velocity-at C ",
-			"why": "the velocity at a point through a welded pair's centre: a client's centre of mass carries float steps r-engine's does not (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		},
-		{
-			"line": "model-obstructed ",
-			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000038 for 62)"
-		},
-		{
-			"line": "model-obstructed ",
-			"why": "MoveTo raises a model onto what it meets a few float steps higher on a client (62.0000038 for 62)"
-		},
-		{
-			"line": "persistent ",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
 		}
 	],
 	"query_edges": [
@@ -315,18 +323,6 @@
 	],
 	"rigid_constraints": [
 		{
-			"line": "lists dynamic made joints {ACd5,W4,AC2,RC3,W1} cp {P,Q4,Q2,Q3,Q1} cpt {P,Q1,Q3,Q2,Q4} root P W1=true AC2=true RC3=true W4=true ACd5=false",
-			"why": "a part that a solver-driven constraint (here an AnimationConstraint that is not kinematic) joins to another part roots its free assembly ahead of the later made part on a client (backlog ROOT-BESIDE-SOLVER-CONSTRAINT); r-engine takes the later made part"
-		},
-		{
-			"line": "lists dynamic kinematic joints {W1,W4,AC2,RC3,ACd5} cp {P,Q1,Q4,Q2,Q3,Q5} cpt {Q5,P,Q4,Q3,Q2,Q1} root Q5 W1=true AC2=true RC3=true W4=true ACd5=true",
-			"why": "GetConnectedParts(true)'s tree walk after joints left and came back and the root changed: a client orders a part's children its own way (backlog ASM-TREE-CHILD-ORDER); r-engine takes the newest listed joint's child first"
-		},
-		{
-			"line": "idle moved true true true",
-			"why": "the probe waits 60 frames, a quarter of a second at the 240 frames a second a Studio play test's server steps (and r-engine steps it at): Studio's server has started each idle track by then, r-engine starts a loaded track's clip later"
-		},
-		{
 			"line": "break 1 kept Weld1=false AnimationConstraint2=false WeldConstraint3=false RigidConstraint4=true ACd5=false Motor6D6=false after {RigidConstraint4}",
 			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
 		},
@@ -365,10 +361,6 @@
 	],
 	"description_scales": [
 		{
-			"line": "type1-prop0 hip ",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
 			"line": "type1-prop0 friction ",
 			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
 		},
@@ -387,10 +379,6 @@
 		{
 			"line": "sized friction ",
 			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "large hip ",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		},
 		{
 			"line": "large friction ",
@@ -757,24 +745,6 @@
 			"why": "after PrimaryAxis and SecondaryAxis are written, Studio 0.751's CFrame reads a ZVector that is not a unit vector; r-engine keeps the frame orthonormal. Open: ALIGN-AXES-CFRAME"
 		}
 	],
-	"animation_writes": [
-		{
-			"line": "parent nil name Idle length at load 4.30000019",
-			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
-		},
-		{
-			"line": "set before arrival ok 4",
-			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
-		},
-		{
-			"line": "time of keyframe before error Could not find a keyframe by that name!",
-			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
-		},
-		{
-			"line": "arrived true within a second true after a frame or more false",
-			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",
@@ -827,198 +797,38 @@
 	],
 	"studio_hip_root_anchor": [
 		{
-			"line": "level-height-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "short-left-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "short-right-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.224999428 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "both-low-short-height 0.75 1.80000091 1.5 0.450000018 -0.449998856 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "both-high-short-height 0.75 1.79999948 1.5 0.450000018 0 0",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "left-only-left-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.449998856 -0.224999428",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "left-only-right-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.224999428 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "right-only-left-low-short-height 0.75 1.27499962 1.5 0.450000018 -0.449998856 -0.224999428",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "right-only-right-low-short-height 0.75 1.50000191 1.5 0.450000018 -0.224999428 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "shifted-level-short-height 0.75 1.80000067 1.5 0.450000018 -0.224999428 -0.224999428",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "shifted-low-short-height 0.75 1.80000114 1.5 0.450000018 -0.449998856 -0.224999428",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "short-left-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "short-right-low-tall-height 1.5 3.60000229 3 0.900000036 -0.449998856 -0.899997711",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "both-low-tall-height 1.5 3.60000181 3 0.900000036 -0.899997711 -0.899997711",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "both-high-tall-height 1.5 3.59999895 3 0.900000036 0 0",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
-		},
-		{
-			"line": "left-only-left-low-tall-height 1.5 3.00000381 3 0.900000036 -0.899997711 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "left-only-right-low-tall-height 1.5 2.54999924 3 0.900000036 -0.449998856 -0.899997711",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "right-only-left-low-tall-height 1.5 2.54999924 3 0.900000036 -0.899997711 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "right-only-right-low-tall-height 1.5 3.00000381 3 0.900000036 -0.449998856 -0.899997711",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "shifted-level-tall-height 1.5 3.60000134 3 0.900000036 -0.449998856 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "shifted-level-tall-torsoInRoot 0 -1.04999924 1.49011612e-08 0.99999994 -5.21540642e-08 -2.98023224e-08 -5.21540642e-08 1.00000012 1.49011612e-08 -2.98023224e-08 1.49011612e-08 1",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
-		},
-		{
-			"line": "shifted-low-tall-height 1.5 3.60000229 3 0.900000036 -0.899997711 -0.449998856",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "level-restored-height 1 2.40000081 2 0.600000024 -0.299999237 -0.299999237",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "short-right-low-restored-rootWorld 48 37.0404968 0 1 0 0 0 1 0 0 0 1",
-			"why": "the height a standing body settles at is simulated motion: Studio's own sessions give 37.0401535 and 37.0404968 for it (parity-server/studio_hip_root_anchor/2026-12-20-085624-7b3545)"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "both-low-restored-rootWorld 72 37.0404968 0 1 0 0 0 1 0 0 0 1",
-			"why": "the height a standing body settles at is simulated motion: Studio's own sessions give 37.0401535 and 37.0404968 for it (parity-server/studio_hip_root_anchor/2026-12-20-085624-7b3545)"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		}
 	],
 	"studio_leg_correction": [
 		{
-			"line": "motor-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-left-long-height-summary 1 2.40000081 2 3.40000117 3.40000093 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-left-long-all-scales-summary 1 2.40000081 2 3.40000117 3.40000093 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-stored-height-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-stored-all-scales-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
 			"line": "motor-none-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.84999657 0",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
-		},
-		{
-			"line": "motor-equal-short-summary 0.75 1.49999905 1.5 2.24999891 2.24999891 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-equal-tall-summary 1.5 2.99999809 3 4.49999782 4.49999782 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "constraint-all-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -4.83000183 0",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "constraint-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -3.71250153 0",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		},
 		{
 			"line": "constraint-all-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -4.87500381 0",
-			"why": "a part's place relative to the root, read back through the world, one float32 step off: which way it rounds goes with the height the standing body settles at, and that is simulated motion (r-engine's own runs at 60 and at 240 frames a second differ on such lines)"
-		},
-		{
-			"line": "motor-left-long-restored-summary 1 2.40000081 2 3.40000117 3.40000093 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-left-long-settled-summary 1 2.40000081 2 3.40000117 3.40000093 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-stored-restored-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-stored-settled-summary 1 2.40000081 2 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
+			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		}
 	],
 	"text_bounds": [
@@ -1053,202 +863,6 @@
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
 		}
 	],
-	"studio_invalid_writes": [
-		{
-			"line": "Repaired-write Workspace 108 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 0 0 0",
-			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
-		},
-		{
-			"line": "Linear-write Workspace 120 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
-			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
-		},
-		{
-			"line": "Angular-write Workspace 132 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 1 2 3",
-			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
-		},
-		{
-			"line": "InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0",
-			"why": "simulated motion: a free part's rotation reads as it was written until the first simulated step, which changes these two entries by a float step or so though the part does not move; an anchored part's never changes (parity-server/part_rotation_steps/2026-12-20-125722-267156, a client alike). The non-finite writes the probe is about match"
-		}
-	],
-	"studio_joint_membership": [
-		{
-			"line": "hub.recursive hub,spoke3",
-			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
-		},
-		{
-			"line": "hub.recursive hub,spoke3",
-			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
-		},
-		{
-			"line": "hub.recursive hub,spoke3",
-			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
-		},
-		{
-			"line": "hub.recursive hub,spoke3",
-			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
-		},
-		{
-			"line": "hub.recursive hub,spoke3",
-			"why": "the hub is its assembly's root in Studio 0.751, spoke3 in r-engine. Studio takes the parts that rigid joints and active constraints hold together as one mechanism with one best part, and roots each assembly where the tree from that part enters it; r-engine ranks each assembly's own parts alone. Measured on 26 small assemblies, a client and a server alike (parity-server/part_walk_constraints/2026-12-20-125721-fb70b3); the rule gives all 207 lines here"
-		}
-	],
-	"studio_animation_joint": [
-		{
-			"line": "animation.soft.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.double.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.elastic.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.weak.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.heavy.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.free.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.soft.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.double.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.elastic.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.weak.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.heavy.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.free.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.soft.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.double.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.elastic.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.weak.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.heavy.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.free.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.soft.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.double.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.elastic.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.weak.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.heavy.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		},
-		{
-			"line": "animation.free.state true false",
-			"why": "a non-kinematic AnimationConstraint's Active: Studio 0.751 reads true from frame 2 while it is enabled, r-engine false in a parity run (physics work is paused)"
-		}
-	],
-	"studio_scaling_joint_owner": [
-		{
-			"line": "motor-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-attached-BodyHeightScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-attached-BodyWidthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-attached-BodyDepthScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-attached-HeadScale 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-before 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-inline 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "motor-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		},
-		{
-			"line": "constraint-all-next 1 2.40000081 2 -0.700000763 -0.700000763 2 3.40000081 3.40000093 3.40000117 100",
-			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
-		}
-	],
 	"studio_scaling_metadata": [
 		{
 			"line": "rebuilt-summary sample 16 30 -0.299999237 2 0.700000763 0.973278046",
@@ -1281,36 +895,6 @@
 		{
 			"line": "anatomical-summary sample 16 30 -0.799999237 3 0.700000763 1.14718628",
 			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
-		}
-	],
-	"studio_anim_sequence_edges": [
-		{
-			"line": "first even-eased alone at 0.2 50 0.77609556913375854 -0.40676778554916382 -0.48188751935958862 -0.1474251002073288 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
-			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
-		},
-		{
-			"line": "first even-eased over at 0.2 50 0.77609556913375854 -0.40676778554916382 -0.48188751935958862 -0.1474251002073288 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
-			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
-		},
-		{
-			"line": "first uneven alone at 0.2 50 0.77609562873840332 -0.40676778554916382 -0.48188751935958862 -0.14742507040500641 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
-			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
-		},
-		{
-			"line": "first uneven over at 0.2 50 0.77609562873840332 -0.40676778554916382 -0.48188751935958862 -0.14742507040500641 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
-			"why": "the last digits only (under 1e-6): a time before the first key, where Studio's turn isn't quite the one it has at 0, 0.45 and 0.5 s; mixing the first key with itself by any share tried doesn't give it"
-		},
-		{
-			"line": "constraint packed constraint-15 at 0 15 0.22069853544235229 0.1556738018989563 0.96283847093582153 -0.73650240898132324 -0.62058013677597046 0.26915520429611206 0.63941890001296997 -0.76853495836257935 -0.022306919097900391",
-			"why": "the last digits only (under 1e-6): one of 40 packed poses; the same form gives the other 39"
-		},
-		{
-			"line": "constraint uneven motor-05 at 0.4 5 -0.99949812889099121 -0 -0.031675912439823151 0 1 -0 0.031675912439823151 0 -0.99949812889099121",
-			"why": "the last digits only (under 1e-6): a mix towards a key half a turn away, whose axis Studio takes the other way round"
-		},
-		{
-			"line": "constraint uneven constraint-05 at 0.4 5 -0.9994962215423584 -0 -0.031738344579935074 0 0.9999997615814209 -0 0.031738344579935074 0 -0.9994962215423584",
-			"why": "the last digits only (under 1e-6): a mix towards a key half a turn away, whose axis Studio takes the other way round"
 		}
 	],
 	"studio_pathfinding_door_heldout": [

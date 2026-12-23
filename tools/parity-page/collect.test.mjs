@@ -174,8 +174,8 @@ test('every probe is a case with its results: the ones that differ with their co
 test('the command writes parity.json and, with --results, the results that go with it', () => {
 	// (the probes Networking lists have records too: it fails on a listed probe without one)
 	const net = networkingRows({ 'loopback:remote_values': 1 });
-	// (tween_args is recorded in a Studio play test on both sides; animation_clips and character_placement were captured in
-	// simulated sessions, so they aren't measured and have no results)
+	// (tween_args is recorded in a Studio play test on both sides and character_placement by the automation tool; animation_clips
+	// was captured in a simulated session before that counted, so it isn't measured and has no results)
 	const records = layout({
 		'probes-client.json': [probe('tween_args', ['a', 'b', 'c'], [[1, 'B']]), probe('animation_clips', ['x'], []), ...net.client],
 		'probes-server.json': [probe('tween_args', ['a'], []), ...net.server],
@@ -196,7 +196,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 		else assert.equal(values, undefined);
 		// (the docs-sourced loopback probes Networking and Physics list are script probes too)
 		assert.deepEqual(Object.keys(written.categories.scripts), ['Client', 'Server', 'Client and server']);
-		assert.equal(written.categories.scripts['Client and server'].character_placement, undefined);
+		assert.deepEqual(written.categories.scripts['Client and server'].character_placement, { lines: ['a'], differ: [[0, null]] });
 		assert.ok(written.categories.physics?.['Documented: collisions']?.['loopback/docs_collision_registry']);
 		assert.deepEqual(written.categories.scripts.Client.tween_args, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
 		assert.equal(written.categories.scripts.Client.animation_clips, undefined);
@@ -207,7 +207,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 		const differing = recording('tools/parity/expected/loopback/remote_values.txt') ? 1 : 0;
 		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback') - differing]);
 		assert.ok(client.notMeasured.some((f) => f.name === 'animation_clips' && f.reason === 'old-source'));
-		assert.ok(paired.notMeasured.some((f) => f.name === 'character_placement' && f.reason === 'old-source'));
+		assert.ok(paired.failing.some((f) => f.name === 'character_placement'));
 		// (every total is what matches, differs and isn't measured, and no case that differs says in its note that it wasn't measured)
 		for (const g of data.categories.flatMap((c) => c.groups)) {
 			assert.equal(g.total, g.match + g.failing.length + (g.notMeasured ?? []).length, g.name);

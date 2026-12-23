@@ -5,30 +5,6 @@
 			"why": "Studio 0.751 logs a third Played, of the animation that was replaced, after the new one's two; one scene, its rule not worked out yet"
 		}
 	],
-	"neck_lost_replication": [
-		{
-			"line": "server: client npc, server neck gone: Dead health 0 died 1",
-			"why": "a real client tells the server the state of every Humanoid it moves, so an NPC that dies on it of a lost neck is dead on the server too, its Health 0; r-engine's client sends the state of its own character alone"
-		},
-		{
-			"line": "server: client npc, client neck gone: Dead health 0 died 1",
-			"why": "a real client tells the server the state of every Humanoid it moves, so an NPC that dies on it of a lost neck is dead on the server too, its Health 0; r-engine's client sends the state of its own character alone"
-		},
-		{
-			"line": "client: client npc, server neck gone: Dead health 0 died 1",
-			"why": "a real client tells the server the state of every Humanoid it moves, so an NPC that dies on it of a lost neck is dead on the server too, its Health 0; r-engine's client sends the state of its own character alone"
-		},
-		{
-			"line": "client: client npc, client neck gone: Dead health 0 died 1",
-			"why": "a real client tells the server the state of every Humanoid it moves, so an NPC that dies on it of a lost neck is dead on the server too, its Health 0; r-engine's client sends the state of its own character alone"
-		}
-	],
-	"dead_head_replication": [
-		{
-			"line": "server: player, dead: root server, head server",
-			"why": "a real server takes a player's character back from its client when it dies and simulates the corpse; r-engine leaves it with the client. Which side gives the head its CanCollide back follows the real engine either way"
-		}
-	],
 	"player_friends": [
 		{
 			"line": "server: web ",
@@ -95,18 +71,6 @@
 		{
 			"line": "client4: nest N3,N1,N2,N4 N3:n1,n2,n3 N1:n1,n2,n3 N2:n2,n3,n1 N4:n1,n2,n3",
 			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
-		}
-	],
-	"character_placement": [
-		{
-			"line": "client: SpawnerService: SpawnerService",
-			"why": "a client makes a SpawnerService of its own when its character spawns on a SpawnLocation, not on a load without one (two sim sessions, 0.747); r-engine's loopback client makes none (backlog CLIENT-SPAWNER-SERVICE)"
-		}
-	],
-	"character_spawn": [
-		{
-			"line": "server: spawn 1 3 1: centred 6/6, within the root's reach 0/6, heights 12.500007629394531",
-			"why": "a spawn too small for the character takes its centre and lifts it clear of the spawn as Model:MoveTo does; a server lands a few float steps higher (12.500008 for 12.5), steps that depend on where the StarterCharacter was made, which r-engine's lift (server.luau Place) does not follow (character_placement prints these heights rounded)"
 		}
 	],
 	"player_chatted_legacy": [
