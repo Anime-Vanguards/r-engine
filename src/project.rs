@@ -1592,13 +1592,13 @@ pub(crate) struct ScanNode {
     /// Approximate instance count in this subtree (used to pre-reserve the DOM slot arena).
     pub(crate) approx_instances: usize,
     /// Whether an entry is named as a meta file (`*.meta.json`, in any case): only then does a file entry look for the meta
-    /// file beside it ([`adjacent_meta_file`])
+    /// file beside it ([`adjacent_meta_files`])
     pub(crate) meta_files: bool,
 }
 
 /// Whether a directory's entries name a meta file ([`ScanNode::meta_files`])
 fn has_meta_files(entries: &[String]) -> bool {
-    entries.iter().any(|entry| ends_with_ignore_ascii_case(entry, ".meta.json"))
+    entries.iter().any(|entry| ends_with_ignore_ascii_case(entry, ".meta.json") || ends_with_ignore_ascii_case(entry, ".meta.jsonc"))
 }
 
 /// A directory's entries (with their kinds and, when kept, their stamps) in the order Rojo mounts them: memofs sorts a
@@ -2766,7 +2766,7 @@ fn mount_directory(engine: &Engine, node: &ScanNode, instance: InstanceId, mount
         }
         // (Rojo's JSON rule leaves out `*.meta.json`, in that case alone: `x.Meta.json` is a JSON module "x.Meta"; a directory's
         // own default.project.json made it that project, or, one r-engine could not follow, is no entry of its plain mount)
-        if is_init_entry(entry) || entry.ends_with(".meta.json") || opens_as(entry, "default.project.json") {
+        if is_init_entry(entry) || entry.ends_with(".meta.json") || opens_as(entry, "default.project.json") || opens_as(entry, "default.project.jsonc") {
             continue;
         }
         full_path.truncate(prefix_len);
@@ -2856,11 +2856,19 @@ fn mount_directory_as(
     }
 }
 
+fn default_project_path(node: &ScanNode) -> String {
+    format!("{}/{}", node.path, default_project(node).expect("nested project"))
+}
+
+fn default_project(node: &ScanNode) -> Option<&String> {
+    ["default.project.json", "default.project.jsonc"].iter().find_map(|name| node.entries.iter().find(|entry| opens_as(entry, name)))
+}
+
 /// A directory's `default.project.json`: Rojo mounts the directory as that project "instead of anything else in the
 /// directory" (rojo.space/docs/v7/sync-details/#projects), init scripts included. Wally packages each ship one.
 /// None, reported, for a file that isn't a project.
 fn nested_project(engine: &Engine, node: &ScanNode) -> Option<std::sync::Arc<serde_json::Value>> {
-    let file = node.entries.iter().find(|entry| opens_as(entry, "default.project.json"))?;
+    let file = default_project(node)?;
     let path = format!("{}/{file}", node.path);
     let Some(project) = read_json(&path).filter(|project| project.get("tree").is_some_and(serde_json::Value::is_object)) else {
         engine.warn(format!("{path}: not a project r-engine can read (JSON with a \"tree\" object); the directory mounts as it is"));
@@ -2884,12 +2892,12 @@ fn with_ignored<T>(engine: &Engine, ignored: Option<Rc<[IgnoreRule]>>, f: impl F
 /// Runs `f`, which mounts `project` (a file in `folder`), with what the project's own `globIgnorePaths` name left out too
 fn with_project_ignored<T>(engine: &Engine, project: &serde_json::Value, folder: &str, f: impl FnOnce() -> T) -> T {
     let globs = ignore_paths::project_globs(project).unwrap_or_default();
-    if globs.is_empty() {
+    let around = engine.state.borrow().project.ignored.clone();
+    if globs.is_empty() && !around.as_deref().unwrap_or_default().iter().any(IgnoreRule::is_sync) {
         return f();
     }
-    let around = engine.state.borrow().project.ignored.clone();
     let own = globs.into_iter().map(|glob| IgnoreRule::of_project(glob, folder));
-    let ignored = around.as_deref().unwrap_or_default().iter().cloned().chain(own).collect();
+    let ignored = around.as_deref().unwrap_or_default().iter().filter(|rule| !rule.is_sync()).cloned().chain(own).collect();
     with_ignored(engine, Some(ignored), f)
 }
 
@@ -2935,11 +2943,11 @@ fn mount_nested_project(
     relative: &str,
     mut parent_index: Option<&mut ChildIndex>,
 ) -> InstanceId {
+    let project_file = default_project_path(node);
     if let Some(reason) = projects_stopped(mount) {
-        engine.warn(format!("{}/default.project.json: {reason}; not mounted", node.path));
+        engine.warn(format!("{project_file}: {reason}; not mounted"));
         return ensure_child_indexed(&mut engine.state.borrow_mut(), &engine.reflection, parent, name, "Folder", mount, parent_index);
     }
-    let project_file = format!("{}/default.project.json", node.path);
     let tree = project.get("tree").and_then(serde_json::Value::as_object);
     let mounted = tree.and_then(|tree| in_project(engine, project, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, parent, name, mount, relative, parent_index.as_deref_mut())));
     match mounted {
@@ -3167,7 +3175,7 @@ fn mount_plain_directory_as(
     if node.unlisted {
         engine.warn(format!("{full_path}: a Git repository's own directory; mounted as an empty Folder (Rojo builds what is in it)"));
     }
-    let mut meta_entry: Option<&str> = None;
+    let mut meta_entries = [None, None];
     let mut csv_entry: Option<&str> = None;
     // (priority in INIT_SCRIPTS, entry index, kind)
     let mut best_init: Option<(usize, usize, ScriptKind)> = None;
@@ -3175,8 +3183,8 @@ fn mount_plain_directory_as(
         if !starts_with_ignore_ascii_case(entry, "init.") {
             continue;
         }
-        if opens_as(entry, "init.meta.json") {
-            meta_entry = Some(entry.as_str());
+        if let Some(slot) = ["init.meta.json", "init.meta.jsonc"].iter().position(|name| opens_as(entry, name)) {
+            meta_entries[slot] = Some(entry.as_str());
             continue;
         }
         if opens_as(entry, "init.csv") {
@@ -3189,14 +3197,18 @@ fn mount_plain_directory_as(
             }
         }
     }
-    let meta_file = meta_entry.map(|file| format!("{full_path}/{file}"));
-    let meta = meta_file.as_deref().and_then(|file| read_meta(engine, file, true));
+    let metas = meta_entries.map(|entry| {
+        let file = format!("{full_path}/{}", entry?);
+        read_meta(engine, &file, true).map(|meta| (file, meta))
+    });
+    let meta_class_entry = metas.iter().flatten().find(|(_, meta)| meta.class_name.is_some());
+    let meta_file = meta_class_entry.map(|(file, _)| file.as_str());
     // (a class the engine's reflection does not have: `rojo build` 7.6.1 builds an instance of that class name, which r-engine
     // cannot make; a service's class, such as Workspace, both make, as a child like any other)
-    let meta_class = meta.as_ref().and_then(|m| m.class_name.as_deref()).and_then(|class_name| {
+    let meta_class = meta_class_entry.and_then(|(_, m)| m.class_name.as_deref()).and_then(|class_name| {
         let id = resolve_mount_class(reflection, class_name);
         if id.is_none() {
-            engine.warn(format!("{}: className {class_name} is no class r-engine knows (Rojo builds an instance of that class name); mounted as a Folder", meta_file.as_deref().unwrap_or_default()));
+            engine.warn(format!("{}: className {class_name} is no class r-engine knows (Rojo builds an instance of that class name); mounted as a Folder", meta_file.unwrap_or_default()));
         }
         id.map(|id| (class_name, id))
     });
@@ -3260,16 +3272,24 @@ fn mount_plain_directory_as(
     // (`rojo build` 7.6.1: `d/init.luau` with `d/d.meta.json`)
     if made_by_file {
         let own_name = full_path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(name);
-        if let Some(adjacent) = adjacent_meta_file(Some(node), full_path, own_name) {
+        for adjacent in adjacent_meta_files(Some(node), full_path, own_name) {
             if let Some(adjacent_meta) = read_meta(engine, &adjacent, false) {
                 apply_meta(engine, child, adjacent_meta, &adjacent);
             }
         }
     }
-    if let (Some(meta), Some(file), false) = (meta, &meta_file, class_refused) {
+    let mut has_class = made_by_file;
+    for (file, meta) in metas.into_iter().flatten() {
+        if meta.class_name.is_some() && has_class {
+            if !class_refused {
+                engine.warn(format!("{file}: className can only be specified for a Folder (Rojo refuses the build)"));
+            }
+            continue;
+        }
+        has_class |= meta.class_name.as_deref().is_some_and(|class| class != "Folder");
         // (StarterPlayerScripts, StarterCharacterScripts and Terrain are a Folder's to Rojo when the file applies, as a service's is:
         // `rojo build` 7.6.1 refuses a WaterWaveSize without className Terrain, "Unknown property Folder.WaterWaveSize")
-        apply_meta_as(engine, child, placed_folder.then_some("Folder"), meta, file);
+        apply_meta_as(engine, child, placed_folder.then_some("Folder"), meta, &file);
     }
     mount_directory(engine, node, child, mount, relative);
     child
@@ -3279,18 +3299,20 @@ fn mount_plain_directory_as(
 /// instance name the file's rule gives, before a project node renames it; `.server.luau` is "" and reads `.meta.json`), opened
 /// by path as Rojo opens it, so the file system's case rule decides (`up.meta.json` for `Up.luau` on NTFS). `folder`: the
 /// directory's listing, when the caller has it. None when there is none.
-fn adjacent_meta_file(folder: Option<&ScanNode>, directory: &str, name: &str) -> Option<String> {
-    if folder.is_some_and(|folder| !folder.meta_files) {
-        return None;
-    }
-    let wanted = format!("{name}.meta.json");
-    match folder {
-        Some(folder) => folder.entries.iter().find(|entry| opens_as(entry, &wanted) && !folder.dirs.contains_key(*entry)).map(|entry| format!("{directory}/{entry}")),
-        None => {
-            let path = format!("{directory}/{wanted}");
-            Path::new(&path).is_file().then_some(path)
+fn adjacent_meta_files(folder: Option<&ScanNode>, directory: &str, name: &str) -> impl Iterator<Item = String> {
+    ["json", "jsonc"].into_iter().filter_map(move |ext| {
+        if folder.is_some_and(|folder| !folder.meta_files) {
+            return None;
         }
-    }
+        let wanted = format!("{name}.meta.{ext}");
+        match folder {
+            Some(folder) => folder.entries.iter().find(|entry| opens_as(entry, &wanted) && !folder.dirs.contains_key(*entry)).map(|entry| format!("{directory}/{entry}")),
+            None => {
+                let path = format!("{directory}/{wanted}");
+                Path::new(&path).is_file().then_some(path)
+            }
+        }
+    })
 }
 
 /// A meta file read as Rojo reads it (`directory`: an init.meta.json, which may name a class); None, reported, for one Rojo
@@ -3357,9 +3379,9 @@ enum OnService {
 /// [`plain_directory_on_service`]), or, when Rojo makes another instance of it, that instance beside the service
 /// ([`mount_beside_service`]). The instance it is, and whether it has a class of its own, which no `$className` can stand beside.
 fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> (InstanceId, bool) {
-    let project_file = format!("{}/default.project.json", node.path);
     let project = nested_project(engine, node);
     if let Some((project, tree)) = project.as_ref().and_then(|project| Some((project, project.get("tree")?.as_object()?))) {
+        let project_file = default_project_path(node);
         let made = match project_on_service(engine, node, &project_file, project, service, service_name, mount) {
             Some(OnService::Other) => mount_beside_service(engine, service, service_name, &project_file, |game, name| {
                 in_project(engine, project, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, game, name, mount, "", None))
@@ -3380,7 +3402,7 @@ fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId
 /// gives it the project's own. Nothing of it when Rojo makes another instance of it.
 fn directory_on_service(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> OnService {
     nested_project(engine, node)
-        .and_then(|project| project_on_service(engine, node, &format!("{}/default.project.json", node.path), &project, service, service_name, mount))
+        .and_then(|project| project_on_service(engine, node, &default_project_path(node), &project, service, service_name, mount))
         .unwrap_or_else(|| plain_directory_on_service(engine, node, service, service_name, mount))
 }
 
@@ -3466,7 +3488,7 @@ fn listed_path_on_service(engine: &Engine, base: &ScanNode, path: &str, segments
     with_ignored(engine, ignored, || match target {
         Listed::Base => Some(plain_directory_on_service(engine, base, service, service_name, mount)),
         Listed::Directory(dir) => Some(directory_on_service(engine, dir, service, service_name, mount)),
-        Listed::File(folder, file) if file.ends_with(".project.json") => {
+        Listed::File(folder, file) if json_rule_name(&file).ends_with(".project.json") => {
             let project = read_project_file(engine, &file, mount)?;
             project_on_service(engine, folder, &file, &project, service, service_name, mount)
         }
@@ -3521,18 +3543,36 @@ fn apply_service_meta(engine: &Engine, node: &ScanNode, service: InstanceId, ser
     if INIT_SCRIPTS.iter().any(|&(name, _)| entry(name).is_some()) || entry("init.csv").is_some_and(|file| localization_contents(engine, &format!("{}/{file}", node.path), mount).is_some()) {
         return OnService::Other;
     }
-    let Some(file) = entry("init.meta.json") else { return OnService::Folder };
-    let path = format!("{}/{file}", node.path);
-    let Some(meta) = read_meta(engine, &path, true) else { return OnService::Folder };
+    let mut on = OnService::Folder;
+    for file in ["init.meta.json", "init.meta.jsonc"].into_iter().filter_map(entry) {
+        let path = format!("{}/{file}", node.path);
+        let Some(meta) = read_meta(engine, &path, true) else { continue };
+        if on == OnService::Named {
+            if meta.class_name.is_some() {
+                engine.warn(format!("{path}: className can only be specified for a Folder (Rojo refuses the build)"));
+            } else {
+                apply_meta(engine, service, meta, &path);
+            }
+            continue;
+        }
+        on = apply_service_meta_file(engine, service, service_name, &path, meta);
+        if on == OnService::Other {
+            break;
+        }
+    }
+    on
+}
+
+fn apply_service_meta_file(engine: &Engine, service: InstanceId, service_name: &str, path: &str, meta: json_model::Meta) -> OnService {
     let class = engine.state.borrow().dom.at(service).class;
     let class_name = &engine.reflection.class(class).name;
     match meta.class_name.as_deref() {
         None | Some("Folder") => {
-            apply_meta_as(engine, service, Some("Folder"), meta, &path);
+            apply_meta_as(engine, service, Some("Folder"), meta, path);
             OnService::Folder
         }
         Some(named) if *named == **class_name => {
-            apply_meta(engine, service, meta, &path);
+            apply_meta(engine, service, meta, path);
             OnService::Named
         }
         Some(named) if resolve_mount_class(&engine.reflection, named).is_some() => OnService::Other,
@@ -3631,7 +3671,7 @@ fn file_stem(file_name: &str) -> &str {
 /// A file entry of a mounted directory (`file_name` its name on disk; `name` overrides the instance name; `folder`: the listing
 /// holding it, when the caller has it) by Rojo's sync rules, each taking its suffix in lower case alone: scripts by suffix,
 /// project files, JSON models, JSON modules, localization tables, text files, models, TOML and YAML modules, then the meta file
-/// beside it ([`adjacent_meta_file`]). Other files are ignored. The instance it mounted (a model file's top instance named
+/// beside it ([`adjacent_meta_files`]). Other files are ignored. The instance it mounted (a model file's top instance named
 /// `name`), if any.
 #[allow(clippy::too_many_arguments)]
 fn mount_file(
@@ -3644,14 +3684,42 @@ fn mount_file(
     parent_index: Option<&mut ChildIndex>,
     folder: Option<&ScanNode>,
 ) -> Option<InstanceId> {
-    let made = mount_file_rule(engine, full_path, file_name, name, instance, mount, parent_index, folder)?;
+    let rules = ends_with_ignore_ascii_case(file_name, ".jsonc").then(|| engine.state.borrow().project.ignored.clone()).flatten();
+    let custom = rules.as_deref().unwrap_or_default().iter().find_map(|rule| rule.sync(full_path));
+    let made = if let Some(rule) = custom {
+        let stem = match &rule.suffix {
+            Some(suffix) => file_name.strip_suffix(suffix).unwrap_or(file_name),
+            None => file_stem(file_name),
+        };
+        // Select the existing reader independently of the on-disk name. The real path
+        // still identifies the source, and the custom stem selects its adjacent meta.
+        let reader = match rule.kind.as_str() {
+            "ignore" => return None,
+            "text" => "x.txt",
+            "json" => "x.json",
+            "jsonModel" => "x.model.json",
+            "project" => "x.project.json",
+            "moduleScript" => "x.luau",
+            "serverScript" => "x.server.luau",
+            "clientScript" => "x.client.luau",
+            "pluginScript" => "x.plugin.luau",
+            "toml" => "x.toml",
+            "yaml" => "x.yaml",
+            "csv" => "x.csv",
+            _ => file_name,
+        };
+        let (child, meta) = mount_file_rule(engine, full_path, reader, Some(name.unwrap_or(stem)), instance, mount, parent_index, folder)?;
+        (child, meta.map(|_| stem))
+    } else {
+        mount_file_rule(engine, full_path, file_name, name, instance, mount, parent_index, folder)?
+    };
     // (Rojo's rules for scripts, JSON modules, text files, localization tables, TOML and YAML each read the meta file beside
     // the file; project files and models read none)
     if let Some(rule_name) = made.1
         && folder.is_none_or(|folder| folder.meta_files)
         && let Some(separator) = full_path.rfind(['/', '\\'])
     {
-        if let Some(meta_path) = adjacent_meta_file(folder, &full_path[..separator], rule_name) {
+        for meta_path in adjacent_meta_files(folder, &full_path[..separator], rule_name) {
             if let Some(meta) = read_meta(engine, &meta_path, false) {
                 apply_meta(engine, made.0, meta, &meta_path);
             }
@@ -3673,6 +3741,7 @@ fn mount_file_rule<'a>(
     folder: Option<&ScanNode>,
 ) -> Option<(InstanceId, Option<&'a str>)> {
     let reflection = &engine.reflection;
+    let file_name = json_rule_name(file_name);
     if let Some((script_name, kind)) = script_info(file_name) {
         let (script_class, run_context) = kind.class(mount.emit_legacy_scripts);
         let class_id = reflection.k(script_class).expect("mounted class");
@@ -3807,6 +3876,11 @@ fn mount_file_rule<'a>(
     }
 }
 
+/// Use the same suffix rules and stem lengths for both JSON spellings (Rojo 7.7).
+fn json_rule_name(name: &str) -> &str {
+    if name.ends_with(".jsonc") { &name[..name.len() - 1] } else { name }
+}
+
 /// The Contents of the LocalizationTable a CSV file makes (localization_csv.rs), or None, reported, for one Rojo refuses or
 /// that does not read
 fn localization_contents(engine: &Engine, path: &str, mount: &mut MountCounts) -> Option<String> {
@@ -3893,7 +3967,9 @@ fn instantiate_model(engine: &Engine, plan: &ModelPlan, name: Option<&str>, pare
 fn decode_model_file(engine: &Engine, path: &str, bytes: &[u8]) -> Option<(WeakDom, bool)> {
     let file_name = Path::new(path).file_name()?.to_string_lossy();
     let mut noted = false;
-    let mut dom = if !file_name.ends_with(".model.json") {
+    let model_name = json_rule_name(&file_name).strip_suffix(".model.json")
+        .or_else(|| ends_with_ignore_ascii_case(&file_name, ".jsonc").then(|| file_stem(&file_name)));
+    let mut dom = if model_name.is_none() {
         match decode_model(bytes) {
             Ok((dom, notes)) => {
                 noted = !notes.is_empty();
@@ -3914,7 +3990,7 @@ fn decode_model_file(engine: &Engine, path: &str, bytes: &[u8]) -> Option<(WeakD
                 None => ids.remove(path),
             };
         }
-        match json_model::decode(bytes, &file_name[..file_name.len() - ".model.json".len()]) {
+        match json_model::decode(bytes, model_name.unwrap_or_default()) {
             Ok(dom) => dom?,
             Err(message) => {
                 engine.warn(format!("{path}: {message}; not mounted"));
@@ -4241,7 +4317,9 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                     // read them, so mount_file leaves them out of directories)
                     mounted_plan(engine, &path).and_then(|plan| instantiate_model(engine, &plan, Some(last), parent))
                 } else {
-                    mount_file(engine, &path, &file_name, Some(last), parent, &mut mount, None, None)
+                    let directory = path.rsplit_once('/').map_or("", |(dir, _)| dir);
+                    let rules = (!spec.ignored.is_empty()).then(|| spec.ignored.iter().map(|rule| rule.clone().at(directory)).collect());
+                    with_ignored(engine, rules, || mount_file(engine, &path, &file_name, Some(last), parent, &mut mount, None, None))
                 }
             } else {
                 let made = mount_service_model(engine, &path, service, service_name).map_err(|(NotService::Other(why) | NotService::Refused(why))| why)?;
@@ -4308,7 +4386,7 @@ enum NotService {
 /// over the service's name), and a `.rbxm` / `.rbxmx` without exactly one top instance Rojo refuses ([`NotService`]).
 fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service_name: &str) -> Result<Option<ClassId>, NotService> {
     let file_name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    if !(file_name.ends_with(".model.json") || file_name.ends_with(".rbxm") || file_name.ends_with(".rbxmx")) {
+    if !(json_rule_name(&file_name).ends_with(".model.json") || file_name.ends_with(".rbxm") || file_name.ends_with(".rbxmx")) {
         return Err(NotService::Other(format!("{service_name}={path}: only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a {service_name} can stand for a service; Rojo builds what this file makes, named {service_name}, not the service")));
     }
     let Some(plan) = mounted_plan(engine, path) else { return Ok(None) };
@@ -4329,7 +4407,7 @@ fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service
         lighting_given(&mut state, reflection, service, |property| reflection.name_id(property).is_some_and(|name| plan.root_gives(name)));
     }
     plan.instantiate_root_children(engine, service);
-    if let Some(id) = model_json_id(path).filter(|_| file_name.ends_with(".model.json")) {
+    if let Some(id) = model_json_id(path).filter(|_| json_rule_name(&file_name).ends_with(".model.json")) {
         note_rojo_id(&mut engine.state.borrow_mut(), service, &id);
     }
     Ok(made)

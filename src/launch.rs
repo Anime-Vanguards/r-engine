@@ -726,6 +726,9 @@ mod tests {
         let words = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let file = game.join("default.project.json").to_string_lossy().into_owned();
         let prepare_words = |list: &[&str]| prepare(&parse(&split_equals(&words(list))).unwrap(), Path::new("C:/somewhere"));
+        let jsonc = game.join("game.project.jsonc");
+        std::fs::copy(&file, &jsonc).unwrap();
+        assert_eq!(prepare_words(&["--rojo", &jsonc.to_string_lossy()]).unwrap().rojo.unwrap().mounts.len(), 1);
         for spelled in [&["--rojo", &file, "--mount", "Workspace/X=x"][..], &[&format!("--rojo={file}"), "--mount", "Workspace/X=x"]] {
             let prepared = prepare_words(spelled).unwrap();
             assert!(prepared.roots.is_empty(), "no roots and no implicit project");

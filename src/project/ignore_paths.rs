@@ -24,10 +24,33 @@ pub(crate) fn globs(list: Option<Vec<&str>>) -> Result<Vec<Arc<Glob>>, String> {
 
 /// [`globs`] of a project file read as JSON; none when it names none
 pub(crate) fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>>, String> {
-    match project.get("globIgnorePaths") {
+    let mut rules = match project.get("globIgnorePaths") {
         Some(list) => globs(list.as_array().and_then(|list| list.iter().map(serde_json::Value::as_str).collect())),
         None => Ok(Vec::new()),
+    }?;
+    if let Some(list) = project.get("syncRules").and_then(|v| v.as_array()) {
+        rules.extend(list.iter().filter_map(|item| sync_rule(|key| item.get(key)?.as_str())));
     }
+    Ok(rules)
+}
+
+/// A custom rule follows the same project-relative paths as an ignore glob. Only dispatch
+/// JSONC files through it, leaving the mount of older projects unchanged.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SyncRule {
+    pub kind: String,
+    pub suffix: Option<String>,
+    exclude: Option<Glob>,
+}
+
+pub(crate) fn sync_rule<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Option<Arc<Glob>> {
+    let mut glob = Glob::new(get("pattern")?).ok()?;
+    glob.sync = Some(Box::new(SyncRule {
+        kind: get("use")?.to_owned(),
+        suffix: get("suffix").map(str::to_owned),
+        exclude: get("exclude").and_then(|pattern| Glob::new(pattern).ok()),
+    }));
+    Some(Arc::new(glob))
 }
 
 /// A glob as a mount meets it below one folder
@@ -41,6 +64,16 @@ pub(crate) struct IgnoreRule {
 }
 
 impl IgnoreRule {
+    pub(crate) fn is_sync(&self) -> bool {
+        self.glob.sync.is_some()
+    }
+
+    pub(crate) fn sync(&self, path: &str) -> Option<&SyncRule> {
+        let rule = self.glob.sync.as_deref()?;
+        let relative = format!("{}{}", self.prefix, path.strip_prefix(&self.root)?.trim_start_matches('/'));
+        (self.glob.matches(relative.as_bytes()) && !rule.exclude.as_ref().is_some_and(|exclude| exclude.matches(relative.as_bytes()))).then_some(rule)
+    }
+
     /// The rule of `glob` in the folder of its project file
     pub(crate) fn of_project(glob: Arc<Glob>, folder: &str) -> IgnoreRule {
         IgnoreRule { glob, root: folder.to_string(), prefix: String::new() }
@@ -100,7 +133,7 @@ pub(crate) struct LeftOut<'a> {
 
 impl<'a> LeftOut<'a> {
     pub(crate) fn new(rules: &'a [IgnoreRule], directory: &str) -> LeftOut<'a> {
-        let rules = rules.iter().filter_map(|rule| rule.prefix_of(directory).map(|prefix| (&*rule.glob, prefix.len(), prefix)));
+        let rules = rules.iter().filter(|rule| !rule.is_sync()).filter_map(|rule| rule.prefix_of(directory).map(|prefix| (&*rule.glob, prefix.len(), prefix)));
         LeftOut { rules: rules.map(|(glob, length, prefix)| (glob, prefix, length)).collect() }
     }
 
@@ -120,11 +153,12 @@ impl<'a> LeftOut<'a> {
 pub(crate) struct Glob {
     pattern: String,
     steps: Vec<Step>,
+    pub(crate) sync: Option<Box<SyncRule>>,
 }
 
 impl PartialEq for Glob {
     fn eq(&self, other: &Glob) -> bool {
-        self.pattern == other.pattern
+        self.pattern == other.pattern && self.sync == other.sync
     }
 }
 
@@ -171,7 +205,7 @@ impl Glob {
             [Part::Folders] => star(&mut steps),
             parts => emit(parts, &mut steps),
         }
-        Ok(Glob { pattern: pattern.to_string(), steps })
+        Ok(Glob { pattern: pattern.to_string(), steps, sync: None })
     }
 
     /// Whether the glob matches the whole `path` (every step it can be at is followed at once: no backtracking)

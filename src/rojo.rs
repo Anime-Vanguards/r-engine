@@ -65,6 +65,10 @@ pub fn project_file_in(dir: &Path) -> Result<Option<PathBuf>, Vec<PathBuf>> {
     if default.is_file() {
         return Ok(Some(default));
     }
+    let default = dir.join("default.project.jsonc");
+    if default.is_file() {
+        return Ok(Some(default));
+    }
     let mut files = project_files_in(dir);
     match files.len() {
         0 => Ok(None),
@@ -194,11 +198,15 @@ impl Node {
 
     /// A project file's `globIgnorePaths`, or why Rojo refuses the project
     fn ignored(&self) -> Result<Vec<Arc<Glob>>, String> {
-        match self.get("globIgnorePaths") {
+        let mut rules = match self.get("globIgnorePaths") {
             Some(Node::Array(items)) => ignore_paths::globs(items.iter().map(|item| if let Node::String(text) = item { Some(text.as_str()) } else { None }).collect()),
             Some(_) => ignore_paths::globs(None),
             None => Ok(Vec::new()),
+        }?;
+        if let Some(Node::Array(items)) = self.get("syncRules") {
+            rules.extend(items.iter().filter_map(|item| ignore_paths::sync_rule(|key| item.string(key))));
         }
+        Ok(rules)
     }
 
     /// A project file's `emitLegacyScripts` (true when it is absent or null), or why Rojo refuses the project
@@ -249,7 +257,8 @@ impl Mount {
 
 /// Whether `file` names a Rojo project (`*.project.json`)
 pub fn is_project_file(file: &str) -> bool {
-    file.to_ascii_lowercase().ends_with(".project.json")
+    let lower = file.to_ascii_lowercase();
+    lower.ends_with(".project.json") || lower.ends_with(".project.jsonc")
 }
 
 /// `path` made absolute against the current directory with `.` and `..` removed, as Node's `path.resolve` does
@@ -460,7 +469,7 @@ impl Walk<'_> {
             crate::files::note(&source);
             if !source.exists() {
                 built.source = if optional { Source::Skipped } else { Source::Missing(source) };
-            } else if source.to_string_lossy().ends_with(".project.json") {
+            } else if source.to_string_lossy().ends_with(".project.json") || source.to_string_lossy().ends_with(".project.jsonc") {
                 let project = self.build_project(&source, &spelled.join(path_value), files)?;
                 built.class = self.combined_class(name, built.class, project.class, &source, files)?;
                 built.source = project.source;
@@ -469,7 +478,10 @@ impl Walk<'_> {
                 built.id = built.id.or(project.id);
             } else {
                 let spelled = spelled.join(path_value);
-                let ignored = self.ignored.iter().filter_map(|(glob, folder)| IgnoreRule::spelled(glob.clone(), folder, &spelled)).collect();
+                let ignored = self.ignored.iter().filter_map(|(glob, folder)| {
+                    let target = if glob.sync.is_some() && source.is_file() { spelled.parent()? } else { &spelled };
+                    IgnoreRule::spelled(glob.clone(), folder, target)
+                }).collect();
                 built.source = Source::Found(source, ignored, self.emit_legacy_scripts);
             }
         }
@@ -501,7 +513,8 @@ impl Walk<'_> {
         };
         let base = file.parent().map(Path::to_path_buf).unwrap_or_default();
         let spelled = spelled.parent().unwrap_or(&base);
-        let outer = self.ignored.len();
+        let outer = self.ignored.clone();
+        self.ignored.retain(|(glob, _)| glob.sync.is_none());
         self.ignore(&project, file, spelled)?;
         // (the file's own setting for its tree, whatever the one naming it says: `rojo build` 7.6.1 and 7.7.0)
         let emit = project.emits_legacy_scripts().map_err(|reason| not_valid(file, &reason))?;
@@ -509,7 +522,7 @@ impl Walk<'_> {
         files.push((file.to_path_buf(), real));
         let built = self.build(tree, "tree", (&base, spelled), files);
         files.pop();
-        self.ignored.truncate(outer);
+        self.ignored = outer;
         self.emit_legacy_scripts = outer_emit;
         built
     }

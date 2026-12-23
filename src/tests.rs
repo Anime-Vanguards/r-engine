@@ -3765,7 +3765,7 @@ fn rojo_sync_rules_mount_as_rojo_builds_them() {
     ]
     .map(str::to_string)
     .into_iter()
-    .chain([format!(r#"  LocalizationTable "plain" {entries}"#), r#"Folder "data""#.into(), r#"  ModuleScript "x" -> {"a":1}"#.into(), r#"Folder "inits""#.into()])
+    .chain([format!(r#"  LocalizationTable "plain" {entries}"#), r#"Folder "data""#.into(), r#"  ModuleScript "x" -> {"a":1}"#.into(), r#"  ModuleScript "y" -> {"a":1}"#.into(), r#"Folder "inits""#.into()])
     .collect();
     if cfg!(any(windows, target_os = "macos")) {
         expected.extend([
@@ -21466,5 +21466,77 @@ fn engine_metamethods_have_no_name_as_a_clients() {
         // (no position, as before: the stubs' ScriptLevel misses a `:` call here, a gap of its own)
         "print: missing argument #2 to 'GetLogger' (string expected)",
         "print: Test:17: invalid argument #2 to 'GetLogger' (string expected, got boolean)",
+    ]);
+}
+
+/// Built as an XML place with Rojo 7.7.1. Same-name children stay separate, in file order.
+#[test]
+fn rojo_jsonc_files_and_sync_rules() {
+    let dir = std::env::temp_dir().join(format!("r-engine-jsonc-{}", std::process::id()));
+    for (relative, text) in [
+        ("game.project.jsonc", r#"{
+            name: "Game", globIgnorePaths: ["**/Gone.jsonc"],
+            syncRules: [{pattern:"**/*.raw.jsonc", use:"text", suffix:".raw.jsonc"}, {pattern:"**/Skip.jsonc", use:"ignore"}],
+            tree: {"$className":"DataModel", ReplicatedStorage: {
+                Data: {"$path":"src"}, Direct: {"$path":"src/Gone.jsonc"}, Raw: {"$path":"src/T.raw.jsonc"},
+                Only: {"$path":"one"}, Both: {"$path":"two"}, Inner: {"$path":"inner.project.jsonc"},
+            }},
+        }"#),
+        ("src/X.json", "1"),
+        ("src/X.jsonc", "/* second */ 2"),
+        ("src/X.meta.json", r#"{attributes:{key:"first",extra:1}}"#),
+        ("src/X.meta.jsonc", r#"{attributes:{key:"second"}}"#),
+        ("src/init.meta.json", r#"{className:"Configuration",attributes:{key:"first"}}"#),
+        ("src/init.meta.jsonc", r#"{attributes:{key:"second"}}"#),
+        ("src/M.model.json", r#"{className:"Part"}"#),
+        ("src/M.model.jsonc", r#"{className:"Camera",}"#),
+        ("src/P.project.json", r#"{tree:{"$className":"Part"}}"#),
+        ("src/P.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("src/Gone.jsonc", "[3,]"),
+        ("src/U.JSONC", "4"),
+        ("src/V.Model.jsonc", "5"),
+        ("src/Skip.jsonc", "6"),
+        ("src/T.raw.jsonc", "plain"),
+        ("src/Dir/init.meta.jsonc", r#"{className:"Model"}"#),
+        ("src/Dir/Test.txt", "here"),
+        ("src/Dir/Test.meta.jsonc", r#"{properties:{Value:"changed"}}"#),
+        ("one/default.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("one/Other.lua", "return 0"),
+        ("two/default.project.json", r#"{tree:{"$className":"Part"}}"#),
+        ("two/default.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("inner.project.jsonc", r#"{tree:{"$path":"inner"}}"#),
+        ("inner/T.raw.jsonc", "7"),
+    ] {
+        let path = dir.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let tree = crate::rojo::Tree::read(&dir.join("game.project.jsonc"), None).unwrap();
+    let (lua, engine) = start();
+    for mount in &tree.mounts {
+        crate::project::mount_at(&engine, mount).unwrap();
+    }
+    let output = run(&lua, &engine, r#"
+        local rs = game:GetService("ReplicatedStorage")
+        local d = rs.Data
+        print(d.ClassName, d:GetAttribute("key"), d.Dir.ClassName, d.Dir.Test.Value)
+        print(rs.Only.ClassName, #rs.Only:GetChildren(), rs.Both.ClassName, require(rs.Direct)[1], rs.Raw.Value, require(rs.Inner["T.raw"]))
+        local names = {}
+        for _, v in d:GetChildren() do
+            local value = v.ClassName
+            if v.Name == "X" then
+                assert(v:GetAttribute("extra") == nil)
+                value = require(v) .. v:GetAttribute("key")
+            elseif v.Name == "T" then value = v.Value end
+            table.insert(names, v.Name .. "=" .. value)
+        end
+        print(table.concat(names, ", "))
+    "#);
+    drop(lua);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(output, [
+        "print: Configuration second Model changed",
+        "print: Camera 0 Part 3 plain 7",
+        "print: Dir=Model, M=Part, M=Camera, P=Part, P=Camera, T=plain, V.Model=ModuleScript, X=1second, X=2second",
     ]);
 }

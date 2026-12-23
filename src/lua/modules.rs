@@ -442,10 +442,10 @@ impl Prefetch {
                 paths.par_iter().for_each(|path| {
                     let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
                     let Ok(read) = load_file(path, lua_source, true, true, holds_text(false), disk.as_deref()) else { return };
-                    if path.ends_with(".json") {
-                        if let Some(source) = read.text.bytes() {
-                            let _ = parse_bjson_cached(disk.as_deref(), &source);
-                        }
+                    if (path.ends_with(".json") || path.ends_with(".jsonc"))
+                        && let Some(source) = read.text.bytes()
+                    {
+                        let _ = parse_bjson_cached(disk.as_deref(), &source);
                     }
                     if let Ok(mut ready) = shared.ready.lock() {
                         ready.insert(path.clone(), read);
@@ -881,12 +881,11 @@ pub fn precompile(paths: Vec<String>) {
         let Ok(pool) = pool.build() else { return };
         pool.install(|| {
             missing.par_iter().for_each(|path| {
-                if let Ok(read) = compiled.read_with_store(path, true, false, disk.as_deref()) {
-                    if path.ends_with(".json") {
-                        if let Some(bytes) = read.text.bytes() {
-                            let _ = parse_bjson_cached(disk.as_deref(), &bytes);
-                        }
-                    }
+                if let Ok(read) = compiled.read_with_store(path, true, false, disk.as_deref())
+                    && (path.ends_with(".json") || path.ends_with(".jsonc"))
+                    && let Some(bytes) = read.text.bytes()
+                {
+                    let _ = parse_bjson_cached(disk.as_deref(), &bytes);
                 }
             });
         });
