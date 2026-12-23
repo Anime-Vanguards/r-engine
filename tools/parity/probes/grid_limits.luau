@@ -1,3 +1,4 @@
+-- parity: physics=on
 -- The spatial grid's limits (a client's broadphase): how far out each level finds parts (2^(26 + level) studs
 -- on each axis, with float32 losses from 2^24 on), a box or radius clamped to 7,500 studs about its centre on each axis,
 -- a ray cut at 15,000 studs from its origin, and physics past the far bound. Each line: one part per spot, alone, looked

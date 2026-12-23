@@ -107,24 +107,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"assembly_motion": [
-		{
-			"line": "pairs joined X1 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 -4.5 -2 rotvelocity=0 0 0.75",
-			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		},
-		{
-			"line": "pairs joined Y1 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 -3 -2 rotvelocity=0 0 0.75",
-			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		},
-		{
-			"line": "pairs joined X2 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 0 -2 rotvelocity=0 0 0.75",
-			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		},
-		{
-			"line": "pairs joined Y2 root=X2 linear=0 -2.24999976 -2 angular=0 0 0.75 velocity=0 -1.5 -2 rotvelocity=0 0 0.75",
-			"why": "a weld joining two assemblies of two parts each: a client sums the joined centre of mass in an order of its own (the two small parts first, then the large ones), a float step off r-engine, which sums them in its walk from the root, so the centre velocity reads a float step apart (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		}
-	],
 	"engine_data_methods": [
 		{
 			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
@@ -197,14 +179,6 @@
 			"why": "a client's ray straight down misses a 2-stud part at x = 1.6e7, and its box one at 2e7 + 2 (float32, not explained); r-engine's finds both"
 		},
 		{
-			"line": "physics at x 1000000: on the floor, Touched fired",
-			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
-		},
-		{
-			"line": "physics at x 50000000: on the floor, Touched fired",
-			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
-		},
-		{
 			"line": "physics at x 100000000: fell through, Touched never",
 			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
 		}
@@ -275,32 +249,8 @@
 	],
 	"part_world": [
 		{
-			"line": "torque A ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "torque B ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "torque C ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "torque F ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "torque G ",
-			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
 			"line": "torque H ",
 			"why": "a client's assembly inertia carries float steps of its own (a 2 x 4 x 6 block's Iyy reads 111.999985 for 112, a 2 x 4 x 6 wedge's Ixx 48.533329 for 48.5333333)"
-		},
-		{
-			"line": "velocity-at B ",
-			"why": "the velocity at a point through a welded pair's centre: a client's centre of mass carries float steps r-engine's does not (the centre-precision measure entry, ASM-WELD-PRECISION)"
 		},
 		{
 			"line": "velocity-at C ",
@@ -309,30 +259,6 @@
 		{
 			"line": "owner-set-player A ",
 			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "grounded A ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
-		},
-		{
-			"line": "grounded B ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
-		},
-		{
-			"line": "grounded E ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
-		},
-		{
-			"line": "grounded-later A ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
-		},
-		{
-			"line": "grounded-later B ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
-		},
-		{
-			"line": "grounded-later E ",
-			"why": "GetTouchingParts lists a client's contacts (collision detection: PHYS-SIMULATION); r-engine reports it not emulated (IsGrounded and GetRenderCFrame on the line match)"
 		},
 		{
 			"line": "model-obstructed ",
