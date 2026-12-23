@@ -523,12 +523,6 @@
 			"why": "where a flat face of the cast shape meets a wedge's face or edge the whole contact is one line or area, and Studio 0.751 gives another point of it than r-engine (recorded alone, 2026-12-20)"
 		}
 	],
-	"readonly_properties": [
-		{
-			"line": "readonly UIGridLayout.AbsoluteCellCount",
-			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
-		}
-	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: ",
@@ -573,20 +567,6 @@
 		{
 			"line": "large friction ",
 			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		}
-	],
-	"side_refusals": [
-		{
-			"line": "AvatarCreationService.ValidateUGCAccessoryAsync: waits",
-			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
-		},
-		{
-			"line": "AvatarCreationService.ValidateUGCBodyPartAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.",
-			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
-		},
-		{
-			"line": "AvatarCreationService.ValidateUGCFullBodyAsync: AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.",
-			"why": "a Studio 0.751 client may call AvatarCreationService's ValidateUGC methods: the first waits on the web and the three share one call per 2 seconds; what they answer in the end is not recorded, so r-engine refuses them on a client as 0.747 did"
 		}
 	],
 	"gui_write_place": [
@@ -1089,78 +1069,6 @@
 	],
 	"text_family_faces": [
 		{
-			"line": "AccanthisADFStd Thin Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Thin Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd ExtraLight Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd ExtraLight Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Light Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Light Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Regular Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Regular Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Medium Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Medium Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd SemiBold Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd SemiBold Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Bold Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Bold Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd ExtraBold Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd ExtraBold Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Heavy Normal 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "AccanthisADFStd Heavy Italic 20: 220 20 | 48: 519 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"AccanthisADFStd Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "BuilderExtended Thin Normal 20: 245 20 | 48: 576 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -1231,78 +1139,6 @@
 		{
 			"line": "BuilderExtended Heavy Italic 20: 259 20 | 48: 610 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Thin Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Thin Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular ExtraLight Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular ExtraLight Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Light Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Light Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Regular Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Regular Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Medium Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Medium Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular SemiBold Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular SemiBold Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Bold Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Bold Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular ExtraBold Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular ExtraBold Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Heavy Normal 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "ComicNeueAngular Heavy Italic 20: 240 20 | 48: 564 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"ComicNeueAngular Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "Guru Thin Normal 20: 206 20 | 48: 484 48",
@@ -1449,58 +1285,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
-			"line": "Nunito Thin Italic 20: 213 20 | 48: 501 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Thin Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito ExtraLight Normal 20: 208 20 | 48: 488 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraLight Normal 20: 207 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito ExtraLight Italic 20: 208 20 | 48: 488 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraLight Italic 20: 207 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Regular Italic 20: 213 20 | 48: 501 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Regular Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Medium Italic 20: 213 20 | 48: 501 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Medium Italic 20: 212 20 | 48: 500 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito SemiBold Normal 20: 216 20 | 48: 508 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito SemiBold Normal 20: 215 20 | 48: 506 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito SemiBold Italic 20: 216 20 | 48: 508 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito SemiBold Italic 20: 215 20 | 48: 506 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Bold Normal 20: 219 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Bold Normal 20: 218 20 | 48: 514 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Bold Italic 20: 219 20 | 48: 516 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Bold Italic 20: 218 20 | 48: 514 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito ExtraBold Normal 20: 223 20 | 48: 525 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraBold Normal 20: 222 20 | 48: 522 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito ExtraBold Italic 20: 223 20 | 48: 525 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito ExtraBold Italic 20: 222 20 | 48: 522 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Heavy Normal 20: 227 20 | 48: 534 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Heavy Normal 20: 226 20 | 48: 531 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "Nunito Heavy Italic 20: 227 20 | 48: 534 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Nunito Heavy Italic 20: 226 20 | 48: 531 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "Oswald SemiBold Italic 20: 170 20 | 48: 400 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald SemiBold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
@@ -1527,130 +1311,6 @@
 		{
 			"line": "Oswald Heavy Italic 20: 170 20 | 48: 400 48",
 			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Heavy Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Thin Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Thin Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P ExtraLight Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P ExtraLight Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Light Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Light Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Regular Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Regular Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Medium Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Medium Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P SemiBold Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P SemiBold Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Bold Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Bold Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P ExtraBold Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P ExtraBold Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Heavy Normal 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "PressStart2P Heavy Italic 20: 316 20 | 48: 744 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"PressStart2P Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Thin Italic 20: 208 20 | 48: 490 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Thin Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed ExtraLight Italic 20: 208 20 | 48: 490 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraLight Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Light Italic 20: 204 20 | 48: 481 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Light Italic 20: 202 20 | 48: 476 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Regular Italic 20: 208 20 | 48: 490 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Regular Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Medium Italic 20: 208 20 | 48: 490 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Medium Italic 20: 206 20 | 48: 485 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed SemiBold Normal 20: 216 20 | 48: 509 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed SemiBold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed SemiBold Italic 20: 212 20 | 48: 499 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed SemiBold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Bold Normal 20: 216 20 | 48: 509 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Bold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Bold Italic 20: 212 20 | 48: 499 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Bold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed ExtraBold Normal 20: 216 20 | 48: 509 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraBold Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed ExtraBold Italic 20: 212 20 | 48: 499 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed ExtraBold Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Heavy Normal 20: 216 20 | 48: 509 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Heavy Normal 20: 216 20 | 48: 508 48\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "RobotoCondensed Heavy Italic 20: 212 20 | 48: 499 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RobotoCondensed Heavy Italic 20: 210 20 | 48: 494 48\" (recording 2026-12-18; cause not worked out yet)"
 		},
 		{
 			"line": "RomanAntique Thin Normal 20: 167 20 | 48: 394 48",
@@ -2389,6 +2049,294 @@
 		{
 			"line": "SpecialMesh.MeshId of no asset ",
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
+		}
+	],
+	"joined_part_digits": [
+		{
+			"line": "Weld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 2 turned first tip written 310 60 40 312 61.0000114 40.0000076",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 2 turned first moved up 310 76 40 312 77.0000153 40.0000076",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 3 turned first tip written 4010 620 1600 4012 621.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Weld 3 turned first moved up 4010 636 1600 4012 637.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 2 turned second tip written 310 60 40 312 61 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 2 turned second moved up 310 76 40 312 77 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 3 turned first tip written 4010 620 1600 4012 621.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "Motor6D 3 turned first moved up 4010 636 1600 4012 637.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 1 turned second joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 2 turned second tip written 310 60 40 312 61 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 2 turned second moved up 310 76 40 312 77 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 3 turned first tip written 4010 620 1600 4012 621.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 3 turned first moved up 4010 636 1600 4012 637.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 3 turned second tip written 4010 620 1600 4012 621 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "ManualWeld 3 turned second moved up 4010 636 1600 4012 637 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned first joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second turned part written 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second tip written 5.55111512e-17 5.96046448e-08 -1.33179128e-07 2 1 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second moved up 5.55111512e-17 16 -1.33179128e-07 2 17 -1.39698386e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second tip put back 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 1 turned second joint gone 0 0 -3.57627869e-07 2 1 0",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 2 turned first tip written 310 60 40 312 61.0000114 40.0000076",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 2 turned first moved up 310 76 40 312 77.0000153 40.0000076",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 3 turned first tip written 4010 620 1600 4012 621.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 3 turned first moved up 4010 636 1600 4012 637.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 3 turned second tip written 4010 620 1600 4012 621 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "WeldConstraint 3 turned second moved up 4010 636 1600 4012 637 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second a frame later 0 1.86264515e-09 9.31322575e-10 2 0.999999881 -5.86733222e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second turned part written 0 1.86264515e-09 9.31322575e-10 2 0.999999881 -5.86733222e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second tip written -6.6174449e-24 1.80676579e-07 -4.3772161e-08 2 0.99999994 -1.03376806e-07",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second moved up -6.6174449e-24 16 -4.3772161e-08 2 17 -1.03376806e-07",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second tip put back -2.38418579e-07 0 -7.4505806e-08 2 0.999999702 -1.49011612e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 1 turned second joint gone -2.38418579e-07 0 -7.4505806e-08 2 0.999999702 -1.49011612e-08",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 2 turned first tip written 310 60 39.9999962 312 61.0000114 40.0000038",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 2 turned first moved up 310 76 39.9999962 312 77.0000153 40.0000038",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 2 turned second tip written 310 60 40 312 61 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 2 turned second moved up 310 76 40 312 77 40",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 3 turned first tip written 4010 620 1600 4012 621.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		},
+		{
+			"line": "RigidConstraint 3 turned first moved up 4010 636 1600 4012 637.000183 1600",
+			"why": "an unanchored pair once a physics step has run: Studio writes the pair's place back from its simulation with a rounding of its own, by a float step or two, and every later line of the case starts from there. All the anchored cases match in every digit"
+		}
+	],
+	"block_negative_growing": [
+		{
+			"line": "past the top size 1, 2, 1 gradient 1 Slab 30.0000 pos 300.0000 91.0000 300.7164",
+			"why": "the box meets the slab's edge along its whole side, so every point of that side is a contact: Studio reports one 0.72 studs along it, r-engine its middle. The part, the distance and the place across the edge match"
+		},
+		{
+			"line": "past the top size 1, -2, 1 gradient 1 nil",
+			"why": "the negative side makes the box a flat sheet that sinks as it grows: it reaches the slab's top after 30 of the 60 studs and is under it until it is past the slab. Studio reports no hit, r-engine the slab at 30 studs"
+		},
+		{
+			"line": "past the top size 1, -5, 1 gradient -0.5 Slab 13.5565 pos 284.0000 90.2824 300.4435",
+			"why": "the box meets the slab's edge along its whole side, so every point of that side is a contact: Studio reports one 0.44 studs along it, r-engine its middle. The part, the distance and the place across the edge match"
 		}
 	]
 }
