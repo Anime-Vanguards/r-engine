@@ -1038,10 +1038,10 @@
 			"family": "SourceSansPro",
 			"files": [
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Black.ttf",
-					"sha256": "51fb02911c19199d2b0b35789ef52b0179380e7294abaac93855bfd1b0b1b704",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-Black.ttf",
+					"sha256": "0451ace0a903d4f14d1fb67b38508778aceb88af0430962978a8fdba522f2b98",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"Heavy Normal"
 					]
@@ -1056,10 +1056,10 @@
 					]
 				},
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Bold.ttf",
-					"sha256": "e1ac971e7b62b2ad0b0bb9f55bc15f6215df8af5bf69e894905341cfdfa51aea",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-Bold.ttf",
+					"sha256": "da4f442e66843990825ed4757e27ad3442cad83f9844cc503e8ece85e00f77f2",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"Bold Normal"
 					]
@@ -1074,10 +1074,10 @@
 					]
 				},
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-ExtraLight.ttf",
-					"sha256": "7a44c30e92eda0963633377ff584dd83505f56e65e6c118c5ca327190db42dcd",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-ExtraLight.ttf",
+					"sha256": "8315c5b2e847440ce2ce9c233de6b87c568cbf0e611be67e4ebc799e536be978",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"ExtraLight Normal"
 					]
@@ -1105,10 +1105,10 @@
 					]
 				},
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Light.ttf",
-					"sha256": "719319e7fe1ed06a6bc5e66a1cfea8c52250eefee502d175780cf4571ddc5bf0",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-Light.ttf",
+					"sha256": "5705ecafdaa64d8af74d0c03f89272a65cfee9f7e62b55016a8dcbe4a69b6f86",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"Light Normal"
 					]
@@ -1123,19 +1123,19 @@
 					]
 				},
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-Regular.ttf",
-					"sha256": "3d2e962599d4bd83b797ab813f2017f2c7f7e7e0e2e8e3a497f4e713a0b3c9c9",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-Regular.ttf",
+					"sha256": "71d10a86b4c54a5a9c0c8b467e53ac67d79edb96c956e4e9f65a7074dfb9992a",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"Regular Normal"
 					]
 				},
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/a4f3deeca2d7547351ff746f7bf3b51f5528dbcf/ofl/sourcesanspro/SourceSansPro-SemiBold.ttf",
-					"sha256": "37bb472f47d33a04f5616c6e9120723ed944c31306838ecd692feb7c69084da2",
+					"url": "https://raw.githubusercontent.com/google/fonts/f1467d58f677b4be9450f2f39f10a600d3846258/ofl/sourcesanspro/SourceSansPro-Semibold.ttf",
+					"sha256": "1abd7bd14daea0c793865e0df0e17b3f07ec1cbf22855676c4716726b930f17e",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@a4f3deeca2d7 ofl/sourcesanspro",
+					"source": "google/fonts@f1467d58f677 ofl/sourcesanspro",
 					"faces": [
 						"SemiBold Normal"
 					]

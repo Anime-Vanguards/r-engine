@@ -1727,24 +1727,6 @@
 			"why": "Studio's AlignOrientation stops its block a little off the goal: 0.003 to 0.13 degrees at Responsiveness 5 to 200 in a session of our own automation tool, a different amount at each and by no rule we could read from them. r-engine's reaches the goal at Responsiveness 20 and over"
 		}
 	],
-	"text_fit_faces": [
-		{
-			"line": "SourceSans random 7 72 190 171 144",
-			"why": "r-engine prints \"SourceSans random 7 72 190 170 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
-		},
-		{
-			"line": "SourceSans random 107 72 190 171 144",
-			"why": "r-engine prints \"SourceSans random 107 72 190 170 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
-		},
-		{
-			"line": "SourceSansBold random 7 72 190 182 144",
-			"why": "r-engine prints \"SourceSansBold random 7 72 190 181 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
-		},
-		{
-			"line": "SourceSansBold random 107 72 190 182 144",
-			"why": "r-engine prints \"SourceSansBold random 107 72 190 181 144\": the last line, which ends in three spaces, is one device px narrower than Studio's at device scale 1.5 (equal at scale 1, parity-server/text_fit_faces); its start lies within 0.07 px of where the pen's rounding turns, and no rounding rule tried keeps the other lines equal; cause not worked out yet (recording 2026-12-20)"
-		}
-	],
 	"studio_scaling_metadata": [
 		{
 			"line": "rebuilt-summary sample 0 0 -0.299999237 2 0.700000763 1.89297104",
