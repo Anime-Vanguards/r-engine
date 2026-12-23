@@ -339,7 +339,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // (the Humanoids' state machines, their events in the same flush: crate::world::humanoid)
             crate::luau_profile::engine_step("humanoids", || crate::world::humanoid::step(lua, engine, delta))?;
             // (a client's character sounds take the states it changed, before their handlers run: world/character_sounds.rs)
-            crate::world::character_sounds::take_moves(engine);
+            crate::world::character_sounds::take_moves(engine, true);
             super::super::scheduler::flush_deferred(lua, engine)?;
             // (each frame event's parallel point follows the flush of its handlers' deferred work: lua/actors.rs)
             super::super::lua::actors::parallel_point(lua, engine)?;

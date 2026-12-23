@@ -1,0 +1,55 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/character_sounds_water/20261223T161130Z-4a6f
+# captured: 2026-12-23
+client: into the water at -0: Swimming plays; then nothing
+client: into the water at -0.05: Swimming plays; then nothing
+client: into the water at -0.09: Swimming plays; then nothing
+client: into the water at -0.11: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -0.2: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -0.4: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -0.6: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -1: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -2: Splash.Volume 0.0000 Splash plays Swimming plays; then nothing
+client: into the water at -3: Splash.Volume 0.0006 Splash plays Swimming plays; then nothing
+client: into the water at -5: Splash.Volume 0.0064 Splash plays Swimming plays; then nothing
+client: into the water at -20: Splash.Volume 0.0496 Splash plays Swimming plays; then nothing
+client: into the water at -50: Splash.Volume 0.1360 Splash plays Swimming plays; then nothing
+client: into the water at -100: Splash.Volume 0.2800 Splash plays Swimming plays; then nothing
+client: into the water at -200: Splash.Volume 0.5680 Splash plays Swimming plays; then nothing
+client: into the water at -349: Splash.Volume 0.9971 Splash plays Swimming plays; then nothing
+client: into the water at -351: Splash.Volume 1.0000 Splash plays Swimming plays; then nothing
+client: into the water at -400: Splash.Volume 1.0000 Splash plays Swimming plays; then nothing
+client: into the water, going up at 60: Splash.Volume 0.1648 Splash plays Swimming plays; then nothing
+client: into the water, sideways at 60: Swimming plays; then nothing
+client: into the water from a fall: Splash.Volume 0.1648 Splash plays FreeFalling stops Swimming plays; then nothing
+client: into the water from a climb: Splash.Volume 0.1648 Splash plays Swimming plays; then nothing
+client: swimming, now still: nothing
+client: swimming, now at 14: nothing
+client: out of the water, running: Swimming stops Running plays Running stops; then nothing
+client: onto a ladder at 0.00 0.00: nothing; then nothing
+client: onto a ladder at 0.00 0.05: nothing; then nothing
+client: onto a ladder at 0.00 0.09: nothing; then nothing
+client: onto a ladder at 0.00 0.11: Climbing plays; then nothing
+client: onto a ladder at 0.00 0.20: Climbing plays; then nothing
+client: onto a ladder at 0.00 0.40: Climbing plays; then nothing
+client: onto a ladder at 0.00 0.60: Climbing plays; then nothing
+client: onto a ladder at 0.00 -0.60: Climbing plays; then nothing
+client: onto a ladder at 0.00 7.00: Climbing plays; then nothing
+client: onto a ladder at 0.00 -7.00: Climbing plays; then nothing
+client: onto a ladder at 7.00 0.00: Climbing plays; then nothing
+client: onto a ladder from the water: Swimming stops; then nothing
+client: climbing, now at 0.05: nothing
+client: climbing, now at 0.09: nothing
+client: climbing, now at 0.11: Climbing plays
+client: climbing, now at 0.20: nothing
+client: climbing, now at 0.40: nothing
+client: climbing, now at 0.60: nothing
+client: climbing, now at 7.00: nothing
+client: climbing, now at 0.60: nothing
+client: climbing, now at 0.40: nothing
+client: climbing, now at 0.20: nothing
+client: climbing, now at 0.11: nothing
+client: climbing, now at 0.09: Climbing stops
+client: climbing, now at 0.05: nothing
+client: climbing, now at 0.00: nothing
+client: off the ladder, falling: Climbing plays Climbing stops FreeFalling from the start FreeFalling plays; then nothing

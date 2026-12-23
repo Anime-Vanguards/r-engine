@@ -149,13 +149,14 @@ end
     assert_eq!(
         &lines[2..],
         [
-            // (Running plays and the frame's rule stops it: both Changed handlers read it stopped, after PreSimulation's)
+            // (Running plays with the call and the frame's rule stops it, as a client's "Swimming stops Running plays Running stops":
+            // tools/parity/probes/loopback/character_sounds_water.luau)
             "state Running",
-            "Running.Playing false",
+            "Running.Playing true",
             "Running.Playing false",
             "state Seated",
             "state Running",
-            "Running.Playing false",
+            "Running.Playing true",
             "Running.Playing false",
             "state Jumping",
             "Jumping.Playing true",
@@ -169,7 +170,7 @@ end
             "Landing.Volume 0.800000011920929",
             "Landing.Playing true",
             "state Running",
-            "Running.Playing false",
+            "Running.Playing true",
             "Running.Playing false",
             "state Freefall",
             "FreeFalling.TimePosition 0",
@@ -204,7 +205,52 @@ end
 "#
     );
     let lines = printed(&record("stands", &source, &[], 0.5, &[]));
-    assert_eq!(lines, ["Running.Playing false", "Running.Playing false", "playing false"]);
+    assert_eq!(lines, ["Running.Playing true", "Running.Playing false", "playing false"]);
+}
+
+/// Swimming plays while its state holds, whatever the speed, and a splash comes with it when the character goes up or down faster than
+/// 0.1 studs a second; Climbing plays in the frames the character moves faster than that (tools/parity/probes/loopback/
+/// character_sounds_water.luau)
+#[test]
+fn water_and_ladders_have_their_sounds() {
+    let source = format!(
+        r#"{CHARACTER}
+return function(Context)
+	local C, H, Root = Make()
+	Me.Character = C
+	Frames(2)
+	for _, S in Root:GetChildren() do
+		S:GetPropertyChangedSignal("Playing"):Connect(function()
+			print(S.Name .. " " .. tostring(S.Playing))
+		end)
+	end
+	local State = Enum.HumanoidStateType
+	local function Go(Name, Velocity)
+		Root.AssemblyLinearVelocity = Velocity
+		print("state " .. Name)
+		H:ChangeState(State[Name])
+		Frames(2)
+	end
+	Go("Swimming", Vector3.new(60, 0.09, 0))
+	Go("Seated", Vector3.zero)
+	Go("Swimming", Vector3.new(0, -200, 0))
+	print(string.format("%.4f", Root.Splash.Volume))
+	Go("Climbing", Vector3.zero)
+	for _, Speed in {{ 0.11, 0.09 }} do
+		print("at " .. Speed)
+		Root.AssemblyLinearVelocity = Vector3.new(Speed, 0, 0)
+		Frames(2)
+	end
+end
+"#
+    );
+    assert_eq!(
+        printed(&record("water", &source, &[], 1.0, &[])),
+        [
+            "state Swimming", "Swimming true", "state Seated", "Swimming false", "state Swimming", "Splash true", "Swimming true", "0.5680",
+            "state Climbing", "Swimming false", "at 0.11", "Climbing true", "at 0.09", "Climbing false",
+        ]
+    );
 }
 
 /// A loopback client fills its own character and plays Died when the server kills it; the sound log hears them at the root part

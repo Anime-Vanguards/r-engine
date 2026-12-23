@@ -1219,6 +1219,13 @@ fn change_state(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, t
             }
             return Ok(());
         }
+        // (its Sounds change with it, before the frame's rule looks at them: tools/parity/probes/loopback/character_sounds_water.luau)
+        super::character_sounds::take_moves(engine, false);
+        return Ok(());
+    }
+    let physical = {
+        let mut state = engine.state.borrow_mut();
+        let state = &mut *state;
         if !in_workspace(state, &engine.reflection, names, id) {
             return Ok(());
         }

@@ -20,7 +20,10 @@
 //!   (the own character, in Running: Running playing at once; another's copy, still in FallingDown: nothing). Their ids are a
 //!   client's own content: their lengths are those it reads (sound.rs [`length`]).
 //! - **The states** ([`moved`], RunningNoPhysics counted as Running; only a state other than the last one taken does anything):
-//!   Running stops every looped Sound playing but Running, and plays Running from where it was (Playing set). Jumping, GettingUp
+//!   Running stops every looped Sound playing but Running, and plays Running from where it was (Playing set), and Climbing does so
+//!   with its own while the root moves faster than 0.1 studs/s. Swimming plays its own the same way whatever the speed, and first,
+//!   when the root moves up or down faster than 0.1 studs/s, Splash from the start, at a Volume on the line through 0.28 at 100
+//!   studs/s and 1 at 350, held to 0..1. Jumping, GettingUp
 //!   and Dead stop the looped ones and play Jumping, GettingUp, Died from the start (TimePosition 0, then Playing). Freefall sets
 //!   FreeFalling's Volume 0, stops the others, plays FreeFalling from the start and, the first time, sets its
 //!   PlaybackRegionsEnabled and LoopRegion 2..9 (its first two seconds once, then seven looped). Landed stops the looped ones
@@ -30,12 +33,13 @@
 //! - **Each frame** (before Stepped's handlers: the client script's Stepped handler is newer than a game's), while it is among
 //!   the looped ones playing: Running plays while the root moves at 0.5 studs/s or more (0.49: not) with a MoveDirection (a whole
 //!   one or none: Move makes it a unit); FreeFalling's Volume goes up by 0.9 x the frame's dt while the root moves faster than
-//!   75 studs/s, held to 1, and is 0 otherwise.
+//!   75 studs/s, held to 1, and is 0 otherwise. Climbing plays while the root moves faster than 0.1 studs/s, any way
+//!   (tools/parity/probes/loopback/character_sounds_water.luau).
 //! - **Heard** at the root part, as any Sound placed there.
 //!
 //! Not followed: the Changed events of a state's writes run in the frame's flush after Stepped's and PreSimulation's handlers on
 //! a client, here in the flush after the Humanoids' step (before Stepped's); the first Freefall's Changed for PlaybackRegion and
-//! a second one for LoopRegion; Swimming, Climbing and Splash (not measured: r-engine has no water or climbing); a character a client
+//! a second one for LoopRegion; a character a client
 //! script sets as its own player's Character gets its Sounds at the next frame's start. A loopback client's copy of its own
 //! character goes through FallingDown at its first step (world/humanoid.rs), which a client's own does not: its Running stops
 //! and starts again there.
@@ -61,11 +65,13 @@ use in_engine::Names;
 const FALLING_DOWN: u8 = 0;
 const GETTING_UP: u8 = 2;
 const JUMPING: u8 = 3;
+const SWIMMING: u8 = 4;
 const FREEFALL: u8 = 5;
 const LANDED: u8 = 7;
 #[doc(hidden)]
 pub const RUNNING: u8 = 8;
 const RUNNING_NO_PHYSICS: u8 = 10;
+const CLIMBING: u8 = 12;
 const SEATED: u8 = 13;
 const DEAD: u8 = 15;
 
@@ -82,15 +88,20 @@ pub const SOUNDS: [(&str, &str, bool, f32); 9] = [
     ("FreeFalling", "rbxasset://sounds/action_falling.ogg", true, 1.0),
     ("Running", "rbxasset://sounds/action_footsteps_plastic.mp3", true, 1.85),
 ];
+const CLIMBING_SOUND: usize = 0;
 const DIED: usize = 1;
 const GETTING_UP_SOUND: usize = 2;
+const SWIMMING_SOUND: usize = 3;
 const JUMPING_SOUND: usize = 4;
 const LANDING: usize = 5;
+const SPLASH: usize = 6;
 const FREE_FALLING: usize = 7;
 const RUNNING_SOUND: usize = 8;
 /// Looped-sound bits that [`step`] checks each frame.
 #[doc(hidden)]
-pub const FRAME_RULED: u16 = (1 << RUNNING_SOUND) | (1 << FREE_FALLING);
+pub const FRAME_RULED: u16 = (1 << RUNNING_SOUND) | (1 << FREE_FALLING) | (1 << CLIMBING_SOUND);
+/// The speed, in studs a second, past which a climber is heard, and a swimmer's splash by its speed up or down.
+const HEARD: f32 = 0.1;
 /// The order a client destroys them in (measured, every take alike)
 #[doc(hidden)]
 pub const DESTROY_ORDER: [usize; 9] = [0, 1, 2, 8, 6, 5, 3, 7, 4];
@@ -136,9 +147,11 @@ pub fn moved(state: &mut State, humanoid: InstanceId, to: u8) {
     }
 }
 
-/// The state changes of the Humanoids' step, taken in order (services/mod.rs, after the step and before the flush of its events).
+/// The state changes made since the last look, taken in order: `hold` for the Humanoids' step's (services/mod.rs, after the step and
+/// before the flush of its events), whose Changed events wait for [`step`]; not for a ChangeState's that took effect at once
+/// (world/humanoid.rs, EvaluateStateMachine off), whose events go with the call's own.
 #[doc(hidden)]
-pub fn take_moves(engine: &Rc<Engine>) {
+pub fn take_moves(engine: &Rc<Engine>, hold: bool) {
     let moves = {
         let mut state = engine.state.borrow_mut();
         match state.sounds.characters.as_deref_mut() {
@@ -148,7 +161,7 @@ pub fn take_moves(engine: &Rc<Engine>) {
     };
     let Some(names) = Names::of(engine) else { return };
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    set_holding(engine, true);
+    set_holding(engine, hold);
     for (humanoid, to) in moves {
         take(engine, &names, humanoid, to);
     }
@@ -216,6 +229,24 @@ pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
                 write(engine, sounds[LANDING], names.volume, Value::Number(f64::from(volume as f32)));
                 play(engine, names, sounds[LANDING]);
             }
+        }
+        SWIMMING => {
+            let speed = vector(&engine.state.borrow(), root, names.velocity).y.abs();
+            if speed > HEARD {
+                let volume = ((f64::from(speed) - 100.0) * (0.72 / 250.0) + 0.28).clamp(0.0, 1.0);
+                write(engine, sounds[SPLASH], names.volume, Value::Number(f64::from(volume as f32)));
+                play(engine, names, sounds[SPLASH]);
+            }
+            stop_looped(engine, names, humanoid, Some(SWIMMING_SOUND));
+            write(engine, sounds[SWIMMING_SOUND], names.playing, Value::Bool(true));
+            mark(engine, humanoid, SWIMMING_SOUND, true);
+        }
+        CLIMBING => {
+            stop_looped(engine, names, humanoid, Some(CLIMBING_SOUND));
+            if vector(&engine.state.borrow(), root, names.velocity).length() > HEARD {
+                write(engine, sounds[CLIMBING_SOUND], names.playing, Value::Bool(true));
+            }
+            mark(engine, humanoid, CLIMBING_SOUND, true);
         }
         FALLING_DOWN | SEATED => stop_looped(engine, names, humanoid, None),
         _ => {}
@@ -387,6 +418,13 @@ fn scan_frame_ruled(
                 } else {
                     can_settle = false;
                 }
+            }
+        }
+        if ruled & (1 << CLIMBING_SOUND) != 0 {
+            let climbing = bound.sounds[CLIMBING_SOUND];
+            let playing = state.dom.get(climbing).is_some_and(|sound| matches!(sound.stored(names.playing), Some(Value::Bool(true))));
+            if (speed > HEARD) != playing {
+                wanted = Some((climbing, names.playing, Value::Bool(!playing)));
             }
         }
         if ruled & (1 << FREE_FALLING) != 0 {
