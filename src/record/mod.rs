@@ -6385,8 +6385,16 @@ impl TerrainTrack {
 
     /// Puts what changed since the last typed take into `take`: the root Terrain when there is first a use for it, then its
     /// properties as actions on it, and the voxels that changed. A run without terrain and wind hands over nothing.
-    fn hand_over(&mut self, take: &mut stream::LiveDeltaFrame) {
-        take.terrain = self.changed_voxels.take();
+    fn hand_over(&mut self, take: &mut stream::LiveDeltaFrame, first_without_history: bool) {
+        take.terrain = if first_without_history {
+            // The first delta is a full snapshot. Move the last one, skipping any later property-only samples.
+            self.takes.drain(..).rev().flat_map(|(_, sample)| sample).find_map(|(name, value)| match value {
+                Variant::BinaryString(bytes) if name.as_str() == TERRAIN_VOXELS => Some(bytes.into_vec()),
+                _ => None,
+            })
+        } else {
+            self.changed_voxels.take()
+        };
         if take.terrain.is_some() {
             self.handed_version = self.version.unwrap_or(0);
         }
@@ -6484,14 +6492,11 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     }
     if track.version != Some(version) {
         track.version = Some(version);
-        if typed && track.drawn {
+        if typed && track.drawn && (keeps || !pending) {
             track.changed_voxels = Some(state.terrain.encode_since(track.handed_version));
         }
         if keeps || (pending && track.drawn) {
-            // The first typed delta is already a full snapshot (since version zero).
-            let first = track.changed_voxels.as_ref().filter(|_| !keeps && typed);
-            let bytes = first.cloned().unwrap_or_else(|| state.terrain.encode());
-            take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(bytes.into())));
+            take.push((ustr(TERRAIN_VOXELS), Variant::BinaryString(state.terrain.encode().into())));
         }
     }
     if (keeps || (pending && track.states_any())) && !take.is_empty() {

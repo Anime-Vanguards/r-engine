@@ -452,8 +452,9 @@ impl Recorder {
             for &index in &touched {
                 inner.records[index].touched = false;
             }
+            let first_without_history = inner.keep_none && stream.first_take.is_none();
             let mut take = take_typed(&inner, &mut stream, touched);
-            inner.terrain.hand_over(&mut take);
+            inner.terrain.hand_over(&mut take, first_without_history);
             Some(take)
         } else {
             None

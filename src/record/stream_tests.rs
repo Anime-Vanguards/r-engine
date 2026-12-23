@@ -2045,6 +2045,60 @@ end)
 }
 
 #[test]
+fn forward_only_terrain_moves_the_last_snapshot_into_the_first_typed_take() {
+    use crate::world::terrain::Cell;
+    use glam::IVec3;
+    use rbx_dom_weak::types::Variant;
+
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    for clear in [false, true] {
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).unwrap();
+        let recorder = Recorder::install(&engine, 60.0);
+        recorder.stream();
+        recorder.keep_no_history();
+        let sample = || recorder.sample(&engine, 0);
+        sample();
+        let terrain = crate::world::terrain(&engine, engine.world().workspace).unwrap();
+        for x in [0, 16] {
+            engine.state.borrow_mut().terrain.set(IVec3::new(x, 0, 0), Cell { material: 2, occupancy: 255 });
+            sample();
+        }
+        if clear {
+            engine.state.borrow_mut().terrain.clear();
+            sample();
+        }
+        let expected = engine.state.borrow().terrain.encode();
+        let allocation = {
+            let inner = recorder.inner.borrow();
+            assert!(inner.terrain.changed_voxels.is_none());
+            let (_, values) = inner.terrain.takes.last().unwrap();
+            let (_, value) = values.iter().find(|(name, _)| name.as_str() == "RVoxels").unwrap();
+            let Variant::BinaryString(bytes) = value else { panic!("expected binary RVoxels") };
+            AsRef::<[u8]>::as_ref(bytes).as_ptr()
+        };
+        let property = engine.reflection.name_id("WaterTransparency").unwrap();
+        crate::lua::instance::set_property(&engine, terrain, property, crate::value::Value::Number(0.25));
+        sample();
+        let mut first = recorder.take_typed().unwrap();
+        let bytes = first.terrain.as_deref().unwrap();
+        assert_eq!(bytes.as_ptr(), allocation);
+        assert_eq!(bytes, expected.as_slice());
+        assert_eq!(root_terrain(&mut first).unwrap().get(&rbx_dom_weak::ustr("WaterTransparency")), Some(&Variant::Float32(0.25)));
+        assert!(recorder.inner.borrow().terrain.takes.is_empty());
+
+        engine.state.borrow_mut().terrain.set(IVec3::ZERO, Cell { material: 1, occupancy: 255 });
+        sample();
+        assert_eq!(voxel_chunks(&recorder.take_typed().unwrap().terrain.unwrap()), 1);
+        drop(lua);
+        engine.teardown();
+    }
+}
+
+#[test]
 fn forward_only_terrain_keeps_equal_time_edits() {
     use crate::world::terrain::Cell;
     use glam::IVec3;
