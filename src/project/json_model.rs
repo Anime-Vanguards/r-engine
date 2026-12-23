@@ -595,6 +595,30 @@ mod tests {
     use super::*;
     use crate::project::ModelPlan;
 
+    #[test]
+    fn ignored_fields_still_obey_the_model_and_metadata_depth_limit() {
+        let depth = crate::project::data_files::MAX_DEPTH;
+        let nested = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
+        let model = |value: &str| format!(r#"{{"className":"Folder","ignored":{value}}}"#);
+        let meta = |value: &str| format!(r#"{{"ignored":{value}}}"#);
+        assert!(decode(model("[0]").as_bytes(), "Top").unwrap().is_some());
+        let error = decode(model(&nested).as_bytes(), "Top").err().expect("accepted an over-limit model");
+        assert!(error.contains("nests more than 1000 levels"), "{error}");
+        for directory in [false, true] {
+            Meta::read(meta("[0]").as_bytes(), directory).unwrap();
+            let error = Meta::read(meta(&nested).as_bytes(), directory).err().expect("accepted over-limit metadata");
+            assert!(crate::project::data_files::is_too_deep(&error), "{error}");
+        }
+    }
+
+    #[test]
+    fn ignored_fields_still_require_utf8_in_metadata() {
+        for directory in [false, true] {
+            let error = Meta::read(b"{\"ignored\":\"\xff\"}", directory).err().expect("accepted invalid UTF-8");
+            assert!(error.contains("UTF-8"), "{error}");
+        }
+    }
+
     /// Simple models and meta files (no regular properties, only Bool/Float64/String attributes) bypass the `rbx_binary`
     /// roundtrip while producing the exact same `ModelPlan` as `written()`. Non-simple models/metas (regular properties,
     /// explicit Variant attributes, invalid values) still go through `written()`.

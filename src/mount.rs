@@ -143,7 +143,7 @@ pub(crate) fn begin_project_with_prescan(
     // (the roots and Rojo $paths listed on other threads during Engine.Start)
     let mut prescan = prescan.unwrap_or_else(|| project::Prescan::start_for(&spec.roots, &place_roots, &engine.reflection));
     if let Some(tree) = &spec.rojo {
-        prescan.start_rojo(&tree.mounts);
+        prescan.start_rojo(&tree.mounts, &engine.reflection);
     }
     engine_lua::start(lua, engine).map_err(lua_error)?;
     // Scheduler.MainThread (Engine.Start runs on the main thread)

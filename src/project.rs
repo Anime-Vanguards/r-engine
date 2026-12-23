@@ -4274,6 +4274,10 @@ pub enum MountTarget {
 }
 
 impl Mount {
+    fn starts_with_service(&self, reflection: &Reflection) -> bool {
+        reflection.class_by_name(&self.segments[0]).is_some_and(|class| class.service)
+    }
+
     /// `Service/Name/...=<value>`; `class` for --instance.
     pub fn parse(text: &str, class: bool) -> Result<Mount, String> {
         let flag = if class { "--instance" } else { "--mount" };
@@ -4309,7 +4313,7 @@ fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::sync:
     let mut mount = MountCounts { emit_legacy_scripts: spec.emit_legacy_scripts, ..MountCounts::default() };
     let reflection = &engine.reflection;
     let service_name = &spec.segments[0];
-    if !reflection.class_by_name(service_name).is_some_and(|c| c.service) {
+    if !spec.starts_with_service(reflection) {
         return Err(format!("{}: {service_name} is not a service (paths start with one, e.g. ReplicatedStorage/{})", spec.segments.join("/"), spec.segments.join("/")));
     }
     let game = engine.world().game;
@@ -4788,11 +4792,15 @@ impl Prescan {
     }
 
     /// Starts listing a Rojo tree's `$path` directories on the thread pool so scans overlap with `Engine.Start`
-    pub(crate) fn start_rojo(&mut self, mounts: &[Mount]) {
+    pub(crate) fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) {
         if !self.enabled || crate::lua::modules::is_batch_frozen() || template_files().is_some() || crate::files::is_noting() {
             return;
         }
         for mount in mounts {
+            // The sequential mount reports this error in order and never reaches later paths.
+            if !mount.starts_with_service(reflection) {
+                break;
+            }
             let MountTarget::Path(raw) = &mount.target else { continue };
             let path = normalize(raw).trim_end_matches('/').to_string();
             if self.rojo.contains_key(&path) {
@@ -6844,6 +6852,24 @@ mod studio_index_tests {
         assert!(out3.iter().any(|l| l == "print:SlabB_Updated 1 2 3 false"), "stale snapshot cache used: {:?}", out3);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rojo_prescan_stops_before_a_rejected_service_and_later_mounts() {
+        let engine = Engine::new(Options::default()).unwrap();
+        let mounts = [
+            Mount::parse("ReplicatedStorage/First=first", false).unwrap(),
+            Mount::parse("Folder/Rejected=rejected", false).unwrap(),
+            Mount::parse("Workspace/Later=later", false).unwrap(),
+        ];
+        let mut prescan = Prescan::start(&[], &engine.reflection);
+        prescan.start_rojo(&mounts, &engine.reflection);
+        // A receiver is installed for every listing scheduled, even if the worker has already finished.
+        assert!(prescan.rojo.contains_key("first"));
+        assert!(!prescan.rojo.contains_key("rejected"));
+        assert!(!prescan.rojo.contains_key("later"));
+        let error = prescan.mount_at(&engine, &mounts[1]).err().unwrap();
+        assert_eq!(error, "Folder/Rejected: Folder is not a service (paths start with one, e.g. ReplicatedStorage/Folder/Rejected)");
     }
 
     /// Rojo `$path` prescanning produces the exact same DataModel (instances, order, serials, attributes, ignored specs)
