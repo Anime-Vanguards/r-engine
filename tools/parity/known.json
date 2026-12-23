@@ -1070,391 +1070,391 @@
 	"text_family_faces": [
 		{
 			"line": "BuilderExtended Thin Normal 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Thin Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Thin Italic 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Thin Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended ExtraLight Normal 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended ExtraLight Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended ExtraLight Italic 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended ExtraLight Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Light Normal 20: 232 20 | 48: 547 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Light Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Light Italic 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Light Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Regular Normal 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Regular Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Regular Italic 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Regular Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Medium Normal 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Medium Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Medium Italic 20: 245 20 | 48: 576 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Medium Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended SemiBold Normal 20: 254 20 | 48: 598 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended SemiBold Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended SemiBold Italic 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended SemiBold Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Bold Normal 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Bold Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Bold Italic 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Bold Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended ExtraBold Normal 20: 267 20 | 48: 629 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended ExtraBold Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended ExtraBold Italic 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended ExtraBold Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Heavy Normal 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Heavy Normal 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "BuilderExtended Heavy Italic 20: 259 20 | 48: 610 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"BuilderExtended Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"BuilderExtended Heavy Italic 20: 208 20 | 48: 488 48\": no font file of BuilderExtended is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Thin Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Thin Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Thin Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Thin Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru ExtraLight Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru ExtraLight Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru ExtraLight Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru ExtraLight Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Light Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Light Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Light Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Light Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Regular Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Regular Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Regular Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Regular Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Medium Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Medium Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Medium Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Medium Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru SemiBold Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru SemiBold Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru SemiBold Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru SemiBold Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Bold Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Bold Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Bold Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Bold Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru ExtraBold Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru ExtraBold Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru ExtraBold Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru ExtraBold Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Heavy Normal 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Heavy Normal 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Guru Heavy Italic 20: 206 20 | 48: 484 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Guru Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Guru Heavy Italic 20: 208 20 | 48: 488 48\": no font file of Guru is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Thin Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Thin Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Thin Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Thin Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic ExtraLight Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic ExtraLight Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic ExtraLight Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic ExtraLight Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Light Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Light Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Light Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Light Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Regular Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Regular Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Regular Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Regular Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Medium Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Medium Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Medium Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Medium Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic SemiBold Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic SemiBold Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic SemiBold Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic SemiBold Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Bold Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Bold Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Bold Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Bold Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic ExtraBold Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic ExtraBold Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic ExtraBold Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic ExtraBold Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Heavy Normal 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Heavy Normal 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "HighwayGothic Heavy Italic 20: 226 20 | 48: 533 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"HighwayGothic Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"HighwayGothic Heavy Italic 20: 208 20 | 48: 488 48\": no font file of HighwayGothic is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald SemiBold Italic 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald SemiBold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald SemiBold Italic 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald Bold Normal 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Bold Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald Bold Normal 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald Bold Italic 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Bold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald Bold Italic 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald ExtraBold Normal 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald ExtraBold Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald ExtraBold Normal 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald ExtraBold Italic 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald ExtraBold Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald ExtraBold Italic 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald Heavy Normal 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Heavy Normal 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald Heavy Normal 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "Oswald Heavy Italic 20: 170 20 | 48: 400 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Oswald Heavy Italic 20: 170 20 | 48: 401 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Oswald Heavy Italic 20: 170 20 | 48: 401 48\": one pixel wide of Roblox. Its Oswald is the open release whose other weights match; no release tried matches SemiBold and Bold too (recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Thin Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Thin Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Thin Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Thin Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique ExtraLight Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique ExtraLight Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique ExtraLight Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique ExtraLight Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Light Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Light Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Light Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Light Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Regular Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Regular Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Regular Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Regular Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Medium Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Medium Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Medium Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Medium Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique SemiBold Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique SemiBold Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique SemiBold Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique SemiBold Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Bold Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Bold Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Bold Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Bold Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique ExtraBold Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique ExtraBold Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique ExtraBold Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique ExtraBold Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Heavy Normal 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Heavy Normal 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "RomanAntique Heavy Italic 20: 167 20 | 48: 394 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"RomanAntique Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"RomanAntique Heavy Italic 20: 208 20 | 48: 488 48\": no font file of RomanAntique is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Thin Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Thin Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Thin Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Thin Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Thin Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Thin Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton ExtraLight Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraLight Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton ExtraLight Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton ExtraLight Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraLight Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton ExtraLight Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Light Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Light Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Light Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Light Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Light Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Light Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Regular Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Regular Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Regular Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Regular Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Regular Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Regular Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Medium Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Medium Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Medium Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Medium Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Medium Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Medium Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton SemiBold Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton SemiBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton SemiBold Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton SemiBold Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton SemiBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton SemiBold Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Bold Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Bold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Bold Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Bold Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Bold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Bold Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton ExtraBold Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraBold Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton ExtraBold Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton ExtraBold Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton ExtraBold Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton ExtraBold Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Heavy Normal 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Heavy Normal 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Heavy Normal 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
 			"line": "Zekton Heavy Italic 20: 237 20 | 48: 558 48",
-			"why": "Studio 0.751 prints this line; r-engine prints \"Zekton Heavy Italic 20: 208 20 | 48: 488 48\" (recording 2026-12-18; cause not worked out yet)"
+			"why": "r-engine prints \"Zekton Heavy Italic 20: 208 20 | 48: 488 48\": no font file of Zekton is under an open licence, so r-engine measures it as Source Sans and reports the family missing (docs/engine.md; recording 2026-12-18)"
 		}
 	],
 	"script_starts": [
