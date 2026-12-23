@@ -5480,6 +5480,54 @@ do
 	end
 end
 
+-- AvatarCreationService's three ValidateUGC methods on a client. They share one call every 2 s, which a refused call doesn't use up.
+-- An item is answered false and the reasons a little over 2 s later; a description with nothing in it raises at once. (Studio 0.752
+-- and 0.751, tools/parity/probes/validate_ugc_client.luau and recording parity/validate_ugc_times/2026-12-23-115937-b49b02.) What a
+-- head, a limb or an accessory with a handle is answered isn't recorded, so those stay the stand-in's.
+if R.Side == "client" then
+	local Service, Last = "AvatarCreationService", -math.huge
+	local function Taken()
+		if time() - Last < 2 then
+			error("AvatarCreationService:validateUGCBodyPartAsync request limit of 1 events per 2 seconds reached. Please wait and try again.", 0)
+		end
+		Last = time()
+	end
+	local function Refused(...)
+		task.wait(2.1)
+		return false, { ... }
+	end
+	local BodyPart = R.Unemulated(Service, "ValidateUGCBodyPartAsync")
+	Method(Service, "ValidateUGCBodyPartAsync", function(Self, Player, Item, Kind, ...)
+		Taken()
+		if Item:IsA("MeshPart") or Kind ~= Enum.BodyPart.Head then
+			return BodyPart(Self, Player, Item, Kind, ...)
+		end
+		return Refused(
+			`Uploaded asset should be a MeshPart but is a {Item.ClassName}.`,
+			`Body part '{Item.Name}' does not follow R15 schema. The specific issues are: `,
+			"Expected top-level instance to be a MeshPart named Head"
+		)
+	end)
+	local Accessory = R.Unemulated(Service, "ValidateUGCAccessoryAsync")
+	Method(Service, "ValidateUGCAccessoryAsync", function(Self, Player, Item, ...)
+		Taken()
+		if not Item:IsA("Accessory") then
+			return Refused(`Uploaded asset should be a Accessory but is a {Item.ClassName}.`, "Detected the following error(s): Expected top-level instance to be a Accessory named *")
+		elseif not Item:FindFirstChild("Handle") then
+			return Refused("Could not find required Part called Handle inside of Accessory", "Detected the following error(s): ")
+		end
+		return Accessory(Self, Player, Item, ...)
+	end)
+	local FullBody = R.Unemulated(Service, "ValidateUGCFullBodyAsync")
+	Method(Service, "ValidateUGCFullBodyAsync", function(Self, Player, Description, ...)
+		Taken()
+		if #Description:GetChildren() == 0 then
+			error("AvatarCreationService::onPublishAuthorizationComplete invalid humanoid description - no children", 0)
+		end
+		return FullBody(Self, Player, Description, ...)
+	end)
+end
+
 -- AssetService's creating and saving methods, what they refuse at once (0.751, our recording tool's client and server:
 -- tools/parity/probes/world_service_answers.luau, world_create_asset.luau): a save in a place that is not published, or to a place id
 -- that is none; a clone of a template id that is none (a client is refused first: lua/sides.rs); an asset made outside Studio.

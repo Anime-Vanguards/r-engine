@@ -101,6 +101,8 @@ pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("AssetService", "CreateEditableMesh"), ("AssetService", "CreateMeshPartAsync"), ("AssetService", "CreateSurfaceAppearanceAsync"),
     ("AssetService", "PromptImportAnimationClipFromVideoAsync"),
     ("AudioPlayer", "Cancel"), ("AudioPlayer", "GetWaveformAsync"), ("AudioPlayer", "Play"), ("AudioPlayer", "Stop"),
+    ("AvatarCreationService", "ValidateUGCAccessoryAsync"), ("AvatarCreationService", "ValidateUGCBodyPartAsync"),
+    ("AvatarCreationService", "ValidateUGCFullBodyAsync"),
     ("AvatarEditorService", "GetBatchItemDetails"),
     ("AvatarEditorService", "GetBatchItemDetailsAsync"),
     ("BasePart", "ApplyAngularImpulse"), ("BasePart", "ApplyImpulse"), ("BasePart", "ApplyImpulseAtPosition"),
