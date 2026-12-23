@@ -2012,6 +2012,39 @@ end)
 }
 
 #[test]
+fn typed_terrain_reveals_the_look_at_the_first_fill() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    for change_wind in [false, true] {
+        let script = format!(r#"
+workspace.GlobalWind = Vector3.new(4.218746, 0, 0)
+local terrain = workspace.Terrain
+terrain.WaterTransparency = 0.25
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 2 then
+        terrain:FillBlock(CFrame.new(2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Water)
+        if {change_wind} then workspace.GlobalWind = Vector3.zero end
+    end
+end)
+"#);
+        let (takes, ..) = run_script_typed(&script, 2, StreamOptions::default());
+        let fill = &takes[2];
+        assert!(fill.terrain.is_some() && fill.time > takes[1].time);
+        let sets = terrain_sets(fill);
+        assert!(sets.contains(&("WaterTransparency".to_string(), serde_json::json!(0.25))));
+        assert_eq!(sets.iter().filter(|(name, _)| name == "GlobalWind").count(), usize::from(change_wind));
+        for action in &fill.actions {
+            if let DeltaAction::Set { at, target: DeltaTarget::Terrain, .. } = action {
+                assert_eq!(*at, fill.time);
+            }
+        }
+    }
+}
+
+#[test]
 fn forward_only_terrain_keeps_equal_time_edits() {
     use crate::world::terrain::Cell;
     use glam::IVec3;

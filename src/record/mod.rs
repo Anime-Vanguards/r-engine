@@ -6404,7 +6404,11 @@ impl TerrainTrack {
         }
         if self.drawn && !self.handed_look {
             self.handed_look = true;
-            self.changed = self.last.iter().map(|(name, _)| *name).collect();
+            for (name, _) in &self.last {
+                if name.as_str() != GLOBAL_WIND && !self.changed.contains(name) {
+                    self.changed.push(*name);
+                }
+            }
         }
         for property in std::mem::take(&mut self.changed) {
             if !self.states(property) {
@@ -6439,7 +6443,11 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     // drops these pending samples at the take, and never collects them once it takes typed.
     let pending = serialized || inner.stream.as_ref().is_some_and(|stream| stream.first_take.is_none());
     let track = &mut inner.terrain;
-    track.drawn |= state.terrain.count() > 0;
+    if !track.drawn && state.terrain.count() > 0 {
+        // A wind-only root gets its look with the first cells, even if the properties were set earlier.
+        track.drawn = true;
+        track.changed_at = at;
+    }
     let mut now: Vec<(Ustr, Variant)> = Vec::new();
     // (nothing reads the look of a Terrain without cells but a recording that may yet hold some)
     if let Some(terrain) = terrain.filter(|_| track.drawn || keeps) {
