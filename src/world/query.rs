@@ -5,8 +5,8 @@
 //!
 //! Fidelity: parts are their collision shapes where Roblox's are simple (Block a box, Ball a
 //! sphere of the smallest axis, Cylinder along X, a wedge and a corner wedge their own: world/convex.rs; a TrussPart is its box,
-//! measured). With physics enabled, casts use the scaled convex pieces of a MeshPart or union. Terrain holds
-//! no voxels and is never hit. GetPartBoundsInBox, GetPartBoundsInRadius and the Region3 queries meet a wedge's box (measured). Casts follow Roblox's documented rules: nothing a ray starts inside
+//! measured). With physics enabled, casts use the scaled convex pieces of a MeshPart or union. No query meets the
+//! Terrain's cells yet (terrain.rs). GetPartBoundsInBox, GetPartBoundsInRadius and the Region3 queries meet a wedge's box (measured). Casts follow Roblox's documented rules: nothing a ray starts inside
 //! or a shape starts overlapping is hit, parts with CanQuery and CanCollide both off are skipped (CanQuery off alone hides
 //! nothing: measured), RespectCanCollide skips parts with CanCollide off, and a part whose collision group does not collide with
 //! the params' CollisionGroup is skipped ([`Filter::groups_pass`]). A
