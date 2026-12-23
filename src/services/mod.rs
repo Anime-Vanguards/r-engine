@@ -383,7 +383,8 @@ pub const ROBLOX_ONLY_SERVICES: &[&str] = &[
 /// making nothing (measured in Roblox 0.747, script identity 2: GetService, FindService, FindFirstChildOfClass and an index of
 /// every service class data/reflection.json, data/reflection-security.json and rbx-dom's database name, two sessions each side;
 /// tools/parity/probes/service_access.luau): the services Roblox keeps for its own scripts, Studio and plugins, whatever their
-/// permits say, CoreGui among them. A client also answers nil for ClusterPacketCache, a server's. Sorted (binary search). The edit
+/// permits say, CoreGui among them. A client also answers nil for ClusterPacketCache, a server's. A Studio play test holds some of them
+/// where every script gets them ([`studio_shows`]). Sorted (binary search). The edit
 /// run context (a plugin's code) keeps what it had: [`ROBLOX_ONLY_SERVICES`] nil, the rest made (CoreGui too: r-interface mounts an
 /// edit run's stories there, and a play run's in the local player's PlayerGui). Studio's own code in a play run (`--identity 4` or `5`) gets
 /// some of them, which game code then still does not see: studio_view.rs.
@@ -430,15 +431,40 @@ pub const HIDDEN_SERVICES: &[&str] = &[
     "WindowProtocolService", "WrapContentProvider",
 ];
 
-/// Of [`HIDDEN_SERVICES`], those an index of the DataModel (`game.CorePackages`) reads as nil, where any other name no child
-/// has raises "is not a valid member of DataModel" (measured likewise; a server also reads InternalMessagingService so). Sorted.
+/// Of [`HIDDEN_SERVICES`], those an index of the DataModel (`game.CorePackages`) reads as nil on both sides, where any other name no
+/// child has raises "is not a valid member of DataModel" ([`HIDDEN_CHILDREN_CLIENT`]: a client's alone; a server alone also reads
+/// InternalMessagingService so). An unmodified Studio 0.751 play test, two sessions of each side: tools/parity/probes/service_access.luau.
+/// Sorted.
 const HIDDEN_CHILDREN: &[&str] = &[
-    "AppStorageService", "AvatarChatService", "AvatarSettings", "CSGDictionaryService", "CoreGui", "CorePackages", "EditableService",
-    "ExperienceAuthService", "HeatmapService", "LodDataService", "NonReplicatedCSGDictionaryService", "PlaceSettings",
-    "PlaceStatsService", "PlatformLibraries", "PlayerEmulatorService", "PlayerHydrationService", "RobloxReplicatedStorage",
-    "RobloxServerStorage", "RuntimeContentService", "RuntimeScriptService", "SafetyService", "SlimAnimationReplicationService",
-    "SlimReplicationService", "StudioData",
+    "AppStorageService", "AssetImportService", "AssetManagerService", "AssetQualityService", "AvatarChatService", "AvatarSettings",
+    "CSGDictionaryService", "CollaboratorsService", "CoreGui", "CorePackages", "CrossDMScriptChangeListener",
+    "DebuggerConnectionManager", "DebuggerManager", "DraggerService", "EditableService", "ExperienceAuthService",
+    "ExplorerServiceVisibilityService", "HeatmapService", "IXPService", "LegacyStudioBridge", "LodDataService",
+    "LuauScriptAnalyzerService", "MaterialGenerationService", "MessageBusService", "NonReplicatedCSGDictionaryService",
+    "PlaceSettings", "PlaceStatsService", "PlatformLibraries", "PlayerEmulatorService", "PlayerHydrationService",
+    "PluginConnectionService", "PluginGuiService", "RbxAnalyticsService", "RobloxPluginGuiService", "RobloxReplicatedStorage",
+    "RobloxServerStorage", "RuntimeContentService", "RuntimeScriptService", "SafetyService", "ScriptChangeService",
+    "ScriptCloneWatcherHelper", "ScriptDebuggerService", "ScriptEditorService", "ScriptRegistrationService",
+    "SlimAnimationReplicationService", "SlimReplicationService", "StudioAssetService", "StudioCaptureService", "StudioData",
+    "StudioDeviceEmulatorService", "StudioDeviceSimulatorService", "StudioPublishService", "StudioSdkService", "StudioService",
+    "StudioWidgetsService", "TeamCreateService", "TelemetryService", "TemporaryScriptService", "TutorialService",
 ];
+
+/// [`HIDDEN_CHILDREN`] a client alone reads as nil (the same recording). Sorted.
+const HIDDEN_CHILDREN_CLIENT: &[&str] = &[
+    "AchievementService", "AppLifecycleObserverService", "AudioFocusService", "CloudClientService", "DeferredAssetManagerService",
+    "EventIngestService", "ExperienceService", "ExperienceStateCaptureService", "FaceAnimatorService", "FacialAgeEstimationService",
+    "HarmonyService", "LanguageService", "LinkingService", "PlatformCloudStorageService", "PlatformFriendsService",
+    "RtMessagingService", "SessionService", "TemporaryCageMeshProvider", "WebViewService",
+];
+
+/// Whether a Studio play test's side holds `name`, one of [`HIDDEN_SERVICES`], where every script gets it: what it starts with
+/// (starting.rs `studio_starts`: LuaWebService, SerializationService...), and a client's ControllerService, which starting_tree's
+/// listing of a fresh client does not have yet (unmodified Studio 0.751, two sessions of each side: service_access.luau).
+fn studio_shows(engine: &Engine, name: &str) -> bool {
+    let (server, studio) = (engine.options.server(), engine.options.studio);
+    !engine.options.edit_mode() && studio && (starting::studio_starts(name, server, studio) || (!server && name == "ControllerService"))
+}
 
 /// Whether a game script's GetService or FindService of `name` answers nil in this run: [`HIDDEN_SERVICES`] in a play run and in an
 /// edit run given `--identity 2` (a game script's code: Options::edit_plugin), and in any run a name of them r-engine knows no class of
@@ -449,7 +475,7 @@ fn hidden_service(engine: &Engine, name: &str) -> bool {
     }
     // (a server's SpawnerService once its first character load made it, a client's once its character loaded on a SpawnLocation:
     // players.rs make_spawner)
-    if name == "SpawnerService" && players::spawner_made(&engine.state.borrow()) {
+    if (name == "SpawnerService" && players::spawner_made(&engine.state.borrow())) || studio_shows(engine, name) {
         return false;
     }
     !engine.options.edit_plugin() || engine.reflection.class_id(name).is_none()
@@ -472,7 +498,7 @@ fn refused_service(engine: &Engine, name: &str) -> Option<&'static str> {
 /// asks, or all of them when one lists or searches the DataModel's children: FindService and an index find them as a client does
 /// (measured likewise: FindService before any GetService answers each).
 fn starting_service(engine: &Engine, name: &str) -> bool {
-    !engine.options.edit_mode() && starting::side_holds_service(name, engine.options.server(), engine.options.studio)
+    !engine.options.edit_mode() && (starting::side_holds_service(name, engine.options.server(), engine.options.studio) || studio_shows(engine, name))
 }
 
 /// An index of the DataModel `game` by `name` that names no member or child: nil for a hidden service the client holds
@@ -483,7 +509,8 @@ pub fn data_model_child(engine: &Engine, game: InstanceId, name: &[u8], hidden: 
         return Ok(None);
     }
     let Ok(name) = std::str::from_utf8(name) else { return Ok(None) };
-    if HIDDEN_CHILDREN.binary_search(&name).is_ok() || (engine.options.server() && name == "InternalMessagingService") {
+    let side_alone = if engine.options.server() { name == "InternalMessagingService" } else { HIDDEN_CHILDREN_CLIENT.binary_search(&name).is_ok() };
+    if side_alone || HIDDEN_CHILDREN.binary_search(&name).is_ok() {
         return Ok(Some(None));
     }
     // (one Studio's own code made, which the running code does not see: nil, as a client answers a game script: studio_view.rs)
@@ -507,7 +534,7 @@ fn held_from_start(engine: &Engine, name: &str) -> bool {
     if engine.options.edit_mode() {
         return starting::holds_service(name, server, false) || (!server && studio && name == "ServerStorage");
     }
-    starting::holds_service(name, server, studio)
+    starting::holds_service(name, server, studio) || studio_shows(engine, name)
 }
 
 /// GetService: the existing service child, or a new one (named, parented without events and
