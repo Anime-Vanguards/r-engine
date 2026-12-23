@@ -951,6 +951,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::instance_value;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::values;

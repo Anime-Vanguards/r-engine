@@ -1021,7 +1021,8 @@ Without streaming, `RequestStreamAroundAsync` raises on either side, as a play t
 unless `Workspace.AuthorityMode` is `Server`; under it, a client reads its own camera's `CFrame`, `FieldOfView` and `ViewportSize` as
 they were before the frame's simulation events, and its server the same once they reach it (`loopback/server_authority_camera_state`).
 A player without a focus (no character yet) receives no parts. Persistent models stay visible, also those
-`AddPersistentPlayer` names the player for, and atomic models enter together when any part comes into range. With
+`AddPersistentPlayer` names the player for (where the place doesn't stream, a server's `GetPersistentPlayers` lists nobody),
+and atomic models enter together when any part comes into range. With
 `ModelStreamingBehavior` `Improved` a model enters with the first of its parts. `Workspace.PersistentLoaded` fires on the
 client 10 frames after the join. With opportunistic
 stream-out a part that leaves the area loses its client parent and takes its current state on return.

@@ -154,9 +154,15 @@ pub fn install(engine: &Rc<Engine>) {
     }));
 
     // Model's persistent players: a server lists those it added and streams the model to them, a client refuses to add one and
-    // lists its own player when the server added it (Roblox's documentation, Model:GetPersistentPlayers; loopback/regions.rs)
-    add(model, "GetPersistentPlayers", method(|lua, engine, id, _| {
+    // lists its own player when the server added it (Roblox's documentation, Model:GetPersistentPlayers; loopback/regions.rs). Where
+    // the place doesn't stream a server lists nobody, whatever the model's mode (tools/parity/probes/loopback/model_persistent_modes.luau).
+    let streaming = reflection.name_id("StreamingEnabled");
+    add(model, "GetPersistentPlayers", method(move |lua, engine, id, _| {
         if engine.options.server() {
+            let streams = |state: &State| streaming.and_then(|name| state.dom.boolean(engine.world().workspace, name)) == Some(true);
+            if !streams(&engine.state.borrow()) {
+                return list(lua, engine, &[]);
+            }
             let players = engine.state.borrow().persistent_players.get(&id).cloned().unwrap_or_default();
             return list(lua, engine, &players);
         }

@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/model_persistent_modes/20261223T142959Z-aee6
+# captured: 2026-12-23
+server: Default: added 0, then PersistentPerPlayer 0, then Default 0, removed 0
+server: Atomic: added 0, then PersistentPerPlayer 0, then Atomic 0, removed 0
+server: Persistent: added 0, then PersistentPerPlayer 0, then Persistent 0, removed 0
+server: Nonatomic: added 0, then PersistentPerPlayer 0, then Nonatomic 0, removed 0
+server: PersistentPerPlayer: added 0, then PersistentPerPlayer 0, then PersistentPerPlayer 0, removed 0
+server: added twice: 0
+server: removed once: 0
+server: its clone: 0
+server: out of the Workspace: 0
+server: back in it: 0
