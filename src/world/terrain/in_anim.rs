@@ -193,7 +193,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let frame = cframe(engine, args, 1)?;
                 extents(size)?;
                 let (lo, hi) = oriented_cells(&frame, size * 0.5);
-                fill_guard(lo, hi)?;
+                chunk_guard(engine, lo, hi, material)?;
                 edit(engine, |voxels| voxels.fill_block(&frame, size, material));
                 Ok(none())
             })
@@ -206,7 +206,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let centre = vector(engine, args, 1)?;
                 extents(Vec3::splat(radius))?;
                 let (lo, hi) = cells_between(centre - Vec3::splat(radius), centre + Vec3::splat(radius));
-                fill_guard(lo, hi)?;
+                chunk_guard(engine, lo, hi, material)?;
                 edit(engine, |voxels| voxels.fill_ball(centre, radius, material));
                 Ok(none())
             })
@@ -221,7 +221,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let half = Vec3::new(radius, height * 0.5, radius);
                 extents(half)?;
                 let (lo, hi) = oriented_cells(&frame, half);
-                fill_guard(lo, hi)?;
+                chunk_guard(engine, lo, hi, material)?;
                 edit(engine, |voxels| voxels.fill_cylinder(&frame, height, radius, material));
                 Ok(none())
             })
@@ -234,7 +234,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let frame = cframe(engine, args, 1)?;
                 extents(size)?;
                 let (lo, hi) = oriented_cells(&frame, size * 0.5);
-                fill_guard(lo, hi)?;
+                chunk_guard(engine, lo, hi, material)?;
                 edit(engine, |voxels| voxels.fill_wedge(&frame, size, material));
                 Ok(none())
             })
@@ -250,6 +250,9 @@ pub fn install(engine: &Rc<Engine>) {
                     return raise("Resolution has to be 4");
                 }
                 let Some((lo, count)) = region_cells(min, max, MOST_FILLED) else { return raise("Region is too large") };
+                if material != AIR {
+                    room_guard(engine, lo, count)?;
+                }
                 edit(engine, |voxels| voxels.fill_cells(lo, count, material));
                 Ok(none())
             })

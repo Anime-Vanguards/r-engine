@@ -970,6 +970,7 @@ pub mod world {
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::GRASS;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
+        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::VoxelsInSound;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_steps;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::checked_region;

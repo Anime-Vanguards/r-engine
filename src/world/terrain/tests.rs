@@ -8,6 +8,8 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
+#[allow(unused_imports)]
+use r_engine::world::terrain::VoxelsInSound as _;
 use super::*;
 
 #[test]
@@ -352,6 +354,24 @@ fn far_and_huge_fills_stay_bounded() {
     assert_eq!(voxels.filled, 1);
     voxels.crater(Vec3::new(2.0, 2.0, 2.0), 1.0e6);
     assert_eq!((voxels.filled, voxels.chunks.len()), (0, 0));
+}
+
+/// A write makes no more chunks than there is room for: a row of cells makes one each 16, the ones there already are not
+/// counted twice, and a region of no cells makes none.
+#[test]
+fn a_fill_keeps_to_the_chunks_there_is_room_for() {
+    let mut voxels = Voxels::default();
+    let row = |cells: i32| at(cells - 1, 0, 0);
+    assert!(voxels.has_room(IVec3::ZERO, row(160), 10) && !voxels.has_room(IVec3::ZERO, row(161), 10));
+    voxels.fill_cells(IVec3::ZERO, at(96, 1, 1), ROCK);
+    assert_eq!(voxels.chunks.len(), 6);
+    assert!(voxels.has_room(IVec3::ZERO, row(160), 10) && !voxels.has_room(IVec3::ZERO, row(161), 10));
+    assert!(!voxels.has_room(at(0, 16, 0), at(79, 16, 0), 10) && voxels.has_room(at(0, 16, 0), at(63, 16, 0), 10));
+    assert!(voxels.has_room(IVec3::ZERO, at(1000, -1, 1000), 6));
+    // the longest row a script can ask for: 2²⁶ cells, in 4,194,304 chunks
+    assert!(!voxels.has_room(IVec3::ZERO, row(1 << 26), MOST_CHUNKS));
+    // the widest ground one fill covers: 8,192 cells square, in 262,144
+    assert!(Voxels::default().has_room(IVec3::ZERO, at(8191, 0, 8191), MOST_CHUNKS));
 }
 
 /// A chunk is made by its first filled cell and dropped with its last; cells in negative chunks keep their places.

@@ -908,6 +908,7 @@ pub mod world {
         pub use r_engine_sound::world::terrain::in_sound;
         pub use r_engine_sound::world::terrain::in_sound::GRASS;
         pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
+        pub use r_engine_sound::world::terrain::in_sound::VoxelsInSound;
         pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         pub use r_engine_sound::world::terrain::in_sound::channel_steps;
         pub use r_engine_sound::world::terrain::in_sound::checked_region;

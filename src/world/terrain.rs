@@ -54,6 +54,11 @@ pub const AIR: u8 = 0;
 #[doc(hidden)]
 pub const WATER: u8 = 1;
 
+/// The most chunks the Terrain holds: a write that could make more raises "Region is too large" (not measured: a guard against
+/// filling the memory, as [`MOST_FILLED`]; 2¹⁸ chunks are 2 GiB, or ground 32,768 studs square)
+#[doc(hidden)]
+pub const MOST_CHUNKS: i64 = 1 << 18;
+
 /// One cell: a material (an index of [`MATERIALS`]) and its occupancy byte (0: empty, and Air)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cell {
@@ -144,10 +149,12 @@ pub struct Voxels {
 
 /// A loopback server's cells and slots as its clients last heard of them, where they changed since
 #[derive(Default)]
-struct Pending {
+#[doc(hidden)]
+pub struct Pending {
     /// [`Voxels::version`] when the changes were last taken: a chunk at or below it has not changed since
     taken: u64,
     /// Each chunk changed since, with its cells before (None: it had none)
+    #[doc(hidden)]
     pub chunks: FxHashMap<IVec3, Option<Cells>>,
     /// The slot entries before the first slot changed since
     slots: Option<Vec<(u8, Option<Slot>)>>,
@@ -206,7 +213,8 @@ fn block(chunk: IVec3) -> IVec3 {
     chunk >> 1
 }
 
-fn split(cell: IVec3) -> (IVec3, usize) {
+#[doc(hidden)]
+pub fn split(cell: IVec3) -> (IVec3, usize) {
     let chunk = IVec3::new(cell.x.div_euclid(CHUNK), cell.y.div_euclid(CHUNK), cell.z.div_euclid(CHUNK));
     let at = cell - chunk * CHUNK;
     (chunk, ((at.x * CHUNK + at.y) * CHUNK + at.z) as usize)

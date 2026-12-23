@@ -935,10 +935,12 @@ pub mod world {
         pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::Materials;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::SLOTS;
+        pub use r_engine_sound::world::terrain::in_sound::VoxelsInSound;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::aligned_region;
         pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         pub use r_engine_sound::world::terrain::in_sound::channel_steps;
         pub use r_engine_sound::world::terrain::in_sound::checked_region;
+        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::chunk_guard;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::copy_region;
         pub use r_engine_sound::world::terrain::in_sound::crater;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::edit;
@@ -948,6 +950,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::read_voxels;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::region_cells;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::region_of;
+        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::room_guard;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::split_cell;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::typed;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::variant_exists;

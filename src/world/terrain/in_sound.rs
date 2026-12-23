@@ -220,6 +220,23 @@ pub fn fill_guard(lo: IVec3, hi: IVec3) -> Result<(), Flow> {
     Ok(())
 }
 
+/// The cells `material` fills from `lo` to `hi`, both included: [`fill_guard`]'s, in no more than [`MOST_CHUNKS`]
+#[doc(hidden)]
+pub fn chunk_guard(engine: &Engine, lo: IVec3, hi: IVec3, material: u8) -> Result<(), Flow> {
+    fill_guard(lo, hi)?;
+    // (Air makes no chunk)
+    if material == AIR || store(engine).has_room(lo, hi, MOST_CHUNKS) { Ok(()) } else { raise("Region is too large") }
+}
+
+/// The chunks a write of `count` cells from `lo` could make: no more than [`MOST_CHUNKS`] with those held
+#[doc(hidden)]
+pub fn room_guard(engine: &Engine, lo: IVec3, count: IVec3) -> Result<(), Flow> {
+    if count.cmple(IVec3::ZERO).any() || store(engine).has_room(lo, lo + (count - IVec3::ONE), MOST_CHUNKS) {
+        return Ok(());
+    }
+    raise("Region is too large")
+}
+
 /// An array argument of WriteVoxels at one level: a table of `length` entries, else "Bad argument <name> to 'WriteVoxels'
 /// (<shape> expected)" (measured: a 2×2×2 materials table for a 3×2×2 region, "(3x2x2 array expected)"; an occupancy row one
 /// short, "Bad argument occupancy[2][2] to 'WriteVoxels' (2-element array expected)")
@@ -312,6 +329,7 @@ pub fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Resu
         *cell = Cell::of(cell.material, written_steps(number as f32));
         Ok(())
     })?;
+    room_guard(engine, lo, count)?;
     edit(engine, |voxels| {
         for x in 0..count.x {
             for y in 0..count.y {
@@ -467,6 +485,7 @@ pub fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, a
             Ok(())
         })?;
     }
+    room_guard(engine, lo, count)?;
     edit(engine, |voxels| {
         for x in 0..count.x {
             for y in 0..count.y {
@@ -535,6 +554,8 @@ pub fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow>
     };
     let Some(corner) = corner else { return raise("Argument 2 missing or nil") };
     let paste_empty = args.get(3).as_boolean().unwrap_or(false);
+    let size = store(engine).regions.get(&region).map_or(IVec3::ZERO, |copied| copied.size);
+    room_guard(engine, corner, size)?;
     edit(engine, |voxels| {
         let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return };
         for x in 0..size.x {
@@ -582,4 +603,25 @@ pub fn variant_exists(engine: &Engine, terrain: crate::InstanceId, base: EnumIte
     dom.descendants_where(service, |object| object.class == variant_class)
         .into_iter()
         .any(|id| dom.at(id).name.as_bytes() == name.as_bytes() && dom.raw_get(id, base_material).and_then(Value::as_enum) == Some(base))
+}
+
+/// Methods of `Voxels` that need what only this crate and those above it have
+#[doc(hidden)]
+pub trait VoxelsInSound: ::core::marker::Sized {
+    /// Whether filling every cell from `lo` to `hi` (both included) keeps the Terrain within `most` chunks
+    fn has_room(&self, lo: IVec3, hi: IVec3, most: i64) -> bool;
+}
+
+impl VoxelsInSound for Voxels {
+    fn has_room(&self, lo: IVec3, hi: IVec3, most: i64) -> bool {
+        if hi.cmplt(lo).any() {
+            return true;
+        }
+        let (first, last) = (split(lo).0, split(hi).0);
+        let sides = [span(first.x, last.x) + 1, span(first.y, last.y) + 1, span(first.z, last.z) + 1];
+        let met = sides[0].saturating_mul(sides[1]).saturating_mul(sides[2]);
+        let left = most - self.chunks.len() as i64;
+        // (the ones it holds there already are counted only where that decides it)
+        met <= left || met - self.chunks.keys().filter(|key| key.cmpge(first).all() && key.cmple(last).all()).count() as i64 <= left
+    }
 }
