@@ -13,6 +13,7 @@ use super::{Physics, body::{BodyId, Collider, FloorGeometry}, collide::{Hull, Po
 
 /// How far from a moving body the ground is built, in studs: past a character's reach for its floor
 const NEAR: f32 = 16.0;
+const GRASS: usize = 2;
 
 struct Built {
     body: Option<BodyId>,
@@ -119,12 +120,14 @@ impl Physics {
                 material: Material::from_properties(gravity::material_properties(setup, name)), collidable: true, can_touch, interested, deferred_mesh: false });
         };
         let mut levels: Vec<Level> = Vec::new();
+        let grass = self.terrain.materials.get(GRASS).copied().flatten();
         for x in 0..CHUNK { for y in 0..CHUNK { for z in 0..CHUNK {
             let local = IVec3::new(x, y, z);
             let cell = at * CHUNK + local;
             let held = voxels.get(cell).material;
             let base = voxels.slot(held).map_or(held, |slot| slot.base);
-            let Some(name) = self.terrain.materials.get(usize::from(base)).copied().flatten() else { continue };
+            // (a slot nothing set is Grass, as ReadVoxels has it)
+            let Some(name) = self.terrain.materials.get(usize::from(base)).copied().flatten().or(grass) else { continue };
             terrain_surface::faces(voxels, cell, |towards, face| {
                 let (side, other) = across(towards);
                 let solid = |a: i32, b: i32| terrain_surface::solid(voxels.get(cell - towards + side * a + other * b));

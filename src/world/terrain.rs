@@ -1,7 +1,7 @@
 //! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
 //! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
-//! (world/physics/terrain.rs); no query meets it yet.
+//! (world/physics/terrain.rs) and rays meet it (world/terrain_surface.rs); overlap queries, sphere and block casts don't.
 //!
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
@@ -248,6 +248,11 @@ impl Voxels {
             self.chunks.remove(&key);
             self.gone.insert(key, self.version);
         }
+    }
+
+    /// Whether a chunk has a cell
+    pub(super) fn holds(&self, chunk: IVec3) -> bool {
+        self.chunks.contains_key(&chunk)
     }
 
     /// A number that moves when a cell of the 27 chunks around `chunk` does: what the surface of its cells follows from. None when
@@ -803,6 +808,14 @@ pub(super) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Ve
             Some((bottom, bottom + cell.read() as f32 * CELL, MATERIALS.get(base as usize).copied().unwrap_or("Grass")))
         })
         .collect()
+}
+
+/// Where a ray first meets the cells' surface (world/terrain_surface.rs): the share of `direction` up to there, the normal, and the
+/// material's name, a slot's base material for a slot of the place's own
+pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, glam::DVec3, &'static str)> {
+    let (time, normal, material) = super::terrain_surface::ray(voxels, origin, direction, ignore_water)?;
+    let base = voxels.slot(material).map_or(material, |slot| slot.base);
+    Some((time, normal, MATERIALS.get(usize::from(base)).copied().unwrap_or("Grass")))
 }
 
 /// The voxels' version ([`Voxels::version`])
