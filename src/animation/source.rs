@@ -804,12 +804,16 @@ pub fn reads_without_clip(uri: &str) -> bool {
 
 /// When the animation asset `uri` arrives in this engine: its first request starts its fetch
 /// ([`crate::cost::ANIMATION_FETCH`]); later requests share it (an id's forms are one asset, and every
-/// form of one names its latest version: content_id::animation).
+/// form of one names its latest version: content_id::animation). One the session had loaded before the scripts started (the profile's
+/// game.loadedAnimations) is here at once.
 #[doc(hidden)]
 pub fn arrival(engine: &Engine, uri: &str) -> f64 {
-    let key = content_id::animation(uri).ok().flatten().map_or_else(|| uri.trim().to_string(), |id| id.to_string());
+    let id = content_id::animation(uri).ok().flatten();
+    let loaded = id.is_some_and(|id| engine.options.profile.game.loaded_animations.as_ref().is_some_and(|ids| ids.contains(&id)));
+    let key = id.map_or_else(|| uri.trim().to_string(), |id| id.to_string());
     let now = engine.state.borrow().sched.now;
-    *loader(engine).borrow_mut().fetches.entry(key).or_insert(now + crate::cost::ANIMATION_FETCH)
+    let wait = if loaded { 0.0 } else { crate::cost::ANIMATION_FETCH };
+    *loader(engine).borrow_mut().fetches.entry(key).or_insert(now + wait)
 }
 
 /// What ContentProvider:PreloadAsync makes of the AnimationId `uri`: whether the first fetch takes time, and whether

@@ -203,7 +203,9 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     let clip = match clip {
         Some(found) if !registered => {
             let arrives = source::arrival(engine, &uri);
-            if arrives > engine.state.borrow().sched.now + 1e-9 {
+            // (nor one that is here already, to an Animator outside the DataModel: [`Placement::Outside`])
+            let outside = || placement(&engine.state.borrow(), &engine.reflection, names, animator) == Placement::Outside;
+            if arrives > engine.state.borrow().sched.now + 1e-9 || outside() {
                 pending = Some(Pending::At(arrives, found));
                 None
             } else {

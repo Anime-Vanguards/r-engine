@@ -442,7 +442,8 @@ pub struct Engine {
     pub physics: OnceCell<Rc<services::physics::Groups>>,
     /// The client profile as the run has it now: [`Options::profile`], with what a harness changed since
     /// (Context.SetClientProfile, which changes only what is read at call time)
-    profile: RefCell<Rc<client_profile::ClientProfile>>,
+    #[doc(hidden)]
+    pub profile: RefCell<Rc<client_profile::ClientProfile>>,
     /// The players a harness let in with a client profile of their own (Context.Join), by UserId: their answers
     /// ([`Engine::profile_of`])
     joined_profiles: RefCell<Vec<(f64, Rc<client_profile::ClientProfile>)>>,

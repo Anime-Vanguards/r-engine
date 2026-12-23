@@ -344,6 +344,9 @@ fn studio_edit(name: &str) -> Option<String> {
     text.lines().find(|line| line.starts_with("# engine:") && line.contains("a Studio edit session's")).map(str::to_owned)
 }
 
+/// The animations a play test's character has loaded before a probe starts (run.mjs CHARACTER_ANIMATIONS)
+const CHARACTER_ANIMATIONS: &str = "507770677,507765644,507771019,507771955,507772104,507776043,507776720,507776879,507777268,507777451,507777623,507767968,507766388,507766666,507765000,507770818,507770453,913376220,2506281703,913384386,913389285,522638767,507768375,522635514,913402848,507770239";
+
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
     // (a play test's server had one player in it: run.mjs STUDIO_PLAY_SERVER_JOIN)
@@ -428,7 +431,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else if !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset and whose place was never published:
         // run.mjs STUDIO_PLAY_PROFILE)
-        args.extend(["--client-profile".to_owned(), r#"{"device":{"topbarInset":58},"game":{"published":false},"localization":{"systemLocaleId":"en-150"}}"#.to_owned()]);
+        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":58}},"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
     if (!server && (studio_play_client(name) || edit.is_some())) || (server && studio_play_server(name)) {
@@ -436,7 +439,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     }
     // (the same place on a play test's server: run.mjs STUDIO_PLAY_SERVER_PROFILE)
     if server && studio_play_server(name) {
-        args.extend(["--client-profile".to_owned(), r#"{"game":{"published":false},"localization":{"systemLocaleId":"en-150"}}"#.to_owned()]);
+        args.extend(["--client-profile".to_owned(), format!(r#"{{"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
     }
     serde_json::json!({ "id": name, "args": args })
 }

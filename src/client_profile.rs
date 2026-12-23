@@ -331,6 +331,9 @@ pub struct Game {
     /// Whether the place is published. False: a session of a place that was never published, where Studio refuses every data store and
     /// memory store (lua/services.luau). Unset: the stores work, whatever PlaceId reads
     pub published: Option<bool>,
+    /// The animation assets the session has loaded before the scripts start, as a play test's has its character's own: a track of one
+    /// has its clip when LoadAnimation returns. Unset: none
+    pub loaded_animations: Option<Vec<u64>>,
     /// The place streams (Workspace.StreamingEnabled) with this StreamingTargetRadius (`--streaming`). Unset: the project's
     /// (r-interface.json `streamingTargetRadius`), else no streaming
     pub streaming_target_radius: Option<f64>,
@@ -597,7 +600,7 @@ const SOCIAL: [&str; 3] = ["groups", "friends", "blocked"];
 const GROUP: [&str; 6] = ["id", "rank", "role", "name", "isPrimary", "roles"];
 const ROLE: [&str; 4] = ["id", "name", "rank", "public"];
 const FRIEND: [&str; 7] = ["userId", "name", "displayName", "online", "presence", "universeId", "played"];
-const GAME: [&str; 10] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "placeVersion", "privateServerId", "privateServerOwnerId", "published", "streamingTargetRadius"];
+const GAME: [&str; 11] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "loadedAnimations", "placeVersion", "privateServerId", "privateServerOwnerId", "published", "streamingTargetRadius"];
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
 const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
@@ -871,6 +874,17 @@ impl ClientProfile {
             known(map, "game", &GAME)?;
             let path = "game";
             let radius = non_negative(map, path, "streamingTargetRadius", false)?;
+            let loaded = match map.get("loadedAnimations") {
+                None => None,
+                Some(Json::Array(items)) => Some(
+                    items
+                        .iter()
+                        .enumerate()
+                        .map(|(index, item)| item.as_u64().ok_or_else(|| format!("game.loadedAnimations[{index}]: expected an asset id, got {}", kind_of(item))))
+                        .collect::<Result<Vec<_>, _>>()?,
+                ),
+                Some(other) => return Err(format!("game.loadedAnimations: expected a list of asset ids, got {}", kind_of(other))),
+            };
             profile.game = Game {
                 place_id: integer(map, path, "placeId")?,
                 game_id: integer(map, path, "gameId")?,
@@ -881,6 +895,7 @@ impl ClientProfile {
                 private_server_id: string(map, path, "privateServerId")?,
                 private_server_owner_id: integer(map, path, "privateServerOwnerId")?,
                 published: boolean(map, path, "published")?,
+                loaded_animations: loaded,
                 streaming_target_radius: radius,
             };
         }
@@ -1152,6 +1167,7 @@ impl ClientProfile {
         put(&mut map, "privateServerId", &g.private_server_id);
         whole(&mut map, "privateServerOwnerId", g.private_server_owner_id);
         put(&mut map, "published", &g.published);
+        put(&mut map, "loadedAnimations", &g.loaded_animations);
         put(&mut map, "streamingTargetRadius", &g.streaming_target_radius);
         section("game", map);
         if let Some(data) = &self.data {

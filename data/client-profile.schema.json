@@ -201,6 +201,7 @@
 				"creatorId": { "description": "game.CreatorId. Unset: 0", "$ref": "#/$defs/id" },
 				"creatorType": { "description": "game.CreatorType: an Enum.CreatorType item's name. Unset: Group", "type": "string" },
 				"jobId": { "description": "game.JobId. Unset: empty", "type": "string" },
+				"loadedAnimations": { "description": "The animation assets the session has loaded before the scripts start: a track of one has its clip when LoadAnimation returns. Unset: none", "type": "array", "items": { "type": "integer", "minimum": 0 } },
 				"placeVersion": { "description": "game.PlaceVersion. Unset: 0", "type": "integer", "minimum": 0 },
 				"privateServerId": { "description": "game.PrivateServerId. Unset: empty", "type": "string" },
 				"privateServerOwnerId": { "description": "game.PrivateServerOwnerId. Unset: 0", "$ref": "#/$defs/id" },
