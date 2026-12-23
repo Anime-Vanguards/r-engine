@@ -471,6 +471,9 @@ pub fn set_focused_box(engine: &Engine, id: Option<InstanceId>) {
     if old != id {
         for id in [old, id].into_iter().flatten() {
             if engine.state.borrow().dom.get(id).is_some() {
+                if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
+                    layout.focus_changed(id);
+                }
                 mark_changed(engine, id);
             }
         }

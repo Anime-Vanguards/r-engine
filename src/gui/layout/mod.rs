@@ -624,6 +624,15 @@ impl Layout {
         self.mark_changed_internal(state, id);
     }
 
+    /// A TextBox took or lost the focus: where that lays its text out in nothing (no RichText, whose tags it shows or hides),
+    /// TextFits compares both sides of its TextBounds with the box from then on, as after a new Size (pass.rs `Pass::fresh_text`)
+    #[doc(hidden)]
+    pub fn focus_changed(&mut self, id: InstanceId) {
+        if let Some(fresh) = self.fresh_texts.get_mut(&id) {
+            fresh.resized = true;
+        }
+    }
+
     #[doc(hidden)]
     pub fn scrolled_is_empty(&self) -> bool {
         self.scrolled.is_empty()

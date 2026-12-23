@@ -487,9 +487,12 @@ fn shows_placeholder(state: &State, ids: &Ids, reflection: &Reflection, seen: bo
 
 /// RichText as the text is laid out. Measured (fixtures/text-probe-placeholder.luau, Roblox 0.747 client): a
 /// placeholder is plain text under RichText too, its tags shown and measured ("<b>Search</b> for <i>items</i>" is 257 px
-/// wide at TextSize 24, where the rich text would be 134).
+/// wide at TextSize 24, where the rich text would be 134). The TextBox that has the focus shows its tags (documented,
+/// TextBox.RichText).
 fn lays_out_rich(state: &State, ids: &Ids, reflection: &Reflection, seen: bool, id: InstanceId) -> bool {
-    matches!(read(state, seen, id, ids.n.RichText), Some(Value::Bool(true))) && !shows_placeholder(state, ids, reflection, seen, id)
+    matches!(read(state, seen, id, ids.n.RichText), Some(Value::Bool(true)))
+        && state.focused_text_box != Some(id)
+        && !shows_placeholder(state, ids, reflection, seen, id)
 }
 
 /// DisplayText: Text, or PlaceholderText for an empty TextBox.
@@ -538,7 +541,7 @@ fn text_object<'s>(
         E::SPLIT_WORD => Truncate::SplitWord,
         _ => Truncate::None,
     };
-    let rich = lays_out_rich(state, ids, reflection, seen, id) && state.focused_text_box != Some(id);
+    let rich = lays_out_rich(state, ids, reflection, seen, id);
     let direction = match get(n.TextDirection) {
         Some(Value::EnumItem(item)) => TextDirection::from_value(reflection.enum_item_info(*item).value),
         _ => TextDirection::Auto,
@@ -650,18 +653,23 @@ impl<'a> Pass<'a> {
         self.set_bool(id, n.TextFits, fits);
     }
 
-    /// The text of a label or button that neither wraps, scales, truncates nor sizes itself, as it was laid out for its last text
+    /// The text of a label, button or TextBox that neither wraps, scales, truncates nor sizes itself, as it was laid out for its last text
     /// input. A new Size alone lays nothing out again: TextBounds stay what they were, and TextFits compares them with the new box
     /// (`text_fits`). "a  b   c    d" at 32 px, 101 wide in a 200 x 100 label, reads 101 still in one of 100 x 30 where a label made
     /// at that size reads 80 (its last run of spaces, which alone overflows, left out). The text, TextSize, LineHeight or an
     /// alignment written since lays it out in the box it has; the same text again, Position, Visible and TextColor3 do not
-    /// (Studio 0.751, recording ui-text/text-resize-unwrapped). Not measured: a TextBox, a font or MaxVisibleGraphemes written.
+    /// (Studio 0.751, recording ui-text/text-resize-unwrapped; a TextBox alike, in 27 boxes: parity/rui_box_fits). A TextBox under
+    /// RichText is laid out again when it takes or loses the focus, which shows or hides its tags; the text of one without stays as it was,
+    /// but TextFits counts its height from then on, as after a new Size (automation/client/rui_focus_fits, `Layout::focus_changed`). A font or
+    /// OpenTypeFeatures written lays the text out in the box it has (automation/client/rui_features_fits). Not measured: MaxVisibleGraphemes
+    /// written.
     fn fresh_text(&mut self, id: InstanceId, info: &TextMeasure, room: (f64, f64), scale: f64) -> Option<FreshText> {
         let n = self.l.ids.n;
         let class = self.class(id);
         let automatic = self.code(id, n.AutomaticSize);
         let truncate = self.code(id, n.TextTruncate);
-        if (class != self.l.ids.c.TextLabel && class != self.l.ids.c.TextButton)
+        let c = self.l.ids.c;
+        if (class != c.TextLabel && class != c.TextButton && class != c.TextBox)
             || self.is_true(id, n.TextWrapped)
             || self.is_true(id, n.TextScaled)
             || (automatic != E::NONE && automatic != E::EMPTY)

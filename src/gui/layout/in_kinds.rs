@@ -370,7 +370,7 @@ pub struct FreshText {
     /// The bounds TextFits compares with the box (local px, `TextMeasure::fit_x`)
     #[doc(hidden)]
     pub fit: (f64, f64),
-    /// Whether the box has changed since
+    /// Whether the box has changed since, or the TextBox took or lost the focus
     #[doc(hidden)]
     pub resized: bool,
 }

@@ -1919,7 +1919,8 @@ fn text_fits_counts_the_height_only_for_wrapped_text() {
 
 /// A new Size alone lays a label's text out in nothing: TextBounds stay, and TextFits compares both their sides with the new box;
 /// the text's own inputs lay it out again. Rich text counts the height wherever it isn't empty (Studio 0.751, recording
-/// ui-text/text-resize-unwrapped: 32 px SourceSans in a 200 x 100 label resized to 100 x 30)
+/// ui-text/text-resize-unwrapped: 32 px SourceSans in a 200 x 100 label resized to 100 x 30). A TextBox does the same (Studio 0.751,
+/// parity/rui_box_fits: "one two three" at 20 px, 96 x 20, in a box resized to 136 x 12, which fits when it is made at that size)
 #[test]
 fn text_fits_after_a_resize_compares_both_sides_of_the_bounds() {
     documented(
@@ -1956,7 +1957,64 @@ fn text_fits_after_a_resize_compares_both_sides_of_the_bounds() {
         assert(L.TextFits == true, `aligned again {L.TextFits}`)
         assert(Label("x", false, 100, 30).TextFits == true, "plain")
         assert(Label("x", true, 100, 30).TextFits == false, "rich")
-        assert(Label("", true, 100, 30).TextFits == true, "empty")"#,
+        assert(Label("", true, 100, 30).TextFits == true, "empty")
+        local function Box(W, H)
+            local B = Instance.new("TextBox")
+            B.Font = Enum.Font.SourceSans
+            B.TextSize = 20
+            B.Text = "one two three"
+            B.Size = UDim2.fromOffset(W, H)
+            B.Parent = Target
+            return B
+        end
+        local B = Box(400, 100)
+        Bounds = B.TextBounds
+        for _, Off in { { 40, -8 }, { -4, 0 } } do
+            B.Size = UDim2.fromOffset(Bounds.X + Off[1], Bounds.Y + Off[2])
+            task.wait()
+            assert(B.TextBounds == Bounds and B.TextFits == false, `box resized {B.TextBounds} {B.TextFits}`)
+        end
+        assert(Box(Bounds.X + 40, Bounds.Y - 8).TextFits == true, "box anew")"#,
+    );
+}
+
+/// The focus shows a RichText TextBox's tags and hides them again, each a new layout: plain text while focused, whose height TextFits
+/// leaves out. The text of a box without RichText stays as laid out, but its height counts from the first focus on (Studio 0.751,
+/// automation/client/rui_focus_fits: 20 px SourceSans in boxes 100 and 12 high).
+#[test]
+fn the_focus_lays_out_a_rich_text_box_again() {
+    documented(
+        r#"
+        local function Box(Rich, Text, W, H)
+            local B = Instance.new("TextBox")
+            B.Font = Enum.Font.SourceSans
+            B.TextSize = 20
+            B.RichText = Rich
+            B.ClearTextOnFocus = false
+            B.Text = Text
+            B.Size = UDim2.fromOffset(W, H)
+            B.Parent = Target
+            return B
+        end
+        local Tags = Box(false, "<b>Hi</b> you", 400, 100).TextBounds
+        for _, H in { 100, 12 } do
+            local B = Box(true, "<b>Hi</b> you", 400, H)
+            local Parsed = B.TextBounds
+            assert(Parsed.X < Tags.X and B.TextFits == (H == 100), `made {H}: {Parsed} {B.TextFits}`)
+            B:CaptureFocus()
+            assert(B.TextBounds == Tags and B.TextFits == true, `focused {H}: {B.TextBounds} {B.TextFits}`)
+            task.wait()
+            assert(B.TextBounds == Tags and B.TextFits == true, `focused, a frame later {H}: {B.TextBounds} {B.TextFits}`)
+            B:ReleaseFocus()
+            assert(B.TextBounds == Parsed and B.TextFits == (H == 100), `released {H}: {B.TextBounds} {B.TextFits}`)
+            local P = Box(false, "one two three", 400, H)
+            local Bounds = P.TextBounds
+            assert(P.TextFits == true, `plain {H}`)
+            P:CaptureFocus()
+            assert(P.TextBounds == Bounds and P.TextFits == (H == 100), `plain focused {H}: {P.TextBounds} {P.TextFits}`)
+            P:ReleaseFocus()
+            assert(P.TextBounds == Bounds and P.TextFits == (H == 100), `plain released {H}: {P.TextBounds} {P.TextFits}`)
+        end"#,
     );
 }
 
