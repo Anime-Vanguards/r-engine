@@ -108,7 +108,9 @@ def run_r_engine(args):
         if args.device:
             env["R_ENGINE_DEVICE"] = args.device
         # (the job writes its ModuleScripts' Source, which a game script is refused: identity 4, as the engine side's job runs)
-        command = [str(r_engine), "run", "--harness", str(harness), "--roots", str(empty), "--seconds", "3600", "--identity", "4"]
+        command = [str(r_engine), "run", "--harness", str(harness), "--roots", str(empty), "--seconds", "3600", "--identity", "4",
+                   # (the kept reference sessions ran `--!native` code natively, as a server and an Android client do)
+                   "--client-profile", json.dumps({"device": {"platform": args.platform}})]
         started = time.time()
         done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env=env)
     try:
@@ -226,6 +228,7 @@ def main():
     r.add_argument("--families")
     r.add_argument("--rounds", type=int, default=9)
     r.add_argument("--device")
+    r.add_argument("--platform", default="Android", help="the client profile's device.platform: Android compiles --!native code, as the reference sessions did")
     r.add_argument("--out")
     j = sub.add_parser("job")
     j.add_argument("--families")

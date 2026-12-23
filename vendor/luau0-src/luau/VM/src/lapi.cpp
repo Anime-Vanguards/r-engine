@@ -1676,6 +1676,11 @@ void lua_workmute(lua_State* L, int on)
     }
 }
 
+void lua_setworknative(lua_State* L, int on)
+{
+    L->global->worknativeoff = on ? 0 : 1;
+}
+
 void lua_setworkcounting(lua_State* L, int on)
 {
     L->global->workoff = on ? 0 : 1;

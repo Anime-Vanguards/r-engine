@@ -1047,6 +1047,10 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
     super::float_mode::start(lua);
     lua.set_compiler(modules::compiler());
+    // Roblox compiles `--!native` code for server scripts, and for a client's only on Android: elsewhere the work clock
+    // prices a native module's instructions as interpreted ones (client_profile.rs `native_client_code`)
+    let options = &engine.options;
+    crate::cost::set_work_native(lua, options.edit_mode() || options.run_context == crate::RunContext::Server || options.profile.device.native_client_code());
     // The string metatable is locked: getmetatable("") is a string in a playing client (measured, Studio 0.744:
     // tools/parity/probes/values.luau; the text is the lock text Roblox's other metatables give, not measured here).
     // Set directly via the C API to avoid compiling and JITing a one-shot Luau chunk on every VM start.
