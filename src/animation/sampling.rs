@@ -200,8 +200,18 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     }
     let next = keys.partition_point(|key| key.time <= time);
     if next == 0 {
-        // (held before the first key, packed or not; a joint that starts later than its clip isn't asked for: `Clip::drives`)
-        return (turned(held(&keys[0])), keys[0].translation);
+        // Held before the first key, packed or not (a joint that starts later than its clip isn't asked for: `Clip::drives`). In a
+        // clip that is not evenly keyed the first key is mixed with itself there, its share carried on past 1 along the first gap,
+        // which shows in the last digit (studio_anim_sequence_edges, first uneven and even-eased at 0.2 s).
+        let first = &keys[0];
+        if first.style < PACKED
+            && let Some(second) = keys.get(1).filter(|second| second.time > first.time)
+        {
+            let kept = kept(first.style, first.direction, still_to_go(first.time, second.time, time));
+            let turn = first.rotation.xyz();
+            return (turned(turns::mixed(turn, turn, kept)), first.translation);
+        }
+        return (turned(held(first)), first.translation);
     }
     if next == keys.len() {
         let last = &keys[keys.len() - 1];
@@ -231,8 +241,13 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
 
 /// The part of the way from `from` to `to` still left at `time` (studio_anim_sequence_keys and studio_anim_easings, later).
 fn left(from: f32, to: f32, time: f32) -> f32 {
+    still_to_go(from, to, time).clamp(0.0, 1.0)
+}
+
+/// [`left`], more than 1 before `from`
+fn still_to_go(from: f32, to: f32, time: f32) -> f32 {
     let span = to - from;
-    ((span - (time - from)) / span).clamp(0.0, 1.0)
+    (span - (time - from)) / span
 }
 
 /// The later key's share after `alpha` of the way. Cubic's directions are the other way round: its In starts fast. Constant holds

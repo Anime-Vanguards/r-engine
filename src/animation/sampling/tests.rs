@@ -4,6 +4,20 @@ fn key(time: f32, x: f32, rotation: Quat, style: u32) -> Key {
     Key { time, translation: Vec3A::new(x, 0.0, 0.0), rotation, style, direction: IN }
 }
 
+// Studio 0.751, client and server: studio_anim_sequence_edges, first uneven and first even-eased at 0, 0.2, 0.45 and 0.5 s.
+#[test]
+fn a_time_before_the_first_key_mixes_that_key_with_itself() {
+    let turn = |x, y, z| Quat::from_xyzw(x, y, z, 0.0);
+    for style in [0, CUBIC_V2] {
+        let keys = [key(0.5, 0.0, turn(-2.539_948_5, 0.418_495_83, 0.826_904_65), style), key(1.0, 0.0, turn(1.322_094_9, -0.480_760_2, 0.524_209_56), style)];
+        let shown = [0.0, 0.2, 0.45, 0.5].map(|time| {
+            let (rotation, _) = sample(&keys, time, false, false);
+            glam::Mat3A::from_quat(turns::unit(turns::unit(rotation))).y_axis.x
+        });
+        assert_eq!(shown, [-0.406_767_9, -0.406_767_8, -0.406_767_9, -0.406_767_9]);
+    }
+}
+
 // Studio 0.751 client and server, studio_anim_curve_clips. The single track's priority and
 // the Motor6D write each normalize once more before the joint's Transform is read.
 #[test]

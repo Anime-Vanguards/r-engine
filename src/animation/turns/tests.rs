@@ -22,6 +22,17 @@ fn turn_wraps_when_the_earlier_key_is_reversed_too() {
     assert_eq!(matrix.y_axis.x, -0.350_743_92);
 }
 
+// studio_anim_sequence_edges (constraint uneven 05 at 0.4 s): 3.1 and -3 rad about Y are as near with either turned round. Studio
+// turns the earlier, whose zeros then lose their sign in the mix.
+#[test]
+fn the_earlier_key_turns_round_where_either_is_as_near() {
+    let turn = mixed(Vec3::new(0.0, 3.099_999_7, 0.0), Vec3::new(0.0, -3.0, 0.0), 0.6);
+    assert!(turn.y < 0.0 && turn.x.is_sign_positive() && turn.z.is_sign_positive());
+    let matrix = Mat3A::from_quat(unit(unit(turn)));
+    assert_eq!((matrix.x_axis.x, matrix.z_axis.x), (-0.999_498_1, -0.031_675_912));
+    assert!(matrix.y_axis.x == 0.0 && matrix.y_axis.x.is_sign_negative());
+}
+
 #[test]
 fn exactly_half_a_turn_keeps_its_axis() {
     let half = Vec3::Y * std::f32::consts::PI;

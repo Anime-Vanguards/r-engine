@@ -112,8 +112,9 @@ pub fn from_vector(vector: Vec3) -> Quat {
 }
 
 /// Two [`vector`]s mixed, `kept` of the earlier and the rest of the later. Either may be taken the other way round its axis:
-/// what is mixed is the nearest pair of the two as they are, the later one turned and the earlier one turned. On a key its own
-/// turn is shown (studio_anim_limits: far, all 72 lines).
+/// what is mixed is the nearest pair of the two as they are, the later one turned and the earlier one turned (the earlier one where
+/// the two are equally near: studio_anim_sequence_edges, constraint uneven 05). On a key its own turn is shown (studio_anim_limits:
+/// far, all 72 lines).
 pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     if kept == 1.0 {
         return from_vector(a);
@@ -127,7 +128,7 @@ pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     };
     let (a_around, b_around) = (around(a), around(b));
     let (near, later, earlier) = (length(b - a), length(b_around - a), length(b - a_around));
-    let (a, b) = if later < near && later <= earlier {
+    let (a, b) = if later < near && later < earlier {
         (a, b_around)
     } else if earlier < near {
         (a_around, b)
