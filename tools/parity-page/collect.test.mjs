@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
+import { caseSources, checkHeld, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 import { hidesState } from './states.mjs';
@@ -271,6 +271,32 @@ test('a probe that cannot be measured says why in its own text, and only where i
 	assert.ok(group.notMeasured.every((c) => c.note && c.note.length < 160));
 	const measured = probeGroup('client', 'Client', rows, { recordingOf: () => 'studio', unrecorded: [], stopped: () => false }).group;
 	assert.deepEqual([measured.match, measured.failing.length, measured.notMeasured.length], [1, 1, 0]);
+});
+
+test('a probe held.json holds is not measured, whatever its expected file says it came from', () => {
+	// (files of the repository whose headers name a source: one from Studio, one from our own automation tool)
+	const why = 'Its lines follow the computer that recorded them.';
+	const [play, tool] = ['tools/parity/expected/tween_args.txt', 'tools/parity/expected/docs_base_part_csg.txt'];
+	assert.deepEqual([recording(play, {}), recording(tool, {})], ['studio', 'automation']);
+	for (const recorder of ['any', 'studio']) assert.equal(recording(play, { 'client/tween_args': { recorder, why } }), null, recorder);
+	assert.equal(recording(play, { 'server/tween_args': { recorder: 'any', why } }), 'studio');
+	assert.equal(recording(tool, { 'client/docs_base_part_csg': { recorder: 'any', why } }), null);
+	assert.equal(recording(tool, { 'client/docs_base_part_csg': { recorder: 'studio', why } }), 'automation');
+	// (a row must name a probe's side and say whose recordings and why)
+	const row = { recorder: 'any', why: 'Its lines follow the frame rate.' };
+	assert.deepEqual(checkHeld({ 'client/tween_args': row }), { 'client/tween_args': row });
+	for (const [side, wrong] of [['client/no_such_probe', row], ['tween_args', row], ['client/tween_args', { why: row.why }], ['client/tween_args', { recorder: 'any' }], ['client/tween_args', { recorder: 'any', why: 'not measured yet' }]]) {
+		assert.throws(() => checkHeld({ [side]: wrong }), /held\.json/, JSON.stringify([side, wrong]));
+	}
+	// (the repository's own rows: each probe is in the total, with its row's reason, and no line of it has a results page)
+	const held = JSON.parse(readFileSync(join(PARITY, 'held.json'), 'utf8'));
+	for (const [set, name] of [['client', 'Client'], ['server', 'Server'], ['loopback', 'Client and server']]) {
+		const sides = Object.entries(held).filter(([side, { recorder }]) => recorder === 'any' && side.startsWith(`${set}/`));
+		const probes = sides.map(([side]) => side.slice(set.length + 1));
+		const made = probeGroup(set, name, probes.map((probeName) => probe(probeName, ['x'], [])), { unrecorded: [] });
+		assert.deepEqual([made.group.match, made.group.total, made.measured, Object.keys(made.results)], [0, probes.length, 0, []], set);
+		assert.deepEqual(made.group.notMeasured.map((c) => [c.name, c.reason, c.note]), sides.map(([side, { why }]) => [side.slice(set.length + 1), 'recording-unclear', why]).sort(([a], [b]) => (a < b ? -1 : 1)));
+	}
 });
 
 test('a probe with no allowed source, or with nothing recorded, is not measured: in the total, and no match', () => {

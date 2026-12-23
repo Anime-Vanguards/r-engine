@@ -113,6 +113,14 @@ recording by our own automation tool counts only when its `# captured:` line is 
 A paired probe with no expected file fails that gate, and
 `run.mjs --loopback` too, naming the file: it lands with its recording, not before it.
 
+### Recordings that settle nothing
+
+`held.json` lists the sides (`client/<probe>`, `server/<probe>`, `loopback/<probe>`) whose recordings can't say what Roblox does, such as a
+probe that compares how long two writes take, which follows the computer that recorded it. The page shows such a side as not measured,
+with the row's `why` beside it, whatever its expected file's header says. `recorder` says whose recordings that is true of: `any`, or `studio` where only a
+Studio play test's lines are off (Studio adds tools of its own that no player's game has). Two recordings that agree don't lift a
+row. Change the probe so that it prints only what every recording shares, record it again, and take the row out in the same change.
+
 ## Lines not compared
 
 A header `# not compared: <start of a line>` in an expected file leaves every line starting so out of the comparison, on both sides

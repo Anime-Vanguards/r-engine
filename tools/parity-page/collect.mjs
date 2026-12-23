@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SCHEMA } from './render.mjs';
-import { automationNote, notMeasured, parseNotMeasured } from './states.mjs';
+import { automationNote, hidesState, notMeasured, parseNotMeasured } from './states.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PARITY = 'tools/parity';
@@ -48,9 +48,43 @@ const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY
 // for lines written from Roblox's public documentation (a `# source: docs <url>` line), null for anything else. Null is
 // every capture taken before 2026-12-16 in a simulated headless client or server, or by hand with no recording kept: the
 // sources rules of 2026-12-15 no longer accept those as a source of what Roblox does, so they cannot make a case match.
-export function recording(rel) {
+//
+// A side tools/parity/held.json holds has no source either, whatever its header says (heldRow()).
+export function recording(rel, held = heldSides()) {
 	if (!existsSync(join(ROOT, rel))) return null;
-	return headerSource(text(rel).split(/\r?\n/));
+	const source = headerSource(text(rel).split(/\r?\n/));
+	return heldRow(rel, source, held) ? null : source;
+}
+
+// The sides whose recordings can't settle what Roblox does, by `client/<probe>`, `server/<probe>` or `loopback/<probe>`: `why`, a
+// sentence the page shows, and `recorder`, whose recordings that is true of ('any', or 'studio' for a Studio play test's alone). A row
+// goes when the probe prints only what every recording shares, with the recording of its new text (tools/parity/README.md).
+export const HELD = `${PARITY}/held.json`;
+let heldRead = null;
+const heldSides = () => (heldRead ??= checkHeld(read(join(ROOT, HELD))));
+export function checkHeld(rows) {
+	for (const [side, row] of Object.entries(rows)) {
+		const at = `${HELD}: ${side}`;
+		const [, set, probe] = /^(client|server|loopback)\/(\w+)$/.exec(side) ?? [];
+		if (!set || !existsSync(join(ROOT, probesDir(set), `${probe}.luau`))) throw new Error(`${at} is no probe's side`);
+		if (!['any', 'studio'].includes(row.recorder)) throw new Error(`${at} needs a "recorder": "any" or "studio"`);
+		if (typeof row.why !== 'string' || !row.why.trim() || hidesState(row.why)) throw new Error(`${at} needs a "why": what its recordings can't settle`);
+	}
+	return rows;
+}
+
+// The held.json row that keeps an expected file's lines out, or undefined: `source` is what its header names (headerSource())
+function heldRow(rel, source, held = heldSides()) {
+	const [, set = 'client', probe] = /^tools\/parity\/expected\/(?:(server|loopback)\/)?([^/]+)\.txt$/.exec(rel) ?? [];
+	const row = Object.hasOwn(held, `${set}/${probe}`) ? held[`${set}/${probe}`] : undefined;
+	return row && (row.recorder === 'any' || row.recorder === source) ? row : undefined;
+}
+
+// Why a side with no source isn't measured, as notMeasured() takes it: held.json's sentence, or a source the rules no longer accept
+// (where the probe's own text may say more: probeReason())
+function unmeasuredReason(rel) {
+	const row = existsSync(join(ROOT, rel)) ? heldRow(rel, headerSource(text(rel).split(/\r?\n/))) : undefined;
+	return row ? ['recording-unclear', row.why] : ['old-source'];
 }
 
 // What an expected file's lines say its expected lines came from, as recording() reads them: its header lines, those that start
@@ -120,10 +154,10 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 	const scored = rows.filter((row) => !rendered(`${probes}/${row.name}.luau`));
 	const path = (row) => `${probes}/${row.name}.luau`;
 	const measured = scored.filter((row) => recordingOf(row.name));
-	const away = [...scored.filter((row) => !recordingOf(row.name)).map((row) => [row.name, 'old-source']), ...unrecorded.map((probe) => [probe, 'no-recording'])]
+	const away = [...scored.filter((row) => !recordingOf(row.name)).map((row) => [row.name, ...unmeasuredReason(`${expected}/${row.name}.txt`)]), ...unrecorded.map((probe) => [probe, 'no-recording'])]
 		.sort(([a], [b]) => (a < b ? -1 : 1))
-		.map(([probe, reason]) => [{ name: probe, path: `${probes}/${probe}.luau` }, reason])
-		.map(([item, reason]) => notMeasured(item, ...probeReason(item.path, reason)));
+		.map(([probe, reason, note]) => [{ name: probe, path: `${probes}/${probe}.luau` }, reason, note])
+		.map(([item, reason, note]) => notMeasured(item, ...(note ? [reason, note] : probeReason(item.path, reason))));
 	const failing = measured.filter((row) => row.missing > 0).map((row) => ({
 		name: row.name,
 		path: path(row),
@@ -558,9 +592,11 @@ export function listedGroups(spec, rows, recordingOf, label) {
 			if (runs.length === 0) throw new Error(`collect: the ${label} probe ${probe} has no record: renamed, removed or not captured?`);
 			group.total++;
 			// (the headless sessions' captures are no allowed source: such a probe isn't measured whatever r-engine printed)
-			const sources = runs.map(([set]) => recordingOf(`${expectedDir(set)}/${base}.txt`));
+			const expected = runs.map(([set]) => `${expectedDir(set)}/${base}.txt`);
+			const sources = expected.map((rel) => recordingOf(rel));
 			if (!sources.every(Boolean)) {
-				group.notMeasured.push(notMeasured({ name: probe, path }, ...probeReason(path, 'old-source')));
+				const [reason, note] = unmeasuredReason(expected[sources.findIndex((source) => !source)]);
+				group.notMeasured.push(notMeasured({ name: probe, path }, ...(note ? [reason, note] : probeReason(path, reason))));
 				continue;
 			}
 			measured++;
@@ -640,16 +676,17 @@ export function caseSources() {
 	return sources;
 }
 
-// Each probe file's outcome on every side it runs on, by its path: 'old-source' when a side's expected lines have no allowed
+// Each probe file's outcome on every side it runs on, by its path: why it isn't measured when a side's expected lines have no allowed
 // source, 'differs' when a line of any side does, else 'match' (as listedGroups scores a listed probe)
 export function sideStatuses(rows, recordingOf) {
-	const worst = { match: 0, differs: 1, 'old-source': 2 };
+	const worst = (status) => (status === 'match' ? 0 : status === 'differs' ? 1 : 2);
 	const statuses = new Map();
 	for (const [set, list] of Object.entries(rows)) {
 		for (const row of list) {
 			const path = `${probesDir(set)}/${row.name}.luau`;
-			const status = !recordingOf(`${expectedDir(set)}/${row.name}.txt`) ? 'old-source' : row.missing > 0 ? 'differs' : 'match';
-			if (!statuses.has(path) || worst[status] > worst[statuses.get(path)]) statuses.set(path, status);
+			const rel = `${expectedDir(set)}/${row.name}.txt`;
+			const status = !recordingOf(rel) ? unmeasuredReason(rel)[0] : row.missing > 0 ? 'differs' : 'match';
+			if (!statuses.has(path) || worst(status) > worst(statuses.get(path))) statuses.set(path, status);
 		}
 	}
 	return statuses;
