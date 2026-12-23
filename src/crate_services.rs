@@ -1063,8 +1063,8 @@ pub mod world {
         pub use r_engine_sound::world::character_sounds::*;
         #[doc(hidden)]
         pub mod in_services;
-        
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        #[allow(unused_imports)] pub(crate) use crate::world::character_sounds::in_services::network_step;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Muted;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
@@ -1169,7 +1169,7 @@ pub mod world {
         pub use r_engine_world::world::model_bounds::*;
         #[doc(hidden)]
         pub mod in_services;
-        
+        #[allow(unused_imports)] pub(crate) use crate::world::model_bounds::in_services::install;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
@@ -1208,8 +1208,10 @@ pub mod world {
         pub use r_engine_world::world::parts::*;
         #[doc(hidden)]
         pub mod in_services;
-        
         #[allow(unused_imports)] pub(crate) use crate::world::joints;
+        #[allow(unused_imports)] pub(crate) use crate::world::parts::in_services::break_joints;
+        #[allow(unused_imports)] pub(crate) use crate::world::parts::in_services::break_model_joints;
+        #[allow(unused_imports)] pub(crate) use crate::world::parts::in_services::take_joints;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
@@ -1402,10 +1404,16 @@ pub mod world {
     pub use r_engine_sound::world::region;
     pub mod sound {
         pub use r_engine_anim::world::sound::in_anim;
+        pub use r_engine_sound::world::sound::*;
+        #[doc(hidden)]
+        pub mod in_services;
+        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_services::loudness;
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::asset_file;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::length_of;
         pub use r_engine_anim::world::sound::in_anim::play;
         pub use r_engine_anim::world::sound::in_anim::resume;
-        pub use r_engine_sound::world::sound::*;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
     pub mod terrain {
         pub use r_engine_anim::world::terrain::in_anim;

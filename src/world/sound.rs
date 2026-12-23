@@ -71,7 +71,7 @@
 //!
 //! Not modelled: where in the frame a client's mixer moves the playhead, local and PlayOnRemove copies beyond a recording's rows (nothing a script reads), roll-off and panning (nothing a script reads: a
 //! recording says where each voice is heard from, [`Listener`], and a renderer's mixer applies them), SoundGroups beyond the gain
-//! a recording hears ([`group_volume`]), PlaybackLoudness (a playing Sound's read reports itself, Output `missing`), a mounted Sound saved playing in a
+//! a recording hears ([`group_volume`]), a mounted Sound saved playing in a
 //! lazily imported model not made yet (it starts when something first asks of it), and a mounted Sound nothing asked of holding its
 //! id for another's load.
 //!
@@ -292,8 +292,10 @@ pub fn heard_ref<'a>(state: &'a State, id: InstanceId, change: Change) -> Option
 }
 
 /// The instances as [`rules`] read them.
-struct Tree<'a> {
-    state: &'a State,
+#[doc(hidden)]
+pub struct Tree<'a> {
+    #[doc(hidden)]
+    pub state: &'a State,
     names: &'a Names,
 }
 
@@ -533,7 +535,8 @@ pub fn preload_uri(state: &State, id: InstanceId) -> Option<Str> {
     is_sound(state, names, id).then(|| sound_id(state, names, id))
 }
 
-fn sound_id(state: &State, names: &Names, id: InstanceId) -> Str {
+#[doc(hidden)]
+pub fn sound_id(state: &State, names: &Names, id: InstanceId) -> Str {
     match state.dom.at(id).stored(names.sound_id) {
         Some(Value::String(text)) => text.clone(),
         _ => Str::from(""),
@@ -831,6 +834,7 @@ pub fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
         let sounds = &mut state.sounds;
         let Some(kept) = sounds.kept.get_mut(&id) else { return };
         (kept.position, kept.at, kept.speed, kept.exact, kept.fresh) = (held, now, spd, false, true);
+        kept.began = now;
         set_advancing(kept, &mut sounds.advancing_count, true);
         let play = std::mem::take(&mut kept.pending_play);
         if !kept.listed {

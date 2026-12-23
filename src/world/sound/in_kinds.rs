@@ -95,6 +95,9 @@ pub struct Playback {
     pub position: f64,
     pub at: f64,
     pub speed: f64,
+    /// Engine time the playhead last started at: the mixer's blocks count from here ([`loudness`])
+    #[doc(hidden)]
+    pub began: f64,
     /// Whether the playhead moves: Playing, loaded and in the DataModel
     pub advancing: bool,
     /// Where Play starts: the last TimePosition written (0 at first and after a Stop)
@@ -145,6 +148,7 @@ impl Default for Playback {
             position: 0.0,
             at: 0.0,
             speed: 1.0,
+            began: 0.0,
             advancing: false,
             start: 0.0,
             loops: 0,

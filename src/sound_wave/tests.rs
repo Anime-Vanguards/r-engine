@@ -18,6 +18,24 @@ fn a_waveform_goes_by_straight_lines_between_samples_and_stops_at_the_last_pair(
     close(&sampled(&[], 44100, 0.0, 1.0, 3), &[]);
 }
 
+#[test]
+fn a_blocks_loudness_is_the_rms_of_what_the_mixer_played() {
+    let near = |got: f64, wanted: f64| assert!((got - wanted).abs() < 1e-3, "{got}, not {wanted}");
+    // a level sound at any speed, with half a block of silence before it starts and after it ends
+    let level = vec![0.5f32; 48_000];
+    for speed in [0.5, 1.0, 2.0] {
+        near(block_rms(&level, 48_000, 0.5, speed, None), 0.5);
+        near(block_rms(&level, 48_000, BLOCK_SECONDS * speed * 0.5, speed, None), 0.5 * 0.5f64.sqrt());
+    }
+    near(block_rms(&level, 48_000, 1.0 + BLOCK_SECONDS * 0.5, 1.0, None), 0.5 * 0.5f64.sqrt());
+    // at half the rate every other place lies between two samples: 1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5
+    let wave: Vec<f32> = (0..24_000).map(|i| [1.0, 0.0, -1.0, 0.0][i % 4]).collect();
+    near(block_rms(&wave, 24_000, 0.5, 1.0, None), 0.375f64.sqrt());
+    // round a loop: the block's first half is the loop's end, its second half the loop's start
+    let two: Vec<f32> = (0..48_000).map(|i| if i < 24_000 { 0.2 } else { 0.8 }).collect();
+    near(block_rms(&two, 48_000, BLOCK_SECONDS * 0.5, 1.0, Some((0.0, 1.0))), ((0.04 + 0.64) / 2.0f64).sqrt());
+}
+
 /// The counts the recording gave for ranges of 64 frames and of 32, and of a 7,327-frame sound
 #[test]
 fn a_waveform_leaves_out_places_with_no_sample_after_them() {

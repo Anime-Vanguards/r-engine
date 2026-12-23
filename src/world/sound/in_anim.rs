@@ -135,8 +135,10 @@ pub fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
         if name.is_empty() || name.contains(['/', '\\', ':']) || name == ".." {
             return None;
         }
-        let file = crate::player_scripts::install()?.join("content").join("sounds").join(name);
-        return file.is_file().then_some(file);
+        let folder = crate::player_scripts::install()?.join("content").join("sounds");
+        // (no install has the Died sound's uuhhh.mp3: a client plays oof.ogg for it, whose length and PlaybackLoudness it reads)
+        let other = name.eq_ignore_ascii_case("uuhhh.mp3").then(|| folder.join("oof.ogg"));
+        return [Some(folder.join(name)), other].into_iter().flatten().find(|file| file.is_file());
     }
     let asset = crate::content_id::asset(&text)?;
     if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {

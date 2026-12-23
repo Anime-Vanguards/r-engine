@@ -74,13 +74,15 @@ pub fn install(engine: &Rc<Engine>) {
     let time_length_weak = Rc::downgrade(&time_length_getter);
     behaviors.add_getter(sound, names.time_length, time_length_getter);
 
-    // PlaybackLoudness: 0 at rest, as a client reads it; a loaded Sound that plays has a loudness r-engine does not work out
+    // PlaybackLoudness: 0 at rest, as a client reads it. A playing Sound whose samples can't be read reports itself
     if let Some(member) = reflection.name_id("PlaybackLoudness") {
+        let n = names.clone();
         behaviors.add_getter(sound, member, getter(move |lua, engine, id| {
-            if engine.state.borrow().sounds.kept.get(&id).is_some_and(|kept| kept.advancing) {
+            let Some(loudness) = loudness(engine, &n, id) else {
                 engine.missing(lua, "Sound", "PlaybackLoudness")?;
-            }
-            Ok(LuaValue::Number(0.0))
+                return Ok(LuaValue::Number(0.0));
+            };
+            Ok(LuaValue::Number(loudness))
         }));
     }
     let mut is_playing_weak = None;

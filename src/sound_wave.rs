@@ -1,5 +1,5 @@
-//! A sound asset's samples on one channel, for AudioPlayer:GetWaveformAsync (services/audio.rs): the Ogg Vorbis or MP3 stream Roblox
-//! delivers (sound_length.rs), decoded with Symphonia, each frame the mean of its channels, at the stream's rate.
+//! A sound asset's samples on one channel, for AudioPlayer:GetWaveformAsync (services/audio.rs) and Sound.PlaybackLoudness
+//! (world/sound.rs): the Ogg Vorbis or MP3 stream Roblox delivers (sound_length.rs), decoded with Symphonia, each frame the mean of its channels, at the stream's rate.
 
 use std::io::Cursor;
 
@@ -70,4 +70,35 @@ pub fn sampled(wave: &[f32], rate: u32, start: f32, end: f32, count: usize) -> V
             f64::from((value + (sample(before + 1) - value) * along) as f32)
         })
         .collect()
+}
+
+/// The mixer works in blocks of 1,024 frames at 48,000 a second.
+const BLOCK_FRAMES: usize = 1024;
+const MIX_RATE: f64 = 48_000.0;
+pub const BLOCK_SECONDS: f64 = BLOCK_FRAMES as f64 / MIX_RATE;
+
+/// The RMS of the mixer block that ends with the playhead at `end` seconds of `wave` (at `rate`), played at `speed`: 1,024 places a
+/// 48,000th of a second of playing apart, each between its two neighbours by straight line, silent outside the sound. `turn`: the
+/// loop the playhead has gone round, whose end comes before its start.
+///
+/// Measured on a Studio 0.751 play client (2026-12-23: the install's oof.ogg, 22.05 kHz, at
+/// speeds 1, 2 and 0.5, and looped, at two volumes): the blocks agree to 0.003 of a loudness of up to 1,000.
+pub fn block_rms(wave: &[f32], rate: u32, end: f64, speed: f64, turn: Option<(f64, f64)>) -> f64 {
+    let sample = |at: f64| if at >= 0.0 { wave.get(at as usize).copied().map_or(0.0, f64::from) } else { 0.0 };
+    let sum: f64 = (0..BLOCK_FRAMES)
+        .map(|i| {
+            let mut seconds = end - (BLOCK_FRAMES - i) as f64 * speed / MIX_RATE;
+            if let Some((from, to)) = turn && seconds < from && to > from {
+                seconds = to - (from - seconds) % (to - from);
+            }
+            let at = seconds * f64::from(rate);
+            // (a place that is a frame to a rounding of the playhead is that frame)
+            let at = if (at - at.round()).abs() < 1e-6 { at.round() } else { at };
+            let before = at.floor();
+            let value = sample(before);
+            let value = value + (sample(before + 1.0) - value) * (at - before);
+            value * value
+        })
+        .sum();
+    (sum / BLOCK_FRAMES as f64).sqrt()
 }
