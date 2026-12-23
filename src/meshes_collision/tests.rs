@@ -282,13 +282,17 @@ fn a_rotated_weld_uses_the_stored_joint_frame_for_inertia() {
             mesh.CFrame = root.CFrame * CFrame.new(3,0,0)
             local weld = Instance.new("WeldConstraint")
             weld.Part0, weld.Part1, weld.Parent = root, mesh, root
-            root.Anchored, mesh.Anchored = false, false
+            -- (the mesh first: freed second, r-engine has moved the root by a float step, which Studio leaves until it is read)
+            mesh.Anchored, root.Anchored = false, false
             local probe, spin = Vector3.new(1,2,-3), Vector3.new(.25,-.5,.75)
+            local function is(got, want)
+                assert(got == want, `{got.X}, {got.Y}, {got.Z}`)
+            end
             for _, p in {root, mesh} do
                 assert(p.AssemblyRootPart == root)
-                assert(p.AssemblyCenterOfMass == Vector3.new(8192.3447265625,7563.0634765625,-8953.6298828125))
-                assert(p:AngularAccelerationToTorque(probe, spin) == Vector3.new(36.86104202270508,39.492576599121094,-51.25652313232422))
-                assert(p:TorqueToAngularAcceleration(probe, spin) == Vector3.new(-.2656157910823822,.2331739068031311,-.08789476752281189))
+                is(p.AssemblyCenterOfMass, Vector3.new(8192.3447265625,7563.0634765625,-8953.6298828125))
+                is(p:AngularAccelerationToTorque(probe, spin), Vector3.new(36.86104202270508,39.492576599121094,-51.25652313232422))
+                is(p:TorqueToAngularAcceleration(probe, spin), Vector3.new(-.2656157910823822,.2331739068031311,-.08789476752281189))
             end
         end
     "#).set_environment(env).eval::<mlua::Function>().unwrap();

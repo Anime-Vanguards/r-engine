@@ -36,8 +36,8 @@
 //! - Model:PivotTo and Model:ScaleTo move many parts at once ([`begin_batch`] / [`end_batch`]):
 //!   each assembly they touched settles at the end from its root, if they wrote it (a write of the
 //!   value it already had counts), else from its root moved as the first part of it they wrote moved.
-//! - A part a resolution finds where its joints already put it (within float noise) keeps its
-//!   stored CFrame, so loading a consistent model changes nothing.
+//! - A resolution puts each part exactly where its joints put it from the root, one a float step away too (Studio 0.751, client and
+//!   server alike: tools/parity/probes/studio_assembly_centres.luau, over WeldConstraints and joint instances).
 //!
 //! Which world a part or a joint is in is read from the homes the dom keeps (dom.rs `Dom::home`: each
 //! instance's nearest WorldRoot or JointsService ancestor, kept as the tree changes), never by walking up
@@ -192,26 +192,9 @@ pub use r_engine_kinds::world::joints::watch;
 #[derive(Clone, Copy)]
 enum Anchor {
     Root,
-    /// The node at this index was moved from this CFrame: it stays where it is and the root moves
-    /// as it moved
+    /// The node at this index was moved from this CFrame: the root moves as it moved, and it ends where the joints put it from
+    /// there, up to a float step from where it was written (Studio 0.751: tools/parity/probes/weld_places_kept.luau)
     Moved(usize, Affine3A),
-}
-
-/// How far a resolution lets a part be from where its joints put it before rewriting it: float
-/// noise of composing joint CFrames (single precision: a few ulps of the part's distance from the
-/// origin, 1e-4 studs at least).
-fn settled(current: &Affine3A, target: &Affine3A) -> bool {
-    let reach = current.translation.abs().max_element();
-    let position = (current.translation - target.translation).abs().max_element();
-    let rotation = [
-        current.matrix3.x_axis - target.matrix3.x_axis,
-        current.matrix3.y_axis - target.matrix3.y_axis,
-        current.matrix3.z_axis - target.matrix3.z_axis,
-    ]
-    .iter()
-    .map(|axis| axis.abs().max_element())
-    .fold(0.0f32, f32::max);
-    position <= (2e-6 * reach).max(1e-4) && rotation <= 1e-5
 }
 
 /// Resolves the names and classes and registers the hooks that drop freed instances.
@@ -688,7 +671,7 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
             for assembly in &tree.list {
                 let places = placed_from(state, &setup, assembly, cframe_of(state, &setup, assembly.nodes[0].part));
                 for (index, node) in assembly.nodes.iter().enumerate().skip(1) {
-                    if !settled(&cframe_of(state, &setup, node.part), &places[index]) {
+                    if cframe_of(state, &setup, node.part) != places[index] {
                         let (current, target) = (cframe_of(state, &setup, node.part), places[index]);
                         return Err(format!(
                             "{part:?}'s kept component is settled, but {:?} is not where its joints put it (node {index} of {}, root {:?} anchored {}, {} assemblies; at {:?} where {:?})",
@@ -1342,12 +1325,19 @@ fn place(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setu
     core::raw_set_unsignalled(&mut placing, reflection, hooks, part, setup.cframe, frame::cframe_value(cframe));
 }
 
-/// Settles an assembly: every part where its joints put it from the anchor. `tolerant`: a part
-/// already there within float noise keeps its value. How many parts it placed, and whether every part is now where the joints put
-/// it from the root within float noise (a moved part kept where it was written may not be).
-fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, anchor: Anchor, tolerant: bool) -> (usize, bool) {
-    let (placed, _, whole) = settle_with_skip(state, reflection, hooks, setup, assembly, anchor, tolerant, false);
-    (placed, whole)
+/// Settles an assembly: every part where its joints put it from the anchor. `tolerant`: one already exactly there is not written
+/// again. How many parts it placed, but for the one that was moved.
+fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, anchor: Anchor, tolerant: bool) -> usize {
+    settle_with_skip(state, reflection, hooks, setup, assembly, anchor, Settling { tolerant, skip_place_memo: false }).0
+}
+
+/// How [`settle_with_skip`] places an assembly's parts.
+#[derive(Clone, Copy)]
+struct Settling {
+    /// A part already exactly where it belongs is not written again
+    tolerant: bool,
+    /// Its component's kept state is left as it is while the parts are placed: the caller counts them ([`settle_roots`])
+    skip_place_memo: bool,
 }
 
 fn settle_with_skip(
@@ -1357,9 +1347,8 @@ fn settle_with_skip(
     setup: &Setup,
     assembly: &Assembly,
     anchor: Anchor,
-    tolerant: bool,
-    skip_place_memo: bool,
-) -> (usize, usize, bool) {
+    Settling { tolerant, skip_place_memo }: Settling,
+) -> (usize, usize) {
     // The root is never placed through the joints: a Motor6D.Transform set since the parts were
     // last placed would swing it (an anchored root too) about the moved part. It is stored as a
     // client stores a part's CFrame: `before`'s transposed inverse squares any stretch the root
@@ -1377,12 +1366,10 @@ fn settle_with_skip(
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
         step();
-        if index == fixed {
-            continue;
-        }
         let target = places[index];
         let current = cframe_of(&placing, setup, node.part);
-        if tolerant && settled(&current, &target) {
+        // (one a float step away moves too: studio_assembly_centres.luau, weld_places_kept.luau, Studio 0.751)
+        if (tolerant || index == fixed) && current == target {
             continue;
         }
         if skip_place_memo {
@@ -1394,11 +1381,9 @@ fn settle_with_skip(
         if skip_place_memo {
             placing.joints.placing_skip_part = None;
         }
-        placed += 1;
+        placed += usize::from(index != fixed);
     }
-    drop(placing);
-    let whole = fixed == 0 || settled(&cframe_of(state, setup, assembly.nodes[fixed].part), &places[fixed]);
-    (placed, changed, whole)
+    (placed, changed)
 }
 
 /// Keep the first 32 transforms inline so typical rigs settle without allocating.
@@ -1437,8 +1422,8 @@ fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affine3A
     places
 }
 
-/// Settles the assemblies of `seeds` from their roots, from their kept components (walked when not kept), a part already where its
-/// joints put it within float noise keeping its value ([`settled`]).
+/// Settles the assemblies of `seeds` from their roots, from their kept components (walked when not kept); a part already exactly
+/// where its joints put it is not written again.
 #[doc(hidden)]
 pub fn settle_from_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, seeds: &[InstanceId]) {
     settle_roots(state, reflection, hooks, setup, seeds, true);
@@ -1479,7 +1464,7 @@ fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
                 state.joints.visited_mark[slot] = (epoch, node.part.generation);
             }
             if assembly.nodes.len() > 1 {
-                total_changed += settle_with_skip(state, reflection, hooks, setup, assembly, Anchor::Root, tolerant, skip_memo).1;
+                total_changed += settle_with_skip(state, reflection, hooks, setup, assembly, Anchor::Root, Settling { tolerant, skip_place_memo: skip_memo }).1;
             }
         }
         if skip_memo && total_changed > 0 {
@@ -1664,6 +1649,24 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
                 carrier_changed(state, reflection, hooks, &setup, id, true);
             }
         }
+    } else if let Some((_, root)) = state.joints.before_rank.take().filter(|&(part, _)| part == id) {
+        ranked_again(state, reflection, hooks, &setup, id, root);
+    }
+}
+
+/// `part`'s Size, Massless, RootPriority or Name was written, in an assembly whose root was `root`: with another root its parts are
+/// placed again from that one, each a float step off at most, and with the same one none is (Studio 0.751, a server's, 88 writes and
+/// the RootPriority steps of tools/parity/probes/weld_places_reroot.luau).
+fn ranked_again(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, root: InstanceId) {
+    if state.joints.quiet > 0 || (part != root && !root_first(state, reflection, part, root)) {
+        return;
+    }
+    if state.joints.batch > 0 {
+        state.joints.batch_seeds.push(part);
+        return;
+    }
+    if root_part(state, reflection, part).is_some_and(|now| now != root) {
+        settle_from_roots(state, reflection, hooks, setup, &[part]);
     }
 }
 
@@ -2198,7 +2201,7 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
     }
     for (index, &(part, ..)) in order.iter().enumerate() {
         let target = places[index];
-        if !settled(&cframe_of(state, setup, part), &target) {
+        if cframe_of(state, setup, part) != target {
             place(state, reflection, hooks, setup, part, &target);
         }
     }
@@ -2576,7 +2579,7 @@ fn leaf_reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, se
     };
     if !anchored(state, setup, part) {
         let target = cframe_of(state, setup, neighbour) * (Affine3A::IDENTITY * across(state, reflection, setup, joint, neighbour));
-        if !settled(&cframe_of(state, setup, part), &target) {
+        if cframe_of(state, setup, part) != target {
             place(state, reflection, hooks, setup, part, &target);
         }
     }
@@ -2619,13 +2622,13 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     let Some(found) = component(state, reflection, setup, part) else { return };
     let tree = assemblies_of(state, reflection, setup, &found, part, None, true);
     let Some((assembly, index, node)) = tree.of(part) else { return };
-    let (carried, whole) = match node {
-        _ if assembly.nodes.len() < 2 => (0, true),
+    let carried = match node {
+        _ if assembly.nodes.len() < 2 => 0,
         0 => settle(state, reflection, hooks, setup, assembly, Anchor::Root, false),
         node => settle(state, reflection, hooks, setup, assembly, Anchor::Moved(node, before), false),
     };
     // (the moved assembly is where its joints put it now, when the part written is; the others are as they were before the write)
-    if whole && (tree.list.len() == 1 || unsettled == Some(part)) {
+    if tree.list.len() == 1 || unsettled == Some(part) {
         found.settled.set(true);
     }
     refresh_centres(state, setup, &found);
@@ -3172,7 +3175,6 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
             continue;
         };
         let tree = assemblies_of(state, reflection, &setup, &found, seed, None, true);
-        let mut whole = true;
         for (index, assembly) in tree.list.iter().enumerate() {
             visited.extend(assembly.nodes.iter().map(|node| node.part));
             let first = assembly
@@ -3192,11 +3194,9 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
                 Some((rank, index)) => Anchor::Moved(index, written[rank].1),
                 None => Anchor::Root,
             };
-            let (placed, done) = settle(state, reflection, hooks, &setup, assembly, anchor, true);
-            carried += placed;
-            whole &= done;
+            carried += settle(state, reflection, hooks, &setup, assembly, anchor, true);
         }
-        found.settled.set(whole);
+        found.settled.set(true);
         refresh_centres(state, &setup, &found);
     }
     let work = crate::cost::assembly_moved(carried, between);

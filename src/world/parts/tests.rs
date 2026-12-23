@@ -58,6 +58,28 @@ fn check_play(source: &str) {
     run(&lua, &engine, &format!("{HELPERS}\n{source}"));
 }
 
+/// A joint that links puts its part exactly where it holds it, however near that the part stands already (Studio 0.751:
+/// tools/parity/probes/studio_assembly_centres.luau, the places of 70 assemblies' parts).
+#[test]
+fn a_joint_puts_a_part_exactly_where_it_holds_it() {
+    check_play(
+        r#"
+        local Base, Arm = Part("Base", true), Part("Arm", false)
+        Base.CFrame = CFrame.new(10.1, 20.2, 30.3) * CFrame.Angles(0.3, 0.2, 0.1)
+        local Weld = Instance.new("Weld")
+        Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Base, Arm, CFrame.new(0.7, 3.1, -1.3), Base
+        local Held = Arm.CFrame
+        for _, Off in { Vector3.new(0.00005, 0, 0), Vector3.new(0, -0.00003, 0.00002) } do
+            Weld.Parent = nil
+            Arm.CFrame = Held + Off
+            assert(Arm.Position ~= Held.Position, "the part stands beside its place")
+            Weld.Parent = Base
+            Is(Arm.Position, Held.Position, "linked")
+        end
+        "#,
+    );
+}
+
 /// An AnimationConstraint reads each end's part and frame from its attachment, through a Bone, kinematic or not; nil and the
 /// identity with no attachment (Studio 0.751, tools/parity/probes/studio_attachment_reads.luau: "A B 2 -1", "A B 3 -1", "A nil 3 0",
 /// "A B 3 3").

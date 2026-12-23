@@ -201,6 +201,9 @@ pub struct Joints {
     /// settled ([`stored`], [`reanchored`])
     #[doc(hidden)]
     pub before_anchor: Option<(InstanceId, Option<Rc<Assemblies>>, bool)>,
+    /// The part whose rank as a root was written last, and the root its assembly had ([`stored`], [`ranked_again`])
+    #[doc(hidden)]
+    pub before_rank: Option<(InstanceId, InstanceId)>,
     /// While positive, the parts' CFrame writes are the assembly code's own placing ([`settle`]), which leaves a component settled
     #[doc(hidden)]
     pub placing: u32,
@@ -412,7 +415,7 @@ pub struct Component {
     /// links join or split it)
     #[doc(hidden)]
     pub best: Cell<Option<InstanceId>>,
-    /// Every part is where its assemblies' joints put it from their roots (within float noise: [`settled`]), as the last settle
+    /// Every part is where its assemblies' joints put it from their roots, to the bit, as the last settle
     /// of all of them left it, and nothing has moved one since: a link change that leaves a part's path from its root as it was has
     /// nothing to place there ([`link_changed`])
     #[doc(hidden)]
@@ -2390,7 +2393,16 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
             }
             joints.before_anchor = Some((id, tree, settled));
         }
-        _ => joints.drop_component(id),
+        _ => {
+            // (with a part anchored, that one stays the root whatever the ranks)
+            joints.before_rank = joints
+                .components
+                .get(&id)
+                .filter(|found| found.anchored.borrow().is_empty())
+                .and_then(|found| found.best.get())
+                .map(|root| (id, root));
+            joints.drop_component(id);
+        }
     }
 }
 
