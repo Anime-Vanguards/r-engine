@@ -281,7 +281,15 @@ export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({ device: { kind: "gamepad"
 // (a probe recorded in a Studio play test's client, its expected file's "# engine:" line says: that client runs Roblox's top bar,
 // a 58 px inset (GuiService:GetGuiInset), so r-engine's client has it too: recordings parity/gui_objects_at_position_plain and
 // parity/gui_detached, 2026-12-16)
-export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 } });
+// Its place was never published, so Studio refuses every data store and memory store in it ("You must publish this place to the web to
+// access DataStore.": recordings parity-server/stores_sync/2026-12-20-072136-1f116e and parity/stores_sync), and r-engine's is one too.
+// Its PC's language is English (Europe): LocalizationService.SystemLocaleId reads en-150 on both sides (readonly_properties).
+export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 }, game: { published: false }, localization: { systemLocaleId: "en-150" } });
+// The same place on a play test's server, which has no screen
+export const STUDIO_PLAY_SERVER_PROFILE = JSON.stringify({ game: { published: false }, localization: { systemLocaleId: "en-150" } });
+// ... and that server has the play test's client as its one player. The harness lets it in on its first line, so no line of the probe
+// moves; its character loads as any player's does, a moment after the probe began.
+export const STUDIO_PLAY_SERVER_JOIN = " Context.Join()";
 
 // (and that client steps 240 frames a second, the Maximum Frame Rate of the Studio these recordings come from, so a probe that counts
 // frames reads what steps of 1/240 s give: recordings parity/deferred_points/2026-12-16-182428-c29bc9 and
@@ -353,7 +361,7 @@ const HARNESS_LINES = 1 + HARNESS_PRINT.split("\n").length;
 // same whether the file is written or the text given with a batch's job), and the run's other arguments.
 export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	const harness = path.join(scratch, `${name}.luau`);
-	const text = `return function(Context)\n${HARNESS_PRINT}\n${body(name)}\n${HARNESS_FLUSH}\nend\n`;
+	const text = `return function(Context)${server && studioPlayServer(name) ? STUDIO_PLAY_SERVER_JOIN : ""}\n${HARNESS_PRINT}\n${body(name)}\n${HARNESS_FLUSH}\nend\n`;
 	// (the server capture's place has ServerScriptService.LoadStringEnabled on;
 	// "context=edit" runs it as a plugin's code, in r-engine's edit run context: a probe captured at identity 4, which has the
 	// Plugin capability a game script lacks)
@@ -385,7 +393,7 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	const edit = !server && options.context === "edit" ? studioEditHeader(name) : undefined;
 	if (!server && (studioPlayClient(name) || edit)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// (a Studio play test server's too: studioPlayServer)
-	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS));
+	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS), "--client-profile", STUDIO_PLAY_SERVER_PROFILE);
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	// ("project=<name>": the place of places/<name>.project.json, as a paired probe's)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : options.project ? ["--rojo", path.join(HERE, "places", `${options.project}.project.json`)] : ["--roots", emptyRoot(scratch)];

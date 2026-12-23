@@ -350,7 +350,9 @@ fn studio_edit(name: &str) -> Option<String> {
 
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
-    std::fs::write(&harness, format!("return function(Context)\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
+    // (a play test's server had one player in it: run.mjs STUDIO_PLAY_SERVER_JOIN)
+    let join = if server && studio_play_server(name) { " Context.Join()" } else { "" };
+    std::fs::write(&harness, format!("return function(Context){join}\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
     // (the server capture's place has ServerScriptService.LoadStringEnabled on;
     // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
     let directive = |word: &str| source.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|part| part == word));
@@ -428,12 +430,17 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         let inset = if rendered_without_topbar(name) { 0 } else { 58 };
         args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":{inset},"viewport":[1920,1080]}}}}"#), "--scale".to_owned(), rendered_scale(name)]);
     } else if !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
-        // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
-        args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
+        // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset and whose place was never published:
+        // run.mjs STUDIO_PLAY_PROFILE)
+        args.extend(["--client-profile".to_owned(), r#"{"device":{"topbarInset":58},"game":{"published":false},"localization":{"systemLocaleId":"en-150"}}"#.to_owned()]);
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
     if (!server && (studio_play_client(name) || edit.is_some())) || (server && studio_play_server(name)) {
         args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
+    }
+    // (the same place on a play test's server: run.mjs STUDIO_PLAY_SERVER_PROFILE)
+    if server && studio_play_server(name) {
+        args.extend(["--client-profile".to_owned(), r#"{"game":{"published":false},"localization":{"systemLocaleId":"en-150"}}"#.to_owned()]);
     }
     serde_json::json!({ "id": name, "args": args })
 }
