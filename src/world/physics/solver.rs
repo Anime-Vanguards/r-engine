@@ -192,7 +192,10 @@ impl ExternalEquation {
         let [first, second] = row.bodies.map(|id| bodies.meta[id].root);
         let root = match mobile { [true, true] => first.min(second), [false, true] => second, _ => first };
         let scales = row.bodies.map(|id| bodies.meta[id].joint_pose_scale);
-        Self { row, response, mass, flags, softness, mobile, root, dt, position_impulse: 0.0, position_response: PositionResponse::Physical(scales) }
+        let mut equation = Self { row, response, mass, flags, softness, mobile, root, dt, position_impulse: 0.0, position_response: PositionResponse::Physical(scales) };
+        // A bilateral row takes the joint's pose mass with the rest of its equality block ([`super::ldl`]); a stop is solved alone.
+        if !equation.bilateral() && equation.needs_joint_pose_mass() { equation.use_joint_pose_mass(); }
+        equation
     }
 
     #[inline]

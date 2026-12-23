@@ -453,12 +453,6 @@
 			"why": "no open font file for Zekton in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
 		}
 	],
-	"docs_rod_limit_angles": [
-		{
-			"line": "LimitsEnabled true at attachment 1 reaches 25: true passes 30: true",
-			"why": "Studio 0.751 lets the spinning block pass LimitAngle1 at Attachment1 (the case's docs conflict names the recording); r-engine holds it at the limit, as the reference says. Open: LEFT.md of the physics lane, ROD-LIMIT1"
-		}
-	],
 	"studio_physics_constraint_motion": [
 		{
 			"line": "PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees from the frame of those axes, turning at 0",

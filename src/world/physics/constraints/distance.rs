@@ -4,7 +4,7 @@
 use std::{cell::RefCell, rc::Rc};
 use glam::Vec3;
 use crate::{Engine, InstanceId};
-use super::super::rows::{Jacobian, Row, Step};
+use super::super::rows::{Row, Step};
 use super::{Coordinate, Inputs, Keys, Limits, Pair, Rows, cross_axis, drive::servo_command};
 
 #[doc(hidden)]
@@ -40,15 +40,20 @@ impl Rod {
     }
 }
 
-/// The angle between one attachment's X axis and the rod as it leaves that attachment (Studio 0.751, recording
-/// physics-probes/eng-phys/constraints/2026-12-17-053224-ac0319, for LimitAngle1), and the row that moves it. The rod turns with its ends: a point speed `v` across it turns it at `direction × v / length`.
+/// The angle between one attachment's X axis and the rod as it leaves that attachment, and the row that moves it. The row takes the
+/// rod for one stud long, whatever its Length: a point speed `v` across the rod counts as a turn of `v`. A block that reaches
+/// LimitAngle1 spinning so shares its spin with its own speed across the rod (Studio 0.751, recording
+/// automation/client/zz_rod_rest: 2 rad/s leaves a 2-stud block 0.8 rad/s and 0.8 studs/s, at Lengths of 2.5 to 20), and goes on
+/// past the limit until the pose correction makes up for it: past one degree more, 1/Length of the rest at each step where the rod
+/// leans, and for the block's own turn the share its [`Row::use_joint_pose_mass`] inertia gives.
 fn lean(pair: &Pair, side: usize, length: f32) -> Coordinate {
     let sign = if side == 0 { 1.0 } else { -1.0 };
     let direction = pair.gap() * (sign / length);
     let frame = pair.frames[side].rot;
     let (normal, value) = cross_axis(frame.x_axis, direction, 1e-6, || frame.y_axis);
-    let mut row = pair.point_row(normal.cross(direction) * (sign / length));
-    row.jacobian[side] = Jacobian { linear: row.jacobian[side].linear, angular: row.jacobian[side].angular - normal };
+    let mut row = pair.point_row(normal.cross(direction) * sign);
+    row.jacobian[side].angular -= normal;
+    row.use_joint_pose_mass();
     Coordinate { row, value, angular: true }
 }
 

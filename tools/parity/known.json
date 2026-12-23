@@ -1037,12 +1037,6 @@
 			"why": "r-engine's turn closes in on its goal as a spring and still turns at 0.003 radians a second when the case reads it; Studio 0.751 has stopped (the case's docs conflict names the recording). Open: SWIM-SETTLE"
 		}
 	],
-	"docs_rod_limit_angles": [
-		{
-			"line": "LimitsEnabled true at attachment 1 reaches 25: true passes 30: true",
-			"why": "Studio 0.751 lets the spinning block pass LimitAngle1 at Attachment1 (the case's docs conflict names the recording); r-engine holds it at the limit, as the reference says. Open: LEFT.md of the physics lane, ROD-LIMIT1"
-		}
-	],
 	"studio_hip_root_anchor": [
 		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",

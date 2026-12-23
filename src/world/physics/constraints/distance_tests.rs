@@ -177,3 +177,22 @@ fn a_rod_stops_at_its_limit_angle() {
         near(math.deg(math.atan2(b.Position.Y - 40, b.Position.X)), 30, 1.5)
     "#);
 }
+
+/// Studio 0.751 (recording automation/client/zz_rod_rest/20261223T183511Z-c936): a cube that spins into its LimitAngle1 at 2 radians a
+/// second keeps 0.789 of that and as much in studs a second, whatever the rod's Length, and goes on past the limit
+#[test]
+fn a_rod_limit_pushes_as_a_rod_one_stud_long_would() {
+    check(r#"
+        for index, length in { 2.5, 20 } do
+            local a, b, rod, _, v = pair("RodConstraint", true)
+            a.Position, b.Position = Vector3.new(index * 60, 40, 0), Vector3.new(index * 60 + length, 40, 0)
+            v.CFrame = CFrame.Angles(0, math.pi, 0)
+            rod.Length, rod.LimitsEnabled, rod.LimitAngle0, rod.LimitAngle1 = length, true, 179, 30
+            b.AssemblyAngularVelocity = Vector3.new(0, 0, 2)
+            step(20)
+            near(b.AssemblyAngularVelocity.Z, 0.789, 0.03)
+            near(b.AssemblyLinearVelocity.Magnitude, 0.789, 0.03)
+            assert(v.WorldAxis:Angle(-Vector3.xAxis) > math.rad(30.5), "the limit stopped it")
+        end
+    "#);
+}
