@@ -24,8 +24,7 @@
 //! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
 //! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
-//! Extended, Guru, Highway Gothic, Roman Antique, Zekton, Press Start 2P, Comic Neue Angular, Accanthis ADF
-//! Std) measures as SourceSans and is reported missing. A cloud family (`rbxassetid://`) measures with its own face, read from
+//! Extended, Guru, Highway Gothic, Roman Antique, Zekton) measures as SourceSans and is reported missing. A cloud family (`rbxassetid://`) measures with its own face, read from
 //! its font file at run time ([`cloud`]), or as SourceSans, reported missing, where that file can't be had. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
 //! not found". A client loads a face on its first call, which yields (the faces it starts with do not).

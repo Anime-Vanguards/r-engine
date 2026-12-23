@@ -20,6 +20,7 @@ import os
 import random
 import sys
 import urllib.request
+import zipfile
 
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
@@ -47,6 +48,32 @@ def fetch(cache, url, sha256):
         if hashlib.sha256(file.read()).hexdigest() != sha256:
             sys.exit(f'{name}: SHA-256 differs from the pinned {sha256}')
     return name
+
+
+def member(path, name, cache):
+    """The font file `name` inside the archive at `path`, for a project that only publishes one"""
+    if not name:
+        return path
+    out = os.path.join(cache, 'members', os.path.basename(path), name.rsplit('/', 1)[-1])
+    if not os.path.exists(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with zipfile.ZipFile(path) as archive, open(out, 'wb') as file:
+            file.write(archive.read(name))
+    return out
+
+
+def at_units(face, units):
+    """The face's numbers at `units` per em (a whole multiple of the file's): for a line its own units cannot say"""
+    if not units:
+        return face
+    times, rest = divmod(units, face['unitsPerEm'])
+    assert rest == 0, (units, face['unitsPerEm'])
+    for key in ('unitsPerEm', 'ascender', 'descender', 'lineGap'):
+        face[key] *= times
+    for key in ('advances', 'ligatureAdvances'):
+        face[key] = [value * times for value in face[key]]
+    face['kerns'] = [value * times if index % 3 == 2 else value for index, value in enumerate(face['kerns'])]
+    return face
 
 
 def instance(path, axes, cache):
@@ -201,14 +228,14 @@ def main():
         if args.only and family['family'] != args.only:
             continue
         for file in family['files']:
-            path = fetch(args.cache, file['url'], file['sha256'])
+            path = member(fetch(args.cache, file['url'], file['sha256']), file.get('member'), args.cache)
             for face in file['faces']:
                 weight, style = face.split(' ')
                 axes = dict(file.get('axes', {}))
                 if 'wght' in file.get('variable', []):
                     axes['wght'] = WEIGHTS[weight]
                 key = f"{family['family']} {face}"
-                built = build_face(instance(path, axes, args.cache))
+                built = at_units(build_face(instance(path, axes, args.cache)), file.get('unitsPerEm'))
                 # (the line Studio sets a face on, where it differs from the file's hhea: `metricsSource` says which recordings)
                 built.update(file.get('metrics', {}))
                 built['check'] = built.pop('_check')

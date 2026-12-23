@@ -174,6 +174,21 @@ fn family_files_measure_with_the_faces_they_have() {
     assert_ne!(sized("SourceSansPro", "Heavy", "Normal"), bold);
     assert_eq!(sized("FredokaOne", "Bold", "Italic"), sized("FredokaOne", "Regular", "Normal"));
     assert!(face_named(&family("BuilderSans"), "Regular", "Normal").exact);
+    // the sample tools/parity/probes/text_family_faces.luau measures, at a scale of 1 (expected/server)
+    for (name, weight, narrow, wide) in [
+        ("AccanthisADFStd", "Regular", 224.0, 522.0),
+        ("ComicNeueAngular", "Bold", 243.0, 567.0),
+        ("Nunito", "Bold", 222.0, 519.0),
+        ("PressStart2P", "Regular", 321.0, 748.0),
+        ("RobotoCondensed", "Regular", 215.0, 502.0),
+    ] {
+        let face = face_named(&family(name), weight, "Normal");
+        assert!(face.exact, "{name}");
+        let table = face.sized.expect("a table");
+        for (size, width) in [(20.0, narrow), (48.0, wide)] {
+            assert_eq!(measure(table, "Hamburgevons 0123, AW To.ji!", size, f64::INFINITY, 1.0).0, width, "{name} {size}");
+        }
+    }
     for name in ["BuilderExtended", "Zekton", "Guru"] {
         let face = face_named(&family(name), "Regular", "Normal");
         assert!(!face.exact, "{name}");
