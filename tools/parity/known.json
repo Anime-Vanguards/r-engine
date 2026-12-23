@@ -2123,12 +2123,6 @@
 			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
 		}
 	],
-	"string_parameter_casts": [
-		{
-			"line": "flushes true",
-			"why": "a script's first run on a Studio 0.751 play test's client keeps or flushes subnormal results by where in the frame the script started: this recording's two sessions flushed, studio_flush_after_calls.luau's two sessions differed (one kept, one flushed), and studio_float_flush.luau, studio_tonumber_fold.luau, cframe_new_quat.luau and datatype_edges_more.luau kept in both; r-engine keeps"
-		}
-	],
 	"studio_anim_sequence_edges": [
 		{
 			"line": "first even-eased alone at 0.2 50 0.77609556913375854 -0.40676778554916382 -0.48188751935958862 -0.1474251002073288 -0.86001121997833252 0.48851433396339417 -0.61314064264297485 -0.30809149146080017 -0.72741866111755371",
