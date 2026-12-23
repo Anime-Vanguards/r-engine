@@ -1,0 +1,114 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 112 of 112 lines all 3 sessions print alike; frame time 214.4 fps (mean 4.66 ms, sd 2.12 ms, 2.97-17.00 ms over 60 Heartbeats) / 229.8 fps (mean 4.35 ms, sd 1.69 ms, 1.00-14.02 ms over 60 Heartbeats) / 218.1 fps (mean 4.59 ms, sd 0.97 ms, 2.15-7.01 ms over 60 Heartbeats); recording parity/grid_layout_outside_gui/2026-12-23-114849-82507c
+# captured: 2026-12-23
+model in workspace empty count 0,0 cell 100,100 content 0,0
+model in workspace seven count 1,7 cell 100,100 content 100,730
+model in workspace vertical count 7,1 cell 100,100 content 730,100
+model in workspace vertical max 3 count 7,1 cell 100,100 content 730,100
+model in workspace horizontal max 3 count 1,7 cell 100,100 content 100,730
+model in workspace small cells count 1,7 cell 20,30 content 20,240
+model in workspace scaled cells count 1,7 cell 1,1 content 1,37
+model in workspace one hidden count 1,6 cell 1,1 content 1,31
+model in workspace one gone count 1,5 cell 1,1 content 1,25
+model in workspace others beside count 1,5 cell 1,1 content 1,25
+model in workspace labels beside count 1,7 cell 1,1 content 1,37
+model in workspace a frame later count 1,7 cell 1,1 content 1,37
+model in workspace a list beside the grid content 0,0
+model in workspace taken out count 0,0 cell 1,1 content 0,0
+model in workspace a list alone content 0,0
+model in workspace after count 0,0 cell 1,1 content 0,0
+folder in workspace empty count 0,0 cell 100,100 content 0,0
+folder in workspace seven count 1,7 cell 100,100 content 100,730
+folder in workspace vertical count 7,1 cell 100,100 content 730,100
+folder in workspace vertical max 3 count 7,1 cell 100,100 content 730,100
+folder in workspace horizontal max 3 count 1,7 cell 100,100 content 100,730
+folder in workspace small cells count 1,7 cell 20,30 content 20,240
+folder in workspace scaled cells count 1,7 cell 1,1 content 1,37
+folder in workspace one hidden count 1,6 cell 1,1 content 1,31
+folder in workspace one gone count 1,5 cell 1,1 content 1,25
+folder in workspace others beside count 1,5 cell 1,1 content 1,25
+folder in workspace labels beside count 1,7 cell 1,1 content 1,37
+folder in workspace a frame later count 1,7 cell 1,1 content 1,37
+folder in workspace a list beside the grid content 0,0
+folder in workspace taken out count 0,0 cell 1,1 content 0,0
+folder in workspace a list alone content 0,0
+folder in workspace after count 0,0 cell 1,1 content 0,0
+loose folder empty count 0,0 cell 100,100 content 0,0
+loose folder seven count 1,7 cell 100,100 content 100,730
+loose folder vertical count 7,1 cell 100,100 content 730,100
+loose folder vertical max 3 count 7,1 cell 100,100 content 730,100
+loose folder horizontal max 3 count 1,7 cell 100,100 content 100,730
+loose folder small cells count 1,7 cell 20,30 content 20,240
+loose folder scaled cells count 1,7 cell 1,1 content 1,37
+loose folder one hidden count 1,6 cell 1,1 content 1,31
+loose folder one gone count 1,5 cell 1,1 content 1,25
+loose folder others beside count 1,5 cell 1,1 content 1,25
+loose folder labels beside count 1,7 cell 1,1 content 1,37
+loose folder a frame later count 1,7 cell 1,1 content 1,37
+loose folder a list beside the grid content 0,0
+loose folder taken out count 0,0 cell 1,1 content 0,0
+loose folder a list alone content 0,0
+loose folder after count 0,0 cell 1,1 content 0,0
+loose frame empty count 0,0 cell 100,100 content 0,0
+loose frame seven count 1,7 cell 100,100 content 100,730
+loose frame vertical count 7,1 cell 100,100 content 730,100
+loose frame vertical max 3 count 7,1 cell 100,100 content 730,100
+loose frame horizontal max 3 count 1,7 cell 100,100 content 100,730
+loose frame small cells count 1,7 cell 20,30 content 20,240
+loose frame scaled cells count 1,7 cell 1,1 content 1,37
+loose frame one hidden count 1,6 cell 1,1 content 1,31
+loose frame one gone count 1,5 cell 1,1 content 1,25
+loose frame others beside count 1,5 cell 1,1 content 1,25
+loose frame labels beside count 1,7 cell 1,1 content 1,37
+loose frame a frame later count 1,7 cell 1,1 content 1,37
+loose frame a list beside the grid content 0,0
+loose frame taken out count 0,0 cell 1,1 content 0,0
+loose frame a list alone content 0,0
+loose frame after count 0,0 cell 1,1 content 0,0
+frame in workspace empty count 0,0 cell 100,100 content 0,0
+frame in workspace seven count 1,7 cell 100,100 content 100,730
+frame in workspace vertical count 7,1 cell 100,100 content 730,100
+frame in workspace vertical max 3 count 7,1 cell 100,100 content 730,100
+frame in workspace horizontal max 3 count 1,7 cell 100,100 content 100,730
+frame in workspace small cells count 1,7 cell 20,30 content 20,240
+frame in workspace scaled cells count 1,7 cell 1,1 content 1,37
+frame in workspace one hidden count 1,6 cell 1,1 content 1,31
+frame in workspace one gone count 1,5 cell 1,1 content 1,25
+frame in workspace others beside count 1,5 cell 1,1 content 1,25
+frame in workspace labels beside count 1,7 cell 1,1 content 1,37
+frame in workspace a frame later count 1,7 cell 1,1 content 1,37
+frame in workspace a list beside the grid content 0,0
+frame in workspace taken out count 0,0 cell 1,1 content 0,0
+frame in workspace a list alone content 0,0
+frame in workspace after count 0,0 cell 1,1 content 0,0
+loose sized frame empty count 0,0 cell 100,100 content 0,0
+loose sized frame seven count 3,3 cell 100,100 content 310,310
+loose sized frame vertical count 4,2 cell 100,100 content 415,205
+loose sized frame vertical max 3 count 4,2 cell 100,100 content 415,205
+loose sized frame horizontal max 3 count 3,3 cell 100,100 content 310,310
+loose sized frame small cells count 7,1 cell 20,30 content 170,30
+loose sized frame scaled cells count 1,7 cell 165,55 content 165,415
+loose sized frame one hidden count 1,6 cell 165,55 content 165,355
+loose sized frame one gone count 1,5 cell 165,55 content 165,295
+loose sized frame others beside count 1,5 cell 165,55 content 165,295
+loose sized frame labels beside count 1,7 cell 165,55 content 165,415
+loose sized frame a frame later count 1,7 cell 165,55 content 165,415
+loose sized frame a list beside the grid content 0,0
+loose sized frame taken out count 0,0 cell 1,1 content 0,0
+loose sized frame a list alone content 0,0
+loose sized frame after count 0,0 cell 1,1 content 0,0
+part in workspace empty count 0,0 cell 100,100 content 0,0
+part in workspace seven count 1,7 cell 100,100 content 100,730
+part in workspace vertical count 7,1 cell 100,100 content 730,100
+part in workspace vertical max 3 count 7,1 cell 100,100 content 730,100
+part in workspace horizontal max 3 count 1,7 cell 100,100 content 100,730
+part in workspace small cells count 1,7 cell 20,30 content 20,240
+part in workspace scaled cells count 1,7 cell 1,1 content 1,37
+part in workspace one hidden count 1,6 cell 1,1 content 1,31
+part in workspace one gone count 1,5 cell 1,1 content 1,25
+part in workspace others beside count 1,5 cell 1,1 content 1,25
+part in workspace labels beside count 1,7 cell 1,1 content 1,37
+part in workspace a frame later count 1,7 cell 1,1 content 1,37
+part in workspace a list beside the grid content 0,0
+part in workspace taken out count 0,0 cell 1,1 content 0,0
+part in workspace a list alone content 0,0
+part in workspace after count 0,0 cell 1,1 content 0,0

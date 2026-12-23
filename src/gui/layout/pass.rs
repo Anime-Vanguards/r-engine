@@ -2767,6 +2767,49 @@ impl<'a> Pass<'a> {
         GridPlan { centres, sizes, extent: (grid_w, grid_h), cell: (cell_w, cell_h), count }
     }
 
+    /// What a script reads of a UIGridLayout. One with no cell to fill has no content (Studio 0.751,
+    /// tools/parity/probes/grid_layout_outside_gui.luau, "empty").
+    fn answer_grid(&mut self, layout: InstanceId, plan: &GridPlan, scale: f64) {
+        let n = self.l.ids.n;
+        let extent = if plan.count.0 > 0.0 { plan.extent } else { (0.0, 0.0) };
+        self.set_vector(layout, n.AbsoluteContentSize, f32r(extent.0 * scale), f32r(extent.1 * scale));
+        self.set_vector(layout, n.AbsoluteCellSize, plan.cell.0, plan.cell.1);
+        self.set_vector(layout, n.AbsoluteCellCount, plan.count.0, plan.count.1);
+    }
+
+    /// Answers for `layout` when it is a UIGridLayout that no GUI holds; false for any other layout, which its GUI lays out.
+    /// Under a Model, a Folder, a part or nothing, a grid still counts the visible GuiObjects beside it, in a holder of 0 x 0: a
+    /// line takes one cell, and a cell's scaled size is nothing, so a pixel. (Studio 0.751,
+    /// tools/parity/probes/grid_layout_outside_gui.luau)
+    #[doc(hidden)]
+    pub fn grid_outside_guis(&mut self, layout: InstanceId) -> bool {
+        let c = self.l.ids.c;
+        if self.state.dom.get(layout).is_none() || self.class(layout) != c.UIGridLayout {
+            return false;
+        }
+        let holder = self.parent(layout);
+        let mut above = holder;
+        while let Some(node) = above {
+            let class = self.class(node);
+            if self.reflection.class(class).is_a(c.GuiBase2d) {
+                return false;
+            }
+            above = if class == c.Folder { self.parent(node) } else { None };
+        }
+        let mut items = self.l.take_vec();
+        if let Some(holder) = holder {
+            let beside = self.state.dom.at(holder).children.iter().copied();
+            items.extend(beside.filter(|&child| self.reflection.class(self.class(child)).is_a(c.GuiObject) && self.visible(child)));
+        }
+        let mut order: Vec<usize> = (0..items.len()).collect();
+        self.sort_positions(layout.into(), &items, &mut order);
+        let flow: Vec<InstanceId> = order.iter().map(|&at| items[at]).collect();
+        let plan = self.grid_layout(layout.into(), &Record { scale: 1.0, ..Record::default() }, &flow, (0.0, 0.0));
+        self.answer_grid(layout, &plan, 1.0);
+        self.l.give_vec(items);
+        true
+    }
+
     /// UIPageLayout (layout-probe-page): pages side by side along FillDirection, the current page at
     /// the origin; each page aligned inside its container-sized slot.
     fn page_layout(&self, layout: Part, parent: &Record, items: &[InstanceId], sizes: &[(f64, f64)]) -> (Vec<(f64, f64)>, f64, f64) {
@@ -3213,9 +3256,7 @@ impl<'a> Pass<'a> {
                 centred = Some(by_centre);
                 // (a pseudo-instance keeps no computed property)
                 if let (false, Some(layout)) = (measure, layout.instance()) {
-                    self.set_vector(layout, n.AbsoluteContentSize, f32r(plan.extent.0 * scale), f32r(plan.extent.1 * scale));
-                    self.set_vector(layout, n.AbsoluteCellSize, plan.cell.0, plan.cell.1);
-                    self.set_vector(layout, n.AbsoluteCellCount, plan.count.0, plan.count.1);
+                    self.answer_grid(layout, &plan, scale);
                 }
                 extent_x = plan.extent.0;
                 extent_y = plan.extent.1;

@@ -76,12 +76,15 @@ fn absolute(name: NameId) -> GetterFn {
     })
 }
 
-/// A layout object's getter: lays out its parent's tree first.
+/// A layout object's getter: lays out its parent's tree first (a grid that no GUI holds answers by itself,
+/// `Pass::grid_outside_guis`).
 pub(crate) fn lazy_parent(name: NameId) -> GetterFn {
     Rc::new(move |lua, engine, id| {
-        let parent = engine.state.borrow().dom.at(id).parent;
-        if let Some(parent) = parent {
-            ensure_read(engine, id, parent);
+        if may_lay_out(engine, id) && with_pass(engine, |pass| pass.grid_outside_guis(id)) != Some(true) {
+            let parent = engine.state.borrow().dom.at(id).parent;
+            if let Some(parent) = parent {
+                ensure(engine, parent);
+            }
         }
         Ok(read(lua, engine, id, name)?)
     })
