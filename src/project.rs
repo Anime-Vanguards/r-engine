@@ -4711,7 +4711,7 @@ pub struct Prescan {
     /// The data roots ([`data_roots`]) and their subtrees listed: (relative path, listing) in order
     data: Option<crate::sort::channel::Receiver<Vec<(String, std::sync::Arc<ScanNode>)>>>,
     /// Directory trees of a Rojo project's `$path` mounts listed in parallel during Engine.Start
-    rojo: FxHashMap<String, crate::sort::channel::Receiver<Option<std::sync::Arc<ScanNode>>>>,
+    rojo: FxHashMap<String, crate::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
     /// Whether this prescan schedules background directory listings (false for [`Prescan::none`])
     enabled: bool,
 }
@@ -4791,38 +4791,46 @@ impl Prescan {
         Prescan { roots: layout, early_roots: Vec::new(), data: Some(receive), rojo: FxHashMap::default(), enabled: true }
     }
 
-    /// Starts listing a Rojo tree's `$path` directories on the thread pool so scans overlap with `Engine.Start`
-    pub(crate) fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) {
+    /// Queue directory listings in mount order. Returns the number of mounts to apply before scanning can resume.
+    pub(crate) fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) -> usize {
         if !self.enabled || crate::lua::modules::is_batch_frozen() || template_files().is_some() || crate::files::is_noting() {
-            return;
+            return mounts.len();
         }
-        for mount in mounts {
-            // The sequential mount reports this error in order and never reaches later paths.
+        for (index, mount) in mounts.iter().enumerate() {
+            // Leave errors to the sequential mount, which reports the first one in project order.
             if !mount.starts_with_service(reflection) {
-                break;
+                return index + 1;
             }
             let MountTarget::Path(raw) = &mount.target else { continue };
             let path = normalize(raw).trim_end_matches('/').to_string();
             if self.rojo.contains_key(&path) {
                 continue;
             }
+            let Ok(metadata) = std::fs::metadata(&path) else { return index + 1 };
+            if !metadata.is_dir() {
+                // Only mount_service_model can decide whether a file can stand for a service.
+                if mount.segments.len() == 1 {
+                    return index + 1;
+                }
+                continue;
+            }
             let (send, receive) = crate::sort::channel::channel();
             let scan_path = path.clone();
             rayon::spawn(move || {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-                    let found = std::fs::metadata(&scan_path).ok().is_some_and(|metadata| metadata.is_dir()).then(|| listed_now(scan_path));
-                    drop(send.send(found));
+                    drop(send.send(listed_now(scan_path)));
                 }));
             });
             self.rojo.insert(path, receive);
         }
+        mounts.len()
     }
 
     /// Applies one Rojo tree [`Mount`], reusing its prescanned directory listing if ready
     pub(crate) fn mount_at(&mut self, engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
         let pre_node = if let MountTarget::Path(raw) = &spec.target {
             let path = normalize(raw).trim_end_matches('/').to_string();
-            self.rojo.remove(&path).and_then(listing).flatten()
+            self.rojo.remove(&path).and_then(listing)
         } else {
             None
         };
@@ -6856,20 +6864,70 @@ mod studio_index_tests {
 
     #[test]
     fn rojo_prescan_stops_before_a_rejected_service_and_later_mounts() {
-        let engine = Engine::new(Options::default()).unwrap();
+        let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+        let engine = &emu.engine;
+        let dir = unique_dir("rojo-services");
+        let path = normalize(dir.to_str().unwrap());
+        for name in ["first", "rejected", "later"] {
+            std::fs::create_dir(dir.join(name)).unwrap();
+        }
         let mounts = [
-            Mount::parse("ReplicatedStorage/First=first", false).unwrap(),
-            Mount::parse("Folder/Rejected=rejected", false).unwrap(),
-            Mount::parse("Workspace/Later=later", false).unwrap(),
+            Mount::parse(&format!("ReplicatedStorage/First={path}/first"), false).unwrap(),
+            Mount::parse(&format!("Folder/Rejected={path}/rejected"), false).unwrap(),
+            Mount::parse(&format!("Workspace/Later={path}/later"), false).unwrap(),
         ];
         let mut prescan = Prescan::start(&[], &engine.reflection);
         prescan.start_rojo(&mounts, &engine.reflection);
         // A receiver is installed for every listing scheduled, even if the worker has already finished.
-        assert!(prescan.rojo.contains_key("first"));
-        assert!(!prescan.rojo.contains_key("rejected"));
-        assert!(!prescan.rojo.contains_key("later"));
-        let error = prescan.mount_at(&engine, &mounts[1]).err().unwrap();
+        assert!(prescan.rojo.contains_key(&format!("{path}/first")));
+        assert_eq!(prescan.rojo.len(), 1);
+        prescan.mount_at(engine, &mounts[0]).unwrap();
+        let error = prescan.mount_at(engine, &mounts[1]).err().unwrap();
         assert_eq!(error, "Folder/Rejected: Folder is not a service (paths start with one, e.g. ReplicatedStorage/Folder/Rejected)");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rojo_prescan_waits_for_a_service_file_or_metadata_error_before_listing_later_paths() {
+        let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+        let engine = &emu.engine;
+        let dir = unique_dir("rojo-service-file");
+        let path = normalize(dir.to_str().unwrap());
+        std::fs::write(dir.join("bad.txt"), "not a model").unwrap();
+        std::fs::create_dir_all(dir.join("first")).unwrap();
+        std::fs::create_dir_all(dir.join("later/child")).unwrap();
+        let later = Mount::parse(&format!("Workspace={path}/later"), false).unwrap();
+        for (target, source) in [("ReplicatedStorage", "bad.txt"), ("ReplicatedStorage/Child", "missing")] {
+            let first = Mount::parse(&format!("{target}={path}/{source}"), false).unwrap();
+            let mut prescan = Prescan::start(&[], &engine.reflection);
+            let next = prescan.start_rojo(&[first.clone(), later.clone()], &engine.reflection);
+            assert!(!prescan.rojo.contains_key(&format!("{path}/later")), "scheduled Workspace after {source}");
+            assert_eq!(next, 1);
+            let error = prescan.mount_at(engine, &first).err().expect("mount should fail");
+            assert!(error.starts_with(&format!("{target}={path}/{source}: ")), "{error}");
+            if source == "bad.txt" {
+                assert!(error.contains("only a model file"), "{error}");
+            }
+        }
+        // A service model must succeed before the two directories can be queued together.
+        std::fs::write(dir.join("good.model.json"), r#"{"className":"Folder"}"#).unwrap();
+        let mounts = [
+            Mount::parse(&format!("ReplicatedStorage={path}/good.model.json"), false).unwrap(),
+            Mount::parse(&format!("ReplicatedStorage/First={path}/first"), false).unwrap(),
+            later,
+        ];
+        let mut prescan = Prescan::start(&[], &engine.reflection);
+        let next = prescan.start_rojo(&mounts, &engine.reflection);
+        assert_eq!(next, 1);
+        assert!(prescan.rojo.is_empty());
+        prescan.mount_at(engine, &mounts[0]).unwrap();
+        assert_eq!(prescan.start_rojo(&mounts[next..], &engine.reflection), 2);
+        assert!(prescan.rojo.contains_key(&format!("{path}/first")));
+        assert!(prescan.rojo.contains_key(&format!("{path}/later")));
+        for mount in &mounts[next..] {
+            prescan.mount_at(engine, mount).unwrap();
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Rojo `$path` prescanning produces the exact same DataModel (instances, order, serials, attributes, ignored specs)
