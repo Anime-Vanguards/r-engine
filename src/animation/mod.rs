@@ -97,6 +97,8 @@ pub mod kept_clip;
 pub mod members;
 #[doc(hidden)]
 pub mod sampling;
+#[doc(hidden)]
+pub mod sine;
 pub mod source;
 pub mod turns;
 

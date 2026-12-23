@@ -4,15 +4,7 @@
 use glam::{Mat3A, Quat, Vec3, Vec3A};
 
 use super::arc_cosine::arc_cosine;
-
-/// A float32 sine and cosine rounded from double precision, so every platform gives the same digits.
-pub fn sine(angle: f32) -> f32 {
-    (angle as f64).sin() as f32
-}
-
-pub fn cosine(angle: f32) -> f32 {
-    (angle as f64).cos() as f32
-}
+pub use super::sine::{cosine, sine};
 
 /// The sum of the products, two by two.
 pub fn dot(a: Quat, b: Quat) -> f32 {

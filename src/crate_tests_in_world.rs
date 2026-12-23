@@ -544,6 +544,10 @@ pub mod animation {
         pub use r_engine::animation::turns::*;
         pub(crate) mod tests;
     }
+    pub mod sine {
+        pub use r_engine::animation::sine::*;
+        mod tests;
+    }
 }
 pub mod gui {
     pub use r_engine::gui::*;

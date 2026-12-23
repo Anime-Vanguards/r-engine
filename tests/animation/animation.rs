@@ -11,6 +11,7 @@ pub mod animation {
     #[path = "keys.rs"]
     pub mod curve;
     pub mod sampling;
+    mod sine;
     pub mod turns;
 
     #[path = "curve_value_tests.rs"]
