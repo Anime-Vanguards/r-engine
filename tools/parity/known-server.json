@@ -699,16 +699,6 @@
 			"why": "InvokeClient to the session's player: r-engine's server run has no player (Players:GetPlayers() is empty), so the call gets nil"
 		}
 	],
-	"tween_args": [
-		{
-			"line": "create target-nil-badinfo ok",
-			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
-		},
-		{
-			"line": "string-info [",
-			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
-		}
-	],
 	"plugin_services": [
 		{
 			"line": "sweep get 17 ",

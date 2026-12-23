@@ -1,5 +1,8 @@
 # engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/tween_args/2026-12-16-183314-10ce7d
 # captured: 2026-12-16
+# the lines of a string given for a TweenInfo: its EasingStyle reads Linear or no enum item, and which changes from recording to recording of one string; their numbers and direction are compared in studio_tween_info_strings
+# not compared: create target-nil-badinfo ok
+# not compared: string-info [
 create info-string ok Tween info=[Time:0 DelayTime:0 RepeatCount:0 Reverses:False EasingDirection: EasingStyle:Linear] inst=V state=Begin
 create info-number error Unable to cast double to TweenInfo
 create info-table error Unable to cast Array to TweenInfo
