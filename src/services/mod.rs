@@ -2507,7 +2507,7 @@ pub enum GamepadBrand {
 /// measured via the public scripting API (`Enum.KeyCode:GetEnumItems()`) in a disposable Windows Studio session on 2026-12-22,
 /// identical across all 292 items in Edit, Play client and Play server. Returns `None` when a connected gamepad brand is set
 /// (unmeasured: the caller reports `missing` and answers the empty stand-in).
-pub fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
+pub(crate) fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
     if gamepad.is_some() {
         return None;
     }
