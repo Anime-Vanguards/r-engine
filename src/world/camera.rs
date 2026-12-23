@@ -194,13 +194,25 @@ impl View {
     /// The unit ray through a viewport pixel, from its point on the near plane, `depth` studs along it. As a client computes it
     /// (21 of 21 origins and directions measured to the bit): the pixel's offset from the viewport's centre over the focal length
     /// in pixels `(h / 2) / tan(v / 2)` (one for both axes), made a unit vector (lune's unit3), then the origin `near / -z` along it.
+    /// Under a camera whose CFrame is scaled the direction is a unit vector still, and the origin lies where the ray leaves the
+    /// near plane measured in the camera's own scale: with the near plane 0.1 out, the middle ray of a camera scaled 1.19 starts
+    /// 0.084 studs out and of one scaled 0.5 starts 0.2 out (Studio 0.751, a play test's client:
+    /// tools/parity/probes/camera_scaled_frame.luau).
     #[doc(hidden)]
     pub fn ray(&self, x: f32, y: f32, depth: f32) -> (Vec3, Vec3) {
         let focal = (self.height * 0.5) / self.tan_y;
         let local = f32m::unit3([(x - self.width * 0.5) / focal, (self.height * 0.5 - y) / focal, -1.0]);
         let direction = self.transform.transform_vector3(Vec3::from_array(local));
-        let along = self.near / (0.0 - local[2]);
         let camera = Vec3::from(self.transform.translation);
+        let length = direction.length();
+        // (a turned camera's direction is unit but for its float steps, which a client keeps)
+        if (length - 1.0).abs() > 1e-4 && length.is_normal() {
+            let direction = direction / length;
+            let ahead = 0.0 - direction.dot(Vec3::from(self.transform.matrix3.z_axis));
+            let along = if ahead > 0.0 { self.near / ahead } else { self.near };
+            return (camera + direction * (along + depth), direction);
+        }
+        let along = self.near / (0.0 - local[2]);
         (camera + direction * (along + depth), direction)
     }
 }

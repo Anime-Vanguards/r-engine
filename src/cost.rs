@@ -1505,8 +1505,8 @@ pub const CUTOFF_CALL: f64 = 1.055e-6;
 pub const CUTOFF_MET: f64 = 0.137e-6;
 /// A PlayerMouse ray read (Target, target, TargetSurface; Hit and hit add [`MOUSE_FRAME`]: world/mouse.rs) beyond [`READ`], in a
 /// playing client (Studio 0.747, a headless client; os.clock around 2,000 reads, the median of 21 samples less an empty
-/// loop and a plain read, two passes; a scratch probe through tools/parity's capture harness). Each read casts the mouse's ray its
-/// 10,000 studs: a miss 0.44 us for Target, 0.48 for TargetSurface and 0.64 for Hit; the parts off the ray cost nothing (5,000
+/// loop and a plain read, two passes; a scratch probe through tools/parity's capture harness). Each read casts the mouse's ray
+/// ([`crate::world::mouse`]): a miss 0.44 us for Target, 0.48 for TargetSurface and 0.64 for Hit; the parts off the ray cost nothing (5,000
 /// behind the camera, 200 in TargetFilter). The parts it meets up to its hit (the hit, and those under TargetFilter before it,
 /// which a client casts past again) are paid as a ray's: [`RAY_MET`] for the first and [`MOUSE_FILTERED`] for each after it; a hit
 /// adds [`MOUSE_HIT`]. Measured: a hit 0.24 to 0.31 us (more with parts close behind it; the parts further behind cost nothing, a

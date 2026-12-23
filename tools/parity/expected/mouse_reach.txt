@@ -1,0 +1,28 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 26 of 26 lines all 3 sessions print alike; frame time 238.4 fps (mean 4.20 ms, sd 1.04 ms, 1.99-6.96 ms over 60 Heartbeats) / 98.2 fps (mean 10.18 ms, sd 11.62 ms, 3.00-53.60 ms over 60 Heartbeats) / 240.6 fps (mean 4.16 ms, sd 1.01 ms, 1.99-6.96 ms over 60 Heartbeats); recording parity/mouse_reach/2026-12-23-183145-3950ba
+# captured: 2026-12-23
+reach 50 Wall Hit 50.0 length of the ray's direction 1.000
+reach 1000 Wall Hit 1000.0 length of the ray's direction 1.000
+reach 2000 Wall Hit 2000.0 length of the ray's direction 1.000
+reach 2040 Wall Hit 2040.0 length of the ray's direction 1.000
+reach 2047 Wall Hit 2047.0 length of the ray's direction 1.000
+reach 2049 nil Hit 10000.0 length of the ray's direction 1.000
+reach 2060 nil Hit 10000.0 length of the ray's direction 1.000
+reach 3000 nil Hit 10000.0 length of the ray's direction 1.000
+reach 4090 nil Hit 10000.0 length of the ray's direction 1.000
+reach 4100 nil Hit 10000.0 length of the ray's direction 1.000
+reach 5000 nil Hit 10000.0 length of the ray's direction 1.000
+reach 9000 nil Hit 10000.0 length of the ray's direction 1.000
+reach 9990 nil Hit 10000.0 length of the ray's direction 1.000
+reach 10010 nil Hit 10000.0 length of the ray's direction 1.000
+reach 12000 nil Hit 10000.0 length of the ray's direction 1.000
+reach 14900 nil Hit 10000.0 length of the ray's direction 1.000
+reach 15100 nil Hit 10000.0 length of the ray's direction 1.000
+reach 19000 nil Hit 10000.0 length of the ray's direction 1.000
+camera Scriptable Z 1.19
+Z scaled 1.19 50 Wall Hit 50.0 length of the ray's direction 1.000
+all scaled 1.19 50 Wall Hit 50.0 length of the ray's direction 1.000
+middle ray 1.000 0.084
+camera Scriptable Z 0.50
+Z scaled 0.5 50 Wall Hit 50.0 length of the ray's direction 1.000
+all scaled 0.5 50 Wall Hit 50.0 length of the ray's direction 1.000
+middle ray 1.000 0.200

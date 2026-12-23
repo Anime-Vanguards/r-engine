@@ -9,8 +9,8 @@
 //! - Being an Instance, it is no table: `next`, `rawget` and `#` raise on it, and members it lacks raise
 //!   "NotAMember is not a valid member of PlayerMouse \"Instance\"".
 //! - `UnitRay` is `CurrentCamera:ViewportPointToRay` at the mouse location, to the bit; `Origin` is `CFrame.new(o, o + d)` of that
-//!   ray, to the bit; `Hit` is the same rotation at `o + d * distance` of the first part the ray meets within 10,000 studs, or at
-//!   `o + d * 10000`, to the bit; `Target` (`target`) is that part or nil, `TargetSurface` the face it was hit on, `Right` when
+//!   ray, to the bit; `Hit` is the same rotation at `o + d * distance` of the first part the ray meets within 2,048 studs ([`SIGHT`]),
+//!   or at `o + d * 10000`, to the bit; `Target` (`target`) is that part or nil, `TargetSurface` the face it was hit on, `Right` when
 //!   none was. Every part counts (CanQuery, CanCollide, CanTouch and Transparency do not matter), but TargetFilter and its
 //!   descendants, and the local player's character: "Note that the Character of the Players.LocalPlayer is ignored by the mouse
 //!   automatically" (Roblox's reference, Mouse.TargetFilter; what it costs a client is not measured, so it is not charged). They
@@ -43,6 +43,10 @@ use crate::{
 /// How far `Hit` reaches when nothing is in the way: `Hit.Position = UnitRay.Origin + UnitRay.Direction * 10000` (Studio 0.751.630,
 /// its recording of docs_input_play_2; Roblox's reference says 1,000)
 const REACH: f32 = 10000.0;
+
+/// How far the mouse looks for a part: a wall 2,047 studs along its ray is Target, one at 2,049 is not, and Hit is then 10,000
+/// studs out as with no wall (Studio 0.751; tools/parity/probes/mouse_reach.luau; 2,048 itself is taken from those two)
+const SIGHT: f32 = 2048.0;
 
 /// The key of the host's record in the shared globals (r-interface sets and reads it: keep the name)
 pub const RECORD: &str = "__rInterfaceMouse";
@@ -164,7 +168,7 @@ pub fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId
         }
     };
     let world = query::refresh(engine);
-    let reach = direction * REACH;
+    let reach = direction * SIGHT;
     let length = reach.length();
     // (the parts the ray meets, in the Workspace's order)
     let mut entered: Vec<(query::Solid, f32, Vec3)> = Vec::new();

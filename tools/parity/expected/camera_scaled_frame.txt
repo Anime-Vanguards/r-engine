@@ -1,0 +1,107 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 105 of 105 lines all 3 sessions print alike; frame time 238.9 fps (mean 4.19 ms, sd 1.09 ms, 0.99-6.98 ms over 60 Heartbeats) / 240.1 fps (mean 4.17 ms, sd 0.96 ms, 2.00-6.02 ms over 60 Heartbeats) / 240 fps (mean 4.17 ms, sd 0.90 ms, 1.98-6.07 ms over 60 Heartbeats); recording parity/camera_scaled_frame/2026-12-23-182057-9fdedb
+# captured: 2026-12-23
+z 1.19 at once 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190 ray 1.000 long, 0.084 out
+z 1.19 next PreSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190
+z 1.19 next PostSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190
+z 1.19 next Heartbeat 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190
+z 1.19 next PreRender 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190
+z 1.19 five frames on 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190 ray 1.000 long, 0.084 out Scriptable
+z 1.19 a camera that is not the current one 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.190
+z 0.5 at once 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out
+z 0.5 next PreSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+z 0.5 next PostSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+z 0.5 next Heartbeat 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+z 0.5 next PreRender 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+z 0.5 five frames on 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out Scriptable
+z 0.5 a camera that is not the current one 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+x 2 at once 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out
+x 2 next PreSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+x 2 next PostSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+x 2 next Heartbeat 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+x 2 next PreRender 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+x 2 five frames on 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out Scriptable
+x 2 a camera that is not the current one 1.000,0.000,0.000 0.000,0.707,-0.707 0.000,0.707,0.707
+all 2 at once 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out
+all 2 next PreSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+all 2 next PostSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+all 2 next Heartbeat 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+all 2 next PreRender 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500
+all 2 five frames on 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,0.500 ray 1.000 long, 0.200 out Scriptable
+all 2 a camera that is not the current one 1.000,0.000,0.000 0.000,0.707,-0.707 0.000,0.707,0.707
+all 1.0005 at once 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out
+all 1.0005 next PreSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+all 1.0005 next PostSimulation 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+all 1.0005 next Heartbeat 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+all 1.0005 next PreRender 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+all 1.0005 five frames on 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out Scriptable
+all 1.0005 a camera that is not the current one 1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+sheared at once 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out
+sheared next PreSimulation 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000
+sheared next PostSimulation 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000
+sheared next Heartbeat 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000
+sheared next PreRender 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000
+sheared five frames on 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out Scriptable
+sheared a camera that is not the current one 1.000,0.000,0.000 0.300,1.000,0.000 0.000,0.000,1.000
+mirrored at once -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out
+mirrored next PreSimulation -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+mirrored next PostSimulation -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+mirrored next Heartbeat -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+mirrored next PreRender -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+mirrored five frames on -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000 ray 1.000 long, 0.100 out Scriptable
+mirrored a camera that is not the current one -1.000,0.000,0.000 0.000,1.000,0.000 0.000,0.000,1.000
+turned at once 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out
+turned next PreSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned next PostSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned next Heartbeat 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned next PreRender 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned five frames on 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out Scriptable
+turned a camera that is not the current one 0.704,0.547,-0.452 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x 0.6 at once 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out
+turned, x 0.6 next PreSimulation 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x 0.6 next PostSimulation 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x 0.6 next Heartbeat 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x 0.6 next PreRender 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x 0.6 five frames on 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out Scriptable
+turned, x 0.6 a camera that is not the current one 0.423,0.328,-0.271 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, z 0.6 at once 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438 ray 1.000 long, 0.167 out
+turned, z 0.6 next PreSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438
+turned, z 0.6 next PostSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438
+turned, z 0.6 next Heartbeat 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438
+turned, z 0.6 next PreRender 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438
+turned, z 0.6 five frames on 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438 ray 1.000 long, 0.167 out Scriptable
+turned, z 0.6 a camera that is not the current one 0.704,0.547,-0.452 -0.298,0.806,0.512 0.387,-0.136,0.438
+turned, each its own at once 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365 ray 1.000 long, 0.200 out
+turned, each its own next PreSimulation 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365
+turned, each its own next PostSimulation 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365
+turned, each its own next Heartbeat 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365
+turned, each its own next PreRender 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365
+turned, each its own five frames on 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365 ray 1.000 long, 0.200 out Scriptable
+turned, each its own a camera that is not the current one 0.634,0.493,-0.407 -0.208,0.564,0.358 0.322,-0.113,0.365
+turned, x towards y at once 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out
+turned, x towards y next PreSimulation 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x towards y next PostSimulation 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x towards y next Heartbeat 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x towards y next PreRender 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, x towards y five frames on 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731 ray 1.000 long, 0.100 out Scriptable
+turned, x towards y a camera that is not the current one 0.615,0.789,-0.298 -0.298,0.806,0.512 0.644,-0.226,0.731
+turned, y towards z at once 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731 ray 1.000 long, 0.100 out
+turned, y towards z next PreSimulation 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731
+turned, y towards z next PostSimulation 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731
+turned, y towards z next Heartbeat 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731
+turned, y towards z next PreRender 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731
+turned, y towards z five frames on 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731 ray 1.000 long, 0.100 out Scriptable
+turned, y towards z a camera that is not the current one 0.704,0.547,-0.452 -0.105,0.738,0.731 0.644,-0.226,0.731
+turned, z towards x at once 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595 ray 1.000 long, 0.096 out
+turned, z towards x next PreSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595
+turned, z towards x next PostSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595
+turned, z towards x next Heartbeat 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595
+turned, z towards x next PreRender 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595
+turned, z towards x five frames on 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595 ray 1.000 long, 0.096 out Scriptable
+turned, z towards x a camera that is not the current one 0.704,0.547,-0.452 -0.298,0.806,0.512 0.856,-0.062,0.595
+turned, z mirrored at once 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731 ray 1.000 long, 0.100 out
+turned, z mirrored next PreSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731
+turned, z mirrored next PostSimulation 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731
+turned, z mirrored next Heartbeat 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731
+turned, z mirrored next PreRender 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731
+turned, z mirrored five frames on 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731 ray 1.000 long, 0.100 out Scriptable
+turned, z mirrored a camera that is not the current one 0.704,0.547,-0.452 -0.298,0.806,0.512 -0.644,0.226,-0.731
