@@ -337,8 +337,8 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 // one process: Bindables, JSONEncode, the stores; remote_breadth, remote_depth and remote_keys are their remote cases), and
 // the paired probes of what a server builds or decides for a player (character_*, team_*, player_*, query_collision_groups).
 //
-// These probes also stay in Script API: that category is every probe, and this one shows part of it on its own. The page
-// adds no categories together, so no figure counts a probe twice. In this category a probe is one case: a probes/ probe's
+// These probes also stay in Script API: that category is every probe, and this one shows part of it on its own. The page's
+// total counts a probe once that is in both (siteTotals in render.mjs). In this category a probe is one case: a probes/ probe's
 // client and server runs together (its results the client's lines, then the server's, each named by its side), a paired
 // probe's one session (its lines name their side already).
 //
