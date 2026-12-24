@@ -79,6 +79,15 @@ unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
                     }
                 }
             }
+            Wire::Numbers(numbers) => {
+                ffi::lua_checkstack(state, 4);
+                ffi::lua_createtable(state, numbers.len() as c_int, 0);
+                let table = ffi::lua_gettop(state);
+                for (at, &number) in numbers.iter().enumerate() {
+                    ffi::lua_pushnumber(state, number);
+                    ffi::lua_rawseti_(state, table, at as c_int + 1);
+                }
+            }
             Wire::Instance(_)
             | Wire::Value(_)
             | Wire::Random(_)

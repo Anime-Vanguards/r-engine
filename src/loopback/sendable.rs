@@ -153,6 +153,7 @@ pub enum SWire {
     NumberKeypoint(lune_roblox::datatypes::types::NumberSequenceKeypoint),
     Proxy { kind: Box<str>, fields: Box<[SWire]> },
     Table(Arc<[(SKey, SWire)]>),
+    Numbers(Arc<[f64]>),
 }
 
 /// A [`Key`] another thread can own
@@ -184,6 +185,7 @@ impl SWire {
             Wire::ColorKeypoint(v) => SWire::ColorKeypoint(*v),
             Wire::NumberKeypoint(v) => SWire::NumberKeypoint(*v),
             Wire::Proxy { kind, fields } => SWire::Proxy { kind: kind.clone(), fields: fields.iter().map(SWire::of).collect() },
+            Wire::Numbers(numbers) => SWire::Numbers(Arc::from(&**numbers)),
             Wire::Table(entries) => SWire::Table(entries.iter().map(|(key, value)| (SKey::of(key), SWire::of(value))).collect()),
         }
     }
@@ -209,6 +211,7 @@ impl SWire {
             SWire::ColorKeypoint(v) => Wire::ColorKeypoint(*v),
             SWire::NumberKeypoint(v) => Wire::NumberKeypoint(*v),
             SWire::Proxy { kind, fields } => Wire::Proxy { kind: kind.clone(), fields: fields.iter().map(SWire::made).collect() },
+            SWire::Numbers(numbers) => Wire::Numbers(Rc::from(&**numbers)),
             SWire::Table(entries) => Wire::Table(entries.iter().map(|(key, value)| (key.made(), value.made())).collect()),
         }
     }

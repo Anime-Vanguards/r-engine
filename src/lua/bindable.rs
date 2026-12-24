@@ -129,7 +129,47 @@ fn capture_table(
     ancestors.push(pointer);
     let entries = capture_entries(lua, engine, table, height, ancestors, tally, has_function);
     ancestors.pop();
-    Ok(Sent::Table(entries?))
+    entries
+}
+
+/// An array's copy as its slots are walked: its numbers alone for as long as it holds nothing else and has no hole between them
+/// ([`Sent::Numbers`]), else its entries
+struct ArrayCopy {
+    /// How many slots the walk has
+    length: usize,
+    numbers: Vec<f64>,
+    entries: Vec<(Key, Sent)>,
+}
+
+impl ArrayCopy {
+    fn of(length: usize) -> ArrayCopy {
+        ArrayCopy { length, numbers: Vec::new(), entries: Vec::new() }
+    }
+
+    #[inline]
+    fn number(&mut self, index: usize, number: f64) {
+        if self.entries.is_empty() && self.numbers.len() + 1 == index {
+            if self.numbers.is_empty() {
+                self.numbers.reserve_exact(self.length.min(PRESIZE_LIMIT));
+            }
+            self.numbers.push(number);
+        } else {
+            self.item(index, Sent::Value(LuaValue::Number(number)));
+        }
+    }
+
+    fn item(&mut self, index: usize, item: Sent) {
+        if self.entries.is_empty() {
+            self.entries.reserve_exact(self.length.min(PRESIZE_LIMIT));
+            let numbers = std::mem::take(&mut self.numbers);
+            self.entries.extend(numbers.into_iter().enumerate().map(|(at, number)| (Key::Index(at as i64 + 1), Sent::Value(LuaValue::Number(number)))));
+        }
+        self.entries.push((Key::Index(index as i64), item));
+    }
+
+    fn sent(self) -> Sent {
+        if self.numbers.is_empty() { Sent::Table(self.entries) } else { Sent::Numbers(self.numbers) }
+    }
 }
 
 /// The copy of a value held by a table at `height`: a table is checked against the stack ([`nested_height`]) before it is
@@ -157,10 +197,10 @@ fn capture_entries(
     ancestors: &mut Vec<*const c_void>,
     tally: &mut Tally,
     has_function: &mut bool,
-) -> Result<Vec<(Key, Sent)>, Refused> {
-    let mut entries = Vec::new();
+) -> Result<Sent, Refused> {
     let length = table.raw_len();
     if length > 0 {
+        let mut copy = ArrayCopy::of(length);
         // Walk array slots directly on the C stack so nil/thread/primitive/buffer elements avoid
         // per-element mlua registry refs; pause onto `raw_get` + `capture_item` only for tables,
         // strings, functions, and userdata.
@@ -188,7 +228,7 @@ fn capture_entries(
                                     refused = Some(Refused::Message(msg));
                                     return;
                                 }
-                                entries.push((Key::Index(cursor as i64), Sent::Value(LuaValue::Boolean(b))));
+                                copy.item(cursor, Sent::Value(LuaValue::Boolean(b)));
                             }
                             ffi::LUA_TNUMBER => {
                                 let n = ffi::lua_tonumber(state, -1);
@@ -197,7 +237,7 @@ fn capture_entries(
                                     refused = Some(Refused::Message(msg));
                                     return;
                                 }
-                                entries.push((Key::Index(cursor as i64), Sent::Value(LuaValue::Number(n))));
+                                copy.number(cursor, n);
                             }
                             ffi::LUA_TVECTOR => {
                                 let v = ffi::lua_tovector(state, -1);
@@ -207,7 +247,7 @@ fn capture_entries(
                                     refused = Some(Refused::Message(msg));
                                     return;
                                 }
-                                entries.push((Key::Index(cursor as i64), Sent::Value(LuaValue::Vector(vec))));
+                                copy.item(cursor, Sent::Value(LuaValue::Vector(vec)));
                             }
                             ffi::LUA_TBUFFER => {
                                 let mut len = 0usize;
@@ -220,7 +260,7 @@ fn capture_entries(
                                 let bytes = if len == 0 { &[] } else { std::slice::from_raw_parts(ptr, len) };
                                 let copied: Rc<[u8]> = Rc::from(bytes);
                                 ffi::lua_pop(state, 1);
-                                entries.push((Key::Index(cursor as i64), Sent::Buffer(copied)));
+                                copy.item(cursor, Sent::Buffer(copied));
                             }
                             _ => {
                                 ffi::lua_pop(state, 1);
@@ -240,15 +280,16 @@ fn capture_entries(
                 let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
                 tally.add(buffer_bytes(&item))?;
                 if !item.is_nil()
-                    && let Some(copy) = capture_item(lua, engine, &item, height, true, ancestors, tally, has_function)?
+                    && let Some(item) = capture_item(lua, engine, &item, height, true, ancestors, tally, has_function)?
                 {
-                    entries.push((Key::Index(index as i64), copy));
+                    copy.item(index, item);
                 }
                 cursor = index + 1;
             }
         }
-        return Ok(entries);
+        return Ok(copy.sent());
     }
+    let mut entries = Vec::new();
     for pair in table.pairs::<LuaValue, LuaValue>() {
         let (key, item) = pair.map_err(|error| error.to_string())?;
         let key = key_name(lua, engine, table, &key)?;
@@ -257,7 +298,7 @@ fn capture_entries(
             entries.push((Key::Name(key), copy));
         }
     }
-    Ok(entries)
+    Ok(Sent::Table(entries))
 }
 
 /// A receiver's copy of a sent value. A SharedTable arrives as a new handle of the same table, at top level and inside a table
@@ -296,6 +337,7 @@ fn rebuild_with(lua: &Lua, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
             }
             LuaValue::Table(table)
         }
+        Sent::Numbers(numbers) => LuaValue::Table(lua.create_sequence_from(numbers.iter().copied())?),
     })
 }
 
@@ -370,6 +412,13 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
                     }
                 }
             }
+            Sent::Numbers(numbers) => {
+                ffi::lua_createtable(state, numbers.len() as c_int, 0);
+                for (at, &number) in numbers.iter().enumerate() {
+                    ffi::lua_pushnumber(state, number);
+                    ffi::lua_rawseti_(state, -2, at as c_int + 1);
+                }
+            }
         }
         #[cfg(debug_assertions)]
         debug_assert_eq!(ffi::lua_gettop(state), top_before + 1, "push_sent_on_stack must push exactly 1 value");
@@ -379,8 +428,9 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
 
 /// Engine-aware [`rebuild`] / [`rebuild_crossed`]: when crossing VMs, builds nested tables directly on the Luau C stack
 /// via the raw bridge so foreign functions need no mlua registry handles; same-VM rebuilds stay on `rebuild_with`.
-pub(crate) fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
-    if crossed && matches!(sent, Sent::Table(_)) && engine.lua.borrow().raw.is_some() {
+#[doc(hidden)]
+pub fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
+    if crossed && matches!(sent, Sent::Table(_) | Sent::Numbers(_)) && engine.lua.borrow().raw.is_some() {
         let state = lua.state();
         // SAFETY: `state` is the running thread of `engine`'s VM; stack height is restored on error.
         let top = unsafe { ffi::lua_gettop(state) };

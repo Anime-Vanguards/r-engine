@@ -23,3 +23,13 @@ fn a_buffer_costs_its_compressed_frame_when_that_is_smaller() {
     assert_eq!(encoded_size(&[Wire::Buffer(vec![0; 900].into())]), 904);
     assert_eq!(encoded_size(&[Wire::Number(1.0), Wire::Number(2.0), Wire::Buffer(vec![0; 2000].into())]), 18 + 23);
 }
+
+/// An array of numbers costs the same against the ceiling without its keys as entry by entry
+#[test]
+fn an_array_of_numbers_costs_its_entries_bytes() {
+    for count in [1usize, 100, 127, 128, 20_000] {
+        let entries: Vec<(Key, Wire)> = (0..count).map(|at| (Key::Index(at as u32 + 1), Wire::Number(at as f64))).collect();
+        let numbers: Vec<f64> = (0..count).map(|at| at as f64).collect();
+        assert_eq!(encoded_size(&[Wire::Numbers(numbers.into())]), encoded_size(&[Wire::Table(entries.into())]), "{count}");
+    }
+}

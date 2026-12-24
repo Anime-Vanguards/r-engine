@@ -455,7 +455,7 @@ fn holds_function(value: &Value) -> bool {
 fn holds_function_sent(sent: &super::bindable::Sent) -> bool {
     match sent {
         super::bindable::Sent::Value(value) => matches!(value, LuaValue::Function(_)),
-        super::bindable::Sent::Buffer(_) => false,
+        super::bindable::Sent::Buffer(_) | super::bindable::Sent::Numbers(_) => false,
         super::bindable::Sent::Table(entries) => entries.iter().any(|(_, item)| holds_function_sent(item)),
     }
 }

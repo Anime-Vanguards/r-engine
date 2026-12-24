@@ -69,7 +69,7 @@ pub fn delivered_ref(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(Insta
         Wire::String(text) => Value::String(text.clone()),
         Wire::Instance(id) => map(*id).map_or(Value::Nil, Value::Instance),
         Wire::Value(value) => value.clone(),
-        Wire::Table(_) | Wire::Buffer(_) | Wire::Handle(_) => {
+        Wire::Table(_) | Wire::Numbers(_) | Wire::Buffer(_) | Wire::Handle(_) => {
             let mut kept = wire.clone();
             map_instances(&mut kept, map);
             Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(Delivered(Rc::new(kept)))?)))
@@ -83,7 +83,7 @@ pub fn delivered_ref(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(Insta
 /// A value rebuilt now in the receiver's VM (a RemoteFunction's results and arguments go straight to their thread)
 pub fn rebuilt(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId) -> Option<InstanceId>) -> LuaResult<LuaValue> {
     match wire {
-        Wire::Table(_) => super::super::copier::rebuild_table(lua, engine, wire, map),
+        Wire::Table(_) | Wire::Numbers(_) => super::super::copier::rebuild_table(lua, engine, wire, map),
         Wire::Buffer(bytes) => lua.create_buffer(&bytes[..]).map(LuaValue::Buffer),
         Wire::Nil => Ok(LuaValue::Nil),
         Wire::Bool(flag) => Ok(LuaValue::Boolean(*flag)),

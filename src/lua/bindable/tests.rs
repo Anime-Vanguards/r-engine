@@ -2,7 +2,7 @@
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use mlua::{ffi, prelude::*};
 
-use super::{COPY_BYTES, COPY_VALUES, Key, Sent, Tally, push_sent_on_stack, too_large};
+use super::{COPY_BYTES, COPY_VALUES, Key, Sent, Tally, capture, copy_price, push_sent_on_stack, rebuild_in, too_large};
 use crate::{Engine, Options};
 
 /// A copy's tally passes the guard's last value and refuses the next, and refuses a byte past [`COPY_BYTES`] with or
@@ -19,6 +19,49 @@ fn a_copy_stops_one_past_rees_guard() {
     assert_eq!(tally.add(COPY_BYTES as usize + 1), Err(too_large(COPY_BYTES, "bytes")));
     let line = include_str!("../server.luau").lines().find(|line| line.starts_with("local COPY_VALUES = ")).expect("server.luau's guard");
     assert_eq!(line.trim_end(), format!("local COPY_VALUES = {COPY_VALUES}"));
+}
+
+/// An array of numbers is copied without its keys and arrives as it was sent, and an array that is not numbers alone from its first
+/// slot on (a hole, another value among them) as its entries; either costs a client the same as its entries did, to the bit.
+#[test]
+fn an_array_of_numbers_arrives_and_costs_as_its_entries() {
+    let engine = Engine::new(Options::default()).expect("engine");
+    let lua = Lua::new();
+    crate::lua::start(&lua, &engine).expect("start");
+    // (each case, and whether it is copied as numbers)
+    let cases = [
+        ("{ 1, 2.5, -0.0, 0/0, math.huge }", true),
+        ("table.create(1000, 0.1)", true),
+        ("{ 1, 2, nil, 4 }", false),
+        ("{ nil, 2, 3 }", false),
+        ("{ 1, 2, 'three' }", false),
+        ("{ 'one', 2, 3 }", false),
+        ("{ true, 2 }", false),
+        ("{}", false),
+        ("{ a = 1 }", false),
+    ];
+    for (source, numbers) in cases {
+        let value: LuaValue = lua.load(format!("return {source}")).eval().expect(source);
+        let sent = capture(&lua, &engine, &value, 1, &mut Tally::default()).unwrap_or_else(|_| panic!("{source} is refused"));
+        assert_eq!(matches!(sent, Sent::Numbers(_)), numbers, "{source}");
+        let same: LuaFunction = lua
+            .load("return function(A, B) if A == B then return false end for K, V in A do if B[K] ~= V and V == V then return false end end for K, V in B do if A[K] == nil then return false end end return true end")
+            .eval()
+            .expect("same");
+        for (way, crossed) in [("rebuilt", false), ("in another VM", true)] {
+            let back = rebuild_in(&lua, &engine, &sent, crossed).expect(source);
+            assert!(same.call::<bool>((&value, back)).expect("compared"), "{source} {way}");
+        }
+        let entries = match &sent {
+            Sent::Numbers(numbers) => Sent::Table(numbers.iter().enumerate().map(|(at, &number)| (Key::Index(at as i64 + 1), Sent::Value(LuaValue::Number(number)))).collect()),
+            _ => continue,
+        };
+        let price = |sent: &Sent| {
+            let mut tables = 0;
+            (copy_price(sent, true, &mut tables).to_bits(), tables)
+        };
+        assert_eq!(price(&sent), price(&entries), "{source}");
+    }
 }
 
 /// `globals::ReuseBridge` shares ownership of the bridge table's `LuaRegistryKey` via `Rc<BridgeSlot>`,

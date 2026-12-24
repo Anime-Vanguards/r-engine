@@ -25,7 +25,7 @@ pub fn delivered(lua: &Lua, engine: &Engine, wire: Wire, map: &dyn Fn(InstanceId
         Wire::Instance(id) => map(id).map_or(Value::Nil, Value::Instance),
         Wire::Value(value) => value,
         // (the message's own copy, kept: each handler rebuilds its table or buffer, or makes its handle, from it, copier.rs)
-        mut kept @ (Wire::Table(_) | Wire::Buffer(_) | Wire::Handle(_)) => {
+        mut kept @ (Wire::Table(_) | Wire::Numbers(_) | Wire::Buffer(_) | Wire::Handle(_)) => {
             map_instances(&mut kept, map);
             Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(Delivered(Rc::new(kept)))?)))
         }
@@ -100,6 +100,7 @@ fn size_of(wire: &Wire, compress: bool) -> usize {
         Wire::ColorKeypoint(_) => 1 + 4 * 5,
         Wire::NumberKeypoint(_) => 1 + 4 * 3,
         Wire::Proxy { fields, .. } => 1 + fields.iter().map(|field| size_of(field, compress)).sum::<usize>(),
+        Wire::Numbers(numbers) => 1 + varint(numbers.len()) + 9 * numbers.len(),
         Wire::Table(entries) => {
             1 + varint(entries.len())
                 + entries

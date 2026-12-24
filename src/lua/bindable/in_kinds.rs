@@ -11,6 +11,9 @@ pub enum Sent {
     Buffer(Rc<[u8]>),
     /// A table: its entries, keys already converted, in the order they are set
     Table(Vec<(Key, Sent)>),
+    /// A table of numbers alone, one after another from index 1: an array of numbers is the largest thing a script sends, and
+    /// takes 8 bytes a number so instead of a whole entry each
+    Numbers(Vec<f64>),
 }
 
 pub enum Key {

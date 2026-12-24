@@ -242,7 +242,7 @@ pub fn across(lua: &Lua, value: Value) -> LuaResult<Value> {
     fn has_function(sent: &Sent) -> bool {
         match sent {
             Sent::Value(value) => matches!(value, LuaValue::Function(_)),
-            Sent::Buffer(_) => false,
+            Sent::Buffer(_) | Sent::Numbers(_) => false,
             Sent::Table(entries) => entries.iter().any(|(_, item)| has_function(item)),
         }
     }
@@ -251,6 +251,7 @@ pub fn across(lua: &Lua, value: Value) -> LuaResult<Value> {
             Sent::Value(LuaValue::Function(_)) => Sent::Value(LuaValue::Function(super::vms::foreign(lua)?)),
             Sent::Value(value) => Sent::Value(value.clone()),
             Sent::Buffer(bytes) => Sent::Buffer(bytes.clone()),
+            Sent::Numbers(numbers) => Sent::Numbers(numbers.clone()),
             Sent::Table(entries) => Sent::Table(
                 entries
                     .iter()
@@ -418,6 +419,11 @@ pub fn message_price(sent: &[Value]) -> f64 {
                     price += if matches!(key, Key::Index(_)) { MESSAGE_ITEM } else { MESSAGE_ENTRY } + walk(item, tables);
                 }
                 price
+            }
+            Sent::Numbers(numbers) => {
+                *tables += 1;
+                // (one at a time, as bindable.rs `copy_price` adds them)
+                numbers.iter().fold(MESSAGE_TABLE, |price, _| price + MESSAGE_ITEM)
             }
         }
     }

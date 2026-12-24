@@ -103,7 +103,11 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod bindable {
+        pub use ::mlua::prelude::Lua;
+        pub use ::mlua::prelude::LuaFunction;
+        pub use ::mlua::prelude::LuaValue;
         pub use r_engine::lua::bindable::*;
+        pub use r_engine::value::Value;
         pub(crate) mod tests;
     }
     pub mod capabilities {

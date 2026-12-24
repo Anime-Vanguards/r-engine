@@ -127,7 +127,8 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
         let length = ffi::lua_objlen(state, index) as usize;
         let mut entries: Vec<(Key, Wire)> = Vec::new();
         if length > 0 {
-            entries.reserve_exact(length.min(bindable::PRESIZE_LIMIT));
+            // (its numbers alone for as long as it holds nothing else and has no hole between them: [`Wire::Numbers`])
+            let mut numbers: Vec<f64> = Vec::new();
             // (each item at the slot above the table's walk; lua_rawgeti gives its type)
             let top = ffi::lua_gettop(state) + 1;
             for item in 1..=length {
@@ -138,10 +139,26 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                     Err(message) => Err(message),
                 };
                 ffi::lua_settop(state, top - 1);
-                let wire = wire?;
-                if !matches!(wire, Wire::Nil) {
-                    entries.push((Key::Index(item as u32), wire));
+                match wire? {
+                    Wire::Nil => {}
+                    Wire::Number(number) if entries.is_empty() && numbers.len() + 1 == item => {
+                        if numbers.is_empty() {
+                            numbers.reserve_exact(length.min(bindable::PRESIZE_LIMIT));
+                        }
+                        numbers.push(number);
+                    }
+                    wire => {
+                        if entries.is_empty() {
+                            entries.reserve_exact(length.min(bindable::PRESIZE_LIMIT));
+                            entries.extend(std::mem::take(&mut numbers).into_iter().enumerate().map(|(at, number)| (Key::Index(at as u32 + 1), Wire::Number(number))));
+                        }
+                        entries.push((Key::Index(item as u32), wire));
+                    }
                 }
+            }
+            if !numbers.is_empty() {
+                ancestors.pop();
+                return Ok(Wire::Numbers(Rc::from(numbers)));
             }
         } else {
             // (only a number key can name the same text as another key: string keys are unique)

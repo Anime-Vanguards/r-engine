@@ -31,6 +31,9 @@ pub enum Wire {
     /// prelude makes it again from (lua/prelude.luau `ProxyFields`, `ProxyFromFields`)
     Proxy { kind: Box<str>, fields: Box<[Wire]> },
     Table(Rc<[(Key, Wire)]>),
+    /// A table of numbers alone, one after another from index 1 (an array of numbers is the largest thing a script sends): 8 bytes
+    /// a number instead of a whole entry each
+    Numbers(Rc<[f64]>),
 }
 
 #[derive(Clone, Debug)]

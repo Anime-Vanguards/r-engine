@@ -117,7 +117,8 @@ impl Tally {
     }
 
     #[cold]
-    fn too_large(&self) -> String {
+    #[doc(hidden)]
+    pub fn too_large(&self) -> String {
         if self.values > COPY_VALUES { too_large(COPY_VALUES, "values") } else { too_large(COPY_BYTES, "bytes") }
     }
 }
@@ -295,6 +296,11 @@ pub fn copy_price(sent: &Sent, top: bool, tables: &mut u32) -> f64 {
                 price += if matches!(key, Key::Index(_)) { MESSAGE_ITEM } else { MESSAGE_ENTRY } + copy_price(item, false, tables);
             }
             price
+        }
+        Sent::Numbers(numbers) => {
+            *tables += 1;
+            // (added one at a time, as a table's entries are: a product rounds to another price)
+            numbers.iter().fold(MESSAGE_TABLE, |price, _| price + MESSAGE_ITEM)
         }
     }
 }
