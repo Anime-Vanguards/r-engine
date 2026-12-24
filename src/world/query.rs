@@ -1933,7 +1933,8 @@ fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3,
     let part = super::terrain(engine, world)?;
     let state = engine.state.borrow();
     let (time, normal, material) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water)?;
-    let distance = (f64::from(direction.length()) * time) as f32;
+    // (rounded as a part's is, so that one level with the ground is as far away to the bit)
+    let distance = direction.length() * time as f32;
     let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
     let hit = Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) };
     let (admitted, walk) = if filter.groups_pass(&state, part) { filter.check(&state, part, true) } else { (false, 0.0) };

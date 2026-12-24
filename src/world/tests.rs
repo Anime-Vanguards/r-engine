@@ -13219,6 +13219,31 @@ fn filter_walks_cost_what_a_client_spends_on_them() {
     }
 }
 
+/// A part's top level with the ground gives way to it from wherever the ray starts, and one a little higher is hit
+#[test]
+fn a_ray_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, 2, 0), V(800, 4, 800), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(800, 2, 800), workspace
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                for _, length in { 300, 10000 } do
+                    local lids = 0
+                    for i = 1, 300 do
+                        if workspace:Raycast(V(1.3, 7 + i * 0.637, 1.7), along.Unit * length).Instance == lid then lids += 1 end
+                    end
+                    assert(lids == if rise == 0 then 0 else 300, `{rise} over the ground, {length} studs along {along}: the part {lids} times`)
+                end
+            end
+        end
+        "##,
+    );
+}
+
 /// A ray that ends on the Terrain pays what one that ends on a part as far away does, and for nothing beyond the ground
 #[test]
 fn a_ray_that_hits_the_ground_pays_for_its_way_there() {
