@@ -5099,7 +5099,7 @@ fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &mut 
     let _ = writeln!(
         summary,
         "hardware counters ({}; the run thread over {:.2} s; {} readings, {} of them around {} sampled Luau calls): {}",
-        if hw.source == "mock" { "R_ENGINE_HW_COUNTERS=mock: made-up counts from the thread's cycle count" } else { "read by the counter service" },
+        if hw.source == "mock" { "R_ENGINE_HW_COUNTERS=mock: made-up counts from the thread's cycles or CPU time" } else { "read by the counter service" },
         hw.run_seconds,
         group_digits(hw.readings as u64),
         group_digits(2 * hw.calls as u64),
