@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 222 of 222 lines alike in two sessions
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 228 of 228 lines alike in two sessions
 # captured: 2026-12-24
 sphere flat Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
 sphere slant Terrain 34.47 normal 0.00 1.00 0.00 Grass at 31.13 6.00 35.49
@@ -213,6 +213,12 @@ big box growing Terrain 46.25 normal 0.00 0.95 -0.31 Grass
 turned box growing Terrain 50.65 normal 0.00 0.89 -0.45 Grass at 17.36 6.91 112.81
 wedge growing Terrain 50.85 normal 0.00 0.83 -0.55 Grass
 ball growing Terrain 51.09 normal 0.00 0.89 -0.45 Grass at 16.30 6.71 112.41
+sphere parallel growth Terrain 0.33 normal 0.00 1.00 0.00 Grass at 33.63 6.00 31.70
+box parallel growth Terrain 0.80 normal 0.00 1.00 0.00 Grass
+sphere growth on the way up Terrain 0.56 normal 0.00 1.00 0.00 Grass at 33.80 6.00 31.70
+sphere growth on the way off nil
+sphere growth inside Terrain 1.40 normal 0.00 -1.00 0.00 Grass at 34.70 6.00 31.70
+negative side Terrain 8.00
 sphere over a part level with the ground Terrain 32.50 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
 big sphere over a part level with the ground Terrain 30.00 normal 0.00 1.00 0.00 Grass at 33.30 6.00 31.70
 box over a part level with the ground Terrain 33.50 normal 0.00 1.00 0.00 Grass

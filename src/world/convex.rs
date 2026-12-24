@@ -413,6 +413,13 @@ impl Polytope {
         self.vertices().iter().copied().max_by(|a, b| a.dot(d).total_cmp(&b.dot(d))).unwrap_or(self.center)
     }
 
+    /// Its corner furthest against `normal`, if no other is as far
+    pub fn corner_against(&self, normal: DVec3) -> Option<DVec3> {
+        let least = self.interval(normal).0;
+        let mut touching = self.vertices().iter().filter(|corner| corner.dot(normal) < least + 1e-4);
+        touching.next().copied().filter(|_| touching.next().is_none())
+    }
+
     pub fn vertices(&self) -> &[DVec3] {
         &self.vertices[..self.vertex_count as usize]
     }

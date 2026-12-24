@@ -1975,15 +1975,26 @@ fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving:
     met_ground(engine, world, filter, |state, part| {
         let (gradient, along) = (f64::from(filter.gradient), direction.as_dvec3());
         let (center, reach) = moving.reach(filter.gradient);
+        // (a triangle is met by what goes or grows towards its front: along the ground, or slowly off it, with a SizeGradient)
+        let meets = |[a, b, c]: [glam::DVec3; 3]| {
+            let normal = (b - a).cross(c - a).normalize_or_zero();
+            let growth = gradient * match moving {
+                Growing::Sphere(_, radius) => f64::from(*radius),
+                Growing::Shape(shapes) => shapes[1].center.dot(normal) - shapes[1].interval(normal).0,
+            };
+            normal.dot(along) < growth
+        };
         let found = super::terrain::sweep(&state.terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
+            _ if !meets(corners) => None,
             Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
             Growing::Shape(shapes) => {
                 let [shape, own] = &**shapes;
                 let triangle = convex::Polytope::of_triangle(corners);
                 let (time, normal) = convex::sweep_growing(shape, own, gradient, direction, &triangle).filter(|(time, _)| *time < before)?;
                 let grown = shape.grown(own, gradient * time, glam::DVec3::ZERO);
-                let point = box_cast::witness(|d| grown.support(d), along, |d| triangle.support(d));
-                Some((time, normal, point.unwrap_or_else(|| convex::contact(&grown.moved(along * time), normal, &triangle).as_dvec3())))
+                let met = grown.moved(along * time);
+                let point = met.corner_against(normal).or_else(|| box_cast::witness(|d| grown.support(d), along, |d| triangle.support(d)));
+                Some((time, normal, point.unwrap_or_else(|| convex::contact(&met, normal, &triangle).as_dvec3())))
             }
         });
         let (time, normal, point, material) = found?;
@@ -2240,8 +2251,9 @@ pub fn install(engine: &Rc<Engine>) {
         let center = frame::translation(&frame);
         let swept = box_extent(&frame, size).map(|extent| (center.min(center + direction) - extent, center.max(center + direction) + extent));
         let moving = cast_shape(&frame, size);
+        let flat = || { let solid = convex::Polytope::of_box(&Affine3A { translation: moving.center.into(), ..unit_frame(&frame) }, moving.half); Growing::Shape(Box::new([solid; 2])) };
         let enter = |entry: &Entry, extra: f32| sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t);
-        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
+        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &flat(), direction)).flatten();
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
         charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
         keep_filter(engine, filter);

@@ -150,7 +150,7 @@ pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: 
 
 /// Where a shape whose box is `lo`..`hi` (as large as it gets on the way) first meets the surface along `direction`: the share of it up
 /// to there, the normal, the point, and the material as a cell holds it. `meet` gives the first three for a triangle of the surface met
-/// before a share.
+/// before a share, its corners counter-clockwise from outside.
 pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water: bool, meet: impl Fn([DVec3; 3], f64) -> Option<(f64, DVec3, DVec3)>) -> Option<(f64, DVec3, DVec3, u8)> {
     if voxels.count() == 0 || lo.min(hi).min_element() < -1e9 || lo.max(hi).max_element() > 1e9 {
         return None;
@@ -207,10 +207,7 @@ pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore
                 between(voxels, low, axis, sign, wet, |face| {
                     for i in 1..face.len - 1 {
                         let corners = [0, i, i + 1].map(|i| at + face.corners[i].as_dvec3());
-                        let [a, b, c] = corners;
-                        if (b - a).cross(c - a).dot(direction) < 0.0
-                            && let Some((time, normal, point)) = meet(corners, best.map_or(1.0, |(time, ..)| time))
-                        {
+                        if let Some((time, normal, point)) = meet(corners, best.map_or(1.0, |(time, ..)| time)) {
                             best = Some((time, normal, point, face.materials[nearest(weights(point, corners), i)]));
                         }
                     }
@@ -559,6 +556,10 @@ mod tests {
             met(workspace:Raycast(over, down, margin), 33.5, up, V(33.3, 6, 31.7))
             met(workspace:Spherecast(over, 1.5, down, grow), 31.90184, up, V(33.3, 6, 31.7))
             met(workspace:Blockcast(CFrame.new(over), V(6, 6, 6), down, grow), 29.87952, up)
+            met(workspace:Spherecast(V(33.3, 8, 31.7), 1.5, V(1, 0, 0), grow), 0.33333, up, V(33.63333, 6, 31.7))
+            met(workspace:Blockcast(CFrame.new(33.3, 6.9, 31.7), size, V(1, 0, 0), grow), 0.8, up)
+            assert(workspace:Spherecast(V(33.3, 8, 31.7), 1.5, V(1, 4, 0), grow) == nil, "off the ground faster than it grows")
+            met(workspace:Blockcast(turn + V(63.3, 40, 31.7), size, down), 34.46086, slope, V(62.22897, 4.88551, 30.30698))
             assert(workspace:Spherecast(over, 1.5, down, without) == nil, "filtered out")
             local lid = Instance.new("Part")
             lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(8, 2, 8), V(33, 5.5, 32), workspace
@@ -568,6 +569,11 @@ mod tests {
             met(workspace:Raycast(over, down), 34, up)
             terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
             assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
+            -- (a negative side, over a Brick top at 4 with a part's top at 3 under it)
+            terrain:FillBlock(CFrame.new(132, 2, 32), V(64, 4, 64), M.Brick)
+            lid.Position = V(132, 2, 32)
+            local result = workspace:Blockcast(CFrame.new(132, 10, 32), V(2, -4, 2), V(0, -10, 0))
+            assert(result.Instance == terrain and math.abs(result.Distance - 4) < 1e-5, `{result.Instance} at {result.Distance}`)
         "#);
     }
 }
