@@ -240,6 +240,7 @@ public:
     std::vector<uint32_t> code;
 
     const unsigned int features = 0;
+    bool allowFma = true;
 
     // Maximum immediate argument to functions like add/sub/cmp
     static constexpr size_t kMaxImmediate = (1 << 12) - 1;

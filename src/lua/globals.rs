@@ -2194,6 +2194,47 @@ mod tests {
     }
 
     #[cfg(feature = "jit")]
+    fn is_native(lua: &mlua::Lua, function: &mlua::Function) -> bool {
+        unsafe extern "C" {
+            fn luau_codegen_is_native(state: *mut mlua::ffi::lua_State, idx: std::ffi::c_int) -> std::ffi::c_int;
+        }
+        let mut native = false;
+        // SAFETY: the function is the one argument exec_raw pushed, on top of the stack
+        unsafe { lua.exec_raw::<()>(function.clone(), |state| native = luau_codegen_is_native(state, -1) != 0).unwrap() };
+        native
+    }
+
+    // For e = 2^-27 in double precision and 2^-13 in single, (1+e)*(1-e) rounds to 1.
+    // Fusing the addition of -1 would give -e² instead of zero. Arguments keep both lerps out of constant folding.
+    #[cfg(feature = "jit")]
+    #[test]
+    fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
+        for jit in [false, true] {
+            if jit && unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+                continue;
+            }
+            let lua = mlua::Lua::new();
+            lua.sandbox(true).unwrap();
+            crate::cost::set_work_counting(&lua, true);
+            lua.enable_jit(jit);
+            let lerp = lua.load(r#"
+                local a, b, t, va, vb, vt = ...
+                local n = math.lerp(a, b, t)
+                local v = vector.lerp(va, vb, vt)
+                return n, v.X
+            "#).into_function().unwrap();
+            let e = 2.0_f64.powi(-27);
+            let ve = 2.0_f32.powi(-13);
+            let va = mlua::Vector::new(-1.0, 0.0, 0.0);
+            let vb = mlua::Vector::new(ve, 0.0, 0.0);
+            let (n, v) = lerp.call::<(f64, f64)>((-1.0, e, 1.0 - e, va, vb, 1.0 - ve)).unwrap();
+            assert_eq!(is_native(&lua, &lerp), jit);
+            assert_eq!(n.to_bits(), 0, "math.lerp, jit {jit}");
+            assert_eq!(v.to_bits(), 0, "vector.lerp, jit {jit}");
+        }
+    }
+
+    #[cfg(feature = "jit")]
     #[test]
     fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
         if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
@@ -2324,17 +2365,6 @@ mod tests {
             Interpreter,
             Modules,
             AllButScripts,
-        }
-        // Whether `function` runs native code (patches/luau/37-work-clocked-codegen.patch luau_codegen_is_native), read
-        // after the counters
-        fn is_native(lua: &mlua::Lua, function: &mlua::Function) -> bool {
-            unsafe extern "C" {
-                fn luau_codegen_is_native(state: *mut mlua::ffi::lua_State, idx: std::ffi::c_int) -> std::ffi::c_int;
-            }
-            let mut native = false;
-            // SAFETY: the function is the one argument exec_raw pushed, on top of the stack
-            unsafe { lua.exec_raw::<()>(function.clone(), |state| native = luau_codegen_is_native(state, -1) != 0).unwrap() };
-            native
         }
         let run_mode = |vm: Vm| -> (Snapshot, [bool; 5]) {
             let options = Options {
