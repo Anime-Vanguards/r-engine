@@ -421,7 +421,8 @@ struct Record {
     changes: Vec<(NameId, Track, Vec<(u32, Json)>)>,
     /// (frame, count, where it emitted from at the call)
     emits: Vec<(u32, f64, Option<Emission>)>,
-    clears: Vec<u32>,
+    /// (frame, whether it left the world then): a Clear() keeps what spawned in its frame, leaving the world does not
+    clears: Vec<(u32, bool)>,
     /// Its instance references the file holds (a beam's attachments, a model's PrimaryPart, a GUI's
     /// Adornee), as last recorded, and their changes after it appeared: (frame, property, the instance
     /// it then names), set actions naming that instance's path or none
@@ -2932,6 +2933,13 @@ enum FrameTimes {
     Clock(Vec<f64>),
 }
 
+/// A clear's time (a record's `clears`). What leaves the world is cleared just after its frame: r-object's Clear()
+/// keeps the particles born in its own frame, and a particle system out of the world has none (it takes no step).
+fn clear_time(inner: &Inner, (frame, left): (u32, bool)) -> f64 {
+    let at = time_of(inner, frame);
+    if left { round(at + 1e-5) } else { at }
+}
+
 fn time_of(inner: &Inner, frame: u32) -> f64 {
     let index = (frame as usize).wrapping_sub(1);
     let at = match &inner.times {
@@ -4397,7 +4405,7 @@ fn hide(record: &mut Record, engine: &Engine, frame: u32, cursor: Option<&stream
         Visibility::Switch { clear } => {
             change_with_cursor(record, enabled_name(engine), Track::Enabled, json!(false), frame, cursor);
             if clear {
-                record.clears.push(frame);
+                record.clears.push((frame, true));
             }
         }
         Visibility::Enabled => {
@@ -5640,7 +5648,7 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         if let Some(&index) = inner.by_id.get(&id)
             && inner.present.get(index).copied().unwrap_or(false)
         {
-            inner.touch(index).clears.push(frame);
+            inner.touch(index).clears.push((frame, false));
         }
     }
 
@@ -7092,8 +7100,8 @@ fn playback(inner: &Inner) -> Playback {
             let at = time_of(inner, *frame);
             actions.push((at, serialize_element(&SetAction { at, set: SingleField(property, &target_path), target })));
         }
-        for frame in &record.clears {
-            let at = time_of(inner, *frame);
+        for &clear in &record.clears {
+            let at = clear_time(inner, clear);
             actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target })));
         }
         for (frame, _, path) in &record.parents {
