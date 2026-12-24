@@ -3,8 +3,10 @@
 -- KeyframeSequences are packed (NumberPoses, keyframes at one time, keys before 0 s, one keyframe), the poses of
 -- rotations and easings without Studio's edit-session axis and angle, what a sequence poses before its first key and
 -- what one of Length 0 fires, every Motor6D and Bone a Pose names, FaceControls on a server, a stopped looped track's
--- drift, and the copies KeyframeSequenceProvider and AnimationClipProvider keep of an asset. A running game refuses
--- RegisterKeyframeSequence, so the capture serves the clips offline as the asset delivery's answers.
+-- drift, and the copies KeyframeSequenceProvider and AnimationClipProvider keep of an asset. A live game refuses
+-- RegisterKeyframeSequence (Studio's play test takes it), so the capture serves the clips offline as the asset
+-- delivery's answers.
+-- not measured (not-recordable): Roblox has no assets under these ids. The studio_anim probes play clips of the same kinds in Studio, registered there.
 P.sync()
 local RunService = game:GetService("RunService")
 local function Id(N)

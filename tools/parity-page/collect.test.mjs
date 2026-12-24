@@ -175,7 +175,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 	// (the probes Networking lists have records too: it fails on a listed probe without one)
 	const net = networkingRows({ 'loopback:remote_values': 1 });
 	// (tween_args is recorded in a Studio play test on both sides and character_placement by the automation tool; animation_clips
-	// was captured in a simulated session before that counted, so it isn't measured and has no results)
+	// has no recording that counts and says why, so it isn't measured and has no results)
 	const records = layout({
 		'probes-client.json': [probe('tween_args', ['a', 'b', 'c'], [[1, 'B']]), probe('animation_clips', ['x'], []), ...net.client],
 		'probes-server.json': [probe('tween_args', ['a'], []), ...net.server],
@@ -206,7 +206,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 		// (remote_values differs by a line in these records, which counts once its expected lines have an allowed source)
 		const differing = recording('tools/parity/expected/loopback/remote_values.txt') ? 1 : 0;
 		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback') - differing]);
-		assert.ok(client.notMeasured.some((f) => f.name === 'animation_clips' && f.reason === 'old-source'));
+		assert.ok(client.notMeasured.some((f) => f.name === 'animation_clips' && f.reason === 'not-recordable'));
 		assert.ok(paired.failing.some((f) => f.name === 'character_placement'));
 		// (every total is what matches, differs and isn't measured, and no case that differs says in its note that it wasn't measured)
 		for (const g of data.categories.flatMap((c) => c.groups)) {
