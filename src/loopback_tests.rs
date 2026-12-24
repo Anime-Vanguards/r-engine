@@ -184,6 +184,48 @@ print("later:", Here(), game:GetService("Players").LocalPlayer.Character)
     }
 }
 
+/// A harness's client has its copies of StarterPlayerScripts' children when its Client part starts, as a joining client does (Studio
+/// 0.751: tools/parity/probes/loopback/player_join.luau), and starts none of the place's scripts among them, then or later
+#[test]
+fn a_harness_client_has_its_player_scripts_and_starts_none() {
+    let root = scratch("harness-player-scripts");
+    std::fs::create_dir_all(root.join("client/Lib")).unwrap();
+    std::fs::write(root.join("client/Main.client.luau"), "print('the place\'s script ran')").unwrap();
+    std::fs::write(root.join("client/Lib/Value.luau"), "return { Of = script:GetFullName() }").unwrap();
+    std::fs::write(
+        root.join("default.project.json"),
+        r#"{"name": "Copies", "tree": {"$className": "DataModel", "StarterPlayer": {"StarterPlayerScripts": {"$path": "client"}}}}"#,
+    )
+    .unwrap();
+    let harness = r#"
+return {
+	Server = function() end,
+	Client = function()
+		local Scripts = game:GetService("Players").LocalPlayer.PlayerScripts
+		local Names = {}
+		for _, Child in Scripts:GetChildren() do
+			table.insert(Names, Child.ClassName .. " " .. Child.Name)
+		end
+		table.sort(Names)
+		print("copies:", table.concat(Names, ", "))
+		print("module:", require(Scripts.Lib.Value).Of)
+		task.wait(0.5)
+		print("later:", #Scripts:GetChildren())
+	end,
+}
+"#;
+    let file = root.join("Copies.luau");
+    std::fs::write(&file, harness).unwrap();
+    let words: Vec<String> = ["--harness", &file.to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy(), "--run-context", "loopback", "--seconds", "1"].iter().map(|s| s.to_string()).collect();
+    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let lines = lines(&summary);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(has(&lines, "client print: copies: Folder Lib, LocalScript Main"), "{lines:#?}");
+    assert!(has(&lines, "client print: module: Players.Player.PlayerScripts.Lib.Value"), "{lines:#?}");
+    assert!(has(&lines, "client print: later: 2"), "{lines:#?}");
+    assert!(!lines.iter().any(|line| line.contains("the place's script ran")), "{lines:#?}");
+}
+
 /// Each side answers RunService and Players as its own: the server has the joining player in Players and no LocalPlayer,
 /// the client its LocalPlayer of the same name and UserId; PlayerAdded fires on the server for the join
 #[test]

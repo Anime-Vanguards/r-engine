@@ -638,7 +638,8 @@ pub fn boot(lua: &Lua, engine: &Rc<Engine>, side: Side) -> Result<(), String> {
 }
 
 /// StarterPlayer.StarterPlayerScripts' children, copied into the local player's PlayerScripts as a joining client does
-fn copy_player_scripts(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn copy_player_scripts(engine: &Rc<Engine>) {
     let Some(player) = engine.world().local_player else { return };
     let game = engine.world().game;
     let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return };

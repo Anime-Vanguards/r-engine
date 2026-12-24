@@ -1576,10 +1576,16 @@ fn begin_server_entry(client_lua: &Lua, client: &Rc<Engine>, harness: Option<&st
 fn begin_side(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, side: crate::loopback::Side, session: bool) -> Result<Begun, String> {
     use crate::loopback::Side;
     let boots = args.harness.is_empty();
-    // (a harness's client starts the copies it was sent before its harness, as a client's own scripts start before a job runs
-    // on it; a client that boots the place's own scripts starts them with the rest)
-    if side == Side::Client && !boots && crate::player_scripts::wanted(engine, session) {
-        crate::player_scripts::start_on_client(lua, engine).map_err(|error| error.to_string())?;
+    // (a harness's client gets its copies of StarterPlayerScripts' children before its harness runs, as any joining client does, but starts
+    // none of the place's scripts among them: tools/parity/probes/loopback/player_join.luau. It starts Roblox's default ones, as a
+    // client's own scripts start before a job runs on it. A client that boots the place's own scripts copies and starts them with the rest)
+    if side == Side::Client && !boots {
+        let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
+        crate::loopback::copy_player_scripts(engine);
+        quiet.leave(&mut engine.state.borrow_mut());
+        if crate::player_scripts::wanted(engine, session) {
+            crate::player_scripts::start_on_client(lua, engine).map_err(|error| error.to_string())?;
+        }
     }
     let defaults = side == Side::Server && crate::player_scripts::wanted(engine, session);
     if defaults {

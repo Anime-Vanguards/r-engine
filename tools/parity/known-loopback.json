@@ -18,31 +18,21 @@
 	"clients_order": [
 		{
 			"line": "client3: players 3,2,1,4 children 3,2,1,4 joins J2,J1,J3,J4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so the folders the server makes as each player comes in are all made after every client joined and arrive in order; the real session's clients joined one after another, so a later client was sent the earlier ones with its join, in an order of the join stream (clients_join_lists). The players' order matches: r-engine lists a later client's earlier players with the last first"
+			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a later client is sent what came in before it with its join, in an order of the session's join stream (clients_join_lists), where r-engine sends each list in the order it came in. The players' order matches: r-engine lists a later client's earlier players with the last first"
 		},
 		{
 			"line": "client4: players 4,3,1,2 children 4,3,1,2 joins J3,J1,J2,J4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so the folders the server makes as each player comes in are all made after every client joined and arrive in order; the real session's clients joined one after another, so a later client was sent the earlier ones with its join, in an order of the join stream (clients_join_lists). The players' order matches: r-engine lists a later client's earlier players with the last first"
-		}
-	],
-	"player_join": [
-		{
-			"line": "client: PlayerGui={} Backpack={} PlayerScripts=",
-			"why": "a client that runs a test's own script gets no copies of StarterPlayerScripts' children, so that a game's scripts don't run beside the test; one that runs the place's own scripts gets them (src/loopback/mod.rs, copy_player_scripts)"
-		},
-		{
-			"line": "client: spawned PlayerGui={ScreenGui:JoinGui} Backpack={Tool:JoinTool} PlayerScripts=",
-			"why": "a client that runs a test's own script gets no copies of StarterPlayerScripts' children, so that a game's scripts don't run beside the test; one that runs the place's own scripts gets them (src/loopback/mod.rs, copy_player_scripts)"
+			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a later client is sent what came in before it with its join, in an order of the session's join stream (clients_join_lists), where r-engine sends each list in the order it came in. The players' order matches: r-engine lists a later client's earlier players with the last first"
 		}
 	],
 	"clients_join_lists": [
 		{
 			"line": "client3: joins K1,J2a,J2b,J2c,J1b,J1c,J1a,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike and a third gave client 4 another `long` line, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
 			"line": "client3: nest N2,N1,N3,N4 N2:n1,n2,n3 N1:n2,n3,n1 N3:n1,n2,n3 N4:n1,n2,n3",
-			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so what the server makes as each player comes in and the delay after is all made after every client joined; the real session's clients joined one after another, ten seconds apart, so each player's items and the one two seconds on came in before the next player; a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike and a third gave client 4 another `long` line, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
 		},
 		{
 			"line": "client2: before B6,B1,B2,B3,B4,B5",

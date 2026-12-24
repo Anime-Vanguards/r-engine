@@ -290,7 +290,8 @@ pub fn animate(engine: &Engine, r6: bool) -> Option<Arc<[u8]>> {
 }
 
 /// A loopback client run by a harness, which starts none of the place's scripts: its copies of the defaults it was sent (the
-/// children of `StarterPlayerScripts` of [`NAMES`]), put into its `PlayerScripts` and started there as a client starts them
+/// children of `StarterPlayerScripts` of [`NAMES`]), started in its `PlayerScripts` as a client starts them, and put there first where
+/// the client has no copies yet (a host's own client: record/run.rs `begin_server`)
 pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()> {
     let Some(player) = engine.world().local_player else { return Ok(()) };
     let game = engine.world().game;
@@ -306,7 +307,10 @@ pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()>
     }
     let mut copies = Vec::new();
     for child in sent {
-        if let Some(copy) = crate::lua::instance::clone(engine, child) {
+        let name = engine.state.borrow().dom.at(child).name.clone();
+        if let Some(copy) = crate::lua::instance::find_first_child(engine, scripts, Some(name.as_bytes()), false) {
+            copies.push(copy);
+        } else if let Some(copy) = crate::lua::instance::clone(engine, child) {
             let _ = crate::lua::instance::set_parent(engine, copy, Some(scripts));
             copies.push(copy);
         }
