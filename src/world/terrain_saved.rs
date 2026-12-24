@@ -17,7 +17,7 @@
 //! SetMaterialSlot set (the Terrain's `Materials`), so a cell of a custom slot has the slot and no material for it.
 use glam::IVec3;
 
-use super::terrain::{CHUNK, Cell, Voxels, voxels_on};
+use super::terrain::{CHUNK, Cell, voxels_on};
 use crate::{
     Engine,
     value::Value,
@@ -53,12 +53,10 @@ pub(crate) fn load(engine: &Engine) {
     if saved.as_bytes().is_empty() {
         return;
     }
-    let mut voxels = Voxels::default();
-    if read(saved.as_bytes(), MOST, |cell, value| voxels.set(cell, value)).is_none() {
+    // (set as a script sets them, so that a later Clear sends the clients the blocks it emptied)
+    if read(saved.as_bytes(), MOST, |cell, value| state.terrain.set(cell, value)).is_none() {
         drop(state);
         engine.warn("Workspace.Terrain: r-engine cannot read the voxels its file saved (SmoothGrid); not loaded".to_owned());
-    } else if let Some(cells) = voxels.copy() {
-        state.terrain.receive(&cells);
     }
 }
 
@@ -68,7 +66,7 @@ fn read(saved: &[u8], most: usize, mut each: impl FnMut(IVec3, Cell)) -> Option<
     if chunks(saved)? > most {
         return None;
     }
-    runs(saved, |block, from, to, cell| {
+    runs(saved, |_, block, from, to, cell| {
         for index in from as i32..to as i32 {
             each(block * BLOCK + within(index), cell);
         }
@@ -77,14 +75,12 @@ fn read(saved: &[u8], most: usize, mut each: impl FnMut(IVec3, Cell)) -> Option<
 
 /// How many chunks the blocks of `saved` fill cells of, from its runs alone
 fn chunks(saved: &[u8]) -> Option<usize> {
-    let (mut count, mut last, mut filled) = (0, None, 0_u8);
-    runs(saved, |block, from, to, _| {
-        // (a block given again starts over at its first cell)
-        if last.is_none_or(|(held, end)| held != block || from < end) {
+    let (mut count, mut last, mut filled) = (0, 0, 0_u8);
+    runs(saved, |nth, _, from, to, _| {
+        if nth != last {
             count += filled.count_ones() as usize;
-            filled = 0;
+            (last, filled) = (nth, 0);
         }
-        last = Some((block, to));
         // (a chunk's cells lie in rows of 16)
         for row in from as i32 / CHUNK..=(to as i32 - 1) / CHUNK {
             let half = within(row * CHUNK) / CHUNK;
@@ -99,11 +95,12 @@ fn within(index: i32) -> IVec3 {
     IVec3::new(index % BLOCK, index / (BLOCK * BLOCK), index / BLOCK % BLOCK)
 }
 
-/// Hands `each` every run of filled cells: its block, its first cell's index and the one after its last, and the cell. None when
-/// `saved` is not such a file, or ends too early
-fn runs(saved: &[u8], mut each: impl FnMut(IVec3, usize, usize, Cell)) -> Option<()> {
+/// Hands `each` every run of filled cells: which of the file's blocks it is in (one given again is another), where that block is, the
+/// run's first cell's index and the one after its last, and the cell. None when `saved` is not such a file, or ends too early
+fn runs(saved: &[u8], mut each: impl FnMut(usize, IVec3, usize, usize, Cell)) -> Option<()> {
     let mut rest = saved.strip_prefix(&START)?;
     let mut block = IVec3::ZERO;
+    let mut nth = 0;
     while !rest.is_empty() {
         let (place, after) = rest.split_first_chunk::<12>()?;
         rest = after;
@@ -131,10 +128,11 @@ fn runs(saved: &[u8], mut each: impl FnMut(IVec3, usize, usize, Cell)) -> Option
                 return None;
             }
             if material != 0 && occupancy != 0 {
-                each(block, at, end, Cell { material, occupancy });
+                each(nth, block, at, end, Cell { material, occupancy });
             }
             at = end;
         }
+        nth += 1;
     }
     Some(())
 }
@@ -227,6 +225,10 @@ mod tests {
         // (a cell in each of two chunks of a block, and blocks of Air, which fill nothing)
         assert_eq!(chunks(&[START.to_vec(), block(0, 0, 0, &[128, 14, 2 | 128, 1], 17)].concat()), Some(2));
         assert_eq!(chunks(&[START.to_vec(), block(0, 0, 0, &[], 0).repeat(9)].concat()), Some(0));
+        // (a block given again whose runs go on after where the first one's ended)
+        let again = [START.to_vec(), block(0, 0, 0, &[2], 1), block(0, 0, 0, &[0, 2], 2)].concat();
+        assert!(read(&again, 1, |_, _| panic!("a cell")).is_none());
+        assert_eq!((chunks(&again), read(&again, 2, |_, _| ())), (Some(2), Some(())));
     }
 
     /// The cells a binary and an XML place saved are the Terrain's when scripts start; broken ones are none, and warned of.
