@@ -468,7 +468,8 @@ fn studio_shows(engine: &Engine, name: &str) -> bool {
 
 /// Whether a game script's GetService or FindService of `name` answers nil in this run: [`HIDDEN_SERVICES`] in a play run and in an
 /// edit run given `--identity 2` (a game script's code: Options::edit_plugin), and in any run a name of them r-engine knows no class of
-/// (the client knows every one; r-engine would raise "is not a valid Service name").
+/// (the client knows every one; r-engine would raise "is not a valid Service name") or only a bare one of (reflection.rs
+/// `TOOL_SERVICES`: what an edit session's code gets of those isn't measured).
 fn hidden_service(engine: &Engine, name: &str) -> bool {
     if HIDDEN_SERVICES.binary_search(&name).is_err() {
         return !engine.options.edit_mode() && !engine.options.server() && name == "ClusterPacketCache";
@@ -478,7 +479,7 @@ fn hidden_service(engine: &Engine, name: &str) -> bool {
     if (name == "SpawnerService" && players::spawner_made(&engine.state.borrow())) || studio_shows(engine, name) {
         return false;
     }
-    !engine.options.edit_plugin() || engine.reflection.class_id(name).is_none()
+    !engine.options.edit_plugin() || engine.reflection.class_id(name).is_none() || crate::reflection::TOOL_SERVICES.contains(&name)
 }
 
 /// What a game script's GetService raises in a play run for a service its side lacks and may not make (measured likewise): a client's

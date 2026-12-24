@@ -33,7 +33,8 @@ fn dom_names() -> FxHashSet<&'static str> {
 }
 
 /// Each entry of [`GONE_CLASSES`] and [`GONE_NAMES`] is a name rbx-dom's database still lists (one it no longer lists is no
-/// longer loaded or known, and its entry is dead), and each of [`NEWER_CLASSES`] a class it lists that the dump has not.
+/// longer loaded or known, and its entry is dead), and each of [`NEWER_CLASSES`] a class it lists that the dump has not. Of those
+/// the engine has [`TOOL_SERVICES`] alone, each a service with Instance's properties and no more.
 #[test]
 fn gone_and_newer_entries_are_names_rbx_doms_database_lists() {
     let database = rbx_reflection_database::get().unwrap();
@@ -45,7 +46,14 @@ fn gone_and_newer_entries_are_names_rbx_doms_database_lists() {
     let reflection = Reflection::shared().unwrap();
     for &name in NEWER_CLASSES {
         assert!(database.classes.contains_key(name), "{name}");
-        assert!(reflection.class_id(name).is_none(), "{name} is loaded");
+        assert!(reflection.class_id(name).is_none() || TOOL_SERVICES.contains(&name), "{name} is loaded");
+    }
+    let instance = reflection.class_by_name("Instance").unwrap();
+    for &name in TOOL_SERVICES {
+        let class = reflection.class_by_name(name).unwrap();
+        assert!(class.service && !class.creatable && reflection.is_a(class.id, "Instance"), "{name}");
+        assert_eq!(class.properties.len(), instance.properties.len(), "{name}");
+        assert!(crate::services::HIDDEN_SERVICES.binary_search(&name).is_ok(), "{name}");
     }
 }
 

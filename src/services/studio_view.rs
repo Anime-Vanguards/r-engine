@@ -2,13 +2,14 @@
 //! (the command bar's) or `--identity 5` (a plugin's), what it spawns and the modules it requires. A game script gets nil for every one
 //! (services/mod.rs HIDDEN_SERVICES); Studio's own code gets some, by every route. Measured: identity 4 on Roblox 0.747 (a playing
 //! client's and a server's job, two captures each), identity 5 in a Studio 0.748 playtest (a local plugin in its server and client, two
-//! playtests): tools/parity/probes/plugin_services.luau.
+//! playtests), and code with identity 4's capabilities in the client of a Studio 0.751 play test (two sessions):
+//! tools/parity/probes/plugin_services.luau.
 //!
 //! - GetService answers the services [`SEEN`] lists for the code's identity and side (made the first time, as a game script's are);
 //!   FindService, an index of the DataModel, FindFirstChild, FindFirstChildOfClass and a listing of the DataModel's children find each
-//!   once it is made, and the ones the DataModel holds from the start ([`held`]: CoreGui, and at identity 5 StudioService and
-//!   ScriptEditorService) before anything asks. Its threads and modules see them alike (a spawned thread, a module's chunk and the
-//!   function it returns).
+//!   once it is made, and the ones the DataModel holds from the start ([`held`]: CoreGui, and at identity 5 or in a Studio play test's
+//!   client StudioService and ScriptEditorService) before anything asks. Its threads and modules see them alike (a spawned thread, a
+//!   module's chunk and the function it returns).
 //! - A game script still gets nil for them after Studio's own code made them: GetService, FindService, an index (nil, not an error),
 //!   FindFirstChild, FindFirstChildOfClass, FindFirstChildWhichIsA, and GetChildren and GetDescendants leave them out. (An
 //!   ObjectValue holding one reads nil for a game script as well; r-engine hands it over: an open item.)
@@ -26,37 +27,41 @@ const FOUR_CLIENT: u8 = 1;
 const FOUR_SERVER: u8 = 2;
 const FIVE_CLIENT: u8 = 4;
 const FIVE_SERVER: u8 = 8;
+/// (identity 4 in a Studio play test's client; [`FOUR_CLIENT`] is a client's outside Studio, `--studio false`)
+const FOUR_STUDIO_CLIENT: u8 = 16;
 
 /// The services Studio's own code gets in a play run where a game script gets nil, with who gets each ([`FOUR_CLIENT`]...): of every
-/// service a game script gets nil for, those GetService answers at identity 4 (Roblox 0.747) and 5 (Studio 0.748) on a playing
-/// client and a server. Sorted.
+/// service a game script gets nil for, those GetService answers at identity 4 (Roblox 0.747; a Studio client's 0.751) and 5 (Studio
+/// 0.748) on a playing client and a server. Sorted.
 const SEEN: &[(&str, u8)] = &[
+    ("BranchService", FOUR_STUDIO_CLIENT),
     ("ClusterPacketCache", FOUR_SERVER | FIVE_SERVER),
     ("ConfigureServerService", FIVE_SERVER),
-    ("ControllerService", FIVE_CLIENT),
-    ("CoreGui", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("DraftsService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("DraggerService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("HSRDataContentProvider", FIVE_CLIENT),
-    ("InstanceFileSyncService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("LuaWebService", FIVE_CLIENT | FIVE_SERVER),
-    ("MeshContentProvider", FIVE_CLIENT),
-    ("PlaceSettings", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("PluginConnectionService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("PluginGuiService", FIVE_CLIENT | FIVE_SERVER),
-    ("ProcessInstancePhysicsService", FIVE_CLIENT | FIVE_SERVER),
-    ("RemoteDebuggerServer", FIVE_CLIENT | FIVE_SERVER),
-    ("ScriptDebuggerService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("ScriptEditorService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("SerializationService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("SolidModelContentProvider", FIVE_CLIENT),
+    ("ControllerService", FIVE_CLIENT | FOUR_STUDIO_CLIENT),
+    ("CoreGui", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("DebuggerManager", FOUR_STUDIO_CLIENT),
+    ("DraftsService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("DraggerService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("HSRDataContentProvider", FIVE_CLIENT | FOUR_STUDIO_CLIENT),
+    ("InstanceFileSyncService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("LuaWebService", FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("MeshContentProvider", FIVE_CLIENT | FOUR_STUDIO_CLIENT),
+    ("PlaceSettings", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("PluginConnectionService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("PluginGuiService", FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("ProcessInstancePhysicsService", FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("RemoteDebuggerServer", FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("ScriptDebuggerService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("ScriptEditorService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("SerializationService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("SolidModelContentProvider", FIVE_CLIENT | FOUR_STUDIO_CLIENT),
     ("SpawnerService", FOUR_SERVER | FIVE_SERVER),
-    ("StudioCaptureService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("StudioDeviceSimulatorService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("StudioService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("TeamCreateData", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("TeamCreateService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER),
-    ("VersionControlService", FOUR_CLIENT | FOUR_SERVER),
+    ("StudioCaptureService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("StudioDeviceSimulatorService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("StudioService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("TeamCreateData", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("TeamCreateService", FOUR_CLIENT | FOUR_SERVER | FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT),
+    ("VersionControlService", FOUR_CLIENT | FOUR_SERVER | FOUR_STUDIO_CLIENT),
 ];
 
 /// The bit of [`SEEN`] that is the run's, when its harness is Studio's own code in a play run
@@ -65,6 +70,7 @@ fn run_bit(engine: &Engine) -> Option<u8> {
         return None;
     }
     match (engine.options.identity, engine.options.server()) {
+        (4, false) if engine.options.studio => Some(FOUR_STUDIO_CLIENT),
         (4, false) => Some(FOUR_CLIENT),
         (4, true) => Some(FOUR_SERVER),
         (5, false) => Some(FIVE_CLIENT),
@@ -87,9 +93,11 @@ pub fn sees(lua: &Lua, engine: &Engine, name: &str) -> bool {
 }
 
 /// Whether the DataModel holds `name` from the start for Studio's own code (found by FindService, an index and a search before
-/// anything asks: CoreGui at identity 4 and 5, StudioService and ScriptEditorService at 5, as a Studio playtest holds them)
+/// anything asks: CoreGui at identity 4 and 5, StudioService and ScriptEditorService at 5 and in a Studio play test's client at 4, as a
+/// Studio playtest holds them)
 pub fn held(engine: &Engine, name: &str) -> bool {
-    name == "CoreGui" || (engine.options.identity == 5 && matches!(name, "StudioService" | "ScriptEditorService"))
+    let tools = matches!(run_bit(engine), Some(FIVE_CLIENT | FIVE_SERVER | FOUR_STUDIO_CLIENT));
+    name == "CoreGui" || (tools && matches!(name, "StudioService" | "ScriptEditorService"))
 }
 
 /// The service `name` for Studio's own code: the DataModel's, or one made now (no ServiceAdded) and kept as one a game script does not

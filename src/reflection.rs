@@ -665,6 +665,15 @@ pub const NEWER_CLASSES: &[&str] = &[
     "VoxelBuffer", "WindowProtocolService", "WrapContentProvider", "WrapDeformMeshProvider",
 ];
 
+/// Services Studio keeps for its own tools that its own code gets in a play test (services/studio_view.rs), and that no source the
+/// engine loads describes: rbx-dom's description of them is one of [`NEWER_CLASSES`], and PlaceSettings it has none of. Each is a class
+/// with Instance's members alone, so that GetService can answer one; no other code gets one (services::hidden_service).
+#[doc(hidden)]
+pub const TOOL_SERVICES: &[&str] = &[
+    "BranchService", "InstanceFileSyncService", "PlaceSettings", "PluginConnectionService", "ScriptDebuggerService", "StudioCaptureService",
+    "StudioDeviceSimulatorService",
+];
+
 /// Whether the engine loads rbx-dom's description of a class (one the dump has, or one beyond it a 0.747 client knows).
 #[doc(hidden)]
 pub fn takes_dom_class(name: &str) -> bool {
@@ -1925,6 +1934,13 @@ impl Reflection {
                     defaults.insert(self.intern(property_name), raw);
                 }
                 self.classes[id as usize].raw_defaults = Some(defaults);
+            }
+        }
+        for &name in TOOL_SERVICES {
+            if !self.class_ids.contains_key(name) {
+                let id = self.new_class(name);
+                superclass_names.push(Some("Instance".to_string()));
+                self.classes[id as usize].service = true;
             }
         }
     }

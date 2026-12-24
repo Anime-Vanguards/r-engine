@@ -5542,8 +5542,9 @@ end
 
 /// Which of the services a game script gets nil for Studio's own code gets, by its identity and side (measured: identity 4 on
 /// Roblox 0.747, 5 in a Studio 0.748 playtest; services/studio_view.rs SEEN), and which the DataModel holds for it from the start
-/// (CoreGui at both; StudioService and ScriptEditorService at 5). LuaWebService and RemoteDebuggerServer are every script's in a
-/// Studio play test (unmodified Studio 0.751, identity 2: tools/parity/probes/service_access.luau)
+/// (CoreGui at both; StudioService and ScriptEditorService at 5, and at 4 in the client of a Studio 0.751 play test, though not in a
+/// client outside Studio). LuaWebService and RemoteDebuggerServer are every script's in a Studio play test (unmodified Studio 0.751,
+/// identity 2: tools/parity/probes/service_access.luau)
 #[test]
 fn studio_code_gets_the_services_of_its_identity() {
     let harness = r##"return function(Context)
@@ -5559,7 +5560,9 @@ fn studio_code_gets_the_services_of_its_identity() {
 end
 "##;
     let answers = |identity: &str, server: bool| harness_lines(&format!("studio-services-{identity}"), harness, server, &["--identity", identity]);
-    assert_eq!(answers("4", false), ["Instance nil nil | Instance nil Instance Instance nil"]);
+    assert_eq!(answers("4", false), ["Instance Instance Instance | Instance nil Instance Instance nil"]);
+    let live = harness_lines("studio-services-live", harness, false, &["--identity", "4", "--studio", "false"]);
+    assert_eq!(live, ["Instance nil nil | Instance nil nil nil nil"]);
     assert_eq!(answers("4", true), ["Instance nil nil | Instance Instance Instance Instance nil"]);
     assert_eq!(answers("5", false), ["Instance Instance Instance | nil nil Instance Instance nil"]);
     assert_eq!(answers("5", true), ["Instance Instance Instance | nil Instance Instance Instance nil"]);
