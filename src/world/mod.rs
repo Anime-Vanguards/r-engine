@@ -48,6 +48,7 @@ mod region;
 pub mod sound;
 pub(crate) mod sound_rules;
 pub mod terrain;
+pub(crate) mod terrain_saved;
 mod terrain_cells;
 mod terrain_colors;
 pub mod wireframe;

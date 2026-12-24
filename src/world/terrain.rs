@@ -108,7 +108,7 @@ impl Cell {
 }
 
 /// Cells along a chunk's side
-const CHUNK: i32 = 16;
+pub(super) const CHUNK: i32 = 16;
 const CHUNK_CELLS: usize = (CHUNK * CHUNK * CHUNK) as usize;
 
 /// A chunk's cells, shared with the copies a loopback server sent until one side writes ([`Changes`])

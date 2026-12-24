@@ -6532,6 +6532,53 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The cells a place saved on the server and its client, which loads no file of its own: there after the join, and gone from both
+/// once the server clears them.
+#[test]
+fn a_places_saved_terrain_reaches_its_client_and_is_cleared_there() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::BinaryString};
+    let dir = scratch("saved-terrain");
+    let harness = dir.join("Terrain.luau");
+    let source = r##"
+return {
+	Server = function()
+		game:GetService("Players").PlayerAdded:Wait()
+		task.wait(0.2)
+		workspace.Terrain:Clear()
+	end,
+	Client = function() end,
+}
+"##;
+    std::fs::write(&harness, source).unwrap();
+    // (one block at the origin, all of it Grass)
+    let cells = [vec![1, 5], vec![0; 12], [2 | 128, 255].repeat(128)].concat();
+    let terrain = InstanceBuilder::new("Terrain").with_name("Terrain").with_property("SmoothGrid", BinaryString::from(cells));
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_child(terrain)));
+    let place = dir.join("terrain.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let spec = ProjectSpec { snapshots: vec![place.to_string_lossy().replace('\\', "/")], ..ProjectSpec::default() };
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
+    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+    loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
+    let filled = || {
+        let server = client.engine.with_server(|_, server| server.state.borrow().terrain.count()).unwrap();
+        (server, client.engine.state.borrow().terrain.count())
+    };
+    assert_eq!(filled(), (32 * 32 * 32, 32 * 32 * 32));
+    for _ in 0..60 {
+        crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
+    }
+    assert_eq!(filled(), (0, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The server's Terrain on its client, with both on one thread and with the server on its own (a split pair's join, its messages in
 /// their Send form): the cells filled before the join are there at its first frame, those filled, edited and cleared while it plays
 /// follow, and after every step the client's cells are the server's of at most a few frames before. A server that never touches the
