@@ -2217,12 +2217,14 @@ mod tests {
             lua.sandbox(true).unwrap();
             crate::cost::set_work_counting(&lua, true);
             lua.enable_jit(jit);
+            // The compiler marks a top-level chunk without loops cold. Check the function it returns.
             let lerp = lua.load(r#"
-                local a, b, t, va, vb, vt = ...
-                local n = math.lerp(a, b, t)
-                local v = vector.lerp(va, vb, vt)
-                return n, v.X
-            "#).into_function().unwrap();
+                return function(a, b, t, va, vb, vt)
+                    local n = math.lerp(a, b, t)
+                    local v = vector.lerp(va, vb, vt)
+                    return n, v.X
+                end
+            "#).eval::<mlua::Function>().unwrap();
             let e = 2.0_f64.powi(-27);
             let ve = 2.0_f32.powi(-13);
             let va = mlua::Vector::new(-1.0, 0.0, 0.0);
