@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1280x719), 22 of 22 lines alike in two sessions
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1280x719), 22 of 22 lines alike in two sessions; recording terrain-mouse-2026-12-23
 # captured: 2026-12-23
 ground Terrain Top 33.64 6.00 31.70
 ground at a slant Terrain Top 31.63 6.00 35.67

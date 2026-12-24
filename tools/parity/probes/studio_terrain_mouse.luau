@@ -1,10 +1,8 @@
 -- parity: capture=hand
--- parity-page: input group="Terrain and the mouse"
 -- What the PlayerMouse's Target, TargetSurface and Hit say of smooth terrain and its water: from above, at a slant, from the side and
 -- from below, on a slope and a ball, behind and before a part, level with one, and with a TargetFilter. The camera is turned until the
 -- mouse's ray is the one asked for, wherever the mouse is. Captured by hand: a LocalScript in StarterPlayerScripts of an empty place, in
 -- a Studio play test.
--- members: Mouse.Target, Mouse.TargetSurface, Mouse.Hit, Mouse.TargetFilter
 local Mouse, Camera, Terrain = game:GetService("Players").LocalPlayer:GetMouse(), workspace.CurrentCamera, workspace.Terrain
 local V, M = Vector3.new, Enum.Material
 Camera.CameraType = Enum.CameraType.Scriptable

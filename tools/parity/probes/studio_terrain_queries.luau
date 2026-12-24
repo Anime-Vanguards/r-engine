@@ -1,9 +1,8 @@
 -- parity: capture=hand
--- parity-page: physics group="Terrain queries"
 -- What the overlap queries and the Region3 queries say of smooth terrain: only IsRegion3Empty and IsRegion3EmptyWithIgnoreList see its
 -- cells, by the cell, and GetPartsInPart refuses the Terrain itself. Captured by hand: a Script in ServerScriptService of an empty
 -- place, in a Studio play test.
--- members: WorldRoot:GetPartBoundsInBox, WorldRoot:GetPartBoundsInRadius, WorldRoot:GetPartsInPart, WorldRoot:FindPartsInRegion3, WorldRoot:IsRegion3Empty, WorldRoot:IsRegion3EmptyWithIgnoreList
+-- members: WorldRoot:GetPartBoundsInBox, WorldRoot:GetPartBoundsInRadius, WorldRoot:GetPartsInPart
 local Terrain = workspace.Terrain
 local V, M = Vector3.new, Enum.Material
 local function Names(Parts)
