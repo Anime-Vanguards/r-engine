@@ -3523,6 +3523,7 @@ pub fn reset(engine: &Engine, module: InstanceId) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::settle;
 
     /// The stamp the mount saved when it listed a module is not the file's: a module edited after the listing is read
     /// again (source and bytecode), and one deleted after it is not found.
@@ -3609,15 +3610,6 @@ mod tests {
         assert_eq!(read_file_hashed(&engine, &raw_path, false, true).unwrap().hash, Some(raw_key.2), "kept with the text from then on");
         assert_eq!(hashes(), before + 2);
         let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// Waits until a file written or changed just now is settled ([`crate::files::FileStamp::SETTLE`]), and a little more.
-    fn settle() {
-        #[cfg(windows)]
-        let settle = std::time::Duration::from_nanos(crate::files::FileStamp::SETTLE * 100);
-        #[cfg(not(windows))]
-        let settle = std::time::Duration::from_nanos(crate::files::FileStamp::SETTLE);
-        std::thread::sleep(settle + std::time::Duration::from_millis(15));
     }
 
     /// (a) A file the module store knows by its stamp, and whose content's bytecode it holds, is loaded without being

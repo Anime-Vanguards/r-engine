@@ -884,6 +884,16 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     })
 }
 
+/// Waits until a file written or changed just now is settled ([`FileStamp::SETTLE`]), and a little more.
+#[cfg(test)]
+pub(crate) fn settle() {
+    #[cfg(windows)]
+    let settle = std::time::Duration::from_nanos(FileStamp::SETTLE * 100);
+    #[cfg(not(windows))]
+    let settle = std::time::Duration::from_nanos(FileStamp::SETTLE);
+    std::thread::sleep(settle + std::time::Duration::from_millis(15));
+}
+
 #[cfg(test)]
 mod tests {
     #[cfg(feature = "bundles")]
@@ -923,7 +933,7 @@ mod tests {
         // the stamp's age is measured from the read's start: a file written just now is not settled, however long the
         // reader takes afterwards (a compile, a wait for a processor) before it asks
         assert!(read.started >= before && read.started <= super::now_ticks(), "the clock is read with the read");
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        super::settle();
         assert!(by_path.settled_at(super::now_ticks()) || !by_path.strict(), "(by now the stamp is older than the settle time)");
         // (the read above began when it did: this thread may have waited for a processor between the write and the read)
         assert_eq!(read.settled(), by_path.settled_at(read.started), "a read is judged by when it began");

@@ -1084,7 +1084,7 @@ Written from the public reference alone, not measured. What it leaves open repor
 - All Luau HTTP requests are disabled.
 - `ReflectionService`'s entries iterate their keys in another order than a client's ("ReflectionService").
 - Subnormal numbers flush to zero only on x86-64 (the float mode above); an AArch64 or WebAssembly build keeps them. The VM's C++ rounds after each multiplication and addition on every target (`patches/luau/44-no-fused-floats.patch`).
-- Primary development platform is Windows (Linux/macOS are built and smoke-tested in CI; off-Windows `r-engine serve` cannot detect stale dead PIDs via `alive()`, and memory checks use `/proc/meminfo` on Linux only).
+- Primary development platform is Windows (Linux/macOS are built and smoke-tested in CI; `r-engine serve` checks the recorded process's executable on Windows, Linux and macOS, and memory checks use `/proc/meminfo` on Linux only).
 
 ## Compiled-in data files
 

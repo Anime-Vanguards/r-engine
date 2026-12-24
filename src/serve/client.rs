@@ -215,10 +215,38 @@ fn alive(pid: u32) -> bool {
     let mut size = name.len() as u32;
     let image = (unsafe { QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut size) } != 0).then(|| String::from_utf16_lossy(&name[..size as usize]));
     unsafe { CloseHandle(process) };
-    running && image.is_some_and(|image| Path::new(&image).file_name().is_some_and(|file| file.to_string_lossy().to_ascii_lowercase().starts_with("r-engine")))
+    running && image.is_some_and(|image| service_image(Path::new(&image)))
 }
 
-#[cfg(not(windows))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn service_image(path: &Path) -> bool {
+    path.file_name().is_some_and(|file| file.to_string_lossy().to_ascii_lowercase().starts_with("r-engine"))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn alive(pid: u32) -> bool {
+    process_image(pid).is_some_and(|image| service_image(&image))
+}
+
+#[cfg(target_os = "linux")]
+fn process_image(pid: u32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/exe")).ok()
+}
+
+#[cfg(target_os = "macos")]
+fn process_image(pid: u32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn proc_pidpath(pid: i32, buffer: *mut std::ffi::c_void, size: u32) -> i32;
+    }
+    let pid = i32::try_from(pid).ok()?;
+    let mut image = [0u8; 4096]; // PROC_PIDPATHINFO_MAXSIZE
+    // SAFETY: the buffer is writable for the supplied size. A failed lookup returns no path.
+    let len = unsafe { proc_pidpath(pid, image.as_mut_ptr().cast(), image.len() as u32) };
+    (len > 0).then(|| PathBuf::from(std::ffi::OsStr::from_bytes(&image[..len as usize])))
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn alive(_pid: u32) -> bool {
     true
 }
@@ -645,12 +673,17 @@ mod tests {
     }
 
     /// A record whose process is gone, or whose pid another program has now, names no service.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     #[test]
     fn a_dead_or_foreign_pid_is_no_service() {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        assert!(process_image(std::process::id()).is_some_and(|image| crate::files::same_file(&image, &std::env::current_exe().unwrap())), "a live process has an image");
         assert!(!alive(std::process::id()), "this test binary is not an r-engine binary");
-        let mut child = test_process("cmd").args(["/D", "/C", "exit 0"]).spawn().unwrap();
+        let mut child = test_process(std::env::current_exe().unwrap()).arg("--list").spawn().unwrap();
         let pid = child.id();
         child.wait().unwrap();
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        assert!(process_image(pid).is_none(), "a reaped child has no image");
         assert!(!alive(pid), "an exited process");
     }
 
