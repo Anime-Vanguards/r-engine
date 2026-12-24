@@ -337,7 +337,7 @@ pub mod float32 {
     /// `0.5 / component` times a term of the upper triangle (G3D's Matrix3::toAxisAngle; it fits the measured lines).
     pub fn to_axis_angle(r: &Rot) -> (Vec3, f32) {
         let cos = (0.5 * (((r[0][0] + r[1][1]) + r[2][2]) - 1.0)).clamp(-1.0, 1.0);
-        let angle = cos.acos();
+        let angle = if cos == -1.0 { std::f32::consts::PI } else { cos.acos() };
         if angle == 0.0 {
             return ([1.0, 0.0, 0.0], 0.0);
         }

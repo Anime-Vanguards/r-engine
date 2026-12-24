@@ -788,6 +788,9 @@ Is(Line(CFrame.Angles(0, 0.0007, 0)), "0 1 0 0.00069053395418450236")
 Is(Line(CFrame.new(0, 0, 0, 0.99999994, 0, 0, 0, 1, 0, 0, 0, 1)), "1 0 0 0")
 Is(Line(CFrame.new(0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994)), "0 0 0 0.00048828125")
 Is(Line(CFrame.Angles(math.pi - 0.0003, 0, 0)), "1 0 0 3.1412472724914551")
+-- pi-exact in axis_angle_small: no trig in the constructor, and the half turn's angle is float32 pi.
+local Axis, Angle = CFrame.new(0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, -1):ToAxisAngle()
+assert(Axis == Vector3.yAxis and string.unpack("<I4", string.pack("<f", Angle)) == 0x40490fdb)
 -- a half turn: the axis from the largest diagonal term
 Is(Line(CFrame.Angles(math.pi - 1e-8, 0, 0)), "1 -0 0 3.1415927410125732")
 Is(Line(CFrame.Angles(0, math.pi, 0)), "0 1 0 3.1415927410125732")
