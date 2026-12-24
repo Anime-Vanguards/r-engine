@@ -155,12 +155,18 @@ const BUILT_IN_IMAGES: &[&str] = &[
     "textures/ui/Scroll/scroll-top.png",
 ];
 
+/// Files Studio 0.751 loads that no file of its install holds (studio_preload_files), with or without an install.
+const HELD_ELSEWHERE: &[(Kind, &str)] = &[(Kind::Mesh, "fonts/sword.mesh"), (Kind::Image, "textures/SpawnLocation.png"), (Kind::Image, "textures/SwordTexture.png")];
+
 /// Whether the file an `rbxasset://` id names is present. The user's own Studio install takes precedence.
 fn content_file(engine: &Engine, path: &str, kind: Kind) -> bool {
     let path = path.replace('\\', "/");
     // (a file of that folder, not a path out of it)
     if path.split('/').any(|part| part.is_empty() || part == "." || part == ".." || part.contains(':')) {
         return false;
+    }
+    if HELD_ELSEWHERE.iter().any(|&(held, file)| held == kind && path.eq_ignore_ascii_case(file)) {
+        return true;
     }
     let Some(root) = extension(engine).install.get_or_init(crate::player_scripts::install) else {
         return kind == Kind::Image && BUILT_IN_IMAGES.iter().any(|file| path.eq_ignore_ascii_case(file));

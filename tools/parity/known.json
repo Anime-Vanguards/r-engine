@@ -2180,11 +2180,5 @@
 			"line": "SpecialMesh.MeshId of no asset ",
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
-	],
-	"studio_preload_files": [
-		{
-			"line": "SpecialMesh before ",
-			"why": "Studio loads rbxasset://fonts/sword.mesh, which no file of its install holds; r-engine goes by the install's own files"
-		}
 	]
 }
