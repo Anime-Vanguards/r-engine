@@ -199,14 +199,17 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	const here = path.join(root, "tools", "parity");
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
-		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
+		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
 		fs.writeFileSync(path.join(here, "probes", "waits.luau"), 'print("a client")\n');
 		fs.writeFileSync(path.join(here, "probes", "loopback", "waits.luau"), '-- parity: loopback seconds=5\n--- server\nP.player()\nprint("a server")\n--- client\nprint("a client")\n');
-		const run = (...args) => spawnSync(process.execPath, [path.join(here, "run.mjs"), "--r-engine", rEngine || process.execPath, ...args, "waits"], { encoding: "utf8", env: { ...process.env, R_INTERFACE_STATE_DIR: path.join(root, "state") } });
+		// A temporary folder can be reached through a link, as /var is on macOS.
+		const linked = path.join(root, "linked");
+		fs.symlinkSync(here, linked, process.platform === "win32" ? "junction" : "dir");
+		const run = (...args) => spawnSync(process.execPath, [path.join(linked, "run.mjs"), "--r-engine", rEngine || process.execPath, ...args, "waits"], { encoding: "utf8", env: { ...process.env, R_INTERFACE_STATE_DIR: path.join(root, "state") } });
 		const paired = run("--loopback");
 		assert.match(paired.stdout, /^waits +no expected output/m, paired.stderr);
 		assert.match(paired.stdout, /^ +no expected file: tools\/parity\/expected\/loopback\/waits\.txt\b/m);

@@ -21,6 +21,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "../release/script.mjs";
 import { headerSource } from "../parity-page/collect.mjs";
 import { captureCommand } from "./capture-command.mjs";
 
@@ -928,4 +929,4 @@ function main() {
 	process.exitCode = failed ? 1 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();
