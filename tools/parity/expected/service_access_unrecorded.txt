@@ -1,0 +1,4 @@
+# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-11-28
+CoreScriptSyncService | nil | nil | nil | nil | err CoreScriptSyncService is not a valid member of DataModel "<game>"
+InsertService | inst InsertService/InsertService | inst InsertService/InsertService | inst InsertService/InsertService | inst InsertService/InsertService | inst InsertService/InsertService

@@ -1,3 +1,20 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
-delay-frames heartbeat-long-1-wait=2 heartbeat-long-1=2 heartbeat-long-2-wait=3 heartbeat-long-2=3 heartbeat-long-3-wait=4 heartbeat-long-3=4 heartbeat-short-1-wait=1 heartbeat-short-1=1 heartbeat-short-2-wait=2 heartbeat-short-2=2 heartbeat-short-3-wait=3 heartbeat-short-3=3
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 18 of 18 lines all 3 sessions print alike; frame time 239.9 fps (mean 4.17 ms, sd 0.83 ms, 1.99-6.62 ms over 60 Heartbeats) / 238.7 fps (mean 4.19 ms, sd 0.81 ms, 1.99-5.99 ms over 60 Heartbeats) / 239.8 fps (mean 4.17 ms, sd 0.86 ms, 2.01-6.04 ms over 60 Heartbeats); recording parity-server/task_delay_time/2026-12-23-193605-3c506b
+# captured: 2026-12-23
+Heartbeat long 1 task.delay in the first phase due
+Heartbeat long 1 task.wait in the first phase due
+Heartbeat long 2 task.delay in the first phase due
+Heartbeat long 2 task.wait in the first phase due
+Heartbeat long 3 task.delay in the first phase due
+Heartbeat long 3 task.wait in the first phase due
+Heartbeat short 1 task.delay in the first phase due
+Heartbeat short 1 task.wait in the first phase due
+Heartbeat short 2 task.delay in the first phase due
+Heartbeat short 2 task.wait in the first phase due
+Heartbeat short 3 task.delay in the first phase due
+Heartbeat short 3 task.wait in the first phase due
+Heartbeat whole 1 task.delay in the first phase due
+Heartbeat whole 1 task.wait in the first phase due
+Heartbeat whole 2 task.delay in the first phase due
+Heartbeat whole 2 task.wait in the first phase due
+Heartbeat whole 3 task.delay in the first phase due
+Heartbeat whole 3 task.wait in the first phase due

@@ -1,0 +1,7 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 5 of 5 lines all 3 sessions print alike; frame time 79 fps (mean 12.66 ms, sd 34.69 ms, 0.00-216.32 ms over 60 Heartbeats) / 173.4 fps (mean 5.77 ms, sd 11.47 ms, 1.00-92.57 ms over 60 Heartbeats) / 239.1 fps (mean 4.18 ms, sd 0.98 ms, 0.00-6.96 ms over 60 Heartbeats); recording parity/docs_datastore_limits/2026-12-23-090250-93c921
+# captured: 2026-12-23
+data store name of 50 characters: error
+data store name of 51 characters: error
+scope of 50 characters: error
+scope of 51 characters: error
+probe-error DataStore can't be accessed from client

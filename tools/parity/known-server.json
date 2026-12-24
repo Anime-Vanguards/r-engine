@@ -1691,60 +1691,172 @@
 	],
 	"service_access": [
 		{
-			"line": "ConfigureServerService | nil | nil | nil | nil | err ConfigureServerService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetImportService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "LuaWebService | nil | nil | nil | nil | err LuaWebService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetManagerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetQualityService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "CollaboratorsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "PackageService | nil | inst PackageService/Instance | inst PackageService/Instance | inst PackageService/Instance | err PackageService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "PathfindingService | nil | inst PathfindingService/Instance | inst PathfindingService/Instance | inst PathfindingService/Instance | err PathfindingService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "CrossDMScriptChangeListener | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "ProcessInstancePhysicsService | nil | nil | nil | nil | err ProcessInstancePhysicsService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DataStoreService | nil | inst DataStoreService/DataStoreService",
+			"why": "two Studio 0.751 recordings disagree: here FindService gives nil before the first GetService, while starting_tree's recording holds the service from the start, which r-engine follows"
 		},
 		{
-			"line": "PublishService | nil | inst PublishService/Instance | inst PublishService/Instance | inst PublishService/Instance | err PublishService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DebuggerConnectionManager | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "RemoteDebuggerServer | nil | nil | nil | nil | err RemoteDebuggerServer is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DebuggerManager | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "ServiceVisibilityService | nil | inst ServiceVisibilityService/Instance | inst ServiceVisibilityService/Instance | inst ServiceVisibilityService/Instance | err ServiceVisibilityService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DraggerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "StudioTestService | nil | inst StudioTestService/Instance | inst StudioTestService/Instance | inst StudioTestService/Instance | err StudioTestService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "ExplorerServiceVisibilityService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "VideoScreenCaptureService | nil | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | err VideoScreenCaptureService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "IXPService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "AnimationFromVideoCreatorService | nil | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | err AnimationFromVideoCreatorService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "LegacyStudioBridge | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "SerializationService | nil | nil | nil | nil | err SerializationService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "LuauScriptAnalyzerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "MaterialGenerationService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "MessageBusService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "PluginConnectionService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "PluginGuiService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RbxAnalyticsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RobloxPluginGuiService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptChangeService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptCloneWatcherHelper | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptDebuggerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptEditorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptRegistrationService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "SpawnerService | inst SpawnerService/SpawnerService",
+			"why": "Studio's play test makes SpawnerService when a player's character loads, and this recording read it after one had. The runner's server has no player"
+		},
+		{
+			"line": "StudioAssetService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioCaptureService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioDeviceEmulatorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioDeviceSimulatorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioPublishService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioSdkService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioWidgetsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TeamCreateService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TelemetryService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TemporaryScriptService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TutorialService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		}
 	]
 }
