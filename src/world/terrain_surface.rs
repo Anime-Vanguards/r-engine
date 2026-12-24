@@ -2,7 +2,7 @@
 //!
 //! It is a surface net (Gibson, "Constrained elastic surface nets", 1998) over the cells' centres, as measured in Studio 0.751 with
 //! rays from above and from six sides (tools/parity/probes/studio_terrain_surface.luau, two sessions alike):
-//! - Every cell with an occupancy above 0 is solid, but Water. The surface crosses the line from a solid cell's centre to an empty
+//! - Every cell that is not empty is solid, one filled to a 256th too, but Water. The surface crosses the line from a solid cell's centre to an empty
 //!   neighbour's at the solid cell's occupancy: over a full cell it lies half a cell above the cell's top, over a half full one at its top.
 //! - Each cube of 8 centres the surface passes through has one vertex, the mean of the crossings on its edges (a lone full cell
 //!   reaches 4/3 stud from its centre on each side), and the material of its fullest cell, the lower index of equals.
@@ -16,7 +16,7 @@
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
 //! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
-//! material, and 60 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
+//! material, and 68 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
 //! the next PostSimulation; here it does at once.
 use glam::{DVec3, I64Vec3, IVec3, Vec3};
 
@@ -47,7 +47,7 @@ impl Face {
 }
 
 pub(super) fn solid(cell: Cell) -> bool {
-    cell.occupancy != 0 && cell.material != WATER
+    !cell.is_empty() && cell.material != WATER
 }
 
 /// The centre of a cell
@@ -56,7 +56,7 @@ pub(super) fn centre(cell: I64Vec3) -> Vec3 {
 }
 
 fn water(cell: Cell) -> bool {
-    cell.occupancy != 0 && cell.material == WATER
+    cell.material == WATER
 }
 
 /// The vertex of the cube of 8 cells from `cube` up, from the centre of `cube`, and its material: of the solid cells' surface, or of
@@ -71,7 +71,7 @@ fn vertex(voxels: &Voxels, cube: I64Vec3, wet: bool) -> (Vec3, u8) {
         if !filled(cell) {
             continue;
         }
-        if cell.occupancy > fullest.occupancy || cell.occupancy == fullest.occupancy && cell.material < fullest.material {
+        if cell.steps() > fullest.steps() || cell.steps() == fullest.steps() && cell.material < fullest.material {
             fullest = cell;
         }
         for bit in [4, 2, 1] {
@@ -252,10 +252,10 @@ mod tests {
         top
     }
 
-    /// studio_terrain_surface.luau "flat": over a slab 4 studs high, a top cell of occupancy 0.1 to 1 puts the ground at 6.41 to 10
+    /// studio_terrain_surface.luau "flat": over a slab 4 studs high, a top cell of occupancy 0.1 to 1 puts the ground at 6.41 to 10, and one of a 256th at 6.015625
     #[test]
     fn a_flat_top_lies_at_its_occupancy_above_the_cells_centre() {
-        for (byte, height) in [(0, 6.0), (25, 6.40625), (127, 8.0), (255, 10.0)] {
+        for (byte, height) in [(0, 6.015625), (25, 6.40625), (127, 8.0), (255, 10.0)] {
             let mut voxels = Voxels::default();
             for x in 0..5 {
                 for z in 0..5 {
@@ -263,7 +263,7 @@ mod tests {
                     voxels.set(IVec3::new(x, 1, z), Cell { material: index("Grass"), occupancy: byte });
                 }
             }
-            let cell = IVec3::new(2, i32::from(byte > 0), 2);
+            let cell = IVec3::new(2, 1, 2);
             assert_eq!(centre(cell.as_i64vec3()).y + top(&voxels, cell), height, "{byte}");
         }
     }

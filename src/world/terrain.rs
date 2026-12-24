@@ -93,12 +93,12 @@ impl Cell {
     }
 
     /// Whether nothing is in it (one filled to 1/256 has the byte 0 too)
-    fn is_empty(self) -> bool {
+    pub(super) fn is_empty(self) -> bool {
         self.material == AIR
     }
 
     /// How full it is in 256ths, 0 for an empty cell
-    fn steps(self) -> u16 {
+    pub(super) fn steps(self) -> u16 {
         if self.is_empty() { 0 } else { u16::from(self.occupancy) + 1 }
     }
 

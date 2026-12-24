@@ -1,10 +1,9 @@
 -- parity: capture=hand
--- parity-page: physics group="Terrain surface"
 -- Where a ray meets smooth terrain: its height for each occupancy, around lone cells, over a step, a wedge and a blob of random
--- occupancies, the material it reads at a border, water with and without IgnoreWater, rays from inside and below, filters and shape
--- casts. Every ray waits for a physics step after the write, except the one that shows the wait. Captured by hand: a Script in
--- ServerScriptService of an empty place, in a Studio play test.
--- members: WorldRoot:Raycast, WorldRoot:Spherecast, WorldRoot:Blockcast, WorldRoot:FindPartOnRay, RaycastParams.IgnoreWater
+-- occupancies, the least a cell holds, the material it reads at a border, water with and without IgnoreWater, rays from inside and
+-- below, filters and shape casts. Every ray waits for a physics step after the write, except the one that shows the wait. Captured by
+-- hand: a Script in ServerScriptService of an empty place, in a Studio play test.
+-- members: WorldRoot:Raycast, WorldRoot:Spherecast, WorldRoot:Blockcast, RaycastParams.IgnoreWater
 local Terrain = workspace.Terrain
 local V, M = Vector3.new, Enum.Material
 local Dry, Wet = RaycastParams.new(), RaycastParams.new()
@@ -182,6 +181,17 @@ for _, Side in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, V
 		end
 		print(`blob {N(Side.X)} {N(Side.Y)} {N(Side.Z)} {Row}`, table.concat(Read, " "))
 	end
+end
+-- the least a cell can hold, a 256th: over a full cell, whose top is at 4, and alone, where its centre is at 42
+local Least = { { "Grass", M.Grass }, { "Brick", M.Brick }, { "Water", M.Water } }
+for Index, Case in Least do
+	Fill(Index * 12, 0, 140, 8, 1, 8, if Index == 3 then M.Grass else Case[2], 1)
+	Fill(Index * 12, 1, 140, 8, 1, 8, Case[2], 0.001)
+	Fill(Index * 12, 10, 150, 1, 1, 1, Case[2], 0.001)
+end
+Settle()
+for Index, Case in Least do
+	print(`least {Case[1]}`, Height(Index * 48 + 16.3, 576.3, Wet), Height(Index * 48 + 2, 602, Wet))
 end
 Terrain:Clear()
 print("done")

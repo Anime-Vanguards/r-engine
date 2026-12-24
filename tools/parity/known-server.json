@@ -1503,14 +1503,6 @@
 			"why": "in Studio a ray meets a change of the cells only after the next PostSimulation; in r-engine at once"
 		},
 		{
-			"line": "flat 0.2 ",
-			"why": "WriteVoxels keeps 0.2 and 0.4 a 256th higher than Studio does (world/terrain.rs), which puts the ground 0.02 stud higher"
-		},
-		{
-			"line": "flat 0.4 ",
-			"why": "WriteVoxels keeps 0.2 and 0.4 a 256th higher than Studio does (world/terrain.rs), which puts the ground 0.02 stud higher"
-		},
-		{
 			"line": "sphere",
 			"why": "a sphere or block cast meets no Terrain in r-engine yet"
 		},
