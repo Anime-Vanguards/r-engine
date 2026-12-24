@@ -2968,3 +2968,163 @@ fn a_turned_objects_children_are_placed_in_float32() {
         Is(Overhang.AbsolutePosition, 532.700745, 268.108917, "20")"#,
     );
 }
+
+/// Studio 0.751.0.7511587, two rendered clients per recording, automation/client/nested-list-sizes/20261224T004808
+/// and nested-list-{axes/20261224T005015, flex/20261224T005301, basis/20261224T005355}. Each expectation
+/// gives the parent, row and last item. Both copies of a duplicated row must have the same size.
+#[test]
+fn automatic_lists_measure_nested_items_in_the_available_cross_axis() {
+    let lines = run(
+        r#"
+        return function(Target)
+            local function Frame(parent, size, auto, class)
+                local f = Instance.new(class or "Frame")
+                f.Size = size
+                f.AutomaticSize = Enum.AutomaticSize[auto or "None"]
+                f.Parent = parent
+                return f
+            end
+            local function List(parent, horizontal, gap)
+                local list = Instance.new("UIListLayout", parent)
+                list.FillDirection = horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+                list.Padding = UDim.new(0, gap or 0)
+                return list
+            end
+            local function Pad(parent)
+                local pad = Instance.new("UIPadding", parent)
+                pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 7), UDim.new(0, 13)
+            end
+            local function Cap(parent)
+                Instance.new("UISizeConstraint", parent).MaxSize = Vector2.new(180, 400)
+            end
+            local function Size(f)
+                local v = f.AbsoluteSize
+                return string.format("%gx%g", v.X, v.Y)
+            end
+            local function Check(name, o, expected)
+                local container = Frame(Target, UDim2.fromOffset(250, 200), nil, o.scroll and "ScrollingFrame")
+                if o.scroll then container.CanvasSize = UDim2.fromOffset(250, 200) end
+                local parent = Frame(container, UDim2.fromOffset(o.w or 0, o.h or 0), o.auto or "XY")
+                if not o.bare then List(parent, o.flip, o.gap) end
+                if o.pad then Pad(parent) end
+                if o.cap then Cap(parent) end
+
+                local span = o.scale or 1
+                local box = o.flip and UDim2.new(0, 0, span, 0) or UDim2.new(span, o.offset or 0, 0, o.plain and 20 or o.rowH or 0)
+                local row = Frame(parent, box, (o.plain or o.static) and "None" or o.flip and "X" or "Y")
+                if o.rpad then Pad(row) end
+                if o.rcap then Cap(row) end
+                local item
+                if not o.plain then
+                    local holder = row
+                    if o.deep then
+                        List(row, false)
+                        holder = Frame(row, UDim2.fromScale(1, 0), "Y")
+                    end
+                    if not o.unlisted then
+                        local list = List(holder, not o.flip and not o.vertical, o.space)
+                        if o.fillList then list.HorizontalFlex = Enum.UIFlexAlignment.Fill end
+                    end
+                    if not o.solo then Frame(holder, UDim2.fromOffset(16, 16)) end
+                    local share, extra = o.share or 1, o.extra or 0
+                    if o.flip then
+                        item = Frame(holder, UDim2.new(0, 14, share, extra))
+                    elseif o.fixed then
+                        item = Frame(holder, UDim2.new(share, extra, 0, 14))
+                    else
+                        item = Frame(holder, UDim2.new(share, extra, 0, 0), "Y", "TextLabel")
+                        item.Font, item.TextSize, item.Text = Enum.Font.BuilderSans, 14, "Row"
+                    end
+                    if not o.noFlex then
+                        local flex = Instance.new("UIFlexItem", item)
+                        flex.FlexMode = Enum.UIFlexMode[o.flex or "Shrink"]
+                        if o.flex == "Custom" then flex.GrowRatio, flex.ShrinkRatio = 1, 1 end
+                    end
+                end
+                local other
+                if o.two then
+                    other = row:Clone()
+                    other.Parent = parent
+                end
+                local actual = Size(parent) .. " " .. Size(row) .. (item and " " .. Size(item) or "")
+                if actual ~= expected then print(name, actual, "expected", expected) end
+                if other and other.AbsoluteSize ~= row.AbsoluteSize then print(name, Size(other)) end
+                container:Destroy()
+            end
+            Check("shrink", {}, "250x16 250x16 234x14")
+            Check("solo", {solo = true}, "250x14 250x14 250x14")
+            Check("overflow", {noFlex = true}, "266x16 266x16 266x14")
+            Check("plain", {plain = true}, "250x20 250x20")
+            Check("bare", {plain = true, bare = true}, "0x20 0x20")
+            Check("horizontal", {flip = true}, "16x200 16x200 14x184")
+            Check("horizontalOverflow", {flip = true, noFlex = true}, "16x216 16x216 14x216")
+            Check("x", {auto = "X", h = 60}, "250x60 250x16 234x14")
+            Check("y", {auto = "Y", w = 120}, "120x16 120x16 104x14")
+            Check("two", {two = true, gap = 9}, "250x41 250x16 234x14")
+            Check("space", {space = 6}, "250x16 250x16 228x14")
+            Check("spaceOverflow", {space = 6, noFlex = true}, "272x16 272x16 272x14")
+            Check("pad", {pad = true}, "250x16 230x16 214x14")
+            Check("rowPad", {rpad = true}, "250x16 250x16 214x14")
+            Check("cap", {cap = true}, "180x16 180x16 164x14")
+            Check("rowCap", {rcap = true}, "180x16 180x16 164x14")
+            Check("deep", {deep = true}, "250x16 250x16 234x14")
+            Check("grow", {flex = "Grow"}, "266x16 266x16 266x14")
+            Check("fill", {flex = "Fill"}, "250x16 250x16 234x14")
+            Check("custom", {flex = "Custom"}, "250x16 250x16 234x14")
+            Check("scroll", {scroll = true}, "250x16 250x16 234x14")
+            Check("half", {scale = 0.5}, "125x16 62.5x16 46.5x14")
+            Check("offset", {offset = -30}, "220x16 190x16 174x14")
+            Check("halfLabel", {share = 0.5}, "141x16 141x16 70.5x14")
+            Check("small", {share = 0, extra = 24}, "40x16 40x16 24x14")
+            Check("fixed", {fixed = true}, "250x16 250x16 234x14")
+            Check("fixedOverflow", {fixed = true, noFlex = true}, "266x16 266x16 266x14")
+            Check("unlisted", {unlisted = true}, "250x16 250x16 250x14")
+            Check("vertical", {vertical = true}, "250x30 250x30 250x14")
+            Check("horizontalSmall", {flip = true, share = 0, extra = 24}, "16x40 16x40 14x24")
+            Check("horizontalHalf", {flip = true, scale = 0.5}, "16x100 16x50 14x34")
+            Check("horizontalHalfChild", {flip = true, share = 0.5}, "16x116 16x116 14x58")
+            Check("horizontalUnlisted", {flip = true, unlisted = true}, "16x200 16x200 14x200")
+            Check("unlistedHalf", {unlisted = true, share = 0.5}, "125x16 125x16 62.5x14")
+            Check("unlistedFixed", {unlisted = true, fixed = true}, "250x16 250x16 250x14")
+            Check("static", {static = true, fixed = true}, "0x0 0x0 0x14")
+            Check("staticSmall", {static = true, share = 0, extra = 24, fixed = true}, "0x0 0x0 0x14")
+            Check("staticOverflow", {static = true, noFlex = true, fixed = true}, "266x0 266x0 266x14")
+            Check("smallGrow", {share = 0, extra = 24, flex = "Grow"}, "40x16 40x16 24x14")
+            Check("smallFill", {share = 0, extra = 24, flex = "Fill"}, "40x16 40x16 24x14")
+            Check("capOverflow", {rcap = true, noFlex = true}, "180x16 180x16 180x14")
+            Check("deepOverflow", {deep = true, noFlex = true}, "266x16 266x16 266x14")
+            Check("deepSmall", {deep = true, share = 0, extra = 24}, "40x16 40x16 24x14")
+            Check("tooWide", {share = 0, extra = 320, noFlex = true}, "336x16 336x16 320x14")
+            Check("staticHeight", {static = true, rowH = 20, fixed = true}, "0x20 0x20 0x14")
+            Check("staticHeightSmall", {static = true, rowH = 20, fixed = true, share = 0, extra = 24}, "0x20 0x20 0x14")
+            Check("staticText", {static = true, rowH = 20}, "0x20 0x20 0x14")
+            Check("staticGrow", {static = true, rowH = 20, fixed = true, flex = "Grow"}, "0x20 0x20 0x14")
+            Check("staticUnlisted", {static = true, rowH = 20, fixed = true, unlisted = true}, "250x20 250x20 250x14")
+            Check("staticNoFlex", {static = true, rowH = 20, fixed = true, noFlex = true}, "266x20 266x20 266x14")
+            Check("staticHalf", {static = true, rowH = 20, fixed = true, share = 0.5}, "0x20 0x20 0x14")
+            Check("fixedGrow", {fixed = true, share = 0, extra = 24, flex = "Grow"}, "40x16 40x16 24x14")
+            Check("halfGrow", {share = 0.5, flex = "Grow"}, "141x16 141x16 125x14")
+            Check("halfFill", {share = 0.5, flex = "Fill"}, "141x16 141x16 125x14")
+            Check("wideShrink", {share = 0, extra = 320}, "250x16 250x16 234x14")
+            Check("staticWide", {static = true, rowH = 20, fixed = true, share = 0, extra = 320}, "0x20 0x20 0x14")
+            Check("staticSolo", {static = true, rowH = 20, fixed = true, solo = true}, "0x20 0x20 0x14")
+            Check("fixedSmall", {fixed = true, share = 0, extra = 24}, "40x16 40x16 24x14")
+            Check("staticBase", {static = true, rowH = 20, w = 60}, "60x20 60x20 44x14")
+            Check("staticOffset", {static = true, rowH = 20, offset = 22}, "44x20 44x20 28x14")
+            Check("staticAutoX", {static = true, rowH = 20, auto = "X", h = 60}, "0x60 0x20 0x14")
+            Check("staticVertical", {static = true, rowH = 20, vertical = true}, "0x20 0x20 0x4")
+            Check("staticListFlex", {static = true, rowH = 20, noFlex = true, fillList = true}, "0x20 0x20 0x14")
+            Check("staticNone", {static = true, rowH = 20, flex = "None"}, "0x20 0x20 0x14")
+            Check("autoHeight", {rowH = 20}, "250x20 250x20 234x14")
+            Check("autoListFlex", {noFlex = true, fillList = true}, "250x16 250x16 234.962x14")
+            Check("staticListOnly", {static = true, rowH = 20, noFlex = true, share = 0, extra = 24}, "40x20 40x20 24x14")
+            Check("staticPad", {static = true, rowH = 20, rpad = true}, "20x20 20x20 0x14")
+            Check("staticDeep", {static = true, rowH = 20, deep = true}, "250x20 250x20 234x14")
+            Check("halfGrowDeep", {deep = true, share = 0.5, flex = "Grow"}, "141x16 141x16 125x14")
+        end
+        "#,
+        1.0,
+        0.1,
+    );
+    assert!(lines.is_empty(), "{lines:#?}");
+}

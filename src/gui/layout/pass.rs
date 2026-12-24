@@ -1386,6 +1386,9 @@ impl<'a> Pass<'a> {
                     return;
                 }
                 let mut inner = child_record.clone();
+                if parent_record.measuring.is_some() && parent_record.align_start.is_some() {
+                    inner.cold_mut().measuring = Some((child_x, child_y));
+                }
                 if child_x {
                     inner.cold_mut().size_w = Some(inner.content.w);
                     inner.cold_mut().item_w = Some(inner.content.w);
@@ -1471,28 +1474,6 @@ impl<'a> Pass<'a> {
         }
         let (_, pad_right, _, pad_bottom) = self.padding_offsets(parent);
         (edge_x + pad_right * ratio, edge_y + pad_bottom * ratio)
-    }
-
-    /// HeldWidth: the width of what `item` holds in its own local units (its children and their
-    /// descendants laid out with the item 0 wide), plus its padding offsets.
-    fn held_width(&mut self, item: InstanceId, scale: f64, available: f64) -> f64 {
-        let item_scale = f32r(scale * self.own_scale(item));
-        let (pad_left, pad_right, _, _) = self.padding_offsets(item);
-        let mut probe = Record {
-            scale: item_scale,
-            content: Rect { x: pad_left * item_scale, y: 0.0, w: 0.0, h: 0.0 },
-            visible: true,
-            ..Record::default()
-        };
-        let cold = probe.cold_mut();
-        cold.available = if available < INF { Some(lmax(available - pad_left - pad_right, 0.0) * item_scale) } else { None };
-        cold.measuring = Some((true, false));
-        cold.size_w = Some(0.0);
-        cold.item_w = Some(0.0);
-        cold.sizing_w = Some(0.0);
-        let (extent_x, _) = self.layout_children(item, &probe, true, None);
-        let (deep_x, _) = self.descendant_extent(item, &probe, true, false, (false, false));
-        lmax(extent_x, deep_x) + pad_left + pad_right
     }
 
     /// Fast path of [`Self::compute_size`] for objects already known to have AutomaticSize None/Empty.
@@ -1860,26 +1841,6 @@ impl<'a> Pass<'a> {
                 }
                 if auto_y && inner_available_h < INF {
                     first.cold_mut().item_h = Some(inner_available_h * scale);
-                }
-            }
-            // (scale-width items of a vertical list that hold children count by what they hold)
-            if flow_items && auto_x && flow_class == Some(c_list) && self.code(styled::resolve(self.state, flow.unwrap()), self.l.ids.n.FillDirection) != E::HORIZONTAL {
-                let children = self.gui_children(id);
-                let mut held: Vec<(InstanceId, f64)> = Vec::new();
-                for &child in &children {
-                    let (_, child_auto_x, _) = self.automatic_axes(child);
-                    let holds = self.has_gui_children(child) && self.class(child) != self.l.ids.c.ScrollingFrame;
-                    if self.visible(child) && self.udim2(child, self.l.ids.n.Size)[0] != 0.0 && holds && !child_auto_x {
-                        let width = self.held_width(child, scale, inner_available / self.own_scale(child));
-                        match held.iter_mut().find(|(other, _)| *other == child) {
-                            Some(entry) => entry.1 = width,
-                            None => held.push((child, width)),
-                        }
-                    }
-                }
-                self.l.give_vec(children);
-                if !held.is_empty() {
-                    first.cold_mut().held_w = Some(Rc::new(held));
                 }
             }
             // Measured (layout-probe-autoaspect3, -autoaspect4, an options prompt): with a
@@ -2375,6 +2336,36 @@ impl<'a> Pass<'a> {
         }
     }
 
+    fn list_uses_flex(&self, layout: Part) -> bool {
+        let n = self.l.ids.n;
+        let list = styled::resolve(self.state, layout);
+        self.is_true(list, n.Wraps)
+            || self.code(list, n.HorizontalFlex) != E::NONE
+            || self.code(list, n.VerticalFlex) != E::NONE
+            || self.code(list, n.ItemLineAlignment) != E::AUTOMATIC
+    }
+
+    /// The cross-axis contribution of a list item whose Size scales with its automatic parent.
+    fn list_item_extent(&mut self, parent: InstanceId, record: &Record, child: InstanceId, entry: &Resolved, x: bool) -> f64 {
+        // A non-automatic flex container contributes its offsets alone (nested-list-basis:
+        // 0 for a full-width row, 20 with side padding, even with FlexMode.None on the item).
+        if !entry.is_automatic && let Some(list) = self.layout_object(child)
+            && list.class(self.state) == self.l.ids.c.UIListLayout
+            && (self.list_uses_flex(list) || self.state.dom.at(child).children.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some()))
+        {
+            let (left, right, top, bottom) = self.padding_offsets(child);
+            let size = self.udim2(child, self.l.ids.n.Size);
+            return if x { lmax(size[1], left + right) } else { lmax(size[3], top + bottom) };
+        }
+        let mut probe = self.place_child_resolved(child, record, entry.w, entry.h, Some((0.0, 0.0)), (0.0, 0.0),
+            Some((entry.base_w, entry.base_h)), entry.own_scale, entry.is_automatic, entry.visible);
+        probe.cold_mut().measuring = Some((x, !x));
+        probe.cold_mut().align_start = Some((x, !x));
+        let origin = (probe.x, probe.y, probe.scale);
+        let (w, h) = self.extent_visit(parent, child, &probe, None, x, !x, origin, (false, false));
+        if x { w } else { h }
+    }
+
     /// Flex grow / shrink ratios of a list item (UIFlexItem, or the layout's main-axis Fill).
     fn flex_ratios(&self, item: InstanceId, main_flex: u8) -> (f64, f64) {
         let flex = self.first_part_of(item, self.l.ids.c.UIFlexItem);
@@ -2495,7 +2486,8 @@ impl<'a> Pass<'a> {
             // An automatic list can shrink into the available room while measuring, but does
             // not grow to fill it. Growth uses the final box (Studio 0.751, auto_basis).
             let room = if horizontal { parent.available } else { parent.available_h };
-            let target = if main_measured { room.map_or(INF, |v| v / scale) } else { main_size };
+            // In a nested item's descendant pass the resolved content box already gives that room.
+            let target = if main_measured && parent.align_start.is_none() { room.map_or(INF, |v| v / scale) } else { main_size };
             if !main_measured || (line.main > target && shrink.iter().any(|&s| s > 0.0)) {
                 // (the items' own UISizeConstraints, in this container's units: none, an empty list)
                 limits.clear();
@@ -3023,6 +3015,15 @@ impl<'a> Pass<'a> {
         let n_anchor = self.l.ids.n.AnchorPoint;
         let n_auto = self.l.ids.n.AutomaticSize;
         let mut flex_axis = None;
+        // Only the first measure gives list items the available space. In the second they resolve
+        // their scales again against the size the first measure found.
+        let (measure_width, measure_height) = match layout {
+            Some(list) if measure && record.align_start.is_none() && record.measuring.is_some() && list.class(self.state) == self.l.ids.c.UIListLayout => {
+                let horizontal = self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) == E::HORIZONTAL;
+                (!horizontal && record.item_w.is_some(), horizontal && record.item_h.is_some())
+            }
+            _ => (false, false),
+        };
         for &child in &items {
             // Width a child may grow to (AutomaticSize X): the parent's available content width minus
             // the child's X position; children placed by a layout get the whole width.
@@ -3125,9 +3126,20 @@ impl<'a> Pass<'a> {
                     entry.h = lmax(entry.h, held);
                 }
             }
-            if let Some(held) = record.held_w.as_ref().and_then(|held| held.iter().find(|(c, _)| *c == child).map(|(_, w)| *w)) {
-                entry.w = held;
-                entry.base_w = held;
+            // Studio 0.751, nested-list-sizes: a scale-sized container contributes the extent of
+            // its contents on the automatic cross axis. Flex runs inside its resolved box: 16 + 250
+            // in 250 contributes 250 with Shrink and 266 without it.
+            if (measure_width || measure_height) && visible && self.has_gui_children(child) && self.class(child) != self.l.ids.c.ScrollingFrame {
+                let size = self.udim2(child, self.l.ids.n.Size);
+                let x = measure_width && size[0] != 0.0 && automatic != E::X && automatic != E::XY;
+                let y = measure_height && size[2] != 0.0 && automatic != E::Y && automatic != E::XY;
+                if x {
+                    entry.w = self.list_item_extent(id, record, child, &entry, true);
+                    entry.base_w = entry.w;
+                } else if y {
+                    entry.h = self.list_item_extent(id, record, child, &entry, false);
+                    entry.base_h = entry.h;
+                }
             }
             resolved.push(entry);
             text_boxes.push(text_box);
@@ -3243,15 +3255,8 @@ impl<'a> Pass<'a> {
             } else {
                 // Measured quirk (layout-probe-flexscale 72/72): in a flex list a UIScale'd item keeps
                 // its unscaled cross-axis size.
-                let (flex_list, horizontal_fill) = {
-                    let layout_ref = styled::resolve(self.state, layout);
-                    let flex_list = self.is_true(layout_ref, n.Wraps)
-                        || self.code(layout_ref, n.HorizontalFlex) != E::NONE
-                        || self.code(layout_ref, n.VerticalFlex) != E::NONE
-                        || self.code(layout_ref, n.ItemLineAlignment) != E::AUTOMATIC;
-                    let horizontal_fill = self.code(layout_ref, n.FillDirection) == E::HORIZONTAL;
-                    (flex_list, horizontal_fill)
-                };
+                let flex_list = self.list_uses_flex(layout);
+                let horizontal_fill = self.code(styled::resolve(self.state, layout), n.FillDirection) == E::HORIZONTAL;
                 // (the items' sizes in this frame's local units, their own UIScale included)
                 let mut local_sizes = std::mem::take(&mut self.l.list_scratch.sizes);
                 local_sizes.clear();

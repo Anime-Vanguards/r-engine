@@ -10,8 +10,10 @@ pub use r_engine_base::alloc;
 pub mod animation {
     pub use r_engine_anim::animation::*;
 }
+pub mod boot_pack {
+    pub use r_engine_kinds::boot_pack::*;
+}
 pub use r_engine_base::boundary;
-pub use r_engine_kinds::boot_pack;
 pub mod census {
     pub use r_engine_engine::census::*;
 }
@@ -49,6 +51,7 @@ pub mod instance {
 }
 pub mod launch {
     pub use r_engine_base::launch::in_base;
+    pub use r_engine_project::launch::in_project;
 }
 pub mod loopback {
     pub mod bridge {
@@ -236,6 +239,7 @@ pub mod meshes_collision {
 pub use r_engine_base::microprofile;
 pub mod mount {
     pub use r_engine_engine::mount::in_engine;
+    pub use r_engine_project::mount::in_project;
 }
 pub mod output {
     pub use r_engine_base::output::*;
@@ -268,8 +272,10 @@ pub mod profiler {
 pub mod project {
     pub use r_engine_engine::project::in_engine;
     pub use r_engine_kinds::project::in_kinds;
+    pub use r_engine_project::project::*;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
+        pub use r_engine_project::project::model_assets::*;
         pub mod conversion_digest {
             pub use r_engine_engine::project::model_assets::conversion_digest::*;
         }
@@ -304,6 +310,13 @@ pub mod project {
         pub use r_engine_engine::project::model_assets::in_engine::take_aliases;
         pub use r_engine_engine::project::model_assets::in_engine::warm;
     }
+    pub mod plan {
+        pub use r_engine_engine::project::plan::*;
+        pub mod codec {
+            pub use r_engine_engine::project::plan::codec::in_engine;
+            pub use r_engine_project::project::plan::codec::*;
+        }
+    }
     pub use r_engine_engine::project::in_engine::ProjectState;
     pub use r_engine_engine::project::in_engine::SnapshotPlan;
     pub use r_engine_engine::project::in_engine::apply_studio_names;
@@ -328,7 +341,6 @@ pub mod project {
     pub use r_engine_engine::project::in_engine::studio_share;
     pub use r_engine_engine::project::in_engine::take_studio;
     pub use r_engine_engine::project::in_engine::use_studio_hierarchy;
-    pub use r_engine_engine::project::plan;
     pub use r_engine_engine::project::plan::LazyImport;
     pub use r_engine_engine::project::plan::ModelPlan;
     pub use r_engine_engine::project::plan::PlanProps;
@@ -342,12 +354,16 @@ pub mod project {
     pub use r_engine_kinds::project::in_kinds::SPARE_ROOT_LISTINGS;
 }
 pub mod record {
+    pub mod encode {
+        pub use r_engine_project::record::encode::in_project;
+    }
     pub use r_engine_engine::record::in_engine;
     pub mod run {
         pub use r_engine_kinds::record::run::in_kinds;
     }
 }
 pub use r_engine_base::reflection;
+pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_anim::scheduler::in_anim;
     pub use r_engine_engine::scheduler::*;

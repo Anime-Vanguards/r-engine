@@ -1433,6 +1433,7 @@ dependencies = [
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-physics",
+ "r-engine-project",
  "r-engine-script",
  "r-engine-sound",
  "r-engine-world",
