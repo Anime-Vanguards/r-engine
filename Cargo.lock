@@ -1437,8 +1437,6 @@ dependencies = [
  "r-engine-world",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "rustybuzz",
- "serde_json",
  "toml",
 ]
 
@@ -1484,6 +1482,7 @@ dependencies = [
  "rayon",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
+ "rustybuzz",
  "serde",
  "serde_json",
  "toml",

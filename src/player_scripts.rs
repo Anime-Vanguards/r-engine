@@ -28,12 +28,9 @@ use crate::{Engine, InstanceId};
 
 #[doc(hidden)]
 pub use r_engine_kinds::player_scripts::in_kinds;
+pub use in_kinds::{Defaults, Node, install, install_with};
 #[doc(hidden)]
-pub use r_engine_anim::player_scripts::in_anim;
-pub use in_kinds::{Defaults, Node};
-pub use in_anim::{install, install_with};
-#[doc(hidden)]
-pub use in_anim::INSTALL;
+pub use in_kinds::INSTALL;
 
 /// The names a server puts into `StarterPlayerScripts`, in its order
 pub const NAMES: [&str; 3] = ["PlayerModule", "PlayerScriptsLoader", "RbxCharacterSounds"];

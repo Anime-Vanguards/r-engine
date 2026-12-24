@@ -262,7 +262,6 @@ pub mod output {
 }
 pub mod path2d;
 pub mod player_scripts {
-    pub use r_engine_anim::player_scripts::in_anim;
     pub use r_engine_kinds::player_scripts::in_kinds;
 }
 pub use r_engine_base::profile;
@@ -495,7 +494,16 @@ pub mod styles;
 pub use r_engine_base::testing;
 pub mod text_measure {
     pub use r_engine_kinds::text_measure::*;
-    pub mod cloud;
+    pub mod cloud {
+        pub use r_engine_kinds::text_measure::cloud::*;
+        #[doc(hidden)]
+        pub mod in_gui;
+        pub use crate::text_measure::cloud::in_gui::family_faces;
+        #[allow(unused_imports)] pub(crate) use crate::text_measure::cloud::in_gui::prepare;
+        #[allow(unused_imports)] pub(crate) use crate::text_measure::cloud::in_gui::prepare_face;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::text_measure::WEIGHTS;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::text_measure::picked;
+    }
     #[doc(hidden)]
     pub mod in_gui;
     #[doc(hidden)]

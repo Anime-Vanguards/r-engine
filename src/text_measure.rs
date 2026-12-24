@@ -24,7 +24,8 @@
 //! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
 //! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
-//! Extended, Guru, Highway Gothic, Roman Antique, Zekton) measures as SourceSans and is reported missing. A cloud family (`rbxassetid://`) measures with its own face, read from
+//! Extended, Guru, Highway Gothic, Roman Antique, Zekton) measures with the font files of the user's own Studio install, read at
+//! run time ([`installed`]), or as SourceSans, reported missing, without one. A cloud family (`rbxassetid://`) measures with its own face, read from
 //! its font file at run time ([`cloud`]), or as SourceSans, reported missing, where that file can't be had. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
 //! not found". A client loads a face on its first call, which yields (the faces it starts with do not).
@@ -59,33 +60,24 @@ struct Measured {
 struct Alias {
     family: String,
     #[serde(default)]
-    size: Option<f64>,
+    pub size: Option<f64>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub struct FaceData {
-    #[doc(hidden)]
-    pub units_per_em: i64,
-    #[doc(hidden)]
-    pub ascender: i64,
-    #[doc(hidden)]
-    pub descender: i64,
-    #[doc(hidden)]
-    pub line_gap: i64,
-    #[doc(hidden)]
-    pub chars: String,
-    #[doc(hidden)]
-    pub advances: Vec<i64>,
-    #[doc(hidden)]
-    pub ligatures: Vec<String>,
-    #[doc(hidden)]
-    pub ligature_advances: Vec<i64>,
+    units_per_em: i64,
+    ascender: i64,
+    descender: i64,
+    line_gap: i64,
+    chars: String,
+    advances: Vec<i64>,
+    ligatures: Vec<String>,
+    ligature_advances: Vec<i64>,
     /// the pair adjustments, three numbers a pair: the left unit's code and the right one's (a char's own, or 128 + a ligature's
     /// index) and the adjustment (tools/text-fonts/build.py `pack`)
-    #[doc(hidden)]
-    pub kerns: Vec<i64>,
+    kerns: Vec<i64>,
 }
 
 /// One face's tables, in font units
@@ -108,8 +100,7 @@ pub struct Table {
 const LIGATURE: u32 = 0x11_0000;
 
 impl Table {
-    #[doc(hidden)]
-    pub fn of(data: FaceData) -> Table {
+    fn of(data: FaceData) -> Table {
         let advances: HashMap<char, i64> = data.chars.chars().zip(data.advances.iter().copied()).collect();
         let printable: Vec<i64> = (' '..='~').filter_map(|c| advances.get(&c).copied()).collect();
         let mean = if printable.is_empty() { data.units_per_em / 2 } else { printable.iter().sum::<i64>() / printable.len() as i64 };
@@ -157,7 +148,8 @@ pub fn slot(weight: &str, style: &str) -> Option<usize> {
 #[doc(hidden)]
 pub struct Family {
     slots: [Option<usize>; 18],
-    size: f64,
+    #[doc(hidden)]
+    pub size: f64,
 }
 
 #[doc(hidden)]
@@ -247,7 +239,8 @@ pub struct Sized {
 
 /// How a Font face measures: [`Sized`], or `Err` with what its load raises once done (a family file a client does not have, an
 /// `rbxasset://` path or no scheme: "Temp read failed."; an `rbxassetid://` that is no asset id: "Request asset was not found");
-/// `exact` unless it measures as SourceSans for want of a font file (a family file without an open font, a cloud family), and
+/// `exact` unless it measures as SourceSans for want of a font file (a family file with neither an open font nor one in a Studio
+/// install, a cloud family), and
 /// `load`, the face the client loads for it.
 pub struct Face {
     pub sized: Result<Sized, &'static str>,
@@ -292,6 +285,12 @@ pub fn face_named(named: &str, weight: &str, style: &str) -> Face {
     let Some((path, family)) = family_file(named) else {
         return Face { sized: Err("Temp read failed."), exact: true, load: own() };
     };
+    // (a face only the font files of a Studio install measure)
+    if let Some((face, source)) = installed::face(path, weight, style)
+        && let Some(sized) = source.sized()
+    {
+        return Face { sized: Ok(sized), exact: true, load: format!("{path} {face}") };
+    }
     let have: Vec<String> = (0..18).filter(|&index| family.slots[index].is_some()).map(|index| format!("{} {}", WEIGHTS[index / 2], if index % 2 == 0 { "Normal" } else { "Italic" })).collect();
     match picked(&have, weight, style) {
         Some(face) => {
@@ -546,12 +545,7 @@ pub fn measure_runs(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) ->
 
 
 #[doc(hidden)]
-pub mod cloud {
-    #[doc(hidden)]
-    pub mod in_kinds;
-    #[allow(unused_imports)]
-    pub(crate) use crate::text_measure::{Table, picked};
-    #[allow(unused_imports)]
-    pub(crate) use crate::text_measure::cloud::in_kinds::{family_id, sized, table};
-}
+pub mod cloud;
+#[doc(hidden)]
+pub mod installed;
 

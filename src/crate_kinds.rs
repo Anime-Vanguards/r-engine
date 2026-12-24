@@ -184,7 +184,7 @@ pub mod lua {
         pub use r_engine_luacore::lua::arguments::*;
         #[doc(hidden)]
         pub mod in_kinds;
-        
+        #[allow(unused_imports)] pub(crate) use crate::lua::arguments::in_kinds::copy_price;
     }
     pub mod bindable {
         #[doc(hidden)]
@@ -296,6 +296,7 @@ pub mod path2d {
 pub mod player_scripts {
     #[doc(hidden)]
     pub mod in_kinds;
+    #[allow(unused_imports)] pub(crate) use crate::player_scripts::in_kinds::install;
 }
 pub use r_engine_base::profile;
 pub mod profiler {

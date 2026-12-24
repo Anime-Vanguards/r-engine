@@ -163,7 +163,7 @@ const SWEEP_SIZES: [f64; 34] = [1.0, 2.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 1
 
 /// Every family file the Font datatype's reference lists is one a client has; a face its family lacks measures as the one a client
 /// picks (SourceSansPro ExtraBold is its Bold though the family has Black); BuilderSans has recorded tables; a family with no open
-/// font file to read nor recorded tables measures as SourceSans and says so (not exact); a family that is no file raises "Temp read failed.".
+/// font file to read nor recorded tables measures as SourceSans without a Studio install and says so (not exact); a family that is no file raises "Temp read failed.".
 #[test]
 fn family_files_measure_with_the_faces_they_have() {
     for name in ["AccanthisADFStd", "BuilderSans", "FredokaOne", "Montserrat", "SourceSansPro", "Zekton", "Arial", "GothamSSm", "LegacyArial"] {
@@ -205,6 +205,89 @@ fn family_files_measure_with_the_faces_they_have() {
             assert_eq!(mono.load, format!("{} {weight} {style}", family("BuilderMono")));
         }
     }
+}
+
+/// The families only a Studio install has font files of, read from this machine's install: the four with one old font file each
+/// measure as the recordings have them, on a client at a device scale of 1.5 and on a server, and Builder Extended and Oswald's
+/// Bold measure with their files. Without an install there is nothing to read, and the test says so.
+#[test]
+fn a_studio_installs_own_files_measure_its_families() {
+    let Some(root) = crate::player_scripts::install_with(&|name| std::env::var_os(name), std::env::consts::OS) else {
+        eprintln!("skipped: no Roblox Studio install to read font files from");
+        return;
+    };
+    let open = sized("Oswald", "Bold", "Normal");
+    crate::player_scripts::tests::with_install(Some(root), || {
+        for (recording, dpi) in [
+            (include_str!("../../tools/parity/expected/text_family_faces.txt"), 1.5),
+            (include_str!("../../tools/parity/expected/server/text_family_faces.txt"), 1.0),
+        ] {
+            let mut checked = 0;
+            for line in recording.lines() {
+                // ("Guru Thin Normal 20: <width> <height> | 48: <width> <height>")
+                let words: Vec<&str> = line.split([' ', ':', '|']).filter(|word| !word.is_empty()).collect();
+                let [name @ ("Guru" | "HighwayGothic" | "RomanAntique" | "Zekton"), weight, style, _, narrow, _, _, wide, _] = words[..] else { continue };
+                let face = face_named(&family(name), weight, style);
+                assert!(face.exact, "{name}");
+                assert_eq!(face.load, format!("{} Regular Normal", family(name)));
+                let table = face.sized.expect("a table");
+                for (size, width) in [(20.0, narrow), (48.0, wide)] {
+                    let (measured, _) = text_size(table, "Hamburgevons 0123, AW To.ji!", size, 0.0, dpi);
+                    assert_eq!(measured.to_string(), width, "{name} {size} at a device scale of {dpi}");
+                }
+                checked += 1;
+            }
+            assert_eq!(checked, 4 * 18);
+        }
+        for (weight, style, load) in [("Medium", "Normal", "Regular Normal"), ("SemiBold", "Normal", "SemiBold Normal"), ("Heavy", "Italic", "Bold Normal")] {
+            let face = face_named(&family("BuilderExtended"), weight, style);
+            assert!(face.exact, "{weight} {style}");
+            assert_eq!(face.load, format!("{} {load}", family("BuilderExtended")));
+        }
+        assert_ne!(sized("Oswald", "Bold", "Normal"), open);
+        assert_eq!(sized("Oswald", "Regular", "Normal"), face_named(&family("Oswald"), "Thin", "Normal").sized.unwrap());
+    });
+    assert_eq!(sized("Oswald", "Bold", "Normal"), open);
+}
+
+/// What an install does not hold measures as without one: a font file that is not there or is no font, one outside the `content`
+/// folder, an asset that did not download, and a family file that is missing.
+#[test]
+fn a_font_file_an_install_lacks_measures_as_without_an_install() {
+    use super::installed::{Source, face};
+    // (a folder this test made itself: one that is there already fails it, so only its own is removed)
+    let made = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let root = std::env::temp_dir().join(format!("r-engine-font-install-{}-{made:x}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let families = root.join("content/fonts/families");
+    std::fs::create_dir_all(&families).unwrap();
+    std::fs::write(root.join("content/fonts/Guru-Regular.otf"), "no font").unwrap();
+    for (name, asset) in [
+        ("Zekton", "rbxasset://fonts/zekton_rg.ttf"),
+        ("Guru", "rbxasset://fonts/Guru-Regular.otf"),
+        ("RomanAntique", "rbxasset://../fonts/RomanAntique.otf"),
+        ("BuilderExtended", "rbxassetid://16658206024"),
+        ("Oswald", "rbxasset://fonts/Oswald-Bold.ttf"),
+    ] {
+        let weight = if name == "Oswald" { 700 } else { 400 };
+        std::fs::write(families.join(format!("{name}.json")), format!(r#"{{"name":"{name}","faces":[{{"name":"A","weight":{weight},"style":"normal","assetId":"{asset}"}}]}}"#)).unwrap();
+    }
+    let open = sized("Oswald", "Bold", "Normal");
+    crate::player_scripts::tests::with_install(Some(root.clone()), || {
+        assert!(matches!(face(&family("Zekton"), "Bold", "Italic"), Some(("Regular Normal", Source::File(..)))));
+        assert!(matches!(face(&family("Guru"), "Regular", "Normal"), Some(("Regular Normal", Source::File(..)))));
+        assert!(matches!(face(&family("RomanAntique"), "Regular", "Normal"), Some(("Regular Normal", Source::Other))));
+        assert!(matches!(face(&family("BuilderExtended"), "Regular", "Normal"), Some(("Regular Normal", Source::Asset(16658206024)))));
+        assert!(face(&family("HighwayGothic"), "Regular", "Normal").is_none());
+        assert!(face(&family("Roboto"), "Regular", "Normal").is_none());
+        for name in ["Zekton", "Guru", "RomanAntique", "BuilderExtended", "HighwayGothic"] {
+            let face = face_named(&family(name), "Regular", "Normal");
+            assert!(!face.exact, "{name}");
+            assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
+        }
+        assert_eq!(sized("Oswald", "Bold", "Normal"), open);
+    });
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// A family file is found as a client reads the path on Windows (Studio 0.747): any case, `\` and `//` as `/`, `..` and the

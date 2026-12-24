@@ -1018,7 +1018,9 @@ pub use r_engine_base::testing;
 pub mod text_measure {
     pub use r_engine_kinds::text_measure::*;
     pub mod cloud {
-        pub use r_engine_gui::text_measure::cloud::*;
+        pub use r_engine_gui::text_measure::cloud::in_gui;
+        pub use r_engine_gui::text_measure::cloud::in_gui::family_faces;
+        pub use r_engine_kinds::text_measure::cloud::*;
     }
     pub use r_engine_gui::text_measure::in_gui;
     pub use r_engine_gui::text_measure::in_gui::face;

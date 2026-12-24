@@ -23,27 +23,36 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-/// Reads the face a cloud family's weight and style measure with, if `named` is one ([`cloud::prepare`]): every measurement of a
-/// FontFace does, before [`face`] or [`face_sized`]
+/// Reads the face a cloud family's weight and style measure with, if `named` is one ([`cloud::prepare`]), or that of a family of
+/// a Studio install whose face is an asset ([`installed`]): every measurement of a FontFace does, before [`face`] or
+/// [`face_sized`]
 pub fn prepare_cloud(engine: &Engine, named: &str, weight: &str, style: &str) {
     if let Some(CloudId::Asset(load)) = cloud_id(named)
         && let Some(family) = cloud::family_id(&load)
     {
         cloud::prepare(engine, family, weight, style);
+    } else if let Some((path, _)) = family_file(named)
+        && let Some((_, installed::Source::Asset(id))) = installed::face(path, weight, style)
+    {
+        cloud::prepare_face(engine, *id);
     }
 }
 
 /// [`prepare_cloud`] for a FontFace as the GUI layout gives it (gui::text: its family, numeric weight and "normal" / "italic")
 pub fn prepare_cloud_numeric(engine: &Engine, family: &str, weight: f64, style: &str) {
-    if family.starts_with("rbxassetid://") || family.get(..4).is_some_and(|scheme| scheme.eq_ignore_ascii_case("http")) {
-        let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
-        prepare_cloud(engine, family, weight, if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" });
-    }
+    let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
+    prepare_cloud(engine, family, weight, if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" });
 }
 
-/// Why a cloud family's face measures as SourceSans: its files could not be had (cloud::prepare)
-fn cloud_failure(load: &str, weight: &str, style: &str) -> Option<String> {
-    cloud::sized(cloud::family_id(load)?, weight, style)?.err()
+/// Why a face that downloads measures as SourceSans: its files could not be had (cloud::prepare, cloud::prepare_face)
+fn cloud_failure(named: &str, weight: &str, style: &str) -> Option<String> {
+    if let Some(family) = cloud::family_id(named) {
+        return cloud::sized(family, weight, style)?.err();
+    }
+    match installed::face(family_file(named)?.0, weight, style)?.1 {
+        installed::Source::Asset(id) => cloud::face(*id)?.err(),
+        _ => None,
+    }
 }
 
 pub fn face(engine: &Engine, font: &FontValue) -> Face {

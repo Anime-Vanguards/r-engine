@@ -10,17 +10,10 @@
 //! Poppins Bold's widths, read this way, are a play test's (parity/text_bounds_cloud/2026-12-18-181522-7d9893,
 //! parity-server/text_bounds_cloud/2026-12-17-102228-f44496).
 
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, sync::{Mutex, OnceLock, RwLock}};
 
-use super::{FaceData, Table, WEIGHTS, picked};
-use crate::Engine;
+use super::{FaceData, Sized, Table, WEIGHTS, fonts, picked};
 
-#[doc(hidden)]
-pub use r_engine_kinds::text_measure::cloud::in_kinds;
-pub(crate) use in_kinds::sized;
-use in_kinds::{cloud, extra};
-#[doc(hidden)]
-pub use in_kinds::family_id;
 
 /// The characters a face's tables hold: printable ASCII, Latin-1 and the punctuation UI text uses most (build.py's COVERED)
 fn covered() -> impl Iterator<Item = char> {
@@ -28,7 +21,8 @@ fn covered() -> impl Iterator<Item = char> {
 }
 
 /// A face's tables from its font file, as build.py's `build_face` makes them from an open one
-pub(super) fn read_font(data: &[u8]) -> Result<FaceData, String> {
+#[doc(hidden)]
+pub fn read_font(data: &[u8]) -> Result<FaceData, String> {
     let face = rustybuzz::Face::from_slice(data, 0).ok_or("not a font file")?;
     // (each glyph HarfBuzz's default features give the text: its cluster, glyph and advance in font units)
     let shape = |text: &str| -> Vec<(usize, u16, i64)> {
@@ -108,9 +102,54 @@ pub(super) fn read_font(data: &[u8]) -> Result<FaceData, String> {
     })
 }
 
-/// A FontFamily file's faces: each face's weight and style as [`WEIGHTS`] names them, and its asset id
+/// The tables read at run time, past the bundled ones in [`super::Sized`]'s numbering: kept for the process, as those are
+fn extra() -> &'static RwLock<Vec<&'static Table>> {
+    static EXTRA: OnceLock<RwLock<Vec<&'static Table>>> = OnceLock::new();
+    EXTRA.get_or_init(|| RwLock::new(Vec::new()))
+}
+
+/// A table read at run time, by its number past the bundled ones
+pub(super) fn table(index: usize) -> &'static Table {
+    extra().read().unwrap_or_else(|poisoned| poisoned.into_inner())[index]
+}
+
+/// Keeps a table read at run time for the process, and how its face measures
 #[doc(hidden)]
-pub fn family_faces(json: &[u8]) -> Result<Vec<(String, u64)>, String> {
+pub fn keep(data: FaceData) -> Sized {
+    let mut extra = extra().write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    extra.push(Box::leak(Box::new(Table::of(data))));
+    Sized { table: fonts().tables.len() + extra.len() - 1, size: 1.0 }
+}
+
+/// What the process learned of the cloud families
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Cloud {
+    /// each family's faces ("<weight> <style>" as [`WEIGHTS`] names them, and the face's asset id), or why it has none
+    #[doc(hidden)]
+    pub families: HashMap<u64, Result<Vec<(String, u64)>, String>>,
+    /// how each face measures, or why it has no table, by the face's asset id
+    #[doc(hidden)]
+    pub faces: HashMap<u64, Result<Sized, String>>,
+}
+
+#[doc(hidden)]
+pub fn cloud() -> &'static Mutex<Cloud> {
+    static CLOUD: OnceLock<Mutex<Cloud>> = OnceLock::new();
+    CLOUD.get_or_init(Mutex::default)
+}
+
+/// The asset id of a cloud family's load text (`rbxassetid://<id>`, spaces, a `+` and what follows an `&` aside)
+#[doc(hidden)]
+pub fn family_id(load: &str) -> Option<u64> {
+    let rest = load.strip_prefix("rbxassetid://")?;
+    let digits = rest.split('&').next().unwrap_or_default().trim();
+    digits.strip_prefix('+').unwrap_or(digits).parse().ok().filter(|&id| id > 0)
+}
+
+/// A FontFamily file's faces: each face's weight and style as [`WEIGHTS`] names them, and its font file's content id
+#[doc(hidden)]
+pub fn faces(json: &[u8]) -> Result<Vec<(String, String)>, String> {
     let family: serde_json::Value = serde_json::from_slice(json).map_err(|error| format!("not a FontFamily file: {error}"))?;
     let faces = family.get("faces").and_then(serde_json::Value::as_array).ok_or("not a FontFamily file: no faces")?;
     let mut out = Vec::new();
@@ -118,62 +157,29 @@ pub fn family_faces(json: &[u8]) -> Result<Vec<(String, u64)>, String> {
         let (Some(weight), Some(style), Some(asset)) = (face.get("weight").and_then(serde_json::Value::as_f64), face.get("style").and_then(serde_json::Value::as_str), face.get("assetId").and_then(serde_json::Value::as_str)) else {
             continue;
         };
-        let Some(id) = family_id(asset) else { continue };
         let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
         let style = if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" };
-        out.push((format!("{weight} {style}"), id));
+        out.push((format!("{weight} {style}"), asset.to_string()));
     }
     Ok(out)
 }
 
-/// Reads the tables of the face of cloud family `family` that `weight` and `style` measure with, downloading its files: at once,
-/// waiting for them, or (a live engine) when they have arrived, at a later call
-pub(super) fn prepare(engine: &Engine, family: u64, weight: &str, style: &str) {
-    let known = cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).families.get(&family).cloned();
-    let faces = match known {
-        Some(Ok(faces)) => faces,
-        Some(Err(_)) => return,
-        None => {
-            let read = match file(engine, family) {
-                Ok(None) => return,
-                Ok(Some(path)) => std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display())).and_then(|json| family_faces(&json)),
-                Err(error) => Err(error),
-            };
-            cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).families.insert(family, read.clone());
-            match read {
-                Ok(faces) => faces,
-                Err(_) => return,
-            }
-        }
+/// The face of cloud family `family` that `weight` and `style` measure with, once [`prepare`] read it; why not, once it failed
+#[doc(hidden)]
+pub fn sized(family: u64, weight: &str, style: &str) -> Option<Result<Sized, String>> {
+    let cloud = cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let faces = match cloud.families.get(&family)? {
+        Ok(faces) => faces,
+        Err(error) => return Some(Err(error.clone())),
     };
     let names: Vec<String> = faces.iter().map(|(name, _)| name.clone()).collect();
-    let Some(picked) = picked(&names, weight, style) else { return };
-    let Some(&(_, asset)) = faces.iter().find(|(name, _)| name == picked) else { return };
-    if cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).faces.contains_key(&asset) {
-        return;
-    }
-    let read = match file(engine, asset) {
-        Ok(None) => return,
-        Ok(Some(path)) => std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display())).and_then(|data| read_font(&data)),
-        Err(error) => Err(error),
-    };
-    let table = read.map(|data| {
-        let mut extra = extra().write().unwrap_or_else(|poisoned| poisoned.into_inner());
-        extra.push(Box::leak(Box::new(Table::of(data))));
-        extra.len() - 1
-    });
-    cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).faces.insert(asset, table);
+    let picked = picked(&names, weight, style)?;
+    let (_, asset) = faces.iter().find(|(name, _)| name == picked)?;
+    cloud.faces.get(asset).cloned()
 }
 
-/// Asset `id`'s file in `<state dir>/fonts`, downloaded if it is not there; None while it is on its way (a live engine)
-fn file(engine: &Engine, id: u64) -> Result<Option<PathBuf>, String> {
-    let uri = format!("rbxassetid://{id}");
-    let asset = crate::content_id::asset(&uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
-    let cache = crate::state_dir(&engine.options.repo).join("fonts");
-    let cached = cache.join(asset.file_stem());
-    let wanted = crate::fetches::Wanted { uri: &uri, asset, cached: &cached, cache: &cache, again: false, fresh: false };
-    Ok(match crate::fetches::have(engine, &wanted, || None)? {
-        crate::fetches::Have::Here => Some(cached),
-        crate::fetches::Have::Fetching => None,
-    })
+/// The face whose font file is asset `id`, once [`prepare_face`] read it; why not, once it failed
+#[doc(hidden)]
+pub fn face(id: u64) -> Option<Result<Sized, String>> {
+    cloud().lock().unwrap_or_else(|poisoned| poisoned.into_inner()).faces.get(&id).cloned()
 }

@@ -402,15 +402,15 @@
 	"text_family_faces": [
 		{
 			"line": "BuilderExtended ",
-			"why": "BuilderExtended: the Builder families have no open font file, so r-engine has no table for them yet and measures them in SourceSans Pro Regular; their widths are being measured from Studio recordings (Builder metrics only for drawing UI meant for Roblox); open as TEXT-METRICS-751 (Builder)"
+			"why": "BuilderExtended: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		},
 		{
 			"line": "Guru ",
-			"why": "no open font file for Guru in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+			"why": "Guru: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		},
 		{
 			"line": "HighwayGothic ",
-			"why": "no open font file for HighwayGothic in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+			"why": "HighwayGothic: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		},
 		{
 			"line": "IndieFlower ",
@@ -422,11 +422,11 @@
 		},
 		{
 			"line": "RomanAntique ",
-			"why": "no open font file for RomanAntique in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+			"why": "RomanAntique: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		},
 		{
 			"line": "Zekton ",
-			"why": "no open font file for Zekton in data/text-fonts.json yet, so r-engine measures it in SourceSans Pro Regular; open as TEXT-METRICS-751 (families)"
+			"why": "Zekton: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		}
 	],
 	"studio_physics_constraint_motion": [
