@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 80 of 80 lines alike in two sessions
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 80 of 80 lines alike in two sessions; recording terrain-saved-2026-12-23
 # captured: 2026-12-23
 material 1 WoodPlanks63 WoodPlanks127 WoodPlanks191 WoodPlanks256
 material 2 Basalt63 Basalt127 Basalt191 Basalt256

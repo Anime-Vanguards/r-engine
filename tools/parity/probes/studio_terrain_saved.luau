@@ -1,5 +1,4 @@
 -- parity: capture=hand project=terrain-saved
--- parity-page: physics group="Terrain surface"
 -- The cells of a Terrain that a place file saved (places/terrain-saved/Terrain.rbxm, a scene of our own that Studio's edit mode wrote with
 -- WriteVoxelChannels and saved): every material, every occupancy of ground and of water, a run of cells across chunks, ground and
 -- water in one cell, random cells, and chunks far out. A few cells are printed, the rest are summed. Captured by hand: a Script in
