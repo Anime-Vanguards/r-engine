@@ -151,6 +151,19 @@ fn a_game_script_cannot_make_a_player() {
     assert_eq!(edit, ["ok Player"]);
 }
 
+/// Studio 0.751, readonly_properties and parent_rules on both sides.
+#[test]
+fn terrain_has_no_resizeable_faces() {
+    let source = "local faces = workspace.Terrain.ResizeableFaces
+        assert(typeof(faces) == 'Faces' and faces == Faces.new() and tostring(faces) == '')
+        local part = Instance.new('Part')
+        print(tostring(part.ResizeableFaces))
+        assert(not pcall(function() part.ResizeableFaces = faces end))";
+    for options in [play(), server()] {
+        assert_eq!(printed(options, source, 0.0), ["Right, Top, Back, Left, Bottom, Front"]);
+    }
+}
+
 /// Studio 0.751, readonly_properties on both sides. A standalone server has no joined player.
 #[test]
 fn studio_play_service_defaults_and_player_counts() {

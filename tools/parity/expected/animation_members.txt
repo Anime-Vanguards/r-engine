@@ -1,9 +1,9 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
-RegisterKeyframeSequence error Usage error: RegisterKeyframeSequence can only be called in Studio.
-RegisterKeyframeSequence nil error Usage error: RegisterKeyframeSequence can only be called in Studio.
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 215 of 215 lines all 3 sessions print alike; frame time 195.5 fps (mean 5.11 ms, sd 2.67 ms, 2.99-17.10 ms over 60 Heartbeats) / 151.5 fps (mean 6.60 ms, sd 3.31 ms, 3.01-20.02 ms over 60 Heartbeats) / 113.8 fps (mean 8.79 ms, sd 11.67 ms, 2.96-48.79 ms over 60 Heartbeats); recording parity/animation_members/2026-12-23-121752-c06125
+# captured: 2026-12-23
+RegisterKeyframeSequence ok 1 string 3095d4159eee715bf6fdb5dc6a572731
+RegisterKeyframeSequence nil ok 1 string 8e136ca3d52a9fe1f9aae9ad345b1595
 RegisterActiveKeyframeSequence error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
-RegisterAnimationClip error Usage error: RegisterAnimationClip can only be called in Studio.
+RegisterAnimationClip ok 1 string 3095d4159eee715bf6fdb5dc6a572731
 RegisterActiveAnimationClip error Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode.
 KeyframeSequenceProvider.GetKeyframeSequence error The current thread cannot call 'GetKeyframeSequence' (lacking capability Plugin)
 KeyframeSequenceProvider.GetKeyframeSequenceById error The current thread cannot call 'GetKeyframeSequenceById' (lacking capability Plugin)
@@ -45,8 +45,8 @@ DigitsRigDescription.GetJointLabels error The current thread cannot call 'GetJoi
 DigitsRigDescription.GetTposeAdjustment error The current thread cannot call 'GetTposeAdjustment' (lacking capability RobloxScript)
 DigitsRigDescription.SetJoint error The current thread cannot call 'SetJoint' (lacking capability PluginOrOpenCloud)
 DigitsRigDescription.SetTposeAdjustment error The current thread cannot call 'SetTposeAdjustment' (lacking capability RobloxScript)
-KeyframeSequenceProvider GetAnimationsAsync error HTTP 403 later
-KeyframeSequenceProvider GetAnimations error HTTP 403 later
+KeyframeSequenceProvider GetAnimationsAsync ok Instance later
+KeyframeSequenceProvider GetAnimations ok Instance later
 KeyframeSequenceProvider GetAnimationsAsync number string error HTTP 403 later
 KeyframeSequenceProvider GetAnimationsAsync bool error HTTP 403 later
 KeyframeSequenceProvider GetAnimationsAsync nil error Argument 1 missing or nil
@@ -57,8 +57,8 @@ KeyframeSequenceProvider GetAnimationsAsync enum error Unable to cast Material t
 KeyframeSequenceProvider GetAnimations string error Unable to cast string to User
 refused KeyframeSequenceProvider GetAnimationsAsync error thread is not yieldable
 refused KeyframeSequenceProvider GetAnimationsAsync cast error Unable to cast string to User
-AnimationClipProvider GetAnimationsAsync error HTTP 403 later
-AnimationClipProvider GetAnimations error HTTP 403 later
+AnimationClipProvider GetAnimationsAsync ok Instance later
+AnimationClipProvider GetAnimations ok Instance later
 AnimationClipProvider GetAnimationsAsync number string error HTTP 403 later
 AnimationClipProvider GetAnimationsAsync bool error HTTP 403 later
 AnimationClipProvider GetAnimationsAsync nil error Argument 1 missing or nil

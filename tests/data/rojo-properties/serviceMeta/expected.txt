@@ -1,0 +1,32 @@
+Lighting Lighting
+Lighting .Ambient = Color3(0.25,0.5,0.75)
+Lighting .Brightness = 1.5
+Lighting .FogEnd = 400
+ReplicatedFirst ReplicatedFirst
+ReplicatedFirst @early = boolean:true
+ReplicatedStorage ReplicatedStorage
+ReplicatedStorage @version = number:3
+ReplicatedStorage #tags = shared
+ReplicatedStorage/M ModuleScript
+ServerStorage ServerStorage
+ServerStorage @fromNode = boolean:true
+ServerStorage #tags = node
+ServerStorage/ToMeta ObjectValue
+ServerStorage/ToMeta .Value = Instance(ReplicatedStorage)
+ServerStorage/ToMeta @Rojo_Target_Value = string:"shared"
+ServerStorage/ToNode ObjectValue
+ServerStorage/ToNode .Value = Instance(ReplicatedFirst)
+ServerStorage/ToNode @Rojo_Target_Value = string:"first"
+SoundService SoundService
+SoundService .DistanceFactor = 5
+SoundService .RolloffScale = 3
+StarterPlayer StarterPlayer
+StarterPlayer .CameraMode = Enum.CameraMode.LockFirstPerson
+StarterPlayer .CharacterWalkSpeed = 20
+Workspace Workspace
+Workspace .FallenPartsDestroyHeight = -100
+Workspace .Gravity = 50
+Workspace @biome = string:"desert"
+Workspace @level = number:2
+Workspace #tags = desert,world
+Workspace/M ModuleScript

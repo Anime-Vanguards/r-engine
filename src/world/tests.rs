@@ -13219,6 +13219,45 @@ fn filter_walks_cost_what_a_client_spends_on_them() {
     }
 }
 
+/// A ray that ends on the Terrain pays what one that ends on a part as far away does, and for nothing beyond the ground
+#[test]
+fn a_ray_that_hits_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
+        local From, Down = V(0.3, 12, 0.3), V(0, -10000, 0)
+        local Pile = Instance.new("Folder")
+        local Params = RaycastParams.new()
+        Params.FilterDescendantsInstances = { Pile }
+        local function Cost(From, Direction, Params)
+            workspace:Raycast(From, Direction, Params)
+            local Start = os.clock()
+            workspace:Raycast(From, Direction, Params)
+            return os.clock() - Start
+        end
+        local Slab = Instance.new("Part")
+        Slab.Anchored, Slab.Size, Slab.Position, Slab.Parent = true, V(8, 2, 8), V(500, 1, 0), workspace
+        shared.Hit = Cost(From, Down) - Cost(V(500.3, 12, 0.3), Down)
+        local Alone, Filtered = Cost(From, Down), Cost(From, Down, Params)
+        for I = 1, 20 do
+            local Part = Instance.new("Part")
+            Part.Anchored, Part.Position, Part.Parent = true, V(0, -100 - 5 * I, 0), Pile
+        end
+        Pile.Parent = workspace
+        assert(workspace:Raycast(V(0.3, -50, 0.3), Down).Instance.Parent == Pile, "the parts are there")
+        shared.Behind, shared.Excluded = Cost(From, Down) - Alone, Cost(From, Down, Params) - Filtered
+        "##,
+    );
+    for name in ["Hit", "Behind", "Excluded"] {
+        run(&lua, &engine, &format!("assert(math.abs(shared.{name}) < 1e-9, `{name}: {{shared.{name}}} s more`)"));
+    }
+}
+
 /// A query's params lists cost the work clock what a client spends reading them at every query (cost.rs PARAMS_LIST,
 /// PARAMS_LISTED; Studio 0.747: 7.8 ns an entry and 0.1 us a list that holds any): FilterDescendantsInstances, ExcludeInstances
 /// and IncludeInstances of 10,000 parts away from a box query and a Raycast, against the same queries with lists of one. Each

@@ -3,6 +3,7 @@
 -- least of 15 samples less an empty loop's. Only comparisons are printed (cost.rs measured_write). The track plays Roblox's R15
 -- idle by URL, which a capture's offline client never gets and a parity run serves from tools/parity/animations: a track's writes
 -- cost the same either way here. A TimePosition write costs what a Priority write does, and one of the time it holds a quiet write.
+-- not measured (recording-unclear): It compares how long writes take, and one comparison is so close that Roblox's own answer changes.
 P.sync()
 local Model = Instance.new("Model")
 local Root = Instance.new("Part")

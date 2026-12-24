@@ -3240,6 +3240,11 @@ fn read_meta(engine: &Engine, path: &str, directory: bool) -> Option<json_model:
 /// AdjacentMetadata / DirectoryMetadata apply_properties: resolved by the target's class, as `rojo build` 7.6.1 writes them).
 /// One Rojo refuses ("error applying meta file", an attribute it can't resolve) is reported and not applied.
 fn apply_meta(engine: &Engine, target: InstanceId, meta: json_model::Meta, path: &str) {
+    apply_meta_as(engine, target, None, meta, path);
+}
+
+/// [`apply_meta`] with the values resolved by class `resolved_by`, when that is not the target's own ([`apply_service_meta`])
+fn apply_meta_as(engine: &Engine, target: InstanceId, resolved_by: Option<&str>, meta: json_model::Meta, path: &str) {
     if let Some(id) = &meta.id {
         note_rojo_id(&mut engine.state.borrow_mut(), target, id);
     }
@@ -3251,13 +3256,67 @@ fn apply_meta(engine: &Engine, target: InstanceId, meta: json_model::Meta, path:
         let instance = state.dom.at(target);
         (engine.reflection.class(instance.class).name.to_string(), String::from_utf8_lossy(instance.name.as_bytes()).into_owned())
     };
-    let problem = match meta.model(&class_name, &name) {
+    let problem = match meta.model(resolved_by.unwrap_or(&class_name), &name) {
         Ok(dom) => return merge_values(engine, target, &dom),
-        Err(json_model::MetaError::Property(problem)) => format!("error applying meta file ({problem}; Rojo refuses the build)"),
+        Err(json_model::MetaError::Property(problem)) => {
+            let why = resolved_by.map_or_else(String::new, |made| format!(": it reads the file's properties as a {made}'s without \"className\": \"{class_name}\" in it"));
+            format!("error applying meta file ({problem}; Rojo refuses the build{why})")
+        }
         Err(json_model::MetaError::Attribute(problem)) => format!("{problem} (Rojo refuses the build)"),
         Err(json_model::MetaError::Write(problem)) => written_where(engine, target, &name, problem),
     };
     engine.warn(format!("{path}: {problem}; not applied"));
+}
+
+/// A scanned directory mounted on service `service` (a Rojo project node's `$path`, `<root>/<Service>`, a service's data root):
+/// the values of its `init.meta.json` given to the service ([`apply_service_meta`], whose answer this is), then its contents, which
+/// become the service's children.
+fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> bool {
+    let names_class = apply_service_meta(engine, node, service, service_name);
+    mount_directory(engine, node, service, mount, service_name);
+    names_class
+}
+
+/// Gives `service` the properties, attributes and id of the `init.meta.json` of `node`, the directory mounted on it, as `rojo
+/// build` (7.6.1, 7.7.0 and 7.7.1) gives them to a service whose `$path` names the directory. Rojo makes the directory a Folder
+/// unless the file's className says otherwise, applies the file, and only then gives a Folder the service's class: a file that
+/// names the service's class sets the service's properties; one that names none (or Folder) sets what a Folder has, attributes
+/// and tags, and a property of the service in it is refused ("Unknown property Folder.Gravity"). Reported and not applied: what
+/// Rojo refuses, and the file of a directory Rojo makes something else of, under the service's name (a className of another
+/// class; an init script or init.csv). A directory with a `default.project.json` is that project to Rojo, which reads no meta file
+/// beside it. The answer: whether the file gives the directory the service's class, which no `$className` can stand beside.
+fn apply_service_meta(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str) -> bool {
+    let entry = |name: &str| node.entries.iter().find(|entry| opens_as(entry, name));
+    let Some(file) = entry("init.meta.json").filter(|_| entry("default.project.json").is_none()) else { return false };
+    let path = format!("{}/{file}", node.path);
+    let Some(meta) = read_meta(engine, &path, true) else { return false };
+    if meta.class_name.is_none() && meta.id.is_none() && meta.is_empty() {
+        return false;
+    }
+    if let Some(init) = INIT_SCRIPTS.iter().map(|&(name, _)| name).chain(["init.csv"]).find_map(entry) {
+        let why = match &meta.class_name {
+            Some(_) => "className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build)".to_string(),
+            None => format!("Rojo builds what {init} makes, named {service_name}, not the service"),
+        };
+        engine.warn(format!("{path}: {why}; not applied"));
+        return false;
+    }
+    let class = engine.state.borrow().dom.at(service).class;
+    let class_name = &engine.reflection.class(class).name;
+    match meta.class_name.as_deref() {
+        None | Some("Folder") => {
+            apply_meta_as(engine, service, Some("Folder"), meta, &path);
+            false
+        }
+        Some(named) if *named == **class_name => {
+            apply_meta(engine, service, meta, &path);
+            true
+        }
+        Some(named) => {
+            engine.warn(format!("{path}: className is {named}, not {class_name}; Rojo builds an instance of {named} named {service_name}, not the service; not applied"));
+            false
+        }
+    }
 }
 
 /// A project's own LightingStyle and PrioritizeLightingQuality, given to `target` when it is Lighting (`gives`: whether the values
@@ -3917,6 +3976,8 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
         };
         target.map(|target| state.dom.children_of(target).iter().copied().collect()).unwrap_or_default()
     });
+    // (whether what a service's `$path` names has a class of its own, the service's)
+    let mut path_class = false;
     // (the instance the mount stands for, which its project nodes' values go to)
     let mounted = match &spec.target {
         MountTarget::Class(class_name) => match last {
@@ -3942,7 +4003,7 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                 let mounted = with_ignored(engine, ignored, || match last {
                     Some(last) => mount_directory_as(engine, &node, parent, last, &mut mount, &relative, None),
                     None => {
-                        mount_directory(engine, &node, service, &mut mount, service_name);
+                        path_class = mount_service_directory(engine, &node, service, service_name, &mut mount);
                         service
                     }
                 });
@@ -3958,19 +4019,18 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
                     mount_file(engine, &path, &file_name, Some(last), parent, &mut mount, None, None)
                 }
             } else {
-                let made = mount_service_model(engine, &path, service, service_name)?;
-                // (a `$className` beside the `$path` to a model that is no Folder: Rojo refuses the build, for the service's own
-                // class too; take_node_class below reports any other class, but passes over a service's)
-                if let (Some(made), Some(class)) = (made, &spec.node.class)
-                    && Some(made) != reflection.k(KClass::Folder)
-                    && reflection.class_by_name(&class.class_name).is_some_and(|c| c.service)
-                {
-                    engine.warn(class_refused(&class.file, service_name, &class.class_name, &path, service_name));
-                }
+                path_class = mount_service_model(engine, &path, service, service_name)?.is_some_and(|made| Some(made) != reflection.k(KClass::Folder));
                 Some(service)
             }
         }
     };
+    // (a `$className` beside such a `$path`: Rojo refuses the build, for the service's own class too; take_node_class below reports
+    // any other class, but passes over a service's)
+    if let (true, Some(class), MountTarget::Path(path)) = (path_class, &spec.node.class, &spec.target)
+        && reflection.class_by_name(&class.class_name).is_some_and(|c| c.service)
+    {
+        engine.warn(class_refused(&class.file, service_name, &class.class_name, path, service_name));
+    }
     if let (Some(mounted), Some(_), Some(named)) = (mounted, &beside, named) {
         rename(engine, mounted, named);
     }
@@ -4238,7 +4298,7 @@ fn mount_scanned_layout_root(engine: &Engine, scanned: Vec<(String, std::sync::A
     let game = engine.world().game;
     for (name, node) in scanned {
         let Ok(service) = services::get_service(engine, game, &name) else { continue };
-        mount_directory(engine, &node, service, &mut mount, &name);
+        mount_service_directory(engine, &node, service, &name, &mut mount);
         keep_listing(engine, node);
     }
     mount
@@ -4558,7 +4618,11 @@ fn mount_scanned_subtree(engine: &Engine, relative: &str, node: std::sync::Arc<S
         let mut state = engine.state.borrow_mut();
         current = ensure_child(&mut state, reflection, current, segment, "Folder", &mut mount);
     }
-    mount_directory(engine, &node, current, &mut mount, relative);
+    if segments.len() == 1 {
+        mount_service_directory(engine, &node, current, relative, &mut mount);
+    } else {
+        mount_directory(engine, &node, current, &mut mount, relative);
+    }
     keep_listing(engine, node);
     mount
 }

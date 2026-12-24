@@ -1501,12 +1501,15 @@ fn optional_object(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
     }
 }
 
-/// A bool argument (FindPartOnRay's terrainCellsAreCubes and ignoreWater, which r-engine's world has no use for): nil, a boolean, a
+/// A bool argument (FindPartOnRay's terrainCellsAreCubes, which r-engine's world has no use for, and ignoreWater): nil, a boolean, a
 /// number, or the string "true" or "false" (measured: "1" raises "Unable to cast string to bool").
-fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<(), Flow> {
+fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
     match args.get(at) {
-        LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => Ok(()),
-        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(()),
+        LuaValue::Nil => Ok(false),
+        LuaValue::Boolean(value) => Ok(*value),
+        LuaValue::Number(value) => Ok(*value != 0.0),
+        LuaValue::Integer(value) => Ok(*value != 0),
+        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(text.as_bytes().as_ref() == b"true"),
         value => raise(format!("Unable to cast {} to bool", super::camera::cast_name(engine, value))),
     }
 }
@@ -1624,8 +1627,9 @@ pub(super) fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterat
 /// objects_arg takes one (nil holes skipped, a table in it "Unable to cast value to Object": measured).
 fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Args, listed: bool, include: bool) -> Result<LuaMultiValue, Flow> {
     let bools = if include { 3 } else { 4 };
-    for at in (3..=bools).rev() {
-        bool_argument(engine, args, at)?;
+    let ignore_water = bool_argument(engine, args, bools)?;
+    if bools > 3 {
+        bool_argument(engine, args, 3)?;
     }
     let mut entries = None;
     let list = if listed {
@@ -1645,7 +1649,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     let (origin, direction) = ray_argument(engine, args, 1)?;
     let mut filter = query_cache(engine).spare.take();
     filter.read_list(engine, world, &list, include);
-    filter.ignore_water = matches!(args.get(bools), LuaValue::Boolean(true));
+    filter.ignore_water = ignore_water;
     // (its call and its list cost a client more than a Raycast's; its walk, the parts it meets and its filter's checks as a
     // Raycast's: cost.rs FIND_PART_ON_RAY)
     charge_query(engine, crate::cost::FIND_PART_ON_RAY + entries.map_or(0.0, |entries| crate::cost::FIND_PART_ON_RAY_LIST + entries as f64 * crate::cost::FIND_PART_ON_RAY_LISTED));
@@ -1870,7 +1874,8 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// parts ([`take_in_of`]).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
     let reach = cut(direction);
-    let Some(index) = take_in_of(engine, world) else { return on_terrain(engine, world, filter, origin, reach, None) };
+    let Some(index) = take_in_of(engine, world) else { return None };
+    let ground = on_terrain(engine, world, filter, origin, reach);
     let (hit, counts, walk) = walk_ray(engine, index, origin, reach, |near, passed| {
         let state = engine.state.borrow();
         let parts = || near.iter().map(|(part, entry, _)| (*part, entry));
@@ -1893,16 +1898,20 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             None => surface(solid),
         };
         let hit = cast_ray_by(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, intersect);
+        let hit = nearer(hit, ground);
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
         let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
+        // (the ground is met as a part is: own, no client's cast on terrain was timed)
+        let on_ground = usize::from(hit.is_some() && hit.map(|hit| hit.part) == ground.map(|ground| ground.part));
+        let (met, admitted) = (met + on_ground, admitted + on_ground);
         (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
     });
     charge_query(engine, counts.2);
     charge_cast(engine, (counts.0, counts.1), crate::cost::RAY_MET, crate::cost::RAY_CROSSED, 0);
     charge_ray_walk(engine, walk);
-    on_terrain(engine, world, filter, origin, reach, hit)
+    hit
 }
 
 /// The Terrain, when `filter` lets a cast in `world` meet it (measured: tools/parity/probes/studio_terrain_surface.luau, and that the
@@ -1916,15 +1925,20 @@ fn seen_terrain(engine: &Engine, world: InstanceId, filter: &Filter) -> Option<I
     (filter.groups_pass(&state, part) && filter.admits(&state, part)).then_some(part)
 }
 
-/// The Terrain's surface where a ray meets it no later than `hit`, else `hit` (in Studio a part's top level with the ground gives way to
-/// it for a ray, a sphere and most boxes)
-fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
-    let Some(part) = seen_terrain(engine, world, filter) else { return hit };
-    let Some((time, normal, material)) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water) else { return hit };
-    let distance = (f64::from(direction.length()) * time) as f32;
-    if hit.is_some_and(|hit| hit.distance < distance) {
-        return hit;
+/// The first of a cast's hits on a part and on the Terrain (in Studio a part's top level with the ground gives way to it for a ray, a
+/// sphere and most boxes)
+fn nearer(part: Option<Hit>, ground: Option<Hit>) -> Option<Hit> {
+    match (part, ground) {
+        (Some(part), Some(ground)) => Some(if part.distance < ground.distance { part } else { ground }),
+        (part, ground) => part.or(ground),
     }
+}
+
+/// The Terrain's surface where a ray meets it
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+    let part = seen_terrain(engine, world, filter)?;
+    let (time, normal, material) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water)?;
+    let distance = (f64::from(direction.length()) * time) as f32;
     let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
     Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
 }

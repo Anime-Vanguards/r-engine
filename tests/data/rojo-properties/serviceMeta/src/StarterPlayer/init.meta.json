@@ -1,0 +1,7 @@
+{
+	"className": "StarterPlayer",
+	"properties": {
+		"CharacterWalkSpeed": 20,
+		"CameraMode": "LockFirstPerson"
+	}
+}

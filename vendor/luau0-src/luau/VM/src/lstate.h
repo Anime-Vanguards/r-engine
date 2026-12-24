@@ -221,6 +221,7 @@ typedef struct global_State
     uint8_t coldon; // cold touches are tracked (lua_coldtracking; in the padding before gray: the state keeps its size)
     uint8_t profilecalls; // a profile's call hook is set (lua_setprofilecalls; in the same padding)
     uint8_t workoff; // work counters disabled (lua_setworkcounting; in the same padding)
+    uint8_t worknativeoff; // no function counts as native code (lua_setworknative; in the same padding)
 
     GCObject* gray;      // list of gray objects
     GCObject* grayagain; // list of objects to be traversed atomically

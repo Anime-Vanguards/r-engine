@@ -1,0 +1,30 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_climb_directions/20261223T122901Z-bc77
+# captured: 2026-12-23
+facing 0 0 -1.0, MovingDirection 0 0 0: climbs at 0 0 0
+facing 0 0 -1.0, MovingDirection 0 0 -1.0: climbs at 0 8.0 0
+facing 0 0 -1.0, MovingDirection 0 0 1.0: climbs at 0 -8.0 0
+facing 0 0 -1.0, MovingDirection 1.0 0 0: leaves the truss at 8.0 along X
+facing 0 0 -1.0, MovingDirection -1.0 0 0: leaves the truss at -8.0 along X
+facing 0 0 -1.0, MovingDirection 0 1.0 0: climbs at 0 0 0
+facing 0 0 -1.0, MovingDirection 0 -1.0 0: climbs at 0 0 0
+facing 0 0 -1.0, MovingDirection 0 0.5 -0.5: climbs at 0 5.7 0
+facing 0 0 -1.0, MovingDirection 0.5 0 -0.5: leaves the truss at 4.0 along X
+facing 0 0 -1.0, MovingDirection 0 0 -0.5: climbs at 0 4.0 0
+facing 0.3 0 -1.0, MovingDirection 0 0 0: climbs at 0 0 0
+facing 0.3 0 -1.0, MovingDirection 0 0 -1.0: climbs at 0 8.0 0
+facing 0.3 0 -1.0, MovingDirection 0 0 1.0: climbs at 0 -8.0 0
+facing 0.3 0 -1.0, MovingDirection 1.0 0 0: leaves the truss at 8.0 along X
+facing 0.3 0 -1.0, MovingDirection -1.0 0 0: leaves the truss at -8.0 along X
+facing 0.3 0 -1.0, MovingDirection 0 1.0 0: climbs at 0 0 0
+facing 0.3 0 -1.0, MovingDirection 0 -1.0 0: climbs at 0 0 0
+facing 0.3 0 -1.0, MovingDirection 0 0.5 -0.5: climbs at 0 5.7 0
+facing 0.3 0 -1.0, MovingDirection 0.5 0 -0.5: leaves the truss at 4.0 along X
+facing 0.3 0 -1.0, MovingDirection 0 0 -0.5: climbs at 0 4.0 0
+MoveSpeedFactor 0.5: velocity 0 4.0 0
+MoveMaxForce 0: falls
+MoveMaxForce 500: falls
+MoveMaxForce 1000: velocity 0 8.0 0
+AccelerationTime 5: velocity 0 8.0 0
+FacingDirection X on a truss along -Z: looks along 0 0 -1.0
+done

@@ -1,0 +1,13 @@
+{
+	"className": "Lighting",
+	"ignoreUnknownInstances": true,
+	"properties": {
+		"Brightness": 1.5,
+		"Ambient": [
+			0.25,
+			0.5,
+			0.75
+		],
+		"FogEnd": 400
+	}
+}

@@ -340,6 +340,8 @@ pub(super) struct Stream {
     /// Per kept player, how many of each reference's entries were handed over
     players: Vec<[usize; 2]>,
     core_gui: usize,
+    /// Serialized takes consumed this many Terrain samples. Equal frame times still have distinct samples.
+    pub(super) terrain: Option<usize>,
     camera: usize,
     /// The frames whose moments were handed over
     frames: u32,
@@ -392,8 +394,8 @@ impl Stream {
 
 impl Recorder {
     /// Streams the recording (call before the first sample): [`Recorder::take`] / [`Recorder::take_typed`] hands over what
-    /// each sample adds, and [`Recorder::write`] writes what the takes handed over (module docs). The frames are at the
-    /// engine clock's moments.
+    /// each sample adds, and [`Recorder::write`] writes what the takes handed over (module docs). Choose one format
+    /// for the whole run. The frames are at the engine clock's moments.
     pub fn stream(&self) {
         self.stream_with(StreamOptions::default());
     }
@@ -417,7 +419,14 @@ impl Recorder {
             for &index in &touched {
                 inner.records[index].touched = false;
             }
-            Some(take(&inner, &mut stream, touched))
+            let taken = take(&inner, &mut stream, touched);
+            let terrain = &mut inner.terrain;
+            terrain.handed_root = terrain.states_any();
+            terrain.handed_look = terrain.drawn;
+            terrain.changed.clear();
+            terrain.changed_voxels = None;
+            stream.terrain = Some(terrain.takes.len());
+            Some(taken)
         } else {
             None
         };
@@ -443,8 +452,9 @@ impl Recorder {
             for &index in &touched {
                 inner.records[index].touched = false;
             }
+            let first_without_history = inner.keep_none && stream.first_take.is_none();
             let mut take = take_typed(&inner, &mut stream, touched);
-            inner.terrain.hand_over(&mut take);
+            inner.terrain.hand_over(&mut take, first_without_history);
             Some(take)
         } else {
             None
@@ -490,6 +500,10 @@ impl Recorder {
 /// weighed against; a property's last value is in `Record::last`); the camera's and the listener's keys but the last;
 /// the actions.
 fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
+    inner.terrain.takes.clear();
+    if let Some(cursor) = &mut stream.terrain {
+        *cursor = 0;
+    }
     let shed = shed_streamed_enabled();
     for &index in &stream.grown {
         if let (Some(record), Some(cursor)) = (inner.records.get_mut(index), stream.cursors.get_mut(index)) {
@@ -703,7 +717,14 @@ fn collect_grown(inner: &Inner, stream: &Stream, from: usize, to: usize, mut tou
 fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
     let from = stream.records;
     let to = inner.records.len();
-    let (scene, parents, mut refs) = if to > from || stream.first_take.is_none() { fragment(inner, stream, from, to) } else { (None, Vec::new(), Vec::new()) };
+    let terrain = &inner.terrain;
+    let root = if terrain.handed_root { None } else { terrain.root() };
+    let terrain_from = if root.is_some() { 1 } else { stream.terrain.unwrap_or(0) };
+    let (scene, parents, mut refs) = if to > from || stream.first_take.is_none() || root.is_some() {
+        fragment(inner, stream, from, to, root)
+    } else {
+        (None, Vec::new(), Vec::new())
+    };
     stream.first_take.get_or_insert(to);
     stream.records = to;
     grow_cursors(&mut stream.cursors, to);
@@ -725,7 +746,7 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
     for r in player_first_refs {
         refs.push((inner.records[r.source_record as usize].path.clone(), r.property.to_string(), inner.records[r.target_record as usize].path.clone()));
     }
-    let actions: Vec<Box<[u8]>> = match &mut stream.action_log {
+    let mut actions: Vec<Box<[u8]>> = match &mut stream.action_log {
         ActionLog::Lazy(log) => {
             let log_start = log.len();
             log.extend_from_slice(&scratch_refs);
@@ -737,6 +758,11 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
             serialized
         }
     };
+    // Keep these out of the action log: write() adds the same track separately.
+    if terrain.states_any() {
+        let reveal_look = terrain.handed_root && !terrain.handed_look && terrain.drawn;
+        actions.extend(super::terrain_sets(inner, terrain_from, reveal_look).map(|(_, bytes)| bytes));
+    }
     let mut typed_motion = Vec::new();
     let mut typed_keys = Vec::new();
     collect_motion(inner, stream, from, to, &grown, &mut typed_motion, &mut typed_keys);
@@ -1328,9 +1354,11 @@ fn typed_fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, de
     }
 }
 
+type SceneFragment = (Option<Vec<u8>>, Vec<String>, Vec<(String, String, String)>);
+
 /// The scene file's copies of records `from..to` (the first take's followed by the file's own roots), where each root goes,
 /// and the references this completes ([`Streamed`]).
-fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize) -> (Option<Vec<u8>>, Vec<String>, Vec<(String, String, String)>) {
+fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, terrain: Option<InstanceBuilder>) -> SceneFragment {
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let root = dom.root_ref();
     let mut roots: Vec<dom::Ref> = Vec::new();
@@ -1410,10 +1438,14 @@ fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize) -> (Opti
     }
     // the first take: the scene file's own roots after its records
     if stream.first_take.is_none() {
-        for builder in super::file_roots(inner) {
+        for builder in super::file_roots_without_terrain(inner) {
             roots.push(dom.insert(root, builder));
             parents.push(String::new());
         }
+    }
+    if let Some(terrain) = terrain {
+        roots.push(dom.insert(root, terrain));
+        parents.push(String::new());
     }
     if roots.is_empty() {
         return (None, Vec::new(), completed);

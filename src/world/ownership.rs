@@ -138,6 +138,8 @@ pub enum Packet {
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
     Pose { root: InstanceId, serial: u64, motion: Motion },
     Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },
+    /// A client to the server: its own character jumped off its seat
+    LeaveSeat { humanoid: InstanceId },
     /// A client to the server: a touch that the body it owns began or ended, the parts by the server's ids, a bit in `ends` for each
     /// part it is reported to (world/physics/events/reports.rs)
     Touch { root: InstanceId, serial: u64, began: bool, parts: [InstanceId; 2], ends: u8 },
@@ -702,6 +704,17 @@ pub(super) fn walk(engine: &Engine, state: &State, id: InstanceId, direction: Ve
     }
 }
 
+/// Client: tells the server that Humanoid `id` jumped off its seat; whether it is the local player's.
+pub(super) fn leave_seat(engine: &Engine, state: &State, id: InstanceId) -> bool {
+    let Some(endpoint) = engine.loopback().filter(|endpoint| endpoint.side == Side::Client) else { return false };
+    let Some(player) = engine.world().local_player else { return false };
+    let own = character(state, engine, player).and_then(|m| humanoid(state, engine, m)) == Some(id);
+    if own {
+        send(&endpoint.bridge, Side::Client, Packet::LeaveSeat { humanoid: id });
+    }
+    own
+}
+
 pub(crate) fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     if !engine.options.physics || bridge.cut.get() || bridge.left.get() {
         return;
@@ -775,6 +788,12 @@ pub(crate) fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet
                 state.ownership.from_player = Some(player);
                 super::humanoid::receive_walk(engine, &mut state, h, direction, strength);
                 state.ownership.from_player = None;
+            }
+        }
+        Packet::LeaveSeat { humanoid: id } => {
+            let Some(h) = ids.to_server.get(id) else { return };
+            if character(&state, engine, player).and_then(|m| humanoid(&state, engine, m)) == Some(h) {
+                super::humanoid::receive_leave_seat(engine, &mut state, h);
             }
         }
         Packet::Touch { root, serial, began, parts: [a, b], ends } => {

@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/track_write_price/20261223T104822Z-6446
+# captured: 2026-12-23
 playing track TimePosition write within a quarter of a Priority write true
 playing track TimePosition write dearer than eight quiet writes true
 playing track TimePosition written the time it holds under 1.6 quiet writes true

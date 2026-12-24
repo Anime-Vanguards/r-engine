@@ -1011,8 +1011,9 @@ static int loadsafe(
     Proto* main = protos[mainid];
 
     // the functions a code generator compiles natively count apart (lua_WorkCounters nativeops), whether or not this VM compiles
-    // them: a --!native module's but the cold ones (CodeGenLower.h gatherFunctions), else those with the native attribute
-    for (unsigned int i = 0; i < protoCount; ++i)
+    // them: a --!native module's but the cold ones (CodeGenLower.h gatherFunctions), else those with the native attribute. None
+    // where the device runs no native code (lua_setworknative)
+    for (unsigned int i = 0; !L->global->worknativeoff && i < protoCount; ++i)
     {
         Proto* p = protos[i];
         bool native = (main->flags & LPF_NATIVE_MODULE) ? (p->flags & LPF_NATIVE_COLD) == 0

@@ -1863,6 +1863,49 @@ fn text_fits_counts_the_height_only_for_wrapped_text() {
     );
 }
 
+/// A new Size alone lays a label's text out in nothing: TextBounds stay, and TextFits compares both their sides with the new box;
+/// the text's own inputs lay it out again. Rich text counts the height wherever it isn't empty (Studio 0.751, recording
+/// ui-text/text-resize-unwrapped: 32 px SourceSans in a 200 x 100 label resized to 100 x 30)
+#[test]
+fn text_fits_after_a_resize_compares_both_sides_of_the_bounds() {
+    documented(
+        r#"
+        local function Label(Text, Rich, W, H)
+            local L = Instance.new("TextLabel")
+            L.Font = Enum.Font.SourceSans
+            L.TextSize = 32
+            L.RichText = Rich
+            L.Text = Text
+            L.Size = UDim2.fromOffset(W, H)
+            L.Parent = Target
+            return L
+        end
+        local L = Label("one\ntwo", false, 200, 100)
+        local Bounds = L.TextBounds
+        assert(Bounds.Y > 30 and L.TextFits == true, `before {Bounds} {L.TextFits}`)
+        L.Size = UDim2.fromOffset(100, 30)
+        task.wait()
+        assert(L.TextBounds == Bounds and L.TextFits == false, `resized {L.TextBounds} {L.TextFits}`)
+        L.TextColor3 = Color3.new(1, 0, 0)
+        L.Position = UDim2.fromOffset(10, 10)
+        L.Text = L.Text
+        task.wait()
+        assert(L.TextFits == false, `moved {L.TextFits}`)
+        L.TextXAlignment = Enum.TextXAlignment.Right
+        task.wait()
+        assert(L.TextFits == true, `aligned {L.TextFits}`)
+        L.Size = UDim2.fromOffset(100, 20)
+        task.wait()
+        assert(L.TextFits == false, `resized again {L.TextFits}`)
+        L.TextYAlignment = Enum.TextYAlignment.Top
+        task.wait()
+        assert(L.TextFits == true, `aligned again {L.TextFits}`)
+        assert(Label("x", false, 100, 30).TextFits == true, "plain")
+        assert(Label("x", true, 100, 30).TextFits == false, "rich")
+        assert(Label("", true, 100, 30).TextFits == true, "empty")"#,
+    );
+}
+
 /// TextFits on unwrapped text of more lines than one needs the box's height where the label sizes itself: "Two\nlines" in 18 px
 /// SourceSans is 36 high and does not fit a 120 x 20 label automatic on X, where one line does (Studio 0.751, recording
 /// ui-layout/automatic-size/2026-12-16-115239-60530f: Text3X, TextBounds 30, 36, TextFits false; Text1X "Short" fits)

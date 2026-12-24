@@ -1,0 +1,66 @@
+{
+	"client/audio_mixer": {
+		"recorder": "any",
+		"why": "It counts the frames in which the audio clock moved, which follows the frame rate."
+	},
+	"client/data_model_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	},
+	"client/long_frame": {
+		"recorder": "any",
+		"why": "It prints whether waits ended early or late around a frame of real work, which follows the computer that recorded it. Two recordings of it disagreed."
+	},
+	"client/name_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them. Two recordings of it disagreed."
+	},
+	"client/numeric_string_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	},
+	"client/settings": {
+		"recorder": "studio",
+		"why": "Studio reads the graphics quality saved on the computer that recorded it, not the one a new player starts with."
+	},
+	"client/sound_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them. Two recordings of it disagreed."
+	},
+	"client/track_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	},
+	"loopback/character_respawn": {
+		"recorder": "studio",
+		"why": "It lists what the player's PlayerGui holds, where Studio adds a camera tool for the developer that no player's game has."
+	},
+	"loopback/player_join": {
+		"recorder": "any",
+		"why": "Studio adds a camera tool and chat scripts of its own, and our recorder adds a script, so no recording shows what a player's game holds."
+	},
+	"server/data_model_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	},
+	"server/long_frame": {
+		"recorder": "any",
+		"why": "It prints whether waits ended early or late around a frame of real work, which follows the computer that recorded it. Two recordings of it disagreed."
+	},
+	"server/name_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them. Two recordings of it disagreed."
+	},
+	"server/numeric_string_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	},
+	"server/sound_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them. Two recordings of it disagreed."
+	},
+	"server/track_write_price": {
+		"recorder": "any",
+		"why": "It compares how long writes take in real time, so its lines follow the computer that recorded them."
+	}
+}

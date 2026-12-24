@@ -24,6 +24,8 @@ impl Names {
 #[derive(Clone, Copy)]
 struct Mount {
     seat: InstanceId, humanoid: InstanceId, root: InstanceId, weld: InstanceId,
+    /// Its player's client jumped off (`leave`): let go at the next step
+    leaving: bool,
 }
 
 pub(in crate::world) struct Seats {
@@ -36,6 +38,21 @@ pub(in crate::world) struct Seats {
 pub(in crate::world) fn part(state: &State, humanoid: InstanceId) -> Option<InstanceId> {
     let n = state.humanoids.seats.as_ref()?.n;
     state.dom.raw_get(humanoid, n.seat_part)?.as_instance()
+}
+
+/// Server: the Humanoid's player jumped off its seat; whether it sits on one.
+pub(in crate::world) fn leave(state: &mut State, humanoid: InstanceId) -> bool {
+    let Some(seats) = &mut state.humanoids.seats else { return false };
+    let Some(mount) = seats.mounted.iter_mut().find(|m| m.humanoid == humanoid) else { return false };
+    mount.leaving = true;
+    true
+}
+
+/// Client: the Humanoid that jumped off reads no SeatPart from now on. The seat itself lets go on the server.
+pub(in crate::world) fn left(engine: &Engine, state: &mut State, humanoid: InstanceId) {
+    let Some(seats) = &state.humanoids.seats else { return };
+    let seat_part = seats.n.seat_part;
+    instance::raw_set(state, &engine.reflection, &engine.hooks.borrow(), humanoid, seat_part, Value::Nil);
 }
 
 pub(in crate::world) fn install(engine: &Rc<Engine>) {
@@ -97,7 +114,7 @@ pub(in crate::world) fn attach(engine: &Engine, seat: InstanceId, humanoid: Inst
         (humanoid, Some(n.seat_part)),
         (weld, None),
     ]);
-    state.humanoids.seats.as_mut().unwrap().mounted.push(Mount { seat, humanoid, root, weld });
+    state.humanoids.seats.as_mut().unwrap().mounted.push(Mount { seat, humanoid, root, weld, leaving: false });
 }
 
 pub(in crate::world) fn advance(engine: &Engine) {
@@ -110,7 +127,7 @@ pub(in crate::world) fn advance(engine: &Engine) {
         let m = state.humanoids.seats.as_ref().unwrap().mounted[index];
         let gone = |id| state.dom.get(id).is_none_or(|instance| instance.parent.is_none());
         let vacated = state.dom.get(m.seat).is_none() || state.dom.raw_get(m.seat, n.occupant).and_then(Value::as_instance) != Some(m.humanoid);
-        let release = vacated || gone(m.seat) || gone(m.humanoid) || gone(m.root) || gone(m.weld)
+        let release = m.leaving || vacated || gone(m.seat) || gone(m.humanoid) || gone(m.root) || gone(m.weld)
             || state.dom.at(m.weld).parent != Some(m.seat)
             || state.dom.raw_get(m.weld, n.part1).and_then(Value::as_instance) != Some(m.root)
             || state.dom.boolean(m.humanoid, n.sit) != Some(true)

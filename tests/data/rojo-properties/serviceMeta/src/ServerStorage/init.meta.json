@@ -1,0 +1,11 @@
+{
+	"className": "ServerStorage",
+	"properties": {
+		"Tags": [
+			"meta"
+		]
+	},
+	"attributes": {
+		"fromMeta": true
+	}
+}

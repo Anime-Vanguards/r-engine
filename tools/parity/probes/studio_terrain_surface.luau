@@ -122,10 +122,24 @@ Other.FilterType = Enum.RaycastFilterType.Include
 print("included", Hit(workspace:Raycast(Over, V(0, -80, 0), Other)))
 local Part, At, Normal, Material = workspace:FindPartOnRay(Ray.new(Over, V(0, -80, 0)), nil, false, true)
 print("FindPartOnRay", tostring(Part), N(At.Y), N(Normal.Y), Material.Name)
+-- every form of ignoreWater the three legacy methods take: at 12 they met the water, at 6 the ground under it
+for _, Ignore in { true, false, "true", "false", 1, 0, -1, 0.5, 2, 0 / 0, math.huge } do
+	local Down, Read = Ray.new(Over, V(0, -80, 0)), {}
+	for Index, Call in {
+		function() return workspace:FindPartOnRay(Down, nil, false, Ignore) end,
+		function() return workspace:FindPartOnRayWithIgnoreList(Down, {}, false, Ignore) end,
+		function() return workspace:FindPartOnRayWithWhitelist(Down, { Terrain }, Ignore) end,
+	} do
+		local Ok, _, Place = pcall(Call)
+		Read[Index] = if Ok then N(Place.Y) else "raises"
+	end
+	print(`ignoring water {typeof(Ignore)} {Ignore}`, table.concat(Read, " "))
+end
 print("GetPartBoundsInBox", #workspace:GetPartBoundsInBox(CFrame.new(16, 4, 336), V(8, 8, 8)))
--- a blob of random occupancies and materials, met from its six sides: the distance and the material's first letter
+-- a blob of random occupancies and materials, met from its six sides: the distance and a letter for the material
 local Random = P.rng(7)
 local Kinds = { M.Grass, M.Sand, M.Mud, M.Ground }
+local Letters = { [M.Grass] = "G", [M.Sand] = "S", [M.Mud] = "M", [M.Ground] = "R" }
 for X = 0, 5 do
 	for Y = 0, 5 do
 		for Z = 0, 5 do
@@ -146,7 +160,7 @@ for _, Side in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, V
 			local At = Low + Across * (0.3 + Column * 1.6) + Up * (0.4 + Row * 1.6)
 			At += if Side.X + Side.Y + Side.Z > 0 then Side * (24 + Out) else Side * Out
 			local Result = workspace:Raycast(At, Side * -(24 + 2 * Out), Dry)
-			table.insert(Read, if Result then N(Result.Distance) .. string.sub(Result.Material.Name, 1, 1) else "-")
+			table.insert(Read, if Result then N(Result.Distance) .. (Letters[Result.Material] or "?") else "-")
 		end
 		print(`blob {N(Side.X)} {N(Side.Y)} {N(Side.Z)} {Row}`, table.concat(Read, " "))
 	end

@@ -1,3 +1,4 @@
+-- parity: physics=on
 -- The part methods that read the world (torque conversions, GetVelocityAtPosition, GetClosestPointOnSurface, CanCollideWith,
 -- network ownership, IsGrounded, GetTouchingParts, GetRenderCFrame, Resize), the old Model methods (GetModelCFrame, GetModelSize,
 -- the identity orientation, move and MoveTo), persistent players and Model:PivotTo to the bit.

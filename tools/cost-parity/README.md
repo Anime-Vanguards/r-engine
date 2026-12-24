@@ -28,6 +28,8 @@ python -I tools/cost-parity/fit.py sizes r-engine.json tools/cost-parity/referen
 
 Pass `--fastest` to compare against each row's minimum across sessions (slower sessions reflect background scheduling or GC phase noise).
 
+**Native rows:** Roblox compiles `--!native` code for server scripts and for client scripts on Android only ([docs](https://create.roblox.com/docs/luau/native-code-gen)), so r-engine prices it natively there and interpreted on any other client. The kept reference sessions ran native rows natively, so `parity.py r-engine` runs as an Android client (`--platform`).
+
 **Running on a real Roblox client:** Execute `job.luau` in any playtest client with identity 4 (needed to write `ModuleScript.Source` and `require` it) and save the returned JSON. Always run the full corpus per session (realistic heap sizes shift string allocation costs 2–3x), keep `Corpus.Cleanup` active between family groups so leftover parts don't pollute spatial queries, and average/take the fastest across multiple sessions because allocating datatype rows vary 2–3x with GC phase.
 
 ## Reference sessions and accuracy
