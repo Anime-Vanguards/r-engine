@@ -1865,8 +1865,9 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// parts ([`take_in_of`]).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
     let reach = cut(direction);
-    let Some(index) = take_in_of(engine, world) else { return None };
-    let ground = on_terrain(engine, world, filter, origin, reach);
+    let index = take_in_of(engine, world)?;
+    let ground_met = on_terrain(engine, world, filter, origin, reach);
+    let ground = ground_met.filter(|ground| ground.admitted).map(|ground| ground.hit);
     let (hit, counts, walk) = walk_ray(engine, index, origin, reach, |near, passed| {
         let state = engine.state.borrow();
         let parts = || near.iter().map(|(part, entry, _)| (*part, entry));
@@ -1889,17 +1890,16 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             None => surface(solid),
         };
         let hit = cast_ray_by(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, intersect);
+        // (in Studio a part's top level with the ground gives way to it)
         let hit = match (hit, ground) {
-            (Some(hit), Some(ground)) => Some(if hit.distance <= ground.distance { hit } else { ground }),
+            (Some(hit), Some(ground)) => Some(if hit.distance < ground.distance { hit } else { ground }),
             (hit, ground) => hit.or(ground),
         };
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
         let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
-        // (the ground is met as a part is: own, no client's cast on terrain was timed)
-        let on_ground = usize::from(hit.is_some() && hit.map(|hit| hit.part) == ground.map(|ground| ground.part));
-        let (met, admitted) = (met + on_ground, admitted + on_ground);
+        let (met, admitted, walks) = count_ground(ground_met, hit.map(|hit| hit.distance), (met, admitted, walks));
         (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
     });
     charge_query(engine, counts.2);
@@ -1908,21 +1908,36 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
     hit
 }
 
-/// The Terrain's surface where a ray meets it (measured: tools/parity/probes/studio_terrain_surface.luau, and that
-/// the Terrain's CanQuery and CanCollide keep no ray off it)
-fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+/// The Terrain's surface where a cast meets it, whether its filter admits the Terrain, and what the filter's check costs
+#[derive(Clone, Copy)]
+struct Ground {
+    hit: Hit,
+    admitted: bool,
+    walk: f64,
+}
+
+/// [`cast_counts`]' counts with the ground's: it is met as a part whose face lies there is, admitted or not, and the filter asked about
+/// it once (own: no client's cast on terrain was timed)
+fn count_ground(ground: Option<Ground>, hit: Option<f32>, (met, admitted, walks): (usize, usize, f64)) -> (usize, usize, f64) {
+    let Some(ground) = ground.filter(|ground| hit.is_none_or(|hit| ground.hit.distance - FILTER_MARGIN <= hit)) else { return (met, admitted, walks) };
+    let crossed = hit.is_none_or(|hit| ground.hit.distance <= hit);
+    (met + usize::from(crossed), admitted + usize::from(crossed && hit.is_some() && ground.admitted), walks + ground.walk)
+}
+
+/// The Terrain's surface where a ray meets it, one its filter leaves out too (measured: tools/parity/probes/studio_terrain_surface.luau,
+/// and that the Terrain's CanQuery and CanCollide keep no ray off it)
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Ground> {
     if world != engine.world().workspace || engine.state.borrow().terrain.count() == 0 {
         return None;
     }
     let part = super::terrain(engine, world)?;
     let state = engine.state.borrow();
-    if !filter.groups_pass(&state, part) || !filter.admits(&state, part) {
-        return None;
-    }
     let (time, normal, material) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water)?;
     let distance = (f64::from(direction.length()) * time) as f32;
     let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
-    Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+    let hit = Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) };
+    let (admitted, walk) = if filter.groups_pass(&state, part) { filter.check(&state, part, true) } else { (false, 0.0) };
+    Some(Ground { hit, admitted, walk })
 }
 
 /// The place in `near` of the entry whose solid `solid` is (that one, not an equal copy)

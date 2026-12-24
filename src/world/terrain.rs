@@ -35,7 +35,7 @@
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use glam::{Affine3A, IVec3, Vec3};
+use glam::{Affine3A, I64Vec3, IVec3, Vec3};
 use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -208,6 +208,12 @@ impl Voxels {
         self.chunks.get(&chunk).map_or(Cell::EMPTY, |chunk| chunk.cells[at])
     }
 
+    /// The cell at a place that may lie outside the grid, where all is empty
+    pub(super) fn at(&self, cell: I64Vec3) -> Cell {
+        let near = cell.as_ivec3();
+        if near.as_i64vec3() == cell { self.get(near) } else { Cell::EMPTY }
+    }
+
     pub fn set(&mut self, cell: IVec3, value: Cell) {
         // (a cell made Air is empty, whatever it held: ReplaceMaterial to Air takes it out of CountCells, Studio 0.752)
         let value = if value.occupancy == 0 || value.material == AIR { Cell::EMPTY } else { value };
@@ -265,28 +271,9 @@ impl Voxels {
         (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
     }
 
-    /// The chunks with a cell from `lo` up to and including `hi`, however large that box is
-    pub(super) fn chunks_within(&self, lo: IVec3, hi: IVec3, mut visit: impl FnMut(IVec3)) {
-        let size = hi.as_dvec3() - lo.as_dvec3() + 1.0;
-        if size.element_product() > self.chunks.len() as f64 {
-            self.chunks.keys().filter(|at| at.cmpge(lo).all() && at.cmple(hi).all()).for_each(|&at| visit(at));
-            return;
-        }
-        for x in lo.x..=hi.x {
-            for y in lo.y..=hi.y {
-                for z in lo.z..=hi.z {
-                    let at = IVec3::new(x, y, z);
-                    if self.chunks.contains_key(&at) {
-                        visit(at);
-                    }
-                }
-            }
-        }
-    }
-
-    #[cfg(test)]
-    pub(super) fn chunks_count(&self) -> usize {
-        self.chunks.len()
+    /// The chunks with a cell, in no order
+    pub(super) fn held(&self) -> impl ExactSizeIterator<Item = IVec3> + '_ {
+        self.chunks.keys().copied()
     }
 
     /// CountCells: the non-empty cells

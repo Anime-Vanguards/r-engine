@@ -947,23 +947,35 @@ pub(in crate::world) fn speed_event(state: &mut State, id: InstanceId, report: S
     true
 }
 
+/// Each rig's root, how far its floor sensor reaches down from there and to any side (a ladder's and a step's reach with it), and the
+/// velocity it is told to walk at.
+pub(super) fn sensors(state: &State, mut visit: impl FnMut(InstanceId, f32, f32, Vec3)) {
+    let Some(control) = &state.humanoids.control else { return };
+    for Rig { drive, .. } in &control.borrow().rigs {
+        visit(drive.root, drive.material_reach(true).max(drive.clearance), Footprint::radius(drive.size * 0.5) + climb::reach(drive.is_r15, true), drive.walk.velocity(drive.speed));
+    }
+}
+
 /// FloorMaterial is sensed in each world. The server also owns contact seating for remote riders.
 pub(in crate::world) fn observe_replica(engine: &Engine, state: &mut State, id: InstanceId, root: InstanceId,
     is_r15: bool, legs: [Option<InstanceId>; 2]) -> Option<InstanceId> {
     let control = state.humanoids.control.clone()?;
     let control = control.borrow();
     let names = &control.names;
-    let scene = state.physics.as_deref()?;
-    let schedule = rows::Schedule { first: scene.clock.next, count: 0, slice: 0, frame_dt: 0.0 };
-    let step = Step::new(state, &scene.bodies, &scene.broad, &scene.sources.world_clock, &scene.sources.invalid_rotations, schedule);
-    let body = step.body(root)?;
-    let pose = frame::affine_of(state.dom.raw_get(root, scene.names.shape.cframe));
+    let pose_name = state.physics.as_deref()?.names.shape.cframe;
+    let pose = frame::affine_of(state.dom.raw_get(root, pose_name));
     let pose = Pose { pos: pose.translation.into(), rot: pose.matrix3.into() };
     let size = |part| state.dom.raw_get(part, names.size).and_then(frame::vector_of).unwrap_or(Vec3::ZERO);
     let root_size = size(root);
     let clearance = motion::clearance(root_size.y, state.dom.number(id, names.hip).unwrap_or(0.0) as f32, legs.map(|p| p.map_or(0.0, |p| size(p).y)));
     let tracking = state.dom.raw_get(id, names.floor).and_then(Value::as_enum).is_some_and(|m| m != names.air);
     let reach = material_reach(is_r15, tracking, clearance, root_size.y);
+    let State { physics, terrain, .. } = &mut *state;
+    if let Some(scene) = physics { scene.terrain.ask(terrain, root, pose.pos, reach, Footprint::radius(root_size * 0.5)); }
+    let scene = state.physics.as_deref()?;
+    let schedule = rows::Schedule { first: scene.clock.next, count: 0, slice: 0, frame_dt: 0.0 };
+    let step = Step::new(state, &scene.bodies, &scene.broad, &scene.sources.world_clock, &scene.sources.invalid_rotations, schedule);
+    let body = step.body(root)?;
     let sensor = Sensor { pair_margin: false, group: super::group_index(state, root, names.group).map_or(0, |g| 1 << g),
         material_name: names.material, truss: names.truss };
     let footprint = Footprint::from_pose(pose, root_size, reach, 0.0);

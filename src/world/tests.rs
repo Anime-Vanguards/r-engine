@@ -13251,9 +13251,26 @@ fn a_ray_that_hits_the_ground_pays_for_its_way_there() {
         Pile.Parent = workspace
         assert(workspace:Raycast(V(0.3, -50, 0.3), Down).Instance.Parent == Pile, "the parts are there")
         shared.Behind, shared.Excluded = Cost(From, Down) - Alone, Cost(From, Down, Params) - Filtered
+        Pile:Destroy()
+        -- a filter is asked about the ground as about a part, and what it leaves out is crossed as one is
+        Slab.Size, Slab.Position = V(8, 0.2, 8), V(500, 1.9, 0)
+        local Beside, Short = V(500.3, 12, 0.3), V(0, -11, 0)
+        local Elsewhere, Left = RaycastParams.new(), RaycastParams.new()
+        Elsewhere.FilterDescendantsInstances = { game.Lighting, game.ReplicatedStorage, game.ServerStorage }
+        Left.FilterDescendantsInstances = { workspace.Terrain, Slab }
+        assert(workspace:Raycast(From, Short, Elsewhere) and not workspace:Raycast(From, Short, Left), "the filters")
+        shared.Asked = Cost(From, Short, Elsewhere) - Cost(Beside, Short, Elsewhere)
+        shared.Crossed = Cost(From, Short, Left) - Cost(Beside, Short, Left)
+        shared.Paid = Cost(From, Short, Left) - Cost(V(900, 12, 0), Short, Left)
+        -- a part level with the ground, and two level with each other
+        local Tied, Other = Slab:Clone(), Slab:Clone()
+        Tied.Parent, Other.Position, Other.Parent = workspace, V(0, 1.9, 0), workspace
+        shared.Tie = Cost(From, Short) - Cost(Beside, Short)
+        shared.TieAsked = Cost(From, Short, Elsewhere) - Cost(Beside, Short, Elsewhere)
+        assert(shared.Paid > 1e-9, "a crossing costs nothing")
         "##,
     );
-    for name in ["Hit", "Behind", "Excluded"] {
+    for name in ["Hit", "Behind", "Excluded", "Asked", "Crossed", "Tie", "TieAsked"] {
         run(&lua, &engine, &format!("assert(math.abs(shared.{name}) < 1e-9, `{name}: {{shared.{name}}} s more`)"));
     }
 }
