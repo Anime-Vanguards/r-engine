@@ -1,6 +1,8 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
-# repeated: 3 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), 7 sessions agree; recording automation/loopback/own_leave/20261224T043542Z-a385
+# captured: 2026-12-24
+# (the client's half ran from ReplicatedFirst. Two more sessions of that night ran it from StarterPlayerScripts and gave no result: a script there seems to end with its player.)
+# (Roblox can also drop the leave: in two sessions of 2026-12-21, loopback/own_leave/20261221T065549Z-f912 and 20261221T065730Z-5e58, the same text ran on with the player still in Players and heard the ticks alone.)
 server: children 3, Character Body
 client: own leave: body AncestryChanged nil, CharacterRemoving body, Character nil, PlayerGui Destroying, PlayerRemoving me, me AncestryChanged nil, me Changed Parent
 client: heard after the ticks: before the call, after the call; ticks true
