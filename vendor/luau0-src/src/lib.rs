@@ -159,6 +159,8 @@ impl Build {
             .cargo_metadata(false)
             .std("c++17")
             .cpp(true);
+        // (clang and GCC may fuse a * b + c into one rounding where the target has it, as arm64 does)
+        config.flag_if_supported("-ffp-contract=off");
 
         // Extra compiler flags and include directories for the vendored C++.
         //
