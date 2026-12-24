@@ -32,15 +32,15 @@ fn start_in(pixel_scale: f64, viewport: Option<(f64, f64)>) -> (Lua, Rc<Engine>)
 #[test]
 fn plugin_widget_is_a_displayed_layer_until_removed() {
     let (_lua, engine) = start(1.0);
-    let plugins = crate::services::get_service(&engine, engine.world().game, "PluginGuiService").ok().expect("plugins");
+    let plugins = crate::services::get_service(&engine, engine.world().game, "PluginGuiService").expect("plugins");
     let class = engine.reflection.class_id("DockWidgetPluginGui").unwrap();
     let widget = crate::instance::create(&mut engine.state.borrow_mut(), &engine.reflection, class);
     crate::instance::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, widget, crate::K::Enabled as crate::NameId, crate::Value::Bool(true));
-    engine_lua::instance::set_parent(&engine, widget, Some(plugins)).ok().expect("parented");
+    engine_lua::instance::set_parent(&engine, widget, Some(plugins)).expect("parented");
     assert!(super::displayed_roots(&engine).contains(&widget));
     assert!(crate::gui::layers::screen_layers(&engine, &[]).contains(&widget));
     assert!(engine.gui.layer_order.borrow().hit_of(widget) > 0);
-    engine_lua::instance::set_parent(&engine, widget, None).ok().expect("removed");
+    engine_lua::instance::set_parent(&engine, widget, None).expect("removed");
     assert!(!super::displayed_roots(&engine).contains(&widget));
     assert!(!crate::gui::layers::screen_layers(&engine, &[]).contains(&widget));
 }

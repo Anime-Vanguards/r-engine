@@ -584,8 +584,8 @@ fn a_gui_in_core_gui_is_styled() {
     assert!(output.is_empty(), "{output:?}");
     let game = engine.world().game;
     let core = crate::services::studio_view::get(&engine, game, "CoreGui").ok().expect("CoreGui");
-    let plugins = crate::services::studio_view::get(&engine, game, "PluginGuiService").ok().expect("plugins");
-    crate::lua::instance::set_parent(&engine, named(&engine, "Plugin"), Some(plugins)).ok().expect("moved");
+    let plugins = crate::services::studio_view::get(&engine, game, "PluginGuiService").expect("plugins");
+    crate::lua::instance::set_parent(&engine, named(&engine, "Plugin"), Some(plugins)).expect("moved");
     crate::lua::instance::set_parent(&engine, named(&engine, "Core"), Some(core)).ok().expect("moved");
     frames(&lua, &engine, 3);
     let name = crate::K::BackgroundTransparency as crate::NameId;
