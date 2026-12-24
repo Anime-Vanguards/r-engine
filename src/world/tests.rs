@@ -9385,7 +9385,9 @@ fn rigid_physics_script_nonfinite_pose_and_velocity_writes_follow_their_native_r
         assert(velocity.AssemblyLinearVelocity == linear and velocity.AssemblyAngularVelocity == spin)
         game:GetService("RunService").PostSimulation:Wait()
         assert(moving.Parent == nil and moving.CFrame == stored)
-        assert(fixed.Parent == workspace and repaired.Parent == workspace and repaired.CFrame == original)
+        assert(fixed.Parent == workspace and repaired.Parent == workspace)
+        -- (its pose is the one written back, two entries a float step nearer to a rotation: tools/parity/probes/studio_repaired_pose_steps.luau)
+        assert(repaired.CFrame == CFrame.new(36, 128, 12, 0.860089362, -0.174348727, -0.47942555, 0.0509402752, 0.964440823, -0.259343386, 0.507593751, 0.198636413, 0.838386655))
     "#, 0.1);
 }
 
