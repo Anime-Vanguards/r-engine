@@ -95,7 +95,9 @@ local function Keep(...)
 	return ...
 end
 
--- BreakJoints of a part: which of its joints go, and how
+-- BreakJoints of a part: which of its joints go, and how. A server prints what becomes of a WeldConstraint on lines of their own:
+-- recordings of it disagree (studio_break_joints_welds.luau)
+local SERVER = game:GetService("RunService"):IsServer()
 do
 	local A, B, C = Keep(Part("A"), Part("B"), Part("C"))
 	local List = {
@@ -115,20 +117,23 @@ do
 	local Away = Keep(Joint("Weld", A, C, RS))
 	Away.Name = "WeldInRS"
 	table.insert(List, Away)
-	local Gone = {}
+	local Gone, WeldGone = {}, {}
 	for _, Each in List do
 		Each.AncestryChanged:Connect(function()
-			table.insert(Gone, Each.Name)
+			table.insert(if SERVER and Each:IsA("WeldConstraint") then WeldGone else Gone, Each.Name)
 		end)
 	end
 	A:BreakJoints()
-	local Out = {}
+	local Out, WeldOut = {}, {}
 	for _, Each in List do
-		table.insert(Out, State(Each))
+		table.insert(if SERVER and Each:IsA("WeldConstraint") then WeldOut else Out, State(Each))
 	end
 	print("part-break", table.concat(Out, " "))
 	task.wait()
 	print("part-break events", table.concat(Gone, ","))
+	if SERVER then
+		print("WeldConstraint: part-break", table.concat(WeldOut, " "), "events", table.concat(WeldGone, ","))
+	end
 	Clean()
 end
 
@@ -154,11 +159,14 @@ do
 	local A, B, C = Keep(Part("A", false, M), Part("B", false, M), Part("C"))
 	local List = { Keep(Joint("Weld", A, B, M)), Keep(Joint("WeldConstraint", B, C)), Keep(Joint("Weld", C, nil)), Keep(Joint("Motor6D", A, B, JS)) }
 	M:BreakJoints()
-	local Out = {}
+	local Out, WeldOut = {}, {}
 	for _, Each in List do
-		table.insert(Out, State(Each))
+		table.insert(if SERVER and Each:IsA("WeldConstraint") then WeldOut else Out, State(Each))
 	end
 	print("model-break", table.concat(Out, " "))
+	if SERVER then
+		print("WeldConstraint: model-break", table.concat(WeldOut, " "))
+	end
 	Clean()
 end
 

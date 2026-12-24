@@ -1,24 +1,48 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 22 of 22 lines all 2 sessions print alike; frame time 206.9 fps (mean 4.83 ms, sd 1.56 ms, 2.98-10.05 ms over 60 Heartbeats) / 240.3 fps (mean 4.16 ms, sd 0.91 ms, 1.00-6.02 ms over 60 Heartbeats); recording parity-server/studio_break_joints_welds/2026-12-18-231816-849d41
-# captured: 2026-12-18
-under-part before {WC} active true kept true active-after false enabled false after {} parts P Q
-under-part a step later kept true active false after {}
-under-other before {WC} active true kept true active-after false enabled false after {} parts P Q
-under-other a step later kept true active false after {}
-under-other-swapped before {WC} active true kept true active-after false enabled false after {} parts Q P
-under-other-swapped a step later kept true active false after {}
-under-part-swapped before {WC} active true kept true active-after false enabled false after {} parts Q P
-under-part-swapped a step later kept true active false after {}
-in-folder before {WC} active true kept true active-after false enabled false after {} parts P Q
-in-folder a step later kept true active false after {}
-under-part-with-weld before {W,WC} active true kept true active-after false enabled false after {} parts P Q
-under-part-with-weld a step later kept true active false after {}
-under-other-with-weld before {W,WC} active true kept true active-after false enabled false after {} parts P Q
-under-other-with-weld a step later kept true active false after {}
-under-part-later before {WC} active true kept true active-after false enabled false after {} parts P Q
-under-part-later a step later kept true active false after {}
-under-other-later before {WC} active true kept true active-after false enabled false after {} parts P Q
-under-other-later a step later kept true active false after {}
-model-under-part before {WC} active true kept true active-after false enabled false after {} parts P Q
-model-under-part a step later kept true active false after {}
-model-under-other before {WC} active true kept true active-after false enabled false after {} parts P Q
-model-under-other a step later kept true active false after {}
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 44 of 44 lines all 2 sessions print alike; frame time 57.2 fps (mean 17.49 ms, sd 8.35 ms, 6.06-43.60 ms over 60 Heartbeats) / 235.2 fps (mean 4.25 ms, sd 1.32 ms, 1.00-9.00 ms over 60 Heartbeats); recording parity-server/studio_break_joints_welds/2026-12-24-034313-bb1587
+# captured: 2026-12-24
+# not compared: WeldConstraint:
+# A server's BreakJoints and a WeldConstraint: Studio play tests keep it here, switched off, and take it out in rigid_constraints, each probe alike every time; a server with no Studio around it takes it out, as every client does, and so does r-engine.
+under-part before {WC} active true active-after false after {} parts P Q
+WeldConstraint: under-part kept true enabled false
+under-part a step later active false after {}
+WeldConstraint: under-part a step later kept true
+under-other before {WC} active true active-after false after {} parts P Q
+WeldConstraint: under-other kept true enabled false
+under-other a step later active false after {}
+WeldConstraint: under-other a step later kept true
+under-other-swapped before {WC} active true active-after false after {} parts Q P
+WeldConstraint: under-other-swapped kept true enabled false
+under-other-swapped a step later active false after {}
+WeldConstraint: under-other-swapped a step later kept true
+under-part-swapped before {WC} active true active-after false after {} parts Q P
+WeldConstraint: under-part-swapped kept true enabled false
+under-part-swapped a step later active false after {}
+WeldConstraint: under-part-swapped a step later kept true
+in-folder before {WC} active true active-after false after {} parts P Q
+WeldConstraint: in-folder kept true enabled false
+in-folder a step later active false after {}
+WeldConstraint: in-folder a step later kept true
+under-part-with-weld before {W,WC} active true active-after false after {} parts P Q
+WeldConstraint: under-part-with-weld kept true enabled false
+under-part-with-weld a step later active false after {}
+WeldConstraint: under-part-with-weld a step later kept true
+under-other-with-weld before {W,WC} active true active-after false after {} parts P Q
+WeldConstraint: under-other-with-weld kept true enabled false
+under-other-with-weld a step later active false after {}
+WeldConstraint: under-other-with-weld a step later kept true
+under-part-later before {WC} active true active-after false after {} parts P Q
+WeldConstraint: under-part-later kept true enabled false
+under-part-later a step later active false after {}
+WeldConstraint: under-part-later a step later kept true
+under-other-later before {WC} active true active-after false after {} parts P Q
+WeldConstraint: under-other-later kept true enabled false
+under-other-later a step later active false after {}
+WeldConstraint: under-other-later a step later kept true
+model-under-part before {WC} active true active-after false after {} parts P Q
+WeldConstraint: model-under-part kept true enabled false
+model-under-part a step later active false after {}
+WeldConstraint: model-under-part a step later kept true
+model-under-other before {WC} active true active-after false after {} parts P Q
+WeldConstraint: model-under-other kept true enabled false
+model-under-other a step later active false after {}
+WeldConstraint: model-under-other a step later kept true

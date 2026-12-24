@@ -321,24 +321,6 @@
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
 		}
 	],
-	"rigid_constraints": [
-		{
-			"line": "break 1 kept Weld1=false AnimationConstraint2=false WeldConstraint3=false RigidConstraint4=true ACd5=false Motor6D6=false after {RigidConstraint4}",
-			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
-		},
-		{
-			"line": "break 1 fired Weld1,AnimationConstraint2,ACd5,Motor6D6,WeldConstraint3",
-			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
-		},
-		{
-			"line": "break 2 kept AnimationConstraint1=false WeldConstraint2=false Weld3=false ACd4=false RigidConstraint5=true after {RigidConstraint5}",
-			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
-		},
-		{
-			"line": "break 2 fired AnimationConstraint1,Weld3,ACd4,WeldConstraint2",
-			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
-		}
-	],
 	"stand_ins": [
 		{
 			"line": "BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later",

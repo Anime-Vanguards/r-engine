@@ -1,10 +1,14 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/part_methods/2026-12-18-053621-2752e8
-# captured: 2026-12-18
-part-break Weld_A_B@nil WeldConstraint_A_C@A Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 48 of 48 lines all 2 sessions print alike; frame time 240.6 fps (mean 4.16 ms, sd 1.01 ms, 1.99-6.97 ms over 60 Heartbeats) / 239.5 fps (mean 4.17 ms, sd 0.80 ms, 2.00-6.01 ms over 60 Heartbeats); recording parity-server/part_methods/2026-12-24-031901-ca82be
+# captured: 2026-12-24
+# not compared: WeldConstraint:
+# A server's BreakJoints and a WeldConstraint: Studio play tests keep it here, switched off, and take it out in rigid_constraints, each probe alike every time; a server with no Studio around it takes it out, as every client does, and so does r-engine.
+part-break Weld_A_B@nil Motor6D_B_A@nil Snap_A_C@nil HingeConstraint_A_B@A NoCollisionConstraint_A_B@A Weld_B_C@B Rotate_A_B@A Weld_A_nil@A Weld_A_C@A WeldInRS@ReplicatedStorage
 part-break events Weld_A_B,Motor6D_B_A,Snap_A_C
+WeldConstraint: part-break WeldConstraint_A_C@A events 
 out-break Weld_A_B@A
 lower-break Weld_A_B@nil
-model-break Weld_A_B@nil WeldConstraint_B_C@B Weld_C_nil@C Motor6D_A_B@nil
+model-break Weld_A_B@nil Weld_C_nil@C Motor6D_A_B@nil
+WeldConstraint: model-break WeldConstraint_B_C@B
 make smooth true  0  root A
 make weld true  0  root A
 make studs-inlet true  0  root A

@@ -1,7 +1,8 @@
 -- BreakJoints and a WeldConstraint beside another joint, for a recording: a Studio 0.751 play test's server kept a part's
 -- WeldConstraint through BreakJoints, disabled (studio_break_joints_welds.luau, part_methods.luau), but took one out where the part
 -- also had AnimationConstraints, a RigidConstraint, Welds and a Motor6D (rigid_constraints.luau). Each case joins P to Q by a
--- WeldConstraint under Q and P to R by one joint of a kind, then breaks P's joints.
+-- WeldConstraint under Q and P to R by one joint of a kind, then breaks P's joints. What becomes of the WeldConstraint prints on
+-- lines of its own (studio_break_joints_welds.luau).
 -- members: BasePart:GetJoints
 local Gravity = workspace.Gravity
 workspace.Gravity = 0
@@ -64,8 +65,8 @@ local function Case(Label, Kinds, Watch)
 	for _, X in Others do
 		table.insert(Kept, X.Name .. "=" .. tostring(X.Parent ~= nil))
 	end
-	print(Label .. " before " .. Before .. " wc kept " .. tostring(Weld.Parent ~= nil) .. " enabled " .. tostring(Weld.Enabled)
-		.. " others " .. table.concat(Kept, " ") .. " after " .. Names(P:GetJoints()))
+	print(Label .. " before " .. Before .. " others " .. table.concat(Kept, " ") .. " after " .. Names(P:GetJoints()))
+	print("WeldConstraint: " .. Label .. " kept " .. tostring(Weld.Parent ~= nil) .. " enabled " .. tostring(Weld.Enabled))
 	Folder:Destroy()
 end
 Case("alone", {})

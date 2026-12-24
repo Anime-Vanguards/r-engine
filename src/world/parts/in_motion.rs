@@ -71,11 +71,11 @@ pub fn install(engine: &Rc<Engine>) {
     }
     for text in ["BreakJoints", "breakJoints"] {
         add(base_part, text, method(|_, engine, id, _| {
-            take_joints(engine, &[id], true);
+            break_joints(engine, &[id]);
             Ok(none())
         }));
         add(model, text, method(|_, engine, id, _| {
-            take_joints(engine, &model_parts(engine, id), true);
+            break_model_joints(engine, id);
             Ok(none())
         }));
     }

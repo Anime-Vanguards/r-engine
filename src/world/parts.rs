@@ -19,9 +19,7 @@
 //!   assembly's tree ([`assembly_tree`]): a joint between two anchored parts, between two assemblies, or one a tree leaves out (a
 //!   cycle's, a parallel joint's) is not.
 //! - BreakJoints takes a part's joints in its list (the JointInstances and AnimationConstraints, then the WeldConstraints; not a
-//!   RigidConstraint) out of the tree, parts and
-//!   children kept and not destroyed (a joint put back joins again), where a script's call on a server switches a WeldConstraint
-//!   off instead;
+//!   RigidConstraint) out of the tree, parts and children kept and not destroyed (a joint put back joins again);
 //!   Model:BreakJoints each descendant part's; MakeJoints makes none (surfaces no longer join parts).
 //!
 //! The work clock charges what a client spends on each call (cost.rs method, CONNECTED_PART, JOINT_LISTED).

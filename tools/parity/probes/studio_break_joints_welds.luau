@@ -1,8 +1,8 @@
 -- BreakJoints and a WeldConstraint, for a recording: whether a part's BreakJoints takes a WeldConstraint out of the tree, by where the
 -- constraint sits (under the part, under the other part, elsewhere), which of its parts the part is, whether the part has other joints,
--- and whether the break comes in the frame the constraint was made or a step later. A Studio 0.751 play test's server kept one
--- (part_methods.luau: under the part, made that frame, beside other joints) and took one out (rigid_constraints.luau: under the other
--- part); its client took both out.
+-- and whether the break comes in the frame the constraint was made or a step later. A Studio 0.751 play test's server keeps it
+-- here, switched off, and in part_methods.luau, and takes it out in rigid_constraints.luau, every time; with no Studio around it a
+-- server takes it out here too, and every client does. So what becomes of the constraint prints on lines of its own.
 -- members: BasePart:GetJoints
 local Gravity = workspace.Gravity
 workspace.Gravity = 0
@@ -58,11 +58,12 @@ local function Case(Label, Home, First, Extra, Later, ViaModel)
 	else
 		P:BreakJoints()
 	end
-	print(Label .. " before " .. Before .. " active " .. tostring(ActiveBefore) .. " kept " .. tostring(Weld.Parent ~= nil)
-		.. " active-after " .. tostring(Weld.Active) .. " enabled " .. tostring(Weld.Enabled) .. " after " .. Names(P:GetJoints())
-		.. " parts " .. tostring(Weld.Part0 and Weld.Part0.Name) .. " " .. tostring(Weld.Part1 and Weld.Part1.Name))
+	print(Label .. " before " .. Before .. " active " .. tostring(ActiveBefore) .. " active-after " .. tostring(Weld.Active)
+		.. " after " .. Names(P:GetJoints()) .. " parts " .. tostring(Weld.Part0 and Weld.Part0.Name) .. " " .. tostring(Weld.Part1 and Weld.Part1.Name))
+	print("WeldConstraint: " .. Label .. " kept " .. tostring(Weld.Parent ~= nil) .. " enabled " .. tostring(Weld.Enabled))
 	task.wait()
-	print(Label .. " a step later kept " .. tostring(Weld.Parent ~= nil) .. " active " .. tostring(Weld.Active) .. " after " .. Names(P:GetJoints()))
+	print(Label .. " a step later active " .. tostring(Weld.Active) .. " after " .. Names(P:GetJoints()))
+	print("WeldConstraint: " .. Label .. " a step later kept " .. tostring(Weld.Parent ~= nil))
 	Folder:Destroy()
 end
 Case("under-part", "P", "P", false, false)
