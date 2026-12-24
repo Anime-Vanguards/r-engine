@@ -19,8 +19,8 @@
 //! - A sphere meets the shape grown by its radius with rounded edges and corners, in doubles (as query.rs sweep_sphere_box does for
 //!   a box). A client's own contacts carry iteration errors of up to 2e-5 studs in the distance and 3e-4 in an edge's normal.
 //! - A box meets it by separating axes (both shapes' face normals and their edges' cross products): the distance and normal are
-//!   exact; the position is worked out from the two shapes' touching features ([`contact`]). A client's position along a contact
-//!   edge or face varies with its iterations (a cube on a slope: 5 of 8 positions match).
+//!   exact; the position is the witness of a client's own cast (box_cast.rs), which along a contact edge or face follows its
+//!   iterations. A shape that grows on the way has it from the two shapes' touching features ([`contact`]).
 
 use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
 
@@ -305,6 +305,9 @@ pub struct Polytope {
     normal_count: u8,
     edges: [DVec3; 6],
     edge_count: u8,
+    /// The order box_cast.rs tries its corners in: a box's + sides first, a wedge's and a corner wedge's as fitted there; none for a
+    /// flat outline, which has no recorded cast
+    cast_order: &'static [u8],
 }
 
 impl Polytope {
@@ -322,7 +325,7 @@ impl Polytope {
         normals[..3].copy_from_slice(&axes);
         let mut edges = [DVec3::ZERO; 6];
         edges[..3].copy_from_slice(&axes);
-        Polytope { center, axes, half, pivot: center, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3 }
+        Polytope { center, axes, half, pivot: center, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3, cast_order: &[7, 6, 5, 4, 3, 2, 1, 0] }
     }
 
     /// `hull` in `frame` (unit axes)
@@ -357,7 +360,11 @@ impl Polytope {
                 edge_count += 1;
             }
         }
-        Polytope { center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
+        let cast_order: &[u8] = match hull.kind {
+            Kind::Wedge => &[5, 1, 3, 4, 2, 0],
+            Kind::CornerWedge => &[2, 4, 3, 1, 0],
+        };
+        Polytope { cast_order, center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
     }
 
     /// A flat convex outline in `frame`'s X and Z (unit axes), from its corners in order around it, two of its sides parallel
@@ -377,11 +384,16 @@ impl Polytope {
             }
         }
         let half = corners.iter().fold(Vec2::ZERO, |half, corner| half.max(corner.abs())).as_dvec2();
-        Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8 }
+        Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8, cast_order: &[] }
     }
 
     pub fn vertices(&self) -> &[DVec3] {
         &self.vertices[..self.vertex_count as usize]
+    }
+
+    /// Its corners in the order a client's cast tries them (box_cast.rs); none for a flat outline
+    pub fn cast_corners(&self) -> impl Iterator<Item = DVec3> + '_ {
+        self.cast_order.iter().map(|&corner| self.vertices[corner as usize])
     }
 
     /// Its extent along `axis`: the least and most of its corners' projections

@@ -15,6 +15,25 @@ fn a_turned_box_lands_where_a_client_reports_it() {
 }
 
 #[test]
+fn a_box_and_a_wedge_land_on_a_wedge_where_a_client_reports_it() {
+    use super::super::convex::{Hull, Kind};
+    use glam::{Affine3A, Vec3};
+    // query_wedges.luau "block W", "block C" and "shapewedge W": a 1-stud box and a 1 x 2 x 2 wedge onto a
+    // 4 x 6 x 8 wedge at (300, 100, 300) and a corner wedge at (320, 100, 300)
+    let wedge = |at: Vec3, half: Vec3| Polytope::of_hull(&Affine3A::from_translation(at), &Hull::new(Kind::Wedge, half));
+    let slope = wedge(Vec3::new(300.0, 100.0, 300.0), Vec3::new(2.0, 3.0, 4.0));
+    let lands = |at: Option<DVec3>, x: f64, y: f64, z: f64| {
+        let at = at.unwrap();
+        assert!((at - DVec3::new(x, y, z)).abs().max_element() < 1e-3, "{at}");
+    };
+    let block = |x: f32, y: f32, z: f32| Polytope::of_box(&Affine3A::from_translation(Vec3::new(x, y, z)), Vec3::splat(0.5));
+    lands(witness(&block(300.1, 109.0, 297.0), DVec3::new(0.0, -20.0, 0.0), &slope), 300.23, 98.125, 297.5);
+    let corner = Polytope::of_hull(&Affine3A::from_translation(Vec3::new(320.0, 100.0, 300.0)), &Hull::new(Kind::CornerWedge, Vec3::new(2.0, 3.0, 4.0)));
+    lands(witness(&block(320.1, 109.0, 303.0), DVec3::new(0.0, -20.0, 0.0), &corner), 320.23, 98.125, 302.5);
+    lands(witness(&wedge(Vec3::new(300.1, 109.0, 303.0), Vec3::new(0.5, 1.0, 1.0)), DVec3::new(0.0, -20.0, 0.0), &slope), 300.08, 103.0, 304.0);
+}
+
+#[test]
 fn subsets_come_by_size_then_in_order() {
     assert_eq!(combinations(4, 2), [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]);
     assert_eq!(combinations(3, 3), [[0, 1, 2]]);

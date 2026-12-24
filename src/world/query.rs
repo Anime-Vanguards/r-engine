@@ -880,7 +880,7 @@ pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) 
             if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
                 continue;
             }
-            let position = convex::contact(&shape.moved(direction.as_dvec3() * t), normal, &other);
+            let position = hull_hit_position(&shape, direction, t, normal, &other);
             best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
             continue;
         }
@@ -895,6 +895,18 @@ pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) 
         best = Some(Hit { part: *part, position, normal, distance, material: None });
     }
     best
+}
+
+/// Where `moving`, swept along `direction`, touches `other` a part `t` of the way, across `normal`, when either is a wedge or a
+/// corner wedge: a client's own cast's point ([`box_cast::witness`]), or the touching features' ([`convex::contact`]) for a flat
+/// outline and where that cast ends off the contact's plane.
+fn hull_hit_position(moving: &convex::Polytope, direction: Vec3, t: f64, normal: glam::DVec3, other: &convex::Polytope) -> Vec3 {
+    let travelled = direction.as_dvec3();
+    let witness = moving.cast_corners().next().and_then(|_| box_cast::witness(moving, travelled, other));
+    match witness.filter(|at| (other.interval(normal).1 - at.dot(normal)).abs() < 0.02) {
+        Some(at) => at.as_vec3(),
+        None => convex::contact(&moving.moved(travelled * t), normal, other),
+    }
 }
 
 /// The closest part of `near` that `sees` lets through a wedge's or corner wedge's shape `moving` swept along `direction` touches,
@@ -912,7 +924,7 @@ pub(crate) fn cast_polytope(near: &[(InstanceId, Entry)], sees: impl Fn(Instance
         if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
             continue;
         }
-        let position = convex::contact(&moving.moved(direction.as_dvec3() * t), normal, &other);
+        let position = hull_hit_position(moving, direction, t, normal, &other);
         best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
     }
     best

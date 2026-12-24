@@ -409,6 +409,7 @@ pub use r_engine_test_help::world::tests::*;
     pub mod box_cast {
         pub use ::glam::DVec3;
         pub use r_engine::world::box_cast::*;
+        pub use r_engine::world::convex::Polytope;
         pub(crate) mod tests;
     }
     pub mod convex {

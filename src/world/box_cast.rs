@@ -12,8 +12,32 @@
 //!
 //! The cast only places the Position: the hit, its Distance and its Normal stay with the separating-axis sweep (query.rs
 //! sweep_boxes), which reports the exact contact and the rule that a part touched only at the start or the end is missed.
+//!
+//! A box or a wedge cast onto a wedge or a corner wedge, and a wedge onto a box, go through the same cast, each shape by its corners
+//! (convex.rs Polytope). Measured (Studio 0.751, tools/parity/probes/query_wedges.luau, 66 such casts): with the corners tried in
+//! `Polytope`'s cast order, the first of those equally far taken, it gives 57 of the 66 Positions to three decimals; the order was
+//! fitted to these casts. In the other nine the point lies elsewhere on the same line or face of contact: which corner a client takes
+//! there follows the rounding of its own steps.
 
 use glam::DVec3;
+
+use super::convex::Polytope;
+
+/// A convex shape as the cast sees it
+pub(super) trait Support {
+    /// Its corner furthest along `d`
+    fn support(&self, d: DVec3) -> DVec3;
+}
+
+impl Support for Polytope {
+    /// Of corners equally far (1e-7 studs), the first in the shape's cast order
+    fn support(&self, d: DVec3) -> DVec3 {
+        let near = 1e-7 * d.length();
+        let mut corners = self.cast_corners();
+        let first = corners.next().unwrap_or(self.center);
+        corners.fold((first, first.dot(d)), |best, corner| { let along = corner.dot(d); if along > best.1 + near { (corner, along) } else { best } }).0
+    }
+}
 
 /// A box: its centre, unit axes and half extents (0 along a flat side)
 #[doc(hidden)]
@@ -26,7 +50,7 @@ pub struct CastBox {
     pub half: DVec3,
 }
 
-impl CastBox {
+impl Support for CastBox {
     /// Its corner furthest along `d`, + on an axis square to it
     fn support(&self, d: DVec3) -> DVec3 {
         let mut corner = DVec3::ZERO;
@@ -41,7 +65,7 @@ impl CastBox {
 /// The client's hit Position for `a` cast along `motion` onto `b` (see the module); None when the cast leaves no simplex (it
 /// starts within the stop distance) or turns away from `b`.
 #[doc(hidden)]
-pub fn witness(a: &CastBox, motion: DVec3, b: &CastBox) -> Option<DVec3> {
+pub fn witness(a: &impl Support, motion: DVec3, b: &impl Support) -> Option<DVec3> {
     const STOP: f64 = 1e-4;
     let r = motion;
     let mut lambda = 0.0;
