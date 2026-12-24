@@ -551,6 +551,17 @@ impl Broad {
         self.wake_at(bodies, bodies, body);
     }
 
+    /// The parts of what sleeps where the shapes of `body` are, CanCollide or not, each once a shape
+    pub fn resting_parts(&self, bodies: &Bodies, body: BodyId, mut found: impl FnMut(crate::InstanceId)) {
+        let m = &bodies.meta[body];
+        for shape in &bodies.shapes[m.shapes.clone()] {
+            self.resting.overlaps(Bounds::of(shape).swept(Vec3::ZERO, 0.05), |index| {
+                let other = &bodies.shapes[index];
+                if bodies.meta[other.body].world == m.world { found(other.part); }
+            });
+        }
+    }
+
     pub fn has_resting_shapes(&self) -> bool { self.resting.root != NONE }
 
     /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_at's 0.05).
