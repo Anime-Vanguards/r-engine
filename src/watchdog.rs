@@ -20,7 +20,8 @@
 //! ends ([`enter`], from `scheduler::resume`) and copies the VM's work counters as the resumption begins, and a watchdog
 //! thread that finds one resumption still running after a tick (0.1 s of host time, less for a limit under 0.8 s: [`tick`])
 //! installs the VM's interrupt (Luau's REPL sets it from a signal handler the same way); an engine charge of an eighth of the
-//! limit or more arms it at once ([`ScriptTimeout::charged`]). The interrupt counts the resumption's whole work, from that
+//! limit or more arms it at once ([`ScriptTimeout::charged`]), and under a limit below [`SHORT_LIMIT`] each resumption is armed as
+//! it begins ([`begin`]), so no such timeout waits for the watchdog thread to get a CPU. The interrupt counts the resumption's whole work, from that
 //! copy on (the work before the watchdog came too: a long call at its start, or the script work before one), and removes
 //! itself once the resumption is over. It looks at the work clock at the first safepoint after the arming, at every
 //! [`LOOK_STEPS`]th script call or loop step, and at the first safepoint after a call whose size work or engine charges passed
@@ -81,7 +82,8 @@ pub const EXIT_SCRIPT_TIMEOUTS: i32 = 126;
 pub const DEFAULT_STOP_AFTER: u32 = 3;
 
 /// How often the watchdog thread looks at the running resumptions (a shorter limit's [`tick`] is shorter)
-const TICK: f64 = 0.1;
+#[doc(hidden)]
+pub const TICK: f64 = 0.1;
 
 /// The shortest tick: a limit of a few milliseconds still lets the thread sleep
 const MIN_TICK: f64 = 0.005;
@@ -92,6 +94,13 @@ const MIN_TICK: f64 = 0.005;
 fn tick_of(limit: f64) -> f64 {
     (limit / 8.0).clamp(MIN_TICK, TICK)
 }
+
+/// Below this limit, in seconds, each resumption is armed as it begins ([`begin`]): a script can run through a short limit in less host
+/// time than the watchdog thread takes to find it running twice, more so while that thread waits for a CPU, and its timeout
+/// was then lost (the parity probe `timeout_points`, 0.3 s, printed "done" for a thread a client cuts, on a machine busy with
+/// builds)
+#[doc(hidden)]
+pub const SHORT_LIMIT: f64 = 8.0 * TICK;
 
 /// A charge of the engine's of at least this share of the limit arms the running resumption's timeout at once ([`ScriptTimeout::charged`]),
 /// so the resumption's next safepoint weighs it however briefly the call ran in host time
@@ -384,7 +393,8 @@ pub struct Entered(#[doc(hidden)] pub *const Watch);
 /// counters are, as much of them as their price reads (cost.rs `KeptCounters`: 1.9 KB of their 6.2 KB; pricing them is the
 /// watchdog's, for the few resumptions that run long). The first resumption of a resumption point begins the point too
 /// ([`point`]: its work is the point's start, kept once for both, where the whole struct was copied twice), and a later one of
-/// a point the watchdog armed is armed at once, so its first safepoint weighs the point's work.
+/// a point the watchdog armed is armed at once, so its first safepoint weighs the point's work. Under a limit below
+/// [`SHORT_LIMIT`] every resumption is armed here.
 #[doc(hidden)]
 pub fn begin(watch: &Watch, epoch: u64) {
     let mut point = 0;
@@ -415,7 +425,9 @@ pub fn begin(watch: &Watch, epoch: u64) {
             }
         }
     });
-    if point != 0 && watch.point_armed.load(Ordering::Acquire) == point && watch.due.load(Ordering::Acquire) != epoch {
+    let short = watch.limit > 0.0 && watch.limit < SHORT_LIMIT;
+    let of_armed_point = point != 0 && watch.point_armed.load(Ordering::Acquire) == point;
+    if (short || of_armed_point) && watch.due.load(Ordering::Acquire) != epoch {
         arm(watch, epoch);
     }
 }

@@ -265,10 +265,8 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
 /// on how many safepoints the check had seen (a profile's interrupt calls it at every one).
 #[test]
 fn a_timeout_falls_on_the_same_safepoint_in_every_run_and_with_a_profiles_interrupt() {
-    // Release executes 0.05 work-seconds of this loop in ~40 ms, which can beat two 15.6 ms Windows
-    // timer ticks plus scheduling jitter on a loaded machine before the watchdog thread arms; 0.25 s
-    // keeps the loop long enough for the watchdog to arm mid-loop while staying fast in debug builds.
-    let limit = if cfg!(debug_assertions) { 0.05 } else { 0.25 };
+    // (a few milliseconds of host time, less than a tick of the watchdog thread: a limit this short does not wait for it)
+    let limit = 0.01;
     let mut counts = Vec::new();
     for profile in [false, false, false, true, true] {
         let (lua, engine, timeout) = start_exact(limit);
@@ -281,6 +279,16 @@ fn a_timeout_falls_on_the_same_safepoint_in_every_run_and_with_a_profiles_interr
         timeout.detach();
     }
     assert!(counts.iter().all(|&count| count == counts[0]), "turns before the timeout, plain then with a profile's interrupt: {counts:?}");
+}
+
+/// A limit of [`super::SHORT_LIMIT`] or more is timed by the watchdog thread, which finds the resumption running
+#[test]
+fn a_long_limit_is_armed_by_the_watchdog_thread() {
+    let (lua, engine, timeout) = start_exact(super::SHORT_LIMIT);
+    let outcome = call(&lua, &engine, "local X = 1 while true do X = (X * 7 + 3) % 1000003 end");
+    assert!(timed_out(&outcome), "{outcome}");
+    assert_eq!(timeout.timeouts(), 1);
+    timeout.detach();
 }
 
 /// os.clock across a call reads what the call charged, after script work in the same resumption and at the start of a
