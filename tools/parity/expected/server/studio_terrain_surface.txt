@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 239 of 239 lines alike in two sessions
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 259 of 259 lines alike in two sessions
 # captured: 2026-12-24
 flat at once -
 flat 0 6.00 6.00
@@ -142,6 +142,26 @@ ignoring water number 2 6.00 6.00 6.00
 ignoring water number nan 6.00 6.00 6.00
 ignoring water number inf 6.00 6.00 6.00
 GetPartBoundsInBox 0
+Brick at 4, -10.24 past ends - starts 0.01 short -
+Brick at 4, -1.00 past ends - starts 0.00 short 0.00
+Brick at 4, 0.00 past ends 10.00 starts 0.00 short 0.00
+Brick at 4, 1.00 past ends 10.00 starts - short -
+Brick at 4, 10.24 past ends 10.00 starts - short -
+Grass at 6, -10.24 past ends - starts 0.01 short -
+Grass at 6, -1.00 past ends - starts 0.00 short 0.00
+Grass at 6, 0.00 past ends 10.00 starts 0.00 short 0.00
+Grass at 6, 1.00 past ends 10.00 starts - short -
+Grass at 6, 10.24 past ends 10.00 starts - short -
+Part at 4, -10.24 past ends - starts 0.01 short -
+Part at 4, -1.00 past ends - starts 0.00 short 0.00
+Part at 4, 0.00 past ends - starts - short -
+Part at 4, 1.00 past ends 10.00 starts - short -
+Part at 4, 10.24 past ends 10.00 starts - short -
+Part at 6, -10.24 past ends - starts 0.01 short -
+Part at 6, -1.00 past ends - starts 0.00 short 0.00
+Part at 6, 0.00 past ends - starts - short -
+Part at 6, 1.00 past ends 10.00 starts - short -
+Part at 6, 10.24 past ends 10.00 starts - short -
 blob 1.00 0.00 0.00 0 - - - - - 29.87M 29.53M 29.19M - - - - - - - -
 blob 1.00 0.00 0.00 1 - - 29.13S 11.01S 11.00S 13.77S 14.21S 14.58R 14.58R 14.30G 13.38G 11.24G - 26.36R 26.36R -
 blob 1.00 0.00 0.00 2 - 26.87S 27.49R 10.99S 10.98R 12.96R 13.95R 14.26R 14.22R 14.13G 13.09G 10.98G 10.92G 20.87S 25.83R -

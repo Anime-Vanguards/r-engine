@@ -90,7 +90,7 @@ impl Bounds {
         bounds.finite().then_some(bounds)
     }
 
-    fn swept(self, moved: Vec3, pad: f32) -> Self {
+    pub fn swept(self, moved: Vec3, pad: f32) -> Self {
         let pad = Vec3::splat(pad);
         Self { lo: self.lo + moved.min(Vec3::ZERO) - pad, hi: self.hi + moved.max(Vec3::ZERO) + pad }
     }
@@ -621,16 +621,23 @@ impl Broad {
         })
     }
 
+    /// How far a body goes in `dt` and how much further its turn takes any of its shapes: with `gravity` from its velocity now, else as
+    /// predicted. None for one that meets nothing.
+    pub fn motion(bodies: &Bodies, id: BodyId, dt: f32, gravity: Option<Vec3>) -> Option<(Vec3, f32)> {
+        let meta = &bodies.meta[id];
+        if !meta.valid || meta.held || meta.shapes.is_empty() { return None; }
+        let (moved, spin) = match gravity {
+            Some(g) => ((bodies.velocity.linear[id] + g * dt) * dt, bodies.velocity.spin[id]),
+            None => (meta.predicted.moved, meta.predicted.omega),
+        };
+        Some((moved, meta.radius * (spin.length() * dt).min(2.0)))
+    }
+
     pub fn find(&mut self, bodies: &Bodies, dt: f32, margin: f32, gravity: Option<Vec3>, touch_groups: Option<bool>) {
         self.epoch += 1;
         for &id in &bodies.awake {
             let meta = &bodies.meta[id];
-            if !meta.valid || meta.held || meta.shapes.is_empty() { continue; }
-            let (moved, spin) = match gravity {
-                Some(g) => ((bodies.velocity.linear[id] + g * dt) * dt, bodies.velocity.spin[id]),
-                None => (meta.predicted.moved, meta.predicted.omega),
-            };
-            let rotation = meta.radius * (spin.length() * dt).min(2.0);
+            let Some((moved, rotation)) = Self::motion(bodies, id, dt, gravity) else { continue };
             let margin = margin + rotation;
             for index in meta.shapes.clone() {
                 let shape = &bodies.shapes[index];
