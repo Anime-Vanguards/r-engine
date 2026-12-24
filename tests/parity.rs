@@ -11,10 +11,19 @@
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet, VecDeque},
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Child, ChildStdin, Command, Stdio},
+    sync::{
+        Arc, Mutex, Weak,
+        atomic::{AtomicU64, Ordering},
+        mpsc::{Receiver, Sender, channel},
+    },
+    thread::JoinHandle,
 };
 
 /// What one probe printed against the real engine's lines: the expected lines, in order, and the ones r-engine did not
@@ -55,14 +64,147 @@ fn scratch_dir(label: &str) -> crate::test_temp::Temp {
 /// The wall-clock cap of a probe's second run, alone, after it hit its 60 s cap in the batch ([`run_batch`])
 const RETRY_WALL_SECONDS: &str = "600";
 
-/// Runs a batch of `r-engine run` jobs in one process so probes share compiled caches and run across worker threads.
+/// Who waits for which job's result, by the id the job went out with
+type Waiting = HashMap<String, Sender<serde_json::Value>>;
+
+/// The process the tests' probes run in: one `r-engine run --batch-stream` for all the tests that run at the same time, with one
+/// worker per CPU for all of them, so their probes share the compiled caches and no more engines are alive than CPUs can run. (A
+/// `--batch` per test takes a worker per CPU for each: on 32 CPUs three tests had 96 engines alive and held 2.9 GB.)
+///
+/// The first test that asks starts it ([`Probes::shared`]), and it ends when the last one that holds it is done. The tests on the real
+/// animation assets have one of their own, as those keep this machine's own asset worker ([`r_engine`]).
+struct Probes {
+    /// Its state folder (R_INTERFACE_STATE_DIR)
+    state: crate::test_temp::Temp,
+    /// Whether its jobs play the stand-in clips, not the real animation assets
+    stand_ins: bool,
+    process: Child,
+    jobs: Mutex<Option<ChildStdin>>,
+    /// None once the process has closed its output
+    waiting: Arc<Mutex<Option<Waiting>>>,
+    /// The end of what it wrote on its standard error
+    said: Arc<Mutex<VecDeque<String>>>,
+    readers: Vec<JoinHandle<()>>,
+}
+
+impl Probes {
+    fn shared(stand_ins: bool) -> Arc<Probes> {
+        static SHARED: [Mutex<Weak<Probes>>; 2] = [const { Mutex::new(Weak::new()) }; 2];
+        let mut shared = SHARED[usize::from(stand_ins)].lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(probes) = shared.upgrade() {
+            return probes;
+        }
+        let probes = Arc::new(Probes::start(stand_ins));
+        *shared = Arc::downgrade(&probes);
+        probes
+    }
+
+    fn start(stand_ins: bool) -> Probes {
+        let state = scratch_dir("state");
+        // (freed pages go back after 100 ms, not a run's 10 s: each of the workers keeps its own, and on 32 CPUs the 2,171 probes'
+        // peak was 1,360 MB with 10 s and 1,090 MB with 100 ms, for 4% more CPU time)
+        let mut process = r_engine(&state, stand_ins)
+            .args(["run", "--batch-stream"])
+            .env("MIMALLOC_PURGE_DELAY", "100")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let waiting = Arc::new(Mutex::new(Some(Waiting::new())));
+        let said = Arc::new(Mutex::new(VecDeque::new()));
+        let results = {
+            let (waiting, output) = (waiting.clone(), BufReader::new(process.stdout.take().unwrap()));
+            std::thread::spawn(move || {
+                for line in output.lines().map_while(Result::ok) {
+                    let Ok(result) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+                    let asked = result["id"].as_str().and_then(|id| waiting.lock().unwrap().as_mut()?.remove(id));
+                    if let Some(asked) = asked {
+                        let _ = asked.send(result);
+                    }
+                }
+                // (whoever still waits is told: its sender is gone)
+                *waiting.lock().unwrap() = None;
+            })
+        };
+        let errors = {
+            let (said, output) = (said.clone(), BufReader::new(process.stderr.take().unwrap()));
+            std::thread::spawn(move || {
+                for line in output.lines().map_while(Result::ok) {
+                    let mut said = said.lock().unwrap();
+                    if said.len() == 100 {
+                        said.pop_front();
+                    }
+                    said.push_back(line);
+                }
+            })
+        };
+        let jobs = Mutex::new(process.stdin.take());
+        Probes { state, stand_ins, process, jobs, waiting, said, readers: vec![results, errors] }
+    }
+
+    /// The results of `jobs`, in their order, which the process's workers take in [`longest_first`]'s
+    fn run(&self, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
+        // (an id of its own for each job: two tests run probes of the same names)
+        static RUNS: AtomicU64 = AtomicU64::new(0);
+        let run = RUNS.fetch_add(1, Ordering::Relaxed);
+        let mut results: Vec<Option<Receiver<serde_json::Value>>> = jobs.iter().map(|_| None).collect();
+        for index in longest_first(jobs) {
+            let mut job = jobs[index].clone();
+            let id = format!("{run}/{index}");
+            job["id"] = id.as_str().into();
+            let (asked, result) = channel();
+            if let Some(waiting) = self.waiting.lock().unwrap().as_mut() {
+                waiting.insert(id, asked);
+            }
+            results[index] = Some(result);
+            // (a write to a process that is gone fails, and the wait for its results below says so)
+            let _ = writeln!(self.jobs.lock().unwrap().as_mut().expect("open until the process ends"), "{job}");
+        }
+        let results = results.into_iter().zip(jobs).map(|(result, job)| {
+            let mut result = result.expect("every job was sent").recv().unwrap_or_else(|_| {
+                let said = self.said.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
+                panic!("r-engine run --batch-stream ended without the result of {}: {said}", job["id"])
+            });
+            result["id"] = job["id"].clone();
+            result
+        });
+        results.collect()
+    }
+}
+
+impl Drop for Probes {
+    fn drop(&mut self) {
+        // (the end of its input ends it)
+        *self.jobs.lock().unwrap_or_else(|error| error.into_inner()) = None;
+        let _ = self.process.wait();
+        for reader in self.readers.drain(..) {
+            let _ = reader.join();
+        }
+    }
+}
+
+/// The built `r-engine` with `state` as its state folder. `stand_ins`: its jobs play the stand-in clips, not the real animation assets
+fn r_engine(state: &Path, stand_ins: bool) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
+    command.env("R_INTERFACE_STATE_DIR", state).env_remove("R_ENGINE_FROZEN_CLOCK");
+    // (public-asset-worker.mjs as the asset worker when none is set, so a cloud font family measures with its own face, as in
+    // run.mjs `runEnvironment`: asset delivery's public route, no credentials. A run on the real animation assets keeps this
+    // machine's own worker. With no Node or no network a face measures as SourceSans, which the known lists allow.)
+    if stand_ins && std::env::var_os("R_ENGINE_ASSET_WORKER").is_none() {
+        command.env("R_ENGINE_ASSET_WORKER", "node").env("R_ENGINE_ASSET_WORKER_ARGS", format!("'{}'", parity_dir().join("public-asset-worker.mjs").display()));
+    }
+    command
+}
+
+/// Runs `r-engine run` jobs in the tests' shared process ([`Probes`]).
 ///
 /// A probe that hit its wall-clock cap (exit 124) ran out of the host's time, not its run's clock: on a loaded machine (8
 /// CPUs shared with other builds while every probe of the batch runs at once) a busy probe such as `timeout_points` got so
 /// little of a CPU that its 60 s of wall time ran out at its frame 119. Such a probe runs once more, alone, under a cap of
 /// [`RETRY_WALL_SECONDS`]; one that hangs still fails, on that run.
-fn run_batch(scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
-    let mut results = run_batch_once(scratch, jobs, None);
+fn run_batch(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    let mut results = probes.run(jobs);
     let capped: Vec<usize> = (0..results.len()).filter(|&index| results[index]["code"].as_i64() == Some(124)).collect();
     if capped.is_empty() || results.len() != jobs.len() {
         return results;
@@ -78,7 +220,7 @@ fn run_batch(scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Valu
             job
         })
         .collect();
-    for (index, result) in capped.into_iter().zip(run_batch_once(scratch, &retry, Some(1))) {
+    for (index, result) in capped.into_iter().zip(run_alone(probes, scratch, &retry)) {
         assert_eq!(result["id"], jobs[index]["id"], "the retry's results come in its jobs' order");
         results[index] = result;
     }
@@ -107,39 +249,15 @@ fn a_batch_starts_its_probes_with_a_script_timeout_first() {
     assert_eq!(longest_first(&[job("a", false), probe]), [1, 0], "timeout_points runs with its script timeout");
 }
 
-/// One `r-engine run --batch` of `jobs` on `workers` worker threads (`None`: the batch's default, one per CPU up to the number of jobs),
-/// taken in [`longest_first`]'s order; the results come back in `jobs`' order
-fn run_batch_once(scratch: &Path, jobs: &[serde_json::Value], workers: Option<usize>) -> Vec<serde_json::Value> {
-    if jobs.is_empty() {
-        return Vec::new();
-    }
-    let order = longest_first(jobs);
-    let ordered: Vec<&serde_json::Value> = order.iter().map(|&index| &jobs[index]).collect();
+/// The results of `jobs` run one after another, in a `r-engine run --batch` process of their own
+fn run_alone(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
     let batch_file = scratch.join("batch.json");
-    let spec = match workers {
-        Some(workers) => serde_json::json!({ "workers": workers, "jobs": ordered }),
-        None => serde_json::json!({ "jobs": ordered }),
-    };
-    std::fs::write(&batch_file, serde_json::to_string(&spec).unwrap()).unwrap();
-    let done = Command::new(env!("CARGO_BIN_EXE_r-engine"))
-        .args(["run", "--batch"])
-        .arg(&batch_file)
-        .env("R_INTERFACE_STATE_DIR", scratch.join("state"))
-        .env_remove("R_ENGINE_FROZEN_CLOCK")
-        .output()
-        .unwrap();
+    std::fs::write(&batch_file, serde_json::to_string(&serde_json::json!({ "workers": 1, "jobs": jobs })).unwrap()).unwrap();
+    let done = r_engine(&probes.state, probes.stand_ins).args(["run", "--batch"]).arg(&batch_file).output().unwrap();
     let stdout = String::from_utf8_lossy(&done.stdout);
     let report: serde_json::Value = serde_json::from_str(stdout.trim().lines().last().unwrap_or("{}"))
         .unwrap_or_else(|_| panic!("batch produced no JSON report (exit {:?}): {}", done.status.code(), String::from_utf8_lossy(&done.stderr)));
-    let results = report["results"].as_array().unwrap_or_else(|| panic!("batch missing results: {report}")).clone();
-    if results.len() != jobs.len() {
-        return results;
-    }
-    let mut back = vec![serde_json::Value::Null; jobs.len()];
-    for (&index, result) in order.iter().zip(results) {
-        back[index] = result;
-    }
-    back
+    report["results"].as_array().unwrap_or_else(|| panic!("batch missing results: {report}")).clone()
 }
 
 fn printed_lines(summary: &serde_json::Value) -> Vec<String> {
@@ -621,6 +739,7 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
     let prelude = std::fs::read_to_string(dir.join("prelude.luau")).unwrap();
     let helpers = std::fs::read_to_string(dir.join("loopback.luau")).unwrap();
     let known: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("known-loopback.json")).unwrap()).unwrap();
+    let probes = Probes::shared(true);
     let scratch = scratch_dir("loopback");
     let empty = scratch.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
@@ -644,7 +763,7 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
         jobs.push(loopback_probe_job(&scratch, &empty, name, &probe, &server, &client));
         queued.push((name.as_str(), expected));
     }
-    let results = run_batch(&scratch, &jobs);
+    let results = run_batch(&probes, &scratch, &jobs);
     assert_eq!(results.len(), queued.len());
     let mut rows = Vec::new();
     for ((name, expected), result) in queued.into_iter().zip(results.iter()) {
@@ -737,6 +856,7 @@ fn check(server: bool, real_assets: bool) {
     let known: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(known_file)).unwrap()).unwrap();
     let expected_dir = if server { dir.join("expected").join("server") } else { dir.join("expected") };
     let side = if server { "server" } else { "client" };
+    let probes = Probes::shared(!real_assets);
     let scratch = scratch_dir(side);
     let empty = scratch.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
@@ -760,13 +880,13 @@ fn check(server: bool, real_assets: bool) {
         jobs.push(probe_job(&scratch, &empty, name, &body(&prelude, &probe), server, !real_assets));
         queued.push(Queued { name, expected, script, assets });
     }
-    let results = run_batch(&scratch, &jobs);
+    let results = run_batch(&probes, &scratch, &jobs);
     assert_eq!(results.len(), queued.len());
     let mut failures = Vec::new();
     let mut unfetched = Vec::new();
     let checked = queued.len();
     // (the download cache of the batch's state dir: animation/source.rs)
-    let fetched = |id: &str| scratch.join("state").join("animations").join(format!("{id}.rbxm")).is_file();
+    let fetched = |id: &str| probes.state.join("animations").join(format!("{id}.rbxm")).is_file();
     let mut rows = Vec::new();
     for (Queued { name, expected, script, assets }, result) in queued.into_iter().zip(results.iter()) {
         assert_eq!(result["id"].as_str(), Some(name));

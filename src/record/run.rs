@@ -380,6 +380,9 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
                         break;
                     }
                 }
+                // (no job is left for this worker: the pages its jobs freed go back to the system now, not with the process, which
+                // the batch's longest job may keep alive for long: 1.1 GB for 15 s in a parity run)
+                crate::alloc::collect();
             });
         match handle {
             Ok(handle) => handles.push(handle),

@@ -303,24 +303,37 @@ fn read_jobs(shared: &Shared, input: impl BufRead) {
 
 /// A worker: takes jobs until the input ended and none is left (false), or until a job panicked (true: its thread ends)
 fn work(shared: &Shared, host: &Host, old_path: bool) -> bool {
-    loop {
-        let job = {
-            let mut queue = lock(&shared.queue);
-            loop {
-                if let Some(job) = queue.jobs.pop_front() {
-                    break job;
-                }
-                if queue.closed {
-                    return false;
-                }
-                queue = shared.ready.wait(queue).unwrap_or_else(PoisonError::into_inner);
-            }
-        };
+    while let Some(job) = next_job(shared) {
         let (text, panicked) = if old_path { (run_as_batch(&job), false) } else { run_job(job, host) };
         write_line(shared, &text);
         if panicked {
             return true;
         }
+    }
+    false
+}
+
+/// The next job, waited for while there is none, or none at the end of the input. A worker with nothing to do hands the pages its
+/// jobs freed back to the system first: it keeps them committed for its next job (main.rs `RUN_PURGE_DELAY`), and when none comes,
+/// nothing else returns them.
+fn next_job(shared: &Shared) -> Option<Job> {
+    let mut returned = false;
+    let mut queue = lock(&shared.queue);
+    loop {
+        if let Some(job) = queue.jobs.pop_front() {
+            return Some(job);
+        }
+        if !returned {
+            drop(queue);
+            crate::alloc::collect();
+            returned = true;
+            queue = lock(&shared.queue);
+            continue;
+        }
+        if queue.closed {
+            return None;
+        }
+        queue = shared.ready.wait(queue).unwrap_or_else(PoisonError::into_inner);
     }
 }
 
