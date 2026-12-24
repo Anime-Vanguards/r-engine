@@ -255,7 +255,7 @@ return {
 /// Camera's own name beside it is one Folder on the client, made or paired
 #[test]
 fn a_snapshots_camera_is_made_on_the_server_alone() {
-    let dir = std::env::temp_dir().join(format!("r-engine-camera-snapshot-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("camera-snapshot");
     let root = dir.join("place");
     std::fs::create_dir_all(root.join("ReplicatedStorage")).unwrap();
     std::fs::create_dir_all(dir.join(crate::project::SNAPSHOTS_DIR)).unwrap();
@@ -289,7 +289,6 @@ return {
 }
 "##;
     let summary = run_pair("camera-snapshot", &harness, Some(&root), &[]);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_lines(&summary, &["server print: server Map{Twin{Inner},Twin{Lid}}", "client print: before Map{Twin{Lid}}", "client print: after true Map{Twin{Lid}}"]);
 }
 

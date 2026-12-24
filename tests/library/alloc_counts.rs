@@ -530,7 +530,7 @@ mod run_memory {
     /// every frame's moment took 1.24 GB at 30 days.
     #[test]
     fn a_run_holds_no_memory_for_the_frames_its_seconds_could_reach() {
-        let dir = std::env::temp_dir().join(format!("r-engine-run-memory-{}", std::process::id()));
+        let dir = crate::test_temp::Temp::new("run-memory");
         let empty = dir.join("empty");
         std::fs::create_dir_all(&empty).unwrap();
         let harness = dir.join("Done.luau");
@@ -545,7 +545,6 @@ mod run_memory {
             peak
         };
         let (half_minute, month) = (peak("30"), peak("2592000"));
-        let _ = std::fs::remove_dir_all(&dir);
         eprintln!("peak heap of a run: {half_minute} bytes at 30 seconds, {month} at 30 days");
         assert!(month < half_minute + (1 << 20), "a 30-day run took the heap {month} bytes higher where a 30-second one took it {half_minute}");
     }

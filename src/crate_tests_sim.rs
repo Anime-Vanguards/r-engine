@@ -19,6 +19,7 @@ pub use r_engine::*;
 pub(crate) mod fetches_tests;
 pub(crate) mod loading_tests;
 pub(crate) mod rojo_tests;
+pub use r_engine_test_help::test_temp;
 pub mod gui {
     pub use r_engine::gui::*;
     pub mod layout {

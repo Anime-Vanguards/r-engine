@@ -30,20 +30,17 @@ fn sha1_matches_rfc3174() {
 
 #[test]
 fn lune_testing_project_and_clock() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-testing-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("lune-testing");
     let script = dir.join("testing_test.luau");
     fs::write(&script, include_str!("../lune_run/testing_test.luau")).unwrap();
     let out = run_one(&script.to_string_lossy(), vec![dir.to_string_lossy().into_owned()], true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "{}", out.output);
     assert_eq!(out.output.trim(), "OK");
 }
 
 #[test]
 fn lune_runner_executes_native_vector3_and_serde() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-test-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-test");
     let script = dir.join("smoke.luau");
     fs::write(
         &script,
@@ -82,7 +79,6 @@ print("OK")
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec!["hello".into()], true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), "OK");
 }
@@ -91,8 +87,7 @@ print("OK")
 /// (named `"lerp"`, not `rawequal` to `Lerp`, naming `'lerp'` in dotted errors) matching the engine.
 #[test]
 fn lune_runner_vector3_lowercase_lerp_matches_client() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-lerp-test-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-lerp-test");
     let script = dir.join("lerp.luau");
     fs::write(
         &script,
@@ -119,7 +114,6 @@ print("OK")
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), "OK");
 }
@@ -128,8 +122,7 @@ print("OK")
 /// database 741 lists as None where 700 listed Unknown. The game's input code and its tools' tests read it.
 #[test]
 fn lune_enum_keycode_unknown_is_value_zero() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-keycode-unknown-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-keycode-unknown");
     let script = dir.join("unknown.luau");
     fs::write(
         &script,
@@ -150,7 +143,6 @@ print("OK")
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), "OK");
 }
@@ -196,8 +188,7 @@ fn lune_enum_answers_every_item_name_the_engine_does() {
         }
     }
     assert!(names.len() > 3000, "{} item names", names.len());
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-enum-names-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-enum-names");
     let list = dir.join("names.json");
     fs::write(&list, Json::Array(names).to_string()).unwrap();
     let script = dir.join("names.luau");
@@ -230,7 +221,6 @@ end
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec![list.to_string_lossy().into_owned()], true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     let mut missing: Vec<&str> = out.output.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
     missing.sort_unstable();
@@ -247,8 +237,7 @@ end
 #[test]
 fn lune_deserializes_archives_with_their_scripts_sources() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-archive-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-archive");
     let source = format!("return \"{}\"
 ", "abcdefghij".repeat(40));
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -282,7 +271,6 @@ print(#model[1].Source, #place:GetService("ReplicatedStorage").Module.Source, da
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec![dir.to_string_lossy().into_owned()], true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), format!("{0}	{0}	false	true", source.len()));
 }
@@ -292,8 +280,7 @@ print(#model[1].Source, #place:GetService("ReplicatedStorage").Module.Source, da
 /// back has no ColorMap, and reading it raises as it did with rbx_binary 2 (Lune has no default for it).
 #[test]
 fn lune_serializes_a_property_rbx_binary_cannot_write_by_leaving_it_out() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-unwritable-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-unwritable");
     let script = dir.join("unwritable.luau");
     fs::write(
         &script,
@@ -309,15 +296,13 @@ print(back.Name, back.Transparency, (pcall(function() return back.ColorMap end))
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), "D\t0.5\tfalse");
 }
 
 #[test]
 fn lune_runner_roblox_datatypes_instance_identity_and_env_isolation() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-compat-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("lune-compat");
     let script = dir.join("compat.luau");
     fs::write(
         &script,
@@ -398,7 +383,6 @@ print("COMPAT_OK")
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec![], true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), "COMPAT_OK");
 }

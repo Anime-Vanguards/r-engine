@@ -317,14 +317,12 @@ fn the_receipts_tree_ids_are_gits() {
     let mut sha = Sha1::new();
     sha.update(b"abc");
     assert_eq!(hex(&sha.finish()), "a9993e364706816aba3e25717850c26c9cd0d89d");
-    let dir = std::env::temp_dir().join(format!("r-engine-git-tree-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("git-tree");
     std::fs::create_dir_all(dir.join("b")).unwrap();
     std::fs::write(dir.join("a.txt"), "one\r\ntwo\r\n").unwrap();
     std::fs::write(dir.join("b").join("c.txt"), "three\n").unwrap();
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let id = git_tree(&dir).unwrap().map(|id| hex(&id));
-    std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(id.as_deref(), Some(TREE_OF_A_AND_B));
 }
 
@@ -333,9 +331,7 @@ fn the_receipts_tree_ids_are_gits() {
 /// test writes, it reads back, and the temporary file is gone.
 #[test]
 fn a_receipt_stands_for_the_scoring_only_when_it_matches() {
-    let dir = std::env::temp_dir().join(format!("r-engine-physics-receipt-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("physics-receipt");
     let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: None, tools: "7".repeat(40) };
     let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
     assert_eq!(Receipt::named(&scores), ["--ci"]);
@@ -364,16 +360,13 @@ fn a_receipt_stands_for_the_scoring_only_when_it_matches() {
     assert_eq!((written["by"].as_str(), &written["args"], written["code"].as_i64(), written["stdoutTail"].as_str()), (Some("tests/physics.rs"), &serde_json::json!(["--ci"]), Some(0), Some("scored")));
     assert!(receipt.reusable(&scores).is_some());
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "the temporary file is renamed over the receipt");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The gates' scoring of another r-engine of the same commit stands for this one's, with the same tools/physics and arguments;
 /// another commit's, or one that names none, doesn't. What this test writes names no commit.
 #[test]
 fn a_scoring_of_the_same_commit_stands_too() {
-    let dir = std::env::temp_dir().join(format!("r-engine-physics-source-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("physics-source");
     let of = |source: Option<char>| Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: source.map(|c| c.to_string().repeat(40)), tools: "7".repeat(40) };
     let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
     let gates = |source: serde_json::Value, tools: &str, args: &[&str], code: i32| {
@@ -398,16 +391,13 @@ fn a_scoring_of_the_same_commit_stands_too() {
     of(Some('a')).write(&scores, &scored);
     let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("receipt.json")).unwrap()).unwrap();
     assert!(written.get("source").is_none(), "a receipt of this test's own r-engine stands for no other: {written}");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// While somebody does the same scoring, the test waits for the receipt, or for the word that it is being done to go away or
 /// grow old; another r-engine's scoring is nothing to wait for
 #[test]
 fn a_scoring_under_way_is_waited_for() {
-    let dir = std::env::temp_dir().join(format!("r-engine-physics-scoring-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("physics-scoring");
     let receipt = Receipt { file: dir.join("receipt.json"), exe_sha: "e".repeat(64), source: None, tools: "7".repeat(40) };
     let scores = ["tools/physics/run.mjs", "--ci", "--r-engine", "some/r-engine.exe"];
     let scoring = dir.join("receipt.json.scoring");
@@ -434,7 +424,6 @@ fn a_scoring_under_way_is_waited_for() {
     assert!(receipt.coming(&scores) && !receipt.coming(&["tools/physics/run.mjs", "--ci", "--out", "records"]));
     std::fs::File::options().write(true).open(&scoring).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(90)).unwrap();
     assert!(receipt.awaited(&scores).is_none(), "whoever scored is gone");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// `git mktree` of a.txt ("one\ntwo\n") and folder b holding c.txt ("three\n")
@@ -449,3 +438,6 @@ fn historical_contact_position_peaks() {
         .expect("run the historical contact scenarios");
     assert!(status.success(), "historical contact position changed");
 }
+
+#[path = "../src/test_temp.rs"]
+mod test_temp;

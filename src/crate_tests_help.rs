@@ -2,6 +2,7 @@
 #![allow(unused_imports)]
 
 pub use r_engine::*;
+pub mod test_temp;
 pub mod player_scripts {
     pub use r_engine::player_scripts::*;
     pub mod tests {

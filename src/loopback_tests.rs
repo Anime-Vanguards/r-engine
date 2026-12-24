@@ -20,11 +20,8 @@ use crate::{
 
 /// A scratch folder of its own for a test
 #[inline(never)]
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-loopback-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// `r-engine run --run-context loopback` of `harness` (and `extra` arguments) with the project `roots` (none: an empty one), 2 seconds
@@ -43,9 +40,7 @@ pub(crate) fn run_pair(name: &str, harness: &str, roots: Option<&Path>, extra: &
     }
     words.extend(extra.iter().map(|s| s.to_string()));
     let args = run::parse(&words, false).unwrap();
-    let summary = run::run_only(&args, &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
-    summary
+    run::run_only(&args, &Host::default()).unwrap()
 }
 
 /// The output lines of a summary as `side kind: message`
@@ -183,7 +178,6 @@ print("later:", Here(), game:GetService("Players").LocalPlayer.Character)
         assert!(has(&lines, &format!("client print: at join: {here}")), "streaming {streaming}\n{lines:#?}");
         assert!(has(&lines, &format!("client print: later: {here} nil")), "streaming {streaming}\n{lines:#?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Each side answers RunService and Players as its own: the server has the joining player in Players and no LocalPlayer,
@@ -414,7 +408,7 @@ return {
 /// A project with a shared module in ReplicatedStorage, a secret in ServerStorage and a server script: the join copies
 /// what replicates, keeps what does not, and the harness's own RInterfaceFixtures stays each side's
 #[inline(never)]
-fn project(name: &str) -> PathBuf {
+fn project(name: &str) -> crate::test_temp::Temp {
     let root = scratch(name);
     for (path, text) in [
         ("ReplicatedStorage/Shared/Counter.luau", "local Count = 0 return { Bump = function() Count += 1 return Count end }"),
@@ -471,7 +465,6 @@ return {
     assert!(has(&lines, "client print: made true"), "{lines:?}");
     assert!(has(&lines, "client print: server storage 0 scripts 0"), "{lines:?}");
     assert!(has(&lines, "client print: fixtures 1 join"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A host that makes its own client (r-interface's stories): the server started alone, the host's client readied, started with
@@ -506,7 +499,6 @@ fn a_host_links_its_own_client_and_the_servers_harness_holds_the_join() {
     assert!(printed.iter().any(|line| line == "server holds") && printed.iter().any(|line| line == "server lets in"), "{printed:?}");
     let (_failed, begun) = pair(&failing);
     assert!(begun.is_err_and(|message| message.contains("the server harness failed")));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A host that drops the server's harness entry leaves none of it on a server's own thread, as none is left on the host's: the
@@ -538,7 +530,6 @@ fn a_dropped_server_entry_leaves_its_servers_thread() {
     assert!(run::server_entry_kept(&client.engine), "the session holds its entry");
     assert_eq!(calls.finish().unwrap(), None);
     assert!(!run::server_entry_kept(&client.engine), "the session finished");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A client counts the looks at its server that its own step waited for (Engine::take_server_waits: the frames a server on a thread of
@@ -701,7 +692,6 @@ return {
         let busy: u64 = text.lines().filter(|line| line.starts_with("frames;") && line.contains("Busy")).map(|line| line.rsplit_once(' ').unwrap().1.parse::<u64>().unwrap()).sum();
         assert!((5..1000).contains(&busy), "the server's handler carries {busy} ms of 15 ms\n{text}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What a recorder hands a renderer of a client is the same whether its server is on the client's thread or its own: the server's
@@ -785,7 +775,6 @@ return {
     assert_eq!(lights.len(), 2, "the Lighting the server starts with and the one it changes to: {hashes:x?}");
     let all: std::collections::BTreeSet<_> = hashes.iter().map(|[_, all]| all.expect("a running hash")).collect();
     assert_eq!(all.len(), hashes.len(), "every take moves the running hash");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A server stepped at its own rate (step_sides) stands in the client's frames between its own, and steps its own duration
@@ -821,7 +810,6 @@ fn a_server_at_its_own_rate_stands_between_its_frames() {
     assert_eq!(frame, server_frame + 1);
     assert!((now - server_now - 1.0 / 60.0).abs() < 1e-9, "the server stepped its own frame ({now} from {server_now})");
     assert_eq!(clock(&client.engine).0, client_frame + 4);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A module both sides require is compiled once in the run: the second side loads the bytecode the first one's compile
@@ -842,14 +830,12 @@ fn a_shared_module_compiles_once() {
     assert_eq!(server.modules.borrow().text_compiles, 0, "the server's require loaded the process's bytecode too");
     drop(server);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A project whose place has a Studio hierarchy snapshot: Studio-only placeholders below ReplicatedStorage and the Workspace
 /// (a Folder of remotes, an asset, a map), and one module on disk. Returns the root to mount.
 #[inline(never)]
-fn studio_project(name: &str) -> PathBuf {
+fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
     let dir = scratch(name);
     let root = dir.join("place");
     std::fs::create_dir_all(root.join("ReplicatedStorage")).unwrap();
@@ -875,7 +861,7 @@ fn studio_project(name: &str) -> PathBuf {
         node("Lid", "Part", 13),
     ];
     std::fs::write(dir.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json"), format!(r#"{{"nodes":[{}]}}"#, nodes.join(","))).unwrap();
-    root
+    (dir, root)
 }
 
 /// The place's Studio-only instances stay lazy at the join: the client makes those its scripts look at itself, as a plain
@@ -884,7 +870,7 @@ fn studio_project(name: &str) -> PathBuf {
 /// that the server had not made. The server never makes what only the client looked at.
 #[test]
 fn studio_only_instances_stay_lazy_and_pair_as_they_are_named() {
-    let root = studio_project("studio");
+    let (_project, root) = studio_project("studio");
     let dir = scratch("studio-run");
     let harness = dir.join("Studio.luau");
     std::fs::write(
@@ -945,8 +931,6 @@ return {
     }
     drop(server);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// After the join every change the server makes in the replicated containers arrives at the client's next frame, as its
@@ -1707,7 +1691,6 @@ fn a_place_boots_both_sides_from_its_own_scripts() {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
     }
-    let dir = scratch("boot-run");
     let words: Vec<String> = ["--roots", &root.to_string_lossy(), "--seconds", "1", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
     let args = run::parse(&words, false).unwrap();
     let summary = run::run_only(&args, &Host::default()).unwrap();
@@ -1717,8 +1700,6 @@ fn a_place_boots_both_sides_from_its_own_scripts() {
         assert_eq!(lines.iter().filter(|line| *line == wanted).count(), 1, "{wanted}: {lines:?}");
     }
     assert!(!lines.iter().any(|line| line.contains("WRONG")), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// With no harness a loopback run starts a Rojo project's scripts where a 0.747 play session starts the place `rojo build` 7.6.1
@@ -1793,7 +1774,6 @@ fn a_rojo_place_boots_its_run_context_scripts_where_a_session_does() {
     .map(|line| line.replace("Players.Player.", &format!("Players.{player}.")).replace("Workspace.Player.", &format!("Workspace.{player}.")))
     .collect();
     assert_eq!(client, wanted, "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A respawn on the client, as a 0.747 client has it (parity-backlog probe/r-interface-U16, three sessions, Immediate and Deferred): the
@@ -1868,7 +1848,6 @@ print("order", Me:GetAttribute("Seq"))
     assert!(has(&lines, "client print: old ones stopped true true new one runs true"), "{lines:?}");
     // (each respawn's CharacterAdded handler, then its character's script)
     assert!(lines.iter().any(|line| line.starts_with("client print: order ") && line.ends_with("AS2AS3")), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A loopback client's PlayerGui gets StarterGui's guis from its server's spawn only, each once, as a client does: before the
@@ -1930,7 +1909,6 @@ print("respawn", Names(), Hud.Parent)
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
     assert_eq!(printed, ["before the spawn nil nil nil", "waited for the spawn true", "first spawn Hud,Keep", "respawn Hud,Keep nil"], "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A respawn's new character reaches a loopback client before the PlayerGui's new copies of the guis that reset on spawn, as on a
@@ -1988,7 +1966,6 @@ print(table.concat(Order, ", "))
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
     assert_eq!(printed, ["CharacterAdded, gui Hud"], "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A Rojo project with no harness, each file a Client Script (`C`, `A`, `Inside`; `init` makes its folder one), a LocalScript
@@ -2033,7 +2010,6 @@ fn boot_order(name: &str, files: &[&str]) -> Vec<String> {
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
     let player = lines.iter().find_map(|line| line.strip_prefix("client print: start Players.")).and_then(|rest| rest.split('.').next()).unwrap_or("?").to_string();
     lines.iter().filter_map(|line| line.strip_prefix("client print: start ")).map(|line| line.replace(&format!("Players.{player}."), "Players.Player.")).collect()
 }
@@ -2115,7 +2091,6 @@ fn what_replicated_first_turns_off_does_not_start_at_the_load() {
     let lines = lines(&summary);
     let started: Vec<&String> = lines.iter().filter(|line| line.starts_with("client print: start")).collect();
     assert_eq!(started, ["client print: start Z"], "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A client's game loads right after its ReplicatedFirst scripts start (IsLoaded false in them, true from their first
@@ -2180,7 +2155,6 @@ fn a_clients_replicated_first_starts_before_its_game_loads() {
         ],
         "{lines:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A client's ReplicatedFirst scripts start in a place that has not arrived: the Workspace holds its Camera, the other containers
@@ -2272,14 +2246,13 @@ task.defer(function() L("defer A") end)
         ],
         "{lines:?}"
     );
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A place with a Studio hierarchy snapshot: its Studio-only instances arrive with the load too, so a ReplicatedFirst script's
 /// look before it makes none on the client (replicate.rs stage materializes the containers first and takes them out)
 #[test]
 fn a_places_studio_only_instances_arrive_with_the_load() {
-    let root = studio_project("boot-rf-studio");
+    let (_project, root) = studio_project("boot-rf-studio");
     std::fs::create_dir_all(root.join("ReplicatedFirst")).unwrap();
     let a = r#"local Storage = game:GetService("ReplicatedStorage")
 local function Kids(P) local T = {} for _, C in P:GetChildren() do table.insert(T, C.Name) end table.sort(T) return "{" .. table.concat(T, ",") .. "}" end
@@ -2309,7 +2282,6 @@ print("trace", "loaded", Kids(workspace), Kids(Storage), Storage.Remotes.Ping.Cl
         ],
         "{lines:?}"
     );
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
 
 /// `--latency 2`: what one side sends reaches the other a frame later than by default (an echo from the other side takes
@@ -2627,7 +2599,6 @@ return {
     assert!(has_name(&scene(&a), "ClientOnly") && has_name(&scene(&a), "Mover"), "the client's world holds both");
     record(&server, &["--record-side", "server"]);
     assert!(has_name(&scene(&server), "Mover") && !has_name(&scene(&server), "ClientOnly"), "the server's world has no client part");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A place file's MaterialService reaches the recording of a loopback client as the place saves it: which generation of the
@@ -2708,7 +2679,6 @@ return {
         assert_eq!(variants[0].properties.get(&rbx_dom_weak::ustr("StudsPerTile")), Some(&Variant::Float32(3.0)));
         assert_eq!(variants[0].properties.get(&rbx_dom_weak::ustr("BaseMaterial")), Some(&Variant::Enum(Enum::from_u32(1280))));
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The materials a recording leaves drawn as its takes or its file are applied in order: each override that names another than its
@@ -2916,7 +2886,6 @@ fn a_clients_recording_follows_its_materials_as_scripts_change_them() {
     let out = dir.join("out");
     recorder.write(&client.engine, &out, serde_json::Map::new()).unwrap();
     assert_eq!(DrawnMaterials::written(&out).read(), drawn.read(), "the written recording ends as the takes do");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A loopback client's recording states the run's Lighting (issue 88) as the client read it at its first frame: its server's
@@ -2963,7 +2932,6 @@ return {
     assert_eq!(lighting(&unplaced), Some((Some(Variant::String("06:30:00".into())), Some(Variant::Float32(41.7333)))), "the server's values the client took at the join");
     let placed = record(&dir.join("placed"), &["--rojo", &place.join("default.project.json").to_string_lossy()]);
     assert_eq!(lighting(&placed), Some((Some(Variant::String("06:30:00".into())), Some(Variant::Float32(27.13)))), "the place's latitude, the server's time");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A loopback client's recording holds its place's sky and effects as instances of its own, so at frame 0 the stage's of their
@@ -2992,7 +2960,6 @@ fn a_loopback_clients_recording_takes_the_stages_effects_of_its_places_classes_o
     assert_eq!(leaving, [(0.0, "ColorCorrectionEffect"), (0.0, "Sky")], "{actions:?}");
     let held = actions.iter().filter(|a| a["parent"] == "Lighting" && a["target"].as_str().is_some_and(|t| t.starts_with("~Lighting."))).count();
     assert_eq!(held, 3, "the place's own come as instances the recording holds: {actions:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A place file's saved Lighting reaches its scripts and the recording of a loopback client: the server and the client read the
@@ -3125,14 +3092,12 @@ return {
     assert_eq!(last(&playback, "GlobalShadows"), serde_json::json!(false), "a place without shadows gets none");
     // (with the place's Studio hierarchy too, as a game's checkout has, the place file still says what its Lighting is)
     // (a place of another name: the Lobby's place content would give its Lighting the published lobby's values)
-    let root = studio_project("place-lighting-studio");
+    let (_project, root) = studio_project("place-lighting-studio");
     let top = root.parent().unwrap();
     std::fs::write(top.join(crate::project::PLACES_FILE), r#"{"environments":[{"name":"Plain","projectFile":"place/default.project.json"}]}"#).unwrap();
     std::fs::rename(top.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json"), top.join(crate::project::SNAPSHOTS_DIR).join("Plain.json")).unwrap();
     let (read, scene, _) = record("plain-studio", &plain, &["--roots", &root.to_string_lossy()]);
     assert_eq!(stated(&scene, "GlobalShadows"), Some(Variant::Bool(false)), "{read:?}");
-    let _ = std::fs::remove_dir_all(root.parent().unwrap());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A Compatibility place file whose Lighting lacks the migration marker gets what Studio does to its Lighting as it opens it: a
@@ -3254,7 +3219,6 @@ end
     for technology in [0, 1, 3, 4, 5] {
         check(&format!("Technology {technology}"), &run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, Vec::new())), "", None);
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A loopback client's recording states the clouds its place's Terrain draws, from the first frame and as the run changes them
@@ -3343,7 +3307,6 @@ return {{
         let actions = record(&place, change);
         assert_eq!((shown(&actions, 0.1), shown(&actions, 1.0)), (None, Some((true, 0.25, 0.375))), "{name}: {actions:?}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A client takes a Compatibility place's converted Lighting as its server has it, whichever way it joins: at the start, in a session in
@@ -3380,7 +3343,6 @@ return { Server = function() Read("server") end, Client = function() Read("clien
     for line in [server, client] {
         assert!(has(&threaded, line), "a threaded pair: {line}: {threaded:?}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A place file whose Lighting lacks the engine's migration marker (RBX_LightingTechnologyUnifiedMigration) gives a client and
@@ -3494,7 +3456,6 @@ end
     sides("a project's style beside the place's quality", &["--snapshot", &future, "--rojo", &style], "Soft false", "Soft true");
     sides("a project alone", &["--rojo", &style], "Soft true", "Soft true");
     sides("no place", &["--roots", &empty.to_string_lossy()], "Realistic true", "Realistic true");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A MeshPart from a model file reaches the client's recording with the file's InitialSize, which r-object scales its mesh by
@@ -3569,7 +3530,6 @@ return {
     let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
     assert_eq!(summary["status"], "ok", "{summary}");
     let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     let wrong: Vec<String> = ["Loaded", "EarlyKnife", "EarlyJsonKnife", "Late", "Moved", "ClientClone"]
         .into_iter()
         .filter_map(|name| {
@@ -3982,7 +3942,7 @@ impl crate::project::model_assets::BundleSource for Bundles {
 /// and a tag) at three paths and a loose bundle of a model and a part. Returns the folder, the root to mount and the files.
 #[cfg(feature = "bundles")]
 #[inline(never)]
-fn bundle_project(name: &str) -> (PathBuf, PathBuf, Vec<(String, PathBuf)>) {
+fn bundle_project(name: &str) -> (crate::test_temp::Temp, PathBuf, Vec<(String, PathBuf)>) {
     use rbx_dom_weak::{
         InstanceBuilder, WeakDom,
         types::{Attributes, Tags, Variant, Vector3},
@@ -4054,13 +4014,13 @@ fn bundle_project(name: &str) -> (PathBuf, PathBuf, Vec<(String, PathBuf)>) {
 /// `r-engine run --run-context loopback` of `harness` on [`bundle_project`]'s project with its bundles mounted at `mount`
 /// (`--assets-at`): the run, its emulator (which holds the server) and the bundles fetched, in order
 #[cfg(feature = "bundles")]
-fn run_bundles(name: &str, harness: &str, mount: &str, extra: &[&str]) -> (run::Done, crate::Emulator, Vec<String>, PathBuf) {
+fn run_bundles(name: &str, harness: &str, mount: &str, extra: &[&str]) -> (run::Done, crate::Emulator, Vec<String>, crate::test_temp::Temp) {
     run_bundles_in(name, harness, mount, extra, "1", true)
 }
 
 /// [`run_bundles`] for `seconds`, a loopback run or a plain one
 #[cfg(feature = "bundles")]
-fn run_bundles_in(name: &str, harness: &str, mount: &str, extra: &[&str], seconds: &str, loopback: bool) -> (run::Done, crate::Emulator, Vec<String>, PathBuf) {
+fn run_bundles_in(name: &str, harness: &str, mount: &str, extra: &[&str], seconds: &str, loopback: bool) -> (run::Done, crate::Emulator, Vec<String>, crate::test_temp::Temp) {
     let (dir, root, files) = bundle_project(name);
     let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let host = bundle_host(files, &fetched);
@@ -4251,7 +4211,6 @@ return {
     assert_eq!(crate::loopback::counterpart(client, client_untouched), Some(server_untouched));
     drop(server);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A bundle that waits in a world (here the Workspace) is imported at the join and copied whole, as before: a world's walks,
@@ -4279,7 +4238,6 @@ fn a_bundle_waiting_in_a_world_is_imported_at_the_join() {
     assert!(!state.project.model_assets.waits_remotely(untouched), "the client's copy waits for its server");
     drop(state);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A child a server script parents into a folder where loose bundles wait arrives as the server's changes do (its ChildAdded at
@@ -4288,7 +4246,7 @@ fn a_bundle_waiting_in_a_world_is_imported_at_the_join() {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_script_child_in_a_bundle_folder_arrives_as_a_change_after_the_bundles_members() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-script-child",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4336,7 +4294,6 @@ return {
     assert!(has(&lines, "client print: client Sword Shield Made added Made"), "{lines:?}");
     assert_eq!(fetched, ["Models/Items/_Loose"]);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A bundle the server imports while its client's copy is on its way reaches the client with it (two frames of latency): one
@@ -4346,7 +4303,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_bundle_imported_before_its_tree_reaches_the_client_arrives_with_it() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-tree",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4388,7 +4345,6 @@ return {
     assert!(lines.iter().any(|line| line.starts_with("client print: client added ") && line != "client print: client added 0"), "{lines:?}");
     assert_eq!(fetched, ["Models/Machines/Touched", "Models/Machines/ServerFirst"]);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A subtree holding waiting bundles that enters a world after the join imports them first, on either side, as a world's walks
@@ -4397,7 +4353,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_bundle_entering_a_world_after_the_join_is_imported_on_either_side() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-world-entry",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4437,7 +4393,6 @@ return {
     assert!(!fetched.iter().any(|key| key == "Models/Units"), "a bundle that stayed out of the worlds: {fetched:?}");
     drop(server);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// CollectionService lists what waiting bundles hold as the game has them in place: GetTagged imports first the waiting bundles
@@ -4446,7 +4401,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn collection_service_finds_the_tags_waiting_bundles_hold() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-tags",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4490,7 +4445,6 @@ return {
     let last = |key: &str| fetched.iter().rposition(|held| held == key).unwrap_or_else(|| panic!("{key} was not fetched: {fetched:?}"));
     assert!(last("Models/Units") < last("Models/Units/Nested") && last("Models/Units/Nested") < last("Models/Items/_Loose"), "{fetched:?}");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A bundle's copy takes it with no event, in the step the server imports it and as it was then (with two frames of latency, the
@@ -4499,7 +4453,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_bundles_copy_fires_no_event_and_takes_it_in_the_step_it_is_imported() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-step",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4548,7 +4502,6 @@ return {
     assert!(has(&lines, "client print: client added 0"), "{lines:?}");
     assert_eq!(fetched, ["Models/Machines/Touched", "Models/Machines/ServerFirst"]);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A bundle that does not load leaves its copy a Folder (the server's warning, fetched once), a bundle at a path below a folder
@@ -4557,7 +4510,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_broken_a_nested_and_a_destroyed_bundle_copy() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-edges",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4608,7 +4561,6 @@ return {
     assert!(copy.is_none_or(|copy| emulator.engine.state.borrow().dom.get(copy).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED) && instance.children.is_empty())), "the destroyed copy took the bundle");
     drop(server);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A waiting bundle a script destroyed (its folder cleared, the placeholders freed by the collector) is gone for
@@ -4616,7 +4568,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_destroyed_bundle_is_gone_for_collection_service() {
-    let (done, emulator, fetched, dir) = run_bundles_in(
+    let (done, emulator, fetched, _dir) = run_bundles_in(
         "bundles-destroyed",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4640,7 +4592,6 @@ return {
     assert!(has(&lines, "- print: tagged 0 0"), "{lines:?}");
     assert!(fetched.is_empty(), "a destroyed bundle was read: {fetched:?}");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A bundle the server imports while its client copy is on its way (two frames of latency) reaches the client as it was at the
@@ -4649,7 +4600,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn an_import_while_its_copy_is_on_its_way_arrives_as_it_was_then() {
-    let (done, emulator, _, dir) = run_bundles(
+    let (done, emulator, _, _dir) = run_bundles(
         "bundles-in-flight",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4694,7 +4645,6 @@ return {
     assert!(has(&lines, "client print: client arrived Model 2 0 0"), "{lines:?}");
     assert!(has(&lines, "client print: client after 1 0.5 1 true true 1"), "{lines:?}");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `Instance.new` with a parent where loose bundles wait imports them first, as a Parent write does: the bundles' members come
@@ -4702,7 +4652,7 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn instance_new_into_a_bundle_folder_comes_after_the_bundles_members() {
-    let (done, emulator, _, dir) = run_bundles(
+    let (done, emulator, _, _dir) = run_bundles(
         "bundles-instance-new",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4738,14 +4688,13 @@ return {
     assert!(has(&lines, "server print: server Sword Shield Made"), "{lines:?}");
     assert!(has(&lines, "client print: client Sword Shield Made"), "{lines:?}");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A placeholder passed to an engine method read as a value and called later is the bundle's instance first, as a `:` call's is
 #[cfg(feature = "bundles")]
 #[test]
 fn a_method_read_as_a_value_takes_a_placeholder_as_its_bundle() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-method-value",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4770,14 +4719,13 @@ return {
     assert!(has(&lines, "client print: client Touched Model true 2"), "{lines:?}");
     assert_eq!(fetched, ["Models/Machines/Touched", "Models/Items/_Loose"]);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Context.Replace of a placeholder is the bundle's instance first, so it replaces a method of the bundle's own class (a Model's)
 #[cfg(feature = "bundles")]
 #[test]
 fn a_placeholder_replaced_by_the_harness_is_its_bundle_first() {
-    let (done, emulator, fetched, dir) = run_bundles(
+    let (done, emulator, fetched, _dir) = run_bundles(
         "bundles-replace",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
@@ -4798,7 +4746,6 @@ return {
     assert!(has(&lines, "client print: client Model handled 1"), "{lines:?}");
     assert_eq!(fetched, ["Models/Machines/Touched"]);
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A client script asking for a manifest alias's path gets the alias as the game's installer makes it on a client: a copy of the
@@ -4853,7 +4800,6 @@ return {
     let fetched = fetched.borrow().clone();
     assert!(fetched.contains(&"Models/Machines/Touched".to_string()) && fetched.contains(&"Models/Machines/Untouched".to_string()), "{fetched:?}");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A placeholder passed to a method the engine implements in Luau is the bundle's instance before the method runs, as a Rust
@@ -4876,7 +4822,7 @@ local function Run()
 	print("@done")
 end
 "##);
-        let (done, emulator, fetched, dir) = run_bundles_in(
+        let (done, emulator, fetched, _dir) = run_bundles_in(
             if loopback { "bundles-luau-method-loopback" } else { "bundles-luau-method" },
             &harness,
             "ReplicatedStorage.Library",
@@ -4889,7 +4835,6 @@ end
         assert!(lines.iter().any(|line| line.ends_with("ran Model 2")), "{lines:?}");
         assert_eq!(fetched.first().map(String::as_str), Some("Models/Machines/Touched"), "loopback {loopback}: {fetched:?}");
         drop(emulator);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -4921,7 +4866,6 @@ fn a_bundle_whose_tags_cannot_be_read_is_warned_and_noted() {
     std::fs::copy(&machine, &offline).unwrap();
     assert!(noted.changed().is_some_and(|why| why.contains("offline.rbxm")), "{:?}", noted.changed());
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The bundles a run imported decode ahead in the next run of the same scene (the mount queues their files), a loopback run's
@@ -4978,7 +4922,6 @@ return {
     let (again, _, again_peeked) = run_once(true);
     assert!(has(&again, "client print: client Model"), "{again:?}");
     assert_eq!(again_peeked, ["Models/Machines/Touched"], "the loopback run decoded ahead another scene's bundles");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A destroyed placeholder a script still holds is its bundle's root, as the game's destroyed instance is: its class, values,
@@ -5028,7 +4971,6 @@ return {{
     drop(emulator);
     assert!(has(&pair, "client print: held Model 5 0 true true"), "{pair:?}");
     assert!(has(&pair, "client print: nested Model 0 true"), "{pair:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Bundle tags are kept apart by the source's shape: a members file holds the root's children alone, without the root's tags,
@@ -5059,7 +5001,6 @@ fn the_tags_of_an_asset_version_are_kept_apart_by_the_sources_shape() {
     let (second, emulator) = run_on(&dir, &root, &bundle_host(files, &none), text, false, &[]);
     drop(emulator);
     assert!(has(&second, "- print: tagged 3"), "{second:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Two imports at one instance while its client copy is on its way (a placeholder that is also where a loose bundle's members
@@ -5112,7 +5053,6 @@ return {
     assert!(has(&lines, "server print: server 4"), "{lines:?}");
     assert!(has(&lines, "client print: client arrived Model nil 4"), "{lines:?}");
     assert!(has(&lines, "client print: client after 1 1"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An import kept for a client copy on its way stays when the server destroys and frees the instance before the copy's tree
@@ -5152,7 +5092,6 @@ return {
     );
     drop(emulator);
     assert!(has(&lines, "client print: client arrived Model 2"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A tag read that fails on a source that cannot name a bundle's file before it holds it (host sources that do not implement
@@ -5170,7 +5109,6 @@ fn a_failed_tag_read_on_a_source_that_cannot_name_its_files_leaves_the_run_unche
     drop(emulator);
     assert!(has(&lines, "- print: tagged 3"), "{lines:?}");
     assert_eq!(noted.changed().as_deref(), Some("a bundle's tags could not be read"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Two manifest lines that pin one asset version name one file, which a tag lookup fetches once
@@ -5194,7 +5132,6 @@ fn a_tag_lookup_fetches_a_file_two_keys_share_once() {
     // (fetched for the tags once, through the first key; each imported after)
     let count = |key: &str| fetched.borrow().iter().filter(|held| *held == key).count();
     assert_eq!((count("Models/Spares/One"), count("Models/Spares/Two")), (2, 1), "{:?}", fetched.borrow());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A client that connects GetInstanceAddedSignal for a tag gets it for the tagged instances of the waiting bundles a tree brings
@@ -5235,7 +5172,6 @@ return {
     );
     drop(emulator);
     assert!(has(&lines, "client print: client added ServerFirst Touched Untouched"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A script that connects GetInstanceRemovedSignal for a tag gets it for the tagged instances of the waiting bundles in a subtree
@@ -5281,7 +5217,6 @@ end
         if fetched.borrow().iter().any(|key| key.starts_with("Models/Units") || key.starts_with("Models/Items")) {
             wrong.push(format!("{leave} imported others: {:?}", fetched.borrow()));
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
@@ -5334,7 +5269,6 @@ return {{
         if !has(&lines, "client print: client removed ServerFirst Touched Untouched") {
             wrong.push(format!("{leave}: {lines:?}"));
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
@@ -5858,7 +5792,6 @@ workspace.ChildAdded:Connect(function(Child) print("client sees", Child.Name, Ch
     let orders = |lines: &[String]| lines.iter().filter(|line| line.contains(" order ")).cloned().collect::<Vec<_>>();
     let (shared, apart) = (run(false, false), run(true, false));
     assert_ne!(orders(&shared.0), orders(&apart.0), "{:#?}", shared.0);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A split pair's join (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2: each side's part apart, replicate.rs join_split) makes the client the
@@ -5931,7 +5864,6 @@ return {
         }
         drop(ids);
         drop(state);
-        let _ = std::fs::remove_dir_all(&dir);
         out
     };
     let split = dump("split-join-a", false);
@@ -5941,7 +5873,6 @@ return {
     for (a, b) in split.iter().zip(&copied) {
         assert_eq!(a, b);
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A server's Kick in a pair that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY=2): the connection closes in the same server frame as
@@ -6480,7 +6411,6 @@ return {
         }
         assert!(!matches!(value("Mesh", "PhysicalConfigData"), Some(Variant::SharedString(ref held)) if !held.data().is_empty()), "{case}: a MeshPart's collision data stays out");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The solids of a server on a thread of its own reach its client's recording with their meshes: those the place has at the join,
@@ -6539,7 +6469,6 @@ return {
     }
     assert_eq!(meshes.get("Saved").map(Vec::as_slice), Some(b"a saved mesh".as_slice()));
     assert!(meshes.get("Later").is_some_and(|mesh| mesh.starts_with(b"RENGMESH")), "{:?}", meshes.keys());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The cells a place saved on the server and its client, which loads no file of its own: there after the join, and gone from both
@@ -6657,5 +6586,4 @@ return {
         assert_eq!(states, 4, "server on its own thread: {threaded}");
         assert_eq!(clients(), servers(), "server on its own thread: {threaded}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }

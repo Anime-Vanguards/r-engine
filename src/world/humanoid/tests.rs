@@ -10,8 +10,7 @@ use crate::{launch::Host, record::run};
 /// The lines a play run's harness prints, on a client or a server: a rig with a root, anchored or free, and what its Humanoid
 /// does, its events by name in the order they fire.
 fn lines_of(name: &str, server: bool, source: &str) -> Vec<String> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-humanoid-{name}-{server}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let harness = dir.join("Humanoid.luau");
     std::fs::write(&harness, format!("return function(Context)
@@ -24,7 +23,6 @@ end
         words.extend(["--run-context".to_string(), "server".to_string()]);
     }
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     let lines: Vec<String> = summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] != "missing").map(|line| line["message"].as_str().unwrap().to_string()).collect();
     assert_eq!(summary["errors"], 0, "{lines:?}");

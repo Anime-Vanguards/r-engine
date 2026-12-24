@@ -3271,8 +3271,7 @@ fn disconnected_handlers_release_what_they_capture() {
 #[test]
 fn explicit_mounts() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-interface-mount-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("mount-test");
     std::fs::create_dir_all(dir.join("src/Components")).unwrap();
     std::fs::create_dir_all(dir.join("shared")).unwrap();
     std::fs::write(dir.join("src/init.server.luau"), "-- entry").unwrap();
@@ -3302,7 +3301,6 @@ fn explicit_mounts() {
     "#);
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A directory holding `default.project.json` mounts as that project, as Rojo syncs it (Wally's
@@ -3312,8 +3310,7 @@ fn explicit_mounts() {
 #[test]
 fn nested_default_projects_mount_as_their_tree() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-nested-project-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("nested-project-test");
     let write = |relative: &str, text: &str| {
         let file = dir.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3356,7 +3353,6 @@ fn nested_default_projects_mount_as_their_tree() {
     "#);
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Entries whose names start with a dot mount as `rojo build` builds this tree (7.6.1 and 7.7.0-rc.1, the same tree): folders,
@@ -3367,8 +3363,7 @@ fn nested_default_projects_mount_as_their_tree() {
 #[test]
 fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-dot-names-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("dot-names-test");
     let write = |relative: &str, text: &str| {
         let file = dir.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3430,7 +3425,6 @@ fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
     let reported: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
     assert_eq!(reported, [&format!("warn: {root}/Packages/.git: a Git repository's own directory; mounted as an empty Folder (Rojo builds what is in it)")], "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Text files, entries of one name and init files mount as `rojo build` builds this tree (7.6.1 and 7.7.0-rc.1, the same tree): a
@@ -3442,8 +3436,7 @@ fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
 #[test]
 fn text_files_and_entries_of_one_name_mount_as_rojo_builds_them() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-text-dupes-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("text-dupes-test");
     let write = |relative: &str, bytes: &[u8]| {
         let file = dir.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3539,7 +3532,6 @@ fn text_files_and_entries_of_one_name_mount_as_rojo_builds_them() {
     let reported: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
     assert_eq!(reported, [&format!("warn: {root}/A/txt/bad.txt: a text file that is not UTF-8 (Rojo refuses it); not mounted")], "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A directory's children mount in Rojo's order, as `rojo build` 7.6.1 and 7.7.0 build them on Windows: memofs sorts a listing
@@ -3550,8 +3542,7 @@ fn text_files_and_entries_of_one_name_mount_as_rojo_builds_them() {
 /// holding both), the later root's entries among the earlier root's.
 #[test]
 fn children_mount_in_rojos_order() {
-    let dir = std::env::temp_dir().join(format!("r-engine-child-order-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("child-order-test");
     let files: &[(&str, &str)] = &[
         ("A/ReplicatedStorage/Top.luau", "return 1"),
         ("A/ReplicatedStorage/order/apple.luau", "return 1"),
@@ -3605,7 +3596,6 @@ fn children_mount_in_rojos_order() {
         "#,
     );
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
     assert_eq!(
         printed,
@@ -3623,8 +3613,7 @@ fn children_mount_in_rojos_order() {
 /// answer) with each folder's lines sorted, then the run's warnings and errors, sorted, with the folder spelled `<root>`
 fn mount_and_list(tag: &str, files: &[(&str, &[u8])], dirs: &[&str]) -> (Vec<String>, Vec<String>) {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-{tag}-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new(tag);
     for (relative, bytes) in files {
         let file = dir.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3678,7 +3667,6 @@ fn mount_and_list(tag: &str, files: &[(&str, &[u8])], dirs: &[&str]) -> (Vec<Str
         list(RS.A, 0)
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     let tree = output.iter().filter_map(|line| line.strip_prefix("print: tree ")).map(str::to_string).collect();
     let mut reported: Vec<String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).map(|line| line.replace(&root, "<root>")).collect();
     reported.sort();
@@ -4264,9 +4252,8 @@ fn rojo_emit_legacy_scripts_mounts_as_rojo_builds_it() {
             list(game:GetService("StarterPlayer"), 0, "StarterPlayerScripts")
         end
     "#;
-    let dir = std::env::temp_dir().join(format!("r-engine-emit-legacy-test-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("emit-legacy-test");
     let mounted = |setting: &str, project: &str| -> Vec<String> {
-        let _ = std::fs::remove_dir_all(&dir);
         for (relative, text) in FILES {
             let file = dir.join(relative);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -4291,7 +4278,6 @@ fn rojo_emit_legacy_scripts_mounts_as_rojo_builds_it() {
     let _ = mounted(r#""emitLegacyScripts":"no","#, "file-a.project.json");
     let refused = crate::rojo::Tree::read(&dir.join("default.project.json"), None).unwrap_err();
     assert!(refused.ends_with("default.project.json: not a valid Rojo project (emitLegacyScripts is not a boolean)"), "{refused}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A Rojo project node's `$className` beside a `$path` to a directory Rojo makes a Folder of is the node's class, unreported, as
@@ -4300,8 +4286,7 @@ fn rojo_emit_legacy_scripts_mounts_as_rojo_builds_it() {
 /// engine's StarterPlayer already holds. A `$path` to a directory its init script makes a ModuleScript is still refused.
 #[test]
 fn a_rojo_class_name_beside_a_path_to_a_plain_directory_is_taken_unreported() {
-    let dir = std::env::temp_dir().join(format!("r-engine-class-beside-path-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("class-beside-path");
     let files: &[(&str, &str)] = &[
         (
             "default.project.json",
@@ -4337,7 +4322,6 @@ fn a_rojo_class_name_beside_a_path_to_a_plain_directory_is_taken_unreported() {
     "#);
     drop(lua);
     engine.teardown();
-    let _ = std::fs::remove_dir_all(&dir);
     let warned: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
     assert_eq!(warned.len(), 1, "{output:#?}");
     assert!(warned[0].contains("Kit has \"$className\": \"Model\" and a $path to ") && warned[0].contains("kit, which is a ModuleScript"), "{output:#?}");
@@ -4449,9 +4433,7 @@ fn json_modules_hold_the_source_rojo_writes() {
         ("text", r#""a\"b\\c""#, r#"return "a\"b\\c""#.into()),
         ("meta", "[1]", "return 'meta'".into()),
     ];
-    let dir = std::env::temp_dir().join(format!("r-engine-json-source-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("json-source-test");
     for (name, json, _) in &cases {
         std::fs::write(dir.join(format!("{name}.json")), json).unwrap();
     }
@@ -4485,7 +4467,6 @@ fn json_modules_hold_the_source_rojo_writes() {
         end
     "#));
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     let error = "ReplicatedStorage.A.bad: invalid JSON module (File contains malformed JSON: JSONC parse error (Unexpected token on line 1 column 7); Rojo refuses the build)";
     let mut wanted: Vec<String> = cases.iter().map(|(name, ..)| format!("print: {name} true true true true")).collect();
     wanted.push(format!("print: bad false {error}"));
@@ -4501,8 +4482,7 @@ fn json_modules_hold_the_source_rojo_writes() {
 #[test]
 fn rojo_glob_ignore_paths_leave_out_what_rojo_leaves_out() {
     use super::project::mount_at;
-    let dir = std::env::temp_dir().join(format!("r-engine-glob-ignore-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("glob-ignore-test");
     let files = [
         ("game/game.project.json", r#"{"name": "G", "globIgnorePaths": ["**/*.spec.luau", "src/dir/**", "src/gone", "src/a?.luau", "../shared/z.luau"],
             "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage",
@@ -4547,7 +4527,6 @@ fn rojo_glob_ignore_paths_leave_out_what_rojo_leaves_out() {
     "#);
     drop(lua);
     let refused = crate::rojo::Tree::read(&dir.join("bad/bad.project.json"), None).unwrap_err();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output, ["print: In Folder, In.y ModuleScript, In.z ModuleScript, Kept ModuleScript, S Folder, S.Pkg Folder, S.Pkg.yes ModuleScript, S.a ModuleScript, S.dir ModuleScript, Up Folder, Up.x ModuleScript, Up.y ModuleScript"]);
     assert!(refused.ends_with("bad.project.json: not a valid Rojo project (globIgnorePaths: error parsing glob 'src/[a': unclosed character class; missing ']')"), "{refused}");
 }
@@ -4574,8 +4553,7 @@ fn an_init_meta_class_r_engine_has_no_class_for_mounts_a_folder() {
 #[test]
 fn nested_project_paths_stay_inside_the_project_folder() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-project-path-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("project-path-test");
     let write = |relative: &str, text: &str| {
         let file = dir.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -4634,7 +4612,6 @@ fn nested_project_paths_stay_inside_the_project_folder() {
     }
     assert_eq!(reported.len(), expected.len(), "{reported:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A project inside more than 32 others is left as an empty Folder and reported, the depth where
@@ -4642,8 +4619,7 @@ fn nested_project_paths_stay_inside_the_project_folder() {
 #[test]
 fn nested_projects_stop_past_the_nesting_limit() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-project-nesting-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("project-nesting-test");
     let chain = |name: &str, projects: usize| {
         let mut folder = dir.join("Packages").join(name);
         for _ in 0..projects {
@@ -4670,7 +4646,6 @@ fn nested_projects_stop_past_the_nesting_limit() {
     let stopped: Vec<&String> = output.iter().filter(|line| line.contains("too deep")).collect();
     assert_eq!(stopped, [&expected]);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A tree's child nodes can each `$path` to the same project, so the mounts would double at every level
@@ -4678,8 +4653,7 @@ fn nested_projects_stop_past_the_nesting_limit() {
 #[test]
 fn a_mount_stops_following_projects_past_its_limit() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-project-fan-out-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("project-fan-out-test");
     let mut folder = dir.join("Doubling");
     for _ in 0..15 {
         std::fs::create_dir_all(&folder).unwrap();
@@ -4700,7 +4674,6 @@ fn a_mount_stops_following_projects_past_its_limit() {
     let stopped = output.iter().filter(|line| line.starts_with("warn:") && line.ends_with("more than 10000 projects in one mount; not mounted")).count();
     assert!((1..=32).contains(&stopped), "{stopped} reported");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Rojo's JSON models (`*.model.json`, Rojo 7's format: rojo.space/docs/v7/sync-details/#json-models
@@ -4712,8 +4685,7 @@ fn a_mount_stops_following_projects_past_its_limit() {
 #[test]
 fn rojo_json_models_mount_as_their_instances() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-json-model-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("json-model-test");
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     std::fs::write(dir.join("lib/init.luau"), "return script.Remote").unwrap();
     std::fs::write(dir.join("lib/Remote.model.json"), r#"{ "className": "RemoteEvent" }"#).unwrap();
@@ -4779,7 +4751,6 @@ fn rojo_json_models_mount_as_their_instances() {
     let reported: Vec<&String> = output.iter().filter(|line| line.contains("Broken.model.json")).collect();
     assert!(reported.len() == 1 && reported[0].contains("Unknown property Part.NotAProperty"), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An attribute that holds an enum item (one a client sets with SetAttribute, or a Rojo project's `{"EnumItem": {"type":
@@ -4792,9 +4763,7 @@ fn model_files_keep_their_enum_item_attributes() {
         InstanceBuilder, WeakDom,
         types::{Attributes, EnumItem, Variant},
     };
-    let dir = std::env::temp_dir().join(format!("r-engine-enum-attribute-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("enum-attribute-test");
     std::fs::write(dir.join("Json.model.json"), r#"{ "className": "Folder", "attributes": { "Material": { "EnumItem": { "type": "Material", "value": 288 } } } }"#).unwrap();
     let mut attributes = Attributes::new();
     attributes.insert("Font".into(), Variant::EnumItem(EnumItem { ty: "Font".into(), value: 3 }));
@@ -4814,7 +4783,6 @@ fn model_files_keep_their_enum_item_attributes() {
         print("binary", RS.Binary:GetAttribute("Font"), RS.Binary:GetAttribute("Nothing"))
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(output.contains(&"print: json Enum.Material.Neon".to_string()), "{output:?}");
     assert!(output.contains(&"print: binary Enum.Font.SourceSans nil".to_string()), "{output:?}");
 }
@@ -4825,9 +4793,7 @@ fn model_files_keep_their_enum_item_attributes() {
 #[test]
 fn a_tag_a_model_file_holds_twice_is_one_tag() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-dup-tags-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("dup-tags-test");
     std::fs::write(dir.join("Twice.model.json"), r#"{ "className": "Folder", "properties": { "Tags": ["b", "a", "b"] } }"#).unwrap();
     let (lua, engine) = start();
     mount_at(&engine, &Mount::parse(&format!("ReplicatedStorage/Twice={}", dir.join("Twice.model.json").to_string_lossy()), false).unwrap()).unwrap();
@@ -4838,7 +4804,6 @@ fn a_tag_a_model_file_holds_twice_is_one_tag() {
         print("removed", table.concat(Twice:GetTags(), ","), Twice:HasTag("b"))
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(output.contains(&"print: tags a,b true 1".to_string()), "{output:?}");
     assert!(output.contains(&"print: removed a false".to_string()), "{output:?}");
 }
@@ -4851,8 +4816,7 @@ fn a_tag_a_model_file_holds_twice_is_one_tag() {
 fn models_keep_what_the_engines_reflection_has_and_rbx_dom_lacks() {
     use super::project::{Mount, mount_at};
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Enum};
-    let dir = std::env::temp_dir().join(format!("r-engine-newer-model-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("newer-model-test");
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     std::fs::write(
         dir.join("lib/Input.model.json"),
@@ -4921,7 +4885,6 @@ fn models_keep_what_the_engines_reflection_has_and_rbx_dom_lacks() {
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     assert!(output.iter().all(|line| !line.starts_with("warn") && !line.starts_with("error")), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A model file whose Folder `name` holds the ModuleScript `Module`, whose Source returns a long string (long enough
@@ -4977,8 +4940,7 @@ fn rezip_crc(mut bytes: Vec<u8>, name: &str) -> Vec<u8> {
 #[test]
 fn archives_mount_with_their_scripts_sources() {
     use super::project::{Mount, load_model, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-archive-mount-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("archive-mount");
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     let (model, text) = archived_module("Lib");
     let archive = r_object_archive::Builder::model(model).externalize(256).build().unwrap();
@@ -5000,7 +4962,6 @@ fn archives_mount_with_their_scripts_sources() {
     "#);
     assert_eq!(output, [format!("print: {text} {text}")]);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An archive that does not read (here a member that fails its CRC-32) is a warning that names the file and says why,
@@ -5009,8 +4970,7 @@ fn archives_mount_with_their_scripts_sources() {
 #[test]
 fn archives_that_do_not_read_or_note_something_say_so() {
     use super::project::{Mount, mount_at};
-    let dir = std::env::temp_dir().join(format!("r-engine-archive-warn-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("archive-warn");
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     let (model, text) = archived_module("Lib");
     let archive = r_object_archive::Builder::model(model).externalize(256).build().unwrap();
@@ -5038,7 +4998,6 @@ fn archives_that_do_not_read_or_note_something_say_so() {
     assert!(warned("Noted.rbx", "Roblox archive: ") && warned("Noted.rbx", "blake3-12x"), "{output:?}");
     assert_eq!(output.last().map(String::as_str), Some("print: nil 0 true"), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Everything the engine holds per instance, signal and connection, and the Luau heap.
@@ -6170,9 +6129,7 @@ fn a_model_file_mounted_after_the_joint_index_looked_links_its_joints() {
         InstanceBuilder, WeakDom,
         types::{CFrame, Matrix3, Ref, Variant, Vector3},
     };
-    let dir = std::env::temp_dir().join(format!("r-engine-mounted-joints-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("mounted-joints-test");
     // a stand: an anchored Base, a Top held on it by a WeldConstraint, a Tip held above the Top by a Weld; saved as a model of its
     // own, and as the one child of a Folder that stands for the Workspace
     let stand = |dom: &mut WeakDom, parent: Ref, name: &str| {
@@ -6232,7 +6189,6 @@ fn a_model_file_mounted_after_the_joint_index_looked_links_its_joints() {
         drop(lua);
         engine.teardown();
     }
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(outputs[0], outputs[1], "mounted after the index looked as mounted before");
     for line in ["print: Second active true true", "print: Second roots Base Base Base", "print: Shelf active true true", "print: Shelf roots Base Base Base", "print: held 0, 12, 0 0, 13.5, 0 0, 12, 0 0, 13.5, 0"] {
         assert!(outputs[0].iter().any(|printed| printed == line), "{line}: {:?}", outputs[0]);
@@ -6568,8 +6524,7 @@ fn a_model_file_keeps_its_scale() {
 #[test]
 fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Attributes, CFrame, Matrix3, Variant, Vector3}};
-    let dir = std::env::temp_dir().join(format!("r-engine-place-content-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("place-content");
     let (project, repo) = (dir.join("project"), dir.join("repo"));
     std::fs::create_dir_all(project.join("place/ReplicatedStorage/Shared")).unwrap();
     std::fs::create_dir_all(project.join(super::project::SNAPSHOTS_DIR)).unwrap();
@@ -6632,7 +6587,6 @@ fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     );
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An enum property refuses what it cannot read with a playing client's and a server's texts (Studio 0.744,
@@ -6675,8 +6629,7 @@ fn enum_properties_refuse_with_the_measured_texts() {
 #[test]
 fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Variant, Vector3}};
-    let dir = std::env::temp_dir().join(format!("r-engine-dir-classes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("dir-classes");
     let (project, repo) = (dir.join("project"), dir.join("repo"));
     let skill = project.join("place/ReplicatedStorage/Effects/Skill");
     for sub in ["Frog/Inner", "Plain", "Lonely", "Coded", "Wind"] {
@@ -6761,7 +6714,6 @@ fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
     assert!(state.dom.at(textures).source_path().is_some_and(|path| path.ends_with("Wind/Textures.server.luau")), "the source tree's script");
     drop(state);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A model file's stored pivot (WorldPivotData) is the model's pivot, not its parts' centre, and a
@@ -7513,8 +7465,7 @@ fn editable_mesh_batch_remove_frees_slots_as_a_client() {
 #[cfg(feature = "meshes")]
 #[test]
 fn mesh_parts_from_local_files_read_the_project() {
-    let project = std::env::temp_dir().join(format!("r-engine-local-meshes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&project);
+    let project = crate::test_temp::Temp::new("local-meshes");
     std::fs::create_dir_all(project.join("output").join("meshes")).unwrap();
     let (lua, engine) = start_with(Options { project: Some(project.clone()), ..Options::default() });
     // the mesh file: an EditableMesh's snapshot, copied into the project
@@ -7566,7 +7517,6 @@ fn mesh_parts_from_local_files_read_the_project() {
     for uri in ["Nothing.mesh", "rbxassetid://123", "123", "http://www.roblox.com/asset/?id=123", "www.roblox.com/asset/?id=123", "rbxasset://textures/x.png", "rbxthumb://type=Asset&id=1&w=150&h=150", "file://", ""] {
         assert_eq!(options.local_file(uri), None, "{uri}");
     }
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// A mesh content id read as Studio 0.747's client reads it (2026-11-24, CreateMeshPartAsync of an asset whose only
@@ -7576,9 +7526,7 @@ fn mesh_parts_from_local_files_read_the_project() {
 #[cfg(feature = "meshes")]
 #[test]
 fn pinned_mesh_versions_load_their_own_version() {
-    let repo = std::env::temp_dir().join(format!("r-engine-pinned-meshes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
-    std::fs::create_dir_all(&repo).unwrap();
+    let repo = crate::test_temp::Temp::new("pinned-meshes");
     let (lua, engine) = start_with(Options { repo: repo.clone(), ..Options::default() });
     let made = run(
         &lua,
@@ -7642,7 +7590,6 @@ fn pinned_mesh_versions_load_their_own_version() {
         print("ok")
         "#,
     );
-    let _ = std::fs::remove_dir_all(&repo);
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
@@ -7688,9 +7635,7 @@ fn mesh_parts_from_skinned_meshes_are_skinned() {
 #[test]
 fn apply_mesh_from_a_file_part_keeps_its_size() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Vector3};
-    let dir = std::env::temp_dir().join(format!("r-engine-apply-mesh-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("apply-mesh");
     let file = dir.join("Baked.rbxm");
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let root = dom.root_ref();
@@ -7721,7 +7666,6 @@ fn apply_mesh_from_a_file_part_keeps_its_size() {
     "#);
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// An EditableMesh snapshot is a FileMesh 4.00 r-object reads back: positions, colours, uvs, and skinning
@@ -8333,8 +8277,7 @@ fn light_userdata_keys_keep_their_order_wherever_the_program_is_loaded() {
     }
 
     let exe = std::env::current_exe().unwrap();
-    let dir = std::env::temp_dir().join(format!("r-engine-lightud-order-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("lightud-order");
     let copy = dir.join(exe.file_name().unwrap());
     std::fs::copy(&exe, &copy).unwrap();
     let name = format!("{}::light_userdata_keys_keep_their_order_wherever_the_program_is_loaded", module_path!().split_once("::").unwrap().1);
@@ -10229,8 +10172,7 @@ fn a_message_costs_its_copy_as_a_client_pays_it() {
 #[test]
 fn script_source_and_run_context_are_refused_in_play_and_written_in_edit_mode() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
-    let directory = std::env::temp_dir().join(format!("r-engine-source-refused-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("source-refused");
     let file = directory.join("Mounted.luau");
     std::fs::write(&file, "return 'from the file'").unwrap();
     let path = file.to_string_lossy().into_owned();
@@ -10283,7 +10225,6 @@ fn script_source_and_run_context_are_refused_in_play_and_written_in_edit_mode() 
     assert!(!engine_lua::modules::read_files(&engine).contains(&path), "the refused read read no file");
     assert_eq!(engine_lua::modules::read_source(&engine, mounted).ok().flatten().as_deref(), Some(&b"return 'from the file'"[..]));
     assert!(engine_lua::modules::read_files(&engine).contains(&path));
-    let _ = std::fs::remove_dir_all(&directory);
     let (lua, engine) = start_with(Options { mode: "edit".into(), run_context: super::RunContext::Edit, ..Options::default() });
     let output = run(
         &lua,
@@ -13692,8 +13633,8 @@ fn bindable_removal_ancestry_and_many_handler_signals_cost_what_studio_measured(
 /// and a read of a property the same function read this frame as a repeat. Nothing is counted when it is off.
 #[test]
 fn the_boundary_profiler_counts_crossings_per_call_site() {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let path = std::env::temp_dir().join(format!("r-engine-boundary-{}-{stamp}.json", std::process::id()));
+    let temp = crate::test_temp::Temp::new("boundary");
+    let path = temp.join("data.json");
     let (lua, engine) = start();
     engine_lua::modules::interpret_all(&lua, &engine);
     assert!(!crate::boundary::active());
@@ -13771,7 +13712,6 @@ fn the_boundary_profiler_counts_crossings_per_call_site() {
 /// named one. The harness names phases through Context.ProfilePhase, which is luau_profile::set_phase.
 #[test]
 fn the_boundary_profiler_adds_the_phases_asked_for_and_reports_a_boot_per_run() {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let read = |path: &std::path::Path| -> serde_json::Value {
         let report = serde_json::from_str(&std::fs::read_to_string(path).expect("report file")).expect("json");
         let _ = std::fs::remove_file(path);
@@ -13779,7 +13719,8 @@ fn the_boundary_profiler_adds_the_phases_asked_for_and_reports_a_boot_per_run() 
     };
     let probe = "local Part = Instance.new(\"Part\")\nlocal _ = Part.Transparency\nlocal _ = Part.Transparency\n";
     for (wanted, phase, seconds, zero_time, crossings) in [(Some("boot,steady"), "boot,steady", 1.0 / 60.0, false, 6u64), (Some("boot"), "boot", 0.0, true, 3), (None, "steady", 1.0 / 60.0, false, 3)] {
-        let path = std::env::temp_dir().join(format!("r-engine-boundary-phases-{}-{stamp}-{}.json", std::process::id(), wanted.unwrap_or("none")));
+        let temp = crate::test_temp::Temp::new("boundary-phases");
+        let path = temp.join("data.json");
         let (lua, engine) = start();
         engine_lua::modules::interpret_all(&lua, &engine);
         crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: wanted.map(str::to_string) });
@@ -14981,7 +14922,7 @@ return jsx
 
 #[test]
 fn an_executable_belongs_to_the_nearest_checkout_above_it_wherever_it_runs() {
-    let root = std::env::temp_dir().join(format!("r-engine-checkout-test-{}", std::process::id()));
+    let root = crate::test_temp::Temp::new("checkout-test");
     let repo = root.join("r-engine");
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("Cargo.lock"), "").unwrap();
@@ -14995,12 +14936,11 @@ fn an_executable_belongs_to_the_nearest_checkout_above_it_wherever_it_runs() {
     }
     // a service copy in a state dir outside any checkout has none: serve takes its starter's (--source)
     assert_eq!(super::checkout_of(&root.join("state/bin/r-engine-0.1.0-1-2.exe")), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn checkout_of_still_finds_a_hosts_nearest_lockfile() {
-    let root = std::env::temp_dir().join(format!("r-engine-host-lockfile-test-{}", std::process::id()));
+    let root = crate::test_temp::Temp::new("host-lockfile-test");
     let host = root.join("host");
     std::fs::create_dir_all(&host).unwrap();
     std::fs::write(root.join("Cargo.lock"), "").unwrap();
@@ -15009,13 +14949,11 @@ fn checkout_of_still_finds_a_hosts_nearest_lockfile() {
     assert_eq!(super::checkout_of(&exe), Some(host.clone()), "a host needs only its lockfile");
     std::fs::write(host.join("Cargo.toml"), "[package]\nname = \"another-tool\"\n").unwrap();
     assert_eq!(super::checkout_of(&exe), Some(host));
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn an_unrelated_cargo_project_is_not_the_executables_checkout() {
-    let root = std::env::temp_dir().join(format!("r-engine-foreign-checkout-test-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("foreign-checkout-test");
     let exe = root.join("bin/r-engine.exe");
     let manifest = root.join("Cargo.toml");
     std::fs::write(root.join("Cargo.lock"), "").unwrap();
@@ -15031,13 +14969,11 @@ fn an_unrelated_cargo_project_is_not_the_executables_checkout() {
     std::fs::create_dir_all(&nested).unwrap();
     std::fs::write(nested.join("Cargo.lock"), "").unwrap();
     assert_eq!(super::r_engine_checkout_of(&nested.join("bin/r-engine.exe")), Some(root.clone()));
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn unresolved_exe_preserves_junctioned_or_symlinked_target_checkout() {
-    let root = std::env::temp_dir().join(format!("r-engine-linked-target-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("linked-target-test");
     let checkout = root.join("checkout");
     let real_release = root.join("real-target/release");
     let other_dir = root.join("other");
@@ -15089,7 +15025,6 @@ fn unresolved_exe_preserves_junctioned_or_symlinked_target_checkout() {
     std::fs::remove_file(&linked_target).unwrap();
     #[cfg(windows)]
     std::fs::remove_dir(&linked_target).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// A checkout binary reached through a link outside the checkout (such as `~/.local/bin/r-engine` symlinked to
@@ -15097,8 +15032,7 @@ fn unresolved_exe_preserves_junctioned_or_symlinked_target_checkout() {
 /// `r-engine serve --source` the checkout path, and `source_candidates` must also resolve links to the checkout.
 #[test]
 fn linked_binary_outside_checkout_resolves_checkout_for_service_and_source() {
-    let root = std::env::temp_dir().join(format!("r-engine-outside-link-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("outside-link-test");
     let checkout = root.join("checkout");
     let release = checkout.join("target").join("release");
     let outside_parent = root.join("local-bin");
@@ -15148,7 +15082,6 @@ fn linked_binary_outside_checkout_resolves_checkout_for_service_and_source() {
     } else {
         std::fs::remove_file(&outside_exe).unwrap();
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// Launch paths containing `..` (such as `../r-engine-1.2/r-engine` run from inside another checkout `/w/A`) must be
@@ -15156,8 +15089,7 @@ fn linked_binary_outside_checkout_resolves_checkout_for_service_and_source() {
 /// normalized paths into a checkout still resolve it.
 #[test]
 fn parent_dir_segments_cannot_match_unrelated_checkout() {
-    let root = std::env::temp_dir().join(format!("r-engine-dotdot-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("dotdot-test");
     let checkout = root.join("checkout");
     let release_dir = root.join("r-engine-1.2");
     let sibling = root.join("other");
@@ -15212,7 +15144,6 @@ fn parent_dir_segments_cannot_match_unrelated_checkout() {
     std::fs::remove_file(&linked_target).unwrap();
     #[cfg(windows)]
     std::fs::remove_dir(&linked_target).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// Standalone state uses the platform's per-user cache, unless the environment names one.
@@ -15917,8 +15848,7 @@ fn link_directory(target: &std::path::Path, link: &std::path::Path) {
 /// what it leads to, and each link left out says where it leads.
 #[test]
 fn a_mount_leaves_out_a_link_back_up_its_way_down() {
-    let dir = std::env::temp_dir().join(format!("r-engine-link-loops-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("link-loops");
     for folder in ["Folder", "A", "B"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
     }
@@ -15951,7 +15881,6 @@ fn a_mount_leaves_out_a_link_back_up_its_way_down() {
     }
     assert_eq!(left_out.len(), 4, "{left_out:?}");
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A place's own instances take the values the place file stores for them from place content's `init.meta.json` files, in Rojo's
@@ -15960,8 +15889,7 @@ fn a_mount_leaves_out_a_link_back_up_its_way_down() {
 /// or a value Rojo refuses, is reported
 #[test]
 fn place_content_gives_a_places_services_their_stored_values() {
-    let repo = std::env::temp_dir().join(format!("r-engine-place-values-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
+    let repo = crate::test_temp::Temp::new("place-values");
     let place = repo.join("data/place-content/Game");
     for (file, text) in [
         ("Players/init.meta.json", r#"{ "properties": { "CharacterAutoLoads": false, "RespawnTime": 3 } }"#),
@@ -15982,7 +15910,6 @@ fn place_content_gives_a_places_services_their_stored_values() {
         print("players", Players.CharacterAutoLoads, Players.RespawnTime)
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&repo);
     assert!(output.contains(&"print: players false 3".to_string()), "{output:?}");
     let warnings: Vec<&String> = output.iter().filter(|line| line.starts_with("warn:")).collect();
     assert_eq!(warnings.len(), 3, "{warnings:?}");
@@ -15996,8 +15923,7 @@ fn place_content_gives_a_places_services_their_stored_values() {
 #[test]
 fn place_content_gives_lighting_its_time_of_day() {
     for (meta, expected) in [(r#"{ "properties": { "ClockTime": 14.5 } }"#, "print: 14.5 14:30:00 870"), (r#"{ "properties": { "TimeOfDay": "7" } }"#, "print: 7 07:00:00 420")] {
-        let repo = std::env::temp_dir().join(format!("r-engine-place-time-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&repo);
+        let repo = crate::test_temp::Temp::new("place-time");
         let file = repo.join("data/place-content/Game/Lighting/init.meta.json");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, meta).unwrap();
@@ -16010,7 +15936,6 @@ fn place_content_gives_lighting_its_time_of_day() {
             print(Lighting.ClockTime, Lighting.TimeOfDay, Lighting:GetMinutesAfterMidnight())
         "#);
         drop(lua);
-        let _ = std::fs::remove_dir_all(&repo);
         assert!(output.contains(&expected.to_string()), "{meta}: {output:?}");
     }
 }
@@ -16019,9 +15944,8 @@ fn place_content_gives_lighting_its_time_of_day() {
 /// project
 #[test]
 fn http_enabled_option_wins_over_place_content() {
-    let dir = std::env::temp_dir().join(format!("r-engine-place-http-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("place-http");
     for (stored, option, expected) in [(true, None, "print: true"), (true, Some(false), "print: false"), (false, Some(true), "print: true")] {
-        let _ = std::fs::remove_dir_all(&dir);
         let (project, repo) = (dir.join("project"), dir.join("repo"));
         std::fs::create_dir_all(project.join("place")).unwrap();
         std::fs::create_dir_all(project.join(super::project::SNAPSHOTS_DIR)).unwrap();
@@ -16038,7 +15962,6 @@ fn http_enabled_option_wins_over_place_content() {
         drop(lua);
         assert!(output.contains(&expected.to_string()), "{stored} {option:?}: {output:?}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The Lighting of a place that saves none (or one without values) reads what a 0.747 server and client read at their scripts'
@@ -16146,9 +16069,7 @@ fn a_particle_emitter_has_the_detail_and_warp_members() {
 #[test]
 fn a_file_that_leaves_out_a_particle_emitters_detail_and_warp_members_reads_a_new_emitters_values() {
     use rbx_dom_weak::types::{Content, NumberRange, NumberSequence, NumberSequenceKeypoint, Variant};
-    let dir = std::env::temp_dir().join(format!("r-engine-detail-warp-files-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("detail-warp-files");
     let constant = |value| Variant::NumberSequence(NumberSequence { keypoints: vec![NumberSequenceKeypoint::new(0.0, value, 0.0), NumberSequenceKeypoint::new(1.0, value, 0.0)] });
     let model = |file: &str, properties: Vec<(&str, Variant)>| {
         let mut dom = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
@@ -16210,7 +16131,6 @@ fn a_file_that_leaves_out_a_particle_emitters_detail_and_warp_members_reads_a_ne
     "#));
     drop(lua);
     engine.teardown();
-    let _ = std::fs::remove_dir_all(&dir);
     let errors: Vec<&String> = output.iter().filter(|l| l.starts_with("error")).collect();
     assert!(errors.is_empty(), "{errors:?}");
 }
@@ -16218,8 +16138,7 @@ fn a_file_that_leaves_out_a_particle_emitters_detail_and_warp_members_reads_a_ne
 /// Place content's walk leaves out a link back up its way down, as a mount does.
 #[test]
 fn place_content_leaves_out_a_link_back_up_its_way_down() {
-    let repo = std::env::temp_dir().join(format!("r-engine-place-content-loops-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
+    let repo = crate::test_temp::Temp::new("place-content-loops");
     let place = repo.join("data/place-content/Lobby");
     std::fs::create_dir_all(place.join("ReplicatedStorage")).unwrap();
     link_directory(&place, &place.join("ReplicatedStorage/Back"));
@@ -16228,7 +16147,6 @@ fn place_content_leaves_out_a_link_back_up_its_way_down() {
     assert_eq!(super::project::mount_place_content(&engine, "Lobby.json"), 0);
     let left_out: Vec<String> = lines(&engine).into_iter().filter(|line| line.contains("a link back to")).collect();
     assert_eq!(left_out.len(), 2, "{left_out:?}");
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// Enum.EasingStyle as Studio 0.747 lists it (Bezier = 11 and Spring = 12 after Cubic), and what takes one: TweenInfo.new,
@@ -20251,8 +20169,7 @@ fn a_constrained_value_from_a_file_has_its_value() {
         folder = folder.with_child(InstanceBuilder::new(class).with_name(class).with_property("value", value).with_property("MaxValue", limit));
     }
     let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(folder));
-    let dir = std::env::temp_dir().join(format!("r-engine-constrained-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("constrained");
     let mut bytes = Vec::new();
     rbx_binary::to_writer(&mut bytes, &dom, dom.root().children()).unwrap();
     std::fs::write(dir.join("values.rbxm"), bytes).unwrap();
@@ -20270,7 +20187,6 @@ fn a_constrained_value_from_a_file_has_its_value() {
         );
         assert_eq!(output, ["print: 5 7 7 7", "print: 7", "print: 5 7 7 7", "print: 7"], "{name}");
     }
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// A thread wait(), delay() or spawn() resumes, and what it defers or fires, run at a running game's frame start, before
@@ -21610,7 +21526,7 @@ fn engine_metamethods_have_no_name_as_a_clients() {
 /// Built as an XML place with Rojo 7.7.1. Same-name children stay separate, in file order.
 #[test]
 fn rojo_jsonc_files_and_sync_rules() {
-    let dir = std::env::temp_dir().join(format!("r-engine-jsonc-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("jsonc");
     for (relative, text) in [
         ("game.project.jsonc", r#"{
             name: "Game", globIgnorePaths: ["**/Gone.jsonc"],
@@ -21671,7 +21587,6 @@ fn rojo_jsonc_files_and_sync_rules() {
         print(table.concat(names, ", "))
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output, [
         "print: Configuration second Model changed",
         "print: Camera 0 Part 3 plain 7",

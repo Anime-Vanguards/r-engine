@@ -15,9 +15,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-guards-{name}-{}-{nanos}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }
@@ -68,7 +67,6 @@ fn a_run_past_its_wall_clock_cap_exits_124() {
 {summary:?}");
     assert!(started.elapsed() >= Duration::from_secs(3), "the cap came early: {:?}", started.elapsed());
     assert!(started.elapsed() < Duration::from_secs(30));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -83,7 +81,6 @@ fn repeated_script_timeouts_stop_the_run_with_126_and_its_output() {
     assert_eq!(summary["status"], "error");
     assert!(summary["failure"].as_str().unwrap().contains("2 script timeouts: the run stops"), "{summary}");
     assert!(summary["frames"].as_u64().unwrap() < 10, "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A call that takes its resumption past the script timeout is followed by the timeout's error at the next safepoint, under
@@ -124,7 +121,6 @@ end",
         outputs.push(lines);
     }
     assert_eq!(outputs[0], outputs[1], "the plain run's output, then the profiled run's");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -158,7 +154,6 @@ fn a_run_whose_harness_fails_exits_1_with_its_whole_summary() {
     let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("summary.json")).unwrap()).unwrap();
     assert_eq!(saved, summary);
     assert!(out.join("playback.json").is_file() && out.join("events.json").is_file());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -171,7 +166,6 @@ fn a_run_exits_by_its_status_not_by_its_script_errors() {
     assert_eq!(done.status.code(), Some(0), "{stderr}");
     let summary: serde_json::Value = serde_json::from_str(stdout.trim()).expect("the summary on stdout");
     assert_eq!((summary["status"].as_str(), summary["errors"].as_u64(), summary["done"].as_bool()), (Some("ok"), Some(1), Some(true)), "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[cfg(windows)]
@@ -202,7 +196,6 @@ fn a_run_whose_parent_is_gone_exits() {
     }
     assert!(text.contains("its parent process (pid") && text.contains("is gone; exiting"), "{text}");
     std::thread::sleep(Duration::from_millis(500));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -239,7 +232,6 @@ fn a_runaway_that_fills_the_reference_stack_errors_in_its_script_and_the_run_goe
     assert_eq!(refused["kind"], "error");
     assert!(refused["trace"].as_str().unwrap().contains("Guard"), "{refused}");
     assert!(output.iter().any(|entry| entry["message"] == "handled true"), "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -268,7 +260,6 @@ fn a_deep_instance_tree_does_not_overflow_a_runs_stack() {
     assert_eq!(done.status.code(), Some(0), "{stderr}");
     let summary: serde_json::Value = serde_json::from_str(stdout.trim()).expect("the summary on stdout");
     assert!(summary["output"].as_array().unwrap().iter().any(|entry| entry["message"] == "3000 true"), "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -288,7 +279,6 @@ fn a_profile_kind_r_engine_does_not_know_stops_a_recording_before_it_starts() {
     assert!(stderr.contains("no kind \"memroy\" (kinds: work, caches, alloc, heap, timeline, cpu, hw, phases, time, boundary, all)"), "{stderr}");
     assert!(done.stdout.is_empty(), "nothing ran: {}", String::from_utf8_lossy(&done.stdout));
     assert!(!out.exists(), "no recording, no profile");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The hardware counters change nothing a recording holds: with the mock counter source (R_ENGINE_HW_COUNTERS=mock: the
@@ -341,5 +331,4 @@ fn hardware_counters_leave_a_recording_as_it_was() {
     // (a row a frame: as many as the timeline's, which the same frame hook takes)
     let frames = counters["frames"]["rows"].as_array().unwrap().len();
     assert!(frames > 0 && frames == json["timeline"]["rows"].as_array().unwrap().len(), "{frames} frames counted");
-    let _ = std::fs::remove_dir_all(&root);
 }

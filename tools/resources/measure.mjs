@@ -149,9 +149,21 @@ function summarize(runs) {
 
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
+	if (!args.run && (args.list || args.check || (args["write-baseline"] && args.from))) return run(args);
+	const parent = path.resolve(args.work || process.env.RUNNER_TEMP || os.tmpdir());
+	fs.mkdirSync(parent, { recursive: true });
+	const work = fs.mkdtempSync(path.join(parent, "resource-budgets-"));
+	try {
+		return await run(args, work);
+	} finally {
+		if (args.keep) console.error(`kept the run's folders in ${work}`);
+		else fs.rmSync(work, REMOVE_WORK);
+	}
+}
+
+async function run(args, work) {
 	const platform = platformKey();
 	const tools = path.resolve(args.tools || path.join(process.env.RUNNER_TEMP || os.tmpdir(), "resource-budgets-tools"));
-	const work = path.resolve(args.work || path.join(process.env.RUNNER_TEMP || os.tmpdir(), "resource-budgets", `${args.suite || "ci"}-${process.pid}`));
 	const cpus = args.cpus === undefined ? 4 : Number(args.cpus);
 	const context = { repo: REPO, work, tools, args, env: baseEnv(), node: process.execPath, fanout: path.join(HERE, "lib", "fanout.mjs"), platform, cpus };
 
@@ -162,12 +174,10 @@ async function main() {
 			return { label: `folder ${index + 1}`, dir: path.resolve(dir), kind };
 		});
 		const workload = { id: "command", title: `Command: ${args.rest.join(" ")}`, about: "One command, measured as it was given.", prepare: () => ({ argv: args.rest, cwd: process.cwd(), folders }) };
-		fs.mkdirSync(work, { recursive: true });
 		const result = await runOnce(workload, context);
 		const rows = check(result, null);
 		console.log(text({ suite: "command", platform, against: "nothing", checked: [{ workload, rows, result, verdict: result.exitCode === 0 ? "new" : "fail" }] }));
 		if (args.out) fs.writeFileSync(args.out, `${JSON.stringify({ platform, workloads: { command: { ...result } } }, null, "\t")}\n`);
-		if (!args.keep) fs.rmSync(work, REMOVE_WORK);
 		return result.exitCode === 0 ? 0 : 1;
 	}
 
@@ -201,10 +211,6 @@ async function main() {
 	}
 
 	const repeat = saved ? 0 : Math.max(1, Number(args.repeat) || 1);
-	if (!saved) {
-		fs.rmSync(work, REMOVE_WORK);
-		fs.mkdirSync(work, { recursive: true });
-	}
 	const order = [];
 	const add = id => {
 		if (order.includes(id)) return;
@@ -275,8 +281,6 @@ async function main() {
 		writeBaseline(BASELINE, platform, entries);
 		console.log(`baseline.json: ${Object.keys(entries).length} workloads recorded for ${platform} (${repeat} runs each)`);
 	}
-	if (!args.keep && !saved) fs.rmSync(work, REMOVE_WORK);
-	else if (!saved) console.error(`kept the run's folders in ${work}`);
 	if (args["write-baseline"]) return checked.some(item => item.result.exitCode !== 0) ? 1 : 0;
 	return checked.some(item => item.verdict === "fail") ? 1 : 0;
 }

@@ -24,14 +24,6 @@ use crate::{
     scheduler,
 };
 
-#[inline(never)]
-fn temp_dir(name: &str) -> std::path::PathBuf {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("r-engine-vm-profile-{name}-{}-{stamp}-{seq}", std::process::id()))
-}
-
 /// Runs `source` as a script (chunk `=name`) on a scheduler thread
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str) {
@@ -73,7 +65,8 @@ fn profile(name: &str, kinds: Kinds, frames: u32, source: &str) -> (String, Json
     engine_lua::start(&lua, &engine).expect("start");
     // (interpreted, as `r-engine run` and `r-engine record` run modules)
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(kinds, temp_dir(name)) };
+    let profile_dir = crate::test_temp::Temp::new(name);
+    let config = Config { print: false, ..Config::new(kinds, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     run(&lua, &engine, name, source);
@@ -85,7 +78,6 @@ fn profile(name: &str, kinds: Kinds, frames: u32, source: &str) -> (String, Json
         .finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: frames as u64, seconds: frames as f64 / 60.0, fps: 60.0, ..Default::default() })
         .unwrap();
     let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     (summary, json)
 }
 
@@ -305,7 +297,8 @@ fn boundary_repeats_count_unchanged_values_by_where_a_cache_would_go() {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::BOUNDARY, temp_dir("boundary")) };
+    let profile_dir = crate::test_temp::Temp::new("boundary");
+    let config = Config { print: false, ..Config::new(Kinds::BOUNDARY, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
@@ -369,7 +362,6 @@ fn boundary_repeats_count_unchanged_values_by_where_a_cache_would_go() {
     profiler::collect(&lua);
     let summary = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: 1, seconds: 1.0 / 60.0, fps: 60.0, ..Default::default() }).unwrap();
     let report: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("boundary.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     let row = |kind: &str, member: &str, line: i64| -> Json {
         report["by_site_count"]
             .as_array()
@@ -412,7 +404,8 @@ fn time_profile_dyn(name: &str, frames: u32, source: &str, manual: bool, between
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::TIME, temp_dir(name)) };
+    let profile_dir = crate::test_temp::Temp::new(name);
+    let config = Config { print: false, ..Config::new(Kinds::TIME, profile_dir.join("out")) };
     crate::luau_profile::manual_ticks(manual);
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
@@ -435,7 +428,6 @@ fn time_profile_dyn(name: &str, frames: u32, source: &str, manual: bool, between
         .unwrap();
     crate::luau_profile::manual_ticks(false);
     let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     (summary, json)
 }
 
@@ -453,7 +445,8 @@ fn host_function_profile(name: &str, source: &str) -> (String, Json) {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::WORK, temp_dir(name)) };
+    let profile_dir = crate::test_temp::Temp::new(name);
+    let config = Config { print: false, ..Config::new(Kinds::WORK, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     let work = engine.state.borrow().sched.work.clone();
@@ -478,7 +471,6 @@ fn host_function_profile(name: &str, source: &str) -> (String, Json) {
     profiler::collect(&lua);
     let summary = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: 0, ..Default::default() }).unwrap();
     let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     (summary, json)
 }
 
@@ -523,7 +515,8 @@ fn nameless_metamethods_are_named_by_their_userdata() {
     }
     assert!(!cold.iter().chain(&calls).any(|name| name.starts_with('?') || name.contains("called at") || name.starts_with("anonymous")), "{cold:?} {calls:?}");
 
-    let path = temp_dir("folded-metamethods");
+    let profile_dir = crate::test_temp::Temp::new("folded-metamethods");
+    let path = profile_dir.join("out");
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -566,7 +559,8 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::CACHES, temp_dir(name)) };
+    let profile_dir = crate::test_temp::Temp::new(name);
+    let config = Config { print: false, ..Config::new(Kinds::CACHES, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     let script = {
@@ -599,7 +593,6 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
     let all = frames as u64 + 1;
     let _ = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: all, seconds: all as f64 / 60.0, fps: 60.0, ..Default::default() });
     let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     assert_eq!(json["luau_caches"]["scope"], serde_json::json!(["steady"]), "the report covers the steady frames");
     let moved: f64 = env.raw_get("moved").expect("the script's measure");
     let second = second.map(|global| env.raw_get::<f64>(global).expect("the script's second measure"));
@@ -1100,7 +1093,8 @@ fn a_booking_at_an_api_call_leaves_the_safepoint_its_tick() {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::TIME, temp_dir("stamps")) };
+    let profile_dir = crate::test_temp::Temp::new("stamps");
+    let config = Config { print: false, ..Config::new(Kinds::TIME, profile_dir.join("out")) };
     crate::luau_profile::manual_ticks(true);
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
@@ -1127,7 +1121,6 @@ fn a_booking_at_an_api_call_leaves_the_safepoint_its_tick() {
     profiler::collect(&lua);
     let _ = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), ..Default::default() });
     crate::luau_profile::manual_ticks(false);
-    let _ = std::fs::remove_dir_all(&config.out);
     let (safepoint, time) = seen.get();
     assert_eq!(time, 2, "host time booked the tick at the Name write");
     assert_eq!(safepoint, 2, "the safepoint after it still ran for that tick");
@@ -1349,7 +1342,8 @@ fn a_tools_harness_is_rees_own_code() {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let config = Config { print: false, ..Config::new(Kinds::WORK.with(Kinds::CACHES), temp_dir("tool")) };
+    let profile_dir = crate::test_temp::Temp::new("tool");
+    let config = Config { print: false, ..Config::new(Kinds::WORK.with(Kinds::CACHES), profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     // (a builtin call with its string an argument, which the compiler cannot fold; `game` an import read each turn)
@@ -1364,7 +1358,6 @@ fn a_tools_harness_is_rees_own_code() {
     });
     let summary = written.unwrap();
     let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&config.out);
     let spin_of = |module: &str| function(&json, module, "spin");
     assert_eq!((spin_of("ReplicatedStorage.RInterfaceFixtures.WhatIf")["tool"].as_bool(), spin_of("ReplicatedStorage.RInterfaceFixtures.WhatIf")["short"].as_str()), (Some(true), Some("RInterfaceFixtures.WhatIf")), "{summary}");
     assert_eq!((spin_of("ReplicatedStorage.WhatIf")["tool"].as_bool(), spin_of("ReplicatedStorage.WhatIf")["short"].as_str()), (Some(false), Some("ReplicatedStorage.WhatIf")));

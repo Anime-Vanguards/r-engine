@@ -9,13 +9,8 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 use crate::{Emulator, Options, mount::ProjectSpec};
 
-fn unique_dir(tag: &str) -> PathBuf {
-    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("r-engine-studio-{tag}-{}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn unique_dir(tag: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(tag)
 }
 
 fn sample_json(extra_child: &str) -> String {
@@ -82,7 +77,6 @@ fn studio_index_store_rejects_truncated_bitflip_and_older_version_files() {
     std::fs::write(&older_magic_file, &old_magic).unwrap();
     assert!(StudioIndex::open_mapped(&older_magic_file).is_none(), "old magic must be rejected");
 
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -118,7 +112,6 @@ fn studio_index_store_is_safe_under_concurrent_writers() {
         .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
         .collect();
     assert!(leftover_tmp.is_empty(), "leftover tmp files: {leftover_tmp:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -171,7 +164,6 @@ fn studio_index_store_invalidates_same_tick_edit_immediately_and_after_window() 
     let idx_slow2 = load_studio_index_in_at(&slow_str, &[cache.clone()], Some(&cache), || after_window).unwrap();
     assert_eq!(idx_slow2.name(6), b"Slow02", "post-build recency check must use post-build time");
 
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -196,7 +188,6 @@ fn studio_index_store_sweeps_old_generations() {
         "expected at most {STUDIO_INDEX_MAX_FILES} .studio files, found {}",
         studio_files.len()
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -245,7 +236,6 @@ fn studio_index_reads_shared_dir_without_writing_to_it() {
     assert_eq!(shared_before, shared_after, "override miss must never write to shared dir");
     assert!(isolated.exists(), "override miss must write to isolated dir");
 
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -289,7 +279,6 @@ fn studio_index_cold_and_warm_mount_stand_ins_and_materialize_identically() {
     }
     assert_eq!(results[0], results[1], "cold vs warm mmap mount must match");
     assert!(results[0].iter().any(|l| l == "print:ok Part ModuleScript"), "unexpected output: {:?}", results[0]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -308,7 +297,6 @@ fn find_module_by_path_matches_case_and_separators() {
     assert_eq!(find_module_by_path(&emu.engine, &backward), Some(a));
     assert_eq!(find_module_by_path(&emu.engine, &upper), Some(a));
     assert_eq!(find_module_by_path(&emu.engine, &format!("{forward}.missing")), None);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -325,7 +313,6 @@ fn kept_read_json_does_not_cache_failed_parses() {
     std::fs::write(&file, r#"{"ok":true}"#).unwrap();
     let parsed = kept_read_json(&path_str).expect("valid JSON after failed parse must not stay cached as None");
     assert_eq!(parsed["ok"], serde_json::json!(true));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -505,5 +492,4 @@ fn snapshot_plan_disk_cache_roundtrip_and_invalidation() {
     let (_, out3) = run_once();
     assert!(out3.iter().any(|l| l == "print:SlabB_Updated 1 2 3 false"), "stale snapshot cache used: {:?}", out3);
 
-    let _ = std::fs::remove_dir_all(&dir);
 }

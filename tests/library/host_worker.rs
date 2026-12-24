@@ -82,8 +82,7 @@ fn a_library_host_keeps_relative_worker_paths() {
 
     // The child runs from this test binary installed in a temp folder, outside any checkout: a hard link where the folder is
     // on the binary's volume (a virus scanner reads every new copy of an executable in full), else a copy
-    let root = std::env::temp_dir().join(format!("r-engine-host-worker-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("host-worker");
     let binary = root.join(if cfg!(windows) { "host-test.exe" } else { "host-test" });
     if std::fs::hard_link(std::env::current_exe().unwrap(), &binary).is_err() {
         std::fs::copy(std::env::current_exe().unwrap(), &binary).unwrap();
@@ -136,5 +135,4 @@ fn a_library_host_keeps_relative_worker_paths() {
             handle.join().unwrap();
         }
     });
-    std::fs::remove_dir_all(root).unwrap();
 }

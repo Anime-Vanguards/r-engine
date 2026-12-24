@@ -19,6 +19,7 @@ pub use ::std::cell::RefCell;
 pub use ::std::rc::Rc;
 pub use r_engine::*;
 pub(crate) mod hooks_tests;
+pub use r_engine_test_help::test_temp;
 pub mod dom {
     pub use ::rustc_hash::FxHashMap;
     pub use ::std::rc::Rc;

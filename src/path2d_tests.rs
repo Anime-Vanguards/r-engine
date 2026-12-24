@@ -421,7 +421,8 @@ fn the_points_are_bytes_a_file_and_a_clone_carry() {
     );
     let mut file = Vec::new();
     rbx_binary::to_writer(&mut file, &model, &[frame]).unwrap();
-    let path = std::env::temp_dir().join(format!("r-engine-path2d-{}.rbxm", std::process::id()));
+    let temp = crate::test_temp::Temp::new("path2d");
+    let path = temp.join("data.rbxm");
     std::fs::write(&path, &file).unwrap();
     let (lua, engine) = start();
     let loaded = super::project::load_model(&engine, &path).expect("model");

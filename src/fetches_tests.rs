@@ -6,7 +6,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     rc::Rc,
     sync::{
         Arc, Condvar, Mutex,
@@ -28,10 +28,8 @@ use crate::{
 };
 
 /// A play engine that downloads, with a state dir of its own
-fn start(name: &str) -> (Lua, Rc<Engine>, PathBuf) {
-    let repo = std::env::temp_dir().join(format!("r-engine-fetches-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&repo);
-    std::fs::create_dir_all(&repo).unwrap();
+fn start(name: &str) -> (Lua, Rc<Engine>, crate::test_temp::Temp) {
+    let repo = crate::test_temp::Temp::new(name);
     let engine = Engine::new(Options { mode: "play".into(), repo: repo.clone(), ..Options::default() }).expect("engine");
     enable(&engine, Loading { directories: Vec::new(), download: true });
     (Lua::new(), engine, repo)
@@ -86,7 +84,7 @@ fn files(names: &[String]) -> Vec<String> {
 /// window). Here they return while every download is held, all four download at once, and the clips come when the host takes them.
 #[test]
 fn animations_download_together_beside_the_frames() {
-    let (lua, engine, repo) = start("animations");
+    let (lua, engine, _repo) = start("animations");
     let gate = Arc::new(Gate::default());
     let held = gate.clone();
     begin_for_test(&engine, Mode::Live, move |_, path| {
@@ -105,7 +103,6 @@ fn animations_download_together_beside_the_frames() {
     assert!(arrived.iter().all(|arrival| arrival.error.is_none()), "{arrived:?}");
     run(&lua, &engine, HERE, 0.8);
     assert!(fetches::asked(&engine).is_empty() && fetches::take(&engine).is_empty());
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// A replay asks where its run asked and gets where the run got, though its cache holds every file from the start; a file the run
@@ -143,7 +140,6 @@ fn a_replay_gets_its_files_where_the_run_did() {
     assert!(fetches::asked(&engine).is_empty());
     let stray = Arrival { file: "animations/9.rbxm".into(), error: None };
     assert!(fetches::give(&engine, &[stray]).is_err_and(|error| error.contains("animations/9.rbxm")));
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// A download that fails: its tracks play without keyframes and the id is warned about once, as with a download at the call; the
@@ -161,7 +157,7 @@ fn a_failed_download_is_tried_again() {
         shared.Again()
     "#;
     for replay in [false, true] {
-        let (lua, engine, repo) = start(if replay { "failed-replay" } else { "failed" });
+        let (lua, engine, _repo) = start(if replay { "failed-replay" } else { "failed" });
         let tries = AtomicUsize::new(0);
         let mode = if replay { Mode::Replay(vec!["animations/8.rbxm".into()]) } else { Mode::Live };
         begin_for_test(&engine, mode, move |_, path| {
@@ -189,7 +185,6 @@ fn a_failed_download_is_tried_again() {
             take_all(&engine, 1);
         }
         run(&lua, &engine, r#"task.wait(0.5) assert(near(shared.Track.Length, 0.8), "the second try")"#, 1.0);
-        let _ = std::fs::remove_dir_all(&repo);
     }
 }
 
@@ -203,7 +198,7 @@ fn write_image(path: &Path) {
 /// The calls that wait for their asset yield for it, all at once, and the engine's frames go on; they end once it is here.
 #[test]
 fn async_calls_yield_until_their_file_is_here() {
-    let (lua, engine, repo) = start("async");
+    let (lua, engine, _repo) = start("async");
     let gate = Arc::new(Gate::default());
     let held = gate.clone();
     begin_for_test(&engine, Mode::Live, move |uri, path| {
@@ -254,7 +249,6 @@ fn async_calls_yield_until_their_file_is_here() {
         "#,
         1.0,
     );
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// A host's own download ([`Engine::set_asset_download`]) stands in for the asset worker, at the call and beside the frames: the
@@ -305,14 +299,13 @@ fn a_hosts_download_stands_in_for_the_asset_worker() {
         assert_eq!(asked, ["rbxassetid://51", "rbxassetid://52"], "live {live}");
         assert!(lines.iter().any(|line| line.contains("the host cannot have it")), "live {live}: {lines:?}");
         assert!(!lines.iter().any(|line| line.contains("asset worker")), "live {live}: {lines:?}");
-        let _ = std::fs::remove_dir_all(&repo);
     }
 }
 
 /// A Sound whose file is on its way stays unloaded, its step asking nothing more of it, and says why when it cannot be had.
 #[test]
 fn a_sound_stays_unloaded_while_its_file_downloads() {
-    let (lua, engine, repo) = start("sound");
+    let (lua, engine, _repo) = start("sound");
     let gate = Arc::new(Gate::default());
     let held = gate.clone();
     begin_for_test(&engine, Mode::Live, move |_, _| {
@@ -339,7 +332,6 @@ fn a_sound_stays_unloaded_while_its_file_downloads() {
     take_all(&engine, 1);
     let lines = run(&lua, &engine, "task.wait()", 0.8);
     assert_eq!(lines.iter().filter(|line| line.contains("Failed to load sound rbxassetid://31: no such asset")).count(), 1, "{lines:?}");
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// Each engine's test downloads run on fetchers of their own. Two engines whose downloads each wait until four of them run at
@@ -373,9 +365,8 @@ fn engines_under_test_download_on_fetchers_of_their_own() {
     for (_, _, _, gate) in &engines {
         gate.open();
     }
-    for (_, engine, repo, _) in &engines {
+    for (_, engine, _repo, _) in &engines {
         let arrived = take_all(engine, 4);
         assert!(arrived.iter().all(|arrival| arrival.error.is_none()), "{arrived:?}");
-        let _ = std::fs::remove_dir_all(repo);
     }
 }

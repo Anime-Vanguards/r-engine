@@ -47,9 +47,7 @@ fn a_draw_outside_its_pixels_draws_nothing() {
 #[test]
 fn save_does_not_overwrite_existing_snapshot_from_reused_pid() {
     let pid = std::process::id();
-    let unique = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-images-pid-reuse-{pid}-{unique}"));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("images-pid-reuse");
     let engine = Engine::new(Options { repo: root.clone(), ..Options::default() }).unwrap();
     let directory = crate::state_dir(&engine.options.repo).join("editable-images");
     std::fs::create_dir_all(&directory).unwrap();
@@ -75,7 +73,6 @@ fn save_does_not_overwrite_existing_snapshot_from_reused_pid() {
         let _ = std::fs::remove_file(path);
     }
     let _ = std::fs::remove_file(&saved);
-    let _ = std::fs::remove_dir_all(&root);
 
     assert!(distinct, "save reused an existing snapshot path: {}", saved.display());
     assert!(intact, "save overwrote a pre-existing snapshot from a reused PID");
@@ -84,9 +81,7 @@ fn save_does_not_overwrite_existing_snapshot_from_reused_pid() {
 
 #[test]
 fn create_snapshot_advances_past_colliding_indices() {
-    let unique = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-images-create-new-{}-{unique}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("images-create-new");
     let first = dir.join("4242-0.png");
     let second = dir.join("4242-1.png");
     std::fs::write(&first, b"first").unwrap();
@@ -99,7 +94,6 @@ fn create_snapshot_advances_past_colliding_indices() {
     let first_ok = std::fs::read(&first).unwrap() == b"first";
     let second_ok = std::fs::read(&second).unwrap() == b"second";
     let next_after = next.load(Ordering::Relaxed);
-    let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(path, expected);
     assert_eq!(next_after, 3);

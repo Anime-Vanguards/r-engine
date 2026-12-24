@@ -19,7 +19,7 @@ fn spare() -> Option<(*const (u32, u32, InstanceId), bool)> {
 /// starts with new ones.
 #[test]
 fn a_threads_mounts_reuse_their_listing_tables_emptied() {
-    let dir = std::env::temp_dir().join(format!("r-engine-root-listings-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let dir = crate::test_temp::Temp::new("root-listings");
     for (root, names) in [("a", ["Alpha", "Epsilon", "Gamma"]), ("b", ["Beta", "Delta", "Zeta"])] {
         let shared = dir.join(root).join("ReplicatedStorage/Shared");
         std::fs::create_dir_all(&shared).unwrap();
@@ -60,5 +60,4 @@ fn a_threads_mounts_reuse_their_listing_tables_emptied() {
     assert!(spare().is_none(), "tables grown that far are not kept");
     mount();
     assert!(spare().is_some_and(|(_, emptied)| emptied));
-    let _ = std::fs::remove_dir_all(&dir);
 }

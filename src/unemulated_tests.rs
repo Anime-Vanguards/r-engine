@@ -2,14 +2,13 @@
 //! `--unemulated error`, every use) writes an Output line of kind `missing` with the script's position, and `r-engine run` / `r-engine record` summaries list them all (`unemulated`:
 //! member, count, first position). Each test runs a harness as `r-engine run` does (record::run).
 
+
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
-use std::path::PathBuf;
-
 use serde_json::{Value as Json, json};
 
 use crate::{
@@ -19,9 +18,8 @@ use crate::{
 
 /// A scratch folder of its own for a test, with an empty project folder in it
 #[inline(never)]
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-unemulated-{name}-{}-{nanos}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     dir
 }
@@ -41,9 +39,7 @@ fn args(dir: &std::path::Path, name: &str, harness: &str, extra: &[&str]) -> Rec
 #[inline(never)]
 fn run_harness(name: &str, harness: &str, extra: &[&str]) -> Json {
     let dir = scratch(name);
-    let summary = run::run_only(&args(&dir, name, harness, extra), &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
-    summary
+    run::run_only(&args(&dir, name, harness, extra), &Host::default()).unwrap()
 }
 
 /// The summary's output lines of kind `missing`, as `message @ trace`
@@ -403,7 +399,6 @@ fn a_recording_lists_the_unemulated_members_too() {
     let args = args(&dir, "Recorded", harness, &["--out", &out.to_string_lossy()]);
     let summary = run::record(&args, &Host::default()).unwrap();
     let written: Json = serde_json::from_str(&std::fs::read_to_string(out.join("summary.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     let expected = json!([{ "member": "VideoPlayer.Unload", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.Recorded:2" }]);
     assert_eq!(summary["unemulated"], expected, "{summary}");
     assert_eq!(written["unemulated"], expected);

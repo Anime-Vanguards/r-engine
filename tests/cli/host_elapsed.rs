@@ -5,13 +5,12 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
 };
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-hostelapsed-{name}-{}-{nanos}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }
@@ -74,7 +73,6 @@ fn two_reads_give_the_real_time_between_them_before_the_first_frame() {
 end",
     );
     assert_eq!(run(&root, &file, &[]), ["took true true true", "steps 0 true", "later true"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The run's clocks are the same whatever the machine's clock says: after the first frame a read costs them what a call of
@@ -99,7 +97,6 @@ end"
     let read = run(&root, &host, &[]);
     assert_eq!(read, run(&root, &host, &[]));
     assert_eq!(read, run(&root, &work, &[]));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// On one worker the whole first job fits before either side of the second can read the clock, even when the first never asked for it.
@@ -126,7 +123,6 @@ fn the_batch_clock_includes_jobs_before_the_first_read() {
     for read in reads {
         assert!(read.parse::<f64>().unwrap() >= first, "read {read} after a {first}s job");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Jobs that read it run side by side, as a batch's jobs do without a host: each of two works for two real seconds, and their
@@ -154,7 +150,6 @@ end",
     let spans: Vec<Vec<f64>> = printed["results"].as_array().unwrap().iter().map(|result| messages(&result["summary"]).iter().map(|line| line.parse().unwrap()).collect()).collect();
     assert_eq!(spans.len(), 2, "{printed}");
     assert!(spans[0][0] < spans[1][1] && spans[1][0] < spans[0][1], "one after the other: {spans:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Only a harness's Context has it, in Prepare and Run alike and at each identity, and a `--context` field of its name never
@@ -197,7 +192,6 @@ return {
         lines.sort();
         assert_eq!(lines, ["game 0 nil nil", "prepare function", "run function number 7"], "identity {identity}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Without `--host-clock` the Context has nothing of the name, and a `--context` field of it is the command's own, as before; a
@@ -215,5 +209,4 @@ fn a_run_without_the_flag_has_none_and_a_recording_refuses_it() {
     let stderr = String::from_utf8_lossy(&done.stderr);
     assert!(!done.status.success() && stderr.contains("--host-clock is r-engine run's"), "{stderr}");
     assert!(!root.join("out").exists());
-    let _ = std::fs::remove_dir_all(&root);
 }

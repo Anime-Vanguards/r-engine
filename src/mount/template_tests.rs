@@ -20,9 +20,8 @@ fn dump(emulator: &Emulator) -> Vec<String> {
 
 /// A project folder of its own: `<folder>/src` is a layout root (`dirs` directories of `files` modules each under
 /// ReplicatedStorage/Shared, with a meta file, a text file and a server script)
-fn project(tag: &str, dirs: usize, files: usize) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let folder = std::env::temp_dir().join(format!("r-engine-template-{tag}-{}-{nanos}", std::process::id()));
+fn project(tag: &str, dirs: usize, files: usize) -> crate::test_temp::Temp {
+    let folder = crate::test_temp::Temp::new(tag);
     let shared = folder.join("src/ReplicatedStorage/Shared");
     for dir in 0..dirs {
         let directory = shared.join(format!("Deep{dir}"));
@@ -84,7 +83,6 @@ fn a_templates_mounts_make_what_a_plain_mount_makes_from_files_listed_once() {
     let renewed = dump(&Emulator::from_template(engine(), &DomTemplate::new(spec.clone())).unwrap());
     assert!(renewed.iter().any(|line| line.ends_with("Shared.Deep0.Added")), "{renewed:#?}");
     assert_eq!(renewed, dump(&Emulator::start(engine(), &spec).unwrap()));
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A Rojo project file's template: the file is read when the template is made, its `$path`s are listed by the first
@@ -110,7 +108,6 @@ fn a_rojo_project_files_template_mounts_its_tree() {
     assert_eq!(dump(&Emulator::from_template(engine(), &template).unwrap()), plain);
     assert_eq!(template.taken(), taken, "the second mount took nothing from the file system");
     assert!(DomTemplate::from_rojo(&folder.join("missing.project.json"), None).is_err());
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// What a mount costs with and without a template, over many engines of one thread
@@ -152,5 +149,4 @@ fn template_mount_times() {
     }
     let (plain, templated, bare) = (median(&mut plain), median(&mut templated), median(&mut bare));
     println!("template bench: {instances} instances; start + mount, ms (min, median): plain {:.2} {:.2}; template {:.2} {:.2} (first {first:.2}); no project {:.2} {:.2}; taken {} served {}", plain.0, plain.1, templated.0, templated.1, bare.0, bare.1, template.taken(), template.served());
-    let _ = std::fs::remove_dir_all(&folder);
 }

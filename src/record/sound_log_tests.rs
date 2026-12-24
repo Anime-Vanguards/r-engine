@@ -10,7 +10,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInAnim as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value as Json;
 
@@ -35,13 +35,9 @@ local function New(Id, Name, Parent)
 end
 "#;
 
-static DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 /// A run's repository: the tones in its download cache, an empty project.
-fn scratch(name: &str) -> PathBuf {
-    let unique = DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-sound-log-{name}-{}-{nanos}-{unique}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let cache = crate::state_dir(&dir).join("sounds");
     std::fs::create_dir_all(&cache).unwrap();
@@ -68,7 +64,6 @@ fn record_file(name: &str, source: &str, seconds: f64, extra: &[&str]) -> (Strin
     words.extend(extra.iter().map(|text| text.to_string()));
     let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
     let events = std::fs::read_to_string(out.join("events.json")).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     (events, summary)
 }

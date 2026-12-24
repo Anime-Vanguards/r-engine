@@ -620,8 +620,7 @@ fn the_providers_register_and_return_curve_animations() {
 #[test]
 fn a_curve_animation_loads_from_a_file() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{BinaryString, Enum, Variant}};
-    let directory = std::env::temp_dir().join(format!("r-engine-curve-animations-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("curve-animations");
     let float = |name: &str, keys: &[(f32, f32)]| {
         let keys: Vec<FloatKey> = keys.iter().map(|&(time, value)| FloatKey { tick: curve::tick_of(time), value, mode: LINEAR, left: None, right: None }).collect();
         InstanceBuilder::new("FloatCurve").with_name(name).with_property("ValuesAndTimes", Variant::BinaryString(BinaryString::from(curve::encode_floats(&keys))))
@@ -685,7 +684,6 @@ fn a_curve_animation_loads_from_a_file() {
         ),
         3.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
     assert!(!lines.iter().any(|line| line.contains("Failed to load")), "{lines:?}");
     let _: Rc<crate::Engine> = engine;
 }

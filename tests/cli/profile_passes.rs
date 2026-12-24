@@ -9,17 +9,14 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
 };
 
 use serde_json::Value as Json;
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-passes-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
-    root
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// The built `r-engine` in `root`, with none of the environment's profiles or guards
@@ -127,7 +124,6 @@ fn work_profile_names_the_first_loopback_client_even_when_recording_another_side
         let summary = profile["summary"].as_str().unwrap();
         assert!(summary.contains("script instructions and function work cover only the first client")
             && summary.contains("exclude the loopback server and other clients"), "{name}: {}", summary.lines().take(3).collect::<Vec<_>>().join("\n"));
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 
@@ -137,7 +133,6 @@ fn work_profile_report_keeps_an_older_summary_without_a_side() {
     std::fs::create_dir(root.join("p")).unwrap();
     std::fs::write(root.join("p/profile.json"), r#"{"summary":"instructions: 42 by scripts\n"}"#).unwrap();
     check_saved_summary(&root, "instructions: 42 by scripts\n");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -147,7 +142,6 @@ fn work_profile_of_a_server_counts_its_scripts_without_a_loopback_warning() {
     let (profile, _) = work_profile(&root, &["run", "--run-context", "server"]);
     assert!(instructions(&profile, "serverWork") > 0);
     assert!(!profile["summary"].as_str().unwrap().contains("first client"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness whose frames each spin a Heartbeat handler through 60,000 steps
@@ -225,7 +219,6 @@ fn cpu_figures_come_from_a_pass_of_their_own_when_a_kind_slows_the_run() {
             assert!(cpu["working_set"]["baseline"].as_u64().unwrap() > 0 && cpu["working_set"]["growth"].is_i64(), "{cpu}");
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// `--profile phases` is a tree whose own times add up to the command's: the recorder's first walk is timed inside the harness's
@@ -246,7 +239,6 @@ fn phases_are_a_tree_whose_own_times_add_up() {
     let total = nodes[0]["total_ms"].as_f64().unwrap();
     assert!((own - total).abs() < 0.01 * total + 0.5, "the own times {own:.1} ms add up to the command's {total:.1} ms\n{}", json["phase_timing"]);
     assert!(nodes.iter().all(|node| node["self_ms"].as_f64().unwrap() >= -0.5), "{}", json["phase_timing"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A module's main chunk, which `require` runs from the engine's side, is a function of the profile like any other: its cache
@@ -272,7 +264,6 @@ fn a_modules_main_chunk_is_a_function_of_the_profile() {
     for site in json["luau_caches"]["sites"].as_array().unwrap() {
         assert!(functions.iter().any(|f| f["id"] == site["function"]), "a site in a function profile.json lists: {site}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A recording's host time stays where it was spent: the recorder's walk of 12,000 parts and its samples each frame are the
@@ -295,7 +286,6 @@ fn a_recorders_host_time_is_its_own() {
     let time = |named: &dyn Fn(&str) -> bool| functions.iter().filter(|f| f["name"].as_str().is_some_and(named)).map(|f| f["total"]["time_ms"].as_f64().unwrap()).sum::<f64>();
     let (recorder, handler) = (time(&|name| name == "(r-engine engine step: recorder)"), time(&|name| name == "handler" || name.ends_with(".handler")));
     assert!(recorder > 20.0 && handler < 0.1 * recorder, "the recorder {recorder:.1} ms, the handler {handler:.1} ms\n{}", json["summary"].as_str().unwrap_or(""));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness that allocates 1.5 million tables in one resumption, 80 frames down: about 35 ms of the work clock, under its
@@ -333,5 +323,4 @@ fn a_timeout_host_time_fires_in_one_pass_only_is_told() {
     assert!(json["run"]["host_backstop_timeouts"].as_u64().is_some_and(|n| n >= 1), "host time fired the profiled run's timeout: {}\n{stderr}", json["run"]);
     assert!(json["cpu"]["pass_differs"].as_str().is_some_and(|text| text.contains("script timeouts")), "{}", json["cpu"]);
     assert!(stderr.contains("the cpu pass went another way"), "{stderr}");
-    let _ = std::fs::remove_dir_all(&root);
 }

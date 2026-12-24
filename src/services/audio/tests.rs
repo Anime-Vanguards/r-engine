@@ -15,8 +15,7 @@ fn run_lines(name: &str, context: &str, source: &str) -> (Vec<String>, Vec<Strin
 }
 
 fn run_with(name: &str, context: &str, source: &str, physics: &str) -> (Vec<String>, Vec<String>) {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-audio-{name}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let cache = crate::state_dir(&dir).join("sounds");
     std::fs::create_dir_all(&cache).unwrap();
@@ -33,7 +32,6 @@ fn run_with(name: &str, context: &str, source: &str, physics: &str) -> (Vec<Stri
     .map(|text| text.to_string())
     .collect();
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     assert_eq!(summary["errors"], 0, "{summary}");
     let output = summary["output"].as_array().unwrap();

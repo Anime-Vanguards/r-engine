@@ -1,9 +1,7 @@
 use super::*;
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("r-engine-token-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// HMAC-SHA256 as RFC 4231 gives it (test cases 2 and 6: a short key, and one longer than a block).
@@ -44,7 +42,6 @@ fn the_token_is_made_once_and_kept_private() {
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
     }
     assert!(std::fs::read_dir(&dir).unwrap().flatten().all(|entry| !entry.file_name().to_string_lossy().ends_with(".tmp")), "no temporary file is left");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A token file another account could read (here: one written as any file is, its folder's grants inherited) is
@@ -63,14 +60,12 @@ fn a_token_file_others_can_read_is_replaced() {
     if os::private_file(&File::open(path(&dir)).unwrap()).unwrap() {
         // (a temp folder whose inherited grants are this account's alone: nothing here to replace)
         eprintln!("the temp folder grants this account alone: skipped");
-        let _ = std::fs::remove_dir_all(&dir);
         return;
     }
     let token = ensure(&dir).unwrap();
     assert_ne!(token, planted);
     assert!(os::private_file(&File::open(path(&dir)).unwrap()).unwrap());
     assert_eq!(read(&dir).as_deref(), Some(token.as_str()));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Several starts at once agree on one token.
@@ -82,5 +77,4 @@ fn starts_at_once_agree_on_one_token() {
         handles.into_iter().map(|handle| handle.join().unwrap()).collect()
     });
     assert!(tokens.iter().all(|token| *token == tokens[0]), "{tokens:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

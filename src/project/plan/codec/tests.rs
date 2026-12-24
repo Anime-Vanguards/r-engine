@@ -29,7 +29,8 @@ fn plans_read_back_from_their_bytes() {
     assert!(ModelPlan::decode(&bytes, b"other").is_none(), "another key");
     assert!(ModelPlan::decode(&bytes[..bytes.len() - 1], b"key").is_none(), "cut short");
     // a mapped file is read in place, as the same plan
-    let file = std::env::temp_dir().join(format!("r-engine-plan-test-{}.plan", std::process::id()));
+    let temp = crate::test_temp::Temp::new("plan-test");
+    let file = temp.join("data.plan");
     std::fs::write(&file, &bytes).unwrap();
     if let Some(mapping) = Mapping::open(&file) {
         let mapped = ModelPlan::decode_mapped(mapping, b"key").expect("mapped");

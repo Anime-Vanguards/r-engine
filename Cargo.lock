@@ -1922,6 +1922,7 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine",
+ "r-engine-test-help",
  "r-engine-test-mode",
  "r-object-archive",
  "r-object-mesh",

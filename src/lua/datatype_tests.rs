@@ -1052,8 +1052,8 @@ fn cframe_operations_keep_their_values_bit_for_bit() {
 /// profile put a CFrame operation at 350-1,400 ns before CFrame was native.)
 #[test]
 fn the_work_clock_profile_weighs_stacks_by_the_charge() {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let path = std::env::temp_dir().join(format!("r-engine-work-profile-{}-{stamp}", std::process::id()));
+    let temp = crate::test_temp::Temp::new("work-profile");
+    let path = temp.join("data");
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
     let lua = Lua::new();
     crate::luau_profile::begin_time_at(path.clone(), true, true);

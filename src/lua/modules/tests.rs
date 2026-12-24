@@ -10,8 +10,7 @@ use crate::files::settle;
 #[test]
 fn a_compiled_module_follows_the_file_not_its_listing() {
     reuse_compiled_modules();
-    let directory = std::env::temp_dir().join(format!("r-engine-compiled-source-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("compiled-source");
     let file = directory.join("Module.luau");
     let path = file.to_string_lossy().into_owned();
     std::fs::write(&file, "return 'before 1'").unwrap();
@@ -25,7 +24,6 @@ fn a_compiled_module_follows_the_file_not_its_listing() {
     let edited = read_file(&engine, &path).unwrap();
     std::fs::remove_file(&file).unwrap();
     let deleted = read_file(&engine, &path);
-    std::fs::remove_dir(&directory).unwrap();
     assert_eq!(&*original.0, b"return 'before 1'");
     assert_eq!(&*edited.0, b"return 'before two'");
     assert_eq!(Lua::new().load(&*edited.1.unwrap()).eval::<String>().unwrap(), "before two");
@@ -39,8 +37,7 @@ fn a_compiled_module_follows_the_file_not_its_listing() {
 #[test]
 fn a_kept_sources_hash_is_taken_with_its_read_and_once() {
     reuse_compiled_modules();
-    let directory = std::env::temp_dir().join(format!("r-engine-kept-hash-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("kept-hash");
     let path_of = |name: &str, text: &str| {
         let file = directory.join(name);
         std::fs::write(&file, text).unwrap();
@@ -89,7 +86,6 @@ fn a_kept_sources_hash_is_taken_with_its_read_and_once() {
     assert_eq!(chunk_key(&engine, raw_script, Vm::Game, &raw, None), raw_key);
     assert_eq!(read_file_hashed(&engine, &raw_path, false, true).unwrap().hash, Some(raw_key.2), "kept with the text from then on");
     assert_eq!(hashes(), before + 2);
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// (a) A file the module store knows by its stamp, and whose content's bytecode it holds, is loaded without being
@@ -100,8 +96,7 @@ fn a_kept_sources_hash_is_taken_with_its_read_and_once() {
 #[test]
 fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_read_again() {
     let folder = store_folder("stat-index");
-    let directory = std::env::temp_dir().join(format!("r-engine-stat-index-{}-{}", std::process::id(), crate::files::now_ticks()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("stat-index");
     let file = directory.join("Module.luau");
     let path = file.to_string_lossy().into_owned();
     let abi = [11u8; 32];
@@ -125,7 +120,6 @@ fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_
     assert_eq!(unsettled.bytecode.as_deref(), cold.bytecode.as_deref());
     if !crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict()) {
         // (a file system without file ids or change times: nothing is ever loaded by a stamp there)
-        let _ = std::fs::remove_dir_all(&directory);
         return;
     }
     // settled: read once more, and its stamp stored with its content's digest
@@ -186,8 +180,6 @@ fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_
     let broken = load(&second);
     assert!(broken.bytecode.is_none() && matches!(&broken.text, Text::Held(text) if &**text == b"return return"));
     drop((store, second));
-    let _ = std::fs::remove_dir_all(&directory);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A module required from a file the module store knows is loaded from the stored bytecode, nothing compiled: the
@@ -196,8 +188,7 @@ fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_
 #[test]
 fn a_required_module_the_store_knows_is_loaded_from_its_bytecode_and_pins_the_text_it_was_compiled_from() {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let directory = std::env::temp_dir().join(format!("r-engine-unread-module-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("unread-module");
     let file = directory.join("Unread.luau");
     let path = file.to_string_lossy().into_owned();
     let text = format!("return 'unread {nanos}'");
@@ -240,7 +231,6 @@ fn a_required_module_the_store_knows_is_loaded_from_its_bytecode_and_pins_the_te
         assert!(!source_lost(&engine, module));
         assert_eq!(crate::files::source_bytes_read() - before, 0, "its source was read with the require");
     }
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// A batch on frozen files pins a required module's file unread. When that file is written all the same before
@@ -249,9 +239,7 @@ fn a_required_module_the_store_knows_is_loaded_from_its_bytecode_and_pins_the_te
 /// asked for here by hand, as a batch's require leaves it: the process's frozen flag is not this test's to set.)
 #[test]
 fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new_one() {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let directory = std::env::temp_dir().join(format!("r-engine-lost-source-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("lost-source");
     let file = directory.join("Pinned.luau");
     let path = file.to_string_lossy().into_owned();
     let text_a = b"return 'text a'";
@@ -290,7 +278,6 @@ fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new
     // and a compile that needs the text (its bytecode gone) fails instead of compiling the other text
     let compiled = compile_named(&lua, &engine, module, ChunkText::File(&pinned), None, Vm::Game, false, "Pinned", None, "=Pinned");
     assert!(compiled.is_err_and(|error| error.to_string().contains("was written after it was required")));
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// A service's kept source answers for its file only in the state it was read in, by the file's whole stamp: an
@@ -299,8 +286,7 @@ fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new
 #[test]
 fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
     let folder = store_folder("live-stamp");
-    let directory = std::env::temp_dir().join(format!("r-engine-live-stamp-{}-{}", std::process::id(), crate::files::now_ticks()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("live-stamp");
     let file = directory.join("Live.luau");
     let path = file.to_string_lossy().into_owned();
     let store = store::Store::open_at(folder.clone(), [12u8; 32]);
@@ -326,7 +312,6 @@ fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
     let kept = read();
     assert_eq!((read_bytes() - before, text(&kept), value(&kept).as_str()), (0, b"return 'live a'".to_vec(), "live a"), "a settled file in the state it was read in is not read again");
     if !crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict()) {
-        let _ = std::fs::remove_dir_all(&directory);
         return;
     }
     // an edit of the same length, its modification time put back: the length and modification time are as before
@@ -350,8 +335,6 @@ fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
     let replaced = read();
     assert_eq!((text(&replaced), value(&replaced).as_str()), (b"return 'live c'".to_vec(), "live c"), "the file put in its place is read and compiled");
     drop(store);
-    let _ = std::fs::remove_dir_all(&directory);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A read made ahead ([`Prefetch`]) is handed to a require only while its file is in the state it was read in: one
@@ -359,8 +342,7 @@ fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
 #[test]
 fn a_read_made_ahead_is_handed_over_only_for_the_file_as_it_was_read() {
     let folder = store_folder("prefetch-stamp");
-    let directory = std::env::temp_dir().join(format!("r-engine-prefetch-stamp-{}-{}", std::process::id(), crate::files::now_ticks()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("prefetch-stamp");
     let set_modified = |file: &std::path::Path, time: std::time::SystemTime| std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
     let files: Vec<std::path::PathBuf> = ["Same.luau", "Edited.luau", "Fresh.luau"].iter().map(|name| directory.join(name)).collect();
     let paths: Vec<String> = files.iter().map(|file| file.to_string_lossy().into_owned()).collect();
@@ -389,8 +371,6 @@ fn a_read_made_ahead_is_handed_over_only_for_the_file_as_it_was_read() {
         assert!(prefetch.take(&paths[1]).is_none(), "a file written since its read ahead is read again");
     }
     assert!(prefetch.take(&paths[2]).is_none(), "a read under a fresh stamp answers for nothing later");
-    let _ = std::fs::remove_dir_all(&directory);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A file's stamp is stored with its content's digest only when it was settled as the read began. A stamp that
@@ -401,8 +381,7 @@ fn a_read_made_ahead_is_handed_over_only_for_the_file_as_it_was_read() {
 #[test]
 fn a_stamp_that_was_fresh_when_its_file_was_read_is_not_stored_however_long_the_compile_takes() {
     let folder = store_folder("settle-start");
-    let directory = std::env::temp_dir().join(format!("r-engine-settle-start-{}-{}", std::process::id(), crate::files::now_ticks()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("settle-start");
     let file = directory.join("Slow.luau");
     let path = file.to_string_lossy().into_owned();
     let store = store::Store::open_at(folder.clone(), [14u8; 32]);
@@ -436,8 +415,6 @@ fn a_stamp_that_was_fresh_when_its_file_was_read_is_not_stored_however_long_the_
     let strict = crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict());
     assert!(proven || !strict, "no attempt read the file under a fresh stamp and compiled for longer than the settle time");
     drop(store);
-    let _ = std::fs::remove_dir_all(&directory);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A chunk whose functions tell everything a script can see of them    /// A chunk whose functions tell everything a script can see of them: values, upvalues, varargs, nested closures,
@@ -618,8 +595,7 @@ fn the_vm_holds_a_lazy_chunks_bytecode_until_no_unbuilt_function_is_left() {
 #[test]
 fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let directory = std::env::temp_dir().join(format!("r-engine-lazy-module-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("lazy-module");
     let file = directory.join("Lazy.luau");
     let path = file.to_string_lossy().into_owned();
     std::fs::write(&file, format!("-- {nanos}\n{LAZY_PROBE}")).unwrap();
@@ -670,7 +646,6 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
             assert_eq!(native, whole);
         }
     }
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// No engine loads lazily while a profile samples its thread: the profiling suite's, and as well the time and the
@@ -827,10 +802,8 @@ fn forget_engine_bytecode(source: &'static str) {
 }
 
 /// A module store of its own in a new temporary folder, as a process opens the one of its state folder
-fn store_folder(name: &str) -> std::path::PathBuf {
-    let folder = std::env::temp_dir().join(format!("r-engine-engine-chunks-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    folder
+fn store_folder(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// A chunk of the engine's own Luau that one process compiled is in the module store for the next, which compiles none
@@ -881,7 +854,6 @@ fn an_engine_chunk_one_process_compiled_is_the_next_ones_from_the_module_store()
     forget_engine_bytecode(SOURCE);
     // (the packs are mapped while anything reads them)
     drop((first, again, second, unstored, first_store, second_store));
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// Stored bytes that do not load are not the engine's failure: the chunk is compiled from its text and loaded, and the
@@ -915,7 +887,6 @@ fn an_engine_chunk_whose_stored_bytes_do_not_load_is_compiled_again() {
     assert_eq!(engine_compiles_here(), compiles);
     forget_engine_bytecode(SOURCE);
     drop((kept, disk));
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// Two concurrent loaders that both receive corrupt stored bytes must BOTH recover cleanly: when loader A
@@ -956,5 +927,4 @@ fn two_concurrent_loaders_both_recover_from_corrupt_stored_engine_bytecode() {
 
     forget_engine_bytecode(SOURCE);
     drop((bc_a, bc_b, recovered_a, recovered_b, disk));
-    let _ = std::fs::remove_dir_all(&folder);
 }

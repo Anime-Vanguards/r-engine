@@ -1091,7 +1091,7 @@ fn a_server_loads_characters_by_itself() {
 /// measurement had it.
 #[test]
 fn code_holding_local_user_loads_characters_by_blocking() {
-    let root = std::env::temp_dir().join(format!("r-engine-blocking-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("blocking-test");
     std::fs::create_dir_all(root.join("place")).unwrap();
     std::fs::write(
         root.join("Harness.luau"),
@@ -1130,7 +1130,6 @@ fn code_holding_local_user_loads_characters_by_blocking() {
     let mut bytes = Vec::new();
     done.print(&mut bytes).expect("printed");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&root);
     let summary: serde_json::Value = serde_json::from_str(&String::from_utf8(bytes).expect("UTF-8")).expect("one line of JSON");
     let lines: Vec<String> = summary["output"].as_array().expect("output").iter().filter(|line| line["kind"] == "print").map(|line| format!("print: {}", line["message"].as_str().unwrap_or_default())).collect();
     assert!(has(&lines, "print: written nil"), "{lines:?}");

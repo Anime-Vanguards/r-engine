@@ -20,8 +20,7 @@ fn written(path: &Path, fill: u8) {
 /// What a view reads for the first time after its file was replaced by a rename, or deleted, is the file it was made of.
 #[test]
 fn a_view_keeps_its_bytes_when_its_file_is_replaced_or_deleted() {
-    let folder = std::env::temp_dir().join(format!("r-engine-mapping-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("mapping");
     let file = folder.join("mapped");
     let opened: fn(&Path) -> Arc<Mapping> = |path| Mapping::open(path).unwrap();
     let ranged: fn(&Path) -> Arc<Mapping> = |path| Mapping::range(&std::fs::File::open(path).unwrap(), 0, LEN).unwrap();
@@ -39,5 +38,4 @@ fn a_view_keeps_its_bytes_when_its_file_is_replaced_or_deleted() {
         assert!(view.bytes().iter().all(|&byte| byte == 3), "deleted");
         assert!(!file.exists());
     }
-    let _ = std::fs::remove_dir_all(&folder);
 }

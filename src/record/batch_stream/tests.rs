@@ -7,12 +7,10 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 use std::io::Read;
-use std::path::PathBuf;
 
 /// A folder of this test's own, empty
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("r-engine-batch-stream-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     dir
 }
@@ -118,7 +116,6 @@ fn each_job_gets_its_line_and_the_stream_ends_with_its_input() {
     assert_eq!(results["(none)"].0["code"], 2);
     assert_eq!(results["b"].0["code"], 2);
     assert!(results["b"].0["error"].as_str().unwrap().contains("R_ENGINE_NOT_A_SWITCH"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A reader of what a test gives it bit by bit, its end when the sender is dropped
@@ -162,7 +159,6 @@ fn a_result_is_written_before_the_input_ends() {
     assert_eq!(served.join().unwrap(), 0);
     let ids: Vec<String> = sink.lines().iter().map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap()["id"].as_str().unwrap().to_string()).collect();
     assert_eq!(ids, ["first", "second"]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A job's switches are its own: the world phase one job sets is its run's, not the other's, and in its reads
@@ -182,7 +178,6 @@ fn a_job_runs_with_its_own_switches() {
     for id in ["phase2", "phase1", "unset"] {
         assert!(results[id].0["envReads"].as_array().unwrap().iter().any(|name| name == "R_ENGINE_PHYSICS_WORLD_PHASE"));
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Ten towers of 72 boxes falling onto a floor (ten islands, 720 parts: past the broadphase's, narrowphase's and island
@@ -231,7 +226,6 @@ fn a_job_has_the_same_bits_at_every_thread_count() {
     let words: Vec<String> = serde_json::from_str::<serde_json::Value>(&lines[0]).unwrap()["args"].as_array().unwrap().iter().map(|word| word.as_str().unwrap().to_string()).collect();
     let (done, _) = crate::record::run::batch_job(&words, Some(TOWERS.to_string()), false, &Host::default(), Instant::now()).unwrap();
     assert_eq!(trace_sha256(&serde_json::to_string(&done.summary).unwrap()).as_deref(), Some(hashes[0]));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// 200 jobs back to back on one worker, five kinds mixed: each comes out as its kind's first did (no global, part, random
@@ -259,7 +253,6 @@ fn back_to_back_jobs_leave_nothing_behind() {
             assert_eq!(value["traceSha256"], first["traceSha256"], "{id} differs from its kind's first: {} against {}", value["summary"]["output"], first["summary"]["output"]);
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Where a light job's time goes in a stream (not a check: `cargo test --release stream_job_overhead -- --ignored --nocapture`)
@@ -290,7 +283,6 @@ fn stream_job_overhead() {
     crate::sort::by(&mut warm, f64::total_cmp);
     eprintln!("stream job wall over {} warm jobs: min {:.2} ms, p50 {:.2} ms, p95 {:.2} ms", warm.len(), warm[0], warm[warm.len() / 2], warm[warm.len() * 95 / 100]);
     eprintln!("the last job's phases:\n{tree}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What tracking the switch reads costs a job: a read's time through env_track against the plain `OnceLock` read it replaced,
@@ -339,5 +331,4 @@ fn env_read_cost() {
         assert!(text.contains("\"code\":0"), "{text}");
         eprintln!("{name}: {reads} reads in {:.1} ms: {:.4} % of the job at {added:.2} ns a read", wall * 1000.0, reads as f64 * added * 1e-9 / wall * 100.0);
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }

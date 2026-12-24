@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, Weak};
 /// many at once when the scripts run side by side), and a hard link to a staged copy is not a new file to it, so the
 /// scripts link their installs from here (`R_ENGINE_TEST_STAGE`, tests/install.mjs). The folder goes when the last test holding
 /// it ends.
-struct Stage(PathBuf);
+struct Stage(crate::test_temp::Temp);
 
 impl Stage {
     fn r_engine(&self) -> PathBuf {
@@ -22,23 +22,13 @@ impl Stage {
     }
 }
 
-impl Drop for Stage {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
 fn stage() -> Arc<Stage> {
     static STAGE: Mutex<Weak<Stage>> = Mutex::new(Weak::new());
-    static STAGES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mut held = STAGE.lock().unwrap();
     if let Some(stage) = held.upgrade() {
         return stage;
     }
-    let number = STAGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let stage = Stage(std::env::temp_dir().join(format!("r-engine-test-stage-{}-{number}", std::process::id())));
-    let _ = std::fs::remove_dir_all(&stage.0);
-    std::fs::create_dir_all(&stage.0).unwrap();
+    let stage = Stage(crate::test_temp::Temp::new("stage"));
     // a hard link where the binary is on the same volume, else the one copy
     let install = |source: &Path, dest: &Path| {
         if std::fs::hard_link(source, dest).is_err() {
@@ -64,7 +54,7 @@ fn node(script: &str, args: &[&str], temp: &Path, stage: &Stage) -> Output {
         .args(args)
         .env("TMPDIR", temp).env("TMP", temp).env("TEMP", temp)
         .env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine"))
-        .env("R_ENGINE_TEST_STAGE", &stage.0)
+        .env("R_ENGINE_TEST_STAGE", stage.0.path())
         .output()
         .expect("Node.js runs the script")
 }
@@ -101,10 +91,9 @@ fn a_host_can_replace_the_detected_checkout_with_its_own_repo() {
 
 #[test]
 fn an_installed_binary_and_its_service_use_only_the_redirected_user_cache() {
-    let temp = std::env::temp_dir().join(format!("r-engine-smoke-test-{}", std::process::id()));
-    std::fs::create_dir_all(&temp).unwrap();
+    let temp = crate::test_temp::Temp::new("smoke-test");
     // the smoke compares the paths it made with the ones the binary reports, so the root must not be a link
-    let temp = std::fs::canonicalize(temp).unwrap();
+    let temp = std::fs::canonicalize(&temp).unwrap();
     let stage = stage();
     let staged = stage.r_engine();
     let binary = staged.to_str().unwrap();
@@ -127,9 +116,6 @@ fn an_installed_binary_and_its_service_use_only_the_redirected_user_cache() {
     let names_a_kept_folder = kept_folders.filter_map(|kept| std::fs::canonicalize(kept).ok())
         .any(|kept| kept.is_dir() && kept.parent() == Some(temp.as_path()));
     assert!(names_a_kept_folder);
-    if !cleanup_deferred {
-        std::fs::remove_dir_all(&temp).unwrap();
-    }
 }
 
 #[cfg(feature = "bundles")]
@@ -139,7 +125,7 @@ fn asset_workers_keep_the_clients_paths_through_the_service() {
     let stage = stage();
     let result = Command::new("node").arg("--test").arg(script)
         .env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine"))
-        .env("R_ENGINE_TEST_STAGE", &stage.0)
+        .env("R_ENGINE_TEST_STAGE", stage.0.path())
         .output().expect("Node.js runs the asset worker tests");
     assert!(result.status.success(), "{}", describe(&result));
     report_deferred_cleanup(&result);
@@ -151,7 +137,7 @@ fn installed_jobs_keep_standalone_state_with_an_input_repo() {
     let stage = stage();
     let result = Command::new("node").arg("--test").arg(script)
         .env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine"))
-        .env("R_ENGINE_TEST_STAGE", &stage.0)
+        .env("R_ENGINE_TEST_STAGE", stage.0.path())
         .output().expect("Node.js runs the service cache tests");
     assert!(result.status.success(), "{}", describe(&result));
     report_deferred_cleanup(&result);
@@ -161,7 +147,7 @@ fn installed_jobs_keep_standalone_state_with_an_input_repo() {
 fn standalone_checks_accept_linked_and_canonical_temporary_folders() {
     // Some systems reach their temporary folder through a link (macOS /var, a Windows junction). The checks build their
     // own paths in it and compare them with what the binary reports, so they must work when the folder is a link.
-    let root = std::env::temp_dir().join(format!("r-engine-linked-temp-{}", std::process::id()));
+    let root = crate::test_temp::Temp::new("linked-temp");
     let real = root.join("real");
     let linked = root.join("linked temp");
     std::fs::create_dir_all(&real).unwrap();
@@ -230,15 +216,11 @@ fn standalone_checks_accept_linked_and_canonical_temporary_folders() {
     std::fs::remove_file(&linked).unwrap();
     #[cfg(windows)]
     std::fs::remove_dir(&linked).unwrap();
-    if !cleanup_deferred {
-        std::fs::remove_dir_all(&root).unwrap();
-    }
 }
 
 #[test]
 fn run_batch_executes_jobs_in_parallel_and_reports_dependencies() {
-    let root = std::env::temp_dir().join(format!("r-engine-run-batch-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("run-batch");
     let source_dir = root.join("src").join("ReplicatedStorage");
     std::fs::create_dir_all(&source_dir).unwrap();
     std::fs::write(source_dir.join("Helper.luau"), "return { Double = function(x) return x * 2 end }\n").unwrap();
@@ -323,7 +305,6 @@ end
     assert!(results[1].get("dependencies").is_none());
     let lists = std::fs::read_dir(state.join("record")).map(|entries| entries.count()).unwrap_or(0);
     assert!(lists > 0, "the batch's module lists belong in the redirected state dir {}", state.display());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// `r-engine run --batch -` reads its jobs from standard input, and a job's `harness` is its harness's text: the run is the
@@ -332,8 +313,7 @@ end
 #[test]
 fn a_batch_reads_its_jobs_from_standard_input_and_a_jobs_harness_from_the_job() {
     use std::io::Write;
-    let root = std::env::temp_dir().join(format!("r-engine-run-batch-text-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("run-batch-text");
     let empty = root.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
     let state = root.join("state");
@@ -383,7 +363,6 @@ fn a_batch_reads_its_jobs_from_standard_input_and_a_jobs_harness_from_the_job() 
     assert_eq!(printed, ["from ReplicatedStorage.RInterfaceFixtures.Named given", "ReplicatedStorage.RInterfaceFixtures.Named", "@done"]);
     assert_eq!(results[1]["summary"]["status"], "error");
     assert!(results[1]["summary"]["failure"].as_str().is_some_and(|failure| failure.contains("ReplicatedStorage.RInterfaceFixtures.Failing:3: the harness failed")), "{}", results[1]["summary"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The parity runner's own tests (tools/parity/test.mjs): its line diff, and its probes read from one batch as from a
@@ -394,3 +373,6 @@ fn the_parity_runner_reads_one_batch_as_it_reads_a_process_for_each_probe() {
     let result = Command::new("node").arg("--test").arg(script).env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine")).output().expect("Node.js runs the parity runner's tests");
     assert!(result.status.success(), "{}", describe(&result));
 }
+
+#[path = "../src/test_temp.rs"]
+mod test_temp;

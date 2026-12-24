@@ -9,7 +9,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::{
     launch::Host,
@@ -34,11 +34,8 @@ fn has(lines: &[String], wanted: &str) -> bool {
     lines.iter().any(|line| line == wanted)
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-session-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// Adding a second focus to one player must leave the other player's view alone. The streamed
@@ -679,7 +676,6 @@ return {
         .collect();
     let error = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap_err();
     assert!(error.contains("no client of the run is user 93"), "{error}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// At `--identity 4` each client's harness runs in its own client's Studio VM (lua/vms.rs), as the server's runs in the server's:
@@ -989,7 +985,6 @@ return {
     let keys: Vec<Vec<f64>> = arm["keys"].as_array().unwrap().iter().map(|key| key["cframe"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect()).collect();
     let swing = keys.iter().map(|key| key.iter().zip(&keys[0]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)).fold(0.0, f64::max);
     assert!(swing > 0.3, "B's arm moved {swing}: {arm}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A player's own tool is gripped by its client (services/tools.rs "Who makes it"): the server's copy of the client's grip is paired
@@ -1412,7 +1407,6 @@ return {
     let error = run::begin_session(&client.lua, &client.engine, Some(&holding), 1.0 / 60.0, 5).map(|_| ()).unwrap_err();
     assert!(error.contains("held the join") && error.contains("5 frames"), "{error}");
     drop(client);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A character the server owns (SetNetworkOwner(nil)) ignores its client's Player:Move on the server (world/ownership.rs
@@ -2134,7 +2128,6 @@ fn a_roster_client_with_a_join_time_joins_the_session_in_progress() {
     at("server print: character B");
     at("client[2] print: character script B B");
     assert!(!lines.iter().any(|line| line.contains("never joined")), "{lines:#?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// With a harness, a roster client that joins later runs the harness's `Client` part when it joins, as one at the start does when

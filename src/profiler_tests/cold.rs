@@ -17,7 +17,8 @@ fn frame_profile(source: &str) -> serde_json::Value {
     engine_lua::start(&lua, &engine).unwrap();
     engine_lua::modules::interpret_all(&lua, &engine);
     engine.state.borrow_mut().sched.frozen_clock = false;
-    let config = Config { print: false, ..Config::new(Kinds::WORK, temp_dir("cold-frames")) };
+    let profile_dir = crate::test_temp::Temp::new("cold-frames");
+    let config = Config { print: false, ..Config::new(Kinds::WORK, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
@@ -29,9 +30,7 @@ fn frame_profile(source: &str) -> serde_json::Value {
     }
     profiler::collect(&lua);
     session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: u64::from(FRAMES), ..Default::default() }).unwrap();
-    let json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    std::fs::remove_dir_all(&config.out).unwrap();
-    json
+    serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap()
 }
 
 /// How many instructions the VM has counted as first dispatched in their frame

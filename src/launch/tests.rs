@@ -108,7 +108,7 @@ fn content_paths_are_read_from_the_project() {
 /// place's root (r-interface.json's place id for it). Refused: with `--roots`, `--rojo-at` alone, a file that isn't there.
 #[test]
 fn a_rojo_project_file_is_the_runs_project() {
-    let base = std::env::temp_dir().join(format!("r-engine-launch-rojo-{}", std::process::id()));
+    let base = crate::test_temp::Temp::new("launch-rojo");
     let game = base.join("game");
     std::fs::create_dir_all(game.join("src").join("shared")).unwrap();
     std::fs::write(game.join("default.project.json"), r#"{"name":"g","tree":{"$className":"DataModel","ReplicatedStorage":{"Shared":{"$path":"src/shared"},"Gone":{"$path":"gone"}}}}"#).unwrap();
@@ -142,7 +142,6 @@ fn a_rojo_project_file_is_the_runs_project() {
     assert!(refused(&["--rojo", &game.join("none.project.json").to_string_lossy()]).contains("no such file"));
     // (an empty --roots is no roots: the two go together)
     assert!(prepare_words(&["--rojo", &file, "--roots", ""]).is_ok());
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]

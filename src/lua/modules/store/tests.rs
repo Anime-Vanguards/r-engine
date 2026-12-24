@@ -5,16 +5,10 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 use super::*;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
-fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "r-engine-modstore-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(label: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(label)
 }
 
 #[test]
@@ -96,7 +90,6 @@ fn a_publication_that_fails_keeps_its_entries_pending_for_the_next_one() {
     assert_eq!(reader.get(&second).as_deref(), Some(&b"bytes-2"[..]));
     assert_eq!(std::fs::metadata(&index).unwrap().len(), (HEADER_LEN + 2 * RECORD_LEN) as u64);
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A read of the index that fails is not a torn end. A writer whose read failed knows nothing of the records past
@@ -156,7 +149,6 @@ fn a_writer_that_cannot_read_the_index_never_writes_over_another_processs_record
         assert_eq!(fresh.get(key).as_deref(), Some(&*payload(n)), "entry {n}");
     }
     drop((writer, other, fresh, journal));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A reader's views of a payload file end where the payloads its index names end. A reader that first read the
@@ -194,7 +186,6 @@ fn a_payload_half_written_when_a_reader_first_read_the_file_is_found_once_it_is_
     let views: Vec<(u64, u64)> = journal.views.read().unwrap().iter().map(|view| (view.start, view.end)).collect();
     assert_eq!(views, [(0, 5000), (5000, 14000)], "each view ends at a payload's end");
     drop((reader, journal));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A writer that died in the middle of an append (payload bytes no record names, a torn record and zeros at the
@@ -235,7 +226,6 @@ fn a_store_reads_past_a_torn_index_end_and_the_next_writer_writes_over_it() {
     // (appended to the journal there was: the files that are none were left alone)
     assert_eq!(index_files(&dir).len(), 2);
     drop((reader, fresh));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -273,7 +263,6 @@ fn store_survives_concurrent_writers_of_same_key() {
     assert_eq!(index_files(&dir).len(), 1);
     assert_eq!(std::fs::metadata(&index_files(&dir)[0]).unwrap().len(), (HEADER_LEN + 9 * RECORD_LEN) as u64);
     drop(reader);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A journal of another compiler ABI, or of another format, is not read, and this store's entries go into a journal
@@ -305,7 +294,6 @@ fn a_store_reads_no_journal_of_another_abi_or_format_and_starts_its_own_after_th
     assert_eq!(Store::open_at(dir.clone(), *abi).get(&key).as_deref(), Some(&b"fresh"[..]));
     assert_eq!(Store::open_at(dir.clone(), other_abi).get(&key).as_deref(), Some(&b"stale"[..]));
     drop(store);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -328,7 +316,6 @@ fn edit_immediately_after_build_invalidates_by_content_even_with_same_length() {
     assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes2)).is_none(), "same-length edit must miss old content key");
     assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes1)).is_some());
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Every publication appends to the one journal: what was written before stays where it is, byte for byte, and
@@ -360,7 +347,6 @@ fn many_publications_append_to_one_journal_and_rewrite_nothing() {
         assert_eq!(&*got, format!("bc-{i}").as_bytes());
     }
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What one store publishes, a store that was open before finds at its next miss, without waiting: the first
@@ -389,7 +375,6 @@ fn a_publication_is_found_by_an_open_sibling_at_its_next_miss() {
         assert_eq!(reader.get(&stress_key(index)).as_deref(), Some(stress_payload(index).as_slice()), "entry {index} again");
     }
     drop((writer, reader, journal));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A source stat entry answers for its path and its whole stamp only.
@@ -418,7 +403,6 @@ fn a_source_stat_entry_answers_for_the_same_path_and_stamp_only() {
         assert_eq!(reader.source_digest("C:/project/a.luau", &other), None, "{other:?}");
     }
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The payload a stress worker stores for entry `index`: deterministic, starting with a non-zero byte, sized so the
@@ -531,7 +515,6 @@ fn processes_filling_an_empty_store_at_once_read_back_what_was_stored() {
             failures.push(format!("try {attempt}: {} payload files of {written} bytes for {unique} bytes of entries", files.len()));
         }
         drop(final_reader);
-        let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(failures.is_empty(), "{} bad reads:\n{}", failures.len(), failures.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
 }
@@ -576,7 +559,6 @@ fn a_payload_that_reads_back_zero_filled_is_a_miss_and_is_stored_again() {
         assert_eq!(reader.get(&stress_key(index)).as_deref(), Some(payload.as_slice()), "entry {index}");
     }
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -645,7 +627,6 @@ fn a_deferred_flush_publishes_when_the_lock_is_free_and_skips_while_it_is_held()
     assert_eq!(reader.get(&stress_key(0)).as_deref(), Some(b"small-0".as_slice()));
     assert_eq!(pack_files(&dir).len(), 1);
     drop((store, sibling, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Enough pending bytes publish from `put` itself, so a sibling process finds what this one compiled a moment ago.
@@ -663,7 +644,6 @@ fn enough_pending_bytes_publish_at_once() {
     assert_eq!(sibling.get(&stress_key(0)).as_deref(), Some(&*payload));
     assert_eq!(sibling.get(&stress_key(1)).as_deref(), Some(&*payload));
     drop((store, sibling));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -715,7 +695,6 @@ fn killed_process_holding_flush_lock_releases_lock_for_next_flush() {
     let reader = Store::open_at(dir.clone(), *abi);
     assert_eq!(reader.get(&stress_key(0)).as_deref(), Some(b"after-kill-0".as_slice()));
     drop((store, reader));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A job's end publishes in every mode: waiting for the lock in a one-shot run, without waiting between the jobs of
@@ -764,7 +743,6 @@ fn a_jobs_end_publishes_in_every_mode_and_only_a_final_flush_waits() {
         .env("R_ENGINE_MODSTORE_FROZEN_CHILD", &dir)
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(
         output.status.success(),
         "frozen-deferred child failed:\n{}{}",
@@ -817,5 +795,4 @@ fn concurrent_flushes_deduplicate_overlapping_entries_on_disk() {
         assert_eq!(reader.get(&stress_key(10_000 + w)).as_deref(), Some(format!("unique-{w}").as_bytes()));
     }
     drop(reader);
-    let _ = std::fs::remove_dir_all(&dir);
 }

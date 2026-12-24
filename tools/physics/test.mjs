@@ -1318,7 +1318,7 @@ test("a board scored from the score cache is byte-identical to one scored from s
 	}
 });
 
-test("the landing canary's scene lists select existing scenes that have truth for their solver", async () => {
+test("the landing canary's scene lists select existing scenes that have truth for their solver", async (t) => {
 	const { options, sceneList } = await import("./run.mjs");
 	for (const [list, truthRoot] of [["legacy.txt", path.join(here, "expected")]]) {
 		const file = path.join(here, "canary", list);
@@ -1330,9 +1330,11 @@ test("the landing canary's scene lists select existing scenes that have truth fo
 			assert.ok(fs.existsSync(path.join(truthRoot, name + ".json")), `${list}: ${name} has no truth for this solver`);
 		}
 	}
-	const empty = path.join(os.tmpdir(), `canary-empty-${process.pid}.txt`);
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canary-empty-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const empty = path.join(dir, "empty.txt");
 	fs.writeFileSync(empty, "# nothing\n\n");
-	try { assert.throws(() => sceneList(empty), /lists no scenes/); } finally { fs.rmSync(empty, { force: true }); }
+	assert.throws(() => sceneList(empty), /lists no scenes/);
 });
 
 test("the row store in memory writes the board JSON.stringify gives, and a row added from its stored parts writes the same bytes", () => {

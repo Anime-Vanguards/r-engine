@@ -3,12 +3,11 @@
 //! harness's Context.ClientProfile / SetClientProfile and the run's summary. Each test runs a harness through `record::run`
 //! as `r-engine run` does.
 
+
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
-use std::path::PathBuf;
-
 use crate::{
     launch::Host,
     record::run::{self, RecordArgs},
@@ -16,11 +15,8 @@ use crate::{
 
 /// A scratch folder of its own for a test
 #[inline(never)]
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-client-profile-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// The arguments of `r-engine run --harness <file> --mount ReplicatedStorage/Empty=<dir> --seconds 2 --mode play` and `extra`
@@ -43,9 +39,7 @@ fn try_run(name: &str, harness: &str, extra: &[&str]) -> Result<serde_json::Valu
     let file = dir.join(format!("{name}.luau"));
     std::fs::write(&file, harness).unwrap();
     std::fs::create_dir_all(dir.join("empty")).unwrap();
-    let result = run::parse(&words(&file, &dir.join("empty"), extra), false).and_then(|args: RecordArgs| run::run_only(&args, &Host::default()));
-    let _ = std::fs::remove_dir_all(&dir);
-    result
+    run::parse(&words(&file, &dir.join("empty"), extra), false).and_then(|args: RecordArgs| run::run_only(&args, &Host::default()))
 }
 
 #[inline(never)]
@@ -210,7 +204,6 @@ fn each_field_changes_what_scripts_read() {
     assert_eq!(profile["sources"], serde_json::json!([file.to_string_lossy()]));
     assert_eq!(profile["profile"]["identity"]["name"], "Ada");
     assert_eq!(profile["digest"].as_str().unwrap().len(), 16);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A User in a game (game.GameId set): fromId(id) is one of the game's, Player.User is of the game and carries the player's user id, and
@@ -315,7 +308,6 @@ end"#;
             "other false 0 false GetFriendsOnline must be invoked on the Local Player",
         ],
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A preset changes what it says it does: the phone's inputs and screen, the console's ten-foot interface and gamepad, the
@@ -548,7 +540,6 @@ fn prepared_runs_are_keyed_by_the_profile() {
     let noted = crate::files::stop_noting();
     std::fs::write(&file, r#"{"identity":{"userId":2}}"#).unwrap();
     assert!(noted.changed().is_some(), "a changed profile file makes the prepared run stale");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--device` (and R_ENGINE_DEVICE) now gives PreferredInput what a client of that device reports: Touch on a touch device or a

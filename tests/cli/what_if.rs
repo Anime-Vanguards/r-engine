@@ -10,17 +10,12 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     path::{Path, PathBuf},
     process::{Command, Output},
-    sync::atomic::{AtomicU64, Ordering},
 };
 
 use serde_json::Value as Json;
 
-static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
-
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!("r-engine-what-if-{name}-{}-{nanos}-{seq}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }
@@ -225,7 +220,6 @@ fn a_comparison_writes_profiles_and_an_index_of_what_they_show() {
     let (refused, _) = try_file(&root, "nested.luau", NESTED, "empty", &["--no-time"], false);
     assert_eq!(refused.status.code(), Some(1));
     assert!(text(&refused).contains("not a what-if comparison's") && root.join("empty").join("notes.txt").is_file(), "{}", text(&refused));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A comparison of two ways to sum 1 to n, for the harness-figures test below
@@ -270,7 +264,6 @@ fn a_variants_figures_leave_the_harness_out() {
     // ten ADDs and FORNLOOPs and a call: well under a tenth of a microsecond hot; its cold charges on top, first in a frame
     assert!(hot > 0.0 && hot < 0.1e-3, "hot in a loop {hot} ms");
     assert!((first - hot - cold).abs() < 1e-12 && first < 2.0e-3, "first in frame {first} ms, cold {cold} ms");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -314,7 +307,6 @@ fn a_failed_check_and_a_variant_that_raises_are_reported() {
     assert_eq!(unknown.status.code(), Some(1));
     assert!(text(&unknown).contains("no variant \"nope\""), "{}", text(&unknown));
     assert_eq!(option.status.code(), Some(2), "{}", text(&option));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Without a check function the results are compared by digest: a variant whose digest differs computes something else,
@@ -364,7 +356,6 @@ fn results_compared_by_digest_block_a_winner_and_small_gaps_are_not_material() {
     let twice = work["ranking"].as_array().unwrap().iter().find(|entry| entry["variant"] == "sum twice").unwrap();
     assert!(twice["material"] == true && twice["clear"] == true, "{twice}");
     assert_eq!(busy_compare["per_frame"], 1000.0);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A winner is named only where it is clear of every other variant: a variant 0.5 % above the best (about equal) with a
@@ -393,7 +384,6 @@ fn no_clear_winner_is_named_where_a_gap_is_not_clear() {
     let winners = output.split("winners at n = 1,000").nth(1).unwrap_or_else(|| panic!("{output}"));
     let line = winners.lines().find(|line| line.trim_start().starts_with("allocations ")).unwrap_or_else(|| panic!("{output}"));
     assert!(line.contains("no clear winner among made, made and five;") && line.contains("made twice"), "{line}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A tie at the top silences no other verdict: a and b run the same code and c 1.66 times its instructions, and c still
@@ -436,7 +426,6 @@ fn a_tie_at_the_top_leaves_the_other_verdicts() {
     assert!(tied_line.contains("no clear winner among a, b; b 1.00x (about equal), c 1.6"), "{tied_line}");
     // (one more instruction a call in b: the same line)
     assert_eq!(line_of(&text(&near)), tied_line);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// What the profiler counts is the same every run of the same code: two comparisons agree on every exact figure and
@@ -472,7 +461,6 @@ fn the_exact_figures_are_the_same_every_run() {
         };
         assert_eq!(strip(&x["tables"]), strip(&y["tables"]));
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// With the counters counting (the mock source here), a run of its own a variant and size reads them, and its figures join
@@ -501,7 +489,6 @@ fn hardware_counters_join_the_figures_when_they_count() {
         assert!(without["hw"]["why"].as_str().is_some_and(|why| !why.is_empty()), "{}", without["hw"]);
         assert!(without["runs"][0]["hw_profile"].is_null());
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness that grows tables every frame, keeps them nested, marks phases and prints what a script reads of the clock
@@ -594,5 +581,4 @@ fn a_profile_of_every_kind_leaves_a_recording_as_it_was() {
     // what a run prints: the clock and the heap read the same
     assert!(quiet.as_array().unwrap().len() >= 20, "{quiet}");
     assert_eq!(quiet, watched);
-    let _ = std::fs::remove_dir_all(&root);
 }

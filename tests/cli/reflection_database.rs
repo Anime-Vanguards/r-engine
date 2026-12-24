@@ -8,8 +8,7 @@ use std::process::Command;
 
 #[test]
 fn a_local_reflection_database_is_not_read() {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-reflection-database-{}-{nanos}", std::process::id()));
+    let root = crate::test_temp::Temp::new("reflection-database");
     std::fs::create_dir_all(root.join("empty")).unwrap();
     std::fs::write(root.join("Probe.luau"), "return function() local part = Instance.new('Part') print(part.Material, part.Size, #Enum.Material:GetEnumItems()) end").unwrap();
     // (rbx_reflection_database's empty.msgpack: a database with no classes or enums)
@@ -26,5 +25,4 @@ fn a_local_reflection_database_is_not_read() {
         let summary: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(summary["output"][0]["message"], "Enum.Material.Plastic 4, 1.2000000476837158, 2 45", "{name}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }

@@ -6,13 +6,12 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
 };
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-client-profile-{name}-{}-{nanos}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }
@@ -61,7 +60,6 @@ fn batch_jobs_keep_their_own_client_profiles() {
     let named = report["results"][2]["summary"]["clientProfile"]["sources"][0].as_str().unwrap_or_default().to_string();
     assert!(Path::new(&named).is_absolute() && named.ends_with("mine.json"), "{named}");
     assert!(report["results"][3]["summary"].get("clientProfile").is_none());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The jobs of one batch keep their own harness identity: a game script's 2, the command bar's 4 and a plugin's 5 each get the
@@ -84,5 +82,4 @@ fn batch_jobs_keep_their_own_harness_identity() {
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let line = |index: usize| report["results"][index]["summary"]["output"][0]["message"].as_str().unwrap_or_default().to_string();
     assert_eq!([line(0), line(1), line(2), line(3)], ["nil nil", "nil Instance", "Instance Instance", "nil nil"], "{report}");
-    let _ = std::fs::remove_dir_all(&root);
 }

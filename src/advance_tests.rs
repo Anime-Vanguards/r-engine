@@ -237,8 +237,7 @@ end
 /// `r-engine run --run-context server --studio false --seconds 700` of `harness`, with R_ENGINE_FROZEN_CLOCK as given: its output lines
 /// (`time kind message`), its frame count, and how many frames it skipped
 fn run_server(name: &str, harness: &str, frozen: bool) -> (Vec<String>, u64, u64) {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-advance-{name}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let file = dir.join(format!("{name}.luau"));
     std::fs::write(&file, format!("{CLOCKS}{harness}")).unwrap();
@@ -251,7 +250,6 @@ fn run_server(name: &str, harness: &str, frozen: bool) -> (Vec<String>, u64, u64
     let before = crate::scheduler::SKIPPED.with(std::cell::Cell::get);
     let summary = run::parse(&words, false).and_then(|args: RecordArgs| run::run_only(&args, &Host::default())).unwrap_or_else(|error| panic!("{error}"));
     let skipped = crate::scheduler::SKIPPED.with(std::cell::Cell::get) - before;
-    let _ = std::fs::remove_dir_all(&dir);
     let lines = summary["output"].as_array().unwrap().iter().map(|line| format!("{} {} {}", line["time"], line["kind"].as_str().unwrap_or("?"), line["message"].as_str().unwrap_or(""))).collect();
     (lines, summary["frames"].as_u64().unwrap(), skipped)
 }

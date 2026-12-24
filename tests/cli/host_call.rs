@@ -11,7 +11,7 @@ use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Output, Stdio},
     sync::{
         Arc, Mutex,
@@ -21,9 +21,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-hostcall-{name}-{}-{nanos}", std::process::id()));
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }
@@ -261,7 +260,6 @@ end"#,
     let plain = harness(&root, "return function(Context) print(type(Context.HostCall)) end");
     let done = output_within(&mut r_engine(&root, &plain, &["--seconds", "0.05"]), LIMIT);
     assert_eq!(messages(&summary_of(&done)), ["nil"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A run reads the same for the same replies however slowly they come: no frame steps, no thread resumes and the virtual clock
@@ -329,7 +327,6 @@ end",
     for (index, name) in ["summary.json", "playback.json", "events.json"].iter().enumerate() {
         assert!(recordings[0][index] == recordings[1][index], "{name}: fast host then slow");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 fn calls_path(root: &Path) -> String {
@@ -401,7 +398,6 @@ end",
     let lines = messages(&summary_of(&done));
     assert!(lines[0].starts_with(&format!("false Context.HostCall: cannot connect to the host at {address} (R_ENGINE_HOST_CALL): ")), "{}", lines[0]);
     assert!(lines[1].starts_with("false Context.HostCall: the connection to the host is gone (cannot connect to the host at "), "{}", lines[1]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A host that takes a request and never answers holds the call until the run's wall-clock cap: a run's ends the process with
@@ -476,7 +472,6 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     let capped = result(&results, "silent");
     assert_eq!(capped["code"], 124, "{capped}");
     assert!(took < Duration::from_secs(30), "{took:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// With a host, a batch runs its jobs one at a time in their order, so the host's conversation is the same in every run, job by
@@ -505,7 +500,6 @@ fn a_batch_with_a_host_runs_its_jobs_one_at_a_time_in_their_order() {
     let expected: Vec<(String, Vec<String>)> = ["a", "b", "c", "d"].iter().enumerate().map(|(index, id)| (id.to_string(), vec![format!("item {}", index + 1)])).collect();
     assert_eq!(got, expected);
     assert_eq!(host.connections(), 1);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Only a numeric loopback address and a port, written plainly, with a token: anything else fails the run at its start, exit 2,
@@ -537,7 +531,6 @@ fn a_host_address_that_is_not_numeric_loopback_fails_the_run_at_its_start() {
     let done = output_within(r_engine_command(&["record", "--harness", &plain, "--out", &root.join("out").to_string_lossy()]).env("R_ENGINE_HOST_TOKEN", &secret), LIMIT);
     assert_eq!(done.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&done.stderr).starts_with("r-engine record: R_ENGINE_HOST_TOKEN is set without R_ENGINE_HOST_CALL"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Not a test of its own: the neutral child [`the_token_reaches_no_process_r_engine_starts`] has a Lune script start (this test binary,
@@ -592,7 +585,6 @@ print(Child.stdout)",
     assert!(profile.contains("no cpu pass of its own: skipped: the run talks to its host"), "the profile says why its CPU figures are the run's");
     let profiled = std::fs::read_dir(root.join("p")).unwrap().flatten().filter(|entry| entry.path().is_file()).any(|entry| String::from_utf8_lossy(&std::fs::read(entry.path()).unwrap_or_default()).contains(&host.token));
     assert!(!profiled, "the token is in no profile file");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A recording's timing check records the run again in probes, each of which would talk to the host as the recording did: with a
@@ -621,7 +613,6 @@ fn a_recording_with_a_host_skips_its_timing_check() {
         assert!(summary["timing"]["skipped"].as_str().unwrap().starts_with("skipped: the recording talks to its host"), "{summary}");
         assert!(!out.join("timing-check-0").exists());
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A game Script that reaches the harness's module (shared with game code at identity 2) and replaces its Run while Prepare waits
@@ -659,7 +650,6 @@ print('redirected')",
         assert_eq!(done.status.code(), Some(0), "{}", String::from_utf8_lossy(&done.stderr));
         assert_eq!(messages(&summary_of(&done)), ["redirected", "the harness runs function"], "host {with_host}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A loopback run fails as a failed run does when the server's harness fails (an uncaught HostCall error here) or a roster's other
@@ -686,7 +676,6 @@ fn a_failed_harness_on_the_server_or_another_client_fails_the_loopback_run() {
     assert_eq!(summary["status"], "error", "{summary}");
     assert!(summary["failure"].as_str().unwrap().contains("the second client fails"), "{summary}");
     assert_eq!(done.status.code(), Some(1), "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A `--context` field named HostCall never replaces the call, in a harness's Prepare and Run alike, and without a host never
@@ -710,7 +699,6 @@ fn a_context_field_named_host_call_never_reaches_the_harness() {
             assert_eq!(messages(&summary_of(&done)), expected, "host {with_host}, {file}");
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Both sides of a loopback run have it, and each client of a roster: each harness's call reaches the host on the one connection
@@ -747,7 +735,6 @@ fn both_sides_of_a_loopback_run_and_each_roster_client_call_the_host() {
     lines.sort();
     assert_eq!(lines, ["client reply to client 1", "client reply to client 2", "server reply to server"], "{summary}");
     assert_eq!(host.connections(), 1, "one connection a run");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A wall-clock cap that is no cap (NaN, a negative, an infinite or a too-long one), from the flag or R_ENGINE_MAX_WALL_SECONDS, fails
@@ -814,7 +801,6 @@ fn a_wall_clock_cap_that_is_no_cap_fails_before_anything_runs() {
     assert_eq!(messages(&results["results"][0]["summary"]), ["ran"]);
     assert_eq!(results["results"][1]["code"], 1, "{results}");
     assert!(results["results"][1]["error"].as_str().unwrap().contains("too long a wall-clock cap"), "{results}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// `r-engine run --service --batch` runs the batch (in this process: a service runs one job a request), every job of it; before, the
@@ -833,7 +819,6 @@ fn a_batch_given_service_runs_its_jobs() {
     let results: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap();
     let got: Vec<Vec<String>> = results["results"].as_array().unwrap().iter().map(|result| messages(&result["summary"])).collect();
     assert_eq!(got, [vec!["job a".to_string()], vec!["job b".to_string()]]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A batch job's wall-clock cap counts from when its worker took it, its setup included, and is looked at once the setup is done: a
@@ -876,7 +861,6 @@ fn a_batch_jobs_cap_counts_its_setup_and_none_of_its_harness_runs_past_it() {
     let mut lines = messages(&roomy["summary"]);
     lines.sort();
     assert_eq!(lines, ["client entry", "server entry"], "{roomy}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A R_ENGINE_MAX_WALL_SECONDS that is set but does not decode as text is a configuration error, not an absent variable (before, the
@@ -907,7 +891,6 @@ fn a_wall_clock_cap_variable_that_does_not_decode_fails_the_run() {
     let done = output_within(batch.env("R_ENGINE_MAX_WALL_SECONDS", &undecodable), LIMIT);
     assert_eq!(done.status.code(), Some(2), "{}", String::from_utf8_lossy(&done.stderr));
     assert!(String::from_utf8_lossy(&done.stderr).contains("R_ENGINE_MAX_WALL_SECONDS is not text") && done.stdout.is_empty());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A recording with a host whose timing check is skipped says so in its summary, written with it, and in timing.json: a timing.json
@@ -928,5 +911,4 @@ fn a_timing_verdict_that_cannot_be_written_fails_the_recording() {
     assert_eq!(host.requests(), ["ping"]);
     let summary: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("summary.json")).unwrap()).unwrap();
     assert!(summary["timing"]["skipped"].as_str().unwrap().starts_with("skipped: the recording talks to its host"), "the summary's own write holds it: {summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }

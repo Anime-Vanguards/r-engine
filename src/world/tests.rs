@@ -7660,7 +7660,7 @@ fn a_tree_deeper_than_a_stack_holds_frames_for_runs() {
             plan.instantiate_lazy(&mut engine.state.borrow_mut(), &reflection, storage);
             // a place's Studio hierarchy (the game and its ReplicatedStorage), and an ObjectValue that hands the script the bottom part
             // before anything above it was looked at
-            let place = std::env::temp_dir().join(format!("r-engine-deep-tree-{}", std::process::id()));
+            let place = crate::test_temp::Temp::new("deep-tree");
             std::fs::create_dir_all(place.join("place")).unwrap();
             std::fs::create_dir_all(place.join(crate::project::SNAPSHOTS_DIR)).unwrap();
             std::fs::write(place.join(crate::project::PLACES_FILE), r#"{"environments":[{"name":"Deep","projectFile":"place/default.project.json"}]}"#).unwrap();
@@ -7671,7 +7671,6 @@ fn a_tree_deeper_than_a_stack_holds_frames_for_runs() {
             .unwrap();
             let roots = [place.join("place").to_string_lossy().replace('\\', "/")];
             assert!(crate::project::use_studio_hierarchy(&engine, &roots).is_some(), "the place's hierarchy is loaded");
-            let _ = std::fs::remove_dir_all(&place);
             let pointer = root("ObjectValue", "BottomRef");
             crate::instance::raw_set_silent(&mut engine.state.borrow_mut(), &reflection, pointer, reflection.name_id("Value").unwrap(), crate::value::Value::Instance(bottom));
             engine_lua::instance::set_parent(&engine, pointer, Some(storage)).expect("moved into ReplicatedStorage");

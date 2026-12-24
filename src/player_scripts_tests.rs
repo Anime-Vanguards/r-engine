@@ -8,11 +8,8 @@ use std::path::{Path, PathBuf};
 
 use crate::{launch::Host, loopback_tests::lines, player_scripts, record::run};
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-player-scripts-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -24,7 +21,7 @@ fn write(root: &Path, path: &str, text: &str) {
 /// A stand-in install in Studio's layout: the three project files (JSONC, as Studio's are), a PlayerModule whose CameraModule
 /// holds children the server lists in its own order (ClassicCamera before BaseCamera, an unknown Extra last), a Folder of
 /// utilities, the loader requiring the module, the sounds script with its module, and an R15 Animate
-fn install(name: &str) -> PathBuf {
+fn install(name: &str) -> crate::test_temp::Temp {
     let root = scratch(name);
     let scripts = "ExtraContent/scripts/PlayerScripts";
     write(&root, "RobloxStudioBeta.exe", "");
@@ -73,7 +70,7 @@ fn install(name: &str) -> PathBuf {
 
 /// A place whose server lists StarterPlayerScripts at its start, after its deferred work, as children come and at its first
 /// resumption (with the module's tree), and whose own LocalScript lists the client's PlayerScripts
-fn place(name: &str, extra: &[(&str, &str)]) -> PathBuf {
+fn place(name: &str, extra: &[(&str, &str)]) -> crate::test_temp::Temp {
     let root = scratch(name);
     write(
         &root,
@@ -153,8 +150,6 @@ fn a_session_gets_the_default_player_scripts() {
     // (RbxCharacterSounds comes without its code: r-engine's own character sounds stand in for it, nine Sounds)
     assert!(!lines.iter().any(|line| line.starts_with("client print: sounds")) && has(&lines, "client print: character sounds 9"), "{lines:?}");
     assert!(!lines.iter().any(|line| line.starts_with("server print: animate") || line.starts_with("server print: loader")), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&install);
-    let _ = std::fs::remove_dir_all(&roots);
 }
 
 /// A place's own child of a default's name, of any class, keeps that default out (measured: a ModuleScript PlayerModule, a
@@ -176,8 +171,6 @@ fn a_place_of_its_own_keeps_a_default_out() {
     assert!(has(&lines, "server print: wait1 AProbe,PlayerModule,PlayerScriptsLoader,RbxCharacterSounds"), "{lines:?}");
     assert!(has(&lines, "client print: character sounds 9") && has(&lines, "client print: own animate"), "{lines:?}");
     assert!(!lines.iter().any(|line| line.starts_with("client print: loader") || line.starts_with("client print: animate") || line == "client print: own module"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&install);
-    let _ = std::fs::remove_dir_all(&roots);
 }
 
 fn has(lines: &[String], wanted: &str) -> bool {
@@ -195,8 +188,6 @@ fn no_install_or_a_profile_that_says_no_leaves_them_out() {
     let install = install("install-no");
     let lines = boot(&roots, Some(&install), &["--client-profile", r#"{"playerScripts": false}"#]);
     assert!(has(&lines, "server print: wait1 AProbe") && !lines.iter().any(|line| line.contains(player_scripts::MISSING) || line.contains("loader")), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&install);
-    let _ = std::fs::remove_dir_all(&roots);
 }
 
 /// A harness's loopback run gets the defaults only when its profile says `playerScripts`: its server puts them in after the
@@ -223,7 +214,6 @@ fn a_harness_run_gets_them_when_its_profile_asks() {
     assert!(at(&lines, "client print: loader camera controls zoom") < at(&lines, "client print: client ps PlayerModule,PlayerScriptsLoader,RbxCharacterSounds"), "{lines:?}");
     let lines = run(&[]);
     assert!(has(&lines, "client print: client ps ") && !lines.iter().any(|line| line.contains("loader") || line.contains(player_scripts::MISSING)), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&install);
 }
 
 /// `playerScripts` is a boolean of the profile's root, and a run other than a loopback one refuses it (no server gives a
@@ -240,7 +230,6 @@ fn the_profile_field_is_a_boolean_of_loopback_runs() {
     let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &dir.to_string_lossy(), "--seconds", "0.1", "--client-profile", r#"{"playerScripts": true}"#].iter().map(|s| s.to_string()).collect();
     let error = run::parse(&words, false).and_then(|args| run::run_only(&args, &Host::default()).map(|_| ())).unwrap_err();
     assert!(error.contains("playerScripts") && error.contains("--run-context loopback"), "{error}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The install is the parent of R_INTERFACE_ROBLOX_CONTENT's content folder when it holds the player scripts, else the newest
@@ -271,7 +260,6 @@ fn the_install_is_found_as_r_interface_finds_studio() {
     assert!(found == new || found == old, "{found:?}");
     assert_ne!(found, bare);
     assert_eq!(player_scripts::install_with(&set(Some(bare.join("content"))), "linux"), None);
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// A host's own client (r-interface's stories: `record::run::begin_server`) gets them only when its profile asks: the server puts them in,
@@ -301,6 +289,4 @@ fn a_hosts_client_gets_them_when_its_profile_asks() {
     assert!(lines.iter().any(|line| line == "loader camera controls zoom"), "{lines:?}");
     let lines = printed(None);
     assert!(lines.iter().any(|line| line == "server up") && !lines.iter().any(|line| line.contains("loader") || line.contains(player_scripts::MISSING)), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&install);
-    let _ = std::fs::remove_dir_all(&dir);
 }

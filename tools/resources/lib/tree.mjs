@@ -34,14 +34,18 @@ export function jobwatch(toolsDir) {
 	const windir = process.env.WINDIR || process.env.SystemRoot || "C:\\Windows";
 	const csc = [path.join(windir, "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"), path.join(windir, "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe")].find(file => fs.existsSync(file));
 	if (!csc) throw new Error("tools/resources: the .NET Framework 4 C# compiler (csc.exe) is missing, so the Job Object watcher cannot be built");
-	const partial = `${exe}.${process.pid}.tmp`;
-	const built = spawnSync(csc, ["-nologo", "-optimize+", "-platform:anycpu", `-out:${partial}`, source], { encoding: "utf8", windowsHide: true });
-	if (built.status !== 0) throw new Error(`tools/resources: building jobwatch failed:\n${built.stdout}${built.stderr}`);
+	const stage = fs.mkdtempSync(path.join(toolsDir, "jobwatch-"));
 	try {
-		fs.renameSync(partial, exe);
-	} catch (error) {
-		fs.rmSync(partial, { force: true });
-		if (!fs.existsSync(exe)) throw error;
+		const partial = path.join(stage, "jobwatch.exe");
+		const built = spawnSync(csc, ["-nologo", "-optimize+", "-platform:anycpu", `-out:${partial}`, source], { encoding: "utf8", windowsHide: true });
+		if (built.status !== 0) throw new Error(`tools/resources: building jobwatch failed:\n${built.stdout}${built.stderr}`);
+		try {
+			fs.renameSync(partial, exe);
+		} catch (error) {
+			if (!fs.existsSync(exe)) throw error;
+		}
+	} finally {
+		fs.rmSync(stage, { recursive: true, force: true });
 	}
 	return exe;
 }
@@ -61,18 +65,22 @@ export function cpuMask(count) {
 // affinity; Linux: taskset when it is installed; macOS has no way to).
 export async function measure({ argv, cwd, env, log, toolsDir, lingerMs = 5000, onSample, cpus = 0 }) {
 	fs.mkdirSync(path.dirname(log), { recursive: true });
+	// The writer runs in the command's folder, so resolve even a relative TMPDIR here.
+	const scratch = fs.mkdtempSync(path.resolve(os.tmpdir(), "resources-"));
+	const totals = path.join(scratch, "totals.txt");
 	const ticker = onSample ? setInterval(onSample, 1000) : null;
 	try {
-		if (process.platform === "win32") return await measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, mask: cpuMask(cpus) });
+		if (process.platform === "win32") return await measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, totals, mask: cpuMask(cpus) });
 		if (process.platform === "linux") {
 			const mask = cpuMask(cpus);
 			const taskset = mask && spawnSync("taskset", ["--version"]).status === 0;
-			return await measureLinux({ argv: taskset ? ["taskset", mask.toString(16), ...argv] : argv, cwd, env, log });
+			return await measureLinux({ argv: taskset ? ["taskset", mask.toString(16), ...argv] : argv, cwd, env, log, totals });
 		}
-		if (process.platform === "darwin") return await measureMac({ argv, cwd, env, log });
+		if (process.platform === "darwin") return await measureMac({ argv, cwd, env, log, totals });
 		throw new Error(`tools/resources: no process measurement for ${process.platform}`);
 	} finally {
 		if (ticker) clearInterval(ticker);
+		fs.rmSync(scratch, { recursive: true, force: true });
 	}
 }
 
@@ -83,14 +91,12 @@ function waitFor(child) {
 	});
 }
 
-async function measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, mask }) {
+async function measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, totals, mask }) {
 	const exe = jobwatch(toolsDir);
-	const stats = path.join(toolsDir, `stats-${process.pid}-${Date.now()}.json`);
-	const child = spawn(exe, ["--out", stats, "--cwd", cwd, "--stdout", log, "--stderr", log, "--interval-ms", String(INTERVAL_MS), "--linger-ms", String(lingerMs), ...(mask ? ["--affinity", mask.toString()] : []), "--", ...argv], { env, stdio: ["ignore", "inherit", "inherit"], windowsHide: true });
+	const child = spawn(exe, ["--out", totals, "--cwd", cwd, "--stdout", log, "--stderr", log, "--interval-ms", String(INTERVAL_MS), "--linger-ms", String(lingerMs), ...(mask ? ["--affinity", mask.toString()] : []), "--", ...argv], { env, stdio: ["ignore", "inherit", "inherit"], windowsHide: true });
 	const { code } = await waitFor(child);
-	if (!fs.existsSync(stats)) throw new Error(`tools/resources: jobwatch ended (exit ${code}) without its figures`);
-	const raw = JSON.parse(fs.readFileSync(stats, "utf8"));
-	fs.rmSync(stats, { force: true });
+	if (!fs.existsSync(totals)) throw new Error(`tools/resources: jobwatch ended (exit ${code}) without its figures`);
+	const raw = JSON.parse(fs.readFileSync(totals, "utf8"));
 	return {
 		platform: "win32",
 		exitCode: raw.exitCode,
@@ -151,25 +157,16 @@ function ioField(text, name) {
 	return match ? Number(match[1]) : 0;
 }
 
-// Where the shell (Linux) or time (macOS) leaves the tree's totals. Absolute: the writer runs in the command's folder,
-// where a relative TMPDIR names another file than the one this process reads, and every figure would then read 0.
-function totalsFile() {
-	return path.resolve(os.tmpdir(), `resources-${process.pid}-${Date.now()}.txt`);
-}
-
 // The totals the writer left, removed once read. Without them the run has no figures: an error, as on Windows, rather
 // than zeros that pass every budget.
 function readTotals(file, ended) {
 	if (!fs.existsSync(file)) throw new Error(`tools/resources: the command ended (exit ${ended}) without its figures (${file})`);
-	const text = fs.readFileSync(file, "utf8");
-	fs.rmSync(file, { force: true });
-	return text;
+	return fs.readFileSync(file, "utf8");
 }
 
-async function measureLinux({ argv, cwd, env, log }) {
+async function measureLinux({ argv, cwd, env, log, totals }) {
 	const ticks = Number(spawnSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).stdout.trim()) || 100;
 	const pageSize = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout.trim()) || 4096;
-	const totals = totalsFile();
 	const out = fs.openSync(log, "w");
 	const started = performance.now();
 	// The shell's own stat and io, read once its command has been waited for: they then include the whole waited tree.
@@ -288,8 +285,7 @@ function collect(root, parents) {
 	return out;
 }
 
-async function measureMac({ argv, cwd, env, log }) {
-	const totals = totalsFile();
+async function measureMac({ argv, cwd, env, log, totals }) {
 	const out = fs.openSync(log, "w");
 	const started = performance.now();
 	const child = spawn("/usr/bin/time", ["-l", "-o", totals, ...argv], { cwd, env, stdio: ["ignore", out, out] });

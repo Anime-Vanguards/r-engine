@@ -155,8 +155,7 @@ fn presets_read() {
 /// A layer is a preset, inline JSON, or a file; several separated by `;`
 #[test]
 fn layers_are_presets_files_or_inline_json() {
-    let folder = std::env::temp_dir().join(format!("r-engine-client-profile-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("client-profile");
     let file = folder.join("me.json");
     std::fs::write(&file, r#"{ "identity": { "name": "FromFile" } }"#).unwrap();
     let mut layers = Layers::default();
@@ -172,7 +171,6 @@ fn layers_are_presets_files_or_inline_json() {
     assert_eq!(absolute_spec("phone"), "phone");
     assert_eq!(absolute_spec(r#"{"a":1}"#), r#"{"a":1}"#);
     assert!(std::path::Path::new(absolute_spec("console;x.json").split_once(';').unwrap().1).is_absolute());
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// What a running harness may change, and the error naming what it may not

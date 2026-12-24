@@ -1,24 +1,19 @@
 //! A client's character sounds (world/character_sounds.rs): `r-engine record` runs of harnesses, their printed lines and their sound
 //! logs (what a renderer's mixer hears, no audio made).
 
+
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
-use std::path::PathBuf;
-
 use serde_json::Value as Json;
 
 use crate::{launch::Host, record::run};
 
-static DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 /// Records harness `source` for `seconds` in a scratch repository whose roots hold `files` (path under the roots, text), offline,
 /// `extra` words after; returns events.json.
 pub(crate) fn record(name: &str, source: &str, files: &[(&str, &str)], seconds: f64, extra: &[&str]) -> Json {
-    let unique = DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir: PathBuf = std::env::temp_dir().join(format!("r-engine-character-sounds-{name}-{}-{nanos}-{unique}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     let roots = dir.join("roots");
     std::fs::create_dir_all(&roots).unwrap();
     for (path, text) in files {
@@ -39,7 +34,6 @@ pub(crate) fn record(name: &str, source: &str, files: &[(&str, &str)], seconds: 
     words.extend(extra.iter().map(|text| text.to_string()));
     let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
     let events = std::fs::read_to_string(out.join("events.json")).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     serde_json::from_str(&events).unwrap()
 }

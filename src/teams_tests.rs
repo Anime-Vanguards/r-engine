@@ -1,25 +1,21 @@
 //! Teams (services/teams.rs) through `r-engine run`: the team a server gives each joining player, how a player's Team, TeamColor
 //! and Neutral follow one another, what a loopback client sees of its own player, and a client-only run's local player.
 
+
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
-use std::path::PathBuf;
-
 use crate::{
     launch::Host,
     record::run::{self, RecordArgs},
 };
 
 /// A scratch folder of its own for a test
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-teams-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 /// `r-engine run` of `harness` with `extra` arguments, in an empty project: the output as `side kind: message` lines (side `-`
@@ -38,7 +34,6 @@ fn run_r_engine(name: &str, harness: &str, extra: &[&str]) -> Vec<String> {
     }
     let args: RecordArgs = run::parse(&words, false).unwrap();
     let summary = run::run_only(&args, &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     let lines = crate::loopback_tests::lines(&summary);
     let errors: Vec<&String> = lines.iter().filter(|line| line.contains(" error: ")).collect();
     assert!(errors.is_empty(), "{errors:?}\n{lines:?}");

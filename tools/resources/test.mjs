@@ -281,7 +281,7 @@ test("a measured process tree reports its processes, the data they wrote and the
 	fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("a tree measured in its own folder keeps its figures under a relative TMPDIR, and a run without them is an error, not zeros", { skip: process.platform !== "linux" }, async () => {
+test("a tree measured in its own folder keeps its figures under a relative TMPDIR, and a missing TMPDIR stops the run", { skip: process.platform !== "linux" }, async () => {
 	const dir = temp("relative-tmpdir");
 	const command = path.join(dir, "command");
 	for (const folder of [command, path.join(dir, "tmp")]) fs.mkdirSync(folder);
@@ -297,11 +297,22 @@ test("a tree measured in its own folder keeps its figures under a relative TMPDI
 		assert.equal(measured.exitCode, 0);
 		assert.ok(measured.ioWriteBytes >= 1 << 20 && measured.pageFaults > 0 && measured.cpuMs > 0, `wrote ${measured.ioWriteBytes}, ${measured.pageFaults} faults, ${measured.cpuMs} ms`);
 		process.env.TMPDIR = path.join(dir, "missing");
-		await assert.rejects(run(), /without its figures/);
+		await assert.rejects(run(), { code: "ENOENT" });
 	} finally {
 		process.chdir(cwd);
 		if (tmpdir === undefined) delete process.env.TMPDIR;
 		else process.env.TMPDIR = tmpdir;
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("a measurement leaves the work parent and its files alone", t => {
+	const parent = temp("parent");
+	t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+	const marker = path.join(parent, "marker");
+	fs.writeFileSync(marker, "first");
+	const result = spawnSync(process.execPath, [path.join(HERE, "measure.mjs"), "--work", parent, "--run", "--", process.execPath, "-e", ""], { encoding: "utf8" });
+	assert.equal(result.status, 0, result.stderr);
+	assert.deepEqual(fs.readdirSync(parent), ["marker"]);
+	assert.equal(fs.readFileSync(marker, "utf8"), "first");
 });

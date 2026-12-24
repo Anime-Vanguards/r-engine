@@ -72,7 +72,7 @@ fn a_places_colors_are_the_terrains() {
     let mut tree = WeakDom::new(InstanceBuilder::new("DataModel"));
     let workspace = tree.insert(tree.root_ref(), InstanceBuilder::new("Workspace").with_name("Workspace"));
     tree.insert(workspace, InstanceBuilder::new("Terrain").with_name("Terrain").with_property("MaterialColors", own_colors()));
-    let dir = std::env::temp_dir().join(format!("r-engine-terrain-colors-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("terrain-colors");
     std::fs::create_dir_all(dir.join(".cache")).unwrap();
     let (mut binary, mut xml) = (Vec::new(), Vec::new());
     rbx_binary::to_writer(&mut binary, &tree, tree.root().children()).unwrap();
@@ -100,7 +100,6 @@ fn a_places_colors_are_the_terrains() {
         let output: Vec<String> = emulator.output().into_iter().map(|line| line.message.to_string()).collect();
         assert_eq!(output, ["Grass 10 20 30, Pavement 1 2 3, Mud 58 46 36"], "{file}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What a file held is written back out as it was.

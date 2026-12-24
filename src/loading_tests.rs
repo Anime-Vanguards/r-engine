@@ -353,8 +353,7 @@ fn getfenv_of_the_thread_and_of_an_engine_function_is_the_calling_scripts_enviro
 
 #[test]
 fn loadmodule_gives_a_json_module_a_function_that_decodes_it() {
-    let folder = std::env::temp_dir().join(format!("r-engine-loadmodule-json-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("loadmodule-json");
     std::fs::write(folder.join("Data.json"), r##"{"Name": "Sample", "Values": [1, 2, 3]}"##).unwrap();
     let engine = Engine::new(Options { load_module: true, ..Options::default() }).expect("engine");
     let lua = Lua::new();
@@ -371,7 +370,6 @@ fn loadmodule_gives_a_json_module_a_function_that_decodes_it() {
         print(setfenv(Load, setmetatable({}, { __index = getfenv(Load) })) == Load, Load().Values[3], require(Module).Name)
         "##,
     );
-    let _ = std::fs::remove_dir_all(&folder);
     check(&lines, &["function nil function Sample 3 true true", "true 3 Sample"]);
 }
 
@@ -470,8 +468,7 @@ fn native_loadmodule_preserves_sandbox_overrides_and_falls_back_for_other_global
 
 #[test]
 fn native_mode_disables_work_counting_and_reuses_json_cache() {
-    let folder = std::env::temp_dir().join(format!("r-engine-native-json-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("native-json");
     std::fs::write(folder.join("Data.json"), r##"{"List": [10, 20, 30]}"##).unwrap();
     let engine = Engine::new(Options { load_module: true, native: true, ..Options::default() }).expect("engine");
     let lua = Lua::new();
@@ -488,7 +485,6 @@ fn native_mode_disables_work_counting_and_reuses_json_cache() {
         print("fresh", A.List[1], B.List[1], #B.List)
         "##,
     );
-    let _ = std::fs::remove_dir_all(&folder);
     check(&lines, &["fresh 999 10 3"]);
 }
 
@@ -595,12 +591,7 @@ fn start_phases() {
 /// (lua/modules.rs `Text`), and whether the file is overwritten before the first Source read or after it.
 #[test]
 fn require_pins_first_read_source_for_source_property_clones_and_actors() {
-    let folder = std::env::temp_dir().join(format!(
-        "r-engine-pin-source-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-    ));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("pin-source");
     let config_file = folder.join("Config.luau");
     let first_text = "return \"first-read\"";
     let second_text = "return \"second-read-modified-on-disk\"";
@@ -653,7 +644,6 @@ fn require_pins_first_read_source_for_source_property_clones_and_actors() {
         print("again", SourceAgain == SourceProp)
         "##,
     );
-    let _ = std::fs::remove_dir_all(&folder);
     check(
         &lines,
         // (the Actor's worker starts at its turn in the deferred queue, after the main script's line: scripts.rs)

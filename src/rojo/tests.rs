@@ -2,11 +2,8 @@
 use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("r-engine-rojo-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 fn write(path: &Path, text: &str) {
@@ -52,7 +49,6 @@ fn a_datamodel_tree_becomes_mounts_in_rojos_order() {
     // Every $path, also the missing ones (optional too), with whether it exists
     let mapped: Vec<(String, bool)> = mappings(&dir.join("default.project.json")).unwrap().into_iter().map(|(at, _, exists)| (at, exists)).collect();
     assert_eq!(mapped.iter().filter(|(_, exists)| !exists).map(|(at, _)| at.as_str()).collect::<Vec<_>>(), ["ServerStorage/Gone"]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A project file is read as `rojo build` 7.6.1 reads it, as lenient JSONC (comments, unquoted keys, single quotes,
@@ -71,7 +67,6 @@ fn a_project_file_reads_as_jsonc() {
     write(&dir.join("bad.project.json"), "{\"name\": \"bad\", \"tree\": {\"a\": NaN}}");
     let error = mounts(&dir.join("bad.project.json"), None, &mut Vec::new()).unwrap_err();
     assert!(error.ends_with("bad.project.json: not a valid Rojo project (JSONC parse error (Unexpected token on line 1 column 31))"), "{error}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `$path` to a Roblox archive (.rbx) makes nothing, as in Rojo, which reads none; a model file's mounts
@@ -85,7 +80,6 @@ fn a_path_to_an_archive_makes_nothing() {
     let mounts = mounts(&dir.join("default.project.json"), None, &mut warnings).unwrap();
     assert_eq!(mounts.iter().map(|mount| mount.path.as_str()).collect::<Vec<_>>(), ["Workspace/Model"]);
     assert!(warnings.is_empty(), "{warnings:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A tree that is not a DataModel mounts at ReplicatedStorage/<name>, or at --rojo-at
@@ -103,7 +97,6 @@ fn a_plugin_tree_mounts_under_its_name_or_rojo_at() {
     assert!(mounts(&dir.join("bad.project.json"), None, &mut warnings).unwrap_err().contains("is not a service"));
     write(&dir.join("treeless.project.json"), r#"{"name":"x"}"#);
     assert!(mounts(&dir.join("treeless.project.json"), None, &mut warnings).unwrap_err().contains("not a Rojo project (no \"tree\")"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A folder's project file is its default.project.json, else its only *.project.json; several others are named
@@ -121,7 +114,6 @@ fn a_folder_names_its_project_file_by_itself_unless_it_has_several() {
     );
     write(&dir.join("default.project.json"), "{}");
     assert_eq!(project_file_in(&dir), Ok(Some(dir.join("default.project.json"))));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A Wally folder that doesn't exist yet says how to make it
@@ -136,7 +128,6 @@ fn a_missing_wally_folder_says_to_run_wally_install() {
     warnings.clear();
     mounts(&dir.join("game.project.json"), None, &mut warnings).unwrap();
     assert_eq!(warnings, [format!("game.project.json maps ReplicatedStorage.Packages to Packages, which doesn't exist: run `wally install` in {}", dir.display())]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A run's tree: the engine's mounts (absolute paths, the project's instance names), the missing paths' lines, the
@@ -158,7 +149,6 @@ fn a_run_reads_a_project_file_into_engine_mounts() {
     assert_eq!(tree.missing, ["game.project.json maps ServerScriptService.Gone to gone, which doesn't exist"]);
     assert_eq!(Path::new(&tree.folder()), dir.as_path());
     assert!(Tree::read(&dir.join("none.project.json"), None).unwrap_err().contains("no such file"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The mounts of project file `file` as (instance, path, class or file relative to `dir`)
@@ -214,7 +204,6 @@ fn a_root_path_to_a_datamodel_project_is_a_datamodel_tree() {
     // A child beside the root's $path must be a service, as in a DataModel tree written out
     write(&dir.join("bad.project.json"), r#"{"name":"bad","tree":{"$path":"default.project.json","lower":{}}}"#);
     assert!(mounts(&dir.join("bad.project.json"), None, &mut Vec::new()).unwrap_err().contains("lower at the top of a DataModel tree is not a service"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A `$path` chain (a project file whose tree is a `$path` to another) is followed to its end, at the root and below
@@ -243,7 +232,6 @@ fn a_path_chain_is_followed_to_its_end() {
     );
     write(&dir.join("plugin.project.json"), r#"{"name":"Plugin","tree":{"$path":"lib/outer.project.json"}}"#);
     assert_eq!(listed(&dir.join("plugin.project.json"), &dir), [(false, "ReplicatedStorage/Plugin".into(), "lib/inner".into())]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A node's `$className` and the class of the project its `$path` names combine as Rojo combines them: the project
@@ -261,7 +249,6 @@ fn a_path_to_a_project_takes_its_class_by_rojos_rule() {
     write(&dir.join("bad.project.json"), r#"{"name":"g","tree":{"$className":"DataModel","ReplicatedStorage":{"Kit":{"$className":"Model","$path":"tool.project.json"}}}}"#);
     let error = mounts(&dir.join("bad.project.json"), None, &mut Vec::new()).unwrap_err();
     assert!(error.ends_with("bad.project.json: Kit has \"$className\": \"Model\" and a $path to tool.project.json, whose tree is a Tool: Rojo takes both only when the $path is a Folder"), "{error}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Project files whose `$path`s come back to one of them are refused, naming the cycle, at the root and below it
@@ -279,5 +266,4 @@ fn a_path_cycle_is_refused() {
     write(&dir.join("lib.project.json"), r#"{"name":"lib","tree":{"$path":"lib"}}"#);
     write(&dir.join("twice.project.json"), r#"{"name":"t","tree":{"$className":"DataModel","ReplicatedStorage":{"One":{"$path":"lib.project.json"},"Two":{"$path":"lib.project.json"}}}}"#);
     assert_eq!(listed(&dir.join("twice.project.json"), &dir), [(false, "ReplicatedStorage/One".into(), "lib".into()), (false, "ReplicatedStorage/Two".into(), "lib".into())]);
-    let _ = std::fs::remove_dir_all(&dir);
 }

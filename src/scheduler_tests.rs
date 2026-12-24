@@ -565,8 +565,8 @@ fn replay_split_frame_to_capture(reported_phase: &str) -> (String, serde_json::V
     let globals: LuaTable = shared.get("_G").unwrap();
     globals.set("MarkPhase", mark_phase).unwrap();
 
-    let unique_name = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let report_path = std::env::temp_dir().join(format!("r-engine-boundary-capture-{}-{unique_name}.json", std::process::id()));
+    let temp = crate::test_temp::Temp::new("boundary-capture");
+    let report_path = temp.join("data.json");
     crate::boundary::begin(crate::boundary::Config { out: report_path.clone(), top: 5, phase: Some(reported_phase.to_string()) });
     crate::luau_profile::install(&lua);
     crate::luau_profile::set_phase("first");

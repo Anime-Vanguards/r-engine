@@ -73,8 +73,7 @@ fn lines_of(name: &str, context: &str, source: &str) -> Vec<String> {
 /// [`lines_of`] with `files` (name, text) written into the run's folder first and `words` added to the command line (`{dir}` in a
 /// word is that folder): a `--mount` of a model file, say.
 fn lines_with(name: &str, context: &str, source: &str, files: &[(&str, &str)], extra: &[&str]) -> Vec<String> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-sound-{name}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let cache = crate::state_dir(&dir).join("sounds");
     std::fs::create_dir_all(&cache).unwrap();
@@ -103,7 +102,6 @@ fn lines_with(name: &str, context: &str, source: &str, files: &[(&str, &str)], e
     words.extend(["--run-context".to_string(), context.to_string()]);
     words.extend(extra.iter().map(|word| word.replace("{dir}", &at)));
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     let lines: Vec<String> = summary["output"]
         .as_array()
         .unwrap()

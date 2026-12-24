@@ -33,7 +33,7 @@ fn a_dead_or_foreign_pid_is_no_service() {
 #[cfg(feature = "bundles")]
 #[test]
 fn the_service_binary_is_a_copy_or_with_link_a_hard_link() {
-    let state = std::env::temp_dir().join(format!("r-engine-service-binary-{}-{}", std::process::id(), SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("service-binary");
     let (copied, linked) = (state.join("copied"), state.join("linked"));
     std::fs::create_dir_all(linked.join("bin")).unwrap();
     std::fs::write(linked.join("bin").join("r-engine-old"), "an earlier build's").unwrap();
@@ -61,7 +61,6 @@ fn the_service_binary_is_a_copy_or_with_link_a_hard_link() {
     // A rename failure when target does not exist must return Err, never silently succeed.
     let bad_target = linked.join("bin").join("missing-dir").join("r-engine-z.exe");
     assert!(publish_binary(&exe, &linked.join("bin"), "r-engine-z.exe", &bad_target, false).is_err());
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// A file that is already there under the build's name is the service's binary only when it is the binary as asked
@@ -69,7 +68,7 @@ fn the_service_binary_is_a_copy_or_with_link_a_hard_link() {
 /// where no link can be made). Any other file of that name is replaced, not started.
 #[test]
 fn a_file_under_the_builds_name_is_used_only_when_it_is_the_binary() {
-    let state = std::env::temp_dir().join(format!("r-engine-service-verify-{}-{}", std::process::id(), SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("service-verify");
     let bin = state.join("state").join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let exe = state.join("r-engine.exe");
@@ -102,7 +101,6 @@ fn a_file_under_the_builds_name_is_used_only_when_it_is_the_binary() {
     std::fs::hard_link(&exe, &target).unwrap();
     assert!(usable(&target, &exe, true) && !usable(&target, &exe, false));
     assert!(!same_bytes(&target, &state.join("missing")) && same_bytes(&target, &exe));
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// A starter keeps the binaries' lock from the moment its binary is published until its service's process is
@@ -111,7 +109,7 @@ fn a_file_under_the_builds_name_is_used_only_when_it_is_the_binary() {
 /// then removed it, a file no record named yet, before the first one's process was made.
 #[test]
 fn a_binary_published_a_moment_ago_is_not_removed_by_another_builds_start() {
-    let state = std::env::temp_dir().join(format!("r-engine-service-race-{}-{}", std::process::id(), SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("service-race");
     let dir = state.join("state");
     std::fs::create_dir_all(&dir).unwrap();
     let exe = state.join("r-engine.exe");
@@ -155,7 +153,6 @@ fn a_binary_published_a_moment_ago_is_not_removed_by_another_builds_start() {
     assert!(lock_bin(&blocked).is_err());
     assert!(service_binary(&exe, &blocked, first_build, true).is_err(), "no binary without the lock");
     assert!(!blocked.join("bin").exists());
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// With no setting a service's binary costs no copy: the binary itself on Unix, a link on Windows. `R_ENGINE_SERVICE_LINK`
@@ -179,7 +176,7 @@ fn a_services_binary_is_no_copy_unless_one_is_asked_for() {
 #[cfg(all(windows, feature = "bundles"))]
 #[test]
 fn a_binary_is_removed_and_built_again_while_a_service_runs_from_its_link() {
-    let state = std::env::temp_dir().join(format!("r-engine-service-link-{}-{}", std::process::id(), SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("service-link");
     let install = state.join("install");
     std::fs::create_dir_all(&install).unwrap();
     // (a small program that runs a minute: the system's ping, as the binary)
@@ -207,14 +204,13 @@ fn a_binary_is_removed_and_built_again_while_a_service_runs_from_its_link() {
         std::thread::sleep(Duration::from_millis(20));
     };
     assert!(next.exists() && !link.exists(), "once it exited its file goes, as another build's does");
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// A lone job runs in its client; one within [`BURST`] of the last (this build and environment)
 /// starts a service.
 #[test]
 fn only_a_burst_of_jobs_starts_a_service() {
-    let state = std::env::temp_dir().join(format!("r-engine-burst-{}-{}", std::process::id(), SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("burst");
     assert!(!burst(&state, "b", "e"), "the first job");
     assert!(burst(&state, "b", "e"), "the next one at once");
     assert!(!burst(&state, "b", "other"), "another environment's first");
@@ -225,7 +221,6 @@ fn only_a_burst_of_jobs_starts_a_service() {
     std::fs::write(services_dir(&state).join("b-e.last"), old.to_string()).unwrap();
     assert!(jobs_came(&state, "b", "e").is_some());
     assert!(burst(&state, "b", "e"), "the next one right after a long job ended");
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 #[test]

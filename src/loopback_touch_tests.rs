@@ -14,7 +14,8 @@ use crate::{Emulator, Engine, Options, RunContext, loopback, loopback_tests::{li
 fn ahead(name: &str, harness: &str, seconds: u32, threaded: bool) -> Vec<String> {
     let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
-    let file = std::env::temp_dir().join(format!("r-engine-{name}-{threaded}-{}.luau", std::process::id()));
+    let temp = crate::test_temp::Temp::new(name);
+    let file = temp.join("data.luau");
     std::fs::write(&file, harness).unwrap();
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, physics: true, ..Options::default() };
     let spec = ProjectSpec::default();

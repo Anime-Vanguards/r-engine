@@ -30,8 +30,7 @@ fn help_and_unknown_options_do_not_start_a_service() {
 /// an engine of its own (nothing a job made is seen by the next).
 #[test]
 fn jobs_run_like_the_command_one_after_another() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-test-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-test");
     let harness = root.join("Grow.luau");
     std::fs::write(
         &harness,
@@ -70,15 +69,13 @@ fn jobs_run_like_the_command_one_after_another() {
     let (reply, _) = job("record", &["--harness".to_string(), root.join("Missing.luau").to_string_lossy().into_owned(), "--out".into(), root.join("x").to_string_lossy().into_owned()]);
     assert_eq!(reply["code"], 1);
     assert!(reply["stderr"].as_str().unwrap().contains("r-engine record:"), "{reply}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A served job's summary lists the unemulated members its harness used, as the command's does, and its status line
 /// counts them; a run and a recording alike (`r-engine run --service`, `r-engine record --service`).
 #[test]
 fn a_served_job_lists_the_unemulated_members() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-unemulated-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-unemulated");
     let harness = root.join("Hurt.luau");
     std::fs::write(&harness, "return function(Context)\n\tlocal Video = Instance.new(\"VideoPlayer\")\n\tVideo:Unload()\n\tVideo:Unload()\nend\n").unwrap();
     let expected = serde_json::json!([{ "member": "VideoPlayer.Unload", "count": 2, "first": "ReplicatedStorage.RInterfaceFixtures.Hurt:3" }]);
@@ -94,15 +91,13 @@ fn a_served_job_lists_the_unemulated_members() {
         assert_eq!(summary["unemulated"], expected, "{command}: {summary}");
         assert!(reply["stderr"].as_str().unwrap().contains(" errors; 1 unemulated; "), "{reply}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A job whose harness fails replies exit 1 with the summary the command prints (the client exits with the reply's
 /// code), a run and a recording alike; a clean job of the same worker still replies 0.
 #[test]
 fn a_failed_job_replies_exit_1_and_its_whole_summary() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-failed-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-failed");
     let fails = root.join("Fails.luau");
     std::fs::write(&fails, "return function() print('before') task.wait(0.1) error('boom') end").unwrap();
     let clean = root.join("Clean.luau");
@@ -128,14 +123,13 @@ fn a_failed_job_replies_exit_1_and_its_whole_summary() {
         assert_eq!(reply["code"], 0, "{reply}");
     }
     assert!(root.join("out").join("playback.json").is_file());
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A warm-up job reads in what a recording of the project reads and records nothing: its reply is a
 /// summary, and the recording after it is what it is without it.
 #[test]
 fn a_warm_up_reads_ahead_and_changes_no_recording() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-warm-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-warm");
     let modules = root.join("game").join("ReplicatedStorage");
     std::fs::create_dir_all(&modules).unwrap();
     std::fs::write(modules.join("Value.luau"), "return 41 + 1").unwrap();
@@ -157,7 +151,6 @@ fn a_warm_up_reads_ahead_and_changes_no_recording() {
     assert_eq!(summary["warm"], true, "{summary}");
     assert_eq!(record("after"), before);
     assert!(before.1.contains("42"), "{}", before.1);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A recording prepared up to its harness's checkpoint records what the recording records without
@@ -168,7 +161,7 @@ fn a_warm_up_reads_ahead_and_changes_no_recording() {
 #[test]
 fn a_prepared_recording_records_what_one_records() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-prepared-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-prepared");
     let storage = root.join("game").join("ReplicatedStorage");
     std::fs::create_dir_all(&storage).unwrap();
     std::fs::write(storage.join("Before.luau"), "return 'before 1'").unwrap();
@@ -256,7 +249,6 @@ fn a_prepared_recording_records_what_one_records() {
     drop(emulator);
     assert_eq!(reply["code"], 0, "{reply}");
     assert!(std::fs::read_to_string(root.join("sorted").join("events.json")).unwrap().contains("sorted 1,2,3"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A prepared run serves only the jobs with its client profile (`--client-profile` is in its key), and a job whose
@@ -264,7 +256,7 @@ fn a_prepared_recording_records_what_one_records() {
 #[test]
 fn a_prepared_run_serves_only_its_client_profile() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-profile-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-profile");
     std::fs::create_dir_all(root.join("empty")).unwrap();
     let harness = root.join("Who.luau");
     std::fs::write(&harness, "return function(Context) local P = game:GetService('Players').LocalPlayer Context.Checkpoint() print('who', P.UserId, P.Name) end").unwrap();
@@ -295,7 +287,6 @@ fn a_prepared_run_serves_only_its_client_profile() {
     std::fs::write(&profile, r#"{ "identity": { "userId": 70 } }"#).unwrap();
     assert_eq!(run(&file, &mut parked), "who 70 Player");
     assert_eq!(used(&counts), (1, 1));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A prepared run serves only the jobs at its harness identity (`--identity` is in its key): a job at a game script's 2 never
@@ -303,7 +294,7 @@ fn a_prepared_run_serves_only_its_client_profile() {
 #[test]
 fn a_prepared_run_serves_only_its_identity() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-identity-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-identity");
     std::fs::create_dir_all(root.join("empty")).unwrap();
     let harness = root.join("Who.luau");
     std::fs::write(&harness, "return function(Context) Context.Checkpoint() print('editor', typeof(game:GetService('ScriptEditorService'))) end").unwrap();
@@ -330,7 +321,6 @@ fn a_prepared_run_serves_only_its_identity() {
     assert_eq!(used(&counts), 2);
     assert_eq!(run("5", &mut prepared("2")), "editor Instance");
     assert_eq!(used(&counts), 2);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness with Prepare: its Prepare gets a Context without the command's fields, Seconds and Fps,
@@ -340,7 +330,7 @@ fn a_prepared_run_serves_only_its_identity() {
 #[test]
 fn a_prepared_harness_with_prepare_serves_every_context() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-split-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-split");
     let storage = root.join("game").join("ReplicatedStorage");
     std::fs::create_dir_all(&storage).unwrap();
     std::fs::write(storage.join("Setup.luau"), "return 'setup 1'").unwrap();
@@ -436,7 +426,6 @@ fn a_prepared_harness_with_prepare_serves_every_context() {
     assert_eq!(reply["code"], 0, "{reply}");
     assert!(next.is_none());
     assert!(std::fs::read_to_string(root.join("waits").join("events.json")).unwrap().contains("ran w"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// An `r-engine run` job is prepared as a recording is (a prepared run serves runs of its arguments, never a
@@ -445,7 +434,7 @@ fn a_prepared_harness_with_prepare_serves_every_context() {
 #[test]
 fn a_prepared_server_run_ends_at_done_as_one_from_the_start() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-done-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-done");
     std::fs::create_dir_all(root.join("game")).unwrap();
     let harness = root.join("Done.luau");
     std::fs::write(
@@ -496,7 +485,6 @@ fn a_prepared_server_run_ends_at_done_as_one_from_the_start() {
     drop(emulator);
     let summary: serde_json::Value = serde_json::from_str(reply["stdout"].as_str().unwrap().trim()).unwrap();
     assert_eq!((summary["done"].as_bool(), summary["frames"].as_u64()), (Some(true), alone["frames"].as_u64()), "{summary}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A loopback job (a server and its client, `--run-context loopback`) runs cold: nothing is prepared ahead of it, even
@@ -504,7 +492,7 @@ fn a_prepared_server_run_ends_at_done_as_one_from_the_start() {
 #[test]
 fn a_loopback_job_runs_cold_as_a_direct_run_does() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-loopback-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-loopback");
     std::fs::create_dir_all(root.join("game")).unwrap();
     let harness = root.join("Pair.luau");
     std::fs::write(
@@ -547,7 +535,6 @@ fn a_loopback_job_runs_cold_as_a_direct_run_does() {
     assert_eq!(lines(&served), ["server server got hi Player", "client client got hi!", "client @done"]);
     assert_eq!(lines(&served), lines(&direct));
     assert_eq!((served["frames"].clone(), served["runContext"].clone()), (direct["frames"].clone(), direct["runContext"].clone()));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A Prepare that runs frames (a server's boot) and ends at Context.FrameCheckpoint parks between
@@ -557,7 +544,7 @@ fn a_loopback_job_runs_cold_as_a_direct_run_does() {
 #[test]
 fn a_prepare_that_runs_frames_parks_between_frames() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-frames-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-frames");
     std::fs::create_dir_all(root.join("game")).unwrap();
     let harness = root.join("Frames.luau");
     std::fs::write(
@@ -632,7 +619,6 @@ fn a_prepare_that_runs_frames_parks_between_frames() {
     assert_eq!((counts.used.load(Ordering::SeqCst), counts.stale.load(Ordering::SeqCst)), (2, 1), "a job that ends before the checkpoint starts over");
     assert!(short.1.is_none() && short.0.0.is_empty(), "{:?}", short.0);
     assert_eq!(short.0, job(&arguments(1, "0.1", "60"), &mut None).0);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A prepared run parked at `Context.FrameCheckpoint` whose idle wait exceeds `--max-wall-seconds`
@@ -641,7 +627,7 @@ fn a_prepare_that_runs_frames_parks_between_frames() {
 #[test]
 fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-framed-cap-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-framed-cap");
     std::fs::create_dir_all(root.join("game")).unwrap();
     let harness = root.join("FramedCap.luau");
     std::fs::write(
@@ -710,7 +696,6 @@ fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
     let (reply, emulator, _) = run_job("run", &arguments("runaway", true, "0.2"), &mut parked_slow, &counts);
     drop(emulator);
     assert_eq!(reply["code"], crate::watchdog::EXIT_CAP, "a runaway prepared job must still stop at --max-wall-seconds: {reply}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// An idle worker holding nothing prepares the most recent recording ahead until [`HOLDERS`] workers
@@ -806,7 +791,7 @@ fn a_request_needs_the_services_proof_told_from_its_head() {
 /// A client sends the proof of the account's token in its state dir.
 #[test]
 fn a_stale_records_proof_is_refused_where_another_service_listens() {
-    let state = std::env::temp_dir().join(format!("r-engine-serve-stale-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let state = crate::test_temp::Temp::new("serve-stale");
     let secret = token::ensure(&services_dir(&state)).unwrap();
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -816,7 +801,6 @@ fn a_stale_records_proof_is_refused_where_another_service_listens() {
     let fresh = ServiceInfo { nonce: "fresh".into(), ..stale };
     assert_eq!(client::health(&state, &fresh).map(|health| health["ok"].clone()), Some(json!(true)));
     server.join().unwrap();
-    let _ = std::fs::remove_dir_all(&state);
 }
 
 /// A client waiting for its reply has an open connection; one that went away has a closed one
@@ -842,8 +826,7 @@ fn a_client_that_went_away_is_seen() {
 /// A job whose client has gone stops at its next frame (exit 125, no files); one whose client waits runs to its end
 #[test]
 fn a_job_stops_once_its_caller_has_gone() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-caller-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-caller");
     let harness = root.join("Long.luau");
     std::fs::write(
         &harness,
@@ -881,7 +864,6 @@ fn a_job_stops_once_its_caller_has_gone() {
     let waited = summary(&reply);
     assert_eq!(waited["status"], "ok", "{waited}");
     assert!(waited["frames"].as_u64().unwrap() >= 30, "{waited}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -912,7 +894,8 @@ fn a_second_worker_prepares_the_recent_recording_ahead() {
 #[test]
 fn a_failed_preparation_is_not_retried_while_idle() {
     let service = idle_service(2);
-    let failing = Ahead { args: vec!["--harness".into(), std::env::temp_dir().join("r-engine-missing-harness.luau").to_string_lossy().into_owned()], split: false, framed: false, record: true };
+    let root = crate::test_temp::Temp::new("missing");
+    let failing = Ahead { args: vec!["--harness".into(), root.join("r-engine-missing-harness.luau").to_string_lossy().into_owned()], split: false, framed: false, record: true };
     *service.recent.lock().unwrap() = Some(failing.clone());
     let Some(Work::Prepare(ahead_work)) = ahead(&service, 1, None) else { panic!("an idle worker prepares the recent recording") };
     assert!(prepare_next(&service, 1, &ahead_work).is_none());
@@ -957,8 +940,7 @@ fn only_repeated_recordings_are_prepared() {
 /// the checkpoint, it is prepared.
 #[test]
 fn a_run_that_read_an_image_before_its_checkpoint_is_not_prepared() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-unchecked-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-unchecked");
     let image = root.join("missing.png").to_string_lossy().replace('\\', "/");
     let next = |before: bool| {
         let read = format!(r#"pcall(function() game:GetService("AssetService"):CreateEditableImageAsync(Content.fromUri("file://{image}")) end)"#);
@@ -977,7 +959,6 @@ fn a_run_that_read_an_image_before_its_checkpoint_is_not_prepared() {
     let (has_next, skipped, unmade, stderr) = next(false);
     assert_eq!((has_next, skipped, unmade), (true, 0, None));
     assert!(!stderr.contains("prepared run skipped"), "{stderr}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness that reads a mesh (synchronously via CreateMeshPartAsync, or asynchronously via
@@ -988,7 +969,7 @@ fn a_run_that_read_an_image_before_its_checkpoint_is_not_prepared() {
 #[test]
 fn a_run_that_reads_a_mesh_before_its_checkpoint_is_prepared_and_invalidates_on_edit() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-mesh-prep-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-mesh-prep");
     std::fs::create_dir_all(root.join("game")).unwrap();
     let mesh_path = root.join("shape.mesh");
     std::fs::write(&mesh_path, crate::meshes::test_mesh_bytes(2.0, 1)).unwrap();
@@ -1084,7 +1065,6 @@ fn a_run_that_reads_a_mesh_before_its_checkpoint_is_prepared_and_invalidates_on_
     drop(emulator);
     assert_eq!(reply["code"], 0, "{reply}");
     assert_eq!(counts.used.load(Ordering::SeqCst), 2, "framed async mesh prepared run must be used");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// After finishing a job, a worker does not prepare inline when other jobs wait in the queue or when
@@ -1116,8 +1096,7 @@ fn claim_prepare_respects_queue_and_holders() {
 /// records alone.
 #[test]
 fn workers_side_by_side_record_what_one_records() {
-    let root = std::env::temp_dir().join(format!("r-engine-serve-workers-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("serve-workers");
     let harness = root.join("Spin.luau");
     std::fs::write(
         &harness,
@@ -1165,5 +1144,4 @@ fn workers_side_by_side_record_what_one_records() {
     });
     assert_eq!(alone, together);
     assert!((1..=8).contains(&default_workers()));
-    let _ = std::fs::remove_dir_all(&root);
 }

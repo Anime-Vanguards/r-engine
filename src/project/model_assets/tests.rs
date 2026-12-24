@@ -37,8 +37,7 @@ impl BundleSource for Files {
 fn cloning_and_enumerating_materialize_real_bundle_children() {
     use crate::{Options, lua};
     use rbx_dom_weak::{InstanceBuilder, types::Vector3};
-    let directory = std::env::temp_dir().join(format!("r-engine-model-mount-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("model-mount");
     let model_file = directory.join("model.rbxm");
     let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Part").with_name("RealPart").with_property("Size", Vector3::new(2., 3., 4.))));
     let mut bytes = Vec::new();
@@ -71,7 +70,6 @@ fn cloning_and_enumerating_materialize_real_bundle_children() {
     assert!(state.project.model_assets.pending.is_empty());
     state.project.model_assets.source = None;
     drop(state);
-    std::fs::remove_dir_all(directory).unwrap();
 }
 
 /// Bundles as uploaded (a model file per key), and the keys fetched in order
@@ -273,7 +271,6 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
     assert!(state.project.model_assets.pending.is_empty(), "the untouched bundle waits");
     state.project.model_assets.source = None;
     drop(state);
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// A source that answers nothing, its bundle files counted as asked for (the tag lookups below read the index only)
@@ -350,7 +347,6 @@ fn a_versions_tags_are_read_once_and_a_failure_is_asked_again_later() {
     for engine in [first, later, members] {
         engine.state.borrow_mut().project.model_assets.source = None;
     }
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// The tag index reads none from a file that is not one, keeps a version's entry for good and a file's while that file is as
@@ -381,7 +377,6 @@ fn the_tag_index_merges_and_keeps_only_current_files() {
     assert_eq!(entries, expected);
     let reloaded = TagIndex::load(file);
     assert_eq!(reloaded.entries.get("v:asset-1-v2").map(Vec::as_slice), Some(&["Tagged".to_string()][..]));
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// Projects (or branches) run from one state dir share its tag index: each one's save keeps the versions the others learned,
@@ -434,7 +429,6 @@ fn projects_sharing_a_tag_index_keep_each_others_versions() {
     assert_eq!(tags_for(&again, &["Models/Machine".to_string()]).get("Models/Machine").map(Vec::as_slice), Some(&["Machine".to_string()][..]));
     assert_eq!(*asked.borrow(), 0, "the first project's later run asked its source for a version the index held");
     again.state.borrow_mut().project.model_assets.source = None;
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// An alias line (`AliasOf`) is a copy of the model it names, made at the alias's path when a script asks for that path,
@@ -536,7 +530,6 @@ fn an_alias_is_a_copy_of_the_model_it_names() {
     assert!(state.project.model_assets.pending.is_empty());
     state.project.model_assets.source = None;
     drop(state);
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// r-interface.json `modelAssets.policy` names a module of the project the run requires and asks, as a game's asset installer asks
@@ -648,7 +641,6 @@ fn a_policy_module_withholds_the_aliases_it_calls_unavailable() {
     assert_eq!(run("ReplicatedStorage.Rules.Missing", policy_source, script), ["Racing=nil", "warn: modelAssets.policy ReplicatedStorage.Rules.Missing: no Missing in ReplicatedStorage.Rules; no alias is made"]);
     let raising = "return { IsUnavailable = function(Path) error(\"no verdict for \" .. Path, 0) end }";
     assert_eq!(run("ReplicatedStorage.Rules.AssetPolicy", raising, script), ["Racing=nil", "warn: modelAssets.policy ReplicatedStorage.Rules.AssetPolicy: IsUnavailable(\"Models/Racing/Foal\") raised: no verdict for Models/Racing/Foal; no alias is made"]);
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// A bundle's placeholder a listing handed out becomes the bundle's instance when its name and
@@ -693,7 +685,6 @@ fn a_listed_placeholder_becomes_the_instance_when_touched() {
     crate::sort::ord(&mut fetched);
     assert_eq!(fetched, ["Machines/Called", "Machines/Read", "Machines/Written"], "a name read fetched nothing");
     engine.state.borrow_mut().project.model_assets.source = None;
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// Bundles "downloaded" from one model into a folder, with the thread each download ran on
@@ -813,7 +804,6 @@ fn bundles_are_ready_before_a_script_looks() {
     assert_eq!((at_the_look.len(), ahead.len()), (keys.len(), keys.len()), "each downloaded once");
     let beside = |ran: &[(String, Option<String>)]| ran.iter().filter(|(_, thread)| thread.as_deref() == Some("r-engine-bundles-ahead")).count();
     assert_eq!((beside(&at_the_look), beside(&ahead)), (0, keys.len()), "{ahead:?}");
-    let _ = std::fs::remove_dir_all(directory);
 }
 
 /// The asset version a manifest line pins, as the asset worker names it: fields
@@ -838,7 +828,6 @@ fn manifest_lines_name_the_asset_version_they_pin() {
     assert!(manifest.file_name("Models/Current").is_some_and(|name| name.starts_with("asset-8-") && name.ends_with(".rbxm") && !name.contains("-v")));
     assert_eq!(manifest.uri("Models/Props/Lamp (Tall)"), None);
     assert_eq!(manifest.file_name("Models/Missing"), None);
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// The bundle file names r-interface's asset helper (cli/viewports.mjs) gives the same
@@ -853,10 +842,8 @@ fn bundle_files_are_named_as_the_asset_helper_names_them() {
     assert_eq!(bundle_digest(Path::new("C:\\work\\game"), "Visuals/Hazards"), digest);
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("r-engine-{name}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
-    directory
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 fn write_manifest(project: &Path, entries: &[(&str, u64, u64)]) {
@@ -896,7 +883,7 @@ fn bundle_files_follow_their_manifest_entries() {
     assert_eq!(worker.bundle(&project, "Visuals/Hazards").unwrap(), hazards, "a current file is used without the worker");
     assert!(!members.exists() && !shared_converted_path(&members).exists(), "the children's file and its plan went");
 
-    let catalog = worker.directory().unwrap().join(format!("catalog-{}.json", short_digest(&serde_json::to_string(&json!([project])).unwrap())));
+    let catalog = worker.directory().unwrap().join(format!("catalog-{}.json", short_digest(&serde_json::to_string(&json!([project.path()])).unwrap())));
     std::fs::write(&catalog, json!({ "manifest": Manifest::read(&project).unwrap().digest, "bundles": ["Models/Units", "Visuals/Hazards"] }).to_string()).unwrap();
     assert_eq!(worker.catalog(&project).unwrap(), ["Models/Units", "Visuals/Hazards"]);
 
@@ -906,9 +893,6 @@ fn bundle_files_follow_their_manifest_entries() {
     assert_eq!(worker.bundle_file(&project, "Models/Units").unwrap(), units, "the other bundles keep theirs");
     assert!(worker.cached(&project, "Visuals/Hazards").is_none());
     assert_eq!(worker.cached(&other_project, "Visuals/Hazards").as_deref(), Some(hazards.as_path()), "a checkout pinning the old version keeps it");
-    let _ = std::fs::remove_dir_all(&project);
-    let _ = std::fs::remove_dir_all(&other_project);
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// A host's catalog cache is keyed by the project path as the host passed it, relative or not, and a cached catalog
@@ -916,7 +900,8 @@ fn bundle_files_follow_their_manifest_entries() {
 #[test]
 fn a_host_reads_a_cached_catalog_for_a_relative_project_without_a_worker() {
     let repo = scratch("catalog-host");
-    let project = PathBuf::from(".cache").join(repo.file_name().unwrap()).join("project");
+    let relative = crate::test_temp::Temp::in_dir(Path::new("."), "catalog");
+    let project = relative.join("project");
     write_manifest(&project, &[("Models/Props", 1, 2)]);
     let mut worker = AssetWorker::new(&repo, true);
     let directory = repo.join("model-bundles");
@@ -931,8 +916,6 @@ fn a_host_reads_a_cached_catalog_for_a_relative_project_without_a_worker() {
     assert_eq!(worker.catalog(&project).unwrap(), ["Models/Props"]);
     assert!(worker.worker.is_none(), "a cached catalog must not start a worker");
     assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1, "no second cache file under another key");
-    let _ = std::fs::remove_dir_all(project.parent().unwrap());
-    let _ = std::fs::remove_dir_all(repo);
 }
 
 /// A kept plan goes once its bundle file changes or is gone; one whose file holds stays.
@@ -955,7 +938,6 @@ fn kept_plans_of_changed_files_are_dropped() {
     std::fs::remove_file(&kept).unwrap();
     forget_stale_bundles();
     assert!(kept_plan(&kept).is_none(), "gone");
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// A plan's file is one conversion's of the bundle file as it is: another's plan has another file, a plan that is there
@@ -992,7 +974,6 @@ fn plans_are_kept_by_conversion_and_never_walked_when_broken() {
     assert!(kept_plan(&file).is_none(), "a kept plan that lost its memory is not used");
     assert!(std::panic::catch_unwind(|| zeroed.root_count()).is_err(), "its roots");
     assert!(std::panic::catch_unwind(|| zeroed.first_root_child_names().count()).is_err(), "its root's children");
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// The last used plans of each bundle file are kept, and none that no run used for long.
@@ -1026,7 +1007,6 @@ fn old_plans_are_swept() {
     used(&old);
     assert!(time(&old) >= now);
     drop(view);
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// Each scene decodes ahead what its own last run imported: one that imported nothing decodes nothing
@@ -1053,7 +1033,6 @@ fn a_scene_decodes_ahead_what_its_last_run_imported() {
     assert_eq!(run("lobby", &[]), ["Models/B", "Models/A"], "the mount's last run imported B, the one before it A as well");
     let (one, other) = (recent_file(&repo, &project, "M", &prefixes, Some("a")), recent_file(&repo, &project, "M", &prefixes, Some("b")));
     assert!(one.is_some() && one != other && one != recent_file(&repo, &project, "M", &prefixes, None));
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// The owner's lobby decoded ahead what the app's 40 s first start after an update had imported, because that start
@@ -1085,7 +1064,6 @@ fn a_short_run_adds_to_the_mount_list_instead_of_replacing_it() {
     remember(&engine);
     let (recent, _) = recent_lists(&repo, &project, "M", &prefixes, None);
     assert_eq!(recent.unwrap().1, ["E", "A", "B", "C", "D"]);
-    let _ = std::fs::remove_dir_all(&repo);
 }
 
 /// Bundle files decoded and converted ahead are taken by the imports that need them; a bundle
@@ -1120,7 +1098,6 @@ fn bundles_decode_ahead() {
     }
     assert!(decoding.take("Models/Other").is_none());
     assert!(Decoding::start(Vec::new(), reflection).is_none());
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// `R_ENGINE_CONVERSION_DIGEST` included from `OUT_DIR/conversion_digest.rs` matches `build/digest.rs`'s
@@ -1196,7 +1173,6 @@ fn conversion_digest_matches_build_script_and_keys_plans() {
     std::fs::write(&file, b"payload").unwrap();
     let stamp = file_stamp(&file).unwrap();
     assert_eq!(converted_key(&file).unwrap(), format!("conversion {expected}|{}|{}", stamp.len, stamp.modified).into_bytes());
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
@@ -1351,7 +1327,6 @@ fn a_loaded_models_kept_plan_makes_what_its_file_does() {
     let copy = directory.join("asset-6-latest.rbxm");
     std::fs::write(&copy, &bytes).unwrap();
     assert!(Arc::ptr_eq(&loaded_plan(&engine.reflection, &copy).unwrap(), &made), "by content");
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// The plans kept in memory stay under their cap, the last used kept
@@ -1374,5 +1349,4 @@ fn loaded_plans_keep_the_last_used_under_their_cap() {
     let mut dropped = [0; 32];
     dropped[..8].copy_from_slice(&1usize.to_le_bytes());
     assert!(loaded.of_content(&dropped).is_none(), "the longest unused went first");
-    let _ = std::fs::remove_dir_all(&directory);
 }

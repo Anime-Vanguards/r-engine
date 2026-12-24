@@ -219,8 +219,7 @@ fn server_writes_cost_more_where_they_replicate() {
 /// a part's placement and an attribute what they cost with none.
 #[test]
 fn server_writes_with_a_client_cost_more_again() {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-write-prices-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("write-prices");
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let harness = dir.join("Prices.luau");
     let server = format!(
@@ -242,7 +241,6 @@ fn server_writes_with_a_client_cost_more_again() {
             .map(|word| word.to_string())
             .collect();
     let summary = crate::record::run::run_only(&crate::record::run::parse(&words, false).unwrap(), &crate::launch::Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     let mut found = HashMap::new();
     for line in summary["output"].as_array().unwrap() {

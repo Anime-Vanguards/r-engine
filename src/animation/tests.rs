@@ -782,8 +782,7 @@ pub(crate) fn write_sequence(path: &std::path::Path) {
 /// one, as a decode gives); bytes the store's layout does not hold whole read as nothing.
 #[test]
 fn a_files_decoded_clip_is_kept_for_the_next_process() {
-    let directory = std::env::temp_dir().join(format!("r-engine-kept-clips-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("kept-clips");
     let file = directory.join("4343.rbxm");
     write_sequence(&file);
     let (_lua, engine) = start("play");
@@ -810,13 +809,11 @@ fn a_files_decoded_clip_is_kept_for_the_next_process() {
     assert_eq!(fields(&super::kept_clip::read(&bytes).expect("read back")), fields(&full));
     assert!(super::kept_clip::read(&bytes[..bytes.len() - 1]).is_none());
     assert!(super::kept_clip::read(&[bytes.as_slice(), &[0]].concat()).is_none());
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
 fn sequences_load_from_mounted_files_and_missing_ids_warn_once() {
-    let directory = std::env::temp_dir().join(format!("r-engine-animations-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("animations");
     write_sequence(&directory.join("4242.rbxm"));
     let (lua, engine) = start("play");
     enable(&engine, Loading { directories: vec![directory.clone()], download: false });
@@ -846,7 +843,6 @@ fn sequences_load_from_mounted_files_and_missing_ids_warn_once() {
         "#,
         1.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
     let warnings: Vec<&String> = lines.iter().filter(|line| line.contains("999999999")).collect();
     assert_eq!(warnings.len(), 1, "{lines:?}");
 }
@@ -854,7 +850,7 @@ fn sequences_load_from_mounted_files_and_missing_ids_warn_once() {
 #[test]
 fn local_models_and_shared_cache_supply_the_exact_selected_clip() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Variant};
-    let directory = std::env::temp_dir().join(format!("r-engine-animation-library-{}", std::process::id()));
+    let directory = crate::test_temp::Temp::new("animation-library");
     let shard = directory.join("12");
     std::fs::create_dir_all(&shard).unwrap();
     let bytes = shard.join("12f0aa457981bc73b8cd8a9992864138.bin");
@@ -909,13 +905,11 @@ fn local_models_and_shared_cache_supply_the_exact_selected_clip() {
         "#,
         5.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 #[test]
 fn preload_and_playback_share_asset_status() {
-    let directory = std::env::temp_dir().join(format!("r-engine-fetch-status-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("fetch-status");
     write_sequence(&directory.join("3434.rbxm"));
     write_sequence(&directory.join("3535.rbxm"));
     std::fs::write(directory.join("3636.rbxm"), b"not a clip").unwrap();
@@ -974,7 +968,6 @@ fn preload_and_playback_share_asset_status() {
         "#,
         3.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// PreloadAsync of Roblox's own content files as a Studio 0.751 play test's client and server end them (studio_preload_files.luau,
@@ -982,7 +975,7 @@ fn preload_and_playback_share_asset_status() {
 /// Success, there or not, a missing mesh or video logs, and on a server an image never ends: no callback, no status, and the call waits.
 #[test]
 fn preloaded_content_files_end_as_on_a_client_and_an_image_never_ends_on_a_server() {
-    let install = std::env::temp_dir().join(format!("r-engine-preload-install-{}", std::process::id()));
+    let install = crate::test_temp::Temp::new("preload-install");
     for (folder, file) in [("textures", "there.png"), ("sounds", "there.wav"), ("fonts", "there.mesh")] {
         let folder = install.join("content").join(folder);
         std::fs::create_dir_all(&folder).unwrap();
@@ -1075,7 +1068,6 @@ fn preloaded_content_files_end_as_on_a_client_and_an_image_never_ends_on_a_serve
             "ImageLabel gone too.png waits  None",
         ]),
     );
-    let _ = std::fs::remove_dir_all(&install);
 }
 
 #[test]
@@ -1114,8 +1106,7 @@ fn preload_without_an_install_needs_more_than_a_matching_extension() {
 
 #[test]
 fn an_asset_arrives_after_its_first_fetch() {
-    let directory = std::env::temp_dir().join(format!("r-engine-animation-fetch-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("animation-fetch");
     write_sequence(&directory.join("4444.rbxm"));
     write_sequence(&directory.join("4545.rbxm"));
     let (lua, engine) = start("play");
@@ -1165,7 +1156,6 @@ fn an_asset_arrives_after_its_first_fetch() {
         "#,
         2.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// An AnimationId read as Studio 0.747's client reads it (2026-11-24; crate::content_id::animation): the digits after
@@ -1174,8 +1164,7 @@ fn an_asset_arrives_after_its_first_fetch() {
 /// words; and PreloadAsync calls back with each Animation's id and whether it loads.
 #[test]
 fn pinned_animation_ids_load_the_assets_latest_version() {
-    let directory = std::env::temp_dir().join(format!("r-engine-animation-pinned-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("animation-pinned");
     write_sequence(&directory.join("4848.rbxm"));
     let (lua, engine) = start("play");
     enable(&engine, Loading { directories: vec![directory.clone()], download: false });
@@ -1230,7 +1219,6 @@ fn pinned_animation_ids_load_the_assets_latest_version() {
         "#,
         3.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
     // (an id no client can read raises; it is never a load that failed)
     assert!(!lines.iter().any(|line| line.contains("Failed to load animation 4848") || line.contains("Failed to load animation  rbxassetid")), "{lines:?}");
 }
@@ -1341,8 +1329,7 @@ fn get_keyframe_sequence_async_copies_a_registered_sequence() {
 
 #[test]
 fn get_keyframe_sequence_async_makes_a_files_sequence() {
-    let directory = std::env::temp_dir().join(format!("r-engine-keyframe-sequences-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("keyframe-sequences");
     write_sequence(&directory.join("4343.rbxm"));
     let (lua, engine) = start("play");
     enable(&engine, Loading { directories: vec![directory.clone()], download: false });
@@ -1390,7 +1377,6 @@ fn get_keyframe_sequence_async_makes_a_files_sequence() {
         ),
         1.0,
     );
-    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// A track's marker signal fires when tracks before it that had a marker signal were collected: the signals' slots are
@@ -1960,8 +1946,7 @@ fn frozen_and_zero_weight_rigs_reapply_after_script_transform_write() {
 /// decode it once, the others waiting for that decode (`R_ENGINE_CLIP_WARM=0` turns both off).
 #[test]
 fn clips_decoded_ahead_are_the_ones_a_load_decodes() {
-    let directory = std::env::temp_dir().join(format!("r-engine-warm-clips-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = crate::test_temp::Temp::new("warm-clips");
     let (older, newer) = (directory.join("4343.rbxm"), directory.join("5555.rbxm"));
     write_sequence(&older);
     write_sequence(&newer);
@@ -1986,5 +1971,4 @@ fn clips_decoded_ahead_are_the_ones_a_load_decodes() {
         assert!(warmed.length > 0.0 && !warmed.joints.is_empty(), "the file's keyframes");
     }
     assert_eq!(super::source::decodes_at_once(&older, 4), 1, "one decode, the other threads waiting for it");
-    let _ = std::fs::remove_dir_all(&directory);
 }

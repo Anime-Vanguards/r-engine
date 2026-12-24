@@ -17,3 +17,6 @@ mod public_api;
 #[cfg(all(feature = "cli", feature = "bundles"))]
 #[path = "library/host_worker.rs"]
 mod host_worker;
+
+#[path = "../src/test_temp.rs"]
+mod test_temp;

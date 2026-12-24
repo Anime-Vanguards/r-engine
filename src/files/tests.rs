@@ -1,8 +1,7 @@
 #[cfg(feature = "bundles")]
 #[test]
 fn file_identity_distinguishes_copies_from_hard_links() {
-    let root = std::env::temp_dir().join(format!("r-engine-file-id-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("file-id");
     let file = root.join("file");
     let link = root.join("link");
     let copy = root.join("copy");
@@ -12,14 +11,13 @@ fn file_identity_distinguishes_copies_from_hard_links() {
     assert!(super::same_file(&file, &link));
     assert!(!super::same_file(&file, &copy));
     assert!(!super::same_file(&file, &root.join("missing")));
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// A file's whole stamp is the same from the path, from the open file and from its directory's listing, and it moves
 /// with the file's content even when the length and the modification time are put back.
 #[test]
 fn a_file_stamp_is_the_same_by_path_handle_and_listing_and_moves_with_the_content() {
-    let root = std::env::temp_dir().join(format!("r-engine-file-stamp-{}-{}", std::process::id(), super::now_ticks()));
+    let root = crate::test_temp::Temp::new("file-stamp");
     std::fs::create_dir_all(root.join("sub")).unwrap();
     let file = root.join("a.luau");
     std::fs::write(&file, b"return 1").unwrap();
@@ -90,7 +88,6 @@ fn a_file_stamp_is_the_same_by_path_handle_and_listing_and_moves_with_the_conten
         super::file_stamp(&file).is_some_and(|stamp| !stamp.settled_at(super::now_ticks()))
     });
     assert!(fresh, "a file written just now is not settled");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// A deferred text reads its file when first asked, once.
@@ -98,7 +95,8 @@ fn a_file_stamp_is_the_same_by_path_handle_and_listing_and_moves_with_the_conten
 fn a_deferred_text_reads_its_file_once_when_asked() {
     // (its reads count for the whole process, and a test of the boot pack expects none while it runs)
     let _serial = crate::boot_pack::tests::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let file = std::env::temp_dir().join(format!("r-engine-file-text-{}-{}", std::process::id(), super::now_ticks()));
+    let temp = crate::test_temp::Temp::new("file-text");
+    let file = temp.join("data");
     std::fs::write(&file, b"return 3").unwrap();
     let digest = crate::lua::modules::sha256(b"return 3");
     let text = super::FileText::deferred(&file.to_string_lossy(), 8, digest);
@@ -127,7 +125,8 @@ fn a_deferred_text_reads_its_file_once_when_asked() {
 
 #[test]
 fn a_stamp_changes_with_the_file() {
-    let file = std::env::temp_dir().join(format!("r-engine-stamp-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("stamp");
+    let file = temp.join("data");
     assert!(super::stamp(&file).is_none());
     std::fs::write(&file, b"one").unwrap();
     let first = super::stamp(&file).unwrap();

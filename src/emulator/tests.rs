@@ -86,8 +86,7 @@ fn engine_start_times() {
 /// it yields to rayon: the page waited for the first root's listing forever.
 #[test]
 fn a_project_mounts_on_a_pool_of_the_mounting_thread_alone() {
-    let root = std::env::temp_dir().join(format!("r-engine-prescan-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("prescan-test");
     std::fs::create_dir_all(root.join("ReplicatedStorage/Shared")).unwrap();
     std::fs::write(root.join("ReplicatedStorage/Shared/Value.luau"), "return 4").unwrap();
     let spec = ProjectSpec { roots: vec![root.to_string_lossy().into_owned()], ..Default::default() };
@@ -104,6 +103,5 @@ fn a_project_mounts_on_a_pool_of_the_mounting_thread_alone() {
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("the mount waited 30 s for a listing no thread ran"),
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("the mounting thread failed"),
     };
-    let _ = std::fs::remove_dir_all(&root);
     assert!(finished && lines.iter().any(|line| line == "print: 4"), "{lines:?}");
 }

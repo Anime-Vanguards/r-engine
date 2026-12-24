@@ -16,6 +16,8 @@ fn the_switch_of_the_tests_is_on() {
 }
 
 pub use r_engine::*;
+mod test_temp_tests;
+pub use r_engine_test_help::test_temp;
 pub mod cost {
     pub use r_engine::cost::*;
     pub use r_engine::reflection::ClassId;
@@ -82,8 +84,7 @@ pub mod project {
 
 #[test]
 fn a_scan_lists_dot_directories_but_not_what_a_git_directory_below_holds() {
-    let root = std::env::temp_dir().join(format!("r-engine-dot-scan-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new("dot-scan");
     for file in [".hidden/value.luau", ".git/x.luau", ".git/objects/ab/cdef"] {
         std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
         std::fs::write(root.join(file), "return 1").unwrap();
@@ -94,7 +95,6 @@ fn a_scan_lists_dot_directories_but_not_what_a_git_directory_below_holds() {
     assert_eq!(node.dirs.get(".git").map(|git| (git.entries.len(), git.dirs.len())), Some((0, 0)), "nothing below a .git is listed");
     // (a .git mounted itself is listed: its mount names it)
     assert!(scan(format!("{path}/.git")).dirs.contains_key("objects"));
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// A flight whose owner panics in its scan wakes its waiters, which scan for themselves, and leaves the key free for
@@ -163,9 +163,8 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
 
     #[test]
     fn a_kept_listing_follows_every_change_below_it() {
-        let root = std::env::temp_dir().join(format!("r-engine-kept-listing-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let _ = std::fs::remove_dir_all(root.with_extension("old"));
+        let dir = crate::test_temp::Temp::new("kept-listing");
+        let root = dir.join("current");
         let path = root.to_string_lossy().replace('\\', "/");
         std::fs::create_dir_all(root.join("Folder")).unwrap();
         std::fs::write(root.join("Folder/a.luau"), "return 1").unwrap();
@@ -179,8 +178,6 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         std::fs::rename(&root, root.with_extension("old")).unwrap();
         std::fs::create_dir_all(root.join("Folder")).unwrap();
         assert!(names(&listed(path.clone())).is_empty());
-        std::fs::remove_dir_all(&root).unwrap();
-        std::fs::remove_dir_all(root.with_extension("old")).unwrap();
     }
 
     const PRIORITY_IDLE: i32 = -15;
@@ -190,9 +187,8 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
     const PRIORITY_HIGHEST: i32 = 2;
 
     /// A folder of its own for a test, `Folder/a.luau` in it: its path and the one listed
-    fn folder(tag: &str) -> (std::path::PathBuf, String) {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("r-engine-kept-{tag}-{}-{nanos}", std::process::id()));
+    fn folder(tag: &str) -> (crate::test_temp::Temp, String) {
+        let root = crate::test_temp::Temp::new(tag);
         std::fs::create_dir_all(root.join("Folder")).unwrap();
         std::fs::write(root.join("Folder/a.luau"), "return 1").unwrap();
         let path = root.to_string_lossy().replace('\\', "/");
@@ -269,7 +265,6 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         end.send(()).unwrap();
         lister.join().unwrap();
         assert_eq!(seen, ["a.luau", "b.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// A change is seen at the first look after it, however many threads looked before it and run on: more than there are
@@ -309,7 +304,6 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
             looker.join().unwrap();
         }
         assert_eq!(seen, ["a.luau", "b.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// A listing is kept past the end of the thread that made it (a service's job runs on a thread of its own), and
@@ -325,7 +319,6 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         assert!((0..20).any(|_| Arc::ptr_eq(&on_a_thread(), &on_a_thread())), "a listing made by a thread that ended is answered again");
         std::fs::rename(root.join("Folder/a.luau"), root.join("Folder/c.luau")).unwrap();
         assert_eq!(on_a_thread().dirs["Folder"].entries.to_vec(), ["c.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
     }
     }
     pub mod data_files {

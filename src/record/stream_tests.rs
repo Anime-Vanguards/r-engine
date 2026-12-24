@@ -95,11 +95,11 @@ fn takes(frames: u32) -> (Vec<Streamed>, Json, rbx_dom_weak::WeakDom) {
         recorder.sample(&engine, frame);
         taken.push(recorder.take().expect("a take"));
     }
-    let out = std::env::temp_dir().join(format!("r-engine-stream-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("stream-test");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
     let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).expect("scene.rbxm");
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
     (taken, playback, scene)
@@ -239,12 +239,12 @@ fn run_script_typed(script_src: &str, frames: u32, options: StreamOptions) -> (V
         recorder.sample(&engine, frame);
         taken.push(recorder.take_typed().expect("a typed take"));
     }
-    let out = std::env::temp_dir().join(format!("r-engine-typed-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("typed-test");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
     let playback = std::fs::read(out.join("playback.json")).unwrap();
     let camera = std::fs::read(out.join("camera.json")).unwrap();
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
     (taken, scene, playback, camera)
@@ -280,12 +280,12 @@ fn run_script_serialized(script_src: &str, frames: u32, options: StreamOptions) 
         recorder.sample(&engine, frame);
         takes.push(recorder.take().expect("a take"));
     }
-    let out = std::env::temp_dir().join(format!("r-engine-ser-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("ser-test");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
     let playback = std::fs::read(out.join("playback.json")).unwrap();
     let camera = std::fs::read(out.join("camera.json")).unwrap();
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
     (takes, scene, playback, camera)
@@ -796,11 +796,11 @@ end)
         assert!(recorder.take_typed().is_none(), "take_typed() must stay None on frame {frame}");
         assert!(recorder.take().is_some());
     }
-    let out = std::env::temp_dir().join(format!("r-engine-ks-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("ks-test");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
     let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
 
@@ -916,15 +916,11 @@ fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_
             let _ = recorder.take().expect("take");
         }
 
-        let out = std::env::temp_dir().join(format!(
-            "r-engine-nw-{mode}-{walk_always}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-        ));
+        let temp = crate::test_temp::Temp::new("nw");
+        let out = temp.join("out");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
         let playback = std::fs::read(out.join("playback.json")).unwrap();
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
         (scene, playback)
@@ -1021,14 +1017,10 @@ fn resampling_same_frame_keeps_takes_and_written_recording_identical() {
         recorder.sample(&engine, 1);
         record_take(&recorder, &mut id_to_name);
 
-        let out = std::env::temp_dir().join(format!(
-            "r-engine-resample-{use_typed}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-        ));
+        let temp = crate::test_temp::Temp::new("resample");
+        let out = temp.join("out");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let written: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
 
@@ -1265,14 +1257,10 @@ fn dirty_skip_records_writes_on_dom_replaced_lighting() {
         let _ = recorder.take().expect("take");
     }
 
-    let out = std::env::temp_dir().join(format!(
-        "r-engine-n2-lighting-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-    ));
+    let temp = crate::test_temp::Temp::new("n2-lighting");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let pb: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
 
@@ -1474,7 +1462,7 @@ fn busy_takes(frames: u32) -> [(Vec<String>, Vec<usize>); 2] {
             held.push(recorder.held());
         }
     }
-    let dir = std::env::temp_dir().join(format!("r-engine-keep-none-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("keep-none");
     assert!(recorders[1].write(&engine, &dir, Map::new()).is_err(), "a recorder that keeps no history writes no recording");
     assert!(
         recorders[1].inner.borrow().records.iter().all(|r| r.properties.is_empty() && r.references.is_empty()),
@@ -1629,11 +1617,11 @@ end)
             looked.push(total - last);
             last = total;
         }
-        let out = std::env::temp_dir().join(format!("r-engine-typed-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let temp = crate::test_temp::Temp::new("typed-test");
+        let out = temp.join("out");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
         let playback = std::fs::read_to_string(out.join("playback.json")).unwrap();
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
         (taken, scene, playback, looked)

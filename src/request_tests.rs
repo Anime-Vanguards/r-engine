@@ -11,8 +11,7 @@ use crate::{
 /// `r-engine run` of `harness` with `extra` arguments, play mode: its summary
 #[inline(never)]
 fn run_harness(name: &str, harness: &str, extra: &[&str]) -> serde_json::Value {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-requests-{name}-{}-{nanos}", std::process::id()));
+    let dir = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let file = dir.join(format!("{name}.luau"));
     std::fs::write(&file, harness).unwrap();
@@ -22,7 +21,6 @@ fn run_harness(name: &str, harness: &str, extra: &[&str]) -> serde_json::Value {
         .collect();
     words.extend(extra.iter().map(|s| s.to_string()));
     let result = run::parse(&words, false).and_then(|args: RecordArgs| run::run_only(&args, &Host::default()));
-    let _ = std::fs::remove_dir_all(&dir);
     result.unwrap_or_else(|error| panic!("{error}"))
 }
 

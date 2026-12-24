@@ -428,8 +428,7 @@ fn a_chunk_carries_the_name_of_the_first_chunk_of_its_text() {
 /// same length that differs in one byte its own. The same in a second engine, which finds the files' texts kept.
 #[test]
 fn a_files_text_and_the_same_text_in_memory_are_one_text() {
-    let folder = std::env::temp_dir().join(format!("r-engine-chunk-text-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::test_temp::Temp::new("chunk-text");
     let text = "shared.ParityKeep[script] = debug.info(1, 'f') return debug.info(1, 's') -- file-share a";
     std::fs::write(folder.join("First.luau"), text).unwrap();
     std::fs::write(folder.join("Second.luau"), text).unwrap();
@@ -459,13 +458,12 @@ fn a_files_text_and_the_same_text_in_memory_are_one_text() {
         );
         check(&ran.errors, &[]);
     }
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// A project's `.config.luau` file mounts as the ModuleScript named `.config`: its aliases resolve and it is not required.
 #[test]
 fn a_mounted_config_file_defines_require_aliases() {
-    let folder = std::env::temp_dir().join(format!("r-engine-alias-config-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let folder = crate::test_temp::Temp::new("alias-config");
     std::fs::create_dir_all(folder.join("lib")).unwrap();
     std::fs::write(folder.join(".config.luau"), "return { luau = { aliases = { Lib = './lib' } } }").unwrap();
     std::fs::write(folder.join("lib").join("Value.luau"), "return 'from lib'").unwrap();
@@ -492,7 +490,6 @@ fn a_mounted_config_file_defines_require_aliases() {
         ],
     );
     check(&ran.errors, &[]);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// debug.loadmodule's chunks are named by their module at each load: they take no earlier chunk's name and give none.

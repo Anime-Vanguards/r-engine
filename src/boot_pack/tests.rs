@@ -1,19 +1,11 @@
 use super::*;
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
+use std::sync::Mutex;
 
 /// Held by the tests that change what the whole process reads from, or count what it reads (files::tests takes it as well)
 pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
-fn temp_dir(name: &str) -> PathBuf {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let id = SEQ.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("r-engine-boot-pack-{name}-{}-{id}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn temp_dir(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 #[test]
@@ -43,7 +35,6 @@ fn rojo_jsonc_changes_invalidate_the_boot_pack() {
         let Some(PackedBjsonResult::Payload(bytes)) = lookup_bjson(&data.to_string_lossy()) else { panic!("missing packed JSONC") };
         assert_eq!(bytes.as_slice(), store::encode_bjson(&serde_json::json!({"count": count})));
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -105,7 +96,6 @@ fn cook_activate_lookup_and_invalidate() {
     std::fs::write(project2.join("r-interface.json"), r#"{"use2022Materials":{"source":true}}"#).unwrap();
     assert!(activate(&pack_path, &project2).is_err());
 
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -165,5 +155,4 @@ fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
     assert_eq!(files::source_bytes_read(), reads_before, "no loose source bytes should be read when served from boot pack");
     assert_eq!(files::text_reads(), text_before, "no FileText fallback reads should occur for normal require()");
 
-    let _ = std::fs::remove_dir_all(&root);
 }

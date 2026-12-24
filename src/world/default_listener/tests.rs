@@ -1,9 +1,8 @@
+
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
-use std::path::PathBuf;
-
 use crate::{launch::Host, record::run};
 
 const SPAWN: &str = r#"local Players = game:GetService("Players")
@@ -64,8 +63,7 @@ Survey("respawn")
 /// it) prints: the audio objects it finds after the spawn and after a respawn, and whether the listener's Attachment faces as the camera
 /// does once a script turned the camera
 fn survey(name: &str, location: Option<u32>) -> Vec<String> {
-    let root: PathBuf = std::env::temp_dir().join(format!("ree-default-listener-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = crate::test_temp::Temp::new(name);
     let write = |path: &str, text: &str| {
         let file = root.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -87,7 +85,6 @@ fn survey(name: &str, location: Option<u32>) -> Vec<String> {
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
     let lines = crate::loopback_tests::lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
     let mut printed = lines.iter().filter_map(|line| line.strip_prefix("client print: ").map(str::to_string));
     // (whatever the place saves, a script may not read it: the recordings' clients said the same)
     let read = printed.next().unwrap_or_default();

@@ -10,7 +10,8 @@ fn folded_files_list_stacks_largest_first() {
     stacks.insert("b;c".into(), (10.4, 2.0));
     stacks.insert("a".into(), (9.6, 0.4));
     stacks.insert("z".into(), (3.5, 1.0));
-    let path = std::env::temp_dir().join(format!("r-engine-folded-test-{}", std::process::id()));
+    let temp = crate::test_temp::Temp::new("folded-test");
+    let path = temp.join("data");
     write_folded(&path, folded(stacks.iter().map(|(stack, (bytes, _))| (stack.as_str(), *bytes)))).unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "a 10\nb;c 10\nz 4\n");
     write_folded(&path, folded(stacks.iter().map(|(stack, (_, counts))| (stack.as_str(), *counts)))).unwrap();

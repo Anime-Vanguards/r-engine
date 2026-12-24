@@ -19,13 +19,12 @@ use crate::{
 };
 
 /// An MP4 file of nothing but headers: `seconds` of a `width` x `height` video
-fn video_file(name: &str, seconds: f64, width: u32, height: u32) -> std::path::PathBuf {
+fn video_file(dir: &std::path::Path, name: &str, seconds: f64, width: u32, height: u32) -> std::path::PathBuf {
     let boxed = |kind: &[u8; 4], contents: &[u8]| [&(contents.len() as u32 + 8).to_be_bytes()[..], kind, contents].concat();
     let header = [&[0; 12][..], &1000_u32.to_be_bytes(), &((seconds * 1000.0) as u32).to_be_bytes(), &[0; 80]].concat();
     let track = [&[0; 76][..], &(width << 16).to_be_bytes(), &(height << 16).to_be_bytes()].concat();
     let movie = [boxed(b"mvhd", &header), boxed(b"trak", &boxed(b"tkhd", &track))].concat();
-    let file = std::env::temp_dir().join(format!("r-engine-videos-{}", std::process::id())).join(name);
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let file = dir.join(name);
     std::fs::write(&file, [boxed(b"ftyp", b"isom0000"), boxed(b"moov", &movie)].concat()).unwrap();
     file
 }
@@ -59,7 +58,8 @@ fn printed(options: Options, source: &str) -> Vec<String> {
 /// while paused and goes on from a written TimePosition; without a Video, or out of a ScreenGui, it is not loaded
 #[test]
 fn a_video_loads_plays_loops_and_ends() {
-    let file = video_file("clip.mp4", 1.0, 640, 360);
+    let dir = crate::test_temp::Temp::new("videos");
+    let file = video_file(&dir, "clip.mp4", 1.0, 640, 360);
     let source = format!("local File = {:?}\n{}", format!("file:///{}", file.to_string_lossy().replace('\\', "/").trim_start_matches('/')), r#"
         local Gui = Instance.new("ScreenGui")
         Gui.Parent = game:GetService("StarterGui")
@@ -116,7 +116,6 @@ fn a_video_loads_plays_loops_and_ends() {
     // (ui/video-frames: a server's script waits for IsLoaded, then plays it)
     let server = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() };
     assert_eq!(printed(server, &source), wanted, "a server");
-    let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
 /// A script's writes of Volume are held within 0 and 10 and of the roll-off distances at 0 or more, the two distances not held against

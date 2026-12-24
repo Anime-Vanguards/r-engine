@@ -20,10 +20,6 @@ use crate::{
     scheduler,
 };
 
-/// Recordings' temporary folders take a number from this as well as the process and the clock: two tests started in one
-/// tick of Windows' clock (100 ns) took the same folder and wrote each other's files into it
-static TEST_DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 thread_local! {
     /// The camera track (camera.json) of this thread's last recording
     static LAST_CAMERA: std::cell::RefCell<Json> = const { std::cell::RefCell::new(Json::Null) };
@@ -125,8 +121,8 @@ fn record_prepared_dyn(options: Options, source: &str, frames: u32, walk_always:
         panic!("harness failed: {message}
 {}", trace.unwrap_or_default());
     }
-    let unique = TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!("r-interface-record-test-{}-{}-{unique}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("record-test");
+    let out = temp.join("out");
     let summary = recorder.write(&engine, &out, Map::new()).expect("write");
     KEPT_WALKS.with(|kept| kept.set(recorder.kept_walks()));
     let read = |name: &str| -> Json { serde_json::from_str(&std::fs::read_to_string(out.join(name)).unwrap()).unwrap() };
@@ -135,7 +131,6 @@ fn record_prepared_dyn(options: Options, source: &str, frames: u32, walk_always:
     LAST_CAMERA.with(|camera| *camera.borrow_mut() = read("camera.json"));
     let bytes = std::fs::read(out.join("scene.rbxm")).unwrap();
     let scene = rbx_binary::from_reader(bytes.as_slice()).expect("scene.rbxm");
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
     (playback, events, scene, summary, bytes)
@@ -529,11 +524,11 @@ fn terrain_cloud_writes_play_on_the_stages_clouds() {
         if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
             panic!("harness failed: {message}");
         }
-        let out = std::env::temp_dir().join(format!("r-interface-record-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let temp = crate::test_temp::Temp::new("record-test");
+        let out = temp.join("out");
         let summary = recorder.write(&engine, &out, Map::new()).expect("write");
         let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
         let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).expect("scene.rbxm");
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
         (playback, scene, summary)
@@ -969,7 +964,7 @@ fn a_bone_whose_track_starts_late_rode_its_part_until_then() {
 /// as they come (the command line's run: a write trace's ~600k lines are not kept in memory).
 #[test]
 fn a_spooled_run_prints_what_a_kept_one_prints() {
-    let root = std::env::temp_dir().join(format!("r-engine-spool-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("spool-test");
     std::fs::create_dir_all(root.join("none")).unwrap();
     let harness = root.join("Lines.luau");
     std::fs::write(
@@ -1001,7 +996,6 @@ fn a_spooled_run_prints_what_a_kept_one_prints() {
         String::from_utf8(bytes).expect("UTF-8")
     };
     let (kept, spooled) = (print(false), print(true));
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(kept, spooled);
     let summary: Json = serde_json::from_str(&kept).expect("one line of JSON");
     let output = summary["output"].as_array().expect("output");
@@ -1017,7 +1011,7 @@ fn a_spooled_run_prints_what_a_kept_one_prints() {
 /// frame did is compared too
 #[test]
 fn a_timing_check_probes_faster_and_slower_clients() {
-    let root = std::env::temp_dir().join(format!("r-engine-record-probes-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("record-probes-test");
     std::fs::create_dir_all(root.join("none")).unwrap();
     // (the harnesses apart from the recordings: a harness's folder is mounted, and a recording's scene.rbxm in it with it)
     std::fs::create_dir_all(root.join("harness")).unwrap();
@@ -1052,7 +1046,6 @@ fn a_timing_check_probes_faster_and_slower_clients() {
     };
     let slower = threshold("slower", 1.5);
     let faster = threshold("faster", 0.9);
-    let _ = std::fs::remove_dir_all(&root);
     let probes = |done: &super::run::Done| -> Vec<(f64, bool)> { done.summary["timing"]["probes"].as_array().unwrap().iter().map(|probe| (probe["factor"].as_f64().unwrap(), probe["hinges"] == true)).collect() };
     // Current calibration: the inverse fidelity endpoints (1/1.35, 1/0.63).
     assert_eq!(probes(&slower).iter().map(|probe| probe.0).collect::<Vec<_>>(), vec![0.741, 1.587]);
@@ -1069,7 +1062,7 @@ fn a_timing_check_probes_faster_and_slower_clients() {
 /// files are gone.
 #[test]
 fn a_timing_check_says_whether_a_recording_hinges_on_sub_frame_timing() {
-    let root = std::env::temp_dir().join(format!("r-engine-record-timing-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("record-timing-test");
     std::fs::create_dir_all(root.join("none")).unwrap();
     // (the harnesses apart from the recordings: a harness's folder is mounted, and a recording's scene.rbxm in it with it)
     std::fs::create_dir_all(root.join("harness")).unwrap();
@@ -1118,7 +1111,6 @@ fn a_timing_check_says_whether_a_recording_hinges_on_sub_frame_timing() {
     assert_eq!(steady.summary["timing"]["hinges"], Json::Bool(false), "{}", steady.summary["timing"]);
     assert!(steady.line.contains("sub-frame timing: no change (tested 0.74x to 1.59x the modelled clock"), "{}", steady.line);
     let budgeted = check(&budgeted, "budgeted");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(budgeted.summary["timing"]["hinges"], Json::Bool(true), "{}", budgeted.summary["timing"]);
     assert_eq!(budgeted.summary["timing"]["first"]["what"], "Part");
     assert!(budgeted.line.contains("hinges on sub-frame timing under"), "{}", budgeted.line);
@@ -1131,7 +1123,7 @@ fn a_timing_check_says_whether_a_recording_hinges_on_sub_frame_timing() {
 /// as events.json holds them, as they come (the command line's recording).
 #[test]
 fn a_spooled_recording_writes_what_a_kept_one_writes() {
-    let root = std::env::temp_dir().join(format!("r-engine-record-spool-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("record-spool-test");
     std::fs::create_dir_all(root.join("none")).unwrap();
     let harness = root.join("Lines.luau");
     std::fs::write(
@@ -1174,7 +1166,6 @@ fn a_spooled_recording_writes_what_a_kept_one_writes() {
         })
     };
     let (kept, spooled) = (record(false), record(true));
-    let _ = std::fs::remove_dir_all(&root);
     for (index, name) in ["scene.rbxm", "playback.json", "events.json", "camera.json", "summary.json"].iter().enumerate() {
         assert!(kept[index] == spooled[index], "{name} differs:\n{}\n---\n{}", String::from_utf8_lossy(&kept[index][..kept[index].len().min(800)]), String::from_utf8_lossy(&spooled[index][..spooled[index].len().min(800)]));
     }
@@ -1193,7 +1184,7 @@ fn a_spooled_recording_writes_what_a_kept_one_writes() {
 
 #[test]
 fn a_harness_requires_its_own_modules() {
-    let root = std::env::temp_dir().join(format!("r-engine-harness-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("harness-test");
     let write = |relative: &str, text: &str| {
         let file = root.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -1239,7 +1230,6 @@ fn a_harness_requires_its_own_modules() {
         assert_eq!(ran.status, "ok", "{harness}: {:?}", ran.failure);
         lines.extend(emulator.output().iter().map(|line| format!("{}: {}", line.kind, line.message)));
     }
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(lines, ["print: Beside parts 3 data Folder", "print: Packed helper", "print: Alone 0"]);
 }
 
@@ -1251,7 +1241,7 @@ fn a_harness_requires_its_own_modules() {
 /// original. A `--context` field named ReadSource does not replace it.
 #[test]
 fn a_harness_reads_a_scripts_source_through_its_context() {
-    let root = std::env::temp_dir().join(format!("r-engine-read-source-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("read-source-test");
     let write = |relative: &str, text: &str| {
         let file = root.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -1300,7 +1290,6 @@ fn a_harness_reads_a_scripts_source_through_its_context() {
         assert_eq!(summary["status"], "ok", "{harness} at {identity}: {summary}");
         lines.extend(summary["output"].as_array().expect("output").iter().map(|line| format!("{harness} {identity} {}: {}", line["kind"].as_str().unwrap_or_default(), line["message"].as_str().unwrap_or_default())));
     }
-    let _ = std::fs::remove_dir_all(&root);
     let mut wanted = Vec::new();
     for (harness, identity) in [("Split", "2"), ("Whole", "2"), ("Whole", "4")] {
         let bad = format!("ReplicatedStorage.RInterfaceFixtures.{harness}:11: ReplicatedStorage.RInterfaceFixtures.{harness}.Bad: invalid JSON module (File contains malformed JSON: JSONC parse error (Unexpected token on line 1 column 7); Rojo refuses the build)");
@@ -1865,8 +1854,7 @@ fn apply_mesh_records_the_initial_size() {
 #[test]
 fn a_file_meshparts_initial_size_is_recorded() {
     use rbx_dom_weak::types::Vector3;
-    let dir = std::env::temp_dir().join(format!("r-engine-initial-size-{}-{}", std::process::id(), TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("initial-size");
     let mut model = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
     let knife = model.insert(
         model.root_ref(),
@@ -1902,7 +1890,6 @@ fn a_file_meshparts_initial_size_is_recorded() {
             }
         },
     );
-    let _ = std::fs::remove_dir_all(&dir);
     for name in ["Loaded", "Cloned", "Moved"] {
         let initial = instance(&scene, &[name]).properties.get(&rbx_dom_weak::ustr("InitialSize"));
         assert!(matches!(initial, Some(Variant::Vector3(size)) if *size == Vector3::new(0.355, 3.0, 0.768)), "{name}: {initial:?}");
@@ -2179,8 +2166,7 @@ fn a_material_variant_switch_is_recorded() {
 /// cleared TextureID.
 #[test]
 fn a_cleared_mesh_part_texture_is_recorded_as_none() {
-    let dir = std::env::temp_dir().join(format!("r-engine-cleared-texture-{}-{}", std::process::id(), TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("cleared-texture");
     let mut model = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
     let textured = |name: &str, uri: &str| {
         rbx_dom_weak::InstanceBuilder::new("MeshPart")
@@ -2216,7 +2202,6 @@ fn a_cleared_mesh_part_texture_is_recorded_as_none() {
             crate::project::mount_at(engine, &mount).unwrap();
         },
     );
-    let _ = std::fs::remove_dir_all(&dir);
     let textures = |name: &str| -> Vec<String> {
         instance(&scene, &[name]).properties.iter().filter_map(|(property, value)| match value {
             Variant::Content(content) => match content.value() {
@@ -2296,7 +2281,7 @@ fn particle_beam_and_trail_texture_reaches_scene_texture_content() {
 /// where it runs; an asset id stays as it is. Before, `checker.png` went into the scene unchanged and r-object refused it.
 #[test]
 fn a_relative_local_texture_is_recorded_as_the_file_read() {
-    let project = std::env::temp_dir().join(format!("r-engine-local-texture-{}-{}", std::process::id(), TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let project = crate::test_temp::Temp::new("local-texture");
     std::fs::create_dir_all(project.join("maps")).unwrap();
     std::fs::write(project.join("checker.png"), b"png").unwrap();
     std::fs::write(project.join("maps/other.png"), b"png").unwrap();
@@ -2339,7 +2324,6 @@ fn a_relative_local_texture_is_recorded_as_the_file_read() {
         .flat_map(|a| a["set"].as_object().unwrap().values().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<_>>())
         .collect();
     assert!(!sets.is_empty() && sets.iter().all(|uri| *uri == file("maps/other.png")), "{sets:?}");
-    let _ = std::fs::remove_dir_all(&project);
 }
 
 /// A SurfaceAppearance AssetService builds from images loaded from assets draws those assets: its
@@ -2895,10 +2879,10 @@ fn a_scene_of_clones_is_the_same_bytes_each_time() {
         let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
         engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
         recorder.sample(&engine, 0);
-        let out = std::env::temp_dir().join(format!("r-engine-scene-bytes-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let temp = crate::test_temp::Temp::new("scene-bytes");
+        let out = temp.join("out");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let bytes = std::fs::read(out.join("scene.rbxm")).unwrap();
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
         bytes
@@ -3275,8 +3259,7 @@ fn references_written_after_an_instance_appears_play_back() {
 /// write entered or left the Workspace, and nothing for a write the engine made (Debris).
 #[test]
 fn trace_writes_names_the_line_of_each_write() {
-    let root = std::env::temp_dir().join(format!("r-engine-trace-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("trace-test");
     let harness = root.join("Trace.luau");
     std::fs::write(
         &harness,
@@ -3324,7 +3307,6 @@ fn trace_writes_names_the_line_of_each_write() {
         mouse: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
     // (Part into Model and Model into Workspace and out are Parent writes; only the Size write is listed;
@@ -3341,8 +3323,7 @@ fn trace_writes_names_the_line_of_each_write() {
 /// attribute set to what it was report nothing.
 #[test]
 fn trace_writes_star_names_every_property_and_attribute_write() {
-    let root = std::env::temp_dir().join(format!("r-engine-trace-star-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("trace-star-test");
     let harness = root.join("TraceStar.luau");
     std::fs::write(
         &harness,
@@ -3393,7 +3374,6 @@ fn trace_writes_star_names_every_property_and_attribute_write() {
         mouse: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
     // (the repeated CastShadow and the repeated attribute change nothing; lines 6, 8, 9, 10 and 12 of the harness)
@@ -3409,9 +3389,7 @@ fn trace_writes_star_names_every_property_and_attribute_write() {
 /// `startup`, what it names `steady` is read apart from the frame loop's `frames` before it.
 #[test]
 fn profile_phase_splits_the_allocation_profile() {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-phase-test-{}-{stamp}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("phase-test");
     let harness = root.join("Phase.luau");
     std::fs::write(
         &harness,
@@ -3464,7 +3442,6 @@ fn profile_phase_splits_the_allocation_profile() {
     drop(guard);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let text = std::fs::read_to_string(&profile).expect("profile");
-    let _ = std::fs::remove_dir_all(&root);
     // bytes the harness's functions allocated, by the phase at the head of their stacks
     let bytes = |phase: &str, function: &str| -> u64 {
         text.lines()
@@ -3483,8 +3460,7 @@ fn profile_phase_splits_the_allocation_profile() {
 /// counted.
 #[test]
 fn census_names_the_line_behind_what_accumulates() {
-    let root = std::env::temp_dir().join(format!("r-engine-census-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("census-test");
     let harness = root.join("Census.luau");
     std::fs::write(
         &harness,
@@ -3535,7 +3511,6 @@ fn census_names_the_line_behind_what_accumulates() {
         mouse: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
     let census: Json = serde_json::from_str(lines.last().expect("output")).expect("census json");
@@ -3574,8 +3549,7 @@ fn census_names_the_line_behind_what_accumulates() {
 /// property holder let go is freed by the next report.
 #[test]
 fn holders_name_what_keeps_an_orphan_tree_alive() {
-    let root = std::env::temp_dir().join(format!("r-engine-holders-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("holders-test");
     let harness = root.join("Holders.luau");
     std::fs::write(
         &harness,
@@ -3623,7 +3597,6 @@ fn holders_name_what_keeps_an_orphan_tree_alive() {
         mouse: false,
     };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
     let reports: Vec<Json> = lines.iter().filter_map(|line| serde_json::from_str(line).ok()).filter(|report: &Json| report["type"] == "holders").collect();
@@ -3648,7 +3621,7 @@ fn holders_name_what_keeps_an_orphan_tree_alive() {
 /// name map ([`crate::project::STUDIO_NAME_MAP`]: names a file system cannot hold), and a client mount keeps the file names.
 #[test]
 fn a_harness_reseeds_its_run_and_a_server_mount_takes_studio_names() {
-    let root = std::env::temp_dir().join(format!("r-engine-seed-names-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("seed-names-test");
     let write = |relative: &str, text: &str| {
         let file = root.join(relative);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -3700,7 +3673,6 @@ fn a_harness_reseeds_its_run_and_a_server_mount_takes_studio_names() {
             printed.push(format!("{run_context} {}: {}", line["kind"].as_str().unwrap_or_default(), line["message"].as_str().unwrap_or_default()));
         }
     }
-    let _ = std::fs::remove_dir_all(&root);
     assert!(printed.iter().any(|line| line.starts_with("server print: seeds true true false ") && line.contains("Context.SetRandomSeed: a finite number expected")), "{printed:?}");
     for wanted in [
         "server print: names A.B.C.,Gaze: Stone",
@@ -3715,7 +3687,7 @@ fn a_harness_reseeds_its_run_and_a_server_mount_takes_studio_names() {
 /// connections made to it, with its arguments; an unknown event or a table argument raises.
 #[test]
 fn a_harness_fires_an_engine_event_to_its_connections() {
-    let root = std::env::temp_dir().join(format!("r-engine-fire-event-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("fire-event-test");
     std::fs::create_dir_all(root.join("place")).unwrap();
     std::fs::write(
         root.join("Harness.luau"),
@@ -3743,7 +3715,6 @@ fn a_harness_fires_an_engine_event_to_its_connections() {
     let mut bytes = Vec::new();
     done.print(&mut bytes).expect("printed");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&root);
     let summary: Json = serde_json::from_str(&String::from_utf8(bytes).expect("UTF-8")).expect("one line of JSON");
     let printed: Vec<String> = summary["output"].as_array().expect("output").iter().map(|line| line["message"].as_str().unwrap_or_default().to_string()).collect();
     let line = printed.iter().find(|line| line.starts_with("speeds ")).unwrap_or_else(|| panic!("{printed:?}"));
@@ -3755,7 +3726,7 @@ fn a_harness_fires_an_engine_event_to_its_connections() {
 /// carries one, a copy of what was fired (writing the harness's buffer afterwards does not reach the handler's).
 #[test]
 fn a_harness_fires_a_remote_with_a_buffer() {
-    let root = std::env::temp_dir().join(format!("r-engine-fire-buffer-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("fire-buffer-test");
     std::fs::create_dir_all(root.join("place")).unwrap();
     std::fs::write(
         root.join("Harness.luau"),
@@ -3781,7 +3752,6 @@ fn a_harness_fires_a_remote_with_a_buffer() {
     let mut bytes = Vec::new();
     done.print(&mut bytes).expect("printed");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&root);
     let summary: Json = serde_json::from_str(&String::from_utf8(bytes).expect("UTF-8")).expect("one line of JSON");
     let printed: Vec<String> = summary["output"].as_array().expect("output").iter().map(|line| line["message"].as_str().unwrap_or_default().to_string()).collect();
     assert!(printed.iter().any(|line| line == "heard true buffer abc 7"), "{printed:?}");
@@ -3848,12 +3818,11 @@ fn studio_only_placeholders_are_not_drawn_whenever_they_are_built() {
             scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
             recorder.sample(&engine, frame);
         }
-        let unique = TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let out = std::env::temp_dir().join(format!("r-interface-record-test-{}-{}-{unique}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let temp = crate::test_temp::Temp::new("record-test");
+        let out = temp.join("out");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
         let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
-        let _ = std::fs::remove_dir_all(&out);
         drop(lua);
         engine.teardown();
         (playback, scene)
@@ -4163,16 +4132,11 @@ fn a_failed_scene_write_leaves_no_playback_json() {
     recorder.sample(&engine, 0);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
     recorder.sample(&engine, 1);
-    let unique = TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!(
-        "r-interface-scene-fail-{}-{}-{unique}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
-    ));
+    let temp = crate::test_temp::Temp::new("scene-fail");
+    let out = temp.join("out");
     std::fs::create_dir_all(out.join("scene.rbxm")).expect("blocking dir");
     let err = recorder.write(&engine, &out, Map::new()).expect_err("scene.rbxm write should fail");
     let playback_exists = out.join("playback.json").exists();
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
     assert!(err.contains("scene.rbxm"), "expected scene.rbxm error, got: {err}");
@@ -4224,15 +4188,10 @@ fn playback_json_is_compact_and_lossless() {
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
     }
-    let unique = TEST_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!(
-        "r-engine-compact-playback-{}-{}-{unique}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
-    ));
+    let temp = crate::test_temp::Temp::new("compact-playback");
+    let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
     let raw = std::fs::read(out.join("playback.json")).expect("read playback.json");
-    let _ = std::fs::remove_dir_all(&out);
     drop(lua);
     engine.teardown();
 
@@ -4601,7 +4560,7 @@ fn harness_lines_with(name: &str, harness: &str, children: &[(&str, &str)], serv
 
 /// The run summary [`harness_lines_with`] reads, as the run printed it
 fn harness_summary(name: &str, harness: &str, children: &[(&str, &str)], server: bool, extra: &[&str]) -> String {
-    let root = std::env::temp_dir().join(format!("r-engine-{name}-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new(name);
     std::fs::create_dir_all(root.join("place")).unwrap();
     std::fs::write(root.join("Harness.luau"), harness).unwrap();
     if !children.is_empty() {
@@ -4622,7 +4581,6 @@ fn harness_summary(name: &str, harness: &str, children: &[(&str, &str)], server:
     let mut bytes = Vec::new();
     done.print(&mut bytes).expect("printed");
     drop(emulator);
-    let _ = std::fs::remove_dir_all(&root);
     String::from_utf8(bytes).expect("UTF-8")
 }
 
@@ -5275,8 +5233,7 @@ fn http_enabled_flag_lets_requests_reach_the_harness() {
 end
 "##;
     let snapshot = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/http-enabled.rbxlx").to_string_lossy().into_owned();
-    let projects = std::env::temp_dir().join(format!("r-engine-http-enabled-rojo-{}", std::process::id()));
-    std::fs::create_dir_all(&projects).unwrap();
+    let projects = crate::test_temp::Temp::new("http-enabled-rojo");
     let project = |on: bool| {
         let file = projects.join(format!("{on}.project.json"));
         std::fs::write(&file, format!(r#"{{"name":"g","tree":{{"$className":"DataModel","HttpService":{{"$properties":{{"HttpEnabled":{on}}}}}}}}}"#)).unwrap();
@@ -5296,7 +5253,6 @@ end
     ] {
         assert_eq!(harness_lines("http-enabled", harness, true, extra), expected, "{extra:?}");
     }
-    let _ = std::fs::remove_dir_all(&projects);
 }
 
 /// In a loopback run `--identity 4` puts each side's harness in that side's Studio VM: a game script on either side keeps its own

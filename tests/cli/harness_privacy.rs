@@ -9,15 +9,12 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
 };
 
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-privacy-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
-    root
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 fn write(root: &Path, file: &str, text: &str) {
@@ -118,7 +115,6 @@ fn the_harness_modules_are_its_own_and_the_games_get_copies() {
             assert_eq!(lines.first().map(String::as_str), Some("harness 1"), "{form} at identity {identity}");
             assert_eq!(lines.last().map(String::as_str), Some(last), "{form} at identity {identity}");
         }
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 
@@ -145,7 +141,6 @@ return Harness
     );
     // (at identities 4 and 5 the harness's VM is the Studio VM, whose `shared` is its own: the matrix above covers them)
     assert_eq!(run(&root, "2"), ["the early copy is the harness export false table", "ran"]);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A run of a place made of `files` (relative path, text) with harness `Guard.luau`, as `run` does, at `identity`
@@ -171,9 +166,7 @@ fn run_place_for(name: &str, files: &[(&str, &str)], identity: &str, seconds: &s
     for (file, text) in files {
         write(&root, file, text);
     }
-    let lines = run_for(&root, identity, seconds);
-    let _ = std::fs::remove_dir_all(&root);
-    lines
+    run_for(&root, identity, seconds)
 }
 
 const COUNTER: &str = "local Count = 0 return { Next = function() Count += 1 return Count end }";
@@ -383,7 +376,6 @@ fn a_loopback_harness_keeps_its_threads_and_modules_on_both_sides_whatever_its_e
             );
             assert_eq!(lines, expected, "{form} at identity {identity}");
         }
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 
@@ -484,7 +476,6 @@ coroutine.resume(shared.Requester)",
     let lines = messages_of(&summary_with(&root, "2", "1.5", &[]));
     assert!(lines.contains(&"the request false denied".to_string()), "{lines:?}");
     assert!(lines.contains(&"the wait after it lasted its time true".to_string()), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A handler the harness itself resumes with coroutine.resume (not the scheduler) answers its request when it ends, once, at
@@ -544,7 +535,6 @@ end"
             assert_eq!(lines.iter().filter(|line| line.contains(&format!("raised for {key}"))).count(), 1, "identity {identity}, {key}: {lines:?}");
         }
         assert_eq!(summary["errors"], 2, "identity {identity}: {summary}");
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 
@@ -605,7 +595,6 @@ print('the request went on', pcall(Store.GetAsync, Store, 'spin'))",
     let lines = messages_of(&summary);
     assert!(lines.contains(&"the request went on true nil".to_string()), "{lines:?}");
     assert_eq!(lines.iter().filter(|line| line.contains("exhausted allowed execution time")).count(), 1, "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A handler replaced and then cleared (Context.OnRequest(nil)) after it ran keeps nothing it captured alive, and its invocation
@@ -651,7 +640,6 @@ print('quick', pcall(Store.GetAsync, Store, 'quick'))",
     for line in ["quick true nil", "slow false old answer", "the cleared handler state is gone true"] {
         assert!(lines.contains(&line.to_string()), "{line}: {lines:?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A handler that stops another, unrelated Script and then answers answers its request: whether it answers at once, after a timer or
@@ -710,7 +698,6 @@ end",
         let went_on = lines.iter().filter(|line| line.starts_with(&format!("went on {key} "))).collect::<Vec<_>>();
         assert_eq!(went_on, [&format!("went on {key} true")], "{key}: {lines:?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A rejection is the handler's string as it is, its bytes whatever they are: a SetAsync the handler rejects with `string.char(0xE9)`
@@ -832,7 +819,6 @@ print('game', Took().Next())",
         assert!(lines.contains(&line), "{line}: {lines:?}");
     }
     assert!(!lines.iter().any(|line| line == "harness 3" || line == "game 2"), "{lines:?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// At identity 2 game code never obtains nor sets the harness's environment, wherever it runs: on the harness's thread, which a game
@@ -943,7 +929,6 @@ end",
     ] {
         assert!(lines.contains(&line.to_string()), "{line}: {lines:?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// getfenv and setfenv of one's own are as they were, at every identity and in an Actor: the harness (in the game's VM at
@@ -1063,5 +1048,4 @@ end");
         "setfenv(99, {}) direct ccalls=401 newstrings=1 strbytes=32400 allocbytes=106 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:19: invalid argument #1 to 'setfenv' (invalid level)",
     ];
     assert_eq!(lines, expected);
-    let _ = std::fs::remove_dir_all(&root);
 }

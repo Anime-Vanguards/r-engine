@@ -16,6 +16,7 @@ fn the_switch_of_the_tests_is_on() {
 }
 
 pub use r_engine::*;
+pub use r_engine_test_help::test_temp;
 pub mod world {
     pub use r_engine::world::*;
     pub(crate) mod model_bounds_tests;

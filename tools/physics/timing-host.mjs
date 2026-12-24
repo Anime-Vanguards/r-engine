@@ -20,7 +20,7 @@ export function atReferenceClock(samples, time) {
 
 // A timing lane runs one command on a core that no other work is scheduled on and reports how quiet the core was:
 // `<launcher> lane --quiet --report <file> -- <command...>`. R_ENGINE_PHYSICS_LANE names the launcher; "off" times without one.
-let laneLauncher, laneSequence = 0;
+let laneLauncher;
 function timingLaneLauncher() {
 	if (laneLauncher !== undefined) return laneLauncher;
 	let launcher = process.env.R_ENGINE_PHYSICS_LANE;
@@ -64,10 +64,11 @@ function cpuSnapshot() {
 export function measureREngine(run) {
 	const previous = process.env.RAYON_NUM_THREADS;
 	const launcher = timingLaneLauncher();
+	const reports = launcher && fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-timing-lane-"));
 	process.env.RAYON_NUM_THREADS = "1";
 	try {
 		for (let retries = 0; ; retries++) {
-			const report = path.join(os.tmpdir(), `r-engine-timing-lane-${process.pid}-${laneSequence++}.json`);
+			const report = reports && path.join(reports, `${retries}.json`);
 			let onLane = false;
 			const lane = (command, args) => {
 				if (!launcher) return [command, args];
@@ -84,7 +85,6 @@ export function measureREngine(run) {
 				startedAt, durationMs: Date.now() - startedAt };
 			if (onLane) {
 				try { host.lane = JSON.parse(fs.readFileSync(report, "utf8")); } catch { host.lane = { reserved: false, quiet: false, note: "no lane report" }; }
-				fs.rmSync(report, { force: true });
 				if (retries) host.lane.retries = retries;
 				const ghz = host.lane.coreGhz?.run;
 				if (ghz > 0) host.clock = { ghz, referenceGhz: referenceClockGhz, scale: ghz / referenceClockGhz };
@@ -97,6 +97,7 @@ export function measureREngine(run) {
 	} finally {
 		if (previous === undefined) delete process.env.RAYON_NUM_THREADS;
 		else process.env.RAYON_NUM_THREADS = previous;
+		if (reports) fs.rmSync(reports, { recursive: true, force: true });
 	}
 }
 

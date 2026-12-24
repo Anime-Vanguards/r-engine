@@ -10,11 +10,8 @@ use std::path::{Path, PathBuf};
 use crate::{launch::Host, record::run};
 
 /// A scratch folder of its own for a test
-fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("r-engine-rojo-run-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch(name: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(name)
 }
 
 fn write(root: &Path, files: &[(&str, &str)]) {
@@ -114,7 +111,6 @@ fn a_rojo_project_mounts_its_tree_where_rojo_puts_it() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = game.join("default.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in [
         "print: shared ModuleScript hello from shared",
@@ -180,7 +176,6 @@ fn a_projects_starter_player_scripts_are_locked_by_class() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = game.join("default.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in [
         "print: StarterPlayerScripts Cannot change Parent of type StarterPlayerScripts | Cannot change Parent of type StarterPlayerScripts | The Parent property of StarterPlayer.StarterPlayerScripts is locked | true",
@@ -224,7 +219,6 @@ fn a_root_project_combines_a_datamodel_project_and_a_workspace_project() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = root.join("game.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.05"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in ["print: shared 7", "print: server Script", "print: map Folder Part true"] {
         assert!(lines.iter().any(|line| line == wanted), "{wanted}: {lines:?}");
@@ -262,7 +256,6 @@ fn a_rojo_tree_names_the_places_own_instances_without_a_class() {
     );
     let (project, harness) = (root.join("place.project.json").to_string_lossy().into_owned(), root.join("harness.luau").to_string_lossy().into_owned());
     let (_, lines) = run_words(&["--rojo", &project, "--harness", &harness, "--seconds", "0.2", "--mode", "play"]);
-    let _ = std::fs::remove_dir_all(&root);
     for wanted in [
         "print: StarterPlayer StarterPlayerScripts StarterPlayerScripts 1",
         "print: StarterPlayer StarterCharacterScripts StarterCharacterScripts 1",
@@ -298,7 +291,6 @@ fn a_rojo_place_boots_its_server_and_client_scripts() {
     );
     let project = root.join("place.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--rojo", &project, "--seconds", "0.5", "--run-context", "loopback"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in ["server print: server main true 7", "client print: client main true 7 PlayerScripts"] {
         assert_eq!(lines.iter().filter(|line| *line == wanted).count(), 1, "{wanted}: {lines:?}");
@@ -337,7 +329,6 @@ fn a_rojo_project_folder_is_the_place_root_for_studio_names() {
         let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.05", "--run-context", run_context]);
         printed.extend(lines.into_iter().map(|line| format!("{run_context} {line}")));
     }
-    let _ = std::fs::remove_dir_all(&root);
     for wanted in ["server print: names Gaze: Stone", "client print: names Gaze Stone"] {
         assert!(printed.iter().any(|line| line == wanted), "{wanted}: {printed:?}");
     }
@@ -408,7 +399,7 @@ fn write_ref_model(file: &Path) {
 }
 
 /// A fixture case copied to a scratch folder, with the model file it names
-fn properties_case(case: &str) -> PathBuf {
+fn properties_case(case: &str) -> crate::test_temp::Temp {
     let root = scratch(&format!("properties-{case}"));
     copy_tree(&properties_data().join(case), &root);
     match case {
@@ -476,7 +467,6 @@ fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
         let root = properties_case(case);
         let project = root.join("default.project.json").to_string_lossy().into_owned();
         let (dumped, expected, lines) = dumped_beside_rojos(&root, &["--rojo", &project], |_| true);
-        let _ = std::fs::remove_dir_all(&root);
         assert_eq!(dumped, expected, "{case}");
         // (Rojo warns of a Name it ignores and of a Ref attribute that is no string, and of nothing else these projects give)
         let warnings: Vec<&String> = lines.iter().filter(|line| line.starts_with("warn:")).collect();
@@ -495,7 +485,6 @@ fn a_roots_service_folder_gives_the_service_its_meta_file() {
     let root = properties_case("serviceMeta");
     let src = root.join("src").to_string_lossy().into_owned();
     let (dumped, expected, lines) = dumped_beside_rojos(&root, &["--roots", &src], |line| !line.starts_with("ServerStorage") && !line.starts_with("SoundService .DistanceFactor"));
-    let _ = std::fs::remove_dir_all(&root);
     assert!(expected.iter().any(|line| line == "Workspace .Gravity = 50"), "{expected:?}");
     assert_eq!(dumped, expected);
     for own in ["ServerStorage @fromMeta = boolean:true", "ServerStorage #tags = meta", "SoundService .DistanceFactor = 2"] {
@@ -512,7 +501,6 @@ fn service_folders_are_rojos(case: &str, nodes: &[&str], made: &[(&str, &str, &s
         let root = properties_case(case);
         let at = root.join(if roots { "src" } else { "default.project.json" }).to_string_lossy().into_owned();
         let (dumped, expected, lines) = dumped_beside_rojos(&root, &[if roots { "--roots" } else { "--rojo" }, &at], |line| !roots || !nodes.iter().any(|node| line.starts_with(node)));
-        let _ = std::fs::remove_dir_all(&root);
         assert_eq!(dumped, expected, "{case}, --roots: {roots}");
         let mut warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/")).collect();
         warnings.sort();
@@ -643,7 +631,6 @@ fn what_rojo_refuses_of_a_services_folder_is_reported() {
             ],
         );
         let (summary, lines) = run_words(&["--harness", &root.join("Harness.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy(), "--mode", "edit", "--seconds", "0.05"]);
-        let _ = std::fs::remove_dir_all(&root);
         assert_eq!(summary["status"], "ok", "{name}: {lines:?}");
         let folder = format!("{}/", root.to_string_lossy().replace('\\', "/"));
         let warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/").replace(&folder, "")).collect();
@@ -699,7 +686,6 @@ fn a_services_meta_file_rojo_refuses_is_reported() {
     let project = root.join("default.project.json").to_string_lossy().into_owned();
     let src = root.join("src").to_string_lossy().into_owned();
     let runs = [["--rojo", &project], ["--roots", &src]].map(|words| run_words(&[&["--harness", &harness, "--mode", "edit", "--seconds", "0.05"], &words[..]].concat()));
-    let _ = std::fs::remove_dir_all(&root);
     let folder = root.to_string_lossy().replace('\\', "/");
     let refused = [
         ("Lighting", "className NoSuchClass is no class r-engine knows (Rojo builds an instance of that class name, named Lighting, not the service); not applied"),
@@ -739,7 +725,6 @@ fn a_rojo_projects_values_no_script_reads_are_on_the_instances() {
     for mount in &tree.mounts {
         crate::project::mount_at(&engine, mount).unwrap();
     }
-    let _ = std::fs::remove_dir_all(&root);
     let game = engine.world().game;
     let state = engine.state.borrow();
     let reflection = &engine.reflection;
@@ -824,7 +809,6 @@ fn a_rojo_projects_values_rojo_refuses_are_reported_in_its_words() {
     std::fs::write(&project, r#"{"name": "Probe", "tree": {"$className": "DataModel", "ReplicatedStorage": {"Pkg": {"$path": "pkg"}}}}"#).unwrap();
     std::fs::write(root.join("Harness.luau"), "return function() print('pkg', game:GetService('ReplicatedStorage').Pkg.src.m.ClassName) end").unwrap();
     let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project.to_string_lossy(), "--mode", "edit", "--seconds", "0.05"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert!(lines.iter().any(|line| line == "print: pkg ModuleScript"), "{lines:?}");
     let refusal = "default.project.json: not a valid Rojo project (Failed to deserialize JSON: tree's $properties is not an object; Rojo refuses the build); the directory mounts as it is";
     assert!(lines.iter().any(|line| line.starts_with("warn: ") && line.ends_with(refusal)), "{lines:?}");
@@ -858,7 +842,6 @@ fn a_folders_own_project_keeps_a_node_whose_optional_path_is_missing() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = root.join("place/default.project.json").to_string_lossy().into_owned();
     let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert!(lines.iter().any(|line| line == "print: config Configuration 1 BoolValue nil"), "{lines:?}");
     assert!(!lines.iter().any(|line| line.starts_with("warn:")), "{lines:?}");
 }
@@ -884,7 +867,6 @@ fn a_rojo_target_on_a_property_that_is_no_ref_is_reported_in_rojos_words() {
     let project = root.join("place/default.project.json").to_string_lossy().into_owned();
     let context = serde_json::json!({ "KitPath": root.join("kit").to_string_lossy() }).to_string();
     let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05", "--context", &context]);
-    let _ = std::fs::remove_dir_all(&root);
     let warnings: Vec<&String> = lines.iter().filter(|line| line.starts_with("warn:")).collect();
     assert_eq!(
         warnings,
@@ -917,7 +899,6 @@ fn a_rojo_property_rbx_binary_cannot_write_is_left_out() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = root.join("place/default.project.json").to_string_lossy().into_owned();
     let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05"]);
-    let _ = std::fs::remove_dir_all(&root);
     let lines: Vec<String> = lines.iter().map(|line| line.replace(&*root.to_string_lossy(), "<root>")).collect();
     assert_eq!(lines, ["print: decals 0.5 0.25 Model"], "{lines:#?}");
 }
@@ -975,7 +956,6 @@ fn a_services_path_to_a_model_file_gives_the_service_its_contents() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = game.join("default.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in [
         "print: workspace 80 -100 desert Part true SpawnLocation",
@@ -1015,7 +995,6 @@ fn a_services_path_to_another_file_is_refused() {
     let model = mount("Model.model.json").unwrap_err();
     let two = mount("Two.rbxmx").unwrap_err();
     let empty = mount("Empty.model.json");
-    let _ = std::fs::remove_dir_all(&root);
     assert!(script.contains("only a model file (.model.json, .rbxm, .rbxmx) whose top instance is a Workspace can stand for a service"), "{script}");
     assert!(model.contains("the model's top instance is a Model, not a Workspace; Rojo builds a Model named Workspace, not the service"), "{model}");
     assert!(two.contains("Rojo currently only supports model files with one top-level instance (this one has 2)"), "{two}");

@@ -47,8 +47,8 @@ fn read(path: &std::path::Path) -> Vec<(String, u64)> {
 
 /// Runs [`PROBE`] under an allocation profile taking one sample per `step` bytes.
 fn profile(step: u64) -> Profile {
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let path = std::env::temp_dir().join(format!("r-engine-alloc-profile-{}-{step}-{stamp}", std::process::id()));
+    let temp = crate::test_temp::Temp::new("alloc-profile");
+    let path = temp.join("data");
     let lua = Lua::new();
     luau_profile::begin_allocations(path.clone(), step);
     let guard = luau_profile::ProfileGuard;
@@ -143,8 +143,8 @@ fn the_engine_step_has_its_own_row_in_the_host_time_profile() {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let path = std::env::temp_dir().join(format!("r-engine-time-profile-{}-{stamp}", std::process::id()));
+    let temp = crate::test_temp::Temp::new("time-profile");
+    let path = temp.join("data");
     let lua = Lua::new();
     assert!(luau_profile::begin_time_at(path.clone(), false, false));
     let guard = luau_profile::ProfileGuard;
@@ -178,7 +178,8 @@ fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
-    let out = std::env::temp_dir().join(format!("r-engine-hook-readings-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let temp = crate::test_temp::Temp::new("hook-readings");
+    let out = temp.join("out");
     let session = kinds.map(|kinds| crate::profiler::Session::begin(crate::profiler::Config { print: false, ..crate::profiler::Config::new(kinds, out.clone()) }));
     luau_profile::install(&lua);
     let run = |source: &str| {
@@ -207,7 +208,6 @@ fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
     if let Some(session) = session {
         crate::profiler::collect(&lua);
         let _ = session.finish(crate::profiler::Run::default());
-        let _ = std::fs::remove_dir_all(&out);
     }
     engine.state.borrow().output.entries.iter().map(|entry| entry.message.clone()).collect()
 }
@@ -234,8 +234,8 @@ fn hooking_the_vm_for_a_profile_leaves_what_a_script_reads_of_memory_as_it_was()
 #[test]
 fn a_started_profile_holds_the_profile_lock_until_its_guard_drops() {
     use std::sync::TryLockError;
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let path = std::env::temp_dir().join(format!("r-engine-lock-profile-{}-{stamp}", std::process::id()));
+    let temp = crate::test_temp::Temp::new("lock-profile");
+    let path = temp.join("data");
     luau_profile::begin_allocations(path.clone(), 1024);
     let guard = luau_profile::ProfileGuard;
     let blocked = std::thread::spawn(|| matches!(luau_profile::TEST_LOCK.try_lock(), Err(TryLockError::WouldBlock))).join().unwrap();

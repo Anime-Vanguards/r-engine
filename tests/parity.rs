@@ -15,10 +15,7 @@ use std::{
     collections::HashSet,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicU64, Ordering},
 };
-
-static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// What one probe printed against the real engine's lines: the expected lines, in order, and the ones r-engine did not
 /// print (known differences included), each with the line r-engine printed in its place ([`differences`]).
@@ -51,12 +48,8 @@ fn record(set: &str, rows: &[Row]) {
     std::fs::write(dir.join(format!("probes-{set}.json")), serde_json::to_string(&rows).unwrap()).unwrap();
 }
 
-fn scratch_dir(label: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("r-engine-parity-{label}-{}-{nanos}-{seq}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn scratch_dir(label: &str) -> crate::test_temp::Temp {
+    crate::test_temp::Temp::new(label)
 }
 
 /// The wall-clock cap of a probe's second run, alone, after it hit its 60 s cap in the batch ([`run_batch`])
@@ -112,7 +105,6 @@ fn a_batch_starts_its_probes_with_a_script_timeout_first() {
     let empty = scratch.join("empty");
     let probe = probe_job(&scratch, &empty, "timeout_points", &std::fs::read_to_string(parity_dir().join("probes").join("timeout_points.luau")).unwrap(), false, true);
     assert_eq!(longest_first(&[job("a", false), probe]), [1, 0], "timeout_points runs with its script timeout");
-    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// One `r-engine run --batch` of `jobs` on `workers` worker threads (`None`: the batch's default, one per CPU up to the number of jobs),
@@ -666,7 +658,6 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
         }
         rows.push(Row { name: name.to_string(), expected, differ });
     }
-    let _ = std::fs::remove_dir_all(&scratch);
     record("loopback", &rows);
     assert!(!names.is_empty(), "no paired probe");
     assert!(failures.is_empty(), "{} new differences from the real engine (node tools/parity/run.mjs --loopback --diff):\n{}", failures.len(), failures.join("\n"));
@@ -794,7 +785,6 @@ fn check(server: bool, real_assets: bool) {
         }
         rows.push(Row { name: name.to_string(), expected, differ });
     }
-    let _ = std::fs::remove_dir_all(&scratch);
     if !real_assets {
         record(side, &rows);
     }
@@ -810,3 +800,6 @@ fn check(server: bool, real_assets: bool) {
     };
     assert!(failures.is_empty(), "{} new differences from the real engine ({command}):\n{}", failures.len(), failures.join("\n"));
 }
+
+#[path = "../src/test_temp.rs"]
+mod test_temp;

@@ -121,10 +121,9 @@ fn binary_without_cache() {
 #[test]
 fn a_consumer_keeps_its_checkout_and_dot_fallback() {
     // (kept when the test fails, so the files can be looked at)
-    let root = std::env::temp_dir().join(format!("r-engine-consumer-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::test_temp::Temp::new("consumer");
     // the temporary folder may be reached through a link (macOS /var is /private/var), while the child reports real paths
-    let root = std::fs::canonicalize(root).unwrap();
+    let root = std::fs::canonicalize(&root).unwrap();
     // Windows canonical paths have a verbatim prefix (\\?\C:\...), while current_dir and child tools report ordinary paths
     #[cfg(windows)]
     let root = {
@@ -191,7 +190,6 @@ fn a_consumer_keeps_its_checkout_and_dot_fallback() {
     }
     std::fs::remove_file(host.join("Cargo.lock")).unwrap();
     assert_eq!(checkout_of(&binary), None);
-    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// The consumer checks must also work when the temporary folder is reached through a link (a symlink, or a junction on
@@ -200,7 +198,7 @@ fn a_consumer_keeps_its_checkout_and_dot_fallback() {
 fn consumer_checks_accept_a_linked_temporary_folder() {
     // node makes the link `argv[2]` to the folder `argv[1]`: a Windows junction needs no privilege, a symlink would
     const MAKE_LINK: &str = "require('node:fs').symlinkSync(process.argv[1], process.argv[2], process.platform === 'win32' ? 'junction' : 'dir')";
-    let root = std::env::temp_dir().join(format!("r-engine-consumer-linked-{}", std::process::id()));
+    let root = crate::test_temp::Temp::new("consumer-linked");
     let real = root.join("real");
     let linked = root.join("linked temp");
     std::fs::create_dir_all(&real).unwrap();
@@ -221,5 +219,7 @@ fn consumer_checks_accept_a_linked_temporary_folder() {
     std::fs::remove_file(&linked).unwrap();
     #[cfg(windows)]
     std::fs::remove_dir(&linked).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[path = "../../src/test_temp.rs"]
+mod test_temp;
