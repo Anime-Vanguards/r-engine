@@ -367,7 +367,7 @@ impl Voxels {
         }
         let mut found = false;
         self.chunks_within(split(lo).0, split(hi).0, |chunk| {
-            let (from, to) = ((chunk * CHUNK).max(lo), (chunk * CHUNK + CHUNK - 1).min(hi));
+            let (from, to) = ((chunk * CHUNK).max(lo), (chunk * CHUNK + IVec3::splat(CHUNK - 1)).min(hi));
             found = found || (from.x..=to.x).any(|x| (from.y..=to.y).any(|y| (from.z..=to.z).any(|z| !self.get(IVec3::new(x, y, z)).is_empty())));
         });
         found
