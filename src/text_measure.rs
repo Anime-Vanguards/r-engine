@@ -504,6 +504,11 @@ pub fn wrap(pens: &[i64], spaces: &[bool], limit: i64, mut line: impl FnMut(std:
     start
 }
 
+/// The whole device px [`measure`] breaks lines at for a `limit`: all a layout has of it
+pub fn wrap_width(limit: f64, dpi: f64) -> i64 {
+    if limit.is_finite() { f32r(limit * dpi).floor() as i64 } else { i64::MAX }
+}
+
 /// [`measure`], and the advance in device px of the last run of spaces or tabs on the text's last line (0 without one:
 /// `TextMeasure::last_run`)
 pub fn measure_runs(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) -> (f64, f64, f64) {
@@ -513,7 +518,7 @@ pub fn measure_runs(face: Sized, text: &str, size: f64, limit: f64, dpi: f64) ->
     let scales = table.scales(pixels as i64);
     let source_sans = &fonts.tables[fonts.source_sans];
     let fallback = (source_sans, source_sans.scales(pixels as i64).0);
-    let limit = if limit.is_finite() { f32r(limit * dpi).floor() as i64 } else { i64::MAX };
+    let limit = wrap_width(limit, dpi);
     let (mut pens, mut spaces) = (Vec::new(), Vec::new());
     let (mut pen, mut lettered) = (0, false);
     let mut widest: i64 = 0;

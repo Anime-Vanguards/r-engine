@@ -242,14 +242,25 @@ pub fn billboard_scaled(box_w: f64, box_h: f64, at: impl Fn(f64) -> (f64, f64)) 
     }
     // (the larger the factor, the narrower the lines: the ones that fit run from 0 to the largest, no taller than one line's)
     let (mut low, mut high) = (0.0, box_h / fitting.1);
-    let tallest = at(box_w / high);
-    if fits(tallest, high) {
-        fitting = tallest;
+    let mut over = at(box_w / high);
+    if fits(over, high) {
+        fitting = over;
     } else {
+        // (a layout goes by its wrap width in whole px: one between the two ends' is measured, theirs are known, so about 12 of these
+        // 48 steps lay text out)
+        let whole = |k: f64| crate::text_measure::wrap_width(box_w / k, 1.0);
+        let (mut widest, mut narrowest) = (whole(low), whole(high));
         for _ in 0..48 {
             let middle = (low + high) / 2.0;
-            let size = at(box_w / middle);
-            if fits(size, middle) { (low, fitting) = (middle, size) } else { high = middle }
+            let width = whole(middle);
+            let size = if width == widest {
+                fitting
+            } else if width == narrowest {
+                over
+            } else {
+                at(box_w / middle)
+            };
+            if fits(size, middle) { (low, widest, fitting) = (middle, width, size) } else { (high, narrowest, over) = (middle, width, size) }
         }
     }
     let fit = (box_h / fitting.1).min(if fitting.0 > 0.0 { box_w / fitting.0 } else { f64::INFINITY });
