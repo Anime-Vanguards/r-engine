@@ -1957,6 +1957,10 @@
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		},
 		{
+			"line": "blob 0.00 -1.00 0.00 13 ",
+			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
+		},
+		{
 			"line": "blob 0.00 -1.00 0.00 14 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		},
@@ -2001,6 +2005,10 @@
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		},
 		{
+			"line": "blob 0.00 0.00 -1.00 1 ",
+			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
+		},
+		{
 			"line": "blob 0.00 0.00 -1.00 2 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		},
@@ -2034,6 +2042,10 @@
 		},
 		{
 			"line": "blob 0.00 0.00 -1.00 12 ",
+			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
+		},
+		{
+			"line": "blob 0.00 0.00 -1.00 14 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		}
 	]

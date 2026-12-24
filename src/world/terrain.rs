@@ -103,6 +103,8 @@ struct Chunk {
     filled: u32,
     /// [`Voxels::version`] at its last change
     version: u64,
+    /// [`Voxels::version`] when a slot last gave cells it holds another base material
+    rebased: u64,
 }
 
 /// The Terrain's cells, in chunks of 16³ made when a cell in one is first filled
@@ -227,7 +229,7 @@ impl Voxels {
                 if let Some(pending) = &mut self.pending {
                     pending.chunks.entry(key).or_insert(None);
                 }
-                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
+                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0, rebased: 0 })
             }
         };
         let was = chunk.cells[at].occupancy != 0;
@@ -255,11 +257,11 @@ impl Voxels {
         self.chunks.contains_key(&chunk)
     }
 
-    /// A number that moves when a cell of the 27 chunks around `chunk` does: what the surface of its cells follows from. None when
+    /// A number that moves when a cell of the 27 chunks around `chunk` does, or the base material of one: what the surface of its cells follows from. None when
     /// the chunk has no cell, so no surface
     pub(super) fn surroundings(&self, chunk: IVec3) -> Option<u64> {
         self.chunks.get(&chunk)?;
-        let version = |at: IVec3| self.chunks.get(&at).map(|chunk| chunk.version).or_else(|| self.gone.get(&at).copied()).unwrap_or(0);
+        let version = |at: IVec3| self.chunks.get(&at).map(|chunk| chunk.version.max(chunk.rebased)).or_else(|| self.gone.get(&at).copied()).unwrap_or(0);
         (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
     }
 
@@ -280,6 +282,11 @@ impl Voxels {
                 }
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn chunks_count(&self) -> usize {
+        self.chunks.len()
     }
 
     /// CountCells: the non-empty cells
@@ -314,6 +321,7 @@ impl Voxels {
         if let Some(pending) = &mut self.pending {
             pending.slots.get_or_insert_with(|| self.slots.clone());
         }
+        let was = self.base(index);
         match self.slots.iter_mut().find(|(at, _)| *at == index) {
             Some((_, held)) => *held = slot,
             None => {
@@ -321,6 +329,16 @@ impl Voxels {
                 self.slots.sort_unstable_by_key(|(at, _)| *at);
             }
         }
+        if self.base(index) != was {
+            for chunk in self.chunks.values_mut().filter(|chunk| chunk.cells.iter().any(|cell| cell.material == index)) {
+                chunk.rebased = self.version;
+            }
+        }
+    }
+
+    /// The base material of a slot, its own index where nothing set it
+    fn base(&self, index: u8) -> u8 {
+        self.slot(index).map_or(index, |slot| slot.base)
     }
 
     /// Clear: "removing all material and occupancy data from every voxel"
@@ -407,7 +425,7 @@ impl Voxels {
                     Some((cells, filled)) => {
                         self.gone.remove(key);
                         self.filled += u64::from(*filled);
-                        self.chunks.insert(*key, Chunk { cells: cells.clone(), filled: *filled, version: self.version })
+                        self.chunks.insert(*key, Chunk { cells: cells.clone(), filled: *filled, version: self.version, rebased: 0 })
                     }
                     None => {
                         self.gone.insert(*key, self.version);
@@ -2073,7 +2091,7 @@ mod tests {
         for x in -64..64 {
             for z in -64..64 {
                 let cells = Arc::new(std::array::from_fn(|at| Cell { material: ROCK, occupancy: 255 - (at % 7) as u8 }));
-                server.chunks.insert(IVec3::new(x, 0, z), Chunk { cells, filled: CHUNK_CELLS as u32, version: 1 });
+                server.chunks.insert(IVec3::new(x, 0, z), Chunk { cells, filled: CHUNK_CELLS as u32, version: 1, rebased: 0 });
                 server.filled += CHUNK_CELLS as u64;
             }
         }

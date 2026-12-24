@@ -1,18 +1,22 @@
 //! The Terrain's cells as solid ground: the surface of each chunk of cells near a moving body (world/terrain_surface.rs) is one fixed
 //! body of convex pieces, each a face of the surface closed off inside the ground. A chunk is built once something comes near it and
-//! again when a cell in or beside it changes, so an edit of the cells is felt on the next step, as in Studio (0.751: a ray meets a fill
-//! after the next PostSimulation and not before).
+//! again when a cell in or beside it changes, or the material a slot gives its cells, so an edit is felt on the next step, as in Studio
+//! (0.751: a ray meets a fill after the next PostSimulation and not before). A chunk nothing is near any more, awake or asleep, is given up.
 //!
 //! The Terrain's `find` stays none: a part joined to it is held as before, and its Size box stops nothing.
 use std::sync::Arc;
 use glam::{IVec3, Mat3, Vec3};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{ClassId, Engine, InstanceId, Reflection, State, reflection::EnumItemId};
 use crate::world::{gravity::{self, Body}, terrain::{CELL, CHUNK, MATERIALS, Voxels}, terrain_surface};
 use super::{Physics, body::{BodyId, Collider, FloorGeometry}, collide::{Hull, Pose, Shape}, collision_filter, contact::Material, rows};
 
 /// How far from a moving body the ground is built, in studs: past a character's reach for its floor
 const NEAR: f32 = 16.0;
+/// How much further from every body, a sleeping one too, ground that is built is kept: what walks to and fro builds nothing twice
+const KEPT: f32 = CELL * CHUNK as f32;
+/// The steps between two looks for ground to give up
+const LOOK: u32 = 60;
 const GRASS: usize = 2;
 
 struct Built {
@@ -31,13 +35,43 @@ pub(super) struct Ground {
     version: u64,
     /// The Terrain's collision group and mask, and its CanTouch and Touched listener, as the pieces have them
     flags: (u32, u32, bool, bool),
-    stale: Vec<IVec3>,
+    /// The steps since the last look for ground to give up
+    steps: u32,
+    ranges: Ranges,
+}
+
+/// The boxes of chunks around bodies, each once however many bodies share it
+#[derive(Default)]
+struct Ranges {
+    seen: FxHashSet<(IVec3, IVec3)>,
+    order: Vec<(IVec3, IVec3)>,
+}
+
+impl Ranges {
+    fn add(&mut self, lo: Vec3, hi: Vec3) {
+        if !lo.is_finite() || !hi.is_finite() { return; }
+        let chunk = |p: Vec3| (p / (CELL * CHUNK as f32)).floor().as_ivec3();
+        let range = (chunk(lo), chunk(hi));
+        if self.seen.insert(range) { self.order.push(range); }
+    }
+
+    /// Visits the chunks with a cell in the boxes added, and forgets the boxes. One that lies in a larger one is passed over.
+    fn take(&mut self, voxels: &Voxels, mut visit: impl FnMut(IVec3)) {
+        self.seen.clear();
+        let size = |&(lo, hi): &(IVec3, IVec3)| (hi.as_dvec3() - lo.as_dvec3() + 1.0).element_product();
+        self.order.sort_unstable_by(|a, b| size(b).total_cmp(&size(a)));
+        for (i, &(lo, hi)) in self.order.iter().enumerate() {
+            let within = |&(low, high): &(IVec3, IVec3)| low.cmple(lo).all() && high.cmpge(hi).all();
+            if !self.order[..i.min(16)].iter().any(within) { voxels.chunks_within(lo, hi, &mut visit); }
+        }
+        self.order.clear();
+    }
 }
 
 impl Ground {
     pub fn new(r: &Reflection) -> Self {
         Self { class: r.class_id("Terrain"), part: None, materials: MATERIALS.iter().map(|name| r.enum_item("Material", name)).collect(), built: FxHashMap::default(),
-            version: 0, flags: Default::default(), stale: Vec::new() }
+            version: 0, flags: Default::default(), steps: 0, ranges: Ranges::default() }
     }
 
     /// Whether a cell changed since what is built was last looked at. With nothing moving there is nothing built to change.
@@ -54,7 +88,7 @@ impl Physics {
         let find = || state.dom.at(workspace).children.iter().copied().find(|&child| Some(state.dom.at(child).class) == class);
         let Some(part) = self.terrain.part.or_else(find) else { return false };
         self.terrain.part = Some(part);
-        let mut stale = std::mem::take(&mut self.terrain.stale);
+        let mut stale = FxHashSet::default();
         let masks = crate::services::physics::contact_masks(engine, state, workspace);
         let (group, mask) = collision_filter(state, part, self.names.group, &masks);
         let (can_touch, interested) = self.events.flags(state, part);
@@ -65,21 +99,28 @@ impl Physics {
             stale.extend(self.terrain.built.iter().filter(|(at, built)| voxels.surroundings(**at) != built.cells).map(|(at, _)| at));
         }
         self.terrain.version = voxels.version();
-        for &id in &self.bodies.awake {
-            if !self.bodies.live(id) || self.bodies.inv_mass[id] == 0.0 { continue; }
-            let (at, moved) = (self.bodies.pos[id], self.bodies.velocity.linear[id] * dt);
-            let reach = Vec3::splat(self.bodies.meta[id].radius + NEAR);
-            let (lo, hi) = (at.min(at + moved) - reach, at.max(at + moved) + reach);
-            if !lo.is_finite() || !hi.is_finite() { continue; }
-            let chunk = |p: Vec3| (p / (CELL * CHUNK as f32)).floor().as_ivec3();
-            let built = &self.terrain.built;
-            voxels.chunks_within(chunk(lo), chunk(hi), |at| if !built.contains_key(&at) { stale.push(at); });
-        }
+        let mut ranges = std::mem::take(&mut self.terrain.ranges);
+        for &id in &self.bodies.awake { self.around(id, dt, NEAR, &mut ranges); }
+        let built = &self.terrain.built;
+        ranges.take(voxels, |at| if !built.contains_key(&at) { stale.insert(at); });
+        let mut stale: Vec<_> = stale.into_iter().collect();
         stale.sort_unstable_by_key(|at| at.to_array());
-        stale.dedup();
-        let changed = !stale.is_empty();
-        for at in stale.drain(..) { self.build_chunk(state, setup, workspace, part, at); }
-        self.terrain.stale = stale;
+        let mut changed = !stale.is_empty();
+        for at in stale { self.build_chunk(state, setup, workspace, part, at); }
+        self.terrain.steps += 1;
+        if self.terrain.steps >= LOOK {
+            self.terrain.steps = 0;
+            for id in 0..self.bodies.meta.len() { self.around(id, dt, NEAR + KEPT, &mut ranges); }
+            let mut kept = FxHashSet::default();
+            ranges.take(voxels, |at| { kept.insert(at); });
+            let mut left: Vec<_> = self.terrain.built.keys().copied().filter(|at| !kept.contains(at)).collect();
+            left.sort_unstable_by_key(|at| at.to_array());
+            changed |= !left.is_empty();
+            for at in left {
+                if let Some(id) = self.terrain.built.remove(&at).and_then(|built| built.body) { self.drop_ground(id); }
+            }
+        }
+        self.terrain.ranges = ranges;
         if changed {
             self.contacts.finish_edits();
             self.sleep.reserve(self.bodies.meta.len());
@@ -89,16 +130,28 @@ impl Physics {
         changed
     }
 
+    /// Adds the box a moving body passes through in this step, `reach` wider on every side
+    fn around(&self, id: BodyId, dt: f32, reach: f32, ranges: &mut Ranges) {
+        if !self.bodies.live(id) || self.bodies.inv_mass[id] == 0.0 { return; }
+        let (at, moved) = (self.bodies.pos[id], self.bodies.velocity.linear[id] * dt);
+        let reach = Vec3::splat(self.bodies.meta[id].radius + reach);
+        ranges.add(at.min(at + moved) - reach, at.max(at + moved) + reach);
+    }
+
+    fn drop_ground(&mut self, id: BodyId) {
+        let shapes = self.bodies.meta[id].shapes.clone();
+        self.contacts.invalidate(shapes.clone());
+        self.broad.remove(shapes);
+        self.bodies.notice(id, rows::BodyChangeKind::Removed);
+        self.bodies.retire(id, false);
+    }
+
     fn build_chunk(&mut self, state: &State, setup: &gravity::Setup, workspace: InstanceId, part: InstanceId, at: IVec3) {
         if let Some(id) = self.terrain.built.remove(&at).and_then(|built| built.body) {
             self.events.woke(&[part]);
             self.wake_around(id);
             self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
-            let shapes = self.bodies.meta[id].shapes.clone();
-            self.contacts.invalidate(shapes.clone());
-            self.broad.remove(shapes);
-            self.bodies.notice(id, rows::BodyChangeKind::Removed);
-            self.bodies.retire(id, false);
+            self.drop_ground(id);
         }
         let voxels = &state.terrain;
         let cells = voxels.surroundings(at);
@@ -363,6 +416,89 @@ mod tests {
         "#);
         let terrain = engine.state.borrow_mut().dom.instances_of_class(engine.reflection.class_id("Terrain").unwrap());
         assert!(engine.state.borrow().physics.as_ref().unwrap().bodies.find(terrain[0]).is_none());
+    }
+
+    /// A slot's material is also its cells' shape: Grass lies 2 studs over a full cell, Brick on it
+    #[test]
+    fn a_material_slot_changes_the_ground_that_was_built() {
+        check(r#"
+            ground()
+            terrain:FillBlock(CFrame.new(400, -4, 0), V(24, 8, 24), M.Sand)
+            local block, other = part("Block", V(0.5, 4, 0.5)), part("Other", V(400.5, 4, 0.5))
+            frames(180)
+            near(block.Position.Y, 3, 0.02, "on Grass")
+            assert(workspace:GetNumAwakeParts() == 0, "awake")
+            terrain:SetMaterialSlot(2, M.Brick, "", Color3.new())
+            frames(1)
+            assert(workspace:GetNumAwakeParts() == 1, "the block on Grass wakes, the one on Sand sleeps on")
+            frames(180)
+            near(block.Position.Y, 1, 0.02, "on Brick")
+            block:PivotTo(CFrame.new(0.5, 6, 0.5))
+            terrain:ResetMaterialSlot(2)
+            frames(180)
+            near(block.Position.Y, 3, 0.02, "on Grass again")
+            near(other.Position.Y, 3, 0.02, "on Sand")
+        "#);
+    }
+
+    #[test]
+    fn ground_far_behind_what_moves_is_given_up_and_kept_under_what_sleeps() {
+        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        lua::start(&vm, &engine).unwrap();
+        run(&vm, &engine, r#"
+            local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
+            shared.frames = function(n) for _ = 1, n do game:GetService("RunService").PostSimulation:Wait() end end
+            terrain:FillBlock(CFrame.new(2000, -4, 0), V(4160, 8, 48), M.Grass)
+            for x = 40, 4000, 24 do terrain:FillBall(V(x, 0, x % 32 - 16), 8, M.Rock) end
+            local sleeper = Instance.new("Part")
+            sleeper.Size, sleeper.Position, sleeper.Parent = V(2, 2, 2), V(0.5, 4, 0.5), workspace
+            shared.sleeper, shared.walker = sleeper, sleeper:Clone()
+            shared.walker.Position, shared.walker.Parent = V(12, 12, 0), workspace
+            shared.frames(180)
+            shared.at = sleeper.Position
+            shared.walk = function(from, to, step)
+                for x = from, to, step do
+                    shared.walker.CFrame, shared.walker.AssemblyLinearVelocity = CFrame.new(x, 12, 0), Vector3.zero
+                    shared.frames(1)
+                    assert(sleeper.Position == shared.at and workspace:GetNumAwakeParts() <= 1, "the sleeper woke")
+                end
+            end
+            shared.walk(20, 3980, 20)
+            shared.frames(120)
+            assert(shared.walker.Position.Y > 2.9, "the walker at the end: " .. shared.walker.Position.Y)
+        "#);
+        let ground = || {
+            let state = engine.state.borrow();
+            let scene = state.physics.as_ref().unwrap();
+            assert_eq!(scene.terrain.built.values().filter(|built| built.body.is_some()).count(), scene.bodies.meta.iter().filter(|m| m.valid && m.anchored).count());
+            (scene.terrain.built.len(), scene.terrain.built.contains_key(&IVec3::new(0, -1, 0)), state.terrain.chunks_count(), scene.bodies.shapes.len())
+        };
+        let (built, kept, all, shapes) = ground();
+        assert!(all > 240 && built < 40 && kept, "{built} of {all} chunks, the sleeper's {kept}");
+        run(&vm, &engine, r#"
+            shared.walk(3980, 20, -20)
+            shared.frames(120)
+            assert(shared.walker.Position.Y > 2.9, "the walker is back at " .. shared.walker.Position.Y)
+            workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), Vector3.new(16, 24, 16), Enum.Material.Air)
+            shared.frames(20)
+            assert(shared.sleeper.Position.Y < 1, "the sleeper hangs")
+        "#);
+        let back = ground();
+        assert!(back.0 < 40 && back.3 < shapes * 2, "{} chunks, {} pieces after {shapes}", back.0, back.3);
+    }
+
+    #[test]
+    fn bodies_over_the_same_ground_ask_for_each_chunk_once() {
+        let mut voxels = Voxels::default();
+        for at in 0..4096 { voxels.set(IVec3::new(at / 256, at / 16 % 16, at % 16) * CHUNK, crate::world::terrain::Cell { material: GRASS as u8, occupancy: 255 }); }
+        let mut ranges = Ranges::default();
+        for i in 0..1000 { ranges.add(Vec3::ZERO, Vec3::splat(1023.0 - (i % 9) as f32 * 64.0)); }
+        assert_eq!(ranges.order.len(), 9);
+        let mut asked = FxHashMap::default();
+        ranges.take(&voxels, |at| *asked.entry(at).or_insert(0) += 1);
+        assert!(asked.len() == 4096 && asked.values().all(|&times| times == 1), "{} chunks", asked.len());
+        assert!(ranges.order.is_empty() && ranges.order.capacity() < 64);
     }
 
     #[test]

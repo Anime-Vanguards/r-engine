@@ -14,8 +14,8 @@
 //! - A ray meets a face from outside only, and reads the material of the corner nearest to where it does (the largest barycentric weight).
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
-//! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 98 read another
-//! material, and 60 another height as well, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
+//! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
+//! material, and 60 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
 //! the next PostSimulation; here it does at once.
 use glam::{DVec3, IVec3, Vec3};
 
@@ -311,6 +311,12 @@ mod tests {
             assert(workspace:Raycast(V(1e30, 50, 0), V(0, -100, 0)) == nil, "past every cell")
             local part, at, normal, material = workspace:FindPartOnRay(Ray.new(wet, down), nil, false, true)
             assert(part == terrain and math.abs(at.Y - 2) < 1e-4 and normal == Vector3.yAxis and material == M.Sand)
+            for ignore, y in { ["true"] = 2, ["false"] = 8, [1] = 2, [0] = 8, [-0.5] = 2 } do
+                local ray, seen = Ray.new(wet, down), {}
+                seen[1], seen[2], seen[3] = select(2, workspace:FindPartOnRay(ray, nil, false, ignore)),
+                    select(2, workspace:FindPartOnRayWithIgnoreList(ray, {}, false, ignore)), select(2, workspace:FindPartOnRayWithWhitelist(ray, { terrain }, ignore))
+                for i = 1, 3 do assert(math.abs(seen[i].Y - y) < 1e-4, `ignoring water {ignore}: {seen[i]}`) end
+            end
             local lid = Instance.new("Part")
             lid.Anchored, lid.Position, lid.Parent = true, V(15.7, 5, 0.3), workspace
             assert(workspace:Raycast(V(15.7, 50, 0.3), down).Instance == lid, "the part above")
