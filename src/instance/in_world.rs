@@ -15,8 +15,9 @@ pub fn raw_set(
     if changed {
         notify_changed(state, reflection, hooks, id, name, Some(old));
     } else {
-        // Model:PivotTo writing a part where it is still moves its assembly (world/joints.rs)
-        super::super::world::joints::written_unchanged(state, reflection, id, name);
+        // Model:PivotTo writing a part where it is still moves its assembly, and so does writing a part an anchored one holds
+        // (world/joints.rs)
+        super::super::world::joints::written_unchanged(state, reflection, hooks, id, name);
         for hook in &hooks.property_unchanged {
             hook(state, id, name);
         }

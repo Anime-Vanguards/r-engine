@@ -2519,10 +2519,10 @@ fn note_batch_write(state: &mut State, id: InstanceId, before: Affine3A) {
 
 /// A CFrame write that stored the value the part already had (instance::raw_set). Inside a
 /// Model:PivotTo / ScaleTo batch it still counts as written: PivotTo writing an assembly's root
-/// where it is settles the assembly from that root.
+/// where it is settles the assembly from that root. Elsewhere a held part's still moves an anchored root ([`held_rewritten`]).
 #[inline]
-pub fn written_unchanged(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
-    if state.joints.batch == 0 || state.joints.quiet > 0 {
+pub fn written_unchanged(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId) {
+    if state.joints.quiet > 0 || (state.joints.batch == 0 && !state.joints.by_part.contains_key(&id)) {
         return;
     }
     let Some(setup) = setup_of(state) else { return };
@@ -2530,7 +2530,29 @@ pub fn written_unchanged(state: &mut State, reflection: &Reflection, id: Instanc
         return;
     }
     let before = cframe_of(state, &setup, id);
-    note_batch_write(state, id, before);
+    if state.joints.batch > 0 {
+        note_batch_write(state, id, before);
+    } else if before * inverse(&before) != Affine3A::IDENTITY {
+        held_rewritten(state, reflection, hooks, &setup, id, before);
+    }
+}
+
+/// A part an anchored root holds was written the CFrame it has, `at`: the root goes to (`at` * `at`:Inverse()) * its CFrame, as for
+/// any other write of the part, and that product is off by the last digits of what it multiplies: a root at 620 studs moves by 1e-4
+/// (Studio 0.752, a play test's client: tools/parity/probes/joined_part_digits.luau "tip written", 29 of 30 anchored pairs). A root
+/// written its own CFrame stays, and so does one that isn't anchored, but for a last digit beside the origin and in one pair of 13
+/// away from it, which starts from the simulation's own rounding. The work clock's price for the write is not measured apart, so
+/// none is charged.
+fn held_rewritten(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, at: Affine3A) {
+    ensure_scanned(state, reflection, setup);
+    let Some(found) = component(state, reflection, setup, part) else { return };
+    let tree = assemblies_of(state, reflection, setup, &found, part, None, true);
+    let Some((assembly, _, node)) = tree.of(part) else { return };
+    if node == 0 || !anchored(state, setup, assembly.nodes[0].part) {
+        return;
+    }
+    carry(state, reflection, hooks, setup, assembly, Anchor::Moved(node, at), true);
+    refresh_centres(state, setup, &found);
 }
 
 /// A part's CFrame was set (it was at `before`): its assembly's root moves as the part moved and
