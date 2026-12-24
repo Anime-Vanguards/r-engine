@@ -1,0 +1,21 @@
+# Topic: float arithmetic rounds after each operation on every target
+#
+# What it does: builds the C++ with -ffp-contract=off where the compiler has it, so x*x + y*y + z*z rounds after each
+# multiplication and addition on arm64 as it does on x86-64, whose baseline has no fused multiply-add. Vector3's Magnitude
+# and Unit and the vector library then give the same bits on both. Code that asks for a fused operation keeps it.
+#
+# Why upstream lacks it: Luau makes no promise that a program's floats are the same on every processor.
+
+diff --git a/src/lib.rs b/src/lib.rs
+index ddadc30..e590ca9 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -159,6 +159,8 @@ impl Build {
+             .cargo_metadata(false)
+             .std("c++17")
+             .cpp(true);
++        // (clang and GCC may fuse a * b + c into one rounding where the target has it, as arm64 does)
++        config.flag_if_supported("-ffp-contract=off");
+ 
+         // Extra compiler flags and include directories for the vendored C++.
+         //
