@@ -5577,6 +5577,22 @@ do
 	end)
 end
 
+-- TeleportService:PromptExperienceDetailsAsync on a client answers once its player closes the prompt or clicks Join, so it waits here,
+-- where nothing shows the prompt (a Studio 0.751 play test's client had no result within 300 s, two takes: parity/play_probe_115 of
+-- 2026-12-19). A client profile's `prompts` answer it (prompts.luau); a server's call is refused before (lua/sides.rs).
+do
+	local DetailsBefore = R.Unemulated("TeleportService", "PromptExperienceDetailsAsync")
+	Method("TeleportService", "PromptExperienceDetailsAsync", function(...)
+		if R.Side ~= "client" then
+			return DetailsBefore(...)
+		elseif not coroutine.isyieldable() then
+			error("thread is not yieldable", 0)
+		end
+		Missing("TeleportService", "PromptExperienceDetailsAsync")
+		return coroutine.yield()
+	end)
+end
+
 -- Terrain has no resizeable faces (Studio 0.751, readonly_properties). Use the same Faces proxy as scripts for equality.
 Getter("Terrain", "ResizeableFaces", function()
 	return Faces.new()

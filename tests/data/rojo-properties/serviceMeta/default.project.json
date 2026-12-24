@@ -1,0 +1,51 @@
+{
+	"name": "serviceMeta",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$path": "src/Workspace"
+		},
+		"Lighting": {
+			"$path": "src/Lighting"
+		},
+		"ReplicatedStorage": {
+			"$path": "src/ReplicatedStorage"
+		},
+		"ReplicatedFirst": {
+			"$className": "ReplicatedFirst",
+			"$path": "src/ReplicatedFirst"
+		},
+		"StarterPlayer": {
+			"$path": "src/StarterPlayer"
+		},
+		"ServerStorage": {
+			"$path": "src/ServerStorage",
+			"$properties": {
+				"Tags": [
+					"node"
+				]
+			},
+			"$attributes": {
+				"fromNode": true
+			},
+			"ToMeta": {
+				"$className": "ObjectValue",
+				"$attributes": {
+					"Rojo_Target_Value": "shared"
+				}
+			},
+			"ToNode": {
+				"$className": "ObjectValue",
+				"$attributes": {
+					"Rojo_Target_Value": "first"
+				}
+			}
+		},
+		"SoundService": {
+			"$path": "src/SoundService",
+			"$properties": {
+				"DistanceFactor": 5
+			}
+		}
+	}
+}

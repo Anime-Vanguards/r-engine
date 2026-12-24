@@ -1,0 +1,12 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run with plugin security through Studio's own MCP server (execute_luau: the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two play tests agree; recording parity-plugin/require_aliases_source_writes/2026-12-23-173432-a2daad
+# captured: 2026-12-23
+first: ok InnerLib
+source changed: ok SecondLib
+source invalid: ok RootLib
+source back: ok InnerLib
+the same source set true
+a changed source true
+the text again true
+the other text again true
+renamed away and back true
+a clone true

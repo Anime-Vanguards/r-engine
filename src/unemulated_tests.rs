@@ -759,6 +759,33 @@ end
     ]);
 }
 
+/// TeleportService:PromptExperienceDetailsAsync waits for the player on a client, its arguments checked first
+/// Source: studio-automation parity/play_probe_115 of 2026-12-19
+#[test]
+fn the_experience_details_prompt_waits_for_the_player() {
+    let summary = run_harness(
+        "ExperienceDetails",
+        r##"return function(Context)
+	local Player = game:GetService("Players").LocalPlayer
+	local TeleportService = game:GetService("TeleportService")
+	local Ok, Message = pcall(TeleportService.PromptExperienceDetailsAsync, TeleportService, Player)
+	assert(not Ok and Message == "Argument 2 missing or nil", Message)
+	local Done = false
+	task.spawn(function()
+		TeleportService:PromptExperienceDetailsAsync(Player, 1)
+		Done = true
+	end)
+	task.wait(0.1)
+	assert(not Done, "the prompt answered by itself")
+end
+"##,
+        &["--mode", "play"],
+    );
+    assert_eq!(summary["status"], "ok", "{summary}");
+    let missing: Vec<String> = missing_lines(&summary).into_iter().map(|line| line.split(" is").next().unwrap().to_string()).collect();
+    assert_eq!(missing, ["TeleportService.PromptExperienceDetailsAsync"]);
+}
+
 /// A client's methods on a server likewise, where a server's own run
 #[test]
 fn a_server_is_refused_a_clients_methods() {

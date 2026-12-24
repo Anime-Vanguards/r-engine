@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_sensor_ladder_rungs/20261223T122326Z-bc77
+# captured: 2026-12-23
+rungs 0.5 apart: hit at 0 0.59 -1.35 normal 0 0 1.00
+rungs 0.75 apart: hit at 0 0.78 -1.35 normal 0 0 1.00
+rungs 1 apart: hit at 0 0.11 -1.35 normal 0 0 1.00
+rungs 1.25 apart: hit at 0 0.40 -1.35 normal 0 0 1.00
+rungs 1.5 apart: hit at 0 0.11 -1.35 normal 0 0 1.00
+rungs 2 apart: hit at 0 0.11 -1.35 normal 0 0 1.00
+rungs 2.5 apart: hit at 0 -0.94 -1.35 normal 0 0 1.00
+rungs 3 apart: hit at 0 0.11 -1.35 normal 0 0 1.00
+rungs 3.5 apart: no ladder
+rungs 4 apart: no ladder
+a Part 12 high: no ladder
+a TrussPart 12 high: hit at 0 -1.60 -1.50 normal 0 0 1.00
+done

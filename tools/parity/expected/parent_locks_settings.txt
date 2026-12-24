@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-21
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's plugin code (run by Studio's MCP server, nothing playing; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-edit/parent_locks_settings/2026-12-23-173432-a2daad
+# captured: 2026-12-23
 root Global Settings | same ok  | other error The current thread cannot set 'settings parent' (lacking capability RobloxScript) | workspace error The current thread cannot set 'settings parent' (lacking capability RobloxScript) | self error Attempt to set Global Settings as its own parent
 service GameSettings (Game Options) | same error Cannot change Parent of type GameSettings | other error Cannot change Parent of type GameSettings | workspace error Cannot change Parent of type GameSettings | self error Cannot change Parent of type GameSettings
 service LuaSettings (Lua) | same error Cannot change Parent of type LuaSettings | other error Cannot change Parent of type LuaSettings | workspace error Cannot change Parent of type LuaSettings | self error Cannot change Parent of type LuaSettings

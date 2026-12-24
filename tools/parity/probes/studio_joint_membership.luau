@@ -70,8 +70,8 @@ local function body(label, pose, density, anchored)
 		CustomPhysicalProperties = PhysicalProperties.new(density, 0, 0),
 	}, group)
 	if not anchored then
-		part:SetNetworkOwner(nil)
-		assert(part:GetNetworkOwner() == nil)
+		if game:GetService("RunService"):IsServer() then part:SetNetworkOwner(nil) end
+		assert(not game:GetService("RunService"):IsServer() or part:GetNetworkOwner() == nil)
 		PH.trace(part, label)
 	end
 	return part
@@ -135,12 +135,12 @@ for _, class in {
 	PH.at(49, function()
 		c.Attachment1 = b
 		first.Anchored = false
-		first:SetNetworkOwner(nil)
+		if game:GetService("RunService"):IsServer() then first:SetNetworkOwner(nil) end
 		weld = Instance.new("WeldConstraint")
 		weld.Part0, weld.Part1, weld.Parent = first, second, first
 	end)
 	PH.at(57, function() weld:Destroy(); second.Parent = elsewhere end)
-	PH.at(65, function() second.Parent = group; second:SetNetworkOwner(nil) end)
+	PH.at(65, function() second.Parent = group; if game:GetService("RunService"):IsServer() then second:SetNetworkOwner(nil) end end)
 	PH.at(73, function() c.Parent = nil end)
 	PH.at(81, function() c.Parent = first end)
 	PH.at(89, function() b.Position += Vector3.yAxis end)

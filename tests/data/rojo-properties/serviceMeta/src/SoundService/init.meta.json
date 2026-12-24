@@ -1,0 +1,7 @@
+{
+	"className": "SoundService",
+	"properties": {
+		"DistanceFactor": 2,
+		"RolloffScale": 3
+	}
+}

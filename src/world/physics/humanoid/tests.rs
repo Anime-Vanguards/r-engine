@@ -2420,6 +2420,93 @@ fn humanoid_seat_weld_and_release_follow_authority() {
     check(RunContext::Client, case);
 }
 
+/// Which bodies stand with nothing of theirs that collides: tools/parity/probes/studio_humanoid_standing.luau, as Studio recorded it.
+#[test]
+fn humanoid_stands_by_its_floor_search_and_not_by_what_collides() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            local V = Vector3.new
+            local bodies = {}
+            -- a root (and, for an R6, its legs) that don't collide, its centre `from` over a slab
+            local function body(rig, rootY, hip, from, stands)
+                local at = V(#bodies * 40, 0, 0)
+                local slab = Instance.new("Part")
+                slab.Anchored, slab.Size, slab.Position, slab.Parent = true, V(36, 2, 36), at - V(0, 1, 0), workspace
+                local model = Instance.new("Model")
+                local root = Instance.new("Part")
+                root.Name, root.Size, root.Position, root.CanCollide, root.Parent = "HumanoidRootPart", V(2, rootY, 1), at + V(0, from, 0), false, model
+                for _, side in if rig == "R6" then { "Left", "Right" } else {} do
+                    local leg, joint = Instance.new("Part"), Instance.new("Motor6D")
+                    leg.Name, leg.Size, leg.Position, leg.CanCollide, leg.Parent = side .. " Leg", V(1, 2, 1), root.Position - V(0, 2, 0), false, model
+                    joint.Part0, joint.Part1, joint.C0, joint.Parent = root, leg, CFrame.new(0, -2, 0), root
+                end
+                local h = Instance.new("Humanoid")
+                h.RigType, h.RequiresNeck, h.HipHeight = Enum.HumanoidRigType[rig], false, hip
+                h.Parent, model.PrimaryPart, model.Parent = model, root, workspace
+                table.insert(bodies, { name = `{rig}, root {rootY}, HipHeight {hip}, from {from}`, h = h, root = root, at = at, stands = stands })
+            end
+            body("R6", 2, 0, 5, 3)
+            body("R15", 2, 2, 5, 3)
+            body("R15", 2, 0.1, 5, 1.1)
+            -- the floor of a standing body lies more than 0.8 of half its root under the root's centre
+            body("R15", 2, -0.01, 0.99, 0.99)
+            body("R15", 2, -0.1, 0.9, 0.9)
+            body("R15", 2, -0.1, 1.1, 0.9)
+            body("R15", 2, -0.19, 0.81, 0.81)
+            body("R15", 4, -0.39, 1.61, 1.61)
+            body("R15", 1, -0.09, 0.41, 0.41)
+            body("R15", 2, -0.21, 0.79)
+            body("R15", 4, -0.41, 1.59)
+            body("R15", 1, -0.11, 0.39)
+            body("R15", 2, 0, 5)
+            body("R15", 2, -1, 5)
+            local post = game:GetService("RunService").PostSimulation
+            for _ = 1, 60 do post:Wait() end
+            local function look(b, state)
+                local y = b.root.Position.Y - b.at.Y
+                if b.stands then
+                    assert(math.abs(y - b.stands) < 0.001 and b.h:GetState() == Enum.HumanoidStateType.Running and b.h.FloorMaterial == Enum.Material.Plastic,
+                        `{b.name} {state}: {y} {b.h:GetState().Name} {b.h.FloorMaterial.Name}`)
+                else
+                    assert(y < -10 and b.h.FloorMaterial == Enum.Material.Air, `{b.name} {state}: {y} {b.h.FloorMaterial.Name}`)
+                end
+            end
+            for _, b in bodies do
+                look(b, "at rest")
+                if b.stands then b.h:Move(V(1, 0, 0)) end
+            end
+            for _ = 1, 45 do post:Wait() end
+            for _, b in bodies do
+                if not b.stands then continue end
+                look(b, "walking")
+                assert(b.root.Position.X - b.at.X > 8, `{b.name} walked {b.root.Position.X - b.at.X}`)
+            end
+        "#);
+    }
+}
+
+/// The body of a game that moves a player's own R15 Humanoid over a root with no RootRigAttachment: its scale values give the
+/// Humanoid a HipHeight of minus half the root, so nothing holds it up, whatever HipHeight it had. With automatic scaling off it
+/// keeps its own (studio_humanoid_standing).
+#[test]
+fn humanoid_with_scale_values_falls_over_a_root_without_its_attachment() {
+    check(RunContext::Server, r#"
+        for _, scales in { true, false } do
+            local model2 = Instance.new("Model")
+            local root2 = part(model2, "HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.new(if scales then 20 else 40, 5, 0), false)
+            local h2 = Instance.new("Humanoid")
+            h2.RigType, h2.RequiresNeck, h2.HipHeight, h2.AutomaticScalingEnabled = Enum.HumanoidRigType.R15, false, 2, scales
+            local scale = Instance.new("NumberValue")
+            scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1, h2
+            h2.Parent, model2.PrimaryPart, model2.Parent = model2, root2, workspace
+            frames(60)
+            assert(h2.HipHeight == if scales then -1 else 2, tostring(h2.HipHeight))
+            assert(if scales then root2.Position.Y < -10 else math.abs(root2.Position.Y - 3) < 0.001, tostring(root2.Position.Y))
+        end
+    "#);
+}
+
 #[test]
 fn humanoid_live_r15_height_uses_the_root_attachment() {
     let (engine, lua) = scene(RunContext::Server);

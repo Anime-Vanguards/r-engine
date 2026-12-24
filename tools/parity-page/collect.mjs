@@ -6,11 +6,15 @@
 //   node tools/parity-page/collect.mjs --records <dir> --out <parity.json> [--results <results.json>]
 //     [--repo <owner/name>] [--commit <sha>]
 //
+// Every case ends in one of the page's states, and one that isn't measured gives a reason from states.mjs's list (FORMAT.md).
+//
 // --results writes each probe's results (its expected lines and the ones r-engine printed differently, which the probe
 // records carry) for build.mjs's results pages. --repo and --commit default to CI's GITHUB_REPOSITORY and GITHUB_SHA.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCHEMA } from './render.mjs';
+import { automationNote, hidesState, notMeasured, parseNotMeasured } from './states.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PARITY = 'tools/parity';
@@ -44,9 +48,43 @@ const expectedDir = (set) => set === 'client' ? `${PARITY}/expected` : `${PARITY
 // for lines written from Roblox's public documentation (a `# source: docs <url>` line), null for anything else. Null is
 // every capture taken before 2026-12-16 in a simulated headless client or server, or by hand with no recording kept: the
 // sources rules of 2026-12-15 no longer accept those as a source of what Roblox does, so they cannot make a case match.
-export function recording(rel) {
+//
+// A side tools/parity/held.json holds has no source either, whatever its header says (heldRow()).
+export function recording(rel, held = heldSides()) {
 	if (!existsSync(join(ROOT, rel))) return null;
-	return headerSource(text(rel).split(/\r?\n/));
+	const source = headerSource(text(rel).split(/\r?\n/));
+	return heldRow(rel, source, held) ? null : source;
+}
+
+// The sides whose recordings can't settle what Roblox does, by `client/<probe>`, `server/<probe>` or `loopback/<probe>`: `why`, a
+// sentence the page shows, and `recorder`, whose recordings that is true of ('any', or 'studio' for a Studio play test's alone). A row
+// goes when the probe prints only what every recording shares, with the recording of its new text (tools/parity/README.md).
+export const HELD = `${PARITY}/held.json`;
+let heldRead = null;
+const heldSides = () => (heldRead ??= checkHeld(read(join(ROOT, HELD))));
+export function checkHeld(rows) {
+	for (const [side, row] of Object.entries(rows)) {
+		const at = `${HELD}: ${side}`;
+		const [, set, probe] = /^(client|server|loopback)\/(\w+)$/.exec(side) ?? [];
+		if (!set || !existsSync(join(ROOT, probesDir(set), `${probe}.luau`))) throw new Error(`${at} is no probe's side`);
+		if (!['any', 'studio'].includes(row.recorder)) throw new Error(`${at} needs a "recorder": "any" or "studio"`);
+		if (typeof row.why !== 'string' || !row.why.trim() || hidesState(row.why)) throw new Error(`${at} needs a "why": what its recordings can't settle`);
+	}
+	return rows;
+}
+
+// The held.json row that keeps an expected file's lines out, or undefined: `source` is what its header names (headerSource())
+function heldRow(rel, source, held = heldSides()) {
+	const [, set = 'client', probe] = /^tools\/parity\/expected\/(?:(server|loopback)\/)?([^/]+)\.txt$/.exec(rel) ?? [];
+	const row = Object.hasOwn(held, `${set}/${probe}`) ? held[`${set}/${probe}`] : undefined;
+	return row && (row.recorder === 'any' || row.recorder === source) ? row : undefined;
+}
+
+// Why a side with no source isn't measured, as notMeasured() takes it: held.json's sentence, or a source the rules no longer accept
+// (where the probe's own text may say more: probeReason())
+function unmeasuredReason(rel) {
+	const row = existsSync(join(ROOT, rel)) ? heldRow(rel, headerSource(text(rel).split(/\r?\n/))) : undefined;
+	return row ? ['recording-unclear', row.why] : ['old-source'];
 }
 
 // What an expected file's lines say its expected lines came from, as recording() reads them: its header lines, those that start
@@ -71,8 +109,8 @@ export function headerSource(lines) {
 const capturedOn = (header) => /^# captured: (\d{4}-\d{2}-\d{2})/.exec(header.find((line) => line.startsWith('# captured: ')) ?? '')?.[1] ?? '';
 
 // The probes of a set that have no expected file at all (client and paired probes: every file in their folder is one;
-// the server set runs only the probes a server recording exists for, so it has none of these): waiting for a Studio
-// recording, so counted as not measured rather than left out of the share
+// the server set runs only the probes a server recording exists for, so it has none of these): cases that
+// aren't measured, in the total
 export function unrecordedProbes(set) {
 	if (set === 'server') return [];
 	const dir = probesDir(set);
@@ -82,9 +120,6 @@ export function unrecordedProbes(set) {
 		.filter((probe) => !existsSync(join(ROOT, expectedDir(set), `${probe}.txt`)) && !rendered(`${dir}/${probe}.luau`))
 		.sort();
 }
-
-// The note of a case with no expected value from an allowed source (README.md, "unmeasured")
-export const UNMEASURED = 'unmeasured';
 
 // Whether an expected file's recording stopped before its probe's end: the probe raised, so its last line is the harness's
 // "probe-error <message>" (a paired probe's under its side's name), and nothing after that call ran
@@ -97,9 +132,21 @@ export function stoppedEarly(path) {
 // names and never reached (probeStatuses)
 const STOPPED = new WeakMap();
 
+// What the page calls the groups of scripts, where that is more than their name (which their page's address keeps)
+const SCRIPTS = { 'Client': 'Scripts on a client', 'Server': 'Scripts on a server', 'Client and server': 'Scripts on a server and its clients' };
+
+// Why a probe with no accepted recording isn't measured, as [reason, explanation]: what its own text says in a comment line,
+// `-- not measured (<reason>): <explanation>` (FORMAT.md), else `fallback`. Only such a probe is asked, so the line can't take
+// a measured probe out of the count.
+export function probeReason(path, fallback, source = existsSync(join(ROOT, path)) ? text(path) : '') {
+	const line = /^--\s*(not measured\b.*)$/im.exec(source);
+	const own = line && parseNotMeasured(line[1], path);
+	return own ? [own.reason, own.note] : [fallback];
+}
+
 // One group of Script API from a set's records. A probe matches only when every expected line printed alike and its expected
 // file is an allowed recording or written from the docs (recording()); any other probe, and each probe with no expected
-// file yet (unrecordedProbes()), is a miss marked unmeasured, with no results page (its lines are not Roblox's by an
+// file yet (unrecordedProbes()), isn't measured, with no results page (its lines are not Roblox's by an
 // allowed source). `recordingOf` and `unrecorded` stand in for the files in tests.
 export function probeGroup(set, name, rows, { recordingOf = (probe) => recording(`${expectedDir(set)}/${probe}.txt`), unrecorded = unrecordedProbes(set), stopped = (probe) => stoppedEarly(`${expectedDir(set)}/${probe}.txt`) } = {}) {
 	const probes = probesDir(set);
@@ -107,7 +154,10 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 	const scored = rows.filter((row) => !rendered(`${probes}/${row.name}.luau`));
 	const path = (row) => `${probes}/${row.name}.luau`;
 	const measured = scored.filter((row) => recordingOf(row.name));
-	const unmeasured = [...scored.filter((row) => !recordingOf(row.name)).map((row) => row.name), ...unrecorded].sort();
+	const away = [...scored.filter((row) => !recordingOf(row.name)).map((row) => [row.name, ...unmeasuredReason(`${expected}/${row.name}.txt`)]), ...unrecorded.map((probe) => [probe, 'no-recording'])]
+		.sort(([a], [b]) => (a < b ? -1 : 1))
+		.map(([probe, reason, note]) => [{ name: probe, path: `${probes}/${probe}.luau` }, reason, note])
+		.map(([item, reason, note]) => notMeasured(item, ...(note ? [reason, note] : probeReason(item.path, reason))));
 	const failing = measured.filter((row) => row.missing > 0).map((row) => ({
 		name: row.name,
 		path: path(row),
@@ -115,7 +165,6 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 		match: row.total - row.missing,
 		total: row.total,
 	}));
-	failing.push(...unmeasured.map((probe) => ({ name: probe, path: `${probes}/${probe}.luau`, note: UNMEASURED })));
 	const passing = measured.filter((row) => row.missing === 0).map((row) => ({ name: row.name, path: path(row) }));
 	// (each measured probe's lines and the ones r-engine printed differently, when its record carries them)
 	const results = Object.create(null);
@@ -123,51 +172,49 @@ export function probeGroup(set, name, rows, { recordingOf = (probe) => recording
 		if (row.lines.length !== row.total || row.differ?.length !== row.missing) throw new Error(`collect: the ${set} record of ${row.name} counts ${row.missing} / ${row.total} but lists ${row.differ?.length} / ${row.lines.length}`);
 		if (recordingOf(row.name)) results[row.name] = { lines: row.lines, differ: row.differ };
 	}
-	const group = { name, total: scored.length + unrecorded.length, match: passing.length, failing, passing };
+	const group = { name, ...(SCRIPTS[name] ? { title: SCRIPTS[name] } : {}), total: scored.length + unrecorded.length, match: passing.length, failing, passing, notMeasured: away };
 	STOPPED.set(group, new Set(passing.filter((probe) => stopped(probe.name)).map((probe) => probe.path)));
 	return {
 		group,
 		results,
 		files: measured.map((row) => `${expected}/${row.name}.txt`),
 		sources: new Set(measured.map((row) => recordingOf(row.name))),
+		measured: measured.length,
 		automation: measured.filter((row) => recordingOf(row.name) === 'automation').length,
 	};
 }
 
-// How the page describes our own automation tool's recordings, never as an unmodified Studio's
-const AUTOMATION_TOOL = 'our own automation tool, which injects code to start and drive Studio and measures only through documented scripting APIs, ordinary input and screen captures';
-
-// The Script API category from its groups, the Studio versions its recordings come from, and whether any expected file is
-// written from the docs, and how many probe runs rest on our own automation tool's recordings
-export function scriptsCategory(groups, studio, docs, automation = 0) {
+// The Script API category from its groups, the Studio versions its recordings come from, whether any expected file is
+// written from the docs, and how many of the measured probe runs rest on our own automation tool's recordings
+export function scriptsCategory(groups, studio, docs, { automation = 0, measured = 0 } = {}) {
 	const from = [studio.length ? `Roblox Studio ${studio.join(' and ')}` : null, docs ? 'Roblox\'s documentation' : null].filter(Boolean);
 	return {
 		id: 'scripts',
 		name: 'Script API',
-		match: 'A probe matches when all its printed results equal Roblox\'s, as recorded in Studio or stated in Roblox\'s documentation; a documented member matches when a matching probe tests it.',
-		roblox: from.length ? from.join(' and ') : 'nothing recorded yet',
+		match: 'Scripts that print the same in r-engine as in Roblox, and the documented members they test.',
+		...(from.length ? { roblox: from.join(' and ') } : {}),
 		how: [
-			'Each probe is a script that runs unchanged in Roblox and in r-engine and prints its results, one line each. A probe matches when r-engine prints every line Roblox does.',
-			`Roblox's lines come from one of three sources: a recording in an unmodified Roblox Studio play test, made through Studio's documented scripting APIs; a recording maintainers made with ${AUTOMATION_TOOL}; or the exact values Roblox's documentation states. The expected file names which.`,
-			...(automation ? [`${automation} of the measured probe runs rest on recordings made with our own automation tool.`] : []),
-			'A probe whose expected lines have none of these sources is marked unmeasured and counts as a miss until Studio records it. That covers the lines captured before 2026-12-16 in simulated clients and servers, and probes with nothing recorded yet.',
-			'The documented members groups list every member of the datatypes, libraries and globals in Roblox\'s engine reference, and of the classes r-engine emulates (the instance, service and script classes, and the world classes: scene, content, avatar, sound, lighting, animation and player classes) that a game script can use, less those the Networking and Physics rows count (not deprecated, hidden or above a game script\'s security). Each probe names the members it tests; a member matches when a probe that names it matches. Otherwise it differs (only probes that differ name it), is unmeasured (only unmeasured probes name it) or is untested (no probe names it). A probe that only calls a member to do its job, such as print, does not test it.',
+			'Each script runs unchanged in Roblox and in r-engine and prints its results, one line each. It matches when r-engine prints every line Roblox does.',
+			'Roblox\'s lines are recorded in Roblox Studio through its documented scripting APIs, or they are the exact values its documentation states. The file with a script\'s expected lines says which.',
+			...(automation ? [automationNote(automation, measured, 'script runs')] : []),
+			'The "Documented members" groups list what a game script can use of Roblox\'s datatypes, libraries, globals and the classes r-engine has. A member matches when a script that tests it matches. The members that Networking and Physics list are counted only there.',
 		],
 		groups,
 	};
 }
 
 // Each probe file's best outcome over the sets it runs in, from Script API's probe groups: 'match', 'differs' (measured,
-// some line differs) or 'unmeasured', by its path. A side that matches a recording that stopped early counts as unmeasured
-// here: the members the probe names after the call that raised were never called, so it can't show them right. Guard each
-// step of such a probe and record it again (README.md).
+// some line differs) or why it isn't measured (a reason of states.mjs), by its path. A side that matches a recording that stopped
+// early isn't measured here: the members the probe names after the call that raised were never called, so it can't show them
+// right. Guard each step of such a probe and record it again (README.md).
+const best = (status) => (status === 'match' ? 2 : status === 'differs' ? 1 : 0);
 export function probeStatuses(groups) {
-	const rank = { unmeasured: 0, differs: 1, match: 2 };
 	const status = new Map();
-	const put = (path, value) => { if (!status.has(path) || rank[value] > rank[status.get(path)]) status.set(path, value); };
+	const put = (path, value) => { if (!status.has(path) || best(value) > best(status.get(path))) status.set(path, value); };
 	for (const g of groups) {
-		for (const p of g.passing ?? []) put(p.path, STOPPED.get(g)?.has(p.path) ? 'unmeasured' : 'match');
-		for (const f of g.failing) put(f.path, f.note === UNMEASURED ? 'unmeasured' : 'differs');
+		for (const p of g.passing ?? []) put(p.path, STOPPED.get(g)?.has(p.path) ? 'recording-stopped' : 'match');
+		for (const f of g.failing) put(f.path, 'differs');
+		for (const f of g.notMeasured ?? []) put(f.path, f.reason);
 	}
 	return status;
 }
@@ -202,8 +249,8 @@ const KINDS = [['class', 'Documented members: classes'], ['world', 'Documented m
 const kindOf = (member) => (member.kind === 'class' && member.area === 'world' ? 'world' : member.kind);
 
 // Script API's documented members groups (members.json, from members.mjs), from each probe's outcome (probeStatuses) and
-// its declared members. A member is a case: matching when a probe that declares it matches, else a miss with the note
-// differs, unmeasured or untested (the category's how says why). A declared name members.json lacks fails, rather than
+// its declared members. A member is a case: it matches when a probe that declares it matches, differs when only
+// probes that differ do, and else isn't measured, for its probe's reason or because no probe declares it. A declared name members.json lacks fails, rather than
 // count nothing. `list` and `declared` stand in for the files in tests.
 export function coverageGroups(statuses, { list = scriptMembers(), declared = declaredByProbe() } = {}) {
 	const by = declaringProbes(statuses, declared);
@@ -219,24 +266,25 @@ function declaringProbes(statuses, declared) {
 		for (const name of names) {
 			if (!known.has(name)) throw new Error(`collect: ${path} declares ${name}, which members.json does not list`);
 			if (!by.has(name)) by.set(name, []);
-			by.get(name).push({ path, status: statuses.get(path) ?? 'unmeasured' });
+			// (a probe with no outcome draws through r-interface, so r-engine alone can't test the member with it)
+			by.get(name).push({ path, status: statuses.get(path) ?? 'no-test' });
 		}
 	}
 	return by;
 }
 
-// A group with each member a case: matching when a probe that declares it matches, else a miss with the note differs,
-// unmeasured or untested
+// A group with each member a case (coverageGroups)
 function memberGroup(name, members, by) {
-	const group = { name, total: 0, match: 0, failing: [], passing: [] };
+	const group = { name, total: members.length, match: 0, failing: [], passing: [], notMeasured: [] };
 	for (const member of members) {
-		group.total++;
 		const probes = by.get(member.name) ?? [];
-		const best = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];
-		if (best?.status === 'match') {
+		const probe = probes.find((p) => p.status === 'match') ?? probes.find((p) => p.status === 'differs') ?? probes[0];
+		const item = { name: member.name, ...(probe ? { path: probe.path } : {}) };
+		if (probe?.status === 'match') {
 			group.match++;
-			group.passing.push({ name: member.name, path: best.path });
-		} else group.failing.push({ name: member.name, ...(best ? { path: best.path } : {}), note: best ? best.status : 'untested' });
+			group.passing.push(item);
+		} else if (probe?.status === 'differs') group.failing.push(item);
+		else group.notMeasured.push(notMeasured({ ...item, url: member.url }, ...(probe && probe.status !== 'no-test' ? probeReason(probe.path, probe.status) : ['no-test'])));
 	}
 	return group;
 }
@@ -247,7 +295,7 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 
 	const sets = [['client', 'Client'], ['server', 'Server'], ['loopback', 'Client and server']];
 	const groups = [], files = [], scripts = {}, rows = {}, sources = new Set();
-	let automation = 0;
+	let automation = 0, runs = 0;
 	for (const [set, name] of sets) {
 		const file = join(records, `probes-${set}.json`);
 		if (!existsSync(file)) throw new Error(`collect: no ${file}: run tests/parity.rs with R_ENGINE_PARITY_RECORDS set`);
@@ -257,10 +305,11 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 		files.push(...made.files);
 		for (const source of made.sources) sources.add(source);
 		automation += made.automation;
+		runs += made.measured;
 		if (Object.keys(made.results).length) scripts[name] = made.results;
 	}
 	groups.push(...coverageGroups(probeStatuses(groups)));
-	categories.push(scriptsCategory(groups, versions(files), sources.has('docs'), automation));
+	categories.push(scriptsCategory(groups, versions(files), sources.has('docs'), { automation, measured: runs }));
 	const networking = networkingCategory(rows);
 	categories.push(networking.category);
 
@@ -270,12 +319,12 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 	const physicsResults = listedGroups(physicsProbeGroups(), rows, recording, 'Physics').results;
 
 	// (the results file goes with this commit's data alone: build.mjs refuses any other)
-	const data = { schema: 1, engine: 'r-engine', repo, commit, version, measured, categories };
+	const data = { schema: SCHEMA, engine: 'r-engine', repo, commit, version, measured, categories };
 	const results = {};
 	if (Object.keys(scripts).length) results.scripts = scripts;
 	if (Object.keys(networking.results).length) results.networking = networking.results;
 	if (Object.keys(physicsResults).length) results.physics = physicsResults;
-	return { data, results: { schema: 1, engine: 'r-engine', commit, categories: results } };
+	return { data, results: { schema: SCHEMA, engine: 'r-engine', commit, categories: results } };
 }
 
 // The Networking category: the probes whose results are what crosses between a server and its clients (a remote's values,
@@ -516,17 +565,22 @@ export function withMarkedProbes(spec, marked, list) {
 export const networkingGroups = (root = ROOT) => withMarkedProbes(NETWORKING, markedProbes(root), 'networking');
 export const physicsProbeGroups = (root = ROOT) => withMarkedProbes(PHYSICS_PROBES, markedProbes(root), 'physics');
 
+// What the page calls a group of listed probes, where that is more than its name
+const LISTED = { 'Recorded: what the pages leave open': 'What the documentation leaves open' };
+
 // The groups of listed probes ([{ name, probes }]) scored from the three sets' records ({ client, server, loopback }:
 // tests/parity.rs's rows), with their results by group and probe and the expected files they read. A listed probe with no
 // record fails, as does one listed twice or one CI cannot score (rendered), rather than shrink the count. A probe matches
-// only when its expected lines on every side it runs on have an allowed source (recordingOf: recording()); any other is
-// unmeasured, a miss with no results. A probes/ probe is its client and server runs together (its results the client's
+// only when its expected lines on every side it runs on have an allowed source (recordingOf: recording()); any other isn't
+// measured and has no results. A probes/ probe is its client and server runs together (its results the client's
 // lines, then the server's, each named by its side), a paired probe its one session (its lines name their side already).
 export function listedGroups(spec, rows, recordingOf, label) {
 	const bySet = Object.fromEntries(Object.entries(rows).map(([set, list]) => [set, new Map(list.map((row) => [row.name, row]))]));
 	const seen = new Set(), files = [], results = Object.create(null);
+	let measured = 0, automation = 0;
 	const groups = spec.map(({ name, probes }) => {
-		const group = { name, total: 0, match: 0, failing: [], passing: [] };
+		const title = LISTED[name] ?? name.replace(/^Studio: /, 'Recorded: ');
+		const group = { name, ...(title !== name ? { title } : {}), total: 0, match: 0, failing: [], passing: [], notMeasured: [] };
 		for (const probe of probes) {
 			if (seen.has(probe)) throw new Error(`collect: ${probe} is listed twice in ${label}`);
 			seen.add(probe);
@@ -537,11 +591,16 @@ export function listedGroups(spec, rows, recordingOf, label) {
 			const runs = (paired ? ['loopback'] : ['client', 'server']).map((set) => [set, bySet[set]?.get(base)]).filter(([, row]) => row);
 			if (runs.length === 0) throw new Error(`collect: the ${label} probe ${probe} has no record: renamed, removed or not captured?`);
 			group.total++;
-			// (the headless sessions' captures are no allowed source: such a probe is a miss whatever r-engine printed)
-			if (runs.some(([set]) => !recordingOf(`${expectedDir(set)}/${base}.txt`))) {
-				group.failing.push({ name: probe, path, note: UNMEASURED });
+			// (the headless sessions' captures are no allowed source: such a probe isn't measured whatever r-engine printed)
+			const expected = runs.map(([set]) => `${expectedDir(set)}/${base}.txt`);
+			const sources = expected.map((rel) => recordingOf(rel));
+			if (!sources.every(Boolean)) {
+				const [reason, note] = unmeasuredReason(expected[sources.findIndex((source) => !source)]);
+				group.notMeasured.push(notMeasured({ name: probe, path }, ...(note ? [reason, note] : probeReason(path, reason))));
 				continue;
 			}
+			measured++;
+			if (sources.includes('automation')) automation++;
 			// (a probe that differs is drawn as the share of its results that match, a client's and a server's run together)
 			const total = runs.reduce((sum, [, row]) => sum + row.total, 0);
 			const missing = runs.reduce((sum, [, row]) => sum + row.missing, 0);
@@ -563,18 +622,17 @@ export function listedGroups(spec, rows, recordingOf, label) {
 		}
 		return group;
 	});
-	return { groups, results, files };
+	return { groups, results, files, measured, automation };
 }
 
 // The documented surface of a category (tools/parity-page/documented/<name>.json: each member, enum item, datatype member or
 // library function a game script can use, with its reference page, listed from Roblox's creator-docs) less what some
 // case on the page exercises (any probe, client, server or paired, and any physics scenario): what is left is Roblox
-// behaviour with no case at all, each a miss in the category's "Documented, no case" group. An entry counts as
-// exercised when one case's source names its class and its member as
+// behaviour with no case at all, each a case that isn't measured in the category's "Documented, no case" group. An entry counts
+// as exercised when one case's source names its class and its member as
 // words (a base class's or Player's member: the member alone, as a script reaches it through a subclass or an instance
 // it was handed), an enum item or datatype member as `Enum.Kind.Item` / `Kind.member`, `Kind.Item` or `Kind.member`.
 export const DOCUMENTED = 'tools/parity-page/documented';
-export const NO_CASE = 'no case';
 const REACHED_THROUGH = new Set(['BaseRemoteEvent', 'BasePart', 'Constraint', 'JointInstance', 'BodyMover', 'WorldRoot', 'GlobalDataStore',
 	'NetworkPeer', 'NetworkReplicator', 'ControllerBase', 'ControllerSensor', 'Player', 'Workspace', 'DataStoreKeyInfo', 'DataStoreObjectVersionInfo']);
 const word = (name) => new RegExp(`(^|[^A-Za-z0-9_])${name.replace(/[.]/g, '\\.')}($|[^A-Za-z0-9_])`);
@@ -605,7 +663,7 @@ export function readDocumented(name) {
 function gapGroup(entries, sources) {
 	const gaps = documentedGaps(entries, sources);
 	if (!gaps.length) return null;
-	return { name: 'Documented, no case', total: gaps.length, match: 0, failing: gaps.map(({ name, path }) => ({ name, ...(path ? { path } : {}), note: NO_CASE })), passing: [] };
+	return { name: 'Documented, no case', title: 'Documented members without a test', total: gaps.length, match: 0, failing: [], notMeasured: gaps.map((entry) => notMeasured(entry, 'no-test')) };
 }
 
 // The source of every case on the page: the probes (tools/parity/probes, paired ones in loopback/) and the physics
@@ -618,16 +676,17 @@ export function caseSources() {
 	return sources;
 }
 
-// Each probe file's outcome on every side it runs on, by its path: 'unmeasured' when a side's expected lines have no allowed
+// Each probe file's outcome on every side it runs on, by its path: why it isn't measured when a side's expected lines have no allowed
 // source, 'differs' when a line of any side does, else 'match' (as listedGroups scores a listed probe)
 export function sideStatuses(rows, recordingOf) {
-	const rank = { match: 0, differs: 1, unmeasured: 2 };
+	const worst = (status) => (status === 'match' ? 0 : status === 'differs' ? 1 : 2);
 	const statuses = new Map();
 	for (const [set, list] of Object.entries(rows)) {
 		for (const row of list) {
 			const path = `${probesDir(set)}/${row.name}.luau`;
-			const status = !recordingOf(`${expectedDir(set)}/${row.name}.txt`) ? 'unmeasured' : row.missing > 0 ? 'differs' : 'match';
-			if (!statuses.has(path) || rank[status] > rank[statuses.get(path)]) statuses.set(path, status);
+			const rel = `${expectedDir(set)}/${row.name}.txt`;
+			const status = !recordingOf(rel) ? unmeasuredReason(rel)[0] : row.missing > 0 ? 'differs' : 'match';
+			if (!statuses.has(path) || worst(status) > worst(statuses.get(path))) statuses.set(path, status);
 		}
 	}
 	return statuses;
@@ -638,17 +697,18 @@ export function sideStatuses(rows, recordingOf) {
 // probe that declares it (`-- members:`) matches on every side. Every entry stays in the count: a case that only names a
 // member takes nothing out of it. `recordingOf`, `documented` and `declared` stand in for the files in tests.
 export function networkingCategory(rows, { recordingOf = recording, documented = readDocumented('networking'), declared = declaredByProbe(), listed = networkingGroups() } = {}) {
-	const { groups, results, files } = listedGroups(listed, rows, recordingOf, 'Networking');
+	const { groups, results, files, measured, automation } = listedGroups(listed, rows, recordingOf, 'Networking');
 	if (documented.length) groups.push(memberGroup('Documented members', documented, declaringProbes(sideStatuses(rows, recordingOf), declared)));
 	const found = versions(files);
 	const category = {
 		id: 'networking',
 		name: 'Networking',
-		match: 'A probe matches when all its printed results equal Roblox\'s on each side it runs on, as recorded in Studio or stated in Roblox\'s documentation; a documented member matches when a matching probe tests it.',
-		roblox: found.length ? `Roblox Studio ${found.join(' and ')}` : 'nothing recorded yet',
+		match: 'Remotes, replication, streaming and data stores that behave the same as in Roblox.',
+		...(found.length ? { roblox: `Roblox Studio ${found.join(' and ')} and Roblox's documentation` } : {}),
 		how: [
-			'A probe whose expected lines on a side have none of the sources Script API names (the captures taken before 2026-12-16 in simulated headless sessions) is marked unmeasured and counts as a miss until Studio records it.',
-			'"Documented members" lists every member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference. Each probe names the members it tests; a member matches when a probe that names it matches on each side it runs on. Otherwise it differs, is unmeasured, or is untested (no probe names it).',
+			'Each script runs on a server, on a client or on both together, and prints what arrives on each side. It matches when every side prints the same lines as in Roblox. These scripts are in Script API too.',
+			...(automation ? [automationNote(automation, measured, 'scripts')] : []),
+			'"Documented members" lists every member, enum item and function of the remotes, players, replication, streaming, data store, memory store, messaging and encoding APIs in Roblox\'s reference. A member matches when a script that tests it matches on every side.',
 		],
 		groups,
 	};
@@ -681,7 +741,7 @@ export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
 // "studio-automation"`, its recording under automation/). The file names the recording in `recording` and its checksum in `recordingSha256`
 // (tools/physics/import.mjs writes both; truth.mjs isRecorded is the scorer's side). The Studio 0.747 takes the repository
 // holds came from a simulator (the physics tool's capture command, removed 2026-12-16) and name none: they still score
-// r-engine for regressions (run.mjs --ci, known.json), but here they count as unmeasured.
+// r-engine for regressions (run.mjs --ci, known.json), but here such a scenario isn't measured.
 export function physicsRecorded(name) {
 	const rel = `${PHYSICS}/expected/${name}.json`;
 	if (!existsSync(join(ROOT, rel))) return false;
@@ -695,22 +755,48 @@ export function physicsRecorded(name) {
 	}
 }
 
+// The Studio build that recorded a scenario's takes, by its file, or null
+export function physicsStudio(name) {
+	try {
+		const { studio } = read(join(ROOT, PHYSICS, 'expected', `${name}.json`));
+		return /^\d+\.\d+\./.test(studio ?? '') ? studio : null;
+	} catch {
+		return null;
+	}
+}
+
+// Why a scenario isn't measured: it has no takes an allowed source recorded (an older file, or none at all), or its takes aren't
+// where CI can read them, or they cover only part of its run
+const hasTakes = (name) => existsSync(join(ROOT, PHYSICS, 'expected', `${name}.json`));
+const physicsReason = (name, source, taken, reference) => (!source ? (taken(name) ? 'old-source' : 'no-recording') : reference && reference.storage === 'repository' ? 'recording-incomplete' : 'recording-elsewhere');
+
+// What the page calls each folder of scenarios
+const SCENES = {
+	assemblies: 'Joined parts', bounce: 'Bouncing', chaos: 'Chaotic scenes', characters: 'Characters', 'core-review': 'World models', drop: 'Falling parts',
+	events: 'Touch events and explosions', filters: 'Collision filters', friction: 'Friction', fuzz: 'Random scenes', games: 'Scenes from games', gravity: 'Gravity',
+	kinematic: 'Conveyors and moving platforms', 'legacy-joints': 'Older joints', limits: 'Overlaps and world limits', machines: 'Machines', 'measure-constraints': 'Constraints, one at a time',
+	'measure-contact': 'Contacts, one at a time', 'measure-humanoid': 'Humanoid, one rule at a time', 'measure-movers': 'Skateboard platforms', movers: 'Movers',
+	'perf-baseline': 'Large scenes, second set', perf: 'Large scenes', rolling: 'Rolling', seed: 'Basic scenes', shapes: 'Part shapes', sleep: 'Parts coming to rest',
+	stacking: 'Stacks', vehicles: 'Vehicles',
+};
+
 // The physics category: every scenario in the repository is a case. One matches only when CI scored it, over its whole
 // run, against takes in the repository that an allowed source recorded (physicsRecorded); takes only in a local archive or
-// from a simulator, or none at all, leave it unmeasured. `scenarios` and `recorded` stand in for the files in tests.
-export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording, listed = physicsProbeGroups() } = {}) {
+// from a simulator, or none at all, leave it not measured. `scenarios`, `recorded`, `studioOf` and `taken` stand in for the files in tests.
+export function physicsCategory(report, { scenarios = physicsScenarios(), recorded = physicsRecorded, studioOf = physicsStudio, taken = hasTakes, documented = readDocumented('physics'), exercised = caseSources(), rows = null, recordingOf = recording, listed = physicsProbeGroups() } = {}) {
 	if (report.solver !== 'legacy') throw new Error(`collect: the physics scoreboard scores the ${report.solver} solver`);
 	const byGroup = new Map();
 	const add = (name) => {
 		const group = name.split('/')[0];
-		if (!byGroup.has(group)) byGroup.set(group, { name: group, total: 0, match: 0, failing: [], passing: [] });
+		if (!byGroup.has(group)) byGroup.set(group, { name: group, ...(SCENES[group] ? { title: SCENES[group] } : {}), total: 0, match: 0, failing: [], passing: [], notMeasured: [] });
 		const g = byGroup.get(group);
 		g.total++;
 		return [g, { name: name.split('/').slice(1).join('/') || name, path: `${PHYSICS}/scenarios/${name}.luau` }];
 	};
 	const scored = new Set();
-	// (the scenarios scored against takes an allowed source recorded: only they may name the scoreboard's Studio)
+	// (the scenarios scored against takes an allowed source recorded: only they name a Studio, the one that recorded them)
 	let measured = 0, automation = 0;
+	const studios = new Set();
 	for (const row of report.rows) {
 		// (an outcome this page does not know might be a match or a miss: refuse it rather than guess)
 		if (!['exact', 'within-spread', 'diverged', 'error'].includes(row.status)) throw new Error(`collect: ${row.name} has the unknown outcome ${row.status}`);
@@ -719,8 +805,12 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 		const [g, scenario] = add(row.name);
 		const source = recorded(row.name);
 		const onRunner = row.reference?.storage === 'repository' && row.reference?.coverage === 'full';
-		if (physicsClass(row) === 'missing' || !onRunner || !source) { g.failing.push({ ...scenario, note: UNMEASURED }); continue; }
+		if (physicsClass(row) === 'missing' || !onRunner || !source) {
+			g.notMeasured.push(notMeasured(scenario, physicsClass(row) === 'missing' && source ? 'no-recording' : physicsReason(row.name, source, taken, row.reference)));
+			continue;
+		}
 		if (source === 'automation') automation++;
+		studios.add((studioOf(row.name) ?? report.studio).split('.').slice(0, 2).join('.'));
 		if (row.timeCoverage !== 'partial' && (row.status === 'exact' || row.status === 'within-spread')) { g.match++; g.passing.push(scenario); measured++; }
 		else { g.failing.push({ ...scenario, ...physicsMiss(row) }); measured++; }
 	}
@@ -728,25 +818,25 @@ export function physicsCategory(report, { scenarios = physicsScenarios(), record
 	for (const name of scenarios) {
 		if (scored.has(name)) continue;
 		const [g, scenario] = add(name);
-		g.failing.push({ ...scenario, note: UNMEASURED });
+		g.notMeasured.push(notMeasured(scenario, physicsReason(name, recorded(name), taken)));
 	}
 	if (byGroup.size === 0) throw new Error('collect: no physics scenario: neither the scoreboard nor tools/physics/scenarios lists one');
 	const gaps = gapGroup(documented, exercised);
 	// (the documented-behaviour probes, from the probe records, when the caller has them)
-	const probes = rows ? listedGroups(listed, rows, recordingOf, 'Physics') : { groups: [], results: {} };
-	const studio = report.studio.split('.').slice(0, 2).join('.');
+	const probes = rows ? listedGroups(listed, rows, recordingOf, 'Physics') : { groups: [], files: [], measured: 0, automation: 0 };
+	const on = [...new Set([...studios, ...versions(probes.files)])].sort();
 	return {
 		id: 'physics',
 		name: 'Physics',
-		match: 'A scenario matches when every frame stays within the run-to-run spread of Roblox Studio\'s own recordings.',
-		// (the scoreboard's takes are the simulator's until Studio records a scenario: then the page names no Studio)
-		roblox: measured ? `Roblox Studio ${studio}, default solver` : 'Roblox\'s documentation; no scenario recorded in Studio yet',
+		match: 'Physics scenes and rules that r-engine simulates the same as Roblox.',
+		// (a Studio is named only when an accepted recording measured a scene; the scripts name theirs)
+		roblox: `${on.length ? `Roblox Studio ${on.join(' and ')} and ` : ''}Roblox's documentation`,
 		how: [
-			'Each scenario builds a scene in code and records its bodies\' poses, velocities and events every frame, in r-engine and in Roblox. Every scenario in the repository is a case.',
-			`A scenario is marked unmeasured, a miss, when its Roblox takes are neither a recording of an unmodified Roblox Studio through its documented APIs nor one maintainers made with ${AUTOMATION_TOOL} (the Studio ${studio} takes came from a simulator) or are not in the repository for CI to score.`,
-			...(automation ? [`${automation} of the measured scenarios were recorded with our own automation tool.`] : []),
-			'The "Documented" groups are script probes whose every printed line Roblox\'s documentation states, each matching when r-engine prints them all.',
-			'"Documented, no case" lists each member, enum item and datatype member of the constraints, joints, body movers, collisions, assemblies, spatial queries, Humanoid and controllers in Roblox\'s reference that no case on this page exercises, each a miss.',
+			'Each scene is built by a script and runs in r-engine and in Roblox, with its default physics solver. Both record where its parts are, how fast they move and what they touch, in every frame. A scene matches when r-engine is as close to Roblox\'s recordings in every frame as those recordings are to each other.',
+			...(automation ? [automationNote(automation, measured, 'recorded scenes')] : []),
+			'The "Documented" groups are scripts that check rules Roblox\'s documentation states, and the "Recorded" groups are scripts compared with what Roblox Studio printed. They match when r-engine prints every line.',
+			...(probes.automation ? [automationNote(probes.automation, probes.measured, 'scripts')] : []),
+			...(gaps ? ['"Documented members without a test" lists each member of the constraints, joints, movers, collisions, assemblies, spatial queries, Humanoid and controllers in Roblox\'s reference that nothing here tests yet.'] : []),
 		],
 		// (the groups with most matching first, then by name; the documented entries with no case last)
 		groups: [...[...byGroup.values()].sort((a, b) => b.match / b.total - a.match / a.total || a.name.localeCompare(b.name)), ...probes.groups, ...(gaps ? [gaps] : [])],
@@ -763,12 +853,12 @@ export function physicsClass(row) {
 	return 'error';
 }
 
-// How far a scenario that misses gets, for its small bar on the page: the frames before its first divergence, or the
+// How far a scenario that differs gets, for its small bar on the page: the frames before its first divergence, or the
 // frames its run shared with Roblox's when it matched over a partial run. A scenario with neither (an error) gets a
-// one-word note. The full detail stays in the scoreboard CI writes.
+// note. The full detail stays in the scoreboard CI writes.
 export function physicsMiss(row) {
 	const frames = Number.isInteger(row.frames) && row.frames > 0 ? row.frames : null;
-	if (row.status === 'error') return { note: physicsClass(row) };
+	if (row.status === 'error') return { note: physicsClass(row) === 'incomplete' ? 'The two runs cover different stretches of time' : 'The run stopped with an error' };
 	if (frames && Number.isInteger(row.first?.frame) && row.first.frame >= 0) return { match: Math.min(row.first.frame, frames - 1), total: frames, unit: 'frames' };
 	const shared = Object.values(row.sides ?? {}).map((side) => side.alignment).filter((a) => a?.coverage === 'partial' && Number.isInteger(a.lastGridFrame) && Number.isInteger(a.requestedFrames));
 	if (shared.length) {
@@ -776,7 +866,7 @@ export function physicsMiss(row) {
 		const match = Math.min(...shared.map((a) => a.lastGridFrame));
 		if (total > 0 && match >= 0 && match < total) return { match, total, unit: 'frames' };
 	}
-	return { note: row.timeCoverage === 'partial' ? 'partial run' : row.status };
+	return row.timeCoverage === 'partial' ? { note: 'It was compared over part of its run only' } : {};
 }
 
 function main(argv) {

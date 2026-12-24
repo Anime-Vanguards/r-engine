@@ -419,6 +419,9 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);
 LUA_API void lua_workmute(lua_State* L, int on);
 // turns the VM's work counters on or off (default on); off, scripts run without per-instruction or per-allocation counting
 LUA_API void lua_setworkcounting(lua_State* L, int on);
+// whether chunks loaded from here on count the functions a code generator would compile as native code (nativeops, the default);
+// off, they count as interpreted ones: a VM for a device that runs no native code (LUAU_PROTO_WORK_NATIVE)
+LUA_API void lua_setworknative(lua_State* L, int on);
 // marks a Luau function and its nested protos as compiled for safe-sandbox setfenv preservation (mutable sandbox globals)
 LUA_API void lua_setsafesandbox(lua_State* L, int idx);
 // sets the immutable shared global base table for safe-sandbox setfenv preservation (nil disables)

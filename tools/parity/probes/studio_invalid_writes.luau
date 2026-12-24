@@ -85,7 +85,7 @@ for index, case in cases do
 	local part = PH.part({ Name = name, CFrame = rotated(x), Size = Vector3.one * 2,
 		Anchored = anchored == true, CanCollide = false, CanTouch = false,
 		CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0) })
-	if not anchored then part:SetNetworkOwner(nil) end
+	if not anchored and game:GetService("RunService"):IsServer() then part:SetNetworkOwner(nil) end
 	PH.watch(part.AncestryChanged, name .. "-parent", function(_, parent) return if parent then parent.Name else "-" end)
 	PH.watch(part.Destroying, name .. "-destroy", function() return "destroy" end)
 	local function read(stage)

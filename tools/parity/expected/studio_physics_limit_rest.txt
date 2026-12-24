@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_limit_rest/20261223T122218Z-15b3
+# captured: 2026-12-23
+BallSocketConstraint, Restitution 0, spinning at 0.5: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 0, spinning at 2: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 0, spinning at 8: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+BallSocketConstraint, Restitution 1, spinning at 0.5: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+BallSocketConstraint, Restitution 1, spinning at 2: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+BallSocketConstraint, Restitution 1, spinning at 8: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 0, spinning at 0.5: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 0, spinning at 2: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 0, spinning at 8: reaches 25 degrees true, passes 40 false, comes to rest at 30 to the nearest 5 degrees, turning at 0
+UniversalConstraint, Restitution 1, spinning at 0.5: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 1, spinning at 2: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+UniversalConstraint, Restitution 1, spinning at 8: reaches 25 degrees true, passes 40 false, is turned back at over half its speed true
+done
