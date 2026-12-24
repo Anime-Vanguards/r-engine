@@ -556,6 +556,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // (every part of a model is read: world/joints/unread.rs)
+    let e = engine.clone();
+    r.set(
+        "ReadPlaces",
+        super::lua_fn(lua, move |_, model: LuaValue| {
+            if let Some(model) = super::instance_id(&model) {
+                crate::world::joints::unread::read_within(&mut e.state.borrow_mut(), model);
+            }
+            Ok(())
+        })?,
+    )?;
     set_missing(lua, engine, &r)?;
     // (a method nothing emulates: `R.Unemulated(class, name)`, its function; a stub that answers only part of its calls ends with it)
     let e = engine.clone();

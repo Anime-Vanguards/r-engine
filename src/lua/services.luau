@@ -282,7 +282,8 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 	if Self:IsA("BasePart") then
 		-- Measured (Studio 2026-10-16): a part's PivotTo carries every part under it, through Folders, Attachments and
 		-- Models, as one rigid move (an effect that moves its FX parts so: r-engine left a nested Slash 1,915 studs behind)
-		local Delta = Target * GetPivotInner(Self):Inverse()
+		-- (its CFrame is read here, as a write of it reads it, and a model's PivotTo does not: world/joints/unread.rs)
+		local Delta = Target * (Self.CFrame * RawGet(Self, "PivotOffset")):Inverse()
 		local Below = 0
 		Together(function()
 			Self.CFrame = Target * RawGet(Self, "PivotOffset"):Inverse()
@@ -404,7 +405,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 				local From = if Kept and Kept[4] == Descendant.Size and Kept[5] == Descendant.Parent then Kept else { Descendant.Size.X / Old, Descendant.Size.Y / Old, Descendant.Size.Z / Old }
 				Descendant.Size = Vector3.new(From[1] * Scale, From[2] * Scale, From[3] * Scale)
 				Held = Held or setmetatable({}, { __mode = "k" }); Held[Descendant] = { From[1], From[2], From[3], Descendant.Size, Descendant.Parent }
-				Descendant.CFrame = Pivot * Scaled(Pivot:ToObjectSpace(Descendant.CFrame))
+				Descendant.CFrame = Pivot * Scaled(Pivot:ToObjectSpace(RawGet(Descendant, "CFrame")))
 				Descendant.PivotOffset = Scaled(Descendant.PivotOffset)
 			elseif Descendant:IsA("Model") then
 				-- (measured 2026-10-16: a nested model's stored pivot scales about the pivot like its parts; measured 2026-11-30 in a playing client, Roblox 0.747: its own scale goes with it, an inner model reading the outer ratio)
@@ -434,7 +435,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 			end
 		end
 	end)
-	RawSet(Self, "Scale", Scale, "unsignalled")
+	RawSet(Self, "Scale", Scale, "unsignalled") if Ratio ~= 1 then R.ReadPlaces(Self) end
 	HeldSizes[Self] = Held -- (only the parts this call scaled: one that left the model starts from its Size)
 	-- (Studio looks at every descendant either way; a rescale costs more for the parts, attachments and joints it rewrites, a placed model's parts most)
 	local Cost_ = Looked * Cost.ScaleScanned
@@ -453,7 +454,7 @@ Method("Model", "MoveTo", function(Self, Position)
 	if Self:IsDescendantOf(game) then R.MoveModel(Self, Position) end -- (the pivot's position to Position, its rotation kept: R.MoveModel)
 end)
 Method("Model", "TranslateBy", function(Self, Offset)
-	Self:PivotTo(Self:GetPivot() + Offset)
+	Self:PivotTo(Self:GetPivot() + Offset) R.ReadPlaces(Self)
 end)
 
 -- Humanoid's state machine lives in world/humanoid.rs. The avatar builder owns its attachment geometry.
@@ -1896,6 +1897,7 @@ R.MoveModel = Priced(function(Self, Position)
 			end
 		end
 	end)
+	R.ReadPlaces(Self)
 	Charge(Cost.PivotBase + #Parts * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Others * Cost.PivotDescendant)
 	if not (Self:IsA("Model") and RawGet(Self, "PrimaryPart")) then
 		StorePivot(Self, GetPivotInner(Self) + Delta)
@@ -5279,7 +5281,11 @@ end)
 -- 1; a Texture's StudsPerTileU and StudsPerTileV keep what they held when written 0 or less (the same recording: -3 reads 0,
 -- Color3.new(2, -1, 0.5) reads 1, 0, 0.5, and 0 and -2 leave 2). Here at the end, so no line above moves.
 Getter("Model", "WorldPivot", function(Self)
-	return RawGet(Self, "WorldPivotData", true) or PartBounds(Self, R.PivotBasis(Self)) or CFrame.new()
+	local Stored = RawGet(Self, "WorldPivotData", true)
+	if not Stored then
+		R.ReadPlaces(Self)
+	end
+	return Stored or PartBounds(Self, R.PivotBasis(Self)) or CFrame.new()
 end)
 ContentSetter("Decal", "EmissiveStrength", function(_, Value)
 	return if type(Value) == "number" and Value < 0 then 0 else Value

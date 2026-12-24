@@ -131,6 +131,8 @@ pub mod listed {
 }
 #[doc(hidden)]
 pub mod mechanism;
+#[doc(hidden)]
+pub mod unread;
 pub(super) use listed::{CONSTRAINT, Link, inner_links, tree_links};
 pub use mechanism::shown_root;
 
@@ -324,6 +326,7 @@ pub fn forget(state: &mut State, id: InstanceId) {
         *slot = 0;
     }
     joints.turning.remove(&id);
+    joints.unread.freed(id);
     if !joints.attachments_of.is_empty() {
         if let Some(was) = joints.attachments_of.remove(&id) {
             untrack_attachments(joints, id, was);
@@ -1201,8 +1204,11 @@ pub fn holds(held: f32, angle: f32, posed: bool) -> bool {
 
 /// Moves a part the assembly code computed: stored, the engine's hooks told, no Changed events. Its component stays settled.
 fn place(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, cframe: &Affine3A) {
+    let before = cframe_of(state, setup, part);
     let mut placing = Raised::new(state, |joints| &mut joints.placing);
-    core::raw_set_unsignalled(&mut placing, reflection, hooks, part, setup.cframe, frame::cframe_value(cframe));
+    if core::raw_set_unsignalled(&mut placing, reflection, hooks, part, setup.cframe, frame::cframe_value(cframe)) {
+        unread::note(&mut placing, part, before);
+    }
 }
 
 /// Settles an assembly: every part where its joints put it from the anchor. `tolerant`: one already exactly there is not written
@@ -1243,6 +1249,16 @@ fn settle_with_skip(
     let places = placed_from(state, setup, assembly, root);
     let mut placed = 0;
     let mut changed = 0;
+    // (a part that is written while a joint holds it stands, once the joint goes, where the joint held it: unread.rs)
+    let held = match anchor {
+        Anchor::Moved(index, before) if index != 0 => {
+            unread::note(state, assembly.nodes[index].part, before);
+            true
+        }
+        _ => false,
+    };
+    // (its root is where the write puts it, but for BulkMoveTo's, which leaves the root unread too)
+    let first_unread = usize::from(!(held && state.joints.bulk > 0));
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
         step();
@@ -1257,6 +1273,9 @@ fn settle_with_skip(
         }
         if core::raw_set_unsignalled(&mut placing, reflection, hooks, node.part, setup.cframe, frame::cframe_value(&target)) {
             changed += 1;
+            if index != fixed && index >= first_unread {
+                unread::note(&mut placing, node.part, current);
+            }
         }
         if skip_place_memo {
             placing.joints.placing_skip_part = None;
@@ -1354,6 +1373,10 @@ fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
         // (settled from the roots, every part is where its joints put it)
         found.settled.set(true);
     }
+    // (the simulation step places every part)
+    if !tolerant {
+        state.joints.unread.clear();
+    }
 }
 
 #[doc(hidden)]
@@ -1426,7 +1449,7 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         ensure_scanned(state, reflection, &setup);
         // (the assemblies of the parts it linked and links read their motion again once the write is done: a C0 or C1 moves the parts
         // it places within their assembly too)
-        if state.joints.motion {
+        if state.joints.regroups() {
             let old = state.joints.indexed.get(&id).map(|entry| entry.parts).unwrap_or_default();
             for part in old.into_iter().chain(parts_of(state, &setup, id)).flatten() {
                 state.joints.regroup(part);
@@ -1498,7 +1521,7 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         reanchored(state, reflection, hooks, &setup, id, before, settled);
         // (each of its component's assemblies may change: the part's, and of several anchored parts each one's, whose parts claims
         // gives again)
-        if state.joints.motion {
+        if state.joints.regroups() {
             state.joints.regroup(id);
             if let Some(found) = component(state, reflection, &setup, id) {
                 state.joints.regrouped.extend(found.anchored.borrow().iter().copied());
@@ -1557,7 +1580,7 @@ fn ranked_again(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
 /// animation_constraints.luau. An Enabled write that links places it with its Transform at once.)
 fn kinematic_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, joint: InstanceId) {
     ensure_scanned(state, reflection, setup);
-    if state.joints.motion {
+    if state.joints.regroups() {
         for part in parts_of(state, setup, joint).into_iter().flatten() {
             state.joints.regroup(part);
         }
@@ -2556,7 +2579,7 @@ pub(crate) fn taken_up(state: &State, root: InstanceId, stop: impl Fn(&State, In
     order
 }
 
-/// The parts whose assemblies a Parent write of `id` may have joined or split, while some part moves ([`Joints::regrouped`]): each
+/// The parts whose assemblies a Parent write of `id` may have joined or split ([`Joints::regrouped`], [`Joints::regroups`]): each
 /// part it carries and the parts its indexed joints name, and the parts of each joint it carries.
 #[doc(hidden)]
 pub fn moved_regroup(state: &mut State, reflection: &Reflection, setup: &Setup, id: InstanceId) {
@@ -3035,6 +3058,12 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
                 Some((rank, index)) => Anchor::Moved(index, written[rank].1),
                 None => Anchor::Root,
             };
+            // (each part it wrote but the root stands where its joint held it until it is read: unread.rs)
+            for node in &assembly.nodes[1..] {
+                if let Some(&rank) = order.get(&node.part) {
+                    unread::note(state, node.part, written[rank].1);
+                }
+            }
             carried += settle(state, reflection, hooks, &setup, assembly, anchor, true);
         }
         found.settled.set(true);

@@ -377,6 +377,10 @@ pub use r_engine_base::reflection;
 pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
+    #[doc(hidden)]
+    pub mod in_physics;
+    #[allow(unused_imports)] pub(crate) use crate::scheduler::in_physics::resumption_point;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     pub use r_engine_script::scheduler::in_script;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }

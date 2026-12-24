@@ -1,0 +1,74 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 72 of 72 lines all 2 sessions print alike; frame time 73.9 fps (mean 13.53 ms, sd 9.73 ms, 3.00-46.53 ms over 60 Heartbeats) / 84.8 fps (mean 11.79 ms, sd 9.42 ms, 3.02-38.65 ms over 60 Heartbeats); recording parity/weld_places_late/2026-12-24-055230-c06fe9
+# captured: 2026-12-24
+Weld, both anchored, A freed then B, nothing between: at A
+Weld, both anchored, A freed then B, A.CFrame between: at B
+Weld, both anchored, A freed then B, B.CFrame between: at A
+Weld, both anchored, A freed then B, A.Position between: at B
+Weld, both anchored, A freed then B, A.Orientation between: at B
+Weld, both anchored, A freed then B, another part's CFrame between: at A
+Weld, both anchored, A freed then B, A.Size between: at A
+Weld, both anchored, A freed then B, A.Anchored between: at A
+Weld, both anchored, A freed then B, A.AssemblyRootPart between: at A
+Weld, both anchored, A freed then B, A.AssemblyMass between: at A
+Weld, both anchored, A freed then B, A.AssemblyCenterOfMass between: at A
+Weld, both anchored, A freed then B, A.AssemblyLinearVelocity between: at A
+Weld, both anchored, A freed then B, A.CenterOfMass between: at A
+Weld, both anchored, A freed then B, A:GetMass() between: at A
+Weld, both anchored, A freed then B, A:IsGrounded() between: at A
+Weld, both anchored, A freed then B, A:GetConnectedParts(true) between: at A
+Weld, both anchored, A freed then B, A:GetJoints() between: at A
+Weld, both anchored, A freed then B, A:GetTouchingParts() between: at B
+Weld, both anchored, A freed then B, A:GetPivot() between: at B
+Weld, both anchored, A freed then B, the model's GetPivot() between: at B
+Weld, both anchored, A freed then B, the model's GetExtentsSize() between: at B
+Weld, both anchored, A freed then B, a ray elsewhere between: at B
+Weld, both anchored, A freed then B, a box elsewhere between: at B
+Weld, both anchored, A freed then B, another part's Position written between: at A
+Weld, both anchored, A freed then B, a clone of A between: at B
+Weld, both anchored, A freed then B, a wait between: at B
+Weld, both anchored, A freed then B, a deferred thread between: at A
+Weld, both anchored, B freed then A, nothing between: at A
+Weld, both anchored, B freed then A, A.CFrame between: at A
+Weld, both anchored, B freed then A, B.CFrame between: at A
+Weld, both anchored, B freed then A, A.Position between: at A
+Weld, both anchored, B freed then A, A.Orientation between: at A
+Weld, both anchored, B freed then A, another part's CFrame between: at A
+Weld, both anchored, B freed then A, A.Size between: at A
+Weld, both anchored, B freed then A, A.Anchored between: at A
+Weld, both anchored, B freed then A, A.AssemblyRootPart between: at A
+Weld, both anchored, B freed then A, A.AssemblyMass between: at A
+Weld, both anchored, B freed then A, A.AssemblyCenterOfMass between: at A
+Weld, both anchored, B freed then A, A.AssemblyLinearVelocity between: at A
+Weld, both anchored, B freed then A, A.CenterOfMass between: at A
+Weld, both anchored, B freed then A, A:GetMass() between: at A
+Weld, both anchored, B freed then A, A:IsGrounded() between: at A
+Weld, both anchored, B freed then A, A:GetConnectedParts(true) between: at A
+Weld, both anchored, B freed then A, A:GetJoints() between: at A
+Weld, both anchored, B freed then A, A:GetTouchingParts() between: at A
+Weld, both anchored, B freed then A, A:GetPivot() between: at A
+Weld, both anchored, B freed then A, the model's GetPivot() between: at A
+Weld, both anchored, B freed then A, the model's GetExtentsSize() between: at A
+Weld, both anchored, B freed then A, a ray elsewhere between: at A
+Weld, both anchored, B freed then A, a box elsewhere between: at A
+Weld, both anchored, B freed then A, another part's Position written between: at A
+Weld, both anchored, B freed then A, a clone of A between: at A
+Weld, both anchored, B freed then A, a wait between: at A
+Weld, both anchored, B freed then A, a deferred thread between: at A
+Weld on two loose parts, then B anchored, nothing between: at B
+Weld on two loose parts, then B anchored, A.CFrame between: at B
+Weld on two loose parts, then B anchored, B.CFrame between: at A
+Weld on two loose parts, then B anchored, a wait between: at A
+Weld on two loose parts, then B first by RootPriority, nothing between: at B
+Weld on two loose parts, then B first by RootPriority, A.CFrame between: at B
+Weld on two loose parts, then B first by RootPriority, B.CFrame between: at A
+Weld on two loose parts, then B first by RootPriority, a wait between: at A
+Weld on two loose parts, then B bigger, nothing between: at A
+Weld on two loose parts, then B bigger, A.CFrame between: at A
+Weld on two loose parts, then B bigger, B.CFrame between: at A
+Weld on two loose parts, then B bigger, a wait between: at A
+a chain of three, the biggest 1: 13 16 19
+a chain of three, the biggest 1, each read: 23 26 29
+a chain of three, the biggest 2: 23 26 29
+a chain of three, the biggest 2, each read: 33 36 39
+a chain of three, the biggest 3: 33 36 39
+a chain of three, the biggest 3, each read: 33 36 39

@@ -414,7 +414,10 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
         }
         // (a part's place or motion: a client works it out again where its assembly moved, keeping its motion: world/gravity.rs)
         if read.placed {
-            let walk = crate::world::gravity::placed_read(&mut engine.state.borrow_mut(), &engine.reflection, id);
+            let mut world = engine.state.borrow_mut();
+            let walk = crate::world::gravity::placed_read(&mut world, &engine.reflection, id);
+            crate::world::joints::unread::place_read(&mut world, id, read.name);
+            drop(world);
             read_extra(api, walk);
         }
         match read.read {

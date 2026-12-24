@@ -3509,7 +3509,9 @@ fn a_rig_follows_its_humanoid_root_part() {
         assert(near(Root.CFrame, CFrame.new(7, 3, 7)), "the root moved for the neck")
         assert(near(Head.CFrame, CFrame.new(7, 5.5, 7)) and near(Hat.CFrame, CFrame.new(7, 6.5, 7)), "the head did not take the neck's C0")
 
-        -- RootPriority picks another root: the RootJoint's C0 now moves the HumanoidRootPart
+        -- RootPriority picks another root: the RootJoint's C0 now moves the HumanoidRootPart (the torso's place is read first: else it
+        -- stands, as the root, where it did before the RootJoint moved it: joints/unread.rs, weld_places_late.luau)
+        assert(near(Torso.CFrame, CFrame.new(7, 3, 7)), "PivotTo left the torso")
         Torso.RootPriority = 1
         RootJoint.C0 = CFrame.new(0, -1, 0)
         assert(near(Torso.CFrame, CFrame.new(7, 3, 7)), "the torso (now the root) moved")

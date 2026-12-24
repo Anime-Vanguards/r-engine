@@ -745,6 +745,9 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         crate::styles::state_pass(engine);
     }
     run_hooks(lua, engine, Phase::Render, delta)?;
+    if !server {
+        crate::world::joints::unread::frame_drawn(engine);
+    }
     flush_deferred(lua, engine)?;
     // (a playing client's render-step lines, the style pass's warnings among them: deliver_log; edit mode's pass warnings)
     if playing {

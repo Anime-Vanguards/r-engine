@@ -370,13 +370,14 @@ pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
     #[doc(hidden)]
     pub mod in_gui;
-    pub use r_engine_script::scheduler::in_script;
-    pub use r_engine_script::scheduler::in_script::use_recorded_clock;
-    
     #[allow(unused_imports)] pub(crate) use crate::profile;
     pub use crate::scheduler::in_gui::frame_idle;
+    #[allow(unused_imports)] pub(crate) use crate::scheduler::in_gui::release_render_signals;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::scheduler::in_kinds::QueuedJob;
+    pub use r_engine_physics::scheduler::in_physics;
+    pub use r_engine_script::scheduler::in_script;
+    pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }
 pub mod scripts {
     pub use r_engine_engine::scripts::*;

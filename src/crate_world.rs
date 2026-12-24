@@ -405,6 +405,7 @@ pub use r_engine_base::reflection;
 pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
+    pub use r_engine_physics::scheduler::in_physics;
     pub use r_engine_script::scheduler::in_script;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }

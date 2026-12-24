@@ -565,6 +565,7 @@ pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
     #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui;
     #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui::frame_idle;
+    #[doc(hidden)] pub use r_engine_physics::scheduler::in_physics;
     #[doc(hidden)] pub use r_engine_script::scheduler::in_script;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
     #[doc(hidden)] pub use r_engine_services::scheduler::in_services;

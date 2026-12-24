@@ -204,6 +204,7 @@ pub fn take_in(engine: &Engine) -> Option<u32> {
 /// WorldModel outside the DataModel.
 #[doc(hidden)]
 pub fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
+    super::joints::unread::all_read(engine);
     let (index, waiting, opened) = broadphase::take_in(engine, world);
     if waiting > 0 {
         charge_query(engine, crate::cost::QUERY_TAKE_IN + waiting as f64 * crate::cost::QUERY_TAKEN_PART);

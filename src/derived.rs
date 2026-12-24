@@ -406,6 +406,7 @@ fn view_behaviours(name: NameId, source: NameId, extra: f64, read: ReadFn, write
             engine.state.borrow().sched.charge(extra);
             crate::boundary::add_cost(extra);
         }
+        crate::world::joints::unread::property_read(engine, id, source);
         let value = (read)(engine.state.borrow().dom.raw_get(id, source));
         Ok(convert::to_lua(lua, engine, &value)?)
     });

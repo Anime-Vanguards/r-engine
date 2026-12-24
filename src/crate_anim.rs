@@ -492,6 +492,7 @@ pub mod scheduler {
     #[allow(unused_imports)] pub(crate) use crate::scheduler::in_anim::job_args;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+    pub use r_engine_physics::scheduler::in_physics;
     pub use r_engine_script::scheduler::in_script;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }

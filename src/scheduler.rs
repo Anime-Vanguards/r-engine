@@ -185,7 +185,10 @@ pub struct Scheduler {
     /// The Heartbeat step's resumption point of the script timeout's, open from the pass after the task.wait / task.delay
     /// resumptions to the end of the flush after the Heartbeat handlers (run_timers_in, heartbeat_handlers)
     #[doc(hidden)]
-    pub heartbeat_point: Option<crate::watchdog::Point>,
+    pub heartbeat_point: Option<ResumptionPoint>,
+    /// How many resumption points are open, one inside another ([`resumption_point`])
+    #[doc(hidden)]
+    pub open_points: Rc<std::cell::Cell<u32>>,
     standard_offset: f64,
     server_offset: f64,
     elapsed_time_offset: f64,
@@ -380,6 +383,7 @@ impl Scheduler {
             frozen_clock: crate::env_track::var(crate::env_track::Key::R_ENGINE_FROZEN_CLOCK).as_deref() == Some("1"),
             timeout: None,
             heartbeat_point: None,
+            open_points: Rc::default(),
             standard_offset: standard_offset_seconds(),
             server_offset: 0.0,
             elapsed_time_offset: 0.0,
@@ -1655,11 +1659,20 @@ fn thread_ready(scheduler: &Scheduler, thread: &LuaThread) -> bool {
     !scheduler.is_cancelled(thread) && thread.status() == LuaThreadStatus::Resumable
 }
 
-/// A resumption point of the script timeout's (watchdog.rs [`crate::watchdog::point`]) while this lives: a flush of the deferred
-/// queue, an engine event's handlers with the flush after them
+/// A resumption point is open while this lives ([`resumption_point`])
 #[doc(hidden)]
-pub fn resumption_point(engine: &Engine) -> crate::watchdog::Point {
-    crate::watchdog::point(engine.state.borrow().sched.timeout.as_ref())
+pub struct ResumptionPoint {
+    /// How many are open ([`Scheduler::open_points`])
+    #[doc(hidden)]
+    pub open: Rc<std::cell::Cell<u32>>,
+    #[doc(hidden)]
+    pub _timer: crate::watchdog::Point,
+}
+
+impl Drop for ResumptionPoint {
+    fn drop(&mut self) {
+        self.open.set(self.open.get().saturating_sub(1));
+    }
 }
 
 /// Whether `thread`, which [`can_resume`] said cannot run, died on an error, is running or resumes another (and was not

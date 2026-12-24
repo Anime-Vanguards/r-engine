@@ -1,0 +1,61 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 59 of 59 lines all 2 sessions print alike; frame time 90.4 fps (mean 11.07 ms, sd 6.13 ms, 1.98-26.07 ms over 60 Heartbeats) / 82.9 fps (mean 12.06 ms, sd 6.98 ms, 3.99-40.93 ms over 60 Heartbeats); recording parity-server/weld_places_late_moves/2026-12-24-061631-b07f48
+# captured: 2026-12-24
+joined, A.Position written, switched off: A 100 B 3
+joined, A.Position written, B anchored: A 100 B 3
+joined, A.Orientation written, switched off: A 0 B 3
+joined, A.Orientation written, B anchored: A 0 B 3
+joined, A.CFrame written, switched off: A 100 B 13
+joined, A.CFrame written, B anchored: A 10 B 13
+joined, B.Position written, switched off: A 0 B 200
+joined, B.Position written, B anchored: A 0 B 200
+joined, B.CFrame written, switched off: A 197 B 3
+joined, B.CFrame written, B anchored: A 0 B 3
+joined, B moved in bulk, switched off: A 0 B 3
+joined, B moved in bulk, B anchored: A 0 B 3
+joined, both moved in bulk, switched off: A 200 B 203
+joined, both moved in bulk, B anchored: A 200 B 203
+joined, both moved in bulk, B first, switched off: A 200 B 3
+joined, both moved in bulk, B first, B anchored: A 0 B 3
+joined, B:PivotTo(), switched off: A 197 B 3
+joined, B:PivotTo(), B anchored: A 0 B 3
+joined, the model's PivotTo(), switched off: A 200 B 13
+joined, the model's PivotTo(), B anchored: A 10 B 13
+joined, the model's MoveTo(), switched off: A 200 B 203
+joined, the model's MoveTo(), B anchored: A 200 B 203
+joined, the model's TranslateBy(), switched off: A 100 B 103
+joined, the model's TranslateBy(), B anchored: A 100 B 103
+joined, the model scaled, switched off: A 0 B 6
+joined, the model scaled, B anchored: A 0 B 6
+joined, C1 written, switched off: A 0 B 13
+joined, C1 written, B anchored: A 11 B 13
+joined, Part0 changed, switched off: A 0 B 13
+joined, Part0 changed, B anchored: A 0 B 13
+joined, switched off and on, switched off: A 0 B 13
+joined, switched off and on, B anchored: A 10 B 13
+joined, taken out and in, switched off: A 0 B 13
+joined, taken out and in, B anchored: A 10 B 13
+joined, Part1 cleared and set, switched off: A 0 B 13
+joined, Part1 cleared and set, B anchored: A 10 B 13
+no PrimaryPart, GetPivot(), B anchored: A 0 B 3
+no PrimaryPart, WorldPivot, B anchored: A 0 B 3
+no PrimaryPart, GetScale(), B anchored: A 10 B 13
+a PrimaryPart, WorldPivot, B anchored: A 0 B 3
+a pivot of its own, GetPivot, B anchored: A 10 B 13
+a pivot of its own, WorldPivot, B anchored: A 10 B 13
+Motor6D, B anchored: A 10 B 13
+Motor, B anchored: A 10 B 13
+Snap, B anchored: A 10 B 13
+ManualWeld, B anchored: A 10 B 13
+Glue, B anchored: A 10 B 13
+to an anchored part, destroyed: A 0 B 13
+joined in a deferred thread, anchored in one it defers: A 10 B 13
+joined in a deferred thread, anchored two defers on: A 10 B 13
+joined before a defer, anchored in it: A 0 B 3
+joined in a connection, anchored in a deferred thread it makes: A 10 B 13
+joined in Heartbeat, anchored by the next connection: A 10 B 13
+joined in Heartbeat, anchored in a thread it defers: A 10 B 13
+joined in PreSimulation, anchored in PostSimulation: A 0 B 3
+joined in PostSimulation, anchored in Heartbeat: A 0 B 3
+joined in PostSimulation, anchored by a task.delay(0) made before: A 10 B 13
+joined and anchored by two task.delay(0): A 10 B 13
+joined by task.delay(0), anchored in a thread it defers: A 0 B 3

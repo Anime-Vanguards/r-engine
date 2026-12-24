@@ -69,6 +69,7 @@ pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Va
             engine.state.borrow().sched.charge(extra);
             crate::boundary::add_cost(extra);
         }
+        joints::unread::read_above(engine, id);
         let value = read(&world_cframe(&engine.state.borrow(), engine, id));
         Ok(convert::to_lua(lua, engine, &value)?)
     });

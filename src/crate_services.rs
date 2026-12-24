@@ -914,6 +914,7 @@ pub mod scheduler {
     pub use r_engine_anim::scheduler::in_anim;
     pub use r_engine_engine::scheduler::*;
     pub use r_engine_gui::scheduler::in_gui;
+    pub use r_engine_physics::scheduler::in_physics;
     pub use r_engine_script::scheduler::in_script;
     #[doc(hidden)]
     pub mod in_services;
@@ -943,6 +944,7 @@ pub mod scheduler {
     #[allow(unused_imports)] pub(crate) use r_engine_gui::scheduler::in_gui::release_render_signals;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::scheduler::in_kinds::QueuedJob;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::scheduler::in_kinds::ThreadEnd;
+    #[allow(unused_imports)] pub(crate) use r_engine_physics::scheduler::in_physics::resumption_point;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }
 pub mod scripts {

@@ -89,6 +89,7 @@ pub fn install(engine: &Rc<Engine>) {
     }));
     add(base_part, "GetClosestPointOnSurface", method(|lua, engine, id, args| {
         let point = vector_argument(engine, args, 1)?;
+        super::super::joints::unread::read(engine, id);
         let closest = closest_point(engine, id, point);
         vector_value(lua, engine, closest)
     }));

@@ -383,6 +383,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     false
                 }
             });
+            crate::world::joints::unread::all_read(engine);
             crate::world::broadphase::index_parts(engine);
             // BindToCollisionSummaries: "Once per frame, after the simulation has stepped" (Roblox's BasePart reference)
             let summaries = engine.options.physics && crate::world::physics::summaries::deliver(lua, engine)?;

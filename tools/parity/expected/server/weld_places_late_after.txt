@@ -1,0 +1,201 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 199 of 199 lines all 2 sessions print alike; frame time 92.9 fps (mean 10.77 ms, sd 9.86 ms, 3.01-78.39 ms over 60 Heartbeats) / 95.2 fps (mean 10.50 ms, sd 5.88 ms, 1.98-42.01 ms over 60 Heartbeats); recording parity-server/weld_places_late_after/2026-12-24-061540-bf56e8
+# captured: 2026-12-24
+joined, switched off: A 0 B 13
+joined, B read, switched off: A 0 B 3
+joined, joint destroyed: A 0 B 13
+joined, B read, joint destroyed: A 0 B 3
+joined, Part1 cleared: A 0 B 13
+joined, B read, Part1 cleared: A 0 B 3
+joined, Part0 cleared: A 0 B 13
+joined, B read, Part0 cleared: A 0 B 3
+joined, A destroyed: A 0 B 13
+joined, B read, A destroyed: A 0 B 3
+joined, A taken out: A 0 B 13
+joined, B read, A taken out: A 0 B 3
+joined, B taken out: A 0 B 13
+joined, B read, B taken out: A 0 B 3
+joined, both taken out: A 0 B 13
+joined, B read, both taken out: A 0 B 3
+joined, B anchored: A 10 B 13
+joined, B read, B anchored: A 0 B 3
+joined, B first: A 10 B 13
+joined, B read, B first: A 0 B 3
+joined, A anchored: A 0 B 3
+joined, B read, A anchored: A 0 B 3
+joined, C0 written: A 0 B 30
+joined, B read, C0 written: A 0 B 30
+joined, A's CFrame, switched off: A 100 B 3
+joined, A's CFrame, B read, switched off: A 100 B 103
+joined, A's CFrame, joint destroyed: A 100 B 3
+joined, A's CFrame, B read, joint destroyed: A 100 B 103
+joined, A's CFrame, Part1 cleared: A 100 B 3
+joined, A's CFrame, B read, Part1 cleared: A 100 B 103
+joined, A's CFrame, Part0 cleared: A 100 B 3
+joined, A's CFrame, B read, Part0 cleared: A 100 B 103
+joined, A's CFrame, A destroyed: A 100 B 3
+joined, A's CFrame, B read, A destroyed: A 100 B 103
+joined, A's CFrame, A taken out: A 100 B 3
+joined, A's CFrame, B read, A taken out: A 100 B 103
+joined, A's CFrame, B taken out: A 100 B 3
+joined, A's CFrame, B read, B taken out: A 100 B 103
+joined, A's CFrame, both taken out: A 100 B 3
+joined, A's CFrame, B read, both taken out: A 100 B 103
+joined, A's CFrame, B anchored: A 0 B 3
+joined, A's CFrame, B read, B anchored: A 100 B 103
+joined, A's CFrame, B first: A 0 B 3
+joined, A's CFrame, B read, B first: A 100 B 103
+joined, A's CFrame, A anchored: A 100 B 103
+joined, A's CFrame, B read, A anchored: A 100 B 103
+joined, A's CFrame, C0 written: A 100 B 130
+joined, A's CFrame, B read, C0 written: A 100 B 130
+joined, A's Position, switched off: A 100 B 3
+joined, A's Position, B read, switched off: A 100 B 3
+joined, A's Position, joint destroyed: A 100 B 3
+joined, A's Position, B read, joint destroyed: A 100 B 3
+joined, A's Position, Part1 cleared: A 100 B 3
+joined, A's Position, B read, Part1 cleared: A 100 B 3
+joined, A's Position, Part0 cleared: A 100 B 3
+joined, A's Position, B read, Part0 cleared: A 100 B 3
+joined, A's Position, A destroyed: A 100 B 3
+joined, A's Position, B read, A destroyed: A 100 B 3
+joined, A's Position, A taken out: A 100 B 3
+joined, A's Position, B read, A taken out: A 100 B 3
+joined, A's Position, B taken out: A 100 B 3
+joined, A's Position, B read, B taken out: A 100 B 3
+joined, A's Position, both taken out: A 100 B 3
+joined, A's Position, B read, both taken out: A 100 B 3
+joined, A's Position, B anchored: A 100 B 3
+joined, A's Position, B read, B anchored: A 100 B 3
+joined, A's Position, B first: A 100 B 3
+joined, A's Position, B read, B first: A 100 B 3
+joined, A's Position, A anchored: A 100 B 3
+joined, A's Position, B read, A anchored: A 100 B 3
+joined, A's Position, C0 written: A 100 B 130
+joined, A's Position, B read, C0 written: A 100 B 130
+joined, the model pivoted, switched off: A 100 B 3
+joined, the model pivoted, B read, switched off: A 100 B 103
+joined, the model pivoted, joint destroyed: A 100 B 3
+joined, the model pivoted, B read, joint destroyed: A 100 B 103
+joined, the model pivoted, Part1 cleared: A 100 B 3
+joined, the model pivoted, B read, Part1 cleared: A 100 B 103
+joined, the model pivoted, Part0 cleared: A 100 B 3
+joined, the model pivoted, B read, Part0 cleared: A 100 B 103
+joined, the model pivoted, A destroyed: A 100 B 3
+joined, the model pivoted, B read, A destroyed: A 100 B 103
+joined, the model pivoted, A taken out: A 100 B 3
+joined, the model pivoted, B read, A taken out: A 100 B 103
+joined, the model pivoted, B taken out: A 100 B 3
+joined, the model pivoted, B read, B taken out: A 100 B 103
+joined, the model pivoted, both taken out: A 100 B 3
+joined, the model pivoted, B read, both taken out: A 100 B 103
+joined, the model pivoted, B anchored: A 0 B 3
+joined, the model pivoted, B read, B anchored: A 100 B 103
+joined, the model pivoted, B first: A 0 B 3
+joined, the model pivoted, B read, B first: A 100 B 103
+joined, the model pivoted, A anchored: A 100 B 103
+joined, the model pivoted, B read, A anchored: A 100 B 103
+joined, the model pivoted, C0 written: A 100 B 130
+joined, the model pivoted, B read, C0 written: A 100 B 130
+joined, the model moved by TranslateBy, switched off: A 100 B 103
+joined, the model moved by TranslateBy, B read, switched off: A 100 B 103
+joined, the model moved by TranslateBy, joint destroyed: A 100 B 103
+joined, the model moved by TranslateBy, B read, joint destroyed: A 100 B 103
+joined, the model moved by TranslateBy, Part1 cleared: A 100 B 103
+joined, the model moved by TranslateBy, B read, Part1 cleared: A 100 B 103
+joined, the model moved by TranslateBy, Part0 cleared: A 100 B 103
+joined, the model moved by TranslateBy, B read, Part0 cleared: A 100 B 103
+joined, the model moved by TranslateBy, A destroyed: A 100 B 103
+joined, the model moved by TranslateBy, B read, A destroyed: A 100 B 103
+joined, the model moved by TranslateBy, A taken out: A 100 B 103
+joined, the model moved by TranslateBy, B read, A taken out: A 100 B 103
+joined, the model moved by TranslateBy, B taken out: A 100 B 103
+joined, the model moved by TranslateBy, B read, B taken out: A 100 B 103
+joined, the model moved by TranslateBy, both taken out: A 100 B 103
+joined, the model moved by TranslateBy, B read, both taken out: A 100 B 103
+joined, the model moved by TranslateBy, B anchored: A 100 B 103
+joined, the model moved by TranslateBy, B read, B anchored: A 100 B 103
+joined, the model moved by TranslateBy, B first: A 100 B 103
+joined, the model moved by TranslateBy, B read, B first: A 100 B 103
+joined, the model moved by TranslateBy, A anchored: A 100 B 103
+joined, the model moved by TranslateBy, B read, A anchored: A 100 B 103
+joined, the model moved by TranslateBy, C0 written: A 100 B 130
+joined, the model moved by TranslateBy, B read, C0 written: A 100 B 130
+joined, A moved in bulk, switched off: A 100 B 3
+joined, A moved in bulk, B read, switched off: A 100 B 103
+joined, A moved in bulk, joint destroyed: A 100 B 3
+joined, A moved in bulk, B read, joint destroyed: A 100 B 103
+joined, A moved in bulk, Part1 cleared: A 100 B 3
+joined, A moved in bulk, B read, Part1 cleared: A 100 B 103
+joined, A moved in bulk, Part0 cleared: A 100 B 3
+joined, A moved in bulk, B read, Part0 cleared: A 100 B 103
+joined, A moved in bulk, A destroyed: A 100 B 3
+joined, A moved in bulk, B read, A destroyed: A 100 B 103
+joined, A moved in bulk, A taken out: A 100 B 3
+joined, A moved in bulk, B read, A taken out: A 100 B 103
+joined, A moved in bulk, B taken out: A 100 B 3
+joined, A moved in bulk, B read, B taken out: A 100 B 103
+joined, A moved in bulk, both taken out: A 100 B 3
+joined, A moved in bulk, B read, both taken out: A 100 B 103
+joined, A moved in bulk, B anchored: A 0 B 3
+joined, A moved in bulk, B read, B anchored: A 100 B 103
+joined, A moved in bulk, B first: A 0 B 3
+joined, A moved in bulk, B read, B first: A 100 B 103
+joined, A moved in bulk, A anchored: A 100 B 103
+joined, A moved in bulk, B read, A anchored: A 100 B 103
+joined, A moved in bulk, C0 written: A 100 B 130
+joined, A moved in bulk, B read, C0 written: A 100 B 130
+joined, C0, switched off: A 0 B 3
+joined, C0, B read, switched off: A 0 B 60
+joined, C0, joint destroyed: A 0 B 3
+joined, C0, B read, joint destroyed: A 0 B 60
+joined, C0, Part1 cleared: A 0 B 3
+joined, C0, B read, Part1 cleared: A 0 B 60
+joined, C0, Part0 cleared: A 0 B 3
+joined, C0, B read, Part0 cleared: A 0 B 60
+joined, C0, A destroyed: A 0 B 3
+joined, C0, B read, A destroyed: A 0 B 60
+joined, C0, A taken out: A 0 B 3
+joined, C0, B read, A taken out: A 0 B 60
+joined, C0, B taken out: A 0 B 3
+joined, C0, B read, B taken out: A 0 B 60
+joined, C0, both taken out: A 0 B 3
+joined, C0, B read, both taken out: A 0 B 60
+joined, C0, B anchored: A -57 B 3
+joined, C0, B read, B anchored: A 0 B 60
+joined, C0, B first: A -57 B 3
+joined, C0, B read, B first: A 0 B 60
+joined, C0, A anchored: A 0 B 60
+joined, C0, B read, A anchored: A 0 B 60
+joined, C0, C0 written: A 0 B 30
+joined, C0, B read, C0 written: A 0 B 30
+joined, B.ExtentsCFrame, B anchored: A 0 B 3
+joined, B.ExtentsSize, B anchored: A 10 B 13
+joined, B:GetClosestPointOnSurface(), B anchored: A 0 B 3
+joined, B:GetVelocityAtPosition(), B anchored: A 10 B 13
+joined, B.PivotOffset, B anchored: A 10 B 13
+joined, B.Mark.CFrame, B anchored: A 10 B 13
+joined, B.Mark.WorldPosition, B anchored: A 0 B 3
+joined, B.Mark.WorldCFrame, B anchored: A 0 B 3
+joined, B's velocity written, B anchored: A 10 B 13
+joined, B:ApplyImpulse(), B anchored: A 10 B 13
+joined, B.CanCollide written, B anchored: A 10 B 13
+joined, B.Massless written, B anchored: A 10 B 13
+joined, B.Shape written, B anchored: A 10 B 13
+joined, B.Material written, B anchored: A 0 B 3
+joined, B.CustomPhysicalProperties written, B anchored: A 10 B 13
+joined, B.Name written, B anchored: A 10 B 13
+joined, B.Parent written, B anchored: A 10 B 13
+joined, a part made, B anchored: A 10 B 13
+joined, a sphere asked for elsewhere, B anchored: A 0 B 3
+joined, a thread spawned, B anchored: A 10 B 13
+joined, a function invoked, B anchored: A 10 B 13
+joined, B:GetPropertyChangedSignal(), B anchored: A 10 B 13
+joined, B:SetNetworkOwner(), B anchored: A 10 B 13
+joined, a second joint made, B anchored: A 0 B 3
+joined, a NoCollisionConstraint made, B anchored: A 10 B 13
+joined, the model scaled, B anchored: A 10 B 13
+joined, the model's box, B anchored: A 0 B 3
+joined, the model cloned, B anchored: A 0 B 3
+joined and anchored by two deferred threads: A 10 B 13
+joined and anchored by two connections: A 10 B 13
+joined and anchored by two spawned threads: A 10 B 13

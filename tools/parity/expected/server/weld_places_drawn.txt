@@ -1,0 +1,38 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 36 of 36 lines all 2 sessions print alike; frame time 89.8 fps (mean 11.13 ms, sd 7.28 ms, 0.99-50.83 ms over 60 Heartbeats) / 85.6 fps (mean 11.68 ms, sd 7.53 ms, 3.01-37.13 ms over 60 Heartbeats); recording parity-server/weld_places_drawn/2026-12-24-062011-a39c17
+# captured: 2026-12-24
+both new: A 10 B 13
+both old: A 10 B 13
+A old, B new: A 10 B 13
+A new, B old: A 10 B 13
+both old, switched off: A 0 B 13
+both old, joint destroyed: A 0 B 13
+both old, B first by RootPriority: A 10 B 13
+both old, Motor6D: A 10 B 13
+both old, Snap: A 10 B 13
+both old, transparent: A 10 B 13
+both old, 20000 studs away: A 10 B 13
+made before, parented now: A 10 B 13
+both old, taken out and put back: A 10 B 13
+both old, moved to a folder: A 10 B 13
+made in a thread, joined at the next Heartbeat: A 10 B 13
+made in a thread, joined at the next PreAnimation: A 10 B 13
+made in a thread, joined at the next PreSimulation: A 10 B 13
+made in a thread, joined at the next PostSimulation: A 10 B 13
+made in PostSimulation, joined by a thread after it: A 10 B 13
+new, nothing written: A 10 B 13
+new, Material written: A 0 B 3
+new, Material as it was written: A 10 B 13
+new, MaterialVariant written: A 10 B 13
+new, Color written: A 10 B 13
+new, BrickColor written: A 10 B 13
+new, Transparency written: A 10 B 13
+new, Reflectance written: A 10 B 13
+new, CastShadow written: A 10 B 13
+new, TopSurface written: A 10 B 13
+new, CanQuery written: A 10 B 13
+new, CustomPhysicalProperties written: A 10 B 13
+new, a Decal written: A 10 B 13
+new, a SpecialMesh written: A 10 B 13
+new, a PointLight written: A 10 B 13
+new, a Highlight written: A 10 B 13
+new, A's Material written: A 10 B 13

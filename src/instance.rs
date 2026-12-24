@@ -989,6 +989,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
     if !archivable(state, root) {
         return None;
     }
+    super::world::joints::unread::read_within(state, root);
     let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
     let mut flags_seen = CopySeen::default();
     let result = copy_tree(state, reflection, root, &mut map, &mut flags_seen)?;
@@ -1001,6 +1002,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
 pub fn clone_alone(state: &mut State, reflection: &Reflection, original: InstanceId) -> Option<(InstanceId, Vec<(InstanceId, InstanceId)>)> {
     let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
     let mut flags_seen = CopySeen::default();
+    super::world::joints::unread::read_within(state, original);
     let result = copy_one(state, reflection, original, &mut map, &mut flags_seen)?;
     copied(state, &map, &flags_seen);
     Some((result, map))

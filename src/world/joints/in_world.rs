@@ -85,6 +85,7 @@ pub fn install(engine: &Rc<Engine>) {
         massless,
         root_priority,
         size,
+        material: name("Material"),
         cframe0,
         weld_state,
         base_part,
@@ -148,6 +149,7 @@ pub fn install(engine: &Rc<Engine>) {
     state.dom.log_homes(logged);
     state.joints.setup = Some(Rc::new(setup));
     state.joints.watch = watched;
+    state.joints.unread.client = !engine.options.server();
     drop(state);
     engine.hooks.borrow_mut().instance_freed.push(Box::new(forget));
     if let Some(root_name) = name("AssemblyRootPart") {
@@ -212,7 +214,12 @@ pub fn aim(engine: &Engine, motor: InstanceId, angle: f32, method: bool) {
 /// it joined, split or rooted elsewhere then take their roots' motion (world/gravity.rs assemblies_changed).
 #[inline]
 pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+    // (a Size write and one to another Material read where their part is)
+    if !state.joints.unread.is_empty() && state.joints.setup.as_ref().is_some_and(|setup| setup.size == name || setup.material == Some(name)) {
+        state.joints.unread.take(id);
+    }
     changed(state, reflection, hooks, id, name, old);
+    unread::put_back(state, reflection, hooks);
     super::super::gravity::assemblies_changed(state, reflection);
 }
 
@@ -230,6 +237,7 @@ pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hook
 ///   ([`left_every_world`]).
 /// - The assemblies it joined, split or rooted elsewhere then take their roots' motion (world/gravity.rs assemblies_changed).
 pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) {
+    unread::moved(state, id, old_parent);
     moved_home(state, reflection, hooks, id, old_parent, new_parent);
     // (an attachment an attached joint names, under another part now: the joint is re-pointed)
     if !state.joints.by_attachment.is_empty()
@@ -248,11 +256,12 @@ pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
     if !state.joints.by_attachment.is_empty() && let Some(setup) = setup_of(state) && setup.list_modes.is_some() {
         listed::moved_descendants(state, reflection, &setup, id, old_parent, new_parent);
     }
-    if state.joints.motion
+    if state.joints.regroups()
         && let Some(setup) = setup_of(state)
     {
         moved_regroup(state, reflection, &setup, id);
     }
+    unread::put_back(state, reflection, hooks);
     super::super::gravity::assemblies_changed(state, reflection);
 }
 
@@ -278,6 +287,7 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         let own = tree.as_ref().and_then(|tree| tree.of(part).map(|(assembly, index, _)| (index, assembly.nodes.len())));
         let (mut rewritten, mut inside) = (0usize, 0usize);
         for (joint, other) in links {
+            state.joints.unread.take(other);
             match setup.kind(state.dom.at(joint).class) {
                 Kind::WeldConstraint => {
                     derive_weld(state, reflection, &setup, joint);

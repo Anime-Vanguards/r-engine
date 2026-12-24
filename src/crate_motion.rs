@@ -699,6 +699,8 @@ pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
     pub use r_engine_gui::scheduler::in_gui;
     pub use r_engine_gui::scheduler::in_gui::frame_idle;
+    pub use r_engine_physics::scheduler::in_physics;
+    #[allow(unused_imports)] pub(crate) use r_engine_physics::scheduler::in_physics::resumption_point;
     pub use r_engine_script::scheduler::in_script;
     pub use r_engine_script::scheduler::in_script::use_recorded_clock;
     pub use r_engine_services::scheduler::in_services;
@@ -909,6 +911,10 @@ pub mod world {
         pub mod listed {
             pub use r_engine_engine::world::joints::listed::*;
             pub use r_engine_physics::world::joints::listed::in_physics;
+        }
+        pub mod unread {
+            #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::unread::in_engine::read_within;
+            pub use r_engine_physics::world::joints::unread::*;
         }
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::grid_root;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::is_anchored;

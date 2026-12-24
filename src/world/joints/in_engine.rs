@@ -36,6 +36,8 @@ pub struct Setup {
     #[doc(hidden)]
     pub size: NameId,
     #[doc(hidden)]
+    pub material: Option<NameId>,
+    #[doc(hidden)]
     pub cframe0: NameId,
     #[doc(hidden)]
     pub weld_state: NameId,
@@ -299,6 +301,10 @@ pub struct Joints {
     pub motion: bool,
     #[doc(hidden)]
     pub regrouped: Vec<InstanceId>,
+    /// Where the parts that joints moved stood, while nothing has read them since ([`unread`]); the parts of `regrouped` are noted
+    /// for these too
+    #[doc(hidden)]
+    pub unread: unread::Unread,
     /// The links that started or ended since the spatial grid last took them, in the order they did, each with its joint, its two
     /// parts (Part0's first) and whether it started (world/broadphase.rs settle: a client files each rigid assembly as one unit)
     #[doc(hidden)]
@@ -482,7 +488,8 @@ impl KeptRoots {
     }
 
     /// `count` parts left (`count` negative) or joined the assembly of `part`
-    fn resize(&mut self, part: InstanceId, count: isize) -> Option<()> {
+    #[doc(hidden)]
+    pub fn resize(&mut self, part: InstanceId, count: isize) -> Option<()> {
         let assembly = self.assembly(part)? as usize;
         self.sizes[assembly] += count;
         Some(())
@@ -741,10 +748,18 @@ impl Joints {
     }
 
     /// Forgets the kept component of `part`, for each of its parts.
-    /// Notes that `part`'s assembly may have changed, while a part moves ([`Joints::regrouped`]).
+    /// Whether a change notes the parts whose assemblies it may change ([`Joints::regrouped`]): while a part moves, or one that a
+    /// joint moved is unread
+    #[inline]
+    #[doc(hidden)]
+    pub fn regroups(&self) -> bool {
+        self.motion || !self.unread.is_empty()
+    }
+
+    /// Notes that `part`'s assembly may have changed ([`Joints::regroups`]).
     #[doc(hidden)]
     pub fn regroup(&mut self, part: InstanceId) {
-        if self.motion {
+        if self.regroups() {
             self.regrouped.push(part);
         }
     }
@@ -2339,12 +2354,16 @@ pub fn mass_changed(state: &mut State, id: InstanceId) {
 
 fn part_input(state: &mut State, id: InstanceId, what: u8) {
     let State { joints, dom, .. } = state;
+    // (a place that is written is the part's own; a batch's writes: end_batch)
+    if what == watch::PLACE && joints.placing == 0 && joints.batch == 0 && !joints.unread.is_empty() {
+        joints.unread.take(id);
+    }
     if what == watch::C01 {
         joints.c01_version = joints.c01_version.wrapping_add(1);
         return;
     }
     // (a part's mass or rank changes its assembly's centre or root: its motion is read again, gravity::assemblies_changed)
-    if joints.motion && (what == watch::MASS || what == watch::ROOTS) {
+    if joints.regroups() && (what == watch::MASS || what == watch::ROOTS) {
         joints.regrouped.push(id);
     }
     if joints.components.is_empty() {
@@ -2417,6 +2436,9 @@ pub fn weld_valid(state: &State, setup: &Setup, weld: InstanceId) -> bool {
 #[doc(hidden)]
 pub fn derive_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: InstanceId) {
     let [Some(part0), Some(part1)] = parts_of(state, setup, weld) else { return };
+    for part in [part0, part1] {
+        state.joints.unread.take(part);
+    }
     let offset = inverse(&cframe_of(state, setup, part0)) * cframe_of(state, setup, part1);
     let enabled = state.dom.boolean(weld, setup.enabled) != Some(false);
     core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&offset));

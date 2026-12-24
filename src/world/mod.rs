@@ -118,6 +118,12 @@ pub mod joints {
         #[allow(unused_imports)]
         pub(crate) use r_engine_physics::world::joints::listed::in_physics::{kind, moved_descendants};
     }
+    #[doc(hidden)]
+    pub mod unread {
+        pub use r_engine_physics::world::joints::unread::*;
+        #[allow(unused_imports)]
+        pub(crate) use r_engine_engine::world::joints::unread::in_engine::read_within;
+    }
     pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
     #[allow(unused_imports)]
     pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, Shapes, aim};

@@ -490,6 +490,7 @@ pub fn not_a_member_message(engine: &Engine, id: InstanceId, key: &[u8]) -> Stri
 /// server, Studio 0.747: tools/parity/probes/value_read_identity.luau). A Vector3 is a value.
 #[doc(hidden)]
 pub fn read_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> Result<LuaValue, Flow> {
+    crate::world::joints::unread::property_read(engine, id, name);
     let value = engine.state.borrow().dom.raw_get(id, name).cloned();
     let Some(value) = value else { return Ok(LuaValue::Nil) };
     if let Value::Lua(held) = &value

@@ -58,6 +58,13 @@ fn check_play(source: &str) {
     run(&lua, &engine, &format!("{HELPERS}\n{source}"));
 }
 
+/// [`check_play`] on a client, then the same on a server
+fn check_both(source: &str) {
+    check_play(source);
+    let (lua, engine) = start_server();
+    run(&lua, &engine, &format!("{HELPERS}\n{source}"));
+}
+
 /// A joint that links puts its part exactly where it holds it, however near that the part stands already (Studio 0.751:
 /// tools/parity/probes/studio_assembly_centres.luau, the places of 70 assemblies' parts).
 #[test]
@@ -353,6 +360,231 @@ fn a_weld_constraint_joined_again_keeps_a_near_offset() {
                 Is(Arm.CFrame == Put, not Case[2], `{Again} {Case[1]} stays`)
             end
         end
+        "#,
+    );
+}
+
+/// A part that a joint moves stands where it did until something reads its place: when the joint goes first it stands there again, and
+/// when it becomes the root first the others are placed from there (Roblox 0.751: tools/parity/probes/weld_places_late.luau,
+/// weld_places_late_after.luau).
+#[test]
+fn a_part_a_joint_moved_goes_back_until_its_place_is_read() {
+    check_play(
+        r#"
+        local function Pair()
+            local A, B = Part("A", false), Part("B", false)
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            local Mark = Instance.new("Attachment")
+            Mark.Parent = B
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            return A, B, Weld, Mark
+        end
+        local Ends = {
+            { "switched off", function(_, _, Weld) Weld.Enabled = false end, 0, 13 },
+            { "destroyed", function(_, _, Weld) Weld:Destroy() end, 0, 13 },
+            { "without its Part1", function(_, _, Weld) Weld.Part1 = nil end, 0, 13 },
+            { "with A destroyed", function(A) A:Destroy() end, 0, 13 },
+            { "with B taken out", function(_, B) B.Parent = nil end, 0, 13 },
+            { "with B anchored", function(_, B) B.Anchored = true end, 10, 13 },
+            { "with B first", function(_, B) B.RootPriority = 5 end, 10, 13 },
+            { "with A anchored", function(A) A.Anchored = true end, 0, 3 },
+        }
+        local Reads = {
+            { "nothing", function() end, false },
+            { "A's place", function(A) return A.CFrame end, false },
+            { "B's size", function(_, B) return B.Size end, false },
+            { "B's place in its attachment's own frame", function(_, _, Mark) return Mark.CFrame end, false },
+            { "a thread", function() task.spawn(function() end) end, false },
+            { "B's CFrame", function(_, B) return B.CFrame end, true },
+            { "B's Position", function(_, B) return B.Position end, true },
+            { "B's pivot", function(_, B) return B:GetPivot() end, true },
+            { "B's attachment's place", function(_, _, Mark) return Mark.WorldPosition end, true },
+            { "a clone", function(_, B) return B:Clone() end, true },
+            { "a ray elsewhere", function() return workspace:Raycast(Vector3.yAxis * 900, Vector3.yAxis) end, true },
+            { "a wait", function() task.wait() end, true },
+        }
+        for _, End in Ends do
+            for _, Read in Reads do
+                local A, B, Weld, Mark = Pair()
+                Read[2](A, B, Mark)
+                End[2](A, B, Weld)
+                local Name = `{End[1]}, {Read[1]} read`
+                Is(A.Position.Z, if Read[3] then 0 else End[3], `A, {Name}`)
+                Is(B.Position.Z, if Read[3] then 3 else End[4], `B, {Name}`)
+                A:Destroy()
+                B:Destroy()
+            end
+        end
+        -- an assembly its root's write moved leaves its parts as unread as the joint did
+        local A, B, Weld = Pair()
+        local _ = B.CFrame
+        A.CFrame += Vector3.new(0, 0, 100)
+        Weld.Enabled = false
+        Is(A.Position.Z, 100, "the root moved")
+        Is(B.Position.Z, 3, "the other part did not")
+        "#,
+    );
+}
+
+/// A write while a joint holds an unread part: B's own CFrame write moves the root along and leaves B where the joint held it, a
+/// BulkMoveTo of B leaves both, the model's PivotTo keeps B where it stood before the joint, and MoveTo, TranslateBy and a ScaleTo read
+/// every part; a ScaleTo to the same scale reads none, a model's pivot without a PrimaryPart every one (Roblox 0.751, a server:
+/// tools/parity/probes/weld_places_late_moves.luau).
+#[test]
+fn writes_to_a_part_a_joint_holds_leave_it_unread() {
+    check_play(
+        r#"
+        local function Pair(NoPrimary)
+            local Whole = Instance.new("Model")
+            local A, B = Part("A", false), Part("B", false)
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            A.Parent, B.Parent = Whole, Whole
+            Whole.PrimaryPart = if NoPrimary then nil else A
+            Whole.Parent = workspace
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            return A, B, Whole, Weld
+        end
+        local To = CFrame.new(0, 50, 200)
+        -- (what is done; A and B once the joint is off after it; A and B once B is anchored after it)
+        for _, Case in {
+            { "B's CFrame", function(_, B) B.CFrame = To end, 197, 3, 0, 3 },
+            { "B in bulk", function(_, B) workspace:BulkMoveTo({ B }, { To }) end, 0, 3, 0, 3 },
+            { "B's PivotTo", function(_, B) B:PivotTo(To) end, 197, 3, 0, 3 },
+            { "both in bulk", function(A, B) workspace:BulkMoveTo({ A, B }, { To, CFrame.new(0, 50, 230) }) end, 200, 203, 200, 203 },
+            { "both in bulk, B first", function(A, B) workspace:BulkMoveTo({ B, A }, { CFrame.new(0, 50, 230), To }) end, 200, 3, 0, 3 },
+            { "the model's PivotTo", function(_, _, Whole) Whole:PivotTo(To) end, 200, 13, 10, 13 },
+            { "MoveTo", function(_, _, Whole) Whole:MoveTo(To.Position) end, 200, 203, 200, 203 },
+            { "TranslateBy", function(_, _, Whole) Whole:TranslateBy(Vector3.new(0, 0, 200)) end, 200, 203, 200, 203 },
+            { "ScaleTo", function(_, _, Whole) Whole:ScaleTo(2) end, 0, 6, 0, 6 },
+            { "ScaleTo the same", function(_, _, Whole) Whole:ScaleTo(1) end, 0, 13, 10, 13 },
+        } do
+            local A, B, Whole, Weld = Pair()
+            Case[2](A, B, Whole)
+            Weld.Enabled = false
+            Is(A.Position.Z, Case[3], `A, {Case[1]}, switched off`)
+            Is(B.Position.Z, Case[4], `B, {Case[1]}, switched off`)
+            Whole:Destroy()
+            A, B, Whole = Pair()
+            Case[2](A, B, Whole)
+            B.Anchored = true
+            Is(A.Position.Z, Case[5], `A, {Case[1]}, B anchored`)
+            Is(B.Position.Z, Case[6], `B, {Case[1]}, B anchored`)
+            Whole:Destroy()
+        end
+        for _, Read in {
+            { "GetPivot", function(Whole) return Whole:GetPivot() end, 0, 3 },
+            { "WorldPivot", function(Whole) return Whole.WorldPivot end, 0, 3 },
+            { "GetScale", function(Whole) return Whole:GetScale() end, 10, 13 },
+        } do
+            local A, B, Whole = Pair(true)
+            Read[2](Whole)
+            B.Anchored = true
+            Is(A.Position.Z, Read[3], `A, {Read[1]}`)
+            Is(B.Position.Z, Read[4], `B, {Read[1]}`)
+            Whole:Destroy()
+        end
+        "#,
+    );
+}
+
+/// A server's resumption point places what joints moved when it opens, and nothing does between the threads, rounds and timers inside it.
+/// A client's places nothing, but the simulation step does, and a part it has drawn is placed at once.
+#[test]
+fn joined_parts_are_placed_between_resumption_points() {
+    check_both(
+        r#"
+        local RunService = game:GetService("RunService")
+        local function Later(Label, Between, OnServer, OnClient)
+            local WantA = if RunService:IsServer() then OnServer else OnClient
+            local WantB = WantA + 3
+            local A, B = Part("A", false), Part("B", false)
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            Between(function()
+                local Weld = Instance.new("Weld")
+                Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            end, function()
+                B.Anchored = true
+            end)
+            for _ = 1, 4 do
+                task.wait()
+            end
+            Is(A.Position.Z, WantA, `A, {Label}`)
+            Is(B.Position.Z, WantB, `B, {Label}`)
+            A:Destroy()
+            B:Destroy()
+        end
+        Later("before a defer, in it", function(Join, Anchor) Join() task.defer(Anchor) end, 0, 10)
+        Later("two defers on", function(Join, Anchor) task.defer(function() Join() task.defer(function() task.defer(Anchor) end) end) end, 10, 10)
+        Later("a handler of Heartbeat and what it defers", function(Join, Anchor) RunService.Heartbeat:Once(function() Join() task.defer(Anchor) end) end, 10, 10)
+        Later("two timers", function(Join, Anchor) task.delay(0, Join) task.delay(0, Anchor) end, 10, 0)
+        Later("PostSimulation and a timer", function(Join, Anchor)
+            RunService.PreSimulation:Once(function()
+                task.delay(0, Anchor)
+                RunService.PostSimulation:Once(Join)
+            end)
+        end, 10, 0)
+        Later("a timer and what it defers", function(Join, Anchor) task.delay(0, function() Join() task.defer(Anchor) end) end, 0, 0)
+        Later("PostSimulation and Heartbeat", function(Join, Anchor)
+            RunService.PostSimulation:Once(function() Join() RunService.Heartbeat:Once(Anchor) end)
+        end, 0, 0)
+        "#,
+    );
+}
+
+/// A client places a part at once when a joint moves it and the client has drawn it, under another parent since or not; a write to another
+/// Material places a part on both sides (Studio 0.751: tools/parity/probes/weld_places_drawn.luau).
+#[test]
+fn a_client_places_the_parts_it_has_drawn() {
+    check_both(
+        r#"
+        local Server = game:GetService("RunService"):IsServer()
+        local function Case(Label, Made, Waits, Between, OnServer, OnClient)
+            local A, B = Part("A", false, nil, "none"), Part("B", false, nil, "none")
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            if Made then
+                A.Parent, B.Parent = workspace, workspace
+            end
+            for _ = 1, Waits do
+                task.wait()
+            end
+            if not Made then
+                A.Parent, B.Parent = workspace, workspace
+            end
+            local Written = Between(A, B)
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            if Written then
+                B.Material = Written
+            end
+            B.Anchored = true
+            local Want = if Server then OnServer else OnClient
+            Is(A.Position.Z, Want, `A, {Label}`)
+            Is(B.Position.Z, Want + 3, `B, {Label}`)
+            A:Destroy()
+            B:Destroy()
+        end
+        local function Nothing() end
+        Case("new, before the place's first joint", true, 0, Nothing, 10, 10)
+        Case("new", true, 0, Nothing, 10, 10)
+        Case("drawn", true, 3, Nothing, 10, 0)
+        Case("made before, parented now", false, 3, Nothing, 10, 10)
+        Case("taken out and put back", true, 3, function(A, B)
+            A.Parent, B.Parent = nil, nil
+            A.Parent, B.Parent = workspace, workspace
+        end, 10, 0)
+        Case("moved to a new folder", true, 3, function(A, B)
+            local Folder = Instance.new("Folder")
+            Folder.Parent = workspace
+            A.Parent, B.Parent = Folder, Folder
+        end, 10, 0)
+        Case("new, another Material written", true, 0, function() return Enum.Material.Ice end, 0, 0)
+        Case("new, its Material written", true, 0, function(_, B) return B.Material end, 10, 10)
         "#,
     );
 }

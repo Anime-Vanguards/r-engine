@@ -234,6 +234,7 @@ fn basis(parts: &[Part]) -> Option<Frame> {
 
 /// A model's own pivot: its PrimaryPart's, else the one it stores. `Some(None)`: neither, so it is its box's centre.
 fn own_pivot(engine: &Engine, names: &Names, model: InstanceId) -> Option<Option<Frame>> {
+    super::joints::unread::read_named(engine, model, names.primary);
     let state = engine.state.borrow();
     if let Some(Value::Instance(primary)) = state.dom.raw_get(model, names.primary)
         && let Some(part) = state.dom.get(*primary)
@@ -269,12 +270,14 @@ fn is_part(engine: &Engine, id: InstanceId) -> bool {
 pub fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
     let names = Names::of(engine)?;
     let pivot = if is_part(engine, id) {
+        super::joints::unread::read(engine, id);
         part_pivot(&engine.state.borrow(), &names, id)?
     } else if !is_model(engine, id) {
         return None;
     } else if let Some(own) = own_pivot(engine, &names, id)? {
         own
     } else {
+        super::joints::unread::read_within(&mut engine.state.borrow_mut(), id);
         loose_pivot(&parts(engine, &names, id)?)
     };
     pivot.is_number().then_some(pivot)
@@ -292,6 +295,7 @@ pub fn bounding_box(engine: &Engine, model: InstanceId) -> Option<(Frame, Vec3)>
         return None;
     }
     ask(engine, model);
+    super::joints::unread::read_within(&mut engine.state.borrow_mut(), model);
     let names = Names::of(engine)?;
     let own = own_pivot(engine, &names, model)?;
     let parts = parts(engine, &names, model)?;

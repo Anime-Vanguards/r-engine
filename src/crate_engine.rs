@@ -856,6 +856,14 @@ pub mod world {
         pub use r_engine_kinds::world::joints::in_kinds;
         #[doc(hidden)]
         pub mod listed;
+        pub mod unread {
+            #[doc(hidden)]
+            pub mod in_engine;
+            #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Unread;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::read_within;
+            #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        }
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
         #[allow(unused_imports)] pub(crate) use crate::world::frame;
@@ -880,6 +888,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::unsaved_angle;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::world_root;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::CONSTRAINT;
+        #[allow(unused_imports)] pub(crate) use glam::Affine3A;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;

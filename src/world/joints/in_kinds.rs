@@ -598,7 +598,8 @@ pub struct Pending {
 
 impl Pending {
     /// `part`'s links still to be unlinked
-    fn of(&self, part: InstanceId) -> &[(InstanceId, InstanceId)] {
+    #[doc(hidden)]
+    pub fn of(&self, part: InstanceId) -> &[(InstanceId, InstanceId)] {
         self.ranges.get(&part).map_or(&[], |&(next, last)| &self.links[next as usize..last as usize])
     }
 
