@@ -484,23 +484,6 @@ pub fn not_a_member_message(engine: &Engine, id: InstanceId, key: &[u8]) -> Stri
     format!("{} is not a valid member of {} \"{}\"", String::from_utf8_lossy(key), class_name(engine, id), full_name(engine, id))
 }
 
-/// A property read. Each read of a datatype value other than a Vector3 (a Color3, CFrame, UDim2, Vector2, UDim, Rect,
-/// NumberRange, NumberSequence, ColorSequence, PhysicalProperties, Ray, ...) is a userdata of its own: not rawequal to another
-/// read's nor to the value written, so a table keyed by one read does not find the next (measured in a playing client and a
-/// server, Studio 0.747: tools/parity/probes/value_read_identity.luau). A Vector3 is a value.
-#[doc(hidden)]
-pub fn read_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> Result<LuaValue, Flow> {
-    crate::world::joints::unread::property_read(engine, id, name);
-    let value = engine.state.borrow().dom.raw_get(id, name).cloned();
-    let Some(value) = value else { return Ok(LuaValue::Nil) };
-    if let Value::Lua(held) = &value
-        && let Some(copy) = copied_datatype(lua, held)?
-    {
-        return Ok(copy);
-    }
-    Ok(convert::to_lua(lua, engine, &value)?)
-}
-
 /// What a change of `property` costs a part below `levels` WorldModels for them (cost.rs world_levels, part_changes;
 /// `id_changed`: a CollisionGroup write changed the part's CollisionGroupId). Inside a call the engine's Luau prices whole (the
 /// clock muted) the call's own price does not hold them, so they are charged on top of it: the part a PivotTo moves as a

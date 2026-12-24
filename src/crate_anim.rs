@@ -224,7 +224,14 @@ pub mod lua {
     pub mod instance {
         #[doc(hidden)]
         pub mod in_anim;
+        #[allow(unused_imports)] pub(crate) use crate::lua::convert;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_anim::copied_datatype;
+        #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_anim::read_property;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
         pub use r_engine_luacore::lua::instance::in_luacore;
         pub use r_engine_sound::lua::instance::in_sound;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::lua::instance::in_sound::set_property;

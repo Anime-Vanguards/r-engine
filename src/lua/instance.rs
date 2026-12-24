@@ -29,9 +29,10 @@ pub use r_engine_guiserv::lua::instance::in_guiserv;
 #[doc(hidden)]
 pub use in_luacore::WritePlan;
 pub use in_sound::set_property;
+pub(crate) use in_anim::read_property;
 pub use in_anim::copied_datatype;
 pub(crate) use in_services::{
-    object_arg, stored_cframe,
+    materialize_named, method_function, object_arg, reached, refused_named, stored_cframe,
     unimplemented_function,
 };
 use in_services::{

@@ -384,6 +384,40 @@ pub fn install(engine: &Rc<Engine>) {
         getters.push((base_part, current, getter));
     }
 
+    // BasePart.ExtentsCFrame is the part's CFrame, and reading it reads the part's place (world/joints/unread.rs). ExtentsSize is its
+    // Size as physics takes it: a ball is as wide as its shortest side, a cylinder as round as the shorter of its Y and Z
+    // (tools/parity/probes/part_extents.luau). Neither has a Changed event of its own. Terrain's size is its own (services/mod.rs).
+    if let Some(base_part) = reflection.class_id("BasePart") {
+        if let (Some(extents), Some(cframe)) = (name_of("ExtentsCFrame"), name_of("CFrame")) {
+            getters.push((base_part, extents, Rc::new(move |lua, engine, id| crate::lua::instance::read_property(lua, engine, id, cframe))));
+        }
+        if let (Some(extents), Some(size), Some(shape)) = (name_of("ExtentsSize"), name_of("Size"), name_of("Shape")) {
+            let getter: GetterFn = Rc::new(move |lua, engine, id| {
+                let round = {
+                    let state = engine.state.borrow();
+                    let shape = state.dom.raw_get(id, shape).and_then(Value::as_enum).map(|item| &*engine.reflection.enum_item_info(item).name);
+                    match (shape, state.dom.raw_get(id, size)) {
+                        (Some(shape @ ("Ball" | "Cylinder")), Some(Value::Vector3(size))) => {
+                            let across = size.y.min(size.z);
+                            Some(if shape == "Ball" {
+                                let across = across.min(size.x);
+                                dom::Vector3::new(across, across, across)
+                            } else {
+                                dom::Vector3::new(size.x, across, across)
+                            })
+                        }
+                        _ => None,
+                    }
+                };
+                match round {
+                    Some(size) => Ok(convert::to_lua(lua, engine, &Value::Vector3(size))?),
+                    None => crate::lua::instance::read_property(lua, engine, id, size),
+                }
+            });
+            getters.push((base_part, extents, getter));
+        }
+    }
+
     let mut behaviors = engine.behaviors.borrow_mut();
     for (class, name, getter) in getters {
         behaviors.add_getter(class, name, getter);

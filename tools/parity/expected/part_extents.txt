@@ -1,0 +1,44 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 42 of 42 lines all 2 sessions print alike; frame time 241.5 fps (mean 4.14 ms, sd 1.04 ms, 1.99-6.01 ms over 60 Heartbeats) / 228.3 fps (mean 4.38 ms, sd 2.11 ms, 1.01-18.17 ms over 60 Heartbeats); recording parity/part_extents/2026-12-24-042401-b8d598
+# captured: 2026-12-24
+Part new: frame same, size same
+Part placed, no parent: frame same, size same
+Part placed: frame same, size same
+WedgePart new: frame same, size same
+WedgePart placed, no parent: frame same, size same
+WedgePart placed: frame same, size same
+CornerWedgePart new: frame same, size same
+CornerWedgePart placed, no parent: frame same, size same
+CornerWedgePart placed: frame same, size same
+TrussPart new: frame same, size same
+TrussPart placed, no parent: frame same, size same
+TrussPart placed: frame same, size same
+MeshPart new: frame same, size same
+MeshPart placed, no parent: frame same, size same
+MeshPart placed: frame same, size same
+Seat new: frame same, size same
+Seat placed, no parent: frame same, size same
+Seat placed: frame same, size same
+VehicleSeat new: frame same, size same
+VehicleSeat placed, no parent: frame same, size same
+VehicleSeat placed: frame same, size same
+SpawnLocation new: frame same, size same
+SpawnLocation placed, no parent: frame same, size same
+SpawnLocation placed: frame same, size same
+SkateboardPlatform new: frame same, size same
+SkateboardPlatform placed, no parent: frame same, size same
+SkateboardPlatform placed: frame same, size same
+shape Ball: frame same, size no 3, 3, 3 of 3, 5, 7
+shape Block: frame same, size same
+shape Cylinder: frame same, size no 3, 5, 5 of 3, 5, 7
+shape Wedge: frame same, size same
+shape CornerWedge: frame same, size same
+shape Capsule: frame same, size same
+under a SpecialMesh: frame same, size same
+welded: 300, 63, 0
+its other part moved: 300.87664794921875, 42.701045989990234, -20.967388153076172
+welded: frame same, size same
+its model scaled: frame same, size same
+Terrain: frame same, size same
+CFrame written: Changed AssemblyCenterOfMass, Changed CFrame, Changed Orientation, Changed Position, Changed Rotation, signal CFrame
+Size written: Changed AssemblyMass, Changed Mass, Changed Size, signal Size
+Position written: Changed AssemblyCenterOfMass, Changed CFrame, Changed Orientation, Changed Position, Changed Rotation, signal CFrame

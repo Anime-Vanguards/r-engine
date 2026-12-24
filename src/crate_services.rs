@@ -419,7 +419,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::object_arg;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::pivot_cold;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::reached;
-        #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::read_property;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::refused_named;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::reveal_bundle;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::set_parent;
@@ -430,7 +429,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::thread_safety;
         #[allow(unused_imports)] pub(crate) use crate::project;
         #[allow(unused_imports)] pub(crate) use crate::scheduler;
-        #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::copied_datatype;
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;

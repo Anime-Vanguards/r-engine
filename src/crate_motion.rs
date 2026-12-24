@@ -336,6 +336,7 @@ pub mod lua {
         pub use crate::lua::instance::in_motion::script_set_property;
         pub use crate::lua::instance::in_motion::script_set_property_planned;
         #[allow(unused_imports)] pub(crate) use crate::lua::raw;
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
@@ -352,7 +353,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::changed_levels;
         #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::key_text;
         #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::not_a_member;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::refused;
         #[allow(unused_imports)] pub(crate) use r_engine_services::lua::instance::in_services::unimplemented_function;
     }
