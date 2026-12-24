@@ -3765,7 +3765,7 @@ fn rojo_sync_rules_mount_as_rojo_builds_them() {
     ]
     .map(str::to_string)
     .into_iter()
-    .chain([format!(r#"  LocalizationTable "plain" {entries}"#), r#"Folder "data""#.into(), r#"  ModuleScript "x" -> {"a":1}"#.into(), r#"Folder "inits""#.into()])
+    .chain([format!(r#"  LocalizationTable "plain" {entries}"#), r#"Folder "data""#.into(), r#"  ModuleScript "x" -> {"a":1}"#.into(), r#"  ModuleScript "y" -> {"a":1}"#.into(), r#"Folder "inits""#.into()])
     .collect();
     if cfg!(any(windows, target_os = "macos")) {
         expected.extend([
@@ -13882,14 +13882,14 @@ fn json_encode_refuses_cycles_and_deep_nesting() {
 }
 
 /// JSONEncode writes a table out each time it appears, as Roblox does (a 0.747 client wrote 10,000,000 values, 20 MB, in
-/// 0.31 s), and stops past r-engine's guard on a copy (lua/bindable.rs `COPY_VALUES`, every value written counted) with its own
+/// 0.31 s), and stops past r-engine's guard on what it writes (lua/bindable.rs `JSON_VALUES`, every value written counted) with its own
 /// error: the same 100,000 zeros held 100,000 times (10^10 values, 20 GB of text without the guard) and a tree of
-/// `{ t, t }` 40 deep raise it once 4,194,304 values are written (about 8 MB); a table of 1,000 zeros held 1,000 times is
-/// written whole.
+/// `{ t, t }` 40 deep raise it once 16,777,216 values are written (about 32 MB); a table of 1,000 zeros held 1,000 times and one
+/// held 10,000 times, as the client's, are written whole.
 #[test]
 fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears() {
     let (lua, engine) = start();
-    let guard = crate::lua::bindable::COPY_VALUES;
+    let guard = crate::lua::bindable::JSON_VALUES;
     let output = run(
         &lua,
         &engine,
@@ -13909,6 +13909,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         Try("at the guard", table.create(GUARD - 1, 0))
         Try("past the guard", table.create(GUARD, 0))
         Try("fan", table.create(1000, table.create(1000, 0)))
+        Try("wide fan", table.create(10000, table.create(1000, 0)))
         "#
         .replace("GUARD", &guard.to_string()),
     );
@@ -13920,6 +13921,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         format!("print: at the guard true {}", 2 * (guard - 1) + 1),
         format!("print: past the guard false {past}"),
         "print: fan true 2002001".to_string(),
+        "print: wide fan true 20020001".to_string(),
     ];
     assert_eq!(output, wanted);
 }
@@ -15121,6 +15123,9 @@ fn parent_dir_segments_cannot_match_unrelated_checkout() {
             .unwrap();
         assert!(status.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&status.stderr));
     }
+    // On Unix ".." after the link names the parent of the real target, even for a cache not made yet.
+    #[cfg(unix)]
+    assert_eq!(super::absolute_state_dir(linked_target.join("../state")).unwrap(), root.canonicalize().unwrap().join("state"));
     let via_sibling = sibling.join("..").join("checkout").join("target").join("release").join(&exe_name);
     let resolved_via_sibling = super::unresolved_exe_from(Some(via_sibling.as_os_str()), &checkout_real_exe, None).unwrap();
     assert_eq!(resolved_via_sibling, super::clean_path(&linked_target.join("release").join(&exe_name)));
@@ -15164,6 +15169,15 @@ fn standalone_caches_are_per_user() {
         _ => var(name),
     };
     assert_eq!(super::standalone_state_dir("linux", both).unwrap(), path("first"));
+}
+
+#[test]
+fn standalone_state_matches_the_manual_services_relative_flag() {
+    let state = std::env::current_dir().unwrap().parent().unwrap().join("state");
+    let client = super::resolve_standalone_state(&std::sync::OnceLock::new(), std::env::consts::OS, |name| {
+        (name == "R_INTERFACE_STATE_DIR").then(|| state.clone().into_os_string())
+    }).unwrap();
+    assert_eq!(super::absolute_state_dir("../state".into()).unwrap(), client);
 }
 
 #[test]
@@ -20448,7 +20462,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
         local RS = game:GetService("RunService")
         for Index = 1, 3 do RS:BindToRenderStep("shared", Index, function() end) end
         RS:UnbindFromRenderStep("shared")
-        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true))
+        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true), game:GetService("ContentProvider"):GetAssetFetchStatus("").Name, game:GetService("ContentProvider"):GetAssetFetchStatus("rbxassetid://1").Name)
         local Script = Instance.new("Script")
         print("caps", Try(function() Script.RunContext = Enum.RunContext.Client end), Try(function() return Instance.new("Model").LevelOfDetail end), Try(function() return game:GetService("ScriptContext").ErrorDetailed:Connect(print) end))
         "#,
@@ -20465,7 +20479,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
             "print: url 0%2E1%2D0%5F%7Ea",
             "print: query Test:15: invalid argument #2 (string expected, got boolean) Test:15: missing argument #2 (string expected) Test:15: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 0",
             "warn: RunService:UnbindFromRenderStep removed different functions with same reference name shared 3 times.",
-            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId",
+            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId Failure None",
             "print: caps The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud) The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud) The current thread cannot connect 'ErrorDetailed' (lacking capability RobloxScript)",
         ],
         "{output:?}"
@@ -21464,5 +21478,77 @@ fn engine_metamethods_have_no_name_as_a_clients() {
         // (no position, as before: the stubs' ScriptLevel misses a `:` call here, a gap of its own)
         "print: missing argument #2 to 'GetLogger' (string expected)",
         "print: Test:17: invalid argument #2 to 'GetLogger' (string expected, got boolean)",
+    ]);
+}
+
+/// Built as an XML place with Rojo 7.7.1. Same-name children stay separate, in file order.
+#[test]
+fn rojo_jsonc_files_and_sync_rules() {
+    let dir = std::env::temp_dir().join(format!("r-engine-jsonc-{}", std::process::id()));
+    for (relative, text) in [
+        ("game.project.jsonc", r#"{
+            name: "Game", globIgnorePaths: ["**/Gone.jsonc"],
+            syncRules: [{pattern:"**/*.raw.jsonc", use:"text", suffix:".raw.jsonc"}, {pattern:"**/Skip.jsonc", use:"ignore"}],
+            tree: {"$className":"DataModel", ReplicatedStorage: {
+                Data: {"$path":"src"}, Direct: {"$path":"src/Gone.jsonc"}, Raw: {"$path":"src/T.raw.jsonc"},
+                Only: {"$path":"one"}, Both: {"$path":"two"}, Inner: {"$path":"inner.project.jsonc"},
+            }},
+        }"#),
+        ("src/X.json", "1"),
+        ("src/X.jsonc", "/* second */ 2"),
+        ("src/X.meta.json", r#"{attributes:{key:"first",extra:1}}"#),
+        ("src/X.meta.jsonc", r#"{attributes:{key:"second"}}"#),
+        ("src/init.meta.json", r#"{className:"Configuration",attributes:{key:"first"}}"#),
+        ("src/init.meta.jsonc", r#"{attributes:{key:"second"}}"#),
+        ("src/M.model.json", r#"{className:"Part"}"#),
+        ("src/M.model.jsonc", r#"{className:"Camera",}"#),
+        ("src/P.project.json", r#"{tree:{"$className":"Part"}}"#),
+        ("src/P.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("src/Gone.jsonc", "[3,]"),
+        ("src/U.JSONC", "4"),
+        ("src/V.Model.jsonc", "5"),
+        ("src/Skip.jsonc", "6"),
+        ("src/T.raw.jsonc", "plain"),
+        ("src/Dir/init.meta.jsonc", r#"{className:"Model"}"#),
+        ("src/Dir/Test.txt", "here"),
+        ("src/Dir/Test.meta.jsonc", r#"{properties:{Value:"changed"}}"#),
+        ("one/default.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("one/Other.lua", "return 0"),
+        ("two/default.project.json", r#"{tree:{"$className":"Part"}}"#),
+        ("two/default.project.jsonc", r#"{tree:{"$className":"Camera"}}"#),
+        ("inner.project.jsonc", r#"{tree:{"$path":"inner"}}"#),
+        ("inner/T.raw.jsonc", "7"),
+    ] {
+        let path = dir.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let tree = crate::rojo::Tree::read(&dir.join("game.project.jsonc"), None).unwrap();
+    let (lua, engine) = start();
+    for mount in &tree.mounts {
+        crate::project::mount_at(&engine, mount).unwrap();
+    }
+    let output = run(&lua, &engine, r#"
+        local rs = game:GetService("ReplicatedStorage")
+        local d = rs.Data
+        print(d.ClassName, d:GetAttribute("key"), d.Dir.ClassName, d.Dir.Test.Value)
+        print(rs.Only.ClassName, #rs.Only:GetChildren(), rs.Both.ClassName, require(rs.Direct)[1], rs.Raw.Value, require(rs.Inner["T.raw"]))
+        local names = {}
+        for _, v in d:GetChildren() do
+            local value = v.ClassName
+            if v.Name == "X" then
+                assert(v:GetAttribute("extra") == nil)
+                value = require(v) .. v:GetAttribute("key")
+            elseif v.Name == "T" then value = v.Value end
+            table.insert(names, v.Name .. "=" .. value)
+        end
+        print(table.concat(names, ", "))
+    "#);
+    drop(lua);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(output, [
+        "print: Configuration second Model changed",
+        "print: Camera 0 Part 3 plain 7",
+        "print: Dir=Model, M=Part, M=Camera, P=Part, P=Camera, T=plain, V.Model=ModuleScript, X=1second, X=2second",
     ]);
 }

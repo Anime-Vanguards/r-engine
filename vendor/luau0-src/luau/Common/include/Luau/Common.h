@@ -66,7 +66,23 @@ LUAU_NOINLINE inline int assertCallHandler(const char* expression, const char* f
 } // namespace Luau
 
 #if !defined(NDEBUG) || defined(LUAU_ENABLE_ASSERT)
-#define LUAU_ASSERT(expr) ((void)(!!(expr) || (Luau::assertCallHandler(#expr, __FILE__, __LINE__, __FUNCTION__) && (LUAU_DEBUGBREAK(), 0))))
+namespace Luau
+{
+
+// A failed assertion: tells the handler, whose answer does not matter, then breaks. It never returns, and the compiler knows it:
+// the code after an assertion only has the case where it held (patches/luau/44-assert-never-returns.patch)
+LUAU_NORETURN LUAU_NOINLINE inline void assertFailed(const char* expression, const char* file, int line, const char* function)
+{
+    assertCallHandler(expression, file, line, function);
+
+    // (a debugger can step over a breakpoint: it meets the next one)
+    for (;;)
+        LUAU_DEBUGBREAK();
+}
+
+} // namespace Luau
+
+#define LUAU_ASSERT(expr) ((void)(!!(expr) || (Luau::assertFailed(#expr, __FILE__, __LINE__, __FUNCTION__), 0)))
 #define LUAU_ASSERTENABLED
 #else
 #define LUAU_ASSERT(expr) (void)sizeof(!!(expr))

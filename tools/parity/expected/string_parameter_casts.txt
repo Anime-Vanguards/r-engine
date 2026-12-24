@@ -1,5 +1,7 @@
 # engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 37 of 37 lines all 2 sessions print alike; frame time 240.1 fps (mean 4.17 ms, sd 1.08 ms, 2.00-7.00 ms over 60 Heartbeats) / 223.3 fps (mean 4.48 ms, sd 1.22 ms, 1.99-8.04 ms over 60 Heartbeats); recording parity/string_parameter_casts/2026-12-18-204506-c43b42
 # captured: 2026-12-18
+# the flushes line: whether a subnormal result is flushed in a script's first run follows where in the frame the script started, and changes from recording to recording (true in the two sessions of this one, false in two sessions of recording automation/client/string_parameter_casts/20261223T120848Z-2762)
+# not compared: flushes
 flushes true
 registry vector-fraction 0.100000001, 0.333333343, 2
 registry vector-large-negzero 1.00000002e+20, 123456.789, -0

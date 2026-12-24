@@ -2461,6 +2461,52 @@ fn a_surface_appearance_swap_is_recorded() {
     assert!(strength > 0, "the emissive ramp is recorded");
 }
 
+/// The scene's roots are the Workspace's content, so what comes back to the top of the Workspace, or is parented there while
+/// recorded, goes under the scene's empty folder `Workspace`: a parent of "" takes an instance out of the world (a cutscene
+/// that stows its map in a ViewportFrame and puts it back played with the map gone for good).
+#[test]
+fn what_comes_back_to_the_top_of_the_workspace_is_parented_to_the_scenes_workspace() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local Stash = Instance.new("Folder")
+        Stash.Name = "Stash"
+        Stash.Parent = workspace
+        local Map = Instance.new("Part")
+        Map.Name = "Map"
+        Map.Parent = workspace
+        local Bit = Instance.new("Part")
+        Bit.Name = "Bit"
+        Bit.Parent = Stash
+        task.delay(0.1, function()
+            Map.Parent = Stash
+            task.delay(0.1, function()
+                Map.Parent = workspace
+                Bit.Parent = workspace
+                local Pane = Instance.new("Part")
+                Pane.Name = "Pane"
+                Pane.Material = Enum.Material.Glass
+                Pane.Parent = workspace
+            end)
+        end)
+        "#,
+        24,
+    );
+    let parents = |target: &str| -> Vec<(f64, String)> {
+        find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string())
+            .iter()
+            .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
+            .collect()
+    };
+    let map = parents("Map");
+    assert!(map.len() == 2 && map[0].1 == "Stash" && map[1].1 == "Workspace", "stowed, then back: {map:?}");
+    let bit = parents("Stash.Bit");
+    assert!(bit.len() == 1 && bit[0].1 == "Workspace", "moved to the top: {bit:?}");
+    let pane = parents("Pane");
+    assert!(pane.len() == 2 && pane[0] == (0.0, String::new()) && pane[1].1 == "Workspace", "out until it appears: {pane:?}");
+    let workspace = instance(&scene, &["Workspace"]);
+    assert_eq!((workspace.class.as_str(), workspace.children().len()), ("Folder", 0));
+}
+
 /// A mesh, a UI component or clothing draws nothing itself but changes how its parent draws, so one parented in
 /// mid-run stays out of the world until then, and one a ClearAllChildren takes leaves it: a pooled part used bare,
 /// freed (ClearAllChildren) and taken again with a SpecialMesh otherwise drew that mesh from the start of the run,
@@ -2852,9 +2898,9 @@ fn a_scene_of_clones_is_the_same_bytes_each_time() {
     let first = scene();
     assert_eq!(first, scene(), "the same scene bytes");
     let dom = rbx_binary::from_reader(first.as_slice()).expect("scene.rbxm");
-    // (the copies: the scene's roots but its Players, which holds the local player, its StarterGui, the core GUI switches, and its
-    // Lighting, the run's, which no place lights: written without a UniqueId)
-    let ids: std::collections::HashSet<String> = dom.root().children().iter().map(|r| dom.get_by_ref(*r).unwrap()).filter(|root| !matches!(root.class.as_str(), "Players" | "StarterGui" | "Lighting")).map(|root| format!("{:?}", root.properties.get(&"UniqueId".into()))).collect();
+    // (the copies: the scene's roots but its Players, which holds the local player, its StarterGui, the core GUI switches, its
+    // Lighting, the run's, which no place lights, and its empty Workspace folder: written without a UniqueId)
+    let ids: std::collections::HashSet<String> = dom.root().children().iter().map(|r| dom.get_by_ref(*r).unwrap()).filter(|root| !matches!(root.class.as_str(), "Players" | "StarterGui" | "Lighting") && (root.class.as_str() != "Folder" || root.name != "Workspace")).map(|root| format!("{:?}", root.properties.get(&"UniqueId".into()))).collect();
     assert_eq!(ids.len(), 3, "each copy has its own UniqueId: {ids:?}");
 }
 
@@ -6176,4 +6222,42 @@ fn a_mesh_parts_solid_modelling_result_records_its_uvs() {
     let flat = |y: f32| triangles.iter().filter(move |(t, _)| t.iter().all(|p| (p.y - y).abs() < 1e-4));
     assert!(flat(1.0).count() >= 2 && flat(1.0).all(|(_, tag)| tag.uv == Some([[0.0; 2]; 3])));
     assert!(flat(2.0).count() >= 2 && flat(2.0).all(|(t, tag)| t.iter().zip(tag.uv.unwrap()).all(|(p, uv)| (uv[0] - (0.25 + (p.x + 2.0) / 8.0)).abs() < 1e-4)));
+}
+
+/// An emitter that leaves the world is cleared just after that frame (a renderer's Clear() keeps the particles born in its own
+/// frame, which would outlive the emitter); a script's Clear() keeps its frame.
+#[test]
+fn an_emitter_that_leaves_the_world_is_cleared_just_after_its_frame() {
+    let (playback, ..) = record(
+        r#"
+        local Plate = Instance.new("Part")
+        Plate.Name = "Plate"
+        Plate.Anchored = true
+        Plate.Parent = workspace
+        local Gone = Instance.new("ParticleEmitter")
+        Gone.Name = "Gone"
+        Gone.Parent = Plate
+        local Cleared = Instance.new("ParticleEmitter")
+        Cleared.Name = "Cleared"
+        Cleared.Parent = Plate
+        task.delay(0.1, function()
+            Gone:Emit(5)
+            Gone:Destroy()
+            Cleared:Emit(5)
+            Cleared:Clear()
+        end)
+        "#,
+        12,
+    );
+    let at = |target: &str, test: &dyn Fn(&Json) -> bool| -> f64 {
+        let found = find(&playback["actions"], |a| a["target"] == target && test(a));
+        assert_eq!(found.len(), 1, "{target}: {}", playback["actions"]);
+        found[0]["at"].as_f64().unwrap()
+    };
+    let left = at("Plate.Gone", &|a| a["enabled"] == json!(false));
+    let gone = at("Plate.Gone", &|a| a["clear"] == json!(true));
+    assert!(gone > left && gone - left < 1e-4, "{gone} after {left}: {}", playback["actions"]);
+    let emitted = at("Plate.Cleared", &|a| a["emit"].is_number());
+    let cleared = at("Plate.Cleared", &|a| a["clear"] == json!(true));
+    assert_eq!(cleared, emitted, "{}", playback["actions"]);
 }

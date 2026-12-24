@@ -1,0 +1,41 @@
+{
+	"last": true,
+	"tops": [
+		"Workspace",
+		"Lighting",
+		"ReplicatedStorage",
+		"ReplicatedFirst",
+		"ServerScriptService",
+		"ServerStorage",
+		"SoundService",
+		"StarterPlayer",
+		"StarterGui",
+		"Teams",
+		"StarterPack",
+		"Chat"
+	],
+	"all": [
+		"Value"
+	],
+	"at": {
+		"Workspace": [
+			"Gravity"
+		],
+		"Workspace/Terrain": [
+			"WaterWaveSize"
+		],
+		"Lighting": [
+			"Brightness",
+			"FogEnd"
+		],
+		"ServerScriptService/s": [
+			"RunContext"
+		],
+		"SoundService": [
+			"DistanceFactor"
+		],
+		"StarterPlayer": [
+			"CharacterWalkSpeed"
+		]
+	}
+}

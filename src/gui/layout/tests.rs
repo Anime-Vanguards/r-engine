@@ -29,6 +29,22 @@ fn start_in(pixel_scale: f64, viewport: Option<(f64, f64)>) -> (Lua, Rc<Engine>)
     (lua, engine)
 }
 
+#[test]
+fn plugin_widget_is_a_displayed_layer_until_removed() {
+    let (_lua, engine) = start(1.0);
+    let plugins = crate::services::get_service(&engine, engine.world().game, "PluginGuiService").expect("plugins");
+    let class = engine.reflection.class_id("DockWidgetPluginGui").unwrap();
+    let widget = crate::instance::create(&mut engine.state.borrow_mut(), &engine.reflection, class);
+    crate::instance::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, widget, crate::K::Enabled as crate::NameId, crate::Value::Bool(true));
+    engine_lua::instance::set_parent(&engine, widget, Some(plugins)).expect("parented");
+    assert!(super::displayed_roots(&engine).contains(&widget));
+    assert!(crate::gui::layers::screen_layers(&engine, &[]).contains(&widget));
+    assert!(engine.gui.layer_order.borrow().hit_of(widget) > 0);
+    engine_lua::instance::set_parent(&engine, widget, None).expect("removed");
+    assert!(!super::displayed_roots(&engine).contains(&widget));
+    assert!(!crate::gui::layers::screen_layers(&engine, &[]).contains(&widget));
+}
+
 /// Runs `source` (a chunk returning `function(Target)`) against a full-viewport Target frame in a
 /// CoreGui ScreenGui, runs virtual time to `until`, and returns the output lines.
 fn run(source: &str, pixel_scale: f64, until: f64) -> Vec<String> {
@@ -2404,6 +2420,187 @@ fn a_circular_page_layout_is_a_ring_at_rest() {
         assert(Tall.CurrentPage.Name == "Page3")
         Is(Down(1), 0, 252, "two pages on")
         Is(Down(2), 0, -126, "the page before")"#,
+    );
+}
+
+/// Studio 0.751.0.7511587, automation/client/auto_dialog, auto_nested, auto_room and auto_flow on 2026-12-24.
+#[test]
+fn automatic_list_items_in_a_shrinkable_dialog() {
+    recorded(
+        r#"
+        local function Dialog(Options, InnerSize, BodySize, ContentSize, SecondSize)
+            local Horizontal = Options.Horizontal
+            local Axis = Horizontal and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
+            local function Size(Scale, Offset)
+                return Horizontal and UDim2.new(Scale, Offset, 1, 0) or UDim2.new(1, 0, Scale, Offset)
+            end
+            local function List(Parent)
+                local Layout = Instance.new("UIListLayout")
+                Layout.FillDirection = Horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+                Layout.SortOrder = Enum.SortOrder.LayoutOrder
+                Layout.Parent = Parent
+                return Layout
+            end
+            local function Flex(Parent, Mode, Grow)
+                local Item = Instance.new("UIFlexItem")
+                Item.FlexMode = Enum.UIFlexMode[Mode]
+                if Mode == "Custom" then Item.GrowRatio, Item.ShrinkRatio = Grow, 1 end
+                Item.Parent = Parent
+            end
+            local Root = F(Target, "Root", Horizontal and UDim2.fromOffset(600, 480) or UDim2.fromOffset(480, 600))
+            local Layout = List(Root)
+            Layout.HorizontalAlignment, Layout.VerticalAlignment = Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
+            local Inner = F(Root, "Inner", Size(0, Options.Min or 0))
+            if not Options.FixedInner then Inner.AutomaticSize = Axis end
+            Inner.ClipsDescendants = not Options.Open
+            if Options.Sibling then Flex(F(Root, "Spacer", Size(0, 0), 1), "Custom", 0) end
+            if Options.Free then Layout:Destroy() end
+            if not Options.NoOuter then Flex(Inner, "Custom", 0) end
+            if Options.Direct then
+                Inner:Destroy()
+                Layout:Destroy()
+                Inner = Root
+            end
+            local Body = F(Inner, "Body", Size(Options.Body or 1, 0))
+            if Options.Direct then Inner = Body end
+            if not Options.FixedBody then Body.AutomaticSize = Axis end
+            local Flow = List(Body)
+            local function Add(Length, Order)
+                local Item = Instance.new(Options.Plain and "Frame" or "ScrollingFrame")
+                Item.Size, Item.LayoutOrder = Size(Options.Scale or 1, Options.Offset or 0), Order
+                if not Options.Fixed then Item.AutomaticSize = Axis end
+                if not Options.Plain then
+                    Item.CanvasSize, Item.AutomaticCanvasSize, Item.ScrollBarThickness = UDim2.new(), Axis, 0
+                end
+                Item.Parent = Body
+                if Options.Mode ~= "None" then Flex(Item, Options.Mode or "Fill", 1) end
+                if not Options.Leaf then List(Item) end
+                return Item, F(Item, "Wrapper", Size(0, Length))
+            end
+            local Content, Wrapper = Add(Options.Wrap or 150, 0)
+            local Second = Options.Second and Add(Options.Second, 1)
+            local Actions = F(Body, "Actions", Size(0, 40), 2)
+            local Start = (Options.Free or Options.Direct) and 0 or (600 - InnerSize) / 2
+            local function Check(Item, Length, At)
+                Is(Item.AbsoluteSize, Horizontal and Length or 480, Horizontal and 480 or Length, Item.Name)
+                Is(Item.AbsolutePosition - Root.AbsolutePosition, Horizontal and At or 0, Horizontal and 0 or At, Item.Name)
+            end
+            Check(Inner, InnerSize, Start)
+            Check(Body, BodySize, Start)
+            Check(Content, ContentSize, Start)
+            Check(Wrapper, Options.Wrap or 150, Start)
+            if Second then Check(Second, SecondSize, Start + ContentSize) end
+            local Total = ContentSize + (SecondSize or 0) + 40
+            assert((Horizontal and Flow.AbsoluteContentSize.X or Flow.AbsoluteContentSize.Y) == Total)
+            if not Options.Plain then
+                local Canvas = Horizontal and Content.AbsoluteCanvasSize.X or Content.AbsoluteCanvasSize.Y
+                assert(Canvas == math.max(ContentSize, Options.Wrap or 150))
+            end
+            Check(Actions, 40, Start + Total - 40)
+            Root:Destroy()
+        end
+        Dialog({}, 190, 190, 150)
+        Dialog({ Plain = true }, 190, 190, 150)
+        Dialog({ Mode = "None" }, 230, 270, 230)
+        Dialog({ Mode = "Custom" }, 190, 190, 150)
+        Dialog({ Horizontal = true }, 190, 190, 150)
+        Dialog({ Horizontal = true, Wrap = 700 }, 600, 600, 560)
+        Dialog({ Second = 90 }, 280, 280, 150, 90)
+        Dialog({ Second = 300, Wrap = 540 }, 600, 600, 360, 200)
+        Dialog({ Fixed = true }, 600, 600, 560)
+        Dialog({ Offset = 25 }, 190, 190, 150)
+        Dialog({ Plain = true, Wrap = 700 }, 600, 600, 560)
+        Dialog({ Body = 0, Wrap = 700 }, 600, 600, 560)
+        for _, Mode in { "Fill", "Grow", "Shrink", "None" } do
+            local Plain, Grows = Mode == "None", Mode == "Grow"
+            local Inner, Body, Item = Plain and 230 or 190, Plain and 270 or 190, Plain and 230 or 150
+            local Big = (Plain or Grows) and 740 or 600
+            local Min = Mode == "Shrink" and 150 or 260
+            Dialog({ Mode = Mode }, Inner, Body, Item)
+            Dialog({ Mode = Mode, Open = true }, Inner, Body, Item)
+            Dialog({ Mode = Mode, Body = 0 }, Inner, Body, Item)
+            Dialog({ Mode = Mode, Sibling = true, NoOuter = true }, Inner, Body, Item)
+            Dialog({ Mode = Mode, Scale = 0 }, 190, 190, 150)
+            Dialog({ Mode = Mode, Scale = 0.5 }, 190, 190, 150)
+            Dialog({ Mode = Mode, Wrap = 700 }, 600, Big, Big - 40)
+            Dialog({ Mode = Mode, Wrap = 700, Open = true }, 600, Big, Big - 40)
+            Dialog({ Mode = Mode, Wrap = 700, NoOuter = true }, Big, Big, Big - 40)
+            Dialog({ Mode = Mode, Min = 300 }, Plain and 340 or 300, Plain and 380 or 300, Plain and 340 or Min)
+            Dialog({ Mode = Mode, FixedInner = true, Min = 300 }, 300, Plain and 380 or 300, Plain and 340 or Min)
+            Dialog({ Mode = Mode, FixedBody = true, Min = 300 }, Plain and 340 or 300, Plain and 340 or 300, Plain and 340 or Min)
+            for _, Free in { false, true } do
+                Dialog({ Mode = Mode, NoOuter = true, Free = Free }, Plain and 680 or 190, Plain and 680 or 190, Plain and 640 or 150)
+            end
+        end
+        for _, Row in { {100,180,220}, {540,600,660}, {580,600,680}, {600,600,680}, {620,600,680},
+                         {640,600,680}, {660,600,700}, {700,600,740} } do
+            local Wrap, Inner, Body = table.unpack(Row)
+            Dialog({ Mode = "None", Wrap = Wrap }, Inner, Body, Body - 40)
+            local Free = math.max(680, Body)
+            Dialog({ Mode = "None", Wrap = Wrap, NoOuter = true }, Free, Free, Free - 40)
+        end
+        for _, Kind in { "Scroll", "Frame", "Leaf" } do
+            for _, Wrap in { 150, 700 } do
+                local Tall = Wrap == 700
+                local Free = Tall and (Kind == "Scroll" and 740 or 780) or 680
+                local Options = { Mode = "None", Wrap = Wrap, Plain = Kind ~= "Scroll", Leaf = Kind == "Leaf" }
+                Dialog(Options, Tall and 600 or 230, Tall and Free or 270, Tall and Free - 40 or 230)
+                Options.NoOuter = true
+                Dialog(Options, Free, Free, Free - 40)
+                Options.Direct, Options.Body = true, 0
+                Dialog(Options, Free, Free, Free - 40)
+            end
+        end
+        "#,
+    );
+}
+
+/// Studio 0.751.0.7511587, automation/client/auto_basis/20261224T005022. The last column puts Fill on the sibling.
+#[test]
+fn automatic_list_flex_bases() {
+    recorded(
+        r#"
+        local function Cases(Mode, Expected)
+            for Index, Options in {
+                {}, { Wrap = 700 }, { Full = true }, { Scale = 0.5 }, { Fixed = true },
+                { Offset = 260 }, { Scale = 0, Wrap = 700 }, { Full = true, FixedBody = true }, { Other = true },
+            } do
+                local Root = F(Target, "Root", UDim2.fromOffset(480, 600))
+                local Body = F(Root, "Body", UDim2.fromScale(1, Options.Full and 1 or 0))
+                if not Options.FixedBody then Body.AutomaticSize = Enum.AutomaticSize.Y end
+                local List = Instance.new("UIListLayout")
+                List.SortOrder, List.Parent = Enum.SortOrder.LayoutOrder, Body
+                local Item = F(Body, "Item", UDim2.new(1, 0, Options.Scale or 1, Options.Offset or 0))
+                if not Options.Fixed then Item.AutomaticSize = Enum.AutomaticSize.Y end
+                if Mode ~= "None" then
+                    local Flex = Instance.new("UIFlexItem")
+                    Flex.FlexMode = Enum.UIFlexMode[Mode]
+                    if Mode == "Custom" then Flex.GrowRatio, Flex.ShrinkRatio = 0, 0 end
+                    Flex.Parent = Item
+                end
+                F(Item, "Child", UDim2.new(1, 0, 0, Options.Wrap or 150))
+                local Last = F(Body, "Last", UDim2.new(1, 0, 0, 40), 1)
+                if Options.Other then Instance.new("UIFlexItem", Last).FlexMode = Enum.UIFlexMode.Fill end
+                local Height, Length = table.unpack(Expected[Index])
+                Is(Body.AbsoluteSize, 480, Height, `{Mode} {Index} body`)
+                Is(Item.AbsoluteSize, 480, Length, `{Mode} {Index} item`)
+                Is(List.AbsoluteContentSize, 480, Length + 40, `{Mode} {Index} list`)
+                Root:Destroy()
+            end
+        end
+        local None = { {680,640}, {780,740}, {680,640}, {340,170}, {680,640}, {1200,1160}, {740,700}, {600,600}, {190,150} }
+        local Fill = { {190,150}, {600,560}, {600,560}, {190,150}, {600,560}, {300,260}, {600,560}, {600,560}, {190,150} }
+        local Custom = { {190,150}, {740,700}, {600,150}, {190,150}, {680,640}, {300,260}, {740,700}, {600,150}, {190,150} }
+        Cases("None", None)
+        Cases("Fill", Fill)
+        Cases("Custom", Custom)
+        local Grow, Shrink = table.clone(Custom), table.clone(Fill)
+        for _, Index in { 3, 8 } do
+            Grow[Index], Shrink[Index] = Fill[Index], Custom[Index]
+        end
+        Cases("Grow", Grow)
+        Cases("Shrink", Shrink)
+        "#,
     );
 }
 

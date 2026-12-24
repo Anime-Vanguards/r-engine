@@ -26,7 +26,8 @@
 //!   `Lighting` while they are there (so are the post effects it parents to the CurrentCamera: Studio
 //!   draws them as it draws Lighting's). The place's own (r-object's stage: `--lighting-from`'s) leave with
 //!   the run's taking its own of their class out of Lighting and come back with them.
-//!   A recording that states its Lighting holds those there before the recorder was installed too.
+//!   A recording that states its Lighting holds those there before the recorder was installed too. A loopback client's holds
+//!   its server's place's, so at frame 0 the stage's of their classes leave.
 //! - The Terrain's Clouds (a Clouds in the Workspace's Terrain, the only place Roblox draws one) play on
 //!   r-object's `Workspace.Terrain.Clouds` as Lighting's own properties do: every write of the run, its setup's
 //!   at frame 0 (the engine's clouds stand in for the place's, r-object's stage). No Clouds is recorded as an instance.
@@ -366,6 +367,10 @@ const PLAYERS: &str = "~Players";
 const TEAMS: &str = "~Teams";
 /// The scene's StarterGui, holding a client's core GUI switches as boolean properties ([`Inner::core_gui`]).
 const STARTER_GUI: &str = "~StarterGui";
+/// The scene's empty folder for what goes to the top of the Workspace while it is recorded (comes back there, or is parented
+/// there after it appears): the scene's roots are the Workspace's content, so nothing else names that place, and a parent of
+/// "" takes an instance out of the world.
+const WORKSPACE_FOLDER: &str = "Workspace";
 /// What of a player's `leaderstats` (its first child of that name, whatever its class) the player list shows: its children of
 /// these classes, neither ObjectValue, Color3Value, Vector3Value, CFrameValue, BrickColorValue, RayValue nor anything inside a
 /// child (measured in 0.747 clients running their core scripts, two sessions alike; a stat keeps the name it had when it came,
@@ -420,7 +425,8 @@ struct Record {
     changes: Vec<(NameId, Track, Vec<(u32, Json)>)>,
     /// (frame, count, where it emitted from at the call)
     emits: Vec<(u32, f64, Option<Emission>)>,
-    clears: Vec<u32>,
+    /// (frame, whether it left the world then): a Clear() keeps what spawned in its frame, leaving the world does not
+    clears: Vec<(u32, bool)>,
     /// Its instance references the file holds (a beam's attachments, a model's PrimaryPart, a GUI's
     /// Adornee), as last recorded, and their changes after it appeared: (frame, property, the instance
     /// it then names), set actions naming that instance's path or none
@@ -1303,6 +1309,7 @@ impl Recorder {
         state.names.entry(None).or_default().used.insert(TEAMS.to_string());
         state.names.entry(None).or_default().used.insert(STARTER_GUI.to_string());
         state.names.entry(None).or_default().used.insert(TERRAIN.to_string());
+        state.names.entry(None).or_default().used.insert(WORKSPACE_FOLDER.to_string());
         state.client = engine.world().local_player.is_some();
         state.player_refs = PLAYER_REFS.map(|name| engine.reflection.name_id(name));
         for (name, property) in PLAYER_REFS.iter().zip(state.player_refs) {
@@ -1334,6 +1341,10 @@ impl Recorder {
             if unplaced_lighting(engine) || joined_lighting(engine) {
                 state.states_lighting = true;
                 state.names.entry(None).or_default().used.insert(LIGHTING.to_string());
+                // (a loopback client's recording holds its server's place's sky and effects as instances of its own, which the
+                // playback moves into Lighting: those of the same classes in a Lighting lent to it, r-object's `--lighting-from`,
+                // leave at frame 0, or both would be drawn)
+                state.stage.extend(engine.with_server(|_, server| lighting_classes(server)).unwrap_or_default().into_iter().map(|class| (0, class, false)));
             } else {
                 state.ignored.extend(engine.state.borrow().dom.children_of(lighting).iter().copied());
             }
@@ -2927,6 +2938,13 @@ enum FrameTimes {
     Clock(Vec<f64>),
 }
 
+/// A clear's time (a record's `clears`). What leaves the world is cleared just after its frame: r-object's Clear()
+/// keeps the particles born in its own frame, and a particle system out of the world has none (it takes no step).
+fn clear_time(inner: &Inner, (frame, left): (u32, bool)) -> f64 {
+    let at = time_of(inner, frame);
+    if left { round(at + 1e-5) } else { at }
+}
+
 fn time_of(inner: &Inner, frame: u32) -> f64 {
     let index = (frame as usize).wrapping_sub(1);
     let at = match &inner.times {
@@ -4157,7 +4175,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         } else if let Some(root) = held_root {
             root.to_string()
         } else {
-            parent.map(|p| inner.records[p].path.clone()).unwrap_or_default()
+            parent.map(|p| inner.records[p].path.clone()).unwrap_or_else(|| WORKSPACE_FOLDER.to_string())
         },
         home_parent: parent,
         lighting_child: lighting,
@@ -4392,7 +4410,7 @@ fn hide(record: &mut Record, engine: &Engine, frame: u32, cursor: Option<&stream
         Visibility::Switch { clear } => {
             change_with_cursor(record, enabled_name(engine), Track::Enabled, json!(false), frame, cursor);
             if clear {
-                record.clears.push(frame);
+                record.clears.push((frame, true));
             }
         }
         Visibility::Enabled => {
@@ -4539,6 +4557,17 @@ fn core_gui_switches(inner: &mut Inner, state: &State) {
         let frame = inner.frame;
         inner.core_gui.push((frame, enabled, topbar));
     }
+}
+
+/// The classes of the skies, atmospheres and post effects in the engine's Lighting, each once.
+fn lighting_classes(engine: &Rc<Engine>) -> Vec<String> {
+    let Some(lighting) = super::services::find_service(engine, engine.world().game, "Lighting") else { return Vec::new() };
+    let state = engine.state.borrow();
+    let classes = state.dom.children_of(lighting).iter().map(|&child| state.dom.at(child).class).filter(|&class| LIGHTING_CHILDREN.iter().any(|name| is_a(engine, class, name)));
+    let mut names: Vec<String> = classes.map(|class| class_name(engine, class).to_string()).collect();
+    names.sort_unstable();
+    names.dedup();
+    names
 }
 
 /// The place's own look leaving Lighting and coming back: a sky, atmosphere or post effect the
@@ -4883,7 +4912,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
                     } else if let Some(holder) = held {
                         holder.to_string()
                     } else {
-                        parent.map(|p| inner.records[p].path.clone()).unwrap_or_default()
+                        parent.map(|p| inner.records[p].path.clone()).unwrap_or_else(|| WORKSPACE_FOLDER.to_string())
                     };
                     inner.touch(index).parents.push((frame, parent, path.clone()));
                     inner.records[index].parent_id = current_parent;
@@ -5624,7 +5653,7 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         if let Some(&index) = inner.by_id.get(&id)
             && inner.present.get(index).copied().unwrap_or(false)
         {
-            inner.touch(index).clears.push(frame);
+            inner.touch(index).clears.push((frame, false));
         }
     }
 
@@ -6329,6 +6358,7 @@ fn file_roots_without_terrain(inner: &Inner) -> Vec<InstanceBuilder> {
     if let Some(properties) = &inner.starting_lighting {
         roots.push(InstanceBuilder::new("Lighting").with_name(LIGHTING).with_properties(properties.iter().cloned()));
     }
+    roots.push(InstanceBuilder::new("Folder").with_name(WORKSPACE_FOLDER));
     roots
 }
 
@@ -6451,7 +6481,7 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
     // drops these pending samples at the take, and never collects them once it takes typed.
     let pending = serialized || inner.stream.as_ref().is_some_and(|stream| stream.first_take.is_none());
     let track = &mut inner.terrain;
-    if !track.drawn && state.terrain.count() > 0 {
+    if !track.drawn && !state.terrain.is_empty() {
         // A wind-only root gets its look with the first cells, even if the properties were set earlier.
         track.drawn = true;
         track.changed_at = at;
@@ -7076,8 +7106,8 @@ fn playback(inner: &Inner) -> Playback {
             let at = time_of(inner, *frame);
             actions.push((at, serialize_element(&SetAction { at, set: SingleField(property, &target_path), target })));
         }
-        for frame in &record.clears {
-            let at = time_of(inner, *frame);
+        for &clear in &record.clears {
+            let at = clear_time(inner, clear);
             actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target })));
         }
         for (frame, _, path) in &record.parents {

@@ -1,0 +1,13 @@
+StarterPlayer StarterPlayer
+StarterPlayer/StarterCharacterScripts StarterCharacterScripts
+StarterPlayer/StarterCharacterScripts @version = number:4
+StarterPlayer/StarterPlayerScripts StarterPlayerScripts
+StarterPlayer/StarterPlayerScripts @version = number:3
+StarterPlayer/StarterPlayerScripts #tags = mine
+StarterPlayer/StarterPlayerScripts/a LocalScript
+Workspace Workspace
+Workspace/Terrain Terrain
+Workspace/Terrain .WaterReflectance = 0.25
+Workspace/Terrain .WaterWaveSize = 0.5
+Workspace/Terrain @biome = string:"desert"
+Workspace/Terrain #tags = land

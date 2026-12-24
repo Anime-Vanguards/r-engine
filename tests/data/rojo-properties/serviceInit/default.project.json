@@ -1,0 +1,42 @@
+{
+	"name": "serviceInit",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$path": "src/Workspace",
+			"M": {
+				"$className": "Folder"
+			},
+			"Spawn": {
+				"$className": "Part"
+			}
+		},
+		"ServerScriptService": {
+			"$path": "src/ServerScriptService",
+			"$attributes": {
+				"own": true
+			}
+		},
+		"ReplicatedFirst": {
+			"$path": "src/ReplicatedFirst"
+		},
+		"ServerStorage": {
+			"$path": "src/ServerStorage"
+		},
+		"StarterPlayer": {
+			"$path": "src/StarterPlayer",
+			"StarterCharacterScripts": {
+				"$path": "scs"
+			}
+		},
+		"Lighting": {
+			"$path": "src/Lighting"
+		},
+		"SoundService": {
+			"$path": "src/SoundService"
+		},
+		"ReplicatedStorage": {
+			"$path": "src/ReplicatedStorage"
+		}
+	}
+}

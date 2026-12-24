@@ -1,0 +1,12 @@
+{
+	"tops": [
+		"Workspace",
+		"StarterPlayer"
+	],
+	"at": {
+		"Workspace/Terrain": [
+			"WaterWaveSize",
+			"WaterReflectance"
+		]
+	}
+}

@@ -1,6 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 4 clients (the probe's the first to join, the others running no job) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-26
-# repeated: 3 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 4 clients, the probe's the first to join, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/player_leaving/20261224T035928Z-b7ce
+# captured: 2026-12-24
 server: leavers 3
 server: no character unparent, in the leaving thread: Parent=nil Character=nil body.Parent=-
 server: no character order: Players.DescendantRemoving player, gui Destroying, player.DescendantRemoving gui, Players.DescendantRemoving gui, game.DescendantRemoving gui, player.ChildRemoved gui, game.DescendantRemoving player, Players.DescendantRemoving gear, game.DescendantRemoving gear, Players.DescendantRemoving backpack, game.DescendantRemoving backpack, PlayerRemoving player, Players.ChildRemoved player, player AncestryChanged nil, player Changed Parent

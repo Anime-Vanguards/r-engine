@@ -1,0 +1,61 @@
+# Topic: separate multiply and add for exact ARM64 interpolation
+#
+# What it does: math.lerp and vector.lerp round the product before the sum on ARM64 in the same modes that
+# disable FMA3 on x86-64. Keep the CPU feature bits intact and allow FMLA in uncounted native code as before.
+#
+# Why upstream lacks it: matching the counting interpreter's bits is part of the emulator's work clock.
+
+diff --git a/luau/CodeGen/include/Luau/AssemblyBuilderA64.h b/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
+--- a/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
++++ b/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
+@@ -240,6 +240,7 @@ public:
+     std::vector<uint32_t> code;
+ 
+     const unsigned int features = 0;
++    bool allowFma = true;
+ 
+     // Maximum immediate argument to functions like add/sub/cmp
+     static constexpr size_t kMaxImmediate = (1 << 12) - 1;
+diff --git a/luau/CodeGen/src/CodeGenContext.cpp b/luau/CodeGen/src/CodeGenContext.cpp
+--- a/luau/CodeGen/src/CodeGenContext.cpp
++++ b/luau/CodeGen/src/CodeGenContext.cpp
+@@ -1429,14 +1429,16 @@
+ 
+     double startTime = lua_clock();
+ 
++    // In exact and work-clocked code the product rounds before the sum, as in the interpreter.
++    const bool allowFma = L->global->workoff && !workClocked;
+ #if defined(CODEGEN_TARGET_A64)
+     static unsigned int cpuFeatures = getCpuFeaturesA64();
+     A64::AssemblyBuilderA64 build(/* logger= */ nullptr, cpuFeatures);
++    build.allowFma = allowFma;
+ #else
+     static unsigned int cpuFeatures = getCpuFeaturesX64();
+     unsigned int features = cpuFeatures;
+-    // Disable FMA3 in exact/work-clocked mode so a * b + c rounds identically to MSVC /fp:precise
+-    if (!L->global->workoff || workClocked)
++    if (!allowFma)
+         features &= ~X64::Feature_FMA3;
+     X64::AssemblyBuilderX64 build(/* logger= */ nullptr, features);
+ #endif
+diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64.cpp
+--- a/luau/CodeGen/src/IrLoweringA64.cpp
++++ b/luau/CodeGen/src/IrLoweringA64.cpp
+@@ -846,7 +846,7 @@
+         RegisterA64 tempB = tempDouble(OP_B(inst));
+         RegisterA64 tempC = tempDouble(OP_C(inst));
+ 
+-        if ((build.features & Feature_AdvSIMD) != 0)
++        if (build.allowFma && (build.features & Feature_AdvSIMD) != 0)
+         {
+             inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_C(inst)});
+             if (inst.regA64 != tempC)
+@@ -1122,7 +1122,7 @@
+         RegisterA64 tempB = regOp(OP_B(inst));
+         RegisterA64 tempC = regOp(OP_C(inst));
+ 
+-        if ((build.features & Feature_AdvSIMD) != 0)
++        if (build.allowFma && (build.features & Feature_AdvSIMD) != 0)
+         {
+             inst.regA64 = regs.allocReuse(KindA64::q, index, {OP_C(inst)});
+             if (inst.regA64 != tempC)

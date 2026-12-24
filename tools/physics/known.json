@@ -505,7 +505,7 @@
     "measure-contact/thin-wall": "server t1_2_1_1 differs at frame 1 (pose and velocities).",
     "measure-contact/tower-mass": "server awake differs at frame 31 (event payload).",
     "measure-humanoid/air-braking": "server stop-0-state differs at frame 3 (event interval (seconds)).",
-    "measure-humanoid/awake-state-machine": "server rig differs at frame 0 (pose and velocities).",
+    "measure-humanoid/awake-state-machine": "server rig differs at frame 32 (pose and velocities).",
     "measure-humanoid/awake-welded-members": "server awake differs at frame 50 (note).",
     "measure-humanoid/body-height-scale": "server r6-false-0.75 differs at frame 1 (pose and velocities).",
     "measure-humanoid/client/awake-state-machine": "client rig differs at frame 32 (pose and velocities).",

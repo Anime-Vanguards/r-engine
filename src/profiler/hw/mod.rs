@@ -40,8 +40,8 @@
 //! code after it some of its caches and branch history, which a sampled call pays at its start and its caller after its
 //! return, so a short sampled function reads high and its callers low (docs/cli.md "Hardware counters" has the measure).
 //!
-//! `R_ENGINE_HW_COUNTERS=mock` counts without the service (tests): each reading takes the thread's cycle count
-//! (QueryThreadCycleTime) and the other counters are fixed shares of it. `R_ENGINE_HW_COUNTERS=console` reads from
+//! `R_ENGINE_HW_COUNTERS=mock` counts without the service (tests): each reading takes the thread's cycles on Windows
+//! or its CPU nanoseconds on Linux and macOS and the other counters are fixed shares of it. `R_ENGINE_HW_COUNTERS=console` reads from
 //! `r-engine-hw-counters serve` run in a console.
 
 pub mod client;
@@ -447,7 +447,7 @@ impl Session {
         let at = match self.source.as_mut() {
             Some(Source::Service { reader, .. }) => reader.read(),
             Some(Source::Mock { cycles }) => {
-                cycles.push(super::cpu::thread_cycles());
+                cycles.push(mock_cycles());
                 // (the mock's slices end a tick after their reading: each reading gets a tick of its own)
                 let last = self.readings.last().map_or(i64::MIN, |reading| reading.at);
                 client::qpc().max(last.saturating_add(2))
@@ -692,6 +692,15 @@ impl Session {
         }
         report
     }
+}
+
+/// Use the thread's own time where QueryThreadCycleTime is unavailable. Wall time would
+/// charge the sampled call for time spent waiting for a CPU on a busy machine.
+pub(crate) fn mock_cycles() -> u64 {
+    #[cfg(windows)]
+    { super::cpu::thread_cycles() }
+    #[cfg(not(windows))]
+    { (crate::watchdog::thread_cpu_seconds().unwrap_or_default() * 1e9) as u64 }
 }
 
 /// The mock's counters for a window of `cycles` of the thread's cycles: each a fixed share of them

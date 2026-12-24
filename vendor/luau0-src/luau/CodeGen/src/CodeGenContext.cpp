@@ -1429,14 +1429,16 @@ template<typename AssemblyBuilder>
 
     double startTime = lua_clock();
 
+    // In exact and work-clocked code the product rounds before the sum, as in the interpreter.
+    const bool allowFma = L->global->workoff && !workClocked;
 #if defined(CODEGEN_TARGET_A64)
     static unsigned int cpuFeatures = getCpuFeaturesA64();
     A64::AssemblyBuilderA64 build(/* logger= */ nullptr, cpuFeatures);
+    build.allowFma = allowFma;
 #else
     static unsigned int cpuFeatures = getCpuFeaturesX64();
     unsigned int features = cpuFeatures;
-    // Disable FMA3 in exact/work-clocked mode so a * b + c rounds identically to MSVC /fp:precise
-    if (!L->global->workoff || workClocked)
+    if (!allowFma)
         features &= ~X64::Feature_FMA3;
     X64::AssemblyBuilderX64 build(/* logger= */ nullptr, features);
 #endif

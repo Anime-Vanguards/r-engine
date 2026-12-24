@@ -2,18 +2,13 @@
 // program, the notes' commit subjects with their corrections, and the text of SOURCE.md. Node.js only, no npm packages.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+
+export { realPath, isMain } from "./script.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const BINARY = "r-engine";
-
-// The real path of a file, links resolved by the OS. Rust's canonicalize gives Windows paths a `\\?\` verbatim prefix, and
-// Node 22.23.4 (the CI runner's) fails on that spelling with EISDIR, `lstat 'C:'`, as it does on a verbatim drive root.
-// A file URL carries no prefix, so the path goes through one first.
-export function realPath(file) {
-	return fs.realpathSync.native(pathToFileURL(file));
-}
 
 // The manifests whose versions must agree (the hardware-counter service has its own version and is not shipped)
 export const MANIFESTS = ["Cargo.toml", "profile-view/Cargo.toml"];
@@ -27,20 +22,6 @@ export const PLATFORMS = {
 
 // The public repository as owner/name, from the `repository` URL in Cargo.toml
 export const REPOSITORY = new URL(packageFields(fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8")).repository).pathname.slice(1);
-
-// Whether the module at `moduleUrl` (import.meta.url) was started as the script, rather than imported by a test.
-// The two are compared by real path: started through a linked folder (a symlink, or a junction on Windows), Node names
-// the module by its real path and `process.argv[1]` by the linked one, so comparing the spellings never matches.
-export function isMain(moduleUrl) {
-	if (!process.argv[1]) return false;
-	const script = path.resolve(process.argv[1]);
-	try {
-		return realPath(fileURLToPath(moduleUrl)) === realPath(script);
-	} catch {
-		// a path that does not exist has no real path to resolve, so only the plain spellings can match
-		return moduleUrl === pathToFileURL(script).href;
-	}
-}
 
 // Runs `fn`; a failure prints its message and sets the exit code
 export async function main(fn) {

@@ -1,0 +1,15 @@
+{
+	"name": "In",
+	"tree": {
+		"$className": "Folder",
+		"Loader": {
+			"$path": "loader.client.luau"
+		},
+		"Ref": {
+			"$className": "ObjectValue",
+			"$attributes": {
+				"Rojo_Target_Value": "shared"
+			}
+		}
+	}
+}

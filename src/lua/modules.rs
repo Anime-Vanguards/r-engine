@@ -442,10 +442,10 @@ impl Prefetch {
                 paths.par_iter().for_each(|path| {
                     let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
                     let Ok(read) = load_file(path, lua_source, true, true, holds_text(false), disk.as_deref()) else { return };
-                    if path.ends_with(".json") {
-                        if let Some(source) = read.text.bytes() {
-                            let _ = parse_bjson_cached(disk.as_deref(), &source);
-                        }
+                    if (path.ends_with(".json") || path.ends_with(".jsonc"))
+                        && let Some(source) = read.text.bytes()
+                    {
+                        let _ = parse_bjson_cached(disk.as_deref(), &source);
                     }
                     if let Ok(mut ready) = shared.ready.lock() {
                         ready.insert(path.clone(), read);
@@ -881,12 +881,11 @@ pub fn precompile(paths: Vec<String>) {
         let Ok(pool) = pool.build() else { return };
         pool.install(|| {
             missing.par_iter().for_each(|path| {
-                if let Ok(read) = compiled.read_with_store(path, true, false, disk.as_deref()) {
-                    if path.ends_with(".json") {
-                        if let Some(bytes) = read.text.bytes() {
-                            let _ = parse_bjson_cached(disk.as_deref(), &bytes);
-                        }
-                    }
+                if let Ok(read) = compiled.read_with_store(path, true, false, disk.as_deref())
+                    && (path.ends_with(".json") || path.ends_with(".jsonc"))
+                    && let Some(bytes) = read.text.bytes()
+                {
+                    let _ = parse_bjson_cached(disk.as_deref(), &bytes);
                 }
             });
         });
@@ -3524,6 +3523,7 @@ pub fn reset(engine: &Engine, module: InstanceId) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::settle;
 
     /// The stamp the mount saved when it listed a module is not the file's: a module edited after the listing is read
     /// again (source and bytecode), and one deleted after it is not found.
@@ -3610,15 +3610,6 @@ mod tests {
         assert_eq!(read_file_hashed(&engine, &raw_path, false, true).unwrap().hash, Some(raw_key.2), "kept with the text from then on");
         assert_eq!(hashes(), before + 2);
         let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// Waits until a file written or changed just now is settled ([`crate::files::FileStamp::SETTLE`]), and a little more.
-    fn settle() {
-        #[cfg(windows)]
-        let settle = std::time::Duration::from_nanos(crate::files::FileStamp::SETTLE * 100);
-        #[cfg(not(windows))]
-        let settle = std::time::Duration::from_nanos(crate::files::FileStamp::SETTLE);
-        std::thread::sleep(settle + std::time::Duration::from_millis(15));
     }
 
     /// (a) A file the module store knows by its stamp, and whose content's bytecode it holds, is loaded without being

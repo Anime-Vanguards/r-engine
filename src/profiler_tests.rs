@@ -1185,7 +1185,7 @@ fn stacks_and_types_intern_once() {
     assert_eq!(memory::group("userdata: Instance Part"), "userdata");
 }
 
-/// Hardware counters (`hw`) with the mock source (each reading takes the thread's cycle count, QueryThreadCycleTime,
+/// Hardware counters (`hw`) with the mock source (each reading takes the thread's cycles or CPU nanoseconds,
 /// and the other counters are fixed shares of it): every window between readings is booked once, a reading's own counts
 /// taken out, so the run's cycles are the thread's own cycles between its start and end readings, inside what the test
 /// reads around the profile; the VM's hook reads around the Luau calls it samples, and the phases and the functions add
@@ -1199,7 +1199,7 @@ fn hardware_counters_are_booked_to_the_run_its_phases_frames_and_stacks() {
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let config = Config { print: false, ..Config::new(Kinds::HW, temp_dir("hw")) };
-    let before = profiler::cpu::thread_cycles();
+    let before = profiler::hw::mock_cycles();
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     run(&lua, &engine, "busy", "local M = {}\nfunction M.spin(n)\n\tlocal x = 0\n\tfor i = 1, n do\n\t\tx += i % 7\n\tend\n\treturn x\nend\nlocal total = 0\nfor round = 1, 300 do\n\ttotal += M.spin(50000)\nend\nresult = total\nlocal RunService = game:GetService(\"RunService\")\nRunService.Heartbeat:Connect(function()\n\tlocal y = 0\n\tfor i = 1, 20000 do\n\t\ty += i\n\tend\nend)\n");
@@ -1211,7 +1211,7 @@ fn hardware_counters_are_booked_to_the_run_its_phases_frames_and_stacks() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     profiler::collect(&lua);
-    let after = profiler::cpu::thread_cycles();
+    let after = profiler::hw::mock_cycles();
     let summary = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: 10, ..Default::default() }).unwrap();
     profiler::hw::TEST_MODE.with(|mode| mode.set(None));
     let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();

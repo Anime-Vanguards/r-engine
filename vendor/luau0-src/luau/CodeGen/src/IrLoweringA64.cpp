@@ -846,7 +846,7 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         RegisterA64 tempB = tempDouble(OP_B(inst));
         RegisterA64 tempC = tempDouble(OP_C(inst));
 
-        if ((build.features & Feature_AdvSIMD) != 0)
+        if (build.allowFma && (build.features & Feature_AdvSIMD) != 0)
         {
             inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_C(inst)});
             if (inst.regA64 != tempC)
@@ -1122,7 +1122,7 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         RegisterA64 tempB = regOp(OP_B(inst));
         RegisterA64 tempC = regOp(OP_C(inst));
 
-        if ((build.features & Feature_AdvSIMD) != 0)
+        if (build.allowFma && (build.features & Feature_AdvSIMD) != 0)
         {
             inst.regA64 = regs.allocReuse(KindA64::q, index, {OP_C(inst)});
             if (inst.regA64 != tempC)

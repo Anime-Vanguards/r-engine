@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
@@ -109,11 +109,21 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	// (recording parity/gui_objects_at_position_plain: a ScreenGui's own GetGuiObjectsAtPosition takes the point inset included)
 	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir()).args), STUDIO_PLAY_PROFILE);
 	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).device.topbarInset, 58);
-	assert.equal(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args), null, "a server has no top bar");
+	assert.equal(JSON.parse(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args) ?? "{}").device, undefined, "a server has no top bar");
+	// (a play test's place was never published, on either side: recordings stores_sync)
+	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).game.published, false);
+	assert.equal(JSON.parse(profile(rEngineRun("stores_sync", os.tmpdir(), true).args)).game.published, false);
 	assert.notEqual(profile(rEngineRun("gui_objects_at_position", os.tmpdir()).args), STUDIO_PLAY_PROFILE, "device=desktop rendered keeps its profile");
 	// (a rendered recording whose client had no top bar runs without its inset; the others keep it)
 	assert.equal(profile(rEngineRun("path2d_layout", os.tmpdir()).args), RENDERED_NO_TOPBAR_PROFILE);
 	assert.equal(profile(rEngineRun("camera_steps", os.tmpdir()).args), RENDERED_PROFILE);
+});
+
+test("a probe recorded in a Studio play test's server has the test's one player in it", () => {
+	const first = run => run.text.split("\n")[0];
+	assert.equal(first(rEngineRun("stores_sync", os.tmpdir(), true)), "return function(Context) Context.Join()");
+	assert.equal(first(rEngineRun("stores_sync", os.tmpdir())), "return function(Context)");
+	assert.equal(first(rEngineRun("docs_moon_direction", os.tmpdir(), true)), "return function(Context)", "a server our own automation tool ran had nobody in it");
 });
 
 test("a rendered probe runs at its recording's device scale: the header's, a Studio play test's 1.5, else 1", () => {
@@ -189,14 +199,17 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	const here = path.join(root, "tools", "parity");
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
-		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
+		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
 		fs.writeFileSync(path.join(here, "probes", "waits.luau"), 'print("a client")\n');
 		fs.writeFileSync(path.join(here, "probes", "loopback", "waits.luau"), '-- parity: loopback seconds=5\n--- server\nP.player()\nprint("a server")\n--- client\nprint("a client")\n');
-		const run = (...args) => spawnSync(process.execPath, [path.join(here, "run.mjs"), "--r-engine", rEngine || process.execPath, ...args, "waits"], { encoding: "utf8", env: { ...process.env, R_INTERFACE_STATE_DIR: path.join(root, "state") } });
+		// A temporary folder can be reached through a link, as /var is on macOS.
+		const linked = path.join(root, "linked");
+		fs.symlinkSync(here, linked, process.platform === "win32" ? "junction" : "dir");
+		const run = (...args) => spawnSync(process.execPath, [path.join(linked, "run.mjs"), "--r-engine", rEngine || process.execPath, ...args, "waits"], { encoding: "utf8", env: { ...process.env, R_INTERFACE_STATE_DIR: path.join(root, "state") } });
 		const paired = run("--loopback");
 		assert.match(paired.stdout, /^waits +no expected output/m, paired.stderr);
 		assert.match(paired.stdout, /^ +no expected file: tools\/parity\/expected\/loopback\/waits\.txt\b/m);
@@ -254,6 +267,20 @@ test("the templates' place holds what the sources probes make now (node tools/pa
 		else process.env.R_INTERFACE_STATE_DIR = state;
 		fs.rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("a profile field an engine doesn't know is left out of its runs, and nothing else is", () => {
+	const field = unknownField("r-engine exited 1: r-engine run: client profile inline: game.published is not a client profile field (the fields there: placeId, gameId)");
+	assert.deepEqual(field, ["game", "published"]);
+	assert.equal(unknownField('client profile inline: game.placeId: expected a number, got "x"'), undefined);
+	assert.equal(unknownField(undefined), undefined);
+	const profile = JSON.stringify({ device: { topbarInset: 58 }, game: { placeId: 5, published: false } });
+	const args = ["--seconds", "300", "--client-profile", profile, "--fps", "240"];
+	assert.deepEqual(withoutFields(args, [field]), args.with(3, JSON.stringify({ device: { topbarInset: 58 }, game: { placeId: 5 } })));
+	assert.deepEqual(withoutFields(args, [["data", "stores"]]), args);
+	assert.equal(withoutFields(args, undefined), args);
+	const preset = ["--client-profile", "phone"];
+	assert.equal(withoutFields(preset, [field]), preset);
 });
 
 test("probes read from one batch as from a process each, and the batch writes no file", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {

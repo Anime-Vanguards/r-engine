@@ -110,7 +110,7 @@ local function build(name, constraint, owner)
 	humanoid.RigType, humanoid.HipHeight = Enum.HumanoidRigType.R15, 2
 	model.PrimaryPart = root
 	humanoid.Parent, model.Parent = model, workspace
-	root:SetNetworkOwner(nil)
+	if game:GetService("RunService"):IsServer() then root:SetNetworkOwner(nil) end
 	table.insert(cases, { model = model, h = humanoid, root = root })
 end
 

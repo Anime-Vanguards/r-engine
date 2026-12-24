@@ -421,6 +421,64 @@ fn stubs_cast_their_arguments_from_the_last() {
     }
 }
 
+/// What a server's AnalyticsService says of a text field: every method's texts alike, but that the item's sku, the funnel's session and
+/// a step's name may be empty and only a journey's node may not start with two underscores (Studio 0.752 play test's server:
+/// tools/parity/probes/studio_analytics_fields.luau)
+#[test]
+fn analytics_text_fields_are_checked_alike() {
+    let lines = run(
+        RunContext::Server,
+        r##"
+        local Analytics = game:GetService("AnalyticsService")
+        local Player = Context.Join()
+        local Seen = {}
+        game:GetService("LogService").MessageOut:Connect(function(Message)
+            table.insert(Seen, Message)
+        end)
+        local function Says(Name, ...)
+            table.clear(Seen)
+            Analytics[Name](Analytics, Player, ...)
+            task.wait()
+            task.wait()
+            return table.concat(Seen, "|")
+        end
+        local function Bad(Field, Why)
+            return `AnalyticsService: Event field {Field} is invalid. Because the field {Why}`
+        end
+        local function Same(Got, Want)
+            if Got ~= Want then
+                error(`got {Got}, want {Want}`, 2)
+            end
+        end
+        local Marks = "contains one of these characters: , \" ' \r \n "
+        local Long = "is greater than 50 characters."
+        Same(Says("LogCustomEvent", ""), Bad("eventName", "is empty."))
+        Same(Says("LogCustomEvent", string.rep("e", 50)), "AnalyticsService: LogCustomEvent event fired.")
+        Same(Says("LogCustomEvent", string.rep("e", 51)), Bad("eventName", Long))
+        Same(Says("LogCustomEvent", string.rep("\195\169", 50)), Bad("eventName", Long))
+        for _, Mark in { ",", '"', "'", "\n", "\r" } do
+            Same(Says("LogCustomEvent", "a" .. Mark .. "b"), Bad("eventName", Marks))
+        end
+        Same(Says("LogCustomEvent", "__a b"), "AnalyticsService: LogCustomEvent event fired.")
+        local Source = Enum.AnalyticsEconomyFlowType.Source
+        Same(Says("LogEconomyEvent", Source, "Coins", 10, 100, ""), Bad("transactionType", "is empty."))
+        Same(Says("LogEconomyEvent", Source, "Coins", 10, 100, "Gameplay", ""), "AnalyticsService: LogEconomyEvent event fired.")
+        Same(Says("LogEconomyEvent", Source, "Coins", 10, 100, "Gameplay", "a,b"), Bad("itemSku", Marks))
+        Same(Says("LogFunnelStepEvent", "", "session", 1, "step"), Bad("funnelName", "is empty."))
+        Same(Says("LogFunnelStepEvent", "funnel", "", 1, ""), "AnalyticsService: LogFunnelStepEvent event fired.")
+        Same(Says("LogFunnelStepEvent", "funnel", "a,b", 1, "step"), Bad("funnelSessionId", Marks))
+        Same(Says("LogOnboardingFunnelStepEvent", 1, string.rep("e", 51)), Bad("stepName", Long))
+        Same(Says("LogJourneyEvent", "__journey", "node"), "AnalyticsService: LogJourneyEvent event fired.")
+        Same(Says("LogJourneyEvent", "journey", "__node"), Bad("nodeName", "starts with '__', which is reserved."))
+        Same(Says("LogProgressionStartEvent", "path", 1, "a,b"), Bad("levelName", Marks))
+        Same(Says("LogProgressionStartEvent", string.rep("e", 51), 1, "level"), Bad("progressionPathName", Long))
+        print("done")
+        "##,
+        2.0,
+    );
+    assert!(lines.iter().any(|line| line == "print: done"), "{lines:?}");
+}
+
 /// Player's friends methods for the offline player, who has no friends, as a 0.747 playing client and a server give them
 /// (tools/parity/probes/loopback/player_friends.luau, player_friends_refused.luau): all six are members on both sides; self is
 /// checked first, then the argument cast (a user id cut toward zero, NaN -2^63; a count rounded half away from zero, 2^31 -2^31);

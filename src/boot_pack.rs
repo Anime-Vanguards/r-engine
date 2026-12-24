@@ -42,7 +42,8 @@ use crate::{
 const MAGIC: &[u8; 8] = b"RINTBOOT";
 const TRAILER: &[u8; 8] = b"ENDBOOT1";
 // 2: the magic took the product's new name; a pack cooked before it is refused (loose files load) and cooked again
-const VERSION: u32 = 2;
+// 3: JSONC entries carry validated anchors and contribute to directory meta flags.
+const VERSION: u32 = 3;
 const HEADER_LEN: usize = 128;
 
 /// Whether `R_INTERFACE_BOOT_PACK=0` disabled boot-pack loading.
@@ -536,6 +537,9 @@ fn is_raw_mounted_ext(name: &str) -> bool {
     ends_with_ci(name, ".meta.json")
         || ends_with_ci(name, ".model.json")
         || ends_with_ci(name, ".project.json")
+        || ends_with_ci(name, ".meta.jsonc")
+        || ends_with_ci(name, ".model.jsonc")
+        || ends_with_ci(name, ".project.jsonc")
         || ends_with_ci(name, ".toml")
         || ends_with_ci(name, ".yaml")
         || ends_with_ci(name, ".yml")
@@ -619,7 +623,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         let mut extra: Vec<String> = read
             .flatten()
             .filter_map(|e| e.file_name().into_string().ok())
-            .filter(|n| ends_with_ci(n, ".project.json") && !n.eq_ignore_ascii_case("default.project.json"))
+            .filter(|n| crate::rojo::is_project_file(n) && !n.eq_ignore_ascii_case("default.project.json"))
             .collect();
         extra.sort();
         for name in extra {
@@ -727,6 +731,13 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         }
     }
 
+    // Editing a JSONC file in place leaves its directory identity unchanged.
+    for (rel, _) in &files_to_cook {
+        if ends_with_ci(rel, ".jsonc") && !root_raw_seen.contains(rel) {
+            anchors.push(collect_anchor(project_root, rel));
+        }
+    }
+
     // 4. Parallel compile/encode all scanned files
     let manifest_rel = project::model_assets::MANIFEST;
     let cooked: Vec<CookedFile> = files_to_cook
@@ -775,7 +786,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
                     },
                     Err(_) => CookedFile::Raw { rel, raw: bytes },
                 }
-            } else if ends_with_ci(&rel, ".json") && !is_raw_mounted_ext(&rel) {
+            } else if (ends_with_ci(&rel, ".json") || ends_with_ci(&rel, ".jsonc")) && !is_raw_mounted_ext(&rel) {
                 if let Some(disk) = store.as_deref()
                     && let Some(stamp) = files::file_stamp(file_path).filter(FileStamp::strict)
                     && let Some(digest) = disk.source_digest(&full, &stamp)
@@ -1281,6 +1292,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn rojo_jsonc_changes_invalidate_the_boot_pack() {
+        let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = temp_dir("jsonc");
+        let project = root.join("game");
+        let rs = project.join("source/ReplicatedStorage");
+        std::fs::create_dir_all(&rs).unwrap();
+        let data = rs.join("Data.jsonc");
+        let meta = rs.join("Data.meta.jsonc");
+        std::fs::write(&meta, "{attributes:{ok:true}}").unwrap();
+        let options = CookOptions {
+            project_root: project.clone(),
+            roots: vec![project.join("source").to_string_lossy().into_owned()],
+            repo: None,
+            out_path: root.join("boot.r-interface-boot"),
+        };
+        for count in [1, 200] {
+            std::fs::write(&data, format!("{{count:{count},}}")).unwrap();
+            if count == 200 {
+                assert!(activate(&options.out_path, &project).is_err());
+            }
+            cook(&options).unwrap();
+            let (_guard, _) = activate(&options.out_path, &project).unwrap();
+            assert!(lookup_raw(&meta.to_string_lossy()).is_some());
+            let Some(PackedBjsonResult::Payload(bytes)) = lookup_bjson(&data.to_string_lossy()) else { panic!("missing packed JSONC") };
+            assert_eq!(bytes.as_slice(), store::encode_bjson(&serde_json::json!({"count": count})));
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

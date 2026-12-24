@@ -1,14 +1,17 @@
--- parity: loopback
+-- parity: loopback place=studio
 -- T6: the player's join on each side: PlayerAdded on the server (connected before the join), the player's children there
 -- and on the client, what StarterGui, StarterPack and StarterPlayerScripts put into them on each side, and whether a
 -- client's PlayerAdded connected after its own player joined replays that join (it must not). No character spawns before the
 -- server's LoadCharacter (CharacterAutoLoads off: a spawn fills PlayerGui and Backpack, which would race the join's lines),
--- then what the spawn put into them on each side.
+-- then what the spawn put into them on each side. Of the three containers only the probe's own things are listed (their names
+-- begin with Join): Studio puts tools and scripts of its own there, and a recorder its script.
 local Players = game:GetService("Players")
-local function Children(Instance_)
+local function Children(Instance_, Start)
 	local Names = {}
 	for _, Child in Instance_:GetChildren() do
-		table.insert(Names, Child.ClassName .. ":" .. Child.Name)
+		if string.sub(Child.Name, 1, #Start) == Start then
+			table.insert(Names, Child.ClassName .. ":" .. Child.Name)
+		end
 	end
 	table.sort(Names)
 	return table.concat(Names, " ")
@@ -17,7 +20,7 @@ local function Describe(Player)
 	local Parts = {}
 	for _, Name in { "PlayerGui", "Backpack", "PlayerScripts" } do
 		local Container = Player:FindFirstChild(Name)
-		table.insert(Parts, Name .. "=" .. (if Container then "{" .. Children(Container) .. "}" else "none"))
+		table.insert(Parts, Name .. "=" .. (if Container then "{" .. Children(Container, "Join") .. "}" else "none"))
 	end
 	return table.concat(Parts, " ")
 end
@@ -38,7 +41,7 @@ if Scripts then
 end
 local Added = {}
 Players.PlayerAdded:Connect(function(Player)
-	table.insert(Added, "added " .. tostring(Player == Players:GetPlayers()[1]) .. " children {" .. Children(Player) .. "}")
+	table.insert(Added, "added " .. tostring(Player == Players:GetPlayers()[1]) .. " children {" .. Children(Player, "") .. "}")
 end)
 local Player = P.player()
 task.wait()
@@ -48,7 +51,7 @@ P.meet("joined")
 for _ = 1, 30 do
 	task.wait()
 end
-print("children {" .. Children(Player) .. "}")
+print("children {" .. Children(Player, "") .. "}")
 print(Describe(Player))
 print("players " .. #Players:GetPlayers())
 P.meet("seen")
@@ -67,7 +70,7 @@ P.meet("joined")
 for _ = 1, 30 do
 	task.wait()
 end
-print("children {" .. Children(Player) .. "}")
+print("children {" .. Children(Player, "") .. "}")
 print(Describe(Player))
 print("players " .. #Players:GetPlayers() .. " late PlayerAdded fired " .. Count)
 P.meet("seen")
