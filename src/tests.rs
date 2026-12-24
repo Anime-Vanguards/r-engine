@@ -15123,6 +15123,9 @@ fn parent_dir_segments_cannot_match_unrelated_checkout() {
             .unwrap();
         assert!(status.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&status.stderr));
     }
+    // On Unix ".." after the link names the parent of the real target, even for a cache not made yet.
+    #[cfg(unix)]
+    assert_eq!(super::absolute_state_dir(linked_target.join("../state")).unwrap(), root.canonicalize().unwrap().join("state"));
     let via_sibling = sibling.join("..").join("checkout").join("target").join("release").join(&exe_name);
     let resolved_via_sibling = super::unresolved_exe_from(Some(via_sibling.as_os_str()), &checkout_real_exe, None).unwrap();
     assert_eq!(resolved_via_sibling, super::clean_path(&linked_target.join("release").join(&exe_name)));
@@ -15166,6 +15169,15 @@ fn standalone_caches_are_per_user() {
         _ => var(name),
     };
     assert_eq!(super::standalone_state_dir("linux", both).unwrap(), path("first"));
+}
+
+#[test]
+fn standalone_state_matches_the_manual_services_relative_flag() {
+    let state = std::env::current_dir().unwrap().parent().unwrap().join("state");
+    let client = super::resolve_standalone_state(&std::sync::OnceLock::new(), std::env::consts::OS, |name| {
+        (name == "R_INTERFACE_STATE_DIR").then(|| state.clone().into_os_string())
+    }).unwrap();
+    assert_eq!(super::absolute_state_dir("../state".into()).unwrap(), client);
 }
 
 #[test]

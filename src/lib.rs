@@ -744,7 +744,7 @@ fn init_binary_sources(sources: &[PathBuf], state: Option<PathBuf>) -> Result<()
     if repo.as_os_str().is_empty() {
         // a service changes its working directory, so a relative `--state-dir` is made absolute here
         let state = match state {
-            Some(dir) => Some(std::path::absolute(dir).map_err(|error| error.to_string())?),
+            Some(dir) => Some(absolute_state_dir(dir)?),
             None => None,
         };
         // an explicit directory fills the lock now; without one it stays empty until the first command that needs state
@@ -859,6 +859,22 @@ pub(crate) fn try_state_dir(repo: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// A manual service's --state-dir and the client's R_INTERFACE_STATE_DIR must give its
+/// worker the same path: the service key includes that string. Unix absolute() leaves
+/// ".." in place. Resolve through the last one (a link's parent can be elsewhere),
+/// leaving the rest as given: the cache itself need not exist yet.
+fn absolute_state_dir(dir: PathBuf) -> Result<PathBuf, String> {
+    let absolute = std::path::absolute(dir).map_err(|error| error.to_string())?;
+    #[cfg(unix)]
+    if let Some(parent) = absolute.ancestors().find(|path| path.ends_with(".."))
+        && let Ok(mut resolved) = std::fs::canonicalize(parent)
+    {
+        resolved.extend(absolute.strip_prefix(parent).unwrap().components());
+        return Ok(resolved);
+    }
+    Ok(absolute)
+}
+
 /// The standalone state dir held in `state`, looked up from the environment `var` reads on the first call and kept after.
 ///
 /// A service normalizes its environment (relative paths become absolute) and moves into its state dir. Looking the
@@ -870,7 +886,7 @@ fn resolve_standalone_state(state: &std::sync::OnceLock<PathBuf>, os: &str, var:
     }
     let looked_up = standalone_state_dir(os, var)?;
     // absolute now, because the service changes its working directory later
-    let absolute = std::path::absolute(looked_up).map_err(|error| error.to_string())?;
+    let absolute = absolute_state_dir(looked_up)?;
     Ok(state.get_or_init(|| absolute).clone())
 }
 
