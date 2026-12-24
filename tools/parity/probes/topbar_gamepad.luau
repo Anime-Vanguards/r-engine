@@ -2,6 +2,7 @@
 -- GuiService.TopbarInset, GetGuiInset and GetInsetArea on a gamepad client with Roblox's top bar (its core scripts running, a
 -- gamepad its only input: a 58 px inset on a 1280 x 720 screen), where the bar shows neither the menu button nor the Unibar, and
 -- whether StarterGui:SetCoreGuiEnabled moves the band. The probe waits as long as topbar_inset does for the bar to be built.
+-- not measured (not-recordable): It needs a player whose only input is a gamepad, which none of our recorders can be.
 local GuiService = game:GetService("GuiService")
 local StarterGui = game:GetService("StarterGui")
 local RunService = game:GetService("RunService")

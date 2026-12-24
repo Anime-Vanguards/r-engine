@@ -6177,3 +6177,41 @@ fn a_mesh_parts_solid_modelling_result_records_its_uvs() {
     assert!(flat(1.0).count() >= 2 && flat(1.0).all(|(_, tag)| tag.uv == Some([[0.0; 2]; 3])));
     assert!(flat(2.0).count() >= 2 && flat(2.0).all(|(t, tag)| t.iter().zip(tag.uv.unwrap()).all(|(p, uv)| (uv[0] - (0.25 + (p.x + 2.0) / 8.0)).abs() < 1e-4)));
 }
+
+/// An emitter that leaves the world is cleared just after that frame (a renderer's Clear() keeps the particles born in its own
+/// frame, which would outlive the emitter); a script's Clear() keeps its frame.
+#[test]
+fn an_emitter_that_leaves_the_world_is_cleared_just_after_its_frame() {
+    let (playback, ..) = record(
+        r#"
+        local Plate = Instance.new("Part")
+        Plate.Name = "Plate"
+        Plate.Anchored = true
+        Plate.Parent = workspace
+        local Gone = Instance.new("ParticleEmitter")
+        Gone.Name = "Gone"
+        Gone.Parent = Plate
+        local Cleared = Instance.new("ParticleEmitter")
+        Cleared.Name = "Cleared"
+        Cleared.Parent = Plate
+        task.delay(0.1, function()
+            Gone:Emit(5)
+            Gone:Destroy()
+            Cleared:Emit(5)
+            Cleared:Clear()
+        end)
+        "#,
+        12,
+    );
+    let at = |target: &str, test: &dyn Fn(&Json) -> bool| -> f64 {
+        let found = find(&playback["actions"], |a| a["target"] == target && test(a));
+        assert_eq!(found.len(), 1, "{target}: {}", playback["actions"]);
+        found[0]["at"].as_f64().unwrap()
+    };
+    let left = at("Plate.Gone", &|a| a["enabled"] == json!(false));
+    let gone = at("Plate.Gone", &|a| a["clear"] == json!(true));
+    assert!(gone > left && gone - left < 1e-4, "{gone} after {left}: {}", playback["actions"]);
+    let emitted = at("Plate.Cleared", &|a| a["emit"].is_number());
+    let cleared = at("Plate.Cleared", &|a| a["clear"] == json!(true));
+    assert_eq!(cleared, emitted, "{}", playback["actions"]);
+}

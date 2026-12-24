@@ -199,6 +199,7 @@
 				"placeVersion": { "description": "game.PlaceVersion. Unset: 0", "type": "integer", "minimum": 0 },
 				"privateServerId": { "description": "game.PrivateServerId. Unset: empty", "type": "string" },
 				"privateServerOwnerId": { "description": "game.PrivateServerOwnerId. Unset: 0", "$ref": "#/$defs/id" },
+				"published": { "description": "Whether the place is published. False: a place that was never published, where Studio refuses every data store and memory store. Unset: the stores work", "type": "boolean" },
 				"streamingTargetRadius": { "description": "The place streams with this Workspace.StreamingTargetRadius (--streaming). Unset: the project's, else no streaming", "type": "number", "minimum": 0 }
 			}
 		},

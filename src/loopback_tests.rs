@@ -2956,6 +2956,35 @@ return {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A loopback client's recording holds its place's sky and effects as instances of its own, so at frame 0 the stage's of their
+/// classes (those of a Lighting r-object is lent) leave: without that, both were drawn, two skies and every effect twice.
+#[test]
+fn a_loopback_clients_recording_takes_the_stages_effects_of_its_places_classes_out() {
+    let dir = scratch("stage-effects");
+    let harness = dir.join("Idle.luau");
+    std::fs::write(&harness, "return { Server = function() end, Client = function() end }").unwrap();
+    let place = dir.join("place");
+    std::fs::create_dir_all(&place).unwrap();
+    std::fs::write(
+        place.join("default.project.json"),
+        r#"{ "name": "Lit", "tree": { "$className": "DataModel", "Lighting": {
+            "Sky": { "$className": "Sky" }, "Grade": { "$className": "ColorCorrectionEffect" }, "Flash": { "$className": "ColorCorrectionEffect" },
+            "Configuration": { "$className": "Configuration" } } } }"#,
+    )
+    .unwrap();
+    let out = dir.join("out");
+    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--seconds", "0.1", "--run-context", "loopback", "--out", &out.to_string_lossy(), "--rojo", &place.join("default.project.json").to_string_lossy()].iter().map(|s| s.to_string()).collect();
+    let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+    assert_eq!(summary["status"], "ok", "{summary}");
+    let playback: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("playback.json")).unwrap()).unwrap();
+    let actions = playback["actions"].as_array().unwrap();
+    let leaving: Vec<(f64, &str)> = actions.iter().filter(|a| a["target"] == "Lighting" && a["parent"] == "").map(|a| (a["at"].as_f64().unwrap(), a["class"].as_str().unwrap())).collect();
+    assert_eq!(leaving, [(0.0, "ColorCorrectionEffect"), (0.0, "Sky")], "{actions:?}");
+    let held = actions.iter().filter(|a| a["parent"] == "Lighting" && a["target"].as_str().is_some_and(|t| t.starts_with("~Lighting."))).count();
+    assert_eq!(held, 3, "the place's own come as instances the recording holds: {actions:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A place file's saved Lighting reaches its scripts and the recording of a loopback client: the server and the client read the
 /// file's values, the scene states them, and a script that keeps them, changes them and writes them back (the game's inventory
 /// preview) ends on them. Formerly only the service's children were mounted: both sides read the class defaults (GlobalShadows

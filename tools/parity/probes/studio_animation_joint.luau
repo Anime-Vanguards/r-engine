@@ -70,8 +70,8 @@ local function body(label, pose, anchored, density)
 		CustomPhysicalProperties = PhysicalProperties.new(density, 0, 0),
 	}, group)
 	if not anchored then
-		p:SetNetworkOwner(nil)
-		assert(p:GetNetworkOwner() == nil)
+		if game:GetService("RunService"):IsServer() then p:SetNetworkOwner(nil) end
+		assert(not game:GetService("RunService"):IsServer() or p:GetNetworkOwner() == nil)
 		PH.trace(p, label)
 	end
 	return p

@@ -2405,6 +2405,12 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
             let item = device.viewport_display_size();
             behaviors.add_getter(gui, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "DisplaySize", item)?)));
         }
+        // (a Studio play test's client and server on a Windows PC read IsWindows true: tools/parity/probes/readonly_properties.luau. A
+        // desktop client is taken as one too; a touch device, a gamepad's client and a live server are not: own)
+        let windows = device.kind() == crate::client_profile::DeviceKind::Desktop && (options.studio || !options.server());
+        if windows && let (Some(gui), Some(n)) = (class(reflection, "GuiService"), name(reflection, "IsWindows")) {
+            behaviors.add_getter(gui, n, getter(|_, _, _| Ok(LuaValue::Boolean(true))));
+        }
         // (a playing client's sensor getters answer an InputObject of the sensor's input type whose Position is zero where the device
         // has no such sensor: a Studio 0.751 desktop client reads Accelerometer 0 0 0, Accelerometer 0 0 0 and Gyro 0 0 0 (recording
         // automation/client/play_probe_095/20261218T141219Z, two takes). GetDeviceRotation's second value, "the CFrame of the device's

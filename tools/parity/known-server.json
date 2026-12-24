@@ -7,110 +7,8 @@
 	],
 	"arg_checks": [
 		{
-			"line": "player true",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "subscription 3 ok  ",
-			"why": "r-engine's server run has no player (the capture's server has its client's); PromptSubscriptionPurchase's lines that pass the player differ for that alone"
-		},
-		{
-			"line": "subscription 4 error Invalid SubscriptionId ",
-			"why": "r-engine's server run has no player (the capture's server has its client's); PromptSubscriptionPurchase's lines that pass the player differ for that alone"
-		},
-		{
-			"line": "refused IsInGroup-none error Argument 1 missing or nil",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "refused IsInGroup-text error Unable to cast string to int64",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "refused IsInGroup-number error thread is not yieldable",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "refused GetRankInGroup-table error Unable to cast Array to int64",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
-		},
-		{
-			"line": "analytics LogCustomEvent 3 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 3 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 4 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 4 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 6 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 6 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 8 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 8 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 12 ok  [AnalyticsService: Event field eventName is invalid. Because the field is empty.]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 12 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogCustomEvent 13 ok  [AnalyticsService: Event field eventName is invalid. Because the field is greater than 50 characters.]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogCustomEvent 13 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogEconomyEvent 2 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogEconomyEvent 2 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogEconomyEvent 3 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogEconomyEvent 3 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogEconomyEvent 7 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogEconomyEvent 7 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogEconomyEvent 8 ok  [AnalyticsService: Event field amount < 0 is invalid. ]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogEconomyEvent 8 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogFunnelStepEvent 2 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogFunnelStepEvent 2 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogFunnelStepEvent 3 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogFunnelStepEvent 3 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogFunnelStepEvent 5 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogFunnelStepEvent 5 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogOnboardingFunnelStepEvent 2 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogOnboardingFunnelStepEvent 2 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogOnboardingFunnelStepEvent 3 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogOnboardingFunnelStepEvent 3 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "analytics LogOnboardingFunnelStepEvent 5 ok  ",
-			"why": "Studio 0.751 prints this line; r-engine prints \"analytics LogOnboardingFunnelStepEvent 5 ok  [AnalyticsService: Invalid status.]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "subscription 8 error Invalid SubscriptionId [argument #2 expects a string, but table was passed]",
-			"why": "Studio 0.751 prints this line; r-engine prints \"subscription 8 error First argument to PromptSubscriptionPurchase must be a player [argument #2 expects a string, but table was passed]\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
 			"line": "loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]",
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
-	"engine_data_methods": [
-		{
-			"line": "GetAssetFetchStatus(): ok EnumItem(Enum.AssetFetchStatus.Failure)",
-			"why": "an empty id's status is the session's: a Studio 0.751 play test's server reads Failure (both sessions), its clients Failure in one session and None in the next with nothing a script did changing it, and a server our own automation tool ran reads None (two sessions); r-engine, where nothing has asked for an empty id, reads None"
 		}
 	],
 	"studio_humanoid_standing": [
@@ -123,12 +21,6 @@
 		{
 			"line": "SpecialMesh.MeshId of no asset ",
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
-		}
-	],
-	"studio_preload_files": [
-		{
-			"line": "SpecialMesh before ",
-			"why": "Studio loads rbxasset://fonts/sword.mesh, which no file of its install holds; r-engine goes by the install's own files"
 		}
 	],
 	"grid_limits": [
@@ -261,10 +153,6 @@
 		{
 			"line": "velocity-at C ",
 			"why": "the velocity at a point through a welded pair's centre: a client's centre of mass carries float steps r-engine's does not (the centre-precision measure entry, ASM-WELD-PRECISION)"
-		},
-		{
-			"line": "owner-set-player A ",
-			"why": "r-engine's server run has no player (the capture's server has its client's); lines that pass the player differ for that alone"
 		},
 		{
 			"line": "model-obstructed ",
@@ -423,22 +311,6 @@
 		{
 			"line": "readonly UIGridLayout.AbsoluteCellCount",
 			"why": "read-only property: a layout's cell count comes from a GUI layer's layout (a host's), which plain r-engine has not"
-		},
-		{
-			"line": "service Players.NumPlayers 1",
-			"why": "the recorded server has one joined player and the standalone server has none"
-		},
-		{
-			"line": "service Players.numPlayers 1",
-			"why": "the recorded server has one joined player and the standalone server has none"
-		},
-		{
-			"line": "service GuiService.IsWindows",
-			"why": "read-only property: IsWindows is the capture machine's platform (true); r-engine's client profile says false"
-		},
-		{
-			"line": "service LocalizationService.SystemLocaleId \"en-150\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"service LocalizationService.SystemLocaleId \"en-us\"\" (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
 	"rigid_constraints": [
@@ -471,252 +343,24 @@
 			"why": "BreakJoints of a part with a WeldConstraint on a server: this recording took the WeldConstraint out, where a Studio 0.751 play test's server kept it switched off in 32 other cases with the same joints beside it (studio_break_joints_welds.luau, studio_break_joints_mix.luau, part_methods.luau), which r-engine follows"
 		}
 	],
-	"table_breadth": [
-		{
-			"line": "json fan 10000x1000: ok 20020001",
-			"why": "r-engine stops a copy past its own guard of 4,194,304 values (lua/bindable.rs COPY_VALUES); a 0.747 client and server wrote all 10,000,000"
-		},
-		{
-			"line": "probe-error You must publish this place to the web to access DataStore.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set fan 2100x1000 then ring: error tables cannot be cyclic\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"stand_ins": [
 		{
 			"line": "BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later",
 			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
 		}
 	],
-	"stores_sync": [
-		{
-			"line": "GetDataStore string error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore number error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore fraction error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore bool error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore table error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore array error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore vector error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore instance error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore enum error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore 50 error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope nil error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope string error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope number error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope fraction error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope bool error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope table error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope array error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope vector error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope instance error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope enum error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetDataStore scope 50 error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore string error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore number error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore fraction error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore bool error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore table error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore array error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore vector error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore instance error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore enum error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetOrderedDataStore 50 error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetGlobalDataStore error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "same store error You must publish this place to the web to access DataStore.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "children ok number 0, string ",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap string error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap number error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap fraction error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap bool error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap table error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap array error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap vector error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap instance error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap enum error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap empty error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap long error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetSortedMap 50 error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetQueue name error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "GetHashMap name error You must publish this place to use MemoryStoreService.",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		},
-		{
-			"line": "memory children ok number 0",
-			"why": "the recording's place is unpublished, where Studio 0.751 and 0.752 refuse every store; r-engine answers as a published place does, so scripts that use stores run"
-		}
-	],
-	"yield_refused": [
-		{
-			"line": "sort-InvokeClient error",
-			"why": "InvokeClient to the session's player: r-engine's server run has no player (Players:GetPlayers() is empty), so the call gets nil"
-		},
-		{
-			"line": "gsub-InvokeClient error",
-			"why": "InvokeClient to the session's player: r-engine's server run has no player (Players:GetPlayers() is empty), so the call gets nil"
-		},
-		{
-			"line": "index-InvokeClient error",
-			"why": "InvokeClient to the session's player: r-engine's server run has no player (Players:GetPlayers() is empty), so the call gets nil"
-		}
-	],
-	"tween_args": [
-		{
-			"line": "create target-nil-badinfo ok",
-			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
-		},
-		{
-			"line": "string-info [",
-			"why": "a string for TweenService:Create's TweenInfo: its EasingStyle reads Linear or no enum item, and which changes between recordings of one string (not a rule of the string's: tools/parity/probes/studio_tween_info_strings.luau), where r-engine's is always Linear; its numbers and its direction match"
-		}
-	],
 	"plugin_services": [
 		{
-			"line": "sweep get 17 ",
-			"why": "Studio's own code (identity 4) gets six Studio services r-engine has no class of (InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the dump nor rbx-dom describes them), so GetService answers nil for them in r-engine"
+			"line": "root CoreGui=",
+			"why": "Studio's own code (the command bar's capabilities) also gets the services Studio keeps for its own tools: a play test's server holds StudioService and ScriptEditorService before anything asks, where r-engine makes them when code asks for them"
 		},
 		{
-			"line": "sweep nil 182 ",
-			"why": "Studio's own code (identity 4) gets six Studio services r-engine has no class of (InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the dump nor rbx-dom describes them), so GetService answers nil for them in r-engine"
+			"line": "sweep get 24 ",
+			"why": "Studio's own code (the command bar's capabilities) also gets the services Studio keeps for its own tools: a play test's server answers 24 names here and r-engine 11. It has no class for some of them (BranchService, InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the API dump nor rbx-dom describes them) and doesn't give this code the rest yet"
+		},
+		{
+			"line": "sweep nil 175 ",
+			"why": "the names the line above answers are missing from this one: r-engine still says nil for them"
 		}
 	],
 	"description_scales": [
@@ -1131,12 +775,6 @@
 			"why": "Studio 0.751's play test has the animation's length (4.3 s) when LoadAnimation returns, on a client and a server, so the reads before it arrives see a loaded track; r-engine's arrives a frame or more later (recording 2026-12-17; an older capture arrived later too, so this may follow Studio's asset cache)"
 		}
 	],
-	"table_depth": [
-		{
-			"line": "probe-error You must publish this place to the web to access DataStore.",
-			"why": "Studio 0.751 prints this line; r-engine prints \"datastore-set deepest 300; one more: error Max lua stack size reached\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",
@@ -1383,12 +1021,6 @@
 			"why": "the last float32 digit of a scaled R15 body's HipHeight: the leg it stands on is right, and r-engine rounds the exact sum of that leg's lengths once. No order of the float32 sum tried, with or without the root's and the sockets' terms, gives every height the recordings of description_scales, humanoid_descriptions, studio_leg_correction, studio_hip_levels and studio_hip_root_anchor hold; the nearest ones miss the rig long-hip-above, with other inputs for it too"
 		}
 	],
-	"service_answers": [
-		{
-			"line": "GetAssetFetchStatus empty ok Enum.AssetFetchStatus.Failure ",
-			"why": "Studio 0.751 reads Failure for an empty id, r-engine None: the content services are being worked on apart"
-		}
-	],
 	"text_bounds": [
 		{
 			"line": "SourceSansPro Heavy from a metamethod: ",
@@ -1419,16 +1051,6 @@
 		{
 			"line": "cloud face 1",
 			"why": "cloud families (rbxassetid://, Roblox's font catalogue) measure with their own faces only where their font files download: tools/parity/run.mjs gives r-engine public-asset-worker.mjs (asset delivery's public route, no credentials), and then every line here matches; a run with no asset worker or offline (cargo's tests/parity.rs, which needs no asset access) measures them as SourceSans, which these lines allow; open as TEXT-METRICS-751 (cloud, offline)"
-		}
-	],
-	"studio_terrain_count_cells_edges": [
-		{
-			"line": "countcells ok 1 282",
-			"why": "Studio 0.751 counts 282 where the scene's cells hold 261 non-empty ones; r-engine prints \"countcells ok 1 261\" (it counts the non-empty cells). Studio's rule is not known: blocks of 8 cells rounded up to even, which fit three smaller recordings, give 288 here (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_count_cells_edges/2026-12-18-164339-054830)"
-		},
-		{
-			"line": "non-empty 261 count 282",
-			"why": "the same count: r-engine prints \"non-empty 261 count 261\" (recording eng-api-2/terrain-probes/server/parity-server/studio_terrain_count_cells_edges/2026-12-18-164339-054830)"
 		}
 	],
 	"studio_invalid_writes": [
@@ -1707,60 +1329,172 @@
 	],
 	"service_access": [
 		{
-			"line": "ConfigureServerService | nil | nil | nil | nil | err ConfigureServerService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetImportService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "LuaWebService | nil | nil | nil | nil | err LuaWebService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetManagerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService | inst MemoryStoreService/MemoryStoreService",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "AssetQualityService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService | inst MessagingService/MessagingService",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "CollaboratorsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "PackageService | nil | inst PackageService/Instance | inst PackageService/Instance | inst PackageService/Instance | err PackageService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService | inst ConfigureServerService/ConfigureServerService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "PathfindingService | nil | inst PathfindingService/Instance | inst PathfindingService/Instance | inst PathfindingService/Instance | err PathfindingService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "CrossDMScriptChangeListener | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "ProcessInstancePhysicsService | nil | nil | nil | nil | err ProcessInstancePhysicsService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DataStoreService | nil | inst DataStoreService/DataStoreService",
+			"why": "two Studio 0.751 recordings disagree: here FindService gives nil before the first GetService, while starting_tree's recording holds the service from the start, which r-engine follows"
 		},
 		{
-			"line": "PublishService | nil | inst PublishService/Instance | inst PublishService/Instance | inst PublishService/Instance | err PublishService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DebuggerConnectionManager | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "RemoteDebuggerServer | nil | nil | nil | nil | err RemoteDebuggerServer is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DebuggerManager | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "ServiceVisibilityService | nil | inst ServiceVisibilityService/Instance | inst ServiceVisibilityService/Instance | inst ServiceVisibilityService/Instance | err ServiceVisibilityService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "DraggerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "StudioTestService | nil | inst StudioTestService/Instance | inst StudioTestService/Instance | inst StudioTestService/Instance | err StudioTestService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "ExplorerServiceVisibilityService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "VideoScreenCaptureService | nil | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | inst VideoScreenCaptureService/Instance | err VideoScreenCaptureService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "IXPService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "AnimationFromVideoCreatorService | nil | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | inst AnimationFromVideoCreatorService/Instance | err AnimationFromVideoCreatorService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "LegacyStudioBridge | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		},
 		{
-			"line": "SerializationService | nil | nil | nil | nil | err SerializationService is not a valid member of DataModel \"<game>\"",
-			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
+			"line": "LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService | inst LuaWebService/LuaWebService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "LuauScriptAnalyzerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "MaterialGenerationService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "MessageBusService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "PluginConnectionService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "PluginGuiService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService | inst ProcessInstancePhysicsService/ProcessInstancePhysicsService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RbxAnalyticsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer | inst RemoteDebuggerServer/RemoteDebuggerServer",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "RobloxPluginGuiService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptChangeService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptCloneWatcherHelper | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptDebuggerService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptEditorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "ScriptRegistrationService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService | inst SerializationService/SerializationService",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "SpawnerService | inst SpawnerService/SpawnerService",
+			"why": "Studio's play test makes SpawnerService when a player's character loads, and this recording read it after one had. The runner's server has no player"
+		},
+		{
+			"line": "StudioAssetService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioCaptureService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioDeviceEmulatorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioDeviceSimulatorService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioPublishService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioSdkService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "StudioWidgetsService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TeamCreateService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TelemetryService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TemporaryScriptService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
+		},
+		{
+			"line": "TutorialService | nil | nil | nil | nil | nil",
+			"why": "a play test's server holds services that Roblox keeps for its own scripts, where r-engine answers a game script nil or an error. The change to r-engine is written and follows these recordings (recording 2026-12-20)"
 		}
 	],
 	"studio_terrain_casts": [
@@ -1777,14 +1511,6 @@
 		{
 			"line": "flat at once ",
 			"why": "in Studio a ray meets a change of the cells only after the next PostSimulation; in r-engine at once"
-		},
-		{
-			"line": "flat 0.2 ",
-			"why": "WriteVoxels keeps 0.2 and 0.4 a 256th higher than Studio does (world/terrain.rs), which puts the ground 0.02 stud higher"
-		},
-		{
-			"line": "flat 0.4 ",
-			"why": "WriteVoxels keeps 0.2 and 0.4 a 256th higher than Studio does (world/terrain.rs), which puts the ground 0.02 stud higher"
 		},
 		{
 			"line": "blob 1.00 0.00 0.00 1 ",

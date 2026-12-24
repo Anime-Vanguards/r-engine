@@ -28,7 +28,7 @@ use serde_json::{Value as Json, json};
 
 use super::{
     ClearAction, EmitAction, EnabledAction, Engine, FrameTimes, Inner, LIGHTING_FOLDER, MotionKey, PLAYER_GUI, PLAYER_REFS, PLAYERS, ParentAction, Playback, Record,
-    Recorder, STARTER_GUI, SetAction, SingleField, StageAction, TEAMS, TimeScaleAction, Track, cframe_json, encode, finite_affine, round,
+    Recorder, STARTER_GUI, SetAction, SingleField, StageAction, TEAMS, TimeScaleAction, Track, cframe_json, clear_time, encode, finite_affine, round,
     serialize_element, time_of,
 };
 
@@ -989,8 +989,8 @@ fn decode_action_ref(inner: &Inner, action: ActionRef) -> DeltaAction {
         }
         ActionRef::RecordClear { record, entry } => {
             let rec = &inner.records[record as usize];
-            let frame = rec.clears[entry as usize];
-            DeltaAction::Clear { at: time_of(inner, frame), record_id: record, class: ustr(&rec.class_name) }
+            let at = clear_time(inner, rec.clears[entry as usize]);
+            DeltaAction::Clear { at, record_id: record, class: ustr(&rec.class_name) }
         }
         ActionRef::RecordParent { record, entry } => {
             let rec = &inner.records[record as usize];
@@ -1083,8 +1083,8 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
         }
         ActionRef::RecordClear { record, entry } => {
             let rec = &inner.records[record as usize];
-            let frame = rec.clears[entry as usize];
-            serialize_element(&ClearAction { at: time_of(inner, frame), class: &rec.class_name, clear: true, target: &rec.path })
+            let at = clear_time(inner, rec.clears[entry as usize]);
+            serialize_element(&ClearAction { at, class: &rec.class_name, clear: true, target: &rec.path })
         }
         ActionRef::RecordParent { record, entry } => {
             let rec = &inner.records[record as usize];

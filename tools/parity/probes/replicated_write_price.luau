@@ -2,6 +2,7 @@
 -- server spends more on a change its clients get (a Value's 0.1-0.2 us, a part's CFrame 0.5-0.6, an attribute 0.3), a client
 -- 0.02-0.1 at most. os.clock around 200-20,000 rounds of two writes a sample, the least of 15 samples less an empty loop's, against
 -- a write that changes nothing (a part's Transparency written what it holds). Only comparisons are printed.
+-- not measured (recording-unclear): It compares how long writes take in real time, so its lines follow the computer that recorded them.
 P.sync()
 local Inside = Instance.new("Folder")
 Inside.Parent = game:GetService("ReplicatedStorage")

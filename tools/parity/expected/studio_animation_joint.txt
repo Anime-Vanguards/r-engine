@@ -1,0 +1,40 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 38 of 38 lines all 3 sessions print alike; frame time 37.8 fps (mean 26.47 ms, sd 11.38 ms, 5.02-56.17 ms over 60 Heartbeats) / 43.3 fps (mean 23.07 ms, sd 19.40 ms, 1.98-102.83 ms over 60 Heartbeats) / 67.4 fps (mean 14.83 ms, sd 6.91 ms, 3.98-34.99 ms over 60 Heartbeats); recording parity/studio_animation_joint/2026-12-23-092159-dd6952
+# captured: 2026-12-23
+sliding.creatable false
+animation.creatable true
+animation.defaults false 1 1 1 1 10000 10000
+animation.soft.state true false
+animation.double.state true false
+animation.elastic.state true false
+animation.weak.state true false
+animation.heavy.state true false
+animation.free.state true false
+animation.kinematic.state true true
+animation.soft.state true false
+animation.double.state true false
+animation.elastic.state true false
+animation.weak.state true false
+animation.heavy.state true false
+animation.free.state true false
+animation.kinematic.state true true
+animation.soft.state true false
+animation.double.state true false
+animation.elastic.state true false
+animation.weak.state true false
+animation.heavy.state true false
+animation.free.state true false
+animation.kinematic.state true true
+animation.soft.state false false
+animation.double.state false false
+animation.elastic.state false false
+animation.weak.state false false
+animation.heavy.state false false
+animation.free.state false false
+animation.kinematic.state false false
+animation.soft.state true false
+animation.double.state true false
+animation.elastic.state true false
+animation.weak.state true false
+animation.heavy.state true false
+animation.free.state true false
+animation.kinematic.state true true

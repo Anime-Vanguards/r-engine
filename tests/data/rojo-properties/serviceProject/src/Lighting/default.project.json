@@ -1,0 +1,16 @@
+{
+	"name": "In",
+	"tree": {
+		"$className": "Lighting",
+		"$properties": {
+			"Brightness": 1.5,
+			"FogEnd": 400
+		},
+		"$attributes": {
+			"inner": true
+		},
+		"Sky": {
+			"$className": "Sky"
+		}
+	}
+}

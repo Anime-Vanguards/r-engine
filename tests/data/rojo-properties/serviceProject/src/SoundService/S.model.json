@@ -1,0 +1,12 @@
+{
+	"className": "SoundService",
+	"properties": {
+		"DistanceFactor": 2
+	},
+	"children": [
+		{
+			"name": "Group",
+			"className": "SoundGroup"
+		}
+	]
+}

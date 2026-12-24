@@ -143,7 +143,7 @@ impl Ground {
     /// A rig that no controller here drives looks for a floor `reach` below its root and `side` to every side of it. What is not built
     /// there is from the next step on.
     pub fn ask(&mut self, voxels: &Voxels, root: InstanceId, at: Vec3, reach: f32, side: f32) {
-        if voxels.count() == 0 { return; }
+        if voxels.is_empty() { return; }
         let (lo, hi) = (at - Vec3::new(side, reach, side), at + side);
         self.asked.insert(root, (lo, hi));
         self.ranges.add(lo, hi);
@@ -160,7 +160,7 @@ impl Physics {
     pub(super) fn update_terrain(&mut self, engine: &Engine, state: &State, setup: &gravity::Setup) -> bool {
         let voxels = &state.terrain;
         let last = std::mem::replace(&mut self.terrain.version, voxels.version());
-        if voxels.count() == 0 && self.terrain.built.is_empty() { return false; }
+        if voxels.is_empty() && self.terrain.built.is_empty() { return false; }
         let workspace = engine.world().workspace;
         let class = self.terrain.class;
         let find = || state.dom.at(workspace).children.iter().copied().find(|&child| Some(state.dom.at(child).class) == class);
@@ -223,7 +223,7 @@ impl Physics {
     /// predicted; whether there was any. It was there all along for what sleeps, so it wakes nothing.
     pub(super) fn cover_ground(&mut self, state: &State, setup: &gravity::Setup, dt: f32, gravity: Option<Vec3>) -> bool {
         let voxels = &state.terrain;
-        if self.terrain.part.is_none() || voxels.count() == 0 { return false; }
+        if self.terrain.part.is_none() || voxels.is_empty() { return false; }
         let mut ranges = std::mem::take(&mut self.terrain.ranges);
         for &id in &self.bodies.awake {
             if let Some((moved, turned)) = Broad::motion(&self.bodies, id, dt, gravity) { self.around(id, moved, turned, &mut ranges); }
@@ -281,13 +281,14 @@ impl Physics {
     /// Builds the units named of each chunk, those that are there already again; whether there were any. `edited`: what they touch wakes.
     fn build(&mut self, state: &State, setup: &gravity::Setup, chunks: FxHashMap<IVec3, u64>, edited: bool) -> bool {
         let Some(part) = self.terrain.part else { return false };
+        // (what fell asleep at the end of the last step is not filed as resting yet)
+        if edited && !chunks.is_empty() { self.broad.sleeping_changed(&self.bodies, &mut self.sleep); }
         let mut chunks: Vec<_> = chunks.into_iter().collect();
         chunks.sort_unstable_by_key(|(at, _)| at.to_array());
         for &(at, units) in &chunks {
             let mut built = self.terrain.built.remove(&at).unwrap_or_default();
             for (_, id) in built.bodies.extract_if(.., |(unit, _)| units >> *unit & 1 == 1) {
-                self.events.woke(&[part]);
-                self.wake_around(id);
+                self.edited_around(id);
                 self.sleep_changed |= self.sleep.wake(&mut self.bodies, id, &mut self.events);
                 self.drop_ground(id);
             }
@@ -298,11 +299,13 @@ impl Physics {
                 let place = unit(IVec3::new(x, y, z));
                 if units >> place & 1 == 0 { continue; }
                 let Some(id) = self.build_unit(state, setup, part, at * UNITS + IVec3::new(x, y, z)) else { continue };
-                if edited { self.wake_around(id); }
+                if edited { self.edited_around(id); }
                 built.bodies.push((place, id));
             } } }
             self.terrain.built.insert(at, built);
         }
+        self.events.changed_parts.sort_unstable();
+        self.events.changed_parts.dedup();
         !chunks.is_empty()
     }
 
@@ -392,10 +395,19 @@ impl Physics {
         Some(id)
     }
 
-    fn wake_around(&mut self, id: BodyId) {
+    /// Wakes what sleeps against ground that comes or goes. What only overlaps it sleeps on, and its touches are looked at again
+    fn edited_around(&mut self, id: BodyId) {
         self.broad.wake.clear();
         self.broad.wake_neighbours(&self.bodies, id);
         for &other in &self.broad.wake { self.sleep_changed |= self.sleep.wake(&mut self.bodies, other, &mut self.events); }
+        if !self.events.listening() { return; }
+        let (bodies, sleep, events) = (&self.bodies, &self.sleep, &mut self.events);
+        self.broad.resting_parts(bodies, id, |part| {
+            if bodies.find(part).is_some_and(|body| sleep.sleeping(body)) && events.changed_parts.last() != Some(&part) {
+                events.invalidate(part);
+                events.changed_parts.push(part);
+            }
+        });
     }
 }
 
@@ -776,6 +788,79 @@ mod tests {
         "#);
     }
 
+    /// The frame a block falls asleep in is the first that an edit finds it so
+    #[test]
+    fn an_edit_wakes_what_has_just_fallen_asleep() {
+        for (floor, edit, moved) in [
+            ("ground()", "terrain:Clear()", "block.Position.Y < at.Y - 1"),
+            ("part('Floor', V(2, -1, 2), V(12, 2, 12)).Anchored = true", "terrain:FillBlock(CFrame.new(2, 2, 2), V(4, 4, 4), M.Brick)", "(block.Position - at).Magnitude > 0.3"),
+        ] {
+            check(&format!(r#"
+                {floor}
+                local block = part("Block", V(2, 6, 2))
+                frames(2)
+                assert(workspace:GetNumAwakeParts() == 1, "asleep at once")
+                repeat frames(1) until workspace:GetNumAwakeParts() == 0
+                local at = block.Position
+                {edit}
+                frames(40)
+                assert({moved}, "the block stays at " .. tostring(block.Position))
+            "#));
+        }
+    }
+
+    #[test]
+    fn digging_under_one_part_ends_no_touch_of_another() {
+        check(r#"
+            local log, blocks = {}, {}
+            for i, x in {0, 400} do
+                terrain:FillBlock(CFrame.new(x, -4, 0), V(24, 8, 24), M.Grass)
+                blocks[i] = part("Block" .. i, V(x, 4, 0))
+                blocks[i].TouchEnded:Connect(function(other) table.insert(log, i .. other.Name) end)
+            end
+            frames(180)
+            assert(workspace:GetNumAwakeParts() == 0, "awake")
+            table.clear(log)
+            local at = blocks[2].Position
+            terrain:FillBlock(CFrame.new(0, -4, 0), V(24, 8, 24), M.Air)
+            frames(30)
+            assert(table.concat(log, " ") == "1Terrain", "ended: " .. table.concat(log, " "))
+            assert(blocks[1].Position.Y < 1 and blocks[2].Position == at, "which one fell")
+        "#);
+    }
+
+    /// Two blocks sleep on Parts, each with a part that collides with nothing hanging into the ground beside it
+    #[test]
+    fn what_only_overlaps_the_ground_sleeps_on_as_its_touches_follow_the_edit() {
+        check(r#"
+            local log = {}
+            for i, x in {0, 400} do
+                terrain:FillBlock(CFrame.new(x + 12, -4, 0), V(8, 8, 24), M.Brick)
+                part("Under", V(x, 1, 0), V(6, 2, 6)).Anchored = true
+                local block, probe = part("Block", V(x, 3, 0)), part("Probe", V(x + 12, -1, 0))
+                probe.CanCollide, probe.Massless = false, true
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0, weld.Part1, weld.Parent = block, probe, block
+                probe.Touched:Connect(function(other) table.insert(log, "+" .. i .. other.Name) end)
+                probe.TouchEnded:Connect(function(other) table.insert(log, "-" .. i .. other.Name) end)
+            end
+            frames(180)
+            local function since(want, what)
+                assert(workspace:GetNumAwakeParts() == 0, what .. ": awake")
+                assert(table.concat(log, " ") == want, what .. ": " .. table.concat(log, " "))
+                table.clear(log)
+            end
+            table.sort(log)
+            since("+1Terrain +2Terrain", "at first")
+            terrain:FillBlock(CFrame.new(12, -4, 0), V(8, 8, 24), M.Air)
+            frames(5)
+            since("-1Terrain", "dug away")
+            terrain:FillBlock(CFrame.new(12, -4, 0), V(8, 8, 24), M.Brick)
+            frames(5)
+            since("+1Terrain", "filled again")
+        "#);
+    }
+
     #[test]
     fn a_new_collision_group_of_the_terrain_drops_what_slept_on_it() {
         check_on(&[RunContext::Server], r#"
@@ -832,10 +917,10 @@ mod tests {
             local part = Instance.new("Part")
             part.Size, part.CFrame, part.Parent = Vector3.new(8, 2, 8), CFrame.new(-8589934592, 5, 2), workspace
             workspace.Terrain:FillBlock(CFrame.new(-8589934592 + 512, 2, 2), Vector3.new(1024, 4, 4), Enum.Material.Brick)
-            assert(workspace.Terrain:CountCells() == 256, workspace.Terrain:CountCells())
             game:GetService("RunService").PostSimulation:Wait()
         "#);
         let first = IVec3::new(i32::MIN, 0, 0);
+        assert_eq!(engine.state.borrow().terrain.held().len(), 16);
         assert!(engine.state.borrow().physics.as_ref().unwrap().terrain.built[&(first / CHUNK)].units & 1 == 1 && pieces(&engine) > 0);
         let mut voxels = Voxels::default();
         for x in [i32::MIN, i32::MAX] { voxels.set(IVec3::new(x, 0, 0), crate::world::terrain::Cell { material: 5, occupancy: 255 }); }

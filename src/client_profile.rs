@@ -317,6 +317,9 @@ pub struct Game {
     pub private_server_id: Option<String>,
     /// game.PrivateServerOwnerId. Unset: 0
     pub private_server_owner_id: Option<f64>,
+    /// Whether the place is published. False: a session of a place that was never published, where Studio refuses every data store and
+    /// memory store (lua/services.luau). Unset: the stores work, whatever PlaceId reads
+    pub published: Option<bool>,
     /// The place streams (Workspace.StreamingEnabled) with this StreamingTargetRadius (`--streaming`). Unset: the project's
     /// (r-interface.json `streamingTargetRadius`), else no streaming
     pub streaming_target_radius: Option<f64>,
@@ -580,7 +583,7 @@ const SOCIAL: [&str; 3] = ["groups", "friends", "blocked"];
 const GROUP: [&str; 6] = ["id", "rank", "role", "name", "isPrimary", "roles"];
 const ROLE: [&str; 4] = ["id", "name", "rank", "public"];
 const FRIEND: [&str; 7] = ["userId", "name", "displayName", "online", "presence", "universeId", "played"];
-const GAME: [&str; 9] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "placeVersion", "privateServerId", "privateServerOwnerId", "streamingTargetRadius"];
+const GAME: [&str; 10] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "placeVersion", "privateServerId", "privateServerOwnerId", "published", "streamingTargetRadius"];
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
 const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
@@ -858,6 +861,7 @@ impl ClientProfile {
                 place_version: non_negative(map, path, "placeVersion", true)?,
                 private_server_id: string(map, path, "privateServerId")?,
                 private_server_owner_id: integer(map, path, "privateServerOwnerId")?,
+                published: boolean(map, path, "published")?,
                 streaming_target_radius: radius,
             };
         }
@@ -1125,6 +1129,7 @@ impl ClientProfile {
         whole(&mut map, "placeVersion", g.place_version);
         put(&mut map, "privateServerId", &g.private_server_id);
         whole(&mut map, "privateServerOwnerId", g.private_server_owner_id);
+        put(&mut map, "published", &g.published);
         put(&mut map, "streamingTargetRadius", &g.streaming_target_radius);
         section("game", map);
         if let Some(data) = &self.data {

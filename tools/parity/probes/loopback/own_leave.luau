@@ -4,7 +4,8 @@
 -- and AncestryChanged), what the server sent it in the leave's frame and after, and what it can do once cut off (FireServer,
 -- an InvokeServer waiting and a new one, its frames). The server publishes its lines first: nothing reaches the client after
 -- the leave. It sends every frame before the leave: a real server whose connection to the client was idle dropped the leave's
--- frame in about half the measured leaves, and none while it was busy.
+-- frame in about half the measured leaves. A busy one drops it at times too: two sessions of 2026-12-21 never got the leave,
+-- all seven of 2026-12-24 did.
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

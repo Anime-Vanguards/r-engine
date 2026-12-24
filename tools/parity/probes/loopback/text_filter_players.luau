@@ -3,6 +3,7 @@
 -- PlayerAdded handler, while both are in the game, in a PlayerRemoving handler, and once the sender or the target has left; a result
 -- kept from before; and that a result does not reach a client. The second player is the real engine's second client, which runs
 -- nothing; r-engine's server's harness lets it in (Context.Join).
+-- not measured (not-recordable): Only Studio filters these texts, and nothing documented starts a second player in a Studio play test.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --- server

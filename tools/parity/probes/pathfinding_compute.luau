@@ -131,28 +131,32 @@ A("an error after", function()
 	error("raised")
 end)
 print("events", table.concat(Events, " "))
--- when: one call after another takes a step each, 6 frames; a call made at any frame 2 to 7
+-- when: one call after another takes a step each, 0.1 s; a call made at any time a frame to a little over a step (in the game's
+-- seconds: how many frames that is follows the frame rate). The middle calls of ten, and the third shortest and third longest of 24,
+-- so that a frame or two the machine took long over change nothing.
 local function Took(F)
-	local From = Beats
+	local From, FromBeat = BeatTime, Beats
 	F()
-	return Beats - From
+	return BeatTime - From, Beats - FromBeat
 end
 p:ComputeAsync(o, f)
-local Least, Most = math.huge, 0
+local Row = {}
 for _ = 1, 10 do
-	local Frames = Took(function() p:ComputeAsync(o, f) end)
-	Least, Most = math.min(Least, Frames), math.max(Most, Frames)
+	table.insert(Row, (Took(function() p:ComputeAsync(o, f) end)))
 end
-print("in a row", Least >= 4, Most <= 8)
-Least, Most = math.huge, 0
+table.sort(Row)
+print("in a row", Row[5] >= 4 / 60, Row[6] <= 8 / 60)
+local Any, LeastFrames = {}, math.huge
 for Index = 1, 24 do
-	for _ = 1, Index % 6 do
-		RunService.Heartbeat:Wait()
+	if Index % 6 > 0 then
+		task.wait(Index % 6 / 60)
 	end
-	local Frames = Took(function() PS:FindPathAsync(o, f) end)
-	Least, Most = math.min(Least, Frames), math.max(Most, Frames)
+	local Seconds, Frames = Took(function() PS:FindPathAsync(o, f) end)
+	table.insert(Any, Seconds)
+	LeastFrames = math.min(LeastFrames, Frames)
 end
-print("at any frame", Least >= 1 and Least <= 3, Most >= 5 and Most <= 9)
+table.sort(Any)
+print("at any time", LeastFrames >= 1 and Any[3] <= 5 / 60, Any[22] >= 5 / 60 and Any[22] <= 9 / 60)
 -- the calls of one frame resume together, in the order they were made
 for Round = 1, 2 do
 	local Order, At = {}, {}
@@ -198,7 +202,8 @@ RunService.PreAnimation:Connect(function()
 	end
 end)
 local Stop = false
-for Index = 1, 4 do
+-- (a wait() lasts a thirtieth of a second: enough of them, a frame apart, for one to end in every frame at 60 frames a second or 240)
+for Index = 1, 16 do
 	task.spawn(function()
 		for _ = 1, Index do
 			task.wait()
@@ -218,4 +223,4 @@ for _ = 1, 8 do
 	task.wait(0.05)
 end
 Stop = true
-print("frame", Frames, WithWait > 0, "before wait", Before, "spawned at once", Spawned, "deferred after", Deferred, "time", Times)
+print("frame", Frames >= 6, WithWait > 0, "before wait", Before, "spawned at once", Spawned, "deferred after", Deferred, "time", Times)

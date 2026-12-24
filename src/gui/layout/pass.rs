@@ -4071,7 +4071,7 @@ impl<'a> Pass<'a> {
         let mut current = self.parent(id);
         while let Some(node) = current {
             let class = self.class(node);
-            if class == c.PlayerGui || class == c.CoreGui || class == c.StarterGui || class == c.PluginGui || class == c.DockWidgetPluginGui {
+            if class == c.PlayerGui || class == c.CoreGui || class == c.PluginGuiService || class == c.StarterGui || class == c.PluginGui || class == c.DockWidgetPluginGui {
                 return Some(node);
             }
             current = self.parent(node);
@@ -4422,7 +4422,7 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// DisplayedRoots: LayerCollectors under CoreGui / StarterGui (edit mode) / the players'
+    /// DisplayedRoots: LayerCollectors under CoreGui / PluginGuiService / StarterGui (edit mode) / the players'
     /// PlayerGuis, and the displayed ones of `nested` (layers.rs `nested_screen_guis`: ScreenGuis inside GuiObjects, each a
     /// root of its own), by DisplayOrder then creation.
     pub(crate) fn displayed_roots(&self, game: InstanceId, nested: &[InstanceId]) -> Vec<InstanceId> {
@@ -4439,7 +4439,7 @@ impl<'a> Pass<'a> {
         }
         for &child in &self.state.dom.at(game).children {
             let class = self.class(child);
-            if class == c.CoreGui || (class == c.StarterGui && self.l.edit_mode) {
+            if class == c.CoreGui || class == c.PluginGuiService || (class == c.StarterGui && self.l.edit_mode) {
                 collect(self, child, &mut result);
             } else if class == c.Players {
                 for &player in &self.state.dom.at(child).children {

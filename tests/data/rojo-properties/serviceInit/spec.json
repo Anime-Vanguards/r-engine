@@ -1,0 +1,18 @@
+{
+	"last": true,
+	"tops": [
+		"Workspace",
+		"ServerScriptService",
+		"ReplicatedFirst",
+		"ServerStorage",
+		"StarterPlayer",
+		"Lighting",
+		"SoundService",
+		"ReplicatedStorage"
+	],
+	"at": {
+		"ServerScriptService": [
+			"RunContext"
+		]
+	}
+}

@@ -1,5 +1,7 @@
 # engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 192 of 195 lines all 2 sessions print alike; frame time 94.5 fps (mean 10.59 ms, sd 5.95 ms, 3.00-32.37 ms over 60 Heartbeats) / 83.3 fps (mean 12.00 ms, sd 8.90 ms, 2.99-58.03 ms over 60 Heartbeats); recording parity/engine_data_methods/2026-12-20-182037-47bb5e
 # captured: 2026-12-20
+# not compared: GetAssetFetchStatus():
+# (the empty id: one of the two sessions read None, the other Failure; service_answers compares it on both sides, where every session read Failure)
 ListEncryptedAssets: ok {}
 UnregisterDefaultEncryptionKey: ok 
 Preload(): error Argument 1 missing or nil

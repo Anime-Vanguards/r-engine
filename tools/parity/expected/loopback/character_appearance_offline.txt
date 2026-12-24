@@ -1,8 +1,8 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; Roblox's web unreachable: every request the server and client make sent to a closed port, so it fails to connect)
-# captured: 2026-12-04
-# repeated: 2 captures, the same lines
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/character_appearance_offline/20261224T035939Z-7d56
+# captured: 2026-12-24
 server: web: GroupService:GetGroupInfoAsync() failed because HTTP unknown error (HttpError: ConnectFail)
-server: join: CharacterAdded 124 to 132 frames after PlayerAdded, CharacterAppearanceLoaded the same frame true
+server: join: CharacterAdded in a later frame than PlayerAdded true, CharacterAppearanceLoaded the same frame true
 server: join: appearance loaded true
 server: join children: BodyColors:Body Colors,Humanoid:Humanoid,LocalScript:Animate,MeshPart:Head,MeshPart:LeftFoot,MeshPart:LeftHand,MeshPart:LeftLowerArm,MeshPart:LeftLowerLeg,MeshPart:LeftUpperArm,MeshPart:LeftUpperLeg,MeshPart:LowerTorso,MeshPart:RightFoot,MeshPart:RightHand,MeshPart:RightLowerArm,MeshPart:RightLowerLeg,MeshPart:RightUpperArm,MeshPart:RightUpperLeg,MeshPart:UpperTorso,Part:HumanoidRootPart,Script:Health
 server: join Head: color 0.960784, 0.803922, 0.188235 size 1.1589776277542114, 1.1820125579833984, 1.1606383323669434 mesh https://assetdelivery.roblox.com/v1/asset/?id=123480233606534 texture https://assetdelivery.roblox.com/v1/asset/?id=111092388570647
@@ -16,8 +16,8 @@ server: join description: HeadColor=0.960784, 0.803922, 0.188235 TorsoColor=0.05
 server: join description accessories: 0
 server: join humanoid: rig R15 hip 2.192423105239868 health 100 displayName Player
 server: join face: none
-server: load: returned after 118 to 126 frames, character changed true
-server: load: CharacterAdded 118 to 126 frames after the call, CharacterAppearanceLoaded the same frame true
+server: load: returned, character changed true
+server: load: CharacterAdded came, CharacterAppearanceLoaded the same frame true
 server: load children: BodyColors:Body Colors,Humanoid:Humanoid,LocalScript:Animate,MeshPart:Head,MeshPart:LeftFoot,MeshPart:LeftHand,MeshPart:LeftLowerArm,MeshPart:LeftLowerLeg,MeshPart:LeftUpperArm,MeshPart:LeftUpperLeg,MeshPart:LowerTorso,MeshPart:RightFoot,MeshPart:RightHand,MeshPart:RightLowerArm,MeshPart:RightLowerLeg,MeshPart:RightUpperArm,MeshPart:RightUpperLeg,MeshPart:UpperTorso,Part:HumanoidRootPart,Script:Health
 server: load Head: color 0.960784, 0.803922, 0.188235 size 1.1589776277542114, 1.1820125579833984, 1.1606383323669434 mesh https://assetdelivery.roblox.com/v1/asset/?id=123480233606534 texture https://assetdelivery.roblox.com/v1/asset/?id=111092388570647
 server: load UpperTorso: color 0.0509804, 0.411765, 0.67451 size 1.9432077407836914, 1.6980316638946533, 1.003999948501587 mesh https://assetdelivery.roblox.com/v1/asset/?id=7430071038 texture 
@@ -30,8 +30,8 @@ server: load description: HeadColor=0.960784, 0.803922, 0.188235 TorsoColor=0.05
 server: load description accessories: 0
 server: load humanoid: rig R15 hip 2.192423105239868 health 100 displayName Player
 server: load face: none
-server: async: returned after 118 to 126 frames, character changed true
-server: async: CharacterAdded 118 to 126 frames after the call, CharacterAppearanceLoaded the same frame true
+server: async: returned, character changed true
+server: async: CharacterAdded came, CharacterAppearanceLoaded the same frame true
 server: async children: BodyColors:Body Colors,Humanoid:Humanoid,LocalScript:Animate,MeshPart:Head,MeshPart:LeftFoot,MeshPart:LeftHand,MeshPart:LeftLowerArm,MeshPart:LeftLowerLeg,MeshPart:LeftUpperArm,MeshPart:LeftUpperLeg,MeshPart:LowerTorso,MeshPart:RightFoot,MeshPart:RightHand,MeshPart:RightLowerArm,MeshPart:RightLowerLeg,MeshPart:RightUpperArm,MeshPart:RightUpperLeg,MeshPart:UpperTorso,Part:HumanoidRootPart,Script:Health
 server: async Head: color 0.960784, 0.803922, 0.188235 size 1.1589776277542114, 1.1820125579833984, 1.1606383323669434 mesh https://assetdelivery.roblox.com/v1/asset/?id=123480233606534 texture https://assetdelivery.roblox.com/v1/asset/?id=111092388570647
 server: async UpperTorso: color 0.0509804, 0.411765, 0.67451 size 1.9432077407836914, 1.6980316638946533, 1.003999948501587 mesh https://assetdelivery.roblox.com/v1/asset/?id=7430071038 texture 

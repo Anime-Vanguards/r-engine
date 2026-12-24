@@ -1,3 +1,38 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-14
-delay-frames heartbeat-long-1-wait=2 heartbeat-long-1=2 heartbeat-long-2-wait=3 heartbeat-long-2=3 heartbeat-long-3-wait=4 heartbeat-long-3=4 heartbeat-short-1-wait=1 heartbeat-short-1=1 heartbeat-short-2-wait=2 heartbeat-short-2=2 heartbeat-short-3-wait=3 heartbeat-short-3=3 render-1-wait=1 render-1=1 render-2-wait=2 render-2=2 render-3-wait=3 render-3=3
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 36 of 36 lines all 3 sessions print alike; frame time 99.3 fps (mean 10.07 ms, sd 6.41 ms, 4.99-36.98 ms over 60 Heartbeats) / 213.9 fps (mean 4.68 ms, sd 2.39 ms, 1.99-20.92 ms over 60 Heartbeats) / 187.5 fps (mean 5.33 ms, sd 2.43 ms, 2.00-17.35 ms over 60 Heartbeats); recording parity/task_delay_time/2026-12-23-193749-7321b6
+# captured: 2026-12-23
+Heartbeat long 1 task.delay in the first phase due
+Heartbeat long 1 task.wait in the first phase due
+Heartbeat long 2 task.delay in the first phase due
+Heartbeat long 2 task.wait in the first phase due
+Heartbeat long 3 task.delay in the first phase due
+Heartbeat long 3 task.wait in the first phase due
+Heartbeat short 1 task.delay in the first phase due
+Heartbeat short 1 task.wait in the first phase due
+Heartbeat short 2 task.delay in the first phase due
+Heartbeat short 2 task.wait in the first phase due
+Heartbeat short 3 task.delay in the first phase due
+Heartbeat short 3 task.wait in the first phase due
+Heartbeat whole 1 task.delay in the first phase due
+Heartbeat whole 1 task.wait in the first phase due
+Heartbeat whole 2 task.delay in the first phase due
+Heartbeat whole 2 task.wait in the first phase due
+Heartbeat whole 3 task.delay in the first phase due
+Heartbeat whole 3 task.wait in the first phase due
+RenderStepped long 1 task.delay in the first phase due
+RenderStepped long 1 task.wait in the first phase due
+RenderStepped long 2 task.delay in the first phase due
+RenderStepped long 2 task.wait in the first phase due
+RenderStepped long 3 task.delay in the first phase due
+RenderStepped long 3 task.wait in the first phase due
+RenderStepped short 1 task.delay in the first phase due
+RenderStepped short 1 task.wait in the first phase due
+RenderStepped short 2 task.delay in the first phase due
+RenderStepped short 2 task.wait in the first phase due
+RenderStepped short 3 task.delay in the first phase due
+RenderStepped short 3 task.wait in the first phase due
+RenderStepped whole 1 task.delay in the first phase due
+RenderStepped whole 1 task.wait in the first phase due
+RenderStepped whole 2 task.delay in the first phase due
+RenderStepped whole 2 task.wait in the first phase due
+RenderStepped whole 3 task.delay in the first phase due
+RenderStepped whole 3 task.wait in the first phase due

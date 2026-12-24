@@ -1925,7 +1925,7 @@ struct Ground {
 
 /// Whether a cast in `world` can meet the Terrain at all
 fn has_ground(engine: &Engine, world: InstanceId) -> bool {
-    world == engine.world().workspace && engine.state.borrow().terrain.count() != 0
+    world == engine.world().workspace && !engine.state.borrow().terrain.is_empty()
 }
 
 /// Where `find` says a cast in `world` meets the Terrain, which its filter may leave out (measured:

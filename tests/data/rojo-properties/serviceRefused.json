@@ -1,0 +1,424 @@
+[
+	{
+		"name": "init.luau, $properties of the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace",
+				"$properties": {
+					"Gravity": 50
+				}
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.luau": "return 1\n"
+		},
+		"rojo": [
+			"Unresolvable property in project at path default.project.json",
+			"Unknown property ModuleScript.Gravity"
+		]
+	},
+	{
+		"name": "init.luau, $className of the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace",
+				"$className": "Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.luau": "return 1\n"
+		},
+		"rojo": [
+			"ClassName for Instance \"Workspace\" was specified in both the project file (as \"Workspace\") and from the filesystem (as \"ModuleScript\").",
+			"If $className and $path are both set, $path must refer to a Folder.",
+			"Project path: default.project.json",
+			"Filesystem path: src/Workspace"
+		]
+	},
+	{
+		"name": "init.luau, $className ModuleScript",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace",
+				"$className": "ModuleScript"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.luau": "return 1\n"
+		},
+		"rojo": [
+			"ClassName for Instance \"Workspace\" was specified in both the project file (as \"ModuleScript\") and from the filesystem (as \"ModuleScript\").",
+			"If $className and $path are both set, $path must refer to a Folder.",
+			"Project path: default.project.json",
+			"Filesystem path: src/Workspace"
+		]
+	},
+	{
+		"name": "init.luau, meta names the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.luau": "return 1\n",
+			"src/Workspace/init.meta.json": "{\"className\":\"Workspace\",\"properties\":{\"Gravity\":50}}"
+		},
+		"rojo": [
+			"className in init.meta.json can only be specified if the affected directory would turn into a Folder instance."
+		]
+	},
+	{
+		"name": "init.luau, meta gives a property of the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.luau": "return 1\n",
+			"src/Workspace/init.meta.json": "{\"properties\":{\"Gravity\":50}}"
+		},
+		"rojo": [
+			"error applying meta file src/Workspace/init.meta.json",
+			"Unknown property ModuleScript.Gravity"
+		]
+	},
+	{
+		"name": "init.csv that is no table",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/init.csv": "Key,Source,en\nK\n"
+		},
+		"rojo": [
+			"File was not a valid LocalizationTable CSV file: src/Workspace/init.csv",
+			"CSV error: record 1 (line: 2, byte: 14): found record with 1 fields, but the previous record has 3 fields"
+		]
+	},
+	{
+		"name": "project, $properties of the service on a Folder",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"lib\",\"$properties\":{\"Gravity\":50}}}",
+			"src/Workspace/lib/L.luau": "return 1\n"
+		},
+		"rojo": [
+			"Unresolvable property in project at path src/Workspace/default.project.json",
+			"Unknown property Folder.Gravity"
+		]
+	},
+	{
+		"name": "project, meta of its $path gives a property of the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"lib\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n",
+			"src/Workspace/lib/init.meta.json": "{\"properties\":{\"Gravity\":50}}"
+		},
+		"rojo": [
+			"error applying meta file src/Workspace/lib/init.meta.json",
+			"Unknown property Folder.Gravity"
+		]
+	},
+	{
+		"name": "project, $path to nothing",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"gone\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n"
+		},
+		"rojo": [
+			"Rojo project referred to a file using $path that could not be turned into a Roblox Instance by Rojo.",
+			"Check that the file exists and is a file type known by Rojo.",
+			"Project path: src/Workspace/default.project.json",
+			"File $path: gone"
+		]
+	},
+	{
+		"name": "project, $className beside a $path that names the service",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"lib\",\"$className\":\"Workspace\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n",
+			"src/Workspace/lib/init.meta.json": "{\"className\":\"Workspace\",\"properties\":{\"Gravity\":50}}"
+		},
+		"rojo": [
+			"ClassName for Instance \"In\" was specified in both the project file (as \"Workspace\") and from the filesystem (as \"Workspace\").",
+			"If $className and $path are both set, $path must refer to a Folder.",
+			"Project path: src/Workspace/default.project.json",
+			"Filesystem path: lib"
+		]
+	},
+	{
+		"name": "project, $className beside a $path to a script",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"M.luau\",\"$className\":\"Workspace\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n"
+		},
+		"rojo": [
+			"ClassName for Instance \"In\" was specified in both the project file (as \"Workspace\") and from the filesystem (as \"ModuleScript\").",
+			"If $className and $path are both set, $path must refer to a Folder.",
+			"Project path: src/Workspace/default.project.json",
+			"Filesystem path: M.luau"
+		]
+	},
+	{
+		"name": "project, $className of the service in both",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace",
+				"$className": "Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$className\":\"Workspace\",\"$properties\":{\"Gravity\":50}}}",
+			"src/Workspace/lib/L.luau": "return 1\n"
+		},
+		"rojo": [
+			"ClassName for Instance \"Workspace\" was specified in both the project file (as \"Workspace\") and from the filesystem (as \"Workspace\").",
+			"If $className and $path are both set, $path must refer to a Folder.",
+			"Project path: default.project.json",
+			"Filesystem path: src/Workspace"
+		]
+	},
+	{
+		"name": "project, neither $className nor $path",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"L\":{\"$path\":\"lib\"}}}",
+			"src/Workspace/lib/L.luau": "return 1\n"
+		},
+		"rojo": [
+			"Instance \"In\" is missing some required information.",
+			"One of the following must be true:",
+			"- $className must be set to the name of a Roblox class",
+			"- $path must be set to a path of an instance",
+			"- The instance must be a known service, like ReplicatedStorage",
+			"Project path: src/Workspace/default.project.json"
+		]
+	},
+	{
+		"name": "project, not JSON",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{ \"name\": ",
+			"src/Workspace/init.meta.json": "{\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"File was not a valid Rojo project: src/Workspace/default.project.json",
+			"Error parsing Rojo project in path src/Workspace/default.project.json",
+			"Failed to parse JSONC"
+		]
+	},
+	{
+		"name": "project, a project file that has no tree",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"x.project.json\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n",
+			"src/Workspace/x.project.json": "{\"name\":\"X\"}"
+		},
+		"rojo": [
+			"File was not a valid Rojo project: src/Workspace/x.project.json",
+			"Error parsing Rojo project in path src/Workspace/x.project.json",
+			"Failed to deserialize JSON"
+		]
+	},
+	{
+		"name": "project, a model file of two instances",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"Two.rbxmx\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n",
+			"src/Workspace/Two.rbxmx": "<roblox version=\"4\"><Item class=\"Folder\" referent=\"RBX0\"><Properties><string name=\"Name\">A</string></Properties></Item><Item class=\"Folder\" referent=\"RBX1\"><Properties><string name=\"Name\">B</string></Properties></Item></roblox>"
+		},
+		"rojo": [
+			"Rojo currently only supports model files with one top-level instance.",
+			"Check the model file at path src/Workspace/Two.rbxmx"
+		]
+	},
+	{
+		"name": "project, a file of no type",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/default.project.json": "{\"name\":\"In\",\"tree\":{\"$path\":\"x.png\"}}",
+			"src/Workspace/lib/L.luau": "return 1\n",
+			"src/Workspace/x.png": "x"
+		},
+		"rojo": [
+			"Rojo project referred to a file using $path that could not be turned into a Roblox Instance by Rojo.",
+			"Check that the file exists and is a file type known by Rojo.",
+			"Project path: src/Workspace/default.project.json",
+			"File $path: x.png"
+		]
+	},
+	{
+		"name": "Terrain, no className",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"Terrain": {
+					"$path": "terrain"
+				}
+			}
+		},
+		"files": {
+			"terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "Terrain, no className beside a $className",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"Terrain": {
+					"$className": "Terrain",
+					"$path": "terrain"
+				}
+			}
+		},
+		"files": {
+			"terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "Terrain folder in the service's folder",
+		"tree": {
+			"$className": "DataModel",
+			"Workspace": {
+				"$path": "src/Workspace"
+			}
+		},
+		"files": {
+			"src/Workspace/M.luau": "return 1\n",
+			"src/Workspace/Terrain/init.meta.json": "{\"properties\":{\"WaterWaveSize\":0.5},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file src/Workspace/Terrain/init.meta.json",
+			"Unknown property Folder.WaterWaveSize"
+		]
+	},
+	{
+		"name": "StarterPlayerScripts, no className",
+		"tree": {
+			"$className": "DataModel",
+			"StarterPlayer": {
+				"StarterPlayerScripts": {
+					"$path": "sps"
+				}
+			}
+		},
+		"files": {
+			"sps/init.meta.json": "{\"properties\":{\"Nope\":1},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file sps/init.meta.json",
+			"Unknown property Folder.Nope"
+		]
+	},
+	{
+		"name": "StarterCharacterScripts, no className",
+		"tree": {
+			"$className": "DataModel",
+			"StarterPlayer": {
+				"StarterCharacterScripts": {
+					"$path": "scs"
+				}
+			}
+		},
+		"files": {
+			"scs/init.meta.json": "{\"properties\":{\"Nope\":1},\"attributes\":{\"a\":1}}"
+		},
+		"rojo": [
+			"error applying meta file scs/init.meta.json",
+			"Unknown property Folder.Nope"
+		]
+	}
+]

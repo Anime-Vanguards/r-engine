@@ -68,8 +68,8 @@ pub(crate) struct Names {
     pub corners: [NameId; 4],
     /// StyleQuery.IsActive
     pub is_active: NameId,
-    /// The services whose descendants may be styled: the Workspace, StarterGui, Lighting, Players and CoreGui
-    pub places: [ClassId; 5],
+    /// The services whose descendants may be styled: the Workspace, StarterGui, Lighting, Players, CoreGui and PluginGuiService
+    pub places: [ClassId; 6],
     /// StyleRule.PropertiesSerialize
     pub properties: NameId,
     /// StyleRule.PropertyTransitionsSerialize
@@ -224,6 +224,7 @@ pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     else {
         return;
     };
+    let Some(plugins) = class("PluginGuiService") else { return };
     let Some(base) = class("StyleBase") else { return };
     let (Some(gui_base), Some(corner), Some(is_active), Some(data_model)) =
         (class("GuiBase2d"), class("UICorner"), id("IsActive"), reflection.k(crate::reflection::KClass::DataModel))
@@ -246,7 +247,7 @@ pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         corner_radius: K::CornerRadius as NameId,
         corners,
         is_active,
-        places: [workspace, starter_gui, lighting, players, core_gui],
+        places: [workspace, starter_gui, lighting, players, core_gui, plugins],
         properties,
         transitions,
         conditions,

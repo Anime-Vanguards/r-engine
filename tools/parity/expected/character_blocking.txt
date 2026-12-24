@@ -1,6 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-01
-# repeated: 2 captures, the same lines
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/character_blocking/2026-12-23-173432-a2daad
+# captured: 2026-12-23
 client LoadCharacterBlocking error LoadCharacter can only be called by the backend server
 client LoadCharacter error LoadCharacter can only be called by the backend server
 client LoadCharacterAsync error LoadCharacter can only be called by the backend server

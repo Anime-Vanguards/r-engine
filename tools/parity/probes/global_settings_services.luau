@@ -2,6 +2,7 @@
 -- GetService of every service class rbx-dom describes, on settings() and on UserSettings(), as a plugin's code gets it (captured
 -- at script identity 4, the command bar's; r-engine runs it in its edit run context): each root answers its own settings services,
 -- refuses the other root's as its children and some other services, and answers the rest nil, making nothing.
+-- not measured (not-recordable): It asks for every service Roblox has, and our recorder refuses some of them, such as InsertService.
 local function Kind(Function)
 	local Ok, Value = pcall(Function)
 	if not Ok then

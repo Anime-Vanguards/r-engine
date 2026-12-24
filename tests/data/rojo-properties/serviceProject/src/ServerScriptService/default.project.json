@@ -1,0 +1,14 @@
+{
+	"name": "In",
+	"emitLegacyScripts": false,
+	"globIgnorePaths": [
+		"lib/no.luau"
+	],
+	"tree": {
+		"$className": "ServerScriptService",
+		"$attributes": {
+			"own": 1
+		},
+		"$path": "lib"
+	}
+}

@@ -1056,6 +1056,7 @@ end
 -- instance (services.luau MemoryInstance)
 local function Memory(Kind, Class, Name, At, Extra)
 	Name = R.StoreText(Name, 1)
+	R.MemorySide()
 	local Structure = MemoryStores[Kind][Name]
 	if not Structure then
 		Structure = { Name = Name, Items = {}, Serial = 0, Reads = {} }
