@@ -17,7 +17,7 @@
 //! SetMaterialSlot set (the Terrain's `Materials`), so a cell of a custom slot has the slot and no material for it.
 use glam::IVec3;
 
-use super::terrain::{Cell, Voxels, voxels_on};
+use super::terrain::{CHUNK, Cell, Voxels, voxels_on};
 use crate::{
     Engine,
     value::Value,
@@ -33,8 +33,12 @@ const BLOCK_CELLS: usize = (BLOCK * BLOCK * BLOCK) as usize;
 /// How far out a block may be, in blocks: Roblox loads no file with one past it (rbx-dom's description; not measured)
 const FARTHEST: i32 = 1 << 18;
 
+/// The most chunks of cells a file may fill, one filled again counted again (own: 256 MiB of cells, eight levels of them under a
+/// 4096-stud square; a few bytes can stand for a whole block)
+const MOST: usize = 1 << 15;
+
 /// Gives the run's Terrain the cells its place saved, once everything a project mounts is there. Bytes that are not whole, or of
-/// another format, give no cell and a warning.
+/// another format, or that hold more than [`MOST`] chunks, give no cell and a warning.
 pub(crate) fn load(engine: &Engine) {
     if !voxels_on() {
         return;
@@ -50,7 +54,7 @@ pub(crate) fn load(engine: &Engine) {
         return;
     }
     let mut voxels = Voxels::default();
-    if read(saved.as_bytes(), |cell, value| voxels.set(cell, value)).is_none() {
+    if read(saved.as_bytes(), MOST, |cell, value| voxels.set(cell, value)).is_none() {
         drop(state);
         engine.warn("Workspace.Terrain: r-engine cannot read the voxels its file saved (SmoothGrid); not loaded".to_owned());
     } else if let Some(cells) = voxels.copy() {
@@ -58,13 +62,51 @@ pub(crate) fn load(engine: &Engine) {
     }
 }
 
-/// Hands `each` every filled cell `saved` holds; None when it is not such a file, or ends too early
-fn read(saved: &[u8], mut each: impl FnMut(IVec3, Cell)) -> Option<()> {
+/// Hands `each` every filled cell `saved` holds; None, before it hands any, when it is not such a file, ends too early or fills more
+/// than `most` chunks
+fn read(saved: &[u8], most: usize, mut each: impl FnMut(IVec3, Cell)) -> Option<()> {
+    if chunks(saved)? > most {
+        return None;
+    }
+    runs(saved, |block, from, to, cell| {
+        for index in from as i32..to as i32 {
+            each(block * BLOCK + within(index), cell);
+        }
+    })
+}
+
+/// How many chunks the blocks of `saved` fill cells of, from its runs alone
+fn chunks(saved: &[u8]) -> Option<usize> {
+    let (mut count, mut last, mut filled) = (0, None, 0_u8);
+    runs(saved, |block, from, to, _| {
+        // (a block given again starts over at its first cell)
+        if last.is_none_or(|(held, end)| held != block || from < end) {
+            count += filled.count_ones() as usize;
+            filled = 0;
+        }
+        last = Some((block, to));
+        // (a chunk's cells lie in rows of 16)
+        for row in from as i32 / CHUNK..=(to as i32 - 1) / CHUNK {
+            let half = within(row * CHUNK) / CHUNK;
+            filled |= 1 << (half.x * 4 + half.y * 2 + half.z);
+        }
+    })?;
+    Some(count + filled.count_ones() as usize)
+}
+
+/// Where a block's cell of an index is in it
+fn within(index: i32) -> IVec3 {
+    IVec3::new(index % BLOCK, index / (BLOCK * BLOCK), index / BLOCK % BLOCK)
+}
+
+/// Hands `each` every run of filled cells: its block, its first cell's index and the one after its last, and the cell. None when
+/// `saved` is not such a file, or ends too early
+fn runs(saved: &[u8], mut each: impl FnMut(IVec3, usize, usize, Cell)) -> Option<()> {
     let mut rest = saved.strip_prefix(&START)?;
     let mut block = IVec3::ZERO;
     while !rest.is_empty() {
-        let (place, runs) = rest.split_first_chunk::<12>()?;
-        rest = runs;
+        let (place, after) = rest.split_first_chunk::<12>()?;
+        rest = after;
         let axis = |at: usize| i32::from_be_bytes([place[at], place[at + 3], place[at + 6], place[at + 9]]);
         block = block.wrapping_add(IVec3::new(axis(0), axis(1), axis(2)));
         if block.min_element() < -FARTHEST || block.max_element() > FARTHEST {
@@ -89,10 +131,7 @@ fn read(saved: &[u8], mut each: impl FnMut(IVec3, Cell)) -> Option<()> {
                 return None;
             }
             if material != 0 && occupancy != 0 {
-                for index in at as i32..end as i32 {
-                    let within = IVec3::new(index % BLOCK, index / (BLOCK * BLOCK), index / BLOCK % BLOCK);
-                    each(block * BLOCK + within, Cell { material, occupancy });
-                }
+                each(block, at, end, Cell { material, occupancy });
             }
             at = end;
         }
@@ -133,7 +172,7 @@ mod tests {
 
     fn cells(saved: &[u8]) -> Option<Vec<(IVec3, u8, u8)>> {
         let mut cells = Vec::new();
-        read(saved, |at, cell| cells.push((at, cell.material, cell.occupancy)))?;
+        read(saved, MOST, |at, cell| cells.push((at, cell.material, cell.occupancy)))?;
         Some(cells)
     }
 
@@ -164,12 +203,38 @@ mod tests {
         }
     }
 
+    /// `count` blocks full of Grass in 268 bytes each, each `step` along x from the one before
+    fn full(count: usize, step: i32) -> Vec<u8> {
+        let mut bytes = START.to_vec();
+        for at in 0..count {
+            bytes.extend(block(if at == 0 { 0 } else { step }, 0, 0, &[2 | 128, 255].repeat(128), BLOCK_CELLS));
+        }
+        bytes
+    }
+
+    /// A few bytes a block are refused past the limit before one cell is handed on, for blocks side by side and for one block
+    /// over and over.
+    #[test]
+    fn a_file_that_fills_too_much_is_refused_before_it_is_expanded() {
+        for step in [1, 0] {
+            let mut handed = 0;
+            assert!(read(&full(3, step), 24, |_, _| handed += 1).is_some());
+            assert_eq!(handed, 3 * BLOCK_CELLS, "{step}");
+            assert!(read(&full(3, step), 23, |_, _| panic!("a cell")).is_none(), "{step}");
+            assert_eq!(chunks(&full(MOST / 8, step)), Some(MOST), "{step}");
+            assert!(read(&full(MOST / 8 + 1, step), MOST, |_, _| panic!("a cell")).is_none(), "{step}");
+        }
+        // (a cell in each of two chunks of a block, and blocks of Air, which fill nothing)
+        assert_eq!(chunks(&[START.to_vec(), block(0, 0, 0, &[128, 14, 2 | 128, 1], 17)].concat()), Some(2));
+        assert_eq!(chunks(&[START.to_vec(), block(0, 0, 0, &[], 0).repeat(9)].concat()), Some(0));
+    }
+
     /// The cells a binary and an XML place saved are the Terrain's when scripts start; broken ones are none, and warned of.
     #[test]
     fn a_places_cells_are_the_terrains() {
         let dir = std::env::temp_dir().join(format!("r-engine-terrain-saved-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(".cache")).unwrap();
-        for (file, bytes, wanted) in [("place.rbxl", saved(), "44 Rock 101"), ("place.rbxlx", saved(), "44 Rock 101"), ("broken.rbxl", saved()[..20].to_vec(), "0 Air 0")] {
+        for (file, bytes, wanted) in [("place.rbxl", saved(), "44 Rock 101"), ("place.rbxlx", saved(), "44 Rock 101"), ("broken.rbxl", saved()[..20].to_vec(), "0 Air 0"), ("large.rbxl", full(MOST / 8 + 1, 1), "0 Air 0")] {
             let mut tree = WeakDom::new(InstanceBuilder::new("DataModel"));
             let workspace = tree.insert(tree.root_ref(), InstanceBuilder::new("Workspace").with_name("Workspace"));
             tree.insert(workspace, InstanceBuilder::new("Terrain").with_name("Terrain").with_property("SmoothGrid", BinaryString::from(bytes)));
@@ -203,7 +268,7 @@ mod tests {
             assert!(call.is_finished().unwrap(), "{file}");
             let output: Vec<String> = emulator.output().into_iter().map(|line| line.message.to_string()).collect();
             assert_eq!(output.last().map(String::as_str), Some(wanted), "{file}");
-            assert_eq!(output.iter().any(|line| line.contains("SmoothGrid")), file == "broken.rbxl", "{file}: {output:?}");
+            assert_eq!(output.iter().filter(|line| line.contains("SmoothGrid")).count(), usize::from(wanted == "0 Air 0"), "{file}: {output:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
