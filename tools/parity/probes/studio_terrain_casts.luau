@@ -122,5 +122,7 @@ task.wait(0.5)
 for _, Name in Names do
 	Say("over a part level with the ground", Name, V(33.3, 40, 31.7), Down)
 end
+local Level = workspace:Raycast(V(33.3, 40, 31.7), Down)
+print("over a part level with the ground ray", Level.Instance.Name, N(Level.Distance), N(Level.Position.Y))
 Terrain:Clear()
 print("done")
