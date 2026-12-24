@@ -10965,6 +10965,66 @@ fn the_player_mouse_points_at_the_terrain() {
         pointed(lid, top, 4)
         mouse.TargetFilter = workspace
         assert(mouse.Target == nil and mouse.TargetSurface == Enum.NormalId.Right)
+        -- a scaled camera's ray is a trillion studs long, and past the one cell
+        mouse.TargetFilter = nil
+        lid:Destroy()
+        terrain:Clear()
+        terrain:FillBlock(CFrame.new(402, 2, 402), V(4, 4, 4), Enum.Material.Sand)
+        camera.CFrame = CFrame.new(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 100000000)
+        assert(mouse.Target == nil)
+        "##,
+    );
+}
+
+/// A mouse on the Terrain costs what one on a part as far away does, whatever lies beyond the ground
+#[test]
+fn a_mouse_on_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local pile = Instance.new("Folder")
+        pile.Parent = workspace
+        local function slab(y, parent)
+            local part = Instance.new("Part")
+            part.Anchored, part.Size, part.Position, part.Parent = true, V(400, 2, 400), V(0, y, 0), parent
+            return part
+        end
+        local function cost(target)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            assert(mouse.Target == target, tostring(mouse.Target))
+            local start = os.clock()
+            local _ = mouse.Target
+            return os.clock() - start
+        end
+        local function same(what, a, b) assert(math.abs(a - b) < 1e-9, `{what}: {a} s, not {b}`) end
+        local part = slab(1, workspace)
+        local on, filtered = cost(part), nil
+        mouse.TargetFilter = pile
+        local filter = cost(part)
+        slab(20, pile)
+        filtered = cost(part)
+        assert(filtered > filter)
+        part:Destroy()
+        pile:ClearAllChildren()
+        mouse.TargetFilter = nil
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        same("on the ground", cost(terrain), on)
+        mouse.TargetFilter = pile
+        same("with a filter", cost(terrain), filter)
+        for i = 1, 5 do slab(-100 * i, pile) end
+        same("over filtered parts below the ground", cost(terrain), filter)
+        slab(20, pile)
+        same("under one before it", cost(terrain), filtered)
+        mouse.TargetFilter = nil
+        pile:ClearAllChildren()
+        slab(-100, workspace)
+        same("over a part below the ground", cost(terrain), on)
         "##,
     );
 }

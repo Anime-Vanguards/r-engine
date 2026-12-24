@@ -161,7 +161,7 @@ pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore
         // (a cell's faces reach the centres of the cells around it)
         let cells = |at: DVec3| (at + drop) / f64::from(CELL) - 0.5;
         let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
-        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction);
+        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction).map(|(enter, _)| enter);
         // (the chunks that hold cells, the one the shape comes to first last: however large the box, there are no more than those)
         let (first, last) = (cells(from).floor().as_ivec3(), cells(to).ceil().as_ivec3());
         let mut chunks = Vec::new();
@@ -215,8 +215,9 @@ pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore
     best
 }
 
-/// When a point at the origin going along `direction` enters the box `lo`..`hi`, 0 if it starts there; None if it does not in its whole way
-fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
+/// When a point at the origin going along `direction` enters and leaves the box `lo`..`hi`, 0 and 1 where it starts and ends there; None
+/// if it does not meet it in its whole way
+fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<(f64, f64)> {
     let (mut enter, mut leave) = (0.0f64, 1.0f64);
     for axis in 0..3 {
         if direction[axis] == 0.0 {
@@ -229,7 +230,7 @@ fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
         enter = enter.max(a.min(b));
         leave = leave.min(a.max(b));
     }
-    (enter <= leave).then_some(enter)
+    (enter <= leave).then_some((enter, leave))
 }
 
 fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(f64, DVec3, u8)> {
@@ -238,11 +239,7 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
     let from = origin / f64::from(CELL) - 0.5;
     let along = direction / f64::from(CELL);
     let mut best: Option<(f64, DVec3, u8)> = None;
-    walk(from / f64::from(CHUNK), along / f64::from(CHUNK), 0.0, 1.0, |chunk, enter, leave| {
-        // (a cube reaches one cell on: into the next chunk from a chunk's last)
-        if !(0..8).any(|i| voxels.holds(chunk + IVec3::new(i >> 2, i >> 1 & 1, i & 1))) {
-            return true;
-        }
+    let mut within = |enter: f64, leave: f64| {
         walk(from, along, enter, leave, |cube, _, leave| {
             for corner in 0..8 {
                 let cell = cube + IVec3::new(corner >> 2, corner >> 1 & 1, corner & 1);
@@ -270,6 +267,27 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
             }
             best.is_none_or(|(time, ..)| time > leave)
         })
+    };
+    let (chunk_from, chunk_along) = (from / f64::from(CHUNK), along / f64::from(CHUNK));
+    // (past as many chunks as hold cells, the ray looks for those instead: a scaled camera's is as long as a float is)
+    if chunk_along.abs().element_sum() > voxels.chunks_count() as f64 {
+        let mut chunks = Vec::new();
+        voxels.chunks_within(IVec3::MIN, IVec3::MAX, |chunk| {
+            // (a cube reaches one cell on: a chunk's cells are in cubes from one before its first)
+            let low = (chunk * CHUNK).as_dvec3() - 1.0;
+            chunks.extend(meets_box(low - from, low + f64::from(CHUNK) + 1.0 - from, along));
+        });
+        chunks.sort_unstable_by(|(a, _), (b, _)| a.total_cmp(b));
+        for (enter, leave) in chunks {
+            if !within(enter, leave) {
+                break;
+            }
+        }
+        return best;
+    }
+    walk(chunk_from, chunk_along, 0.0, 1.0, |chunk, enter, leave| {
+        // (into the next chunk from a chunk's last)
+        !(0..8).any(|i| voxels.holds(chunk + IVec3::new(i >> 2, i >> 1 & 1, i & 1))) || within(enter, leave)
     });
     best
 }
@@ -316,7 +334,9 @@ fn walk(from: DVec3, along: DVec3, start: f64, end: f64, mut visit: impl FnMut(I
     let mut cube = (from + along * start).floor().as_ivec3();
     let step = DVec3::select(along.cmplt(DVec3::ZERO), DVec3::NEG_ONE, DVec3::ONE);
     let mut enter = start;
-    loop {
+    // (a cube for each whole number passed along an axis, and some to spare for rounding: never without end)
+    let most = (along.abs() * (end - start)).ceil().element_sum() as u64 + 8;
+    for _ in 0..most {
         let bounds = cube.as_dvec3() + step.max(DVec3::ZERO);
         let crossing = DVec3::select(along.cmpeq(DVec3::ZERO), DVec3::INFINITY, (bounds - from) / along);
         let axis = crossing.min_position();
@@ -330,6 +350,7 @@ fn walk(from: DVec3, along: DVec3, start: f64, end: f64, mut visit: impl FnMut(I
         cube[axis] += step[axis] as i32;
         enter = leave;
     }
+    true
 }
 
 #[cfg(test)]
@@ -418,6 +439,27 @@ mod tests {
             grow.SizeGradient = 1000000
             assert(workspace:Spherecast(Vector3.zero, 1, -Vector3.yAxis, grow) == nil)
         "#);
+    }
+
+    /// A ray of a trillion studs, past and through cells, finds what one of 200 does
+    #[test]
+    fn a_ray_however_long_ends() {
+        let mut voxels = Voxels::default();
+        for at in 0..4096 {
+            voxels.set(IVec3::new(at / 64, -1, at % 64), Cell { material: index("Grass"), occupancy: 255 });
+        }
+        for along in [Vec3::new(0.4, -1.0, 0.3), Vec3::new(-0.2, -1.0, 0.1), Vec3::NEG_Y, Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)] {
+            for from in [Vec3::new(120.3, 40.0, 90.7), Vec3::new(9.0, 9.0, 9.0)] {
+                let short = ray(&voxels, from, along * 200.0, false);
+                let long = ray(&voxels, from, along * 1e12, false);
+                assert_eq!(short.is_some(), long.is_some(), "{from} {along}");
+                assert_eq!(short.is_some(), along.y < 0.0, "{from} {along}");
+                if let (Some(short), Some(long)) = (short, long) {
+                    assert!((short.0 * 200.0 - long.0 * 1e12).abs() < 1e-3 && short.1.abs_diff_eq(long.1, 1e-9) && short.2 == long.2);
+                }
+            }
+        }
+        assert!(ray(&voxels, Vec3::ZERO, Vec3::splat(f32::MAX / 4.0), false).is_none());
     }
 
     /// "water", "from" and the filters: a full Water cell's surface lies at its top, the ground's 2 studs over its own

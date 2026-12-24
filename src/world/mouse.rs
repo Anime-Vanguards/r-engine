@@ -208,26 +208,36 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
             }
         }
     }
-    let nearer = |distance: f32| best.is_none_or(|(nearest, ..)| distance < nearest);
-    let met = usize::from(best.is_some()) + filtered.iter().filter(|&&distance| nearer(distance)).count();
-    query::charge_query(engine, crate::cost::MOUSE_RAY + price + if best.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
-    query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED, 0);
-    // (a client checks TargetFilter for each part its ray meets up to its hit: up to the TargetFilter from a part under it, to the
-    // top from one that is not, at cost.rs MOUSE_FILTER_STEP a step)
-    let reach = best.map(|(nearest, ..)| nearest);
-    let steps: u32 = walks.iter().filter(|(distance, _)| reach.is_none_or(|hit| *distance <= hit)).map(|(_, steps)| steps).sum();
-    query::charge_query(engine, f64::from(steps) * crate::cost::MOUSE_FILTER_STEP);
+    // (the Terrain is one more part the ray meets, where a Raycast does)
+    let mut ground = None;
     if origin.is_finite()
         && length.is_finite()
         && engine.state.borrow().terrain.count() != 0
         && let Some(terrain) = super::terrain(engine, engine.world().workspace)
-        && !skip.is_some_and(|skip| query::steps_up_to(&engine.state.borrow(), terrain, skip).0)
-        && let Some((time, normal, _)) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction * REACH, false)
     {
-        let distance = (f64::from(length) * time) as f32;
-        if best.is_none_or(|(nearest, ..)| distance <= nearest) {
-            return (origin + direction * distance, Some((terrain, normal.as_vec3())));
+        let state = engine.state.borrow();
+        let under = skip.map(|skip| query::steps_up_to(&state, terrain, skip));
+        if !under.is_some_and(|(found, _)| found)
+            && let Some((time, normal, _)) = super::terrain::ray(&state.terrain, origin, reach, false)
+        {
+            let distance = (f64::from(length) * time) as f32;
+            if best.is_none_or(|(nearest, ..)| distance <= nearest) {
+                walks.extend(under.map(|(_, steps)| (distance, steps)));
+                ground = Some((distance, terrain, (origin.as_dvec3() + reach.as_dvec3() * time).as_vec3(), normal.as_vec3()));
+            }
         }
+    }
+    // (how far the ray goes: to the ground or the part it ends on)
+    let end = ground.map(|(distance, ..)| distance).or(best.map(|(nearest, ..)| nearest));
+    let met = usize::from(end.is_some()) + filtered.iter().filter(|&&distance| end.is_none_or(|end| distance < end)).count();
+    query::charge_query(engine, crate::cost::MOUSE_RAY + price + if end.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
+    query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED, 0);
+    // (a client checks TargetFilter for each part its ray meets up to its hit: up to the TargetFilter from a part under it, to the
+    // top from one that is not, at cost.rs MOUSE_FILTER_STEP a step)
+    let steps: u32 = walks.iter().filter(|(distance, _)| end.is_none_or(|end| *distance <= end)).map(|(_, steps)| steps).sum();
+    query::charge_query(engine, f64::from(steps) * crate::cost::MOUSE_FILTER_STEP);
+    if let Some((_, terrain, at, normal)) = ground {
+        return (at, Some((terrain, normal)));
     }
     match best {
         Some((distance, solid, local)) => {

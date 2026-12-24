@@ -266,8 +266,11 @@ impl Voxels {
         (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
     }
 
-    /// The chunks with a cell from `lo` up to and including `hi`, however large that box is
+    /// The chunks with a cell from `lo` up to and including `hi`, however large that box is: none when it is inside out along an axis
     pub(super) fn chunks_within(&self, lo: IVec3, hi: IVec3, mut visit: impl FnMut(IVec3)) {
+        if lo.cmpgt(hi).any() {
+            return;
+        }
         let size = hi.as_dvec3() - lo.as_dvec3() + 1.0;
         if size.element_product() > self.chunks.len() as f64 {
             self.chunks.keys().filter(|at| at.cmpge(lo).all() && at.cmple(hi).all()).for_each(|&at| visit(at));
@@ -287,6 +290,9 @@ impl Voxels {
 
     /// Whether a cell from `lo` up to and including `hi` is filled, with Water too
     pub(super) fn any_within(&self, lo: IVec3, hi: IVec3) -> bool {
+        if lo.cmpgt(hi).any() {
+            return false;
+        }
         let mut found = false;
         self.chunks_within(split(lo).0, split(hi).0, |chunk| {
             let (from, to) = ((chunk * CHUNK).max(lo), (chunk * CHUNK + CHUNK - 1).min(hi));
@@ -295,7 +301,7 @@ impl Voxels {
         found
     }
 
-    #[cfg(test)]
+    /// The chunks that hold a cell
     pub(super) fn chunks_count(&self) -> usize {
         self.chunks.len()
     }

@@ -658,6 +658,9 @@ mod tests {
             assert(not empty(V(33, 3.99, 33), V(35, 5, 35)) and empty(V(33, 4, 33), V(35, 5, 35)), "the cells' top")
             assert(not empty(V(33, 2, 33), V(33, 2, 33)) and empty(V(32, 2, 33), V(32, 2, 33)), "a point")
             assert(not empty(V(-900, -900, -900), V(900, 900, 900)) and empty(V(65, 1, 1), V(99, 2, 2)))
+            assert(not empty(V(35, 3, 35), V(33, 1, 33)) and empty(V(62, 3, 62), V(2, 1, 2)) and empty(V(900, 3, 900), V(-900, 1, -900)), "inside out")
+            assert(empty(V(-1e9, -1e9, 0), V(1e9, 1e9, 0)) and empty(V(0, -1e9, -1e9), V(0, 1e9, 1e9)), "a wide plane on a face")
+            assert(not empty(V(-1e9, -1e9, 1), V(1e9, 1e9, 1)), "a wide plane through cells")
             local model = Instance.new("WorldModel")
             model.Parent = workspace
             assert(model:IsRegion3Empty(inside), "a WorldModel's world has no Terrain")
