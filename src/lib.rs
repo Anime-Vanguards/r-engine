@@ -115,7 +115,6 @@ pub mod gui {
             pub use r_engine_gui::gui::layout::record::in_gui::rotation_about;
             pub use r_engine_kinds::gui::layout::record::*;
         }
-        pub use r_engine_gui::gui::layout::in_gui::LayoutChurnEntry;
         pub use r_engine_gui::gui::layout::in_gui::profile_time;
         pub use r_engine_gui::gui::layout::install::displayed_roots;
         pub use r_engine_gui::gui::layout::install::ensure;
@@ -151,6 +150,8 @@ pub use r_engine_anim::images;
 pub use r_engine_base::hostcall;
 pub mod instance {
     pub use r_engine_engine::instance::*;
+    #[doc(hidden)] pub use r_engine_gui::instance::in_gui;
+    pub use r_engine_gui::instance::in_gui::property_signal;
     #[doc(hidden)] pub use r_engine_services::instance::in_services;
     pub use r_engine_services::instance::in_services::add_tag;
     pub use r_engine_services::instance::in_services::begin_destroy;

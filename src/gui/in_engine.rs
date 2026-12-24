@@ -25,7 +25,7 @@ pub struct Gui {
     /// A host's handler of a script's read of an object's AbsolutePosition, AbsoluteSize or AbsoluteRotation
     #[doc(hidden)]
     pub laid_out: LaidOutHandler,
-    /// A server's layout before its scripts' first read: the engine it starts in then ([`wake`])
+    /// A server's layout before the first read or observed StarterGui signal: the engine it starts in then ([`wake`])
     #[doc(hidden)]
     pub asleep: RefCell<Option<Weak<Engine>>>,
     /// Whether `asleep` holds an engine (one load on every read)

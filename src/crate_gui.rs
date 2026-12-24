@@ -45,6 +45,15 @@ pub use r_engine_base::in_base;
 pub use r_engine_engine::in_engine;
 pub mod instance {
     pub use r_engine_engine::instance::*;
+    #[doc(hidden)]
+    pub mod in_gui;
+    pub use crate::instance::in_gui::property_signal;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::signal::in_base::SignalId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     pub use r_engine_sound::instance::in_sound;
     pub use r_engine_world::instance::in_world;
     pub use r_engine_world::instance::in_world::notify_changed;
@@ -542,6 +551,7 @@ pub mod world {
         pub use r_engine_kinds::world::gravity::compound;
         pub use r_engine_kinds::world::gravity::in_kinds;
         pub use r_engine_physics::world::gravity::in_physics;
+        pub use r_engine_solver::world::gravity::in_solver;
         pub use r_engine_world::world::gravity::in_world;
     }
     pub mod humanoid {
@@ -591,23 +601,36 @@ pub mod world {
             pub use r_engine_engine::world::physics::body::in_engine;
             pub use r_engine_engine::world::physics::body::in_engine::BodiesInEngine;
             pub use r_engine_engine::world::physics::body::in_engine::MeshFloorInEngine;
+            pub use r_engine_solver::world::physics::body::*;
         }
         pub mod constraints {
             pub use r_engine_anim::world::physics::constraints::*;
-            pub use r_engine_engine::world::physics::constraints::animation;
+            pub mod animation {
+                pub use r_engine_engine::world::physics::constraints::animation::*;
+            }
             pub mod articulated {
                 pub use r_engine_engine::world::physics::constraints::articulated::*;
                 pub use r_engine_world::world::physics::constraints::articulated::in_world;
             }
-            pub use r_engine_engine::world::physics::constraints::cylindrical;
+            pub mod cylindrical {
+                pub use r_engine_engine::world::physics::constraints::cylindrical::*;
+            }
             pub mod distance {
                 pub use r_engine_engine::world::physics::constraints::distance::*;
                 pub use r_engine_world::world::physics::constraints::distance::in_world;
             }
-            pub use r_engine_engine::world::physics::constraints::drive;
-            pub use r_engine_engine::world::physics::constraints::geometry;
-            pub use r_engine_engine::world::physics::constraints::inputs;
-            pub use r_engine_engine::world::physics::constraints::torsion;
+            pub mod drive {
+                pub use r_engine_engine::world::physics::constraints::drive::*;
+            }
+            pub mod geometry {
+                pub use r_engine_engine::world::physics::constraints::geometry::*;
+            }
+            pub mod inputs {
+                pub use r_engine_engine::world::physics::constraints::inputs::*;
+            }
+            pub mod torsion {
+                pub use r_engine_engine::world::physics::constraints::torsion::*;
+            }
         }
         pub mod controllers {
             pub use r_engine_engine::world::physics::controllers::in_engine;
@@ -615,6 +638,7 @@ pub mod world {
         }
         pub mod endpoint {
             pub use r_engine_engine::world::physics::endpoint::in_engine;
+            pub use r_engine_solver::world::physics::endpoint::*;
         }
         pub mod events {
             pub use r_engine_engine::world::physics::events::in_engine;
@@ -676,12 +700,14 @@ pub mod world {
             pub use r_engine_engine::world::physics::rows::in_engine::retain_endpoint;
             pub use r_engine_engine::world::physics::rows::in_engine::retained_parts_at_root;
             pub use r_engine_engine::world::physics::rows::in_engine::wake;
+            pub use r_engine_solver::world::physics::rows::*;
         }
         pub mod skateboard {
             pub use r_engine_engine::world::physics::skateboard::in_engine;
             pub use r_engine_engine::world::physics::skateboard::in_engine::BoardInEngine;
             pub use r_engine_kinds::world::physics::skateboard::in_kinds;
             pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
+            pub use r_engine_solver::world::physics::skateboard::*;
         }
         pub mod summaries {
             pub use r_engine_engine::world::physics::summaries::in_engine;

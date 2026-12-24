@@ -1,0 +1,43 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 59.9 / 59.6 fps; recording automation/server/gui_starter_frame/20261224T221054Z-ac9f
+# captured: 2026-12-24
+cold Frame mount -
+cold Frame add -
+cold Frame position -
+cold Frame size -
+cold ScrollingFrame mount -
+cold ScrollingFrame add -
+cold ScrollingFrame position -
+cold ScrollingFrame size -
+cold ScrollingFrame canvas -
+cold ScrollingFrame both -
+cold resize Frame mount -
+cold resize Frame add -
+cold resize Frame position -
+cold resize Frame size -
+cold resize ScrollingFrame mount -
+cold resize ScrollingFrame add -
+cold resize ScrollingFrame position -
+cold resize ScrollingFrame size -
+cold resize ScrollingFrame canvas -
+cold resize ScrollingFrame both -
+warm Frame mount -
+warm Frame add -
+warm Frame position -
+warm Frame size -
+warm ScrollingFrame mount -
+warm ScrollingFrame add -
+warm ScrollingFrame position -
+warm ScrollingFrame size -
+warm ScrollingFrame canvas -
+warm ScrollingFrame both -
+warm resize Frame mount -
+warm resize Frame add -
+warm resize Frame position -
+warm resize Frame size -
+warm resize ScrollingFrame mount -
+warm resize ScrollingFrame add -
+warm resize ScrollingFrame position -
+warm resize ScrollingFrame size -
+warm resize ScrollingFrame canvas -
+warm resize ScrollingFrame both -

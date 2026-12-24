@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 35.9 / 48.4 fps; recording automation/client/gui_starter_signals/20261224T213643Z-c73a
+# captured: 2026-12-24
+true mount PreRender/AbsolutePosition* PreRender/AbsolutePosition+ PreRender/AbsoluteSize* PreRender/AbsoluteSize+ PreRender/AbsoluteRotation* PreRender/AbsoluteRotation+ PreRender/AbsoluteCanvasSize* PreRender/AbsoluteCanvasSize+ PreRender/AbsoluteWindowSize* PreRender/AbsoluteWindowSize+ PreRender/gridAbsoluteContentSize* PreRender/gridAbsoluteContentSize+ PreRender/gridAbsoluteCellSize* PreRender/gridAbsoluteCellSize+ PreRender/gridAbsoluteCellCount* PreRender/gridAbsoluteCellCount+ PreRender/TextBounds* PreRender/TextBounds+ PreRender/TextFits* PreRender/TextFits+
+true first read -
+true resize PreRender/AbsolutePosition* PreRender/AbsolutePosition+ PreRender/AbsoluteSize* PreRender/AbsoluteSize+ PreRender/AbsoluteRotation* PreRender/AbsoluteRotation+ PreRender/AbsoluteCanvasSize* PreRender/AbsoluteCanvasSize+ PreRender/AbsoluteWindowSize* PreRender/AbsoluteWindowSize+ PreRender/gridAbsoluteContentSize* PreRender/gridAbsoluteContentSize+ PreRender/gridAbsoluteCellSize* PreRender/gridAbsoluteCellSize+ PreRender/listAbsoluteContentSize* PreRender/listAbsoluteContentSize+ PreRender/TextBounds* PreRender/TextBounds+ PreRender/TextFits* PreRender/TextFits+
+true second read -
+true text read -
+true added PreRender/newAbsoluteSize* PreRender/newAbsoluteSize+ PreRender/newAbsoluteCanvasSize* PreRender/newAbsoluteCanvasSize+ PreRender/newAbsoluteWindowSize* PreRender/newAbsoluteWindowSize+
+false mount -
+false first read after/AbsolutePosition* after/AbsolutePosition+ after/AbsoluteSize* after/AbsoluteSize+ after/AbsoluteRotation* after/AbsoluteRotation+ after/AbsoluteCanvasSize* after/AbsoluteCanvasSize+ after/AbsoluteWindowSize* after/AbsoluteWindowSize+ after/gridAbsoluteContentSize* after/gridAbsoluteContentSize+ after/gridAbsoluteCellSize* after/gridAbsoluteCellSize+ after/gridAbsoluteCellCount* after/gridAbsoluteCellCount+
+false resize -
+false second read after/AbsolutePosition* after/AbsolutePosition+ after/AbsoluteSize* after/AbsoluteSize+ after/AbsoluteRotation* after/AbsoluteRotation+ after/AbsoluteCanvasSize* after/AbsoluteCanvasSize+ after/AbsoluteWindowSize* after/AbsoluteWindowSize+ after/gridAbsoluteContentSize* after/gridAbsoluteContentSize+ after/gridAbsoluteCellSize* after/gridAbsoluteCellSize+ after/listAbsoluteContentSize* after/listAbsoluteContentSize+
+false text read after/TextBounds* after/TextBounds+
+false added -
+unread 1

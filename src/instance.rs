@@ -236,6 +236,9 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
     let declaring = reflection.declaring_class(state.dom.at(id).class, name);
     let label = format!("{}.{}", reflection.class(declaring).name, reflection.name(name));
     let signal = state.signals.create_labelled(Str::from(reflection.name(name)), Str::from(label.as_str()));
+    if name == K::Changed as NameId && let Some(index) = &mut state.layout_signals {
+        index.note(reflection, &state.dom, id, name);
+    }
     if state.physics.is_some() { crate::world::physics::events::signal_created(state, id, name, signal); }
     state
         .dom
@@ -253,24 +256,6 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
         let changed = event_signal(state, reflection, id, K::Changed as NameId);
         state.signals.share(signal, changed);
     }
-    signal
-}
-
-/// GetPropertyChangedSignal's signal for `name` (created on first use).
-pub fn property_signal(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) -> SignalId {
-    if let Some(signal) = state.dom.at(id).cold().signals.as_ref().and_then(|s| s.property(name)) {
-        return signal;
-    }
-    // tostring reads "Signal SizeChanged" and diagnostics "Object.SizeChanged" (measured in a playing client, Studio 0.744)
-    let changed = format!("{}Changed", reflection.name(name));
-    let signal = state.signals.create_labelled(Str::from(changed.as_str()), Str::from(format!("Object.{changed}").as_str()));
-    state
-        .dom
-        .at_mut(id)
-        .cold_mut().signals
-        .get_or_insert_with(Box::default)
-        .properties
-        .push((name, signal));
     signal
 }
 

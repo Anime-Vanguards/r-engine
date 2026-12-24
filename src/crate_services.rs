@@ -159,7 +159,6 @@ pub mod gui {
         }
         pub use crate::gui::layout::install::in_services::install;
         pub use crate::gui::layout::install::in_services::install_server;
-        pub use r_engine_gui::gui::layout::in_gui::LayoutChurnEntry;
         pub use r_engine_gui::gui::layout::in_gui::profile_time;
         pub use r_engine_gui::gui::layout::install::displayed_roots;
         pub use r_engine_gui::gui::layout::install::ensure;
@@ -180,6 +179,7 @@ pub mod gui {
         pub use r_engine_gui::gui::layout::install::turn_page_by;
         pub use r_engine_gui::gui::layout::install::update_all;
         pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::gui::layout::ids::Ids;
     }
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
@@ -197,6 +197,7 @@ pub use r_engine_base::in_base;
 pub use r_engine_engine::in_engine;
 pub mod instance {
     pub use r_engine_engine::instance::*;
+    pub use r_engine_gui::instance::in_gui;
     #[doc(hidden)]
     pub mod in_services;
     #[allow(unused_imports)] pub(crate) use crate::dom::flags;
@@ -219,6 +220,7 @@ pub mod instance {
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
+    pub use r_engine_gui::instance::in_gui::property_signal;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::Lock;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::MOVE_SOUNDS;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::discard_crossing_sounds;

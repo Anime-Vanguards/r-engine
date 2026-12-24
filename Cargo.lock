@@ -1435,6 +1435,7 @@ dependencies = [
  "r-engine-physics",
  "r-engine-project",
  "r-engine-script",
+ "r-engine-solver",
  "r-engine-sound",
  "r-engine-world",
  "rbx_dom_weak",

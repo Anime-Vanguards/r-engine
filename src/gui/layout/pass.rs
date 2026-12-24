@@ -644,6 +644,7 @@ impl<'a> Pass<'a> {
             return;
         };
         let info = self.layout_text(id, text_box.unwrap_or(width), height, scale, false);
+        self.l.clear_pending_text(id);
         self.l.held_bounds.remove(&id);
         let n = self.l.ids.n;
         let fresh = self.fresh_text(id, &info, (width, height), scale);
@@ -953,6 +954,16 @@ impl<'a> Pass<'a> {
             .as_deref()
             .is_some_and(|signals| signals.event(K::Changed as NameId).is_some() || signals.property(name).is_some());
         if listened {
+            // gui_starter_signals: laying out an undrawn template for a geometry read
+            // doesn't publish the label's text metrics. A text read does.
+            let n = self.l.ids.n;
+            if name == n.TextBounds || name == n.TextFits {
+                let root = self.find_root(id);
+                if (self.l.server || !self.not_false(root, n.Enabled)) && self.in_starter_gui(root) {
+                    self.l.pending_text.insert((id, name), value);
+                    return;
+                }
+            }
             core::raw_set(self.state, self.reflection, self.hooks, id, name, value);
         } else {
             core::raw_set_silent(self.state, self.reflection, id, name, value);
@@ -3682,6 +3693,7 @@ impl<'a> Pass<'a> {
         self.set_number(id, n_rotation, record.rotation);
 
         if text_object {
+            self.l.clear_pending_text(id);
             let mut info = None;
             if clean {
                 // Same text inputs as last time: keep its layout.
@@ -4486,6 +4498,44 @@ impl<'a> Pass<'a> {
                 entry.moved += m_f;
             }
         }
+    }
+
+    /// StarterGui templates participate in frame layout without becoming displayed or hittable.
+    /// gui_starter_signals: a disabled template updates only on read.
+    pub(crate) fn frame_roots(&mut self, game: InstanceId, nested: &[InstanceId]) -> Vec<InstanceId> {
+        let c = self.l.ids.c;
+        let enabled = self.l.ids.n.Enabled;
+        let mut roots = if self.l.server {
+            let mut roots = self.l.server_roots(self.state);
+            roots.retain(|&root| self.not_false(root, enabled) || !self.in_starter_gui(root));
+            roots
+        } else {
+            self.displayed_roots(game, nested)
+        };
+        let Some(index) = &self.state.layout_signals else { return roots };
+        let start = roots.len();
+        for &id in &index.objects {
+            let Some(signals) = self.state.dom.get(id).and_then(|object| object.cold().signals.as_deref()) else { continue };
+            let live = |signal| self.state.signals.has_handlers(signal);
+            if !signals.event(K::Changed as NameId).is_some_and(live)
+                && !index.properties.iter().any(|&name| signals.property(name).is_some_and(live))
+            {
+                continue;
+            }
+            let root = self.find_root(id);
+            if self.class(root) == c.ScreenGui && self.in_starter_gui(root) && self.not_false(root, enabled) && !roots[..start].contains(&root) {
+                roots.push(root);
+            }
+        }
+        if roots.len() > start + 1 {
+            roots[start..].sort_unstable_by_key(|&id| self.state.dom.at(id).serial);
+            roots.dedup();
+        }
+        roots
+    }
+
+    fn in_starter_gui(&self, root: InstanceId) -> bool {
+        self.container(root).is_some_and(|holder| self.class(holder) == self.l.ids.c.StarterGui)
     }
 
     /// DisplayedRoots: LayerCollectors under CoreGui / PluginGuiService / StarterGui (edit mode) / the players'

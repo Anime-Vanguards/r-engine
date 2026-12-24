@@ -42,9 +42,78 @@ pub use in_kinds::{BoxSlots, ObjectChurn, READS_A_FRAME, Slots, Stats};
 #[doc(hidden)]
 pub use in_kinds::{CARRY_CALLS, CARRY_COMPARISONS, CarryEntry, CarryList, SCAN_CARRIES};
 
+/// Potential layout listeners, indexed when a script asks for a signal.
+/// This avoids walking StarterGui or laying out unobserved templates. Resolve ancestry at
+/// frame time since scripts can connect before parenting, and check for live handlers then.
+#[doc(hidden)]
+pub struct LayoutSignals {
+    #[doc(hidden)]
+    pub server: bool,
+    #[doc(hidden)]
+    pub dirty: bool,
+    classes: ids::Classes,
+    #[doc(hidden)]
+    pub properties: [NameId; 10],
+    #[doc(hidden)]
+    pub objects: FxHashSet<InstanceId>,
+}
+
+impl LayoutSignals {
+    #[doc(hidden)]
+    pub fn new(ids: &Ids, server: bool) -> Self {
+        let n = ids.n;
+        Self {
+            server,
+            dirty: false,
+            classes: ids.c,
+            properties: [
+                n.AbsolutePosition, n.AbsoluteSize, n.AbsoluteRotation, n.AbsoluteCanvasSize, n.AbsoluteWindowSize,
+                n.AbsoluteContentSize, n.AbsoluteCellSize, n.AbsoluteCellCount, n.TextBounds, n.TextFits,
+            ],
+            objects: FxHashSet::default(),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn note(&mut self, reflection: &Reflection, dom: &crate::Dom, id: InstanceId, name: NameId) {
+        if name == K::Changed as NameId || self.properties.contains(&name) {
+            let class = reflection.class(dom.at(id).class);
+            if class.is_a(self.classes.GuiBase2d) || class.is_a(self.classes.UIGridStyleLayout) {
+                // gui_starter_watch: a server only starts tracking signals on an already mounted object.
+                if self.server {
+                    let mut at = id;
+                    while dom.at(at).class != self.classes.StarterGui {
+                        let Some(parent) = dom.at(at).parent else { return };
+                        at = parent;
+                    }
+                }
+                self.objects.insert(id);
+                self.dirty = true;
+            }
+        }
+    }
+}
+
 thread_local! {
     /// Tests: an object's kinds of children are worked out at every read (`Pass::child_flags` without what it kept)
     pub static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Resolved per-instance layout churn record emitted per sequence frame for `r-interface cost`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayoutChurnEntry {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub class: String,
+    pub sibling_index: u32,
+    pub path_count: u32,
+    pub pos: [f64; 2],
+    pub stored: f64,
+    pub ancestor_stored: f64,
+    pub moved: f64,
+    pub scroll_passes: u64,
+    pub scroll_moved: u64,
 }
 
 /// The layout's persistent state (the module-level tables of runtime/layout/init.luau).
@@ -181,6 +250,9 @@ pub struct Layout {
     /// `(clock, generation, structure_version, game)` at which `update_all` already verified every displayed root laid out
     #[doc(hidden)]
     pub update_all_clean: Option<(u64, u64, u64, InstanceId)>,
+    /// Text results in an undrawn StarterGui, published when the label's text is read.
+    #[doc(hidden)]
+    pub pending_text: FxHashMap<(InstanceId, NameId), crate::Value>,
     /// Text objects whose new TextBounds a client's first read does not see yet (pass.rs `holds_text_bounds`): the value
     /// that read leaves for the next one, or the frame's layout (pass.rs `Pass::release_held_bounds`)
     #[doc(hidden)]
@@ -280,6 +352,7 @@ impl Layout {
             query_roots_version: None,
             query_checked: None,
             update_all_clean: None,
+            pending_text: FxHashMap::default(),
             held_bounds: FxHashMap::default(),
             fresh_texts: FxHashMap::default(),
             server,
@@ -589,6 +662,14 @@ impl Layout {
             && self.held_bounds.is_empty()
     }
 
+    #[doc(hidden)]
+    pub fn clear_pending_text(&mut self, id: InstanceId) {
+        if !self.pending_text.is_empty() {
+            self.pending_text.remove(&(id, self.ids.n.TextBounds));
+            self.pending_text.remove(&(id, self.ids.n.TextFits));
+        }
+    }
+
     /// Whether the pending scroll of `id` was made after the frame's layout point
     pub fn scrolled_after_frame_layout(&self, id: InstanceId) -> bool {
         self.scroll_marks.get(&id).is_some_and(|&seq| seq > self.frame_scroll_seq)
@@ -821,6 +902,7 @@ impl Layout {
         self.root_generations.take(id);
         self.sticky.take(id);
         self.text_carries.take(id);
+        self.clear_pending_text(id);
         self.held_bounds.remove(&id);
         self.fresh_texts.remove(&id);
         if let Some(index) = self.carry_stores.take(id) {

@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 59.9 / 45.9 fps; recording automation/server/gui_starter_watch/20261224T221306Z-ecc1
+# captured: 2026-12-24
+mount before Changed -
+mount before AbsolutePosition -
+mount before AbsoluteSize -
+mount before AbsoluteRotation -
+mount before AbsoluteCanvasSize -
+mount before AbsoluteWindowSize -
+mount before Size -
+mount after Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before Changed -
+resize before AbsolutePosition -
+resize before AbsoluteSize -
+resize before AbsoluteRotation -
+resize before AbsoluteCanvasSize -
+resize before AbsoluteWindowSize -
+resize before Size -
+resize after Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize

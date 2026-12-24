@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 59.7 / 52.2 fps; recording automation/server/gui_starter_signals/20261224T215415Z-526c
+# captured: 2026-12-24
+true mount -
+true first read after/AbsolutePosition* after/AbsolutePosition+ after/AbsoluteSize* after/AbsoluteSize+ after/AbsoluteRotation* after/AbsoluteRotation+ after/AbsoluteCanvasSize* after/AbsoluteCanvasSize+ after/AbsoluteWindowSize* after/AbsoluteWindowSize+ after/gridAbsoluteContentSize* after/gridAbsoluteContentSize+ after/gridAbsoluteCellSize* after/gridAbsoluteCellSize+ after/gridAbsoluteCellCount* after/gridAbsoluteCellCount+
+true resize Heartbeat/AbsolutePosition* Heartbeat/AbsolutePosition+ Heartbeat/AbsoluteSize* Heartbeat/AbsoluteSize+ Heartbeat/AbsoluteRotation* Heartbeat/AbsoluteRotation+ Heartbeat/AbsoluteCanvasSize* Heartbeat/AbsoluteCanvasSize+ Heartbeat/AbsoluteWindowSize* Heartbeat/AbsoluteWindowSize+ Heartbeat/gridAbsoluteContentSize* Heartbeat/gridAbsoluteContentSize+ Heartbeat/gridAbsoluteCellSize* Heartbeat/gridAbsoluteCellSize+ Heartbeat/listAbsoluteContentSize* Heartbeat/listAbsoluteContentSize+
+true second read -
+true text read -
+true added Heartbeat/newAbsoluteSize* Heartbeat/newAbsoluteSize+ Heartbeat/newAbsoluteCanvasSize* Heartbeat/newAbsoluteCanvasSize+ Heartbeat/newAbsoluteWindowSize* Heartbeat/newAbsoluteWindowSize+
+false mount -
+false first read after/AbsolutePosition* after/AbsolutePosition+ after/AbsoluteSize* after/AbsoluteSize+ after/AbsoluteRotation* after/AbsoluteRotation+ after/AbsoluteCanvasSize* after/AbsoluteCanvasSize+ after/AbsoluteWindowSize* after/AbsoluteWindowSize+ after/gridAbsoluteContentSize* after/gridAbsoluteContentSize+ after/gridAbsoluteCellSize* after/gridAbsoluteCellSize+ after/gridAbsoluteCellCount* after/gridAbsoluteCellCount+
+false resize -
+false second read after/AbsolutePosition* after/AbsolutePosition+ after/AbsoluteSize* after/AbsoluteSize+ after/AbsoluteRotation* after/AbsoluteRotation+ after/AbsoluteCanvasSize* after/AbsoluteCanvasSize+ after/AbsoluteWindowSize* after/AbsoluteWindowSize+ after/gridAbsoluteContentSize* after/gridAbsoluteContentSize+ after/gridAbsoluteCellSize* after/gridAbsoluteCellSize+ after/listAbsoluteContentSize* after/listAbsoluteContentSize+
+false text read -
+false added -
+unread 1

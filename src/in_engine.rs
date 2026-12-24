@@ -31,6 +31,8 @@ pub fn log_line(state: &mut State, kind: &'static str, text: Rc<str>, context: O
 pub struct State {
     pub dom: Dom,
     pub signals: signal::Signals,
+    #[doc(hidden)]
+    pub layout_signals: Option<gui::layout::LayoutSignals>,
     pub sched: scheduler::Scheduler,
     pub output: output::Output,
     pub log_history: std::collections::VecDeque<LogEntry>,
@@ -517,6 +519,7 @@ impl Engine {
             state: RefCell::new(State {
                 dom: Dom::new(),
                 signals: Default::default(),
+                layout_signals: None,
                 sched,
                 output,
                 log_history: Default::default(),

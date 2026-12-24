@@ -57,23 +57,6 @@ impl StickyProbe<'_> {
     }
 }
 
-/// Resolved per-instance layout churn record emitted per sequence frame for `r-interface cost`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LayoutChurnEntry {
-    pub id: u64,
-    pub name: String,
-    pub path: String,
-    pub class: String,
-    pub sibling_index: u32,
-    pub path_count: u32,
-    pub pos: [f64; 2],
-    pub stored: f64,
-    pub ancestor_stored: f64,
-    pub moved: f64,
-    pub scroll_passes: u64,
-    pub scroll_moved: u64,
-}
-
 pub(crate) fn elapsed(started: Instant) -> f64 {
     started.elapsed().as_secs_f64()
 }

@@ -33,6 +33,7 @@ fn text_bounds(name: NameId) -> GetterFn {
         } else {
             with_pass(engine, |pass| pass.measure_in_last_box(id));
         }
+        publish_text(engine, id);
         let value = read(lua, engine, id, name)?;
         let held = engine.layout().try_borrow().is_ok_and(|layout| {
             layout.as_ref().is_some_and(|layout| !layout.held_bounds.is_empty() && layout.held_bounds.contains_key(&id))
@@ -52,6 +53,7 @@ fn text_fits(name: NameId) -> GetterFn {
         } else {
             with_pass(engine, |pass| pass.measure_in_last_box(id));
         }
+        publish_text(engine, id);
         Ok(read(lua, engine, id, name)?)
     })
 }
@@ -91,12 +93,10 @@ pub fn install(engine: &Rc<Engine>) {
     install_members(engine);
 }
 
-/// Installs a server's layout: its getters, setters, methods and per-frame pass, text measured as a client's; its
-/// state and invalidation hooks come at its scripts' first read (gui::wake, [`start`]). Measured in Roblox 0.747, a server of
-/// a play session with one client (tools/parity/probes/gui_server.luau): a server lays a GUI out when a script reads it, as a
-/// client does (an 800 x 600 screen, no inset), and not otherwise: nothing it was not asked for (StarterGui, a PlayerGui, a
-/// BillboardGui or SurfaceGui in the Workspace) is laid out at a frame, with or without a Changed connection.
+/// A server starts layout on a read or a signal observed under StarterGui (gui_starter_watch).
 pub fn install_server(engine: &Rc<Engine>) {
+    let ids = super::super::Ids::of(&engine.reflection);
+    engine.state.borrow_mut().layout_signals = Some(super::super::LayoutSignals::new(&ids, true));
     install_members(engine);
 }
 

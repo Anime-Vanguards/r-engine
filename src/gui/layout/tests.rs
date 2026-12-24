@@ -1511,6 +1511,109 @@ fn client_options() -> Options {
     Options { mode: "play".into(), ..Options::default() }
 }
 
+/// gui_starter_signals: the first server read starts frame layout. Disabled roots still answer reads.
+#[test]
+fn starter_gui_layout_signals_follow_the_frame_and_enabled_state() {
+    for (options, player_gui) in [(client_options(), false), (server_options(), false), (client_options(), true)] {
+        let server = options.server();
+        let source = r#"
+            local Gui = Instance.new("ScreenGui")
+            local Scroll = Instance.new("ScrollingFrame", Gui)
+            Scroll.Size = UDim2.fromOffset(150, 100)
+            Scroll.CanvasSize = UDim2.fromOffset(300, 400)
+            local Log = {}
+            local Keys = {"AbsoluteSize", "AbsoluteCanvasSize", "AbsoluteWindowSize"}
+            Scroll.Changed:Connect(function(Key)
+                if table.find(Keys, Key) then table.insert(Log, Key) end
+            end)
+            for _, Key in Keys do
+                Scroll:GetPropertyChangedSignal(Key):Connect(function() table.insert(Log, Key .. "+") end)
+            end
+            Gui.Parent = game:GetService("StarterGui")
+            local function Report(Name)
+                task.wait()
+                task.wait()
+                print(Name, #Log == 0 and "-" or table.concat(Log, " "))
+                table.clear(Log)
+            end
+            if game:GetService("RunService"):IsServer() then
+                Report("unread")
+                local _ = Scroll.AbsoluteSize
+            end
+            Report("initial")
+            Scroll.Size = UDim2.fromOffset(220, 180)
+            Scroll.CanvasSize = UDim2.fromOffset(500, 600)
+            Report("resize")
+            if Gui.Parent:IsA("PlayerGui") then return end
+            Gui.Enabled = false
+            Scroll.Size = UDim2.fromOffset(250, 200)
+            Scroll.CanvasSize = UDim2.fromOffset(550, 650)
+            Report("disabled")
+            local _ = Scroll.AbsoluteWindowSize
+            Report("read")
+        "#;
+        let source = if player_gui {
+            source.replace(r#"game:GetService("StarterGui")"#, r#"game:GetService("Players").LocalPlayer.PlayerGui"#)
+        } else {
+            source.to_string()
+        };
+        let (lines, ..) = run_plain(options, &source, 0.5);
+        if server {
+            assert!(lines.contains(&"print: unread -".to_string()), "{lines:#?}");
+        }
+        let fired = "AbsoluteSize AbsoluteSize+ AbsoluteCanvasSize AbsoluteCanvasSize+ AbsoluteWindowSize AbsoluteWindowSize+";
+        for tag in ["initial", "resize"] {
+            assert!(lines.contains(&format!("print: {tag} {fired}")), "{lines:#?}");
+        }
+        if !player_gui {
+            assert!(lines.contains(&"print: disabled -".to_string()), "{lines:#?}");
+            assert!(lines.contains(&format!("print: read {fired}")), "{lines:#?}");
+        }
+    }
+}
+
+/// gui_starter_watch: a listener on an already mounted object starts server updates without a read.
+#[test]
+fn starter_gui_server_observes_a_mounted_scroller_without_a_read() {
+    let (lines, ..) = run_plain(server_options(), r#"
+        local Gui = Instance.new("ScreenGui", game:GetService("StarterGui"))
+        local Scroll = Instance.new("ScrollingFrame", Gui)
+        local Log = {}
+        Scroll.Changed:Connect(function(Key)
+            if string.sub(Key, 1, 8) == "Absolute" then table.insert(Log, Key) end
+        end)
+        for _, Size in {123, 190} do
+            Scroll.Size = UDim2.fromOffset(Size, Size)
+            Scroll.CanvasSize = UDim2.fromOffset(Size * 3, Size * 3)
+            task.wait()
+            task.wait()
+            print(Size, table.concat(Log, " "))
+            table.clear(Log)
+        end
+    "#, 0.3);
+    for size in [123, 190] {
+        assert!(lines.contains(&format!("print: {size} AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize")), "{lines:#?}");
+    }
+}
+
+#[test]
+fn starter_gui_without_listeners_does_no_extra_layout_work() {
+    let (_, empty, _lua) = run_plain(client_options(), "task.wait()", 0.2);
+    let (lines, engine, _lua2) = run_plain(client_options(), r#"
+        local Gui = Instance.new("ScreenGui", game:GetService("StarterGui"))
+        for i = 1, 200 do
+            local Frame = Instance.new("Frame", Gui)
+            Frame.Size = UDim2.fromOffset(i, i)
+        end
+        task.wait()
+        print("mounted")
+    "#, 0.2);
+    assert!(lines.contains(&"print: mounted".to_string()), "{lines:#?}");
+    assert!(engine.state.borrow().layout_signals.as_ref().unwrap().objects.is_empty());
+    assert_eq!(super::stats_snapshot(&engine).passes, super::stats_snapshot(&empty).passes);
+    assert_eq!(engine.layout().borrow().as_ref().unwrap().counts(), empty.layout().borrow().as_ref().unwrap().counts());
+}
+
 /// A GuiObject in the DataModel with no LayerCollector above it sits at (0, 0) whatever its Position and AnchorPoint, as one
 /// held by nothing does, on a client and a server; its descendants are laid out from it. Measured in Roblox 0.747
 /// (tools/parity/probes/gui_roots.luau).

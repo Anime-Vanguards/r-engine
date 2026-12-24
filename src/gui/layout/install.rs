@@ -175,21 +175,27 @@ pub fn query_layout(engine: &Engine, query: ClassId) {
 
 /// `Layout.UpdateAll(Game)`: lays out every displayed root whose tree changed (the per-frame pass).
 pub fn update_all(engine: &Engine) {
+    let pending = signals_pending(engine);
+    if pending {
+        crate::gui::wake(engine);
+    }
     let (game, structure_version) = frame_pass_key(engine);
     // Calm-frame fast path: nothing changed since the previous UpdateAll (no layout change, no tree
     // edit, no pending scroll, no held TextBounds, no ZIndex resort).
     {
         let Ok(guard) = engine.layout().try_borrow() else { return };
         let Some(layout) = guard.as_ref() else { return };
-        if layout.update_all_calm(structure_version, game) {
+        if !pending && layout.update_all_calm(structure_version, game) {
             return;
         }
     }
     let _memory = crate::gui::memory_scope();
     let nested = crate::gui::layers::nested_screen_guis(engine, &engine.state.borrow());
     with_pass(engine, |pass| {
-        // (a server lays out at a frame only the LayerCollectors its scripts' reads laid out: Layout::read_on_server)
-        let roots = if pass.l.server { pass.l.server_roots(pass.state) } else { pass.displayed_roots(game, &nested) };
+        if let Some(index) = &mut pass.state.layout_signals {
+            index.dirty = false;
+        }
+        let roots = pass.frame_roots(game, &nested);
         let mut ran = false;
         for root in roots {
             if !pass.is_laid_out(root) {
@@ -236,11 +242,16 @@ fn frame_pass_key(engine: &Engine) -> (InstanceId, u64) {
     (state.collection.game.unwrap_or_else(|| engine.world().game), state.dom.structure_version)
 }
 
+fn signals_pending(engine: &Engine) -> bool {
+    engine.state.borrow().layout_signals.as_ref().is_some_and(|index| index.dirty)
+}
+
 /// Whether the frame's [`update_all`] would do nothing: no layout (a server's before its scripts' first read, gui::wake), or one
 /// its calm-frame fast path returns from ([`Layout::update_all_calm`]). Context.Advance skips a frame only while this holds
 /// (scheduler.rs `frame_idle`).
 #[doc(hidden)]
 pub fn frame_pass_idle(engine: &Engine) -> bool {
+    if signals_pending(engine) { return false; }
     let Ok(guard) = engine.layout().try_borrow() else { return false };
     let Some(layout) = guard.as_ref() else { return true };
     let (game, structure_version) = frame_pass_key(engine);
@@ -533,6 +544,19 @@ pub fn features_error(features: NameId) -> GetterFn {
     })
 }
 
+#[doc(hidden)]
+pub fn publish_text(engine: &Engine, id: InstanceId) {
+    if engine.layout().try_borrow().is_ok_and(|layout| layout.as_ref().is_some_and(|layout| !layout.pending_text.is_empty())) {
+        with_pass(engine, |pass| {
+            for name in [pass.l.ids.n.TextBounds, pass.l.ids.n.TextFits] {
+                if let Some(value) = pass.l.pending_text.remove(&(id, name)) {
+                    crate::instance::raw_set(pass.state, pass.reflection, pass.hooks, id, name, value);
+                }
+            }
+        });
+    }
+}
+
 /// The layout's state and the hooks that invalidate it
 pub fn start(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
@@ -540,6 +564,9 @@ pub fn start(engine: &Rc<Engine>) {
     // (a server's layout starts at a read, perhaps after its styles made their changes: it reads styled values from the start)
     if engine.state.borrow().styles.any_live() {
         layout.styled.raise();
+    }
+    if !layout.server && !layout.edit_mode {
+        engine.state.borrow_mut().layout_signals = Some(super::LayoutSignals::new(&layout.ids, false));
     }
     *engine.layout().borrow_mut() = Some(layout);
 
@@ -568,7 +595,10 @@ pub fn start(engine: &Rc<Engine>) {
         // (instance GC, lua/raw.rs: a freed slot's layout state goes with it; the generation check
         // already hides it from a reused slot)
         let weak = Rc::downgrade(engine);
-        hooks.instance_freed.push(Box::new(move |_, id| {
+        hooks.instance_freed.push(Box::new(move |state, id| {
+            if let Some(index) = &mut state.layout_signals && !index.objects.is_empty() {
+                index.objects.remove(&id);
+            }
             let Some(engine) = weak.upgrade() else { return };
             let Ok(mut guard) = engine.layout().try_borrow_mut() else { return };
             if let Some(layout) = guard.as_mut() {

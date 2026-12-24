@@ -36,7 +36,7 @@ pub mod layout {
     pub use crate::gui::layout::record::in_gui::absolute_position;
     #[allow(unused_imports)]
     pub(crate) use crate::gui::layout::in_gui::{StickyProbe, elapsed};
-    pub use crate::gui::layout::in_gui::{profile_time, LayoutChurnEntry};
+    pub use crate::gui::layout::in_gui::profile_time;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::gui::layout::in_kinds::{Carry, FreshText, Memo, MemoEntry, SizeArgs, Sized, Sticky, StickyKey};
 }
@@ -65,8 +65,8 @@ pub fn enabled() -> bool {
     crate::env_track::var(crate::env_track::Key::R_ENGINE_GUI_LAYOUT).as_deref() != Some("0")
 }
 
-/// A script reads or writes what a server lays out: its layout starts (state and invalidation hooks; once, and nothing on a
-/// client, whose layout started with the engine). Until then a server run pays nothing for a GUI it never reads.
+/// A script reads, writes or observes what a server lays out: its layout starts (state and invalidation hooks; once, and nothing on a
+/// client, whose layout started with the engine). Until then a server run pays nothing for a GUI it never reads or observes.
 #[inline]
 pub(crate) fn wake(engine: &Engine) {
     if engine.gui.sleeping.get() {
