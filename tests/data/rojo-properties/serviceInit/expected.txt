@@ -1,0 +1,25 @@
+Lighting Model
+Lighting @level = number:2
+Lighting/M ModuleScript
+ReplicatedFirst LocalScript
+ReplicatedStorage ReplicatedStorage
+ReplicatedStorage/M ModuleScript
+ServerScriptService Script
+ServerScriptService .RunContext = Enum.RunContext.Legacy
+ServerScriptService @own = boolean:true
+ServerScriptService/Lib ModuleScript
+ServerScriptService/Lib/M ModuleScript
+ServerStorage LocalizationTable
+ServerStorage/M ModuleScript
+SoundService ModuleScript
+StarterPlayer ModuleScript
+StarterPlayer/StarterCharacterScripts Folder
+StarterPlayer/StarterCharacterScripts/b LocalScript
+StarterPlayer/StarterPlayerScripts Folder
+StarterPlayer/StarterPlayerScripts/a LocalScript
+Workspace ModuleScript
+Workspace @biome = string:"desert"
+Workspace #tags = near
+Workspace/M ModuleScript
+Workspace/M#2 Folder
+Workspace/Spawn Part

@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_sensor_reads/20261223T122220Z-15b3
+# captured: 2026-12-23
+never read, its floor made right after it: finds it true
+never read, its floor made a tenth of a second later: finds it at once true
+read (false), then its floor made a tenth of a second later: finds it at once false
+read (false), its floor made in the same frame: finds it false; after nothing more: false
+read (false), its floor made in the same frame: finds it false; after SearchDistance written the value it has: false
+read (false), its floor made in the same frame: finds it false; after SearchDistance 6: true
+read (false), its floor made in the same frame: finds it false; after SensorMode ClassicFloor: true
+read (false), its floor made in the same frame: finds it false; after its part moved a hundredth of a stud: true
+read (false), its floor made in the same frame: finds it false; after its part's Transparency 0.5: false
+read (false), its floor made in the same frame: finds it false; after a PostSimulation: false
+read (false), its floor made in the same frame: finds it false; after a PreSimulation: false
+read (false), its floor made in the same frame: finds it false; after a Heartbeat: false
+read (false), its floor made in the same frame: finds it false; after task.wait(): false
+read (false), its floor made in the same frame: finds it false; after task.defer: false
+its floor found (true), then destroyed: SensedPart at once Part, after a PostSimulation Part
+its floor's top read at 0.50, then the floor moved 1 down: at once 0.50, after a PostSimulation 0.50
+UpdateType Manual (false), its floor made, a tenth of a second: false; UpdateType OnRead then: true
+done

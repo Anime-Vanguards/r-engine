@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place's Terrain saved with Grass 10, 20, 30, Mud 255, 0, 127 and Pavement 1, 2, 3 in its MaterialColors)
-# captured: 2026-12-13
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/terrain_material_colors_place/20261223T123157Z-50f9
+# captured: 2026-12-23
 server: from the place: Grass 10.000000353902578, 20.000000707805157, 30.000000111758709; Mud 255, 0, 127.00000002980232; Pavement 1.0000000591389835, 2.000000118277967, 3.0000000586733222; Slate 63.000000044703484, 127.00000002980232, 107.00000122189522
 server: after the server's write of Grass: Grass 40.000001415610313, 50.000000819563866, 60.000000223517418; Mud 255, 0, 127.00000002980232; Pavement 1.0000000591389835, 2.000000118277967, 3.0000000586733222; Slate 63.000000044703484, 127.00000002980232, 107.00000122189522
 server: after the client's write of Slate and Grass: Grass 40.000001415610313, 50.000000819563866, 60.000000223517418; Mud 255, 0, 127.00000002980232; Pavement 1.0000000591389835, 2.000000118277967, 3.0000000586733222; Slate 63.000000044703484, 127.00000002980232, 107.00000122189522

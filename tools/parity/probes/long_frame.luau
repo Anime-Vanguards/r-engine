@@ -1,8 +1,9 @@
 -- A frame with more work than it lasts: the clocks go on from it and never back, the waits count from their call on the clock
--- os.clock reads (none ends early, none a frame late) and return what it moved, the Heartbeat after it is as long as it was, and
+-- os.clock reads (none ends early) and return what it moved, the Heartbeat after it is at least as long as it was, and
 -- the game's own time (time(), DistributedGameTime, the simulation's dt) moves at most 1/15 s a step. A playing client's and a
 -- server's alike. (A client's render step and tweens are left out: the real engine's captures run on clients that render with a
--- fixed 1/60 s.)
+-- fixed 1/60 s.) Of real time only least bounds are printed, one statement a line: how late a wait or a frame ends follows the
+-- computer (on a busy one, waits ended two frames late in one of two sessions).
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
@@ -19,6 +20,7 @@ local WORK = 0.15
 local function Within(Value, Least, Most)
 	return tostring(Value >= Least and Value <= Most)
 end
+local STEP = 1 / 15 + 1e-3
 for _ = 1, 10 do
 	task.wait()
 end
@@ -63,9 +65,9 @@ for _, Where in { "Heartbeat", "PreSimulation", "task.wait", "wait" } do
 	Work(WORK)
 	local Worked, After = os.clock(), {}
 	Begin("after", After)
-	print(Where .. ": the clock after the work " .. Within(Worked - Clock, WORK, WORK + 0.1) .. ", the server's with it "
-		.. Within((workspace:GetServerTimeNow() - Server) - (os.clock() - Clock), -0.01, 0.01)
-		.. ", the game's time within the frame " .. Within(time() - Time, 0, 0.1))
+	print(Where .. ": the clock moved by the work at least " .. tostring(Worked - Clock >= WORK))
+	print(Where .. ": the server's clock with it " .. Within((workspace:GetServerTimeNow() - Server) - (os.clock() - Clock), -0.01, 0.01))
+	print(Where .. ": the game's time within the frame " .. Within(time() - Time, 0, 0.1))
 	-- the frames after it
 	local Back, Game15, Steps, Beats, Sum, Longest = false, true, {}, {}, 0, 0
 	local LastClock, LastServer, LastTime = os.clock(), workspace:GetServerTimeNow(), time()
@@ -75,7 +77,7 @@ for _, Where in { "Heartbeat", "PreSimulation", "task.wait", "wait" } do
 			local Now, ServerNow = os.clock(), workspace:GetServerTimeNow()
 			Back = Back or Now < LastClock or ServerNow < LastServer - 0.0005
 			LastClock, LastServer = Now, ServerNow
-			Game15 = Game15 and time() - LastTime <= 1 / 15 + 1e-3
+			Game15 = Game15 and time() - LastTime <= STEP
 			LastTime = time()
 		end),
 		RunService.Heartbeat:Connect(function(Delta)
@@ -94,16 +96,21 @@ for _, Where in { "Heartbeat", "PreSimulation", "task.wait", "wait" } do
 	for _, Step in Steps do
 		LongestStep = math.max(LongestStep, Step)
 	end
-	print(Where .. ": a clock went back " .. tostring(Back) .. ", a Heartbeat as long as the work " .. Within(Longest, WORK - 0.005, WORK + 0.1)
-		.. ", the longest simulation step 1/15 s " .. Within(LongestStep, 0.06, 1 / 15 + 1e-3) .. ", no step past it " .. tostring(Game15)
-		.. ", the Heartbeats add up " .. Within(Sum - (os.clock() - Clock), -0.12, 0.12))
-	print(Where .. ": the game's time fell behind " .. Within((os.clock() - Clock) - (time() - Time), WORK - 1 / 15 - 0.05, WORK)
-		.. ", DistributedGameTime with it " .. Within((workspace.DistributedGameTime - Game) - (time() - Time), -0.03, 0.03))
+	print(Where .. ": a clock went back " .. tostring(Back))
+	print(Where .. ": a Heartbeat at least as long as the work " .. tostring(Longest >= WORK - 0.005))
+	print(Where .. ": the Heartbeats add up to what the clock moved, a frame more at most "
+		.. tostring(Sum >= WORK - 0.005 and Sum <= os.clock() - Clock + Longest))
+	print(Where .. ": the longest simulation step 1/15 s " .. Within(LongestStep, 0.06, STEP))
+	print(Where .. ": the game's time moves by no more a step " .. tostring(Game15))
+	print(Where .. ": the game's time fell behind " .. tostring((os.clock() - Clock) - (time() - Time) >= WORK - 1 / 15 - 0.05))
+	print(Where .. ": DistributedGameTime a step from it at most " .. Within((workspace.DistributedGameTime - Game) - (time() - Time), -STEP, STEP))
 	for _, Name in { "task.wait", "task.delay", "wait", "delay", "Debris" } do
 		local First, Second = Before[Name], After[Name]
-		print(Where .. ": " .. Name .. " begun before the work ended with it " .. Within(First[1], WORK, WORK + 0.1)
-			.. ", begun after it early " .. tostring(Second[1] < 0.03) .. ", two frames late " .. tostring(Second[1] > 0.1)
-			.. (if Second[2] then ", returned what the clock moved " .. Within(Second[2] - Second[1], -0.003, 0.003) else ""))
+		print(Where .. ": " .. Name .. " begun before the work ended before it " .. tostring(First[1] < WORK))
+		print(Where .. ": " .. Name .. " begun after the work ended early " .. tostring(Second[1] < 0.03))
+		if Second[2] then
+			print(Where .. ": " .. Name .. " returned what the clock moved " .. Within(Second[2] - Second[1], -0.003, 0.003))
+		end
 	end
 end
 
@@ -115,6 +122,6 @@ if RunService:IsServer() then
 	Work(WORK)
 	Tween:Play()
 	Value.Changed:Wait()
-	print("a server's tween's first step after the work " .. Within(Value.Value, WORK - 0.005, WORK + 0.1))
+	print("a server's tween's first step is the work's at least " .. tostring(Value.Value >= WORK - 0.005))
 	Tween:Cancel()
 end

@@ -1,0 +1,51 @@
+# Topic: a failed assertion never returns
+#
+# What it does: LUAU_ASSERT and CODEGEN_ASSERT call assertFailed, which tells the assertion handler what failed and then
+# breaks, marked as never returning. Before, the compiler had to allow for a handler that answers 0 and lets the VM run on
+# after a failed assertion, so every check in luau_execute doubled the paths behind it: with the assertions in (the tests:
+# 42-release-asserts), MSVC took minutes on lvmexecute.cpp alone. The handler's answer no longer matters; the engine's always
+# answered 1 (src/vm_assert.rs), as does a VM without one. A build without assertions is the same as before.
+#
+# Why upstream lacks it: a host's handler may answer 0 there, to go on after a failed assertion. Nothing here wants that.
+diff --git a/luau/CodeGen/include/Luau/CodeGenCommon.h b/luau/CodeGen/include/Luau/CodeGenCommon.h
+index 975e640d1..9fe81cfa8 100644
+--- a/luau/CodeGen/include/Luau/CodeGenCommon.h
++++ b/luau/CodeGen/include/Luau/CodeGenCommon.h
+@@ -4,7 +4,7 @@
+ #include "Luau/Common.h"
+ 
+ #if defined(LUAU_ASSERTENABLED)
+-#define CODEGEN_ASSERT(expr) ((void)(!!(expr) || (Luau::assertCallHandler(#expr, __FILE__, __LINE__, __FUNCTION__) && (LUAU_DEBUGBREAK(), 0))))
++#define CODEGEN_ASSERT(expr) ((void)(!!(expr) || (Luau::assertFailed(#expr, __FILE__, __LINE__, __FUNCTION__), 0)))
+ #elif defined(CODEGEN_ENABLE_ASSERT_HANDLER)
+ #define CODEGEN_ASSERT(expr) ((void)(!!(expr) || Luau::assertCallHandler(#expr, __FILE__, __LINE__, __FUNCTION__)))
+ #else
+diff --git a/luau/Common/include/Luau/Common.h b/luau/Common/include/Luau/Common.h
+index 15c2f571b..7decbedbb 100644
+--- a/luau/Common/include/Luau/Common.h
++++ b/luau/Common/include/Luau/Common.h
+@@ -66,7 +66,23 @@ LUAU_NOINLINE inline int assertCallHandler(const char* expression, const char* f
+ } // namespace Luau
+ 
+ #if !defined(NDEBUG) || defined(LUAU_ENABLE_ASSERT)
+-#define LUAU_ASSERT(expr) ((void)(!!(expr) || (Luau::assertCallHandler(#expr, __FILE__, __LINE__, __FUNCTION__) && (LUAU_DEBUGBREAK(), 0))))
++namespace Luau
++{
++
++// A failed assertion: tells the handler, whose answer does not matter, then breaks. It never returns, and the compiler knows it:
++// the code after an assertion only has the case where it held (patches/luau/44-assert-never-returns.patch)
++LUAU_NORETURN LUAU_NOINLINE inline void assertFailed(const char* expression, const char* file, int line, const char* function)
++{
++    assertCallHandler(expression, file, line, function);
++
++    // (a debugger can step over a breakpoint: it meets the next one)
++    for (;;)
++        LUAU_DEBUGBREAK();
++}
++
++} // namespace Luau
++
++#define LUAU_ASSERT(expr) ((void)(!!(expr) || (Luau::assertFailed(#expr, __FILE__, __LINE__, __FUNCTION__), 0)))
+ #define LUAU_ASSERTENABLED
+ #else
+ #define LUAU_ASSERT(expr) (void)sizeof(!!(expr))

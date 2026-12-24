@@ -446,10 +446,11 @@ fn dumped_beside_rojos(root: &Path, words: &[&str], kept: impl Fn(&str) -> bool)
 /// a node named as something its parent's `$path` made is another instance, after it ("sameName", "paths" F15, "nested");
 /// `Rojo_Target_<Property>` attributes set Ref properties to the instances whose `$id`, meta or model `id` or `Rojo_Id` they
 /// name ("refs"); a folder that a service's `$path` names gives the service the values of its init.meta.json, under the node's own
-/// ("serviceMeta")
+/// ("serviceMeta"); a folder of Terrain, StarterPlayerScripts or StarterCharacterScripts gives it what its init.meta.json has for a
+/// Folder, or, with the instance's className in it, all it has ("placeMeta")
 #[test]
 fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
-    let cases: [(&str, &[&str]); 15] = [
+    let cases: [(&str, &[&str]); 16] = [
         ("implicit", &[]),
         ("explicit", &[]),
         ("attributes", &[]),
@@ -465,6 +466,7 @@ fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
         ("sameName", &[]),
         ("refs", &["Attribute Rojo_Target_Value is of type Float64 when it was expected to be a String"]),
         ("serviceMeta", &[]),
+        ("placeMeta", &[]),
     ];
     for (case, named) in cases {
         let root = properties_case(case);
@@ -498,11 +500,162 @@ fn a_roots_service_folder_gives_the_service_its_meta_file() {
     assert!(!lines.iter().any(|line| line.starts_with("warn:")), "{lines:?}");
 }
 
-/// The init.meta.json of a service's folder where `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses the project or makes
-/// something other than the service: reported, none of its values applied, and the folder's contents mounted, from `--rojo` and
-/// `--roots`. A service's property in a file that names no className (the folder is a Folder when Rojo applies the file), another
-/// class, a folder with an init script, a file that doesn't read, a property the service lacks; a `$className` beside a folder
-/// whose file names the service's class is refused too, and the file still applied. One beside a default.project.json is not read
+/// Service folder fixture `case` run by `--rojo`, and by `--roots` but for the lines that start with one of `nodes` (what only the
+/// project file adds), has what `rojo build` 7.6.1 wrote, and says of each of `made` (a file or folder below src, the service, the class)
+/// that Rojo makes that instance of it, not the service; nothing else
+fn service_folders_are_rojos(case: &str, nodes: &[&str], made: &[(&str, &str, &str)]) {
+    for roots in [false, true] {
+        let root = properties_case(case);
+        let at = root.join(if roots { "src" } else { "default.project.json" }).to_string_lossy().into_owned();
+        let (dumped, expected, lines) = dumped_beside_rojos(&root, &[if roots { "--roots" } else { "--rojo" }, &at], |line| !roots || !nodes.iter().any(|node| line.starts_with(node)));
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(dumped, expected, "{case}, --roots: {roots}");
+        let mut warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/")).collect();
+        warnings.sort();
+        assert_eq!(warnings.len(), made.len(), "{warnings:?}");
+        for (warning, (at, service, class)) in warnings.iter().zip(made) {
+            let wanted = format!("/src/{at}: Rojo makes this a {class} named {service}, not the service; mounted so, beside the service, which gets nothing of it");
+            assert!(warning.ends_with(&wanted), "{warning}");
+        }
+    }
+}
+
+/// A service's folder that Rojo makes another instance of (an init script, an init.csv, an init.meta.json that names another class) is
+/// that instance, named as the service and beside it, with the folder's contents, the tree's nodes below the service and the meta
+/// files' values, as `rojo build` 7.6.1, 7.7.0 and 7.7.1 write it ("serviceInit"). The service gets nothing of it, which is said once for
+/// each folder; `--roots` does the same
+#[test]
+fn a_services_folder_rojo_makes_another_instance_of_stands_beside_the_service() {
+    let made = [
+        ("Lighting", "Lighting", "Model"),
+        ("ReplicatedFirst", "ReplicatedFirst", "LocalScript"),
+        ("ServerScriptService", "ServerScriptService", "Script"),
+        ("ServerStorage", "ServerStorage", "LocalizationTable"),
+        ("SoundService", "SoundService", "ModuleScript"),
+        ("StarterPlayer", "StarterPlayer", "ModuleScript"),
+        ("Workspace", "Workspace", "ModuleScript"),
+    ];
+    service_folders_are_rojos("serviceInit", &["Workspace/M#2", "Workspace/Spawn", "ServerScriptService @own", "StarterPlayer/StarterCharacterScripts"], &made);
+}
+
+/// A service's folder that holds a default.project.json is that project, as `rojo build` 7.6.1, 7.7.0 and 7.7.1 write it
+/// ("serviceProject"): its tree's `$path`, `$className`, values, `$id` and child nodes are the service's, under the values and beside the
+/// child nodes of the outer project's node; its globIgnorePaths and emitLegacyScripts are its own; a project in the project, a project
+/// file and a model file count as they do elsewhere; the folder's other files, init scripts and meta file are not read. A tree of
+/// another class is that instance beside the service. A node named as an instance of the place (Terrain, StarterPlayerScripts,
+/// StarterCharacterScripts) is that instance over a `$path` that makes a Folder, one that says Folder too, or an optional one that is missing
+#[test]
+fn a_services_folder_with_its_own_project_is_that_project() {
+    let made = [
+        ("Chat/default.project.json", "Chat", "Script"),
+        ("StarterPack/default.project.json", "StarterPack", "ModuleScript"),
+        ("Teams/default.project.json", "Teams", "Model"),
+    ];
+    service_folders_are_rojos("serviceProject", &["Lighting .Brightness", "Lighting @own", "ReplicatedStorage/K#2", "ReplicatedStorage/L#3", "Workspace/Terrain"], &made);
+}
+
+/// What `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses of a service's folder, or of Terrain's, StarterPlayerScripts' and
+/// StarterCharacterScripts' (tests/data/rojo-properties/serviceRefused.json, each with Rojo's words) is reported with its reason, and
+/// the project runs without it: `wanted` has the warnings each gives, and the lines a harness prints of what is there
+#[test]
+fn what_rojo_refuses_of_a_services_folder_is_reported() {
+    let refused: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(properties_data().join("serviceRefused.json")).unwrap()).unwrap();
+    let beside = "src/Workspace: Rojo makes this a ModuleScript named Workspace, not the service";
+    let pair = "which is a ModuleScript: Rojo takes both only when the $path is a Folder (Rojo refuses the build); mounted as the ModuleScript";
+    let init = "Gravity 196, a nil, M nil; beside: ModuleScript M";
+    // (the folder's own contents on the service, and those of the folder its project names)
+    let as_it_is = "Gravity 196, a nil, M ModuleScript; beside: nil";
+    let lib = "Gravity 196, a nil, M nil; beside: nil";
+    let placed = |folder: &str, property: &str, class: &str| {
+        format!(r#"{folder}/init.meta.json: error applying meta file (Unknown property Folder.{property}; Rojo refuses the build: it reads the file's properties as a Folder's without "className": "{class}" in it); not applied"#)
+    };
+    let wanted: &[(&str, &[&str], &str)] = &[
+        ("init.luau, $properties of the service", &[beside, "Unresolvable property in project at path default.project.json (Unknown property ModuleScript.Gravity; Rojo refuses the build)"], init),
+        ("init.luau, $className of the service", &[beside, pair], init),
+        ("init.luau, $className ModuleScript", &[beside, pair], init),
+        ("init.luau, meta names the service", &["className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build)", beside], init),
+        ("init.luau, meta gives a property of the service", &["src/Workspace/init.meta.json: error applying meta file (Unknown property ModuleScript.Gravity; Rojo refuses the build); not applied", beside], init),
+        ("init.csv that is no table", &["src/Workspace/init.csv: not a valid LocalizationTable CSV file ("], as_it_is),
+        (
+            "project, $properties of the service on a Folder",
+            &[r#"Unresolvable property in project at path src/Workspace/default.project.json (Unknown property Folder.Gravity; Rojo refuses the build: it reads the $properties as a Folder's without "$className": "Workspace" beside them)"#],
+            lib,
+        ),
+        ("project, meta of its $path gives a property of the service", &["src/Workspace/lib/init.meta.json: error applying meta file (Unknown property Folder.Gravity; Rojo refuses the build: "], lib),
+        ("project, $path to nothing", &["src/Workspace/default.project.json: $path gone names nothing r-engine can mount; not mounted"], as_it_is),
+        (
+            "project, $className beside a $path that names the service",
+            &[r#"src/Workspace/default.project.json: Workspace has "$className": "Workspace" and a $path to lib, which is a Workspace: Rojo takes both only when the $path is a Folder"#],
+            "Gravity 50, a nil, M nil; beside: nil",
+        ),
+        (
+            "project, $className beside a $path to a script",
+            &[r#"has "$className": "Workspace" and a $path to M.luau, which is a ModuleScript: Rojo takes both only"#, "src/Workspace/default.project.json: Rojo makes this a ModuleScript named Workspace, not the service"],
+            "Gravity 196, a nil, M nil; beside: ModuleScript",
+        ),
+        ("project, $className of the service in both", &["which is a Workspace: Rojo takes both only when the $path is a Folder (Rojo refuses the build); mounted as the Workspace"], "Gravity 50, a nil, M nil; beside: nil"),
+        ("project, neither $className nor $path", &["src/Workspace/default.project.json: the tree is missing some required information, a $className or a $path (Rojo refuses the build); mounted on the service"], lib),
+        ("project, not JSON", &[r#"src/Workspace/default.project.json: not a project r-engine can read (JSON with a "tree" object); the directory mounts as it is"#], "Gravity 196, a 1, M ModuleScript; beside: nil"),
+        // (the folder mounts as it is, and the file the $path names is in it: reported for each)
+        (
+            "project, a project file that has no tree",
+            &[
+                r#"src/Workspace/x.project.json: not a valid Rojo project (JSON with a "tree" object; Rojo refuses the build); not mounted"#,
+                "$path x.project.json names nothing r-engine can mount; not mounted",
+                r#"src/Workspace/x.project.json: not a valid Rojo project (JSON with a "tree" object; Rojo refuses the build); not mounted"#,
+            ],
+            as_it_is,
+        ),
+        ("project, a model file of two instances", &["Rojo currently only supports model files with one top-level instance (this one has 2)", "$path Two.rbxmx names nothing r-engine can mount; not mounted", "Rojo currently only supports model files with one top-level instance (this one has 2)"], as_it_is),
+        ("project, a file of no type", &["$path x.png names nothing r-engine can mount; not mounted"], as_it_is),
+        ("Terrain, no className", &[&placed("terrain", "WaterWaveSize", "Terrain")], lib),
+        ("Terrain, no className beside a $className", &[&placed("terrain", "WaterWaveSize", "Terrain")], lib),
+        ("Terrain folder in the service's folder", &[&placed("src/Workspace/Terrain", "WaterWaveSize", "Terrain")], as_it_is),
+        ("StarterPlayerScripts, no className", &[&placed("sps", "Nope", "StarterPlayerScripts")], lib),
+        ("StarterCharacterScripts, no className", &[&placed("scs", "Nope", "StarterCharacterScripts")], lib),
+    ];
+    assert_eq!(refused.iter().map(|entry| entry["name"].as_str().unwrap()).collect::<Vec<_>>(), wanted.iter().map(|(name, ..)| *name).collect::<Vec<_>>());
+    for (entry, (name, words, there)) in refused.iter().zip(wanted) {
+        let root = scratch("service-refused");
+        write(&root, &entry["files"].as_object().unwrap().iter().map(|(file, text)| (file.as_str(), text.as_str().unwrap())).collect::<Vec<_>>());
+        let project = serde_json::json!({ "name": "Refused", "tree": entry["tree"] }).to_string();
+        write(
+            &root,
+            &[
+                ("default.project.json", &project),
+                (
+                    "Harness.luau",
+                    "return function()\n\
+                     local beside, held = nil, ''\n\
+                     for _, child in game:GetChildren() do if child.Name == 'Workspace' and child ~= workspace then beside = child end end\n\
+                     for _, child in if beside then beside:GetChildren() else {} do held ..= ' ' .. child.Name end\n\
+                     local M, a = workspace:FindFirstChild('M'), workspace:GetAttribute('a')\n\
+                     local StarterPlayer = game:GetService('StarterPlayer')\n\
+                     for _, placed in { workspace.Terrain :: Instance, StarterPlayer.StarterPlayerScripts, StarterPlayer.StarterCharacterScripts } do a = a or placed:GetAttribute('a') end\n\
+                     if math.abs(workspace.Terrain.WaterWaveSize - 0.15) > 1e-3 then a = 'WaterWaveSize' end\n\
+                     print(`there: Gravity {math.round(workspace.Gravity)}, a {a}, M {if M then M.ClassName else nil}; beside: {if beside then beside.ClassName else nil}{held}`)\n\
+                     end",
+                ),
+            ],
+        );
+        let (summary, lines) = run_words(&["--harness", &root.join("Harness.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy(), "--mode", "edit", "--seconds", "0.05"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(summary["status"], "ok", "{name}: {lines:?}");
+        let folder = format!("{}/", root.to_string_lossy().replace('\\', "/"));
+        let warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/").replace(&folder, "")).collect();
+        assert_eq!(warnings.len(), words.len(), "{name}: {warnings:#?}");
+        for (warning, word) in warnings.iter().zip(*words) {
+            assert!(warning.contains(word), "{name}: {warning}");
+        }
+        assert!(lines.iter().any(|line| line.strip_prefix("print: there: ") == Some(*there)), "{name}: {lines:?}");
+    }
+}
+
+/// The init.meta.json of a service's folder where `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses the project: reported,
+/// none of its values applied, and the folder's contents mounted, from `--rojo` and `--roots`. A service's property in a file that
+/// names no className (the folder is a Folder when Rojo applies the file), a file that doesn't read, a property the service lacks; a
+/// `$className` beside a folder whose file names the service's class is refused too, and the file still applied. A class r-engine
+/// doesn't know, which Rojo makes, is reported so too. One beside a default.project.json is not read
 #[test]
 fn a_services_meta_file_rojo_refuses_is_reported() {
     let root = scratch("service-meta-refused");
@@ -513,30 +666,24 @@ fn a_services_meta_file_rojo_refuses_is_reported() {
                 "default.project.json",
                 r#"{ "name": "Refused", "tree": { "$className": "DataModel",
                     "Workspace": { "$path": "src/Workspace" }, "Lighting": { "$path": "src/Lighting" },
-                    "ReplicatedStorage": { "$path": "src/ReplicatedStorage" }, "ReplicatedFirst": { "$path": "src/ReplicatedFirst" },
-                    "ServerStorage": { "$path": "src/ServerStorage" }, "StarterGui": { "$path": "src/StarterGui" },
+                    "ReplicatedFirst": { "$path": "src/ReplicatedFirst" }, "StarterGui": { "$path": "src/StarterGui" },
                     "StarterPlayer": { "$path": "src/StarterPlayer" }, "SoundService": { "$path": "src/SoundService" },
                     "Teams": { "$className": "Teams", "$path": "src/Teams" } } }"#,
             ),
             ("src/Workspace/init.meta.json", r#"{ "properties": { "Gravity": 50 }, "attributes": { "a": 1 } }"#),
             ("src/Workspace/M.luau", "return 1"),
-            ("src/Lighting/init.meta.json", r#"{ "className": "Model", "attributes": { "a": 1 } }"#),
-            ("src/ReplicatedStorage/init.meta.json", r#"{ "attributes": { "a": 1 } }"#),
-            ("src/ReplicatedStorage/init.luau", "return 1"),
+            ("src/Lighting/init.meta.json", r#"{ "className": "NoSuchClass", "attributes": { "a": 1 } }"#),
             ("src/ReplicatedFirst/init.meta.json", r#"{ "attributes": { "a": 1 } }"#),
             ("src/ReplicatedFirst/default.project.json", r#"{ "name": "In", "tree": { "$path": "lib" } }"#),
             ("src/ReplicatedFirst/lib/M.luau", "return 1"),
-            ("src/ServerStorage/init.meta.json", r#"{ "className": "ServerStorage", "attributes": { "a": 1 } }"#),
-            ("src/ServerStorage/init.csv", "Key,Source,en\nK,s,x\n"),
             ("src/StarterGui/init.meta.json", r#"{ "ignoreUnknownInstances": true }"#),
-            ("src/StarterGui/init.luau", "return 1"),
             ("src/StarterPlayer/init.meta.json", r#"{ "className": "StarterPlayer", "attributes": { "a": null } }"#),
             ("src/SoundService/init.meta.json", r#"{ "className": "SoundService", "properties": { "DistanceFactor": 2, "Nope": 1 } }"#),
             ("src/Teams/init.meta.json", r#"{ "className": "Teams", "attributes": { "a": 1 } }"#),
             (
                 "Harness.luau",
                 "return function(Context)\n\
-                 for _, name in { 'Workspace', 'Lighting', 'ReplicatedStorage', 'ReplicatedFirst', 'ServerStorage', 'StarterGui', 'StarterPlayer', 'SoundService', 'Teams' } do\n\
+                 for _, name in { 'Workspace', 'Lighting', 'ReplicatedFirst', 'StarterGui', 'StarterPlayer', 'SoundService', 'Teams' } do\n\
                  if game:GetService(name):GetAttribute('a') then print('given', name) end\n\
                  end\n\
                  print('values', math.round(workspace.Gravity), math.round(game:GetService('SoundService').DistanceFactor * 100), workspace.M.ClassName)\n\
@@ -551,9 +698,7 @@ fn a_services_meta_file_rojo_refuses_is_reported() {
     let _ = std::fs::remove_dir_all(&root);
     let folder = root.to_string_lossy().replace('\\', "/");
     let refused = [
-        ("Lighting", "className is Model, not Lighting; Rojo builds an instance of Model named Lighting, not the service; not applied"),
-        ("ReplicatedStorage", "Rojo builds what init.luau makes, named ReplicatedStorage, not the service; not applied"),
-        ("ServerStorage", "className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build); not applied"),
+        ("Lighting", "className NoSuchClass is no class r-engine knows (Rojo builds an instance of that class name, named Lighting, not the service); not applied"),
         ("SoundService", "error applying meta file (Unknown property SoundService.Nope; Rojo refuses the build); not applied"),
         ("StarterPlayer", "File contained malformed init.meta.json data ("),
         (

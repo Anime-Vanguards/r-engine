@@ -212,7 +212,7 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
     let mut ground = None;
     if origin.is_finite()
         && length.is_finite()
-        && engine.state.borrow().terrain.count() != 0
+        && !engine.state.borrow().terrain.is_empty()
         && let Some(terrain) = super::terrain(engine, engine.world().workspace)
     {
         let state = engine.state.borrow();

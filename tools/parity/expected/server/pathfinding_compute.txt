@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/pathfinding_compute/20261223T153656Z-1386
+# captured: 2026-12-23
 compute none | at once error Argument 2 missing or nil
 find none | at once error Argument 2 missing or nil
 compute one | at once error Argument 2 missing or nil
@@ -130,7 +131,7 @@ pcall | waited ok true
 an error after | waited error @131: raised
 events 
 in a row true true
-at any frame true true
+at any time true true
 together 1 2 3 4 5 1
 together 1 2 3 4 5 1
-frame 8 true before wait true spawned at once true deferred after true time true
+frame true true before wait true spawned at once true deferred after true time true

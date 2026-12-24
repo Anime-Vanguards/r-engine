@@ -1,0 +1,9 @@
+{
+	"name": "In",
+	"tree": {
+		"$className": "Model",
+		"L": {
+			"$path": "lib"
+		}
+	}
+}

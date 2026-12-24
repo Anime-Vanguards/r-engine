@@ -1,8 +1,5 @@
-# engine: Roblox Studio 0.749.0.7491426, a headless play session of one server and one client in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; the clients running their core scripts)
-# captured: 2026-12-12
-# Unmeasured regression. Only the late Humanoid and the following stop (the lines starting with
-# "client: the Humanoid comes, after:" and "client: id changed:") are from the three Studio 0.751 play tests
-# in parity-loopback/character_mood_changes/2026-12-20-083659-d8f624. The other 79 lines retain their original source.
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, three sessions agree; recording parity-loopback/character_mood_changes/2026-12-20-083659-d8f624
+# captured: 2026-12-20
 client: warm true
 client: plain: played Animation1 676; playing 1 Animation1 676
 client: no FaceControls: stopped, destroyed; playing 0
@@ -38,7 +35,7 @@ client: id emptied, after: stopped, destroyed; playing 0
 client: Animation renamed: played Animation1 676; playing 1 Animation1 676
 client: Animation renamed, after: stopped, destroyed, played Other 676; playing 1 Other 676
 client: Animation replaced: stopped, destroyed, played Animation1 676; playing 1 Animation1 676
-client: Animation replaced, after: stopped, destroyed, played New 666, played New 666; playing 1 New 666
+client: Animation replaced, after: stopped, destroyed, played New 666, played New 666, played Animation 676; playing 1 New 666
 client: Animation destroyed: stopped, destroyed, played Animation1 676; playing 1 Animation1 676
 client: Animation destroyed, after: stopped, destroyed, played Animation1 676; playing 1 Animation1 676
 client: Animation added: stopped, destroyed, played Animation1 676; playing 1 Animation1 676

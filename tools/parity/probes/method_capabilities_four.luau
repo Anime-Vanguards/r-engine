@@ -1,6 +1,7 @@
 -- parity: identity=4
 -- The methods a game script may not call, of the classes that have one code at the command bar's identity (4) may call, called with
 -- nothing at all: it holds Plugin, LocalUser and PluginOrOpenCloud, and is refused the rest (r-engine: `--identity 4`, lua/capabilities.rs).
+-- not measured (not-recordable): It calls web request methods while it has Studio's own rights, which our recorder refuses to run.
 local function Answer(Method, ...)
 	local Ok, Problem = pcall(Method, ...)
 	return if Ok then "ran" else P.err(Problem)

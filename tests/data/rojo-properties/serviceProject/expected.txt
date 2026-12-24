@@ -1,0 +1,49 @@
+Chat Script
+Lighting Lighting
+Lighting .Brightness = 4
+Lighting .FogEnd = 400
+Lighting @own = boolean:true
+Lighting/Sky Sky
+ReplicatedFirst ReplicatedFirst
+ReplicatedFirst/Loader LocalScript
+ReplicatedFirst/Ref ObjectValue
+ReplicatedFirst/Ref .Value = Instance(ReplicatedStorage)
+ReplicatedFirst/Ref @Rojo_Target_Value = string:"shared"
+ReplicatedStorage ReplicatedStorage
+ReplicatedStorage @version = number:3
+ReplicatedStorage/K Folder
+ReplicatedStorage/K#2 Model
+ReplicatedStorage/L ModuleScript
+ReplicatedStorage/L#2 Folder
+ReplicatedStorage/L#3 Model
+ServerScriptService ServerScriptService
+ServerScriptService @own = number:1
+ServerScriptService/s Script
+ServerScriptService/s .RunContext = Enum.RunContext.Server
+ServerStorage ServerStorage
+ServerStorage @deep = number:1
+ServerStorage/D ModuleScript
+SoundService SoundService
+SoundService .DistanceFactor = 2
+SoundService/Group SoundGroup
+StarterGui StarterGui
+StarterPack ModuleScript
+StarterPack @made = boolean:true
+StarterPack/L ModuleScript
+StarterPlayer StarterPlayer
+StarterPlayer .CharacterWalkSpeed = 20
+StarterPlayer/StarterCharacterScripts StarterCharacterScripts
+StarterPlayer/StarterCharacterScripts @bare = boolean:true
+StarterPlayer/StarterPlayerScripts StarterPlayerScripts
+StarterPlayer/StarterPlayerScripts @walk = number:1
+StarterPlayer/StarterPlayerScripts/a LocalScript
+Teams Model
+Teams/L Folder
+Teams/L/L ModuleScript
+Workspace Workspace
+Workspace .Gravity = 50
+Workspace @biome = string:"desert"
+Workspace/L ModuleScript
+Workspace/Terrain Terrain
+Workspace/Terrain .WaterWaveSize = 0.5
+Workspace/Terrain @land = boolean:true

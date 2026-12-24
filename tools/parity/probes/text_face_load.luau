@@ -3,6 +3,7 @@
 -- Michroma (one nothing has loaded). A server lays the Michroma label out in SourceSans until its text changes; the load
 -- it starts is done for the second label (text_measure::laid_out_loading). A ScreenGui in StarterGui on a server,
 -- PlayerGui on a client; only a server's run is recorded.
+-- not measured (recording-unclear): A client stops laying out its labels at another moment in each recording, so only 6 of its 15 lines repeat.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")

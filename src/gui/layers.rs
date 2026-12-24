@@ -71,6 +71,7 @@ impl LayerOrder {
 struct Classes {
     layer_collector: ClassId,
     screen_gui: Option<ClassId>,
+    plugin_gui_service: Option<ClassId>,
     base_player_gui: Option<ClassId>,
     folder: Option<ClassId>,
 }
@@ -80,19 +81,20 @@ impl Classes {
         Some(Classes {
             layer_collector: reflection.class_id("LayerCollector")?,
             screen_gui: reflection.class_id("ScreenGui"),
+            plugin_gui_service: reflection.class_id("PluginGuiService"),
             base_player_gui: reflection.class_id("BasePlayerGui"),
             folder: reflection.class_id("Folder"),
         })
     }
 }
 
-/// The PlayerGui, CoreGui or StarterGui `from` is (or is in)
+/// The PlayerGui, CoreGui, PluginGuiService or StarterGui `from` is (or is in)
 fn container(state: &State, reflection: &Reflection, classes: &Classes, from: Option<InstanceId>) -> Option<InstanceId> {
     let base = classes.base_player_gui?;
     let mut current = from;
     while let Some(node) = current {
         let instance = state.dom.get(node)?;
-        if reflection.class(instance.class).is_a(base) {
+        if Some(instance.class) == classes.plugin_gui_service || reflection.class(instance.class).is_a(base) {
             return Some(node);
         }
         current = instance.parent;
@@ -206,7 +208,7 @@ pub fn nested_screen_guis(engine: &Engine, state: &State) -> Vec<InstanceId> {
             while let Some(node) = current {
                 let Some(holder) = state.dom.get(node) else { return false };
                 let info = reflection.class(holder.class);
-                if classes.base_player_gui.is_some_and(|base| info.is_a(base)) {
+                if Some(holder.class) == classes.plugin_gui_service || classes.base_player_gui.is_some_and(|base| info.is_a(base)) {
                     return nested;
                 }
                 if Some(holder.class) != classes.folder {
@@ -244,7 +246,7 @@ pub fn with_nested(engine: &Engine, roots: &[InstanceId]) -> Vec<InstanceId> {
 }
 
 /// The export roots of an `--all-layers` run: the enabled ScreenGuis (and plugin widgets) under the
-/// local player's PlayerGui, then those under CoreGui, each list by [`LayerOrder`] (ties in child
+/// local player's PlayerGui, then CoreGui and PluginGuiService, each list by [`LayerOrder`] (ties in child
 /// order), looking through Folders and other non-GUI containers as Roblox does, and the enabled ScreenGuis nested in
 /// GuiObjects there ([`nested_screen_guis`]; drawn whatever holds them). SurfaceGuis and BillboardGuis draw in the 3D
 /// world and are left out. `roots` (the story gui and what the run already exports) are kept: one that is not found
@@ -257,6 +259,7 @@ pub fn screen_layers(engine: &Rc<Engine>, roots: &[InstanceId]) -> Vec<InstanceI
     let game = engine.world().game;
     // (found, not made: a play run's game scripts have no CoreGui, and one made here would show up in their DataModel)
     let core_gui = services::find_service(engine, game, "CoreGui");
+    let plugins = services::find_service(engine, game, "PluginGuiService");
     let state = engine.state.borrow();
     let player_gui = engine
         .world()
@@ -267,7 +270,7 @@ pub fn screen_layers(engine: &Rc<Engine>, roots: &[InstanceId]) -> Vec<InstanceI
     let order = engine.gui.layer_order.borrow();
     let enabled = |id: InstanceId| !matches!(state.dom.raw_get(id, K::Enabled as NameId), Some(Value::Bool(false)));
     let mut result = Vec::new();
-    for container in [player_gui, core_gui].into_iter().flatten() {
+    for container in [player_gui, core_gui, plugins].into_iter().flatten() {
         let mut found = Vec::new();
         let mut stack: Vec<InstanceId> = state.dom.at(container).children.iter().rev().copied().collect();
         while let Some(id) = stack.pop() {

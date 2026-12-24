@@ -1,0 +1,13 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 11 of 13 lines all 3 sessions print alike; frame time 239.9 fps (mean 4.17 ms, sd 0.82 ms, 2.00-6.00 ms over 60 Heartbeats) / 191.6 fps (mean 5.22 ms, sd 1.26 ms, 2.00-8.03 ms over 60 Heartbeats) / 233.3 fps (mean 4.29 ms, sd 1.28 ms, 2.00-10.92 ms over 60 Heartbeats); recording parity/studio_physics_constraint_motion/2026-12-23-143459-4e9b96
+# captured: 2026-12-23
+PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees from the frame of those axes, turning at 0
+SecondaryAxis then PrimaryAxis: the block ends 15.7 degrees from the frame of those axes, turning at 0
+AnimationConstraint, MaxForce 80 towards 300 400 0: moves faster by 14 each second
+AnimationConstraint, MaxForce 80 towards 500 50 0: moves faster by 14 each second
+AnimationConstraint, MaxForce 80 towards the world's 500 0 0, Attachment0 turned 45 degrees about Z: moves faster by 10 each second
+AnimationConstraint, MaxForce 80 towards the world's 354 354 0, Attachment0 turned 45 degrees about Z: moves faster by 14 each second
+AnimationConstraint, MaxTorque 80 about Y: turns faster by 15 each second
+AnimationConstraint, MaxTorque 80 about 1 1 0: turns faster by 21 each second
+AnimationConstraint, MaxTorque 80 about 1 1 1: turns faster by 25 each second, to the nearest 5
+AnimationConstraint, MaxTorque 80 about the world's Y, Attachment0 turned 45 degrees about Z: turns faster by 20 each second, to the nearest 5
+done

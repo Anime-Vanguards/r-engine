@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.749.0.7491426, a headless play session of one server and 2 clients (each running the client's half, users 1 to 2 joined in that order) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred; the place with StarterPlayer's script folders and TextChatService's configurations, as Studio makes them; the clients running their core scripts)
-# captured: 2026-12-12
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/character_mood/20261221T065806Z-e4a8
+# captured: 2026-12-21
 server: player 1 1: Animation priority Core looped false speed 1.000 target 1.000 weight 1.000 length 0.000 in nil
 server: player 2 1: Animation priority Core looped false speed 1.000 target 1.000 weight 1.000 length 0.000 in nil
 server: npc 0

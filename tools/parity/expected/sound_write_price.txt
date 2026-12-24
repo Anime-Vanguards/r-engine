@@ -1,6 +1,5 @@
-# recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/sound_write_price/20261223T121148Z-38b3
-# captured: 2026-12-23
+# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
+# captured: 2026-11-30
 playing Playing true IsLoaded false
 playing TimePosition write dearer than three quiet writes true
 playing TimePosition written the value it holds dearer than three quiet writes true
