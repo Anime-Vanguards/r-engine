@@ -10976,6 +10976,38 @@ fn the_player_mouse_points_at_the_terrain() {
     );
 }
 
+/// A part's top level with the ground gives way to it from wherever the camera looks, and one a little higher is the Target
+#[test]
+fn a_mouse_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, 2, 0), V(1200, 4, 1200), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(1200, 2, 1200), workspace
+        local heights = { 13, 14 }
+        for i = 1, 300 do table.insert(heights, 7 + i * 0.637) end
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            local lids = {}
+            for _, height in heights do
+                for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                    camera.CFrame = CFrame.new(0, height, 0)
+                    for _ = 1, 3 do
+                        local turn = CFrame.lookAt(V(), along) * CFrame.lookAt(V(), mouse.UnitRay.Direction):Inverse()
+                        camera.CFrame = turn * camera.CFrame.Rotation + V(0, height, 0)
+                    end
+                    if mouse.Target == lid then table.insert(lids, height) end
+                end
+            end
+            assert(#lids == if rise == 0 then 0 else 3 * #heights, `{rise} over the ground, Target from {#lids} heights: {table.concat(lids, " ", 1, math.min(#lids, 8))}`)
+        end
+        "##,
+    );
+}
+
 /// A mouse on the Terrain costs what one on a part as far away does, whatever lies beyond the ground
 #[test]
 fn a_mouse_on_the_ground_pays_for_its_way_there() {

@@ -220,7 +220,8 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
         if !under.is_some_and(|(found, _)| found)
             && let Some((time, normal, _)) = super::terrain::ray(&state.terrain, origin, reach, false)
         {
-            let distance = (f64::from(length) * time) as f32;
+            // (rounded as a part's is, so that one level with the ground is as far away to the bit)
+            let distance = length * time as f32;
             if best.is_none_or(|(nearest, ..)| distance <= nearest) {
                 walks.extend(under.map(|(_, steps)| (distance, steps)));
                 ground = Some((distance, terrain, (origin.as_dvec3() + reach.as_dvec3() * time).as_vec3(), normal.as_vec3()));
