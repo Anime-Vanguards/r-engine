@@ -29,7 +29,12 @@
 //!   track, this one too, and it does not come back). Another Character, or none: stopped and destroyed, after CharacterAdded's and
 //!   CharacterRemoving's handlers. A script that stops or destroys it, or a clip that ends: it stays so until one of the changes.
 //!
-//! Not followed: several of what it needs coming in one frame each have a Play of their own in Roblox where they come as separate
+//! Not settled: the Priority. A Studio 0.751 play test's client writes Idle, whatever the asset's (nine ids, an Action one among
+//! them, three sessions of 2026-12-24); our own automation tool's sessions of the same version, two clients each, read Core
+//! (character_mood.luau), which is kept here until one of the two is known to be a player's.
+//!
+//! Not followed: another Animation put in mood before the old one is taken out, in one frame, has one Play in Studio (here two, as
+//! for the other order); several of what it needs coming in one frame each have a Play of their own in Roblox where they come as separate
 //! changes (here one); what changes in a frame's render step is seen at the next frame's start; Stopped's handlers for a client
 //! script's change run at the next frame's first flush, in Roblox in the change's own.
 //!
