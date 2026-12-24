@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_rope_winch/20261223T122533Z-bc77
+# captured: 2026-12-23
+WinchSpeed 2: Length changes by -0.5 a second and the load's distance by -0.5
+WinchSpeed 4: Length changes by -1 a second and the load's distance by -1
+WinchSpeed 8: Length changes by -2 a second and the load's distance by -2
+letting out to 18 for 4 seconds: the load is at 18.0, ahead of Length true
+the winch off: the load is back at Length true
+WinchForce 1000 under the load's weight of 1570: it falls past Length true
+a slack rope with a winch: its load falls freely true
+and hangs from it: Length 8.5, distance 8.5
+done

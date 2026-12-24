@@ -16,8 +16,8 @@
 //!   those further on still stop it (tools/parity/probes/studio_terrain_casts.luau).
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
-//! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 98 read another
-//! material, and 60 another height as well, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
+//! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
+//! material, and 60 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
 //! the next PostSimulation; here it does at once.
 use glam::{DVec3, IVec3, Vec3};
 
@@ -160,14 +160,21 @@ pub(super) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore
         let drop = if wet { DVec3::Y * WATER_DROP } else { DVec3::ZERO };
         // (a cell's faces reach the centres of the cells around it)
         let cells = |at: DVec3| (at + drop) / f64::from(CELL) - 0.5;
-        let mut boxes = vec![((cells(from).floor()).as_ivec3(), cells(to).ceil().as_ivec3())];
+        let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
+        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction);
+        // (the chunks that hold cells, the one the shape comes to first last: however large the box, there are no more than those)
+        let (first, last) = (cells(from).floor().as_ivec3(), cells(to).ceil().as_ivec3());
+        let mut chunks = Vec::new();
+        voxels.chunks_within(first.div_euclid(IVec3::splat(CHUNK)), last.div_euclid(IVec3::splat(CHUNK)), |chunk| {
+            let (low, high) = ((chunk * CHUNK).max(first), (chunk * CHUNK + CHUNK - 1).min(last));
+            chunks.extend(enters(low, high).map(|enter| (enter, low, high)));
+        });
+        chunks.sort_unstable_by(|(a, low, _), (b, other, _)| b.total_cmp(a).then_with(|| other.to_array().cmp(&low.to_array())));
+        let mut boxes: Vec<_> = chunks.into_iter().map(|(_, low, high)| (low, high)).collect();
         while let Some((low, high)) = boxes.pop() {
-            let chunk = low.div_euclid(IVec3::splat(CHUNK));
-            if chunk == high.div_euclid(IVec3::splat(CHUNK)) && !voxels.holds(chunk) {
-                continue;
-            }
-            let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
-            let Some(enter) = meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction) else { continue };
+            #[cfg(test)]
+            LOOKED.with(|looked| looked.set(looked.get() + 1));
+            let Some(enter) = enters(low, high) else { continue };
             if best.is_some_and(|(time, ..)| time < enter) {
                 continue;
             }
@@ -265,6 +272,12 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
         })
     });
     best
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The boxes of cells [`sweep`] looked at
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Where a ray meets a triangle's outer side: the share of `direction`, the normal, and the corners' weights there
@@ -377,6 +390,36 @@ mod tests {
         faces(&voxels, IVec3::ZERO, |_, _| panic!("Water has a surface"));
     }
 
+    /// One cell two million studs out, inside a box of 30 trillion chunks
+    #[test]
+    fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
+        let mut voxels = Voxels::default();
+        voxels.set(IVec3::new(500_000, 0, 0), Cell { material: index("Grass"), occupancy: 255 });
+        let looked = |reach: f32, voxels: &Voxels| {
+            LOOKED.with(|looked| looked.set(0));
+            assert!(sweep(voxels, Vec3::splat(-reach), Vec3::splat(reach), Vec3::NEG_Y, false, |_, _| None).is_none());
+            LOOKED.with(std::cell::Cell::get)
+        };
+        assert_eq!(looked(1e6, &voxels), 0, "out of reach");
+        let found = looked(3e6, &voxels);
+        // (its chunk halved down to its cells, once for the ground and once for Water)
+        assert!((1..=2 * (2 * 4096 - 1)).contains(&found), "{found} boxes for one cell");
+        for at in 1..=9 {
+            voxels.set(IVec3::new(500_000 - at * 50_000, 0, 0), Cell { material: index("Grass"), occupancy: 255 });
+        }
+        let ten = looked(3e6, &voxels);
+        assert!(ten <= found * 10, "{ten} boxes for ten cells, {found} for one");
+        let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
+        let vm = mlua::Lua::new();
+        crate::lua::start(&vm, &engine).unwrap();
+        crate::world::tests::run(&vm, &engine, r#"
+            workspace.Terrain:FillBlock(CFrame.new(2000002, 2, 2), Vector3.one * 4, Enum.Material.Grass)
+            local grow = RaycastParams.new()
+            grow.SizeGradient = 1000000
+            assert(workspace:Spherecast(Vector3.zero, 1, -Vector3.yAxis, grow) == nil)
+        "#);
+    }
+
     /// "water", "from" and the filters: a full Water cell's surface lies at its top, the ground's 2 studs over its own
     #[test]
     fn rays_meet_the_ground_and_its_water_from_outside() {
@@ -404,6 +447,12 @@ mod tests {
             assert(workspace:Raycast(V(1e30, 50, 0), V(0, -100, 0)) == nil, "past every cell")
             local part, at, normal, material = workspace:FindPartOnRay(Ray.new(wet, down), nil, false, true)
             assert(part == terrain and math.abs(at.Y - 2) < 1e-4 and normal == Vector3.yAxis and material == M.Sand)
+            for ignore, y in { ["true"] = 2, ["false"] = 8, [1] = 2, [0] = 8, [-0.5] = 2 } do
+                local ray, seen = Ray.new(wet, down), {}
+                seen[1], seen[2], seen[3] = select(2, workspace:FindPartOnRay(ray, nil, false, ignore)),
+                    select(2, workspace:FindPartOnRayWithIgnoreList(ray, {}, false, ignore)), select(2, workspace:FindPartOnRayWithWhitelist(ray, { terrain }, ignore))
+                for i = 1, 3 do assert(math.abs(seen[i].Y - y) < 1e-4, `ignoring water {ignore}: {seen[i]}`) end
+            end
             local lid = Instance.new("Part")
             lid.Anchored, lid.Position, lid.Parent = true, V(15.7, 5, 0.3), workspace
             assert(workspace:Raycast(V(15.7, 50, 0.3), down).Instance == lid, "the part above")
@@ -452,6 +501,7 @@ mod tests {
             assert(workspace:Spherecast(over, 1.5, down).Instance == lid, "the part above")
             lid.Position = V(33, 5, 32)
             met(workspace:Spherecast(over, 1.5, down), 32.5, up)
+            met(workspace:Raycast(over, down), 34, up)
             terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
             assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
         "#);

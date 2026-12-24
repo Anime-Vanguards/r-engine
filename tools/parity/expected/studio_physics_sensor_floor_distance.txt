@@ -1,0 +1,10 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_sensor_floor_distance/20261223T122321Z-15b3
+# captured: 2026-12-23
+a root 2, 2, 1 up 0 1.00 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+a root 2, 5, 1 up 0 1.00 0, SearchDistance 3: finds floors from 2.45 to 5.2 below its centre
+a root 2, 1, 1 up 0 1.00 0, SearchDistance 3: finds floors from 0.7 to 3.45 below its centre
+a root 2, 5, 1 up -1.00 0 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+a root 2, 2, 1 up -0.50 0.87 0, SearchDistance 3: finds floors from 1.2 to 3.95 below its centre
+nothing in reach: nil 0, 1, 0 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 Enum.Material.Air
+done

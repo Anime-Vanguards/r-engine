@@ -1295,6 +1295,7 @@ fn sweep_growing_sphere(solid: &Solid, center: Vec3, radius: f32, gradient: f32,
 /// swept box costs the work clock as one part met.
 fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
     let index = take_in_of(engine, world)?;
+    let ground = shape_on_terrain(engine, world, filter, moving, direction);
     let gradient = filter.gradient;
     let (center, extent) = moving.reach(gradient);
     let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
@@ -1321,6 +1322,7 @@ fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Gr
         }
         best
     });
+    let hit = nearer(hit, ground);
     charge_cast(engine, (usize::from(hit.is_some()), usize::from(hit.is_some())), crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
     hit
 }
@@ -1501,12 +1503,15 @@ fn optional_object(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
     }
 }
 
-/// A bool argument (FindPartOnRay's terrainCellsAreCubes and ignoreWater, which r-engine's world has no use for): nil, a boolean, a
+/// A bool argument (FindPartOnRay's terrainCellsAreCubes, which r-engine's world has no use for, and ignoreWater): nil, a boolean, a
 /// number, or the string "true" or "false" (measured: "1" raises "Unable to cast string to bool").
-fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<(), Flow> {
+fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
     match args.get(at) {
-        LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => Ok(()),
-        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(()),
+        LuaValue::Nil => Ok(false),
+        LuaValue::Boolean(value) => Ok(*value),
+        LuaValue::Number(value) => Ok(*value != 0.0),
+        LuaValue::Integer(value) => Ok(*value != 0),
+        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(text.as_bytes().as_ref() == b"true"),
         value => raise(format!("Unable to cast {} to bool", super::camera::cast_name(engine, value))),
     }
 }
@@ -1624,8 +1629,9 @@ pub(super) fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterat
 /// objects_arg takes one (nil holes skipped, a table in it "Unable to cast value to Object": measured).
 fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Args, listed: bool, include: bool) -> Result<LuaMultiValue, Flow> {
     let bools = if include { 3 } else { 4 };
-    for at in (3..=bools).rev() {
-        bool_argument(engine, args, at)?;
+    let ignore_water = bool_argument(engine, args, bools)?;
+    if bools > 3 {
+        bool_argument(engine, args, 3)?;
     }
     let mut entries = None;
     let list = if listed {
@@ -1645,7 +1651,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     let (origin, direction) = ray_argument(engine, args, 1)?;
     let mut filter = query_cache(engine).spare.take();
     filter.read_list(engine, world, &list, include);
-    filter.ignore_water = matches!(args.get(bools), LuaValue::Boolean(true));
+    filter.ignore_water = ignore_water;
     // (its call and its list cost a client more than a Raycast's; its walk, the parts it meets and its filter's checks as a
     // Raycast's: cost.rs FIND_PART_ON_RAY)
     charge_query(engine, crate::cost::FIND_PART_ON_RAY + entries.map_or(0.0, |entries| crate::cost::FIND_PART_ON_RAY_LIST + entries as f64 * crate::cost::FIND_PART_ON_RAY_LISTED));
@@ -1828,17 +1834,18 @@ fn nearest_on_face(solid: &Solid, normal: Vec3, point: Vec3) -> Option<Vec3> {
 /// exact ties so: measured, grid_order "ties", where a Spherecast takes a level-1 part before a level-0 one with the same top, as
 /// a box walk of its swept box starting on level 2 gives them; inferred, its walk not measured further), tested by `cast` for the
 /// hit and by [`cast_counts`] for what its path (along `direction`, `enter` the shape's entry test) meets. It takes in
-/// `world`'s parts ([`take_in_of`]); a WorldModel outside the DataModel has none.
+/// `world`'s parts ([`take_in_of`]); a WorldModel outside the DataModel has none. `ground` is where the shape meets the Terrain.
 #[allow(clippy::too_many_arguments)]
-fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction: Vec3, enter: impl Fn(&Entry, f32) -> Option<f32>, swept: Option<(Vec3, Vec3)>, moving: Sweep<'_>, cast: impl Fn(&State, &[(InstanceId, Entry)]) -> Option<Hit>) -> (Option<Hit>, (usize, usize)) {
+fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction: Vec3, enter: impl Fn(&Entry, f32) -> Option<f32>, swept: Option<(Vec3, Vec3)>, moving: Sweep<'_>, ground: Option<Hit>, cast: impl Fn(&State, &[(InstanceId, Entry)]) -> Option<Hit>) -> (Option<Hit>, (usize, usize)) {
     let Some(index) = take_in_of(engine, world) else { return (None, (0, 0)) };
     let then = |near: &[(InstanceId, Entry)]| {
         let state = engine.state.borrow();
         let hit = moving.cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry), |parts| cast(&state, parts));
+        let hit = nearer(hit, ground);
         let (met, admitted, walks) = cast_counts(&state, near.iter().map(|(part, entry)| (*part, entry)), filter, hit.map(|hit| hit.distance), direction.length(), &enter, |_, _| 1);
         drop(state);
         charge_query(engine, walks);
-        (hit, (met, admitted))
+        (hit, with_ground((met, admitted), hit, ground))
     };
     match swept {
         Some((lo, hi)) => walk_box(engine, index, lo, hi, grid::ANCHORED, |near, _| then(near)),
@@ -1852,15 +1859,14 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
         return None;
     }
     if filter.gradient != 0.0 {
-        let moving = Growing::Sphere(center, radius);
-        let hit = cast_growing(engine, world, filter, &moving, direction, None);
-        return shape_on_terrain(engine, world, filter, || moving, direction, hit);
+        return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None);
     }
     let swept = (center.min(center + direction) - Vec3::splat(radius), center.max(center + direction) + Vec3::splat(radius));
     let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
-    let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, None));
+    let ground = shape_on_terrain(engine, world, filter, &Growing::Sphere(center, radius), direction);
+    let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), ground, |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, None));
     charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
-    shape_on_terrain(engine, world, filter, || Growing::Sphere(center, radius), direction, hit)
+    hit
 }
 
 /// A Raycast's hit and what it is charged for: its world's ray walk along its path cut at [`RAY_CUT`] ([`walk_ray`]), the first of
@@ -1870,7 +1876,8 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// parts ([`take_in_of`]).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
     let reach = cut(direction);
-    let Some(index) = take_in_of(engine, world) else { return on_terrain(engine, world, filter, origin, reach, None) };
+    let index = take_in_of(engine, world)?;
+    let ground = on_terrain(engine, world, filter, origin, reach);
     let (hit, counts, walk) = walk_ray(engine, index, origin, reach, |near, passed| {
         let state = engine.state.borrow();
         let parts = || near.iter().map(|(part, entry, _)| (*part, entry));
@@ -1893,16 +1900,18 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             None => surface(solid),
         };
         let hit = cast_ray_by(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, intersect);
+        let hit = nearer(hit, ground);
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
         let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
+        let (met, admitted) = with_ground((met, admitted), hit, ground);
         (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
     });
     charge_query(engine, counts.2);
     charge_cast(engine, (counts.0, counts.1), crate::cost::RAY_MET, crate::cost::RAY_CROSSED, 0);
     charge_ray_walk(engine, walk);
-    on_terrain(engine, world, filter, origin, reach, hit)
+    hit
 }
 
 /// The Terrain, when `filter` lets a cast in `world` meet it (measured: tools/parity/probes/studio_terrain_surface.luau, and that the
@@ -1916,27 +1925,38 @@ fn seen_terrain(engine: &Engine, world: InstanceId, filter: &Filter) -> Option<I
     (filter.groups_pass(&state, part) && filter.admits(&state, part)).then_some(part)
 }
 
-/// The Terrain's surface where a ray meets it no later than `hit`, else `hit` (in Studio a part's top level with the ground gives way to
-/// it for a ray, a sphere and most boxes)
-fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
-    let Some(part) = seen_terrain(engine, world, filter) else { return hit };
-    let Some((time, normal, material)) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water) else { return hit };
-    let distance = (f64::from(direction.length()) * time) as f32;
-    if hit.is_some_and(|hit| hit.distance < distance) {
-        return hit;
+/// The first of a cast's hits on a part and on the Terrain (in Studio a part's top level with the ground gives way to it for a ray, a
+/// sphere and most boxes)
+fn nearer(part: Option<Hit>, ground: Option<Hit>) -> Option<Hit> {
+    match (part, ground) {
+        (Some(part), Some(ground)) => Some(if part.distance < ground.distance { part } else { ground }),
+        (part, ground) => part.or(ground),
     }
+}
+
+/// [`cast_counts`]' parts with the ground, which is met as a part is where it is the hit (own: no client's cast on terrain was timed)
+fn with_ground((met, admitted): (usize, usize), hit: Option<Hit>, ground: Option<Hit>) -> (usize, usize) {
+    let on_ground = usize::from(hit.is_some_and(|hit| ground.is_some_and(|ground| ground.part == hit.part)));
+    (met + on_ground, admitted + on_ground)
+}
+
+/// The Terrain's surface where a ray meets it
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+    let part = seen_terrain(engine, world, filter)?;
+    let (time, normal, material) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water)?;
+    let distance = (f64::from(direction.length()) * time) as f32;
     let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
     Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
 }
 
-/// The Terrain's surface where a cast shape meets it no later than `hit`, else `hit` (measured: tools/parity/probes/studio_terrain_casts.luau).
+/// The Terrain's surface where a cast shape meets it (measured: tools/parity/probes/studio_terrain_casts.luau).
 /// A box or a wedge touches a triangle where the GJK witness says, as it does a part's box; a cylinder is cast as its box, as
 /// against parts.
-fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: impl FnOnce() -> Growing, direction: Vec3, hit: Option<Hit>) -> Option<Hit> {
-    let Some(part) = seen_terrain(engine, world, filter) else { return hit };
-    let (moving, gradient, along) = (moving(), f64::from(filter.gradient), direction.as_dvec3());
+fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3) -> Option<Hit> {
+    let part = seen_terrain(engine, world, filter)?;
+    let (gradient, along) = (f64::from(filter.gradient), direction.as_dvec3());
     let (center, reach) = moving.reach(filter.gradient);
-    let found = super::terrain::sweep(&engine.state.borrow().terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match &moving {
+    let found = super::terrain::sweep(&engine.state.borrow().terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
         Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
         Growing::Shape(shapes) => {
             let [shape, own] = &**shapes;
@@ -1947,11 +1967,8 @@ fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving:
             Some((time, normal, point.unwrap_or_else(|| convex::contact(&grown.moved(along * time), normal, &triangle).as_dvec3())))
         }
     });
-    let Some((time, normal, point, material)) = found else { return hit };
+    let (time, normal, point, material) = found?;
     let distance = (along.length() * time) as f32;
-    if hit.is_some_and(|hit| hit.distance < distance) {
-        return hit;
-    }
     Some(Hit { part, position: point.as_vec3(), normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
 }
 
@@ -2195,7 +2212,6 @@ pub fn install(engine: &Rc<Engine>) {
         let growing = || Growing::Shape(Box::new([shape(size), shape(own)]));
         if filter.gradient != 0.0 {
             let hit = cast_growing(engine, world, &filter, &growing(), direction, None);
-            let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
@@ -2205,9 +2221,9 @@ pub fn install(engine: &Rc<Engine>) {
         let swept = box_extent(&frame, size).map(|extent| (center.min(center + direction) - extent, center.max(center + direction) + extent));
         let moving = cast_shape(&frame, size);
         let enter = |entry: &Entry, extra: f32| sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t);
-        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
+        let ground = seen_terrain(engine, world, &filter).and_then(|_| shape_on_terrain(engine, world, &filter, &growing(), direction));
+        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
         charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
-        let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -2270,7 +2286,6 @@ pub fn install(engine: &Rc<Engine>) {
         if filter.gradient != 0.0 {
             charge_query(engine, crate::cost::SHAPECAST_CALL);
             let hit = cast_growing(engine, world, &filter, &growing(), direction, Some(part));
-            let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
@@ -2283,7 +2298,8 @@ pub fn install(engine: &Rc<Engine>) {
             Shape::Ball(radius) => ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t),
             _ => sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t),
         };
-        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), |state, near| match cast.shape {
+        let ground = seen_terrain(engine, world, &filter).and_then(|_| shape_on_terrain(engine, world, &filter, &growing(), direction));
+        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), ground, |state, near| match cast.shape {
             Shape::Ball(radius) => cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, Some(part)),
             Shape::Wedge(_) | Shape::CornerWedge(_) => cast_polytope(near, |part, entry| filter.sees(state, part, entry), &cast.polytope(), direction, Some(part)),
             _ => cast_box(near, |part, entry| filter.sees(state, part, entry), &cast.frame, cast.half_extents() * 2.0, direction, Some(part)),
@@ -2291,7 +2307,6 @@ pub fn install(engine: &Rc<Engine>) {
         let first = if matches!(cast.shape, Shape::Ball(_)) { crate::cost::SPHERE_MET } else { crate::cost::BLOCK_MET };
         charge_query(engine, crate::cost::SHAPECAST_CALL);
         charge_cast(engine, counts, first, crate::cost::BLOCK_CROSSED, crate::cost::kind::DEFAULTED);
-        let hit = shape_on_terrain(engine, world, &filter, growing, direction, hit);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));

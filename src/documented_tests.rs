@@ -1399,3 +1399,176 @@ fn some_gamepad_keys_have_no_string() {
         assert_eq!(key_string(key, false, None), key);
     }
 }
+
+/// UserInputService:GetImageForKeyCode with GamepadEnabled false and no connected gamepad brand: measured via the public
+/// scripting API in Studio 0.751.0.7511598 on Windows (tools/parity/expected/key_images.txt), identical across all
+/// 292 keys in Edit, Play client and Play server (24 DefaultController `@2x.png` content strings, 268 empty strings, no errors)
+#[test]
+fn get_image_for_key_code_matches_default_desktop_measurement() {
+    let source = r##"
+        local UIS = game:GetService("UserInputService")
+        assert(not UIS.GamepadEnabled, "expected GamepadEnabled false")
+        local Mapped = {
+            ButtonX = true, ButtonUp = true, ButtonCenter = true, ButtonA = true, ButtonR1 = true, ButtonRight = true,
+            DPadRight = true, ButtonLeft = true, ButtonDown = true, DPadDown = true, Thumbstick2 = true, ButtonL2 = true,
+            ButtonStart = true, ButtonBack = true, ButtonR2 = true, DPadLeft = true, DPadUp = true, ButtonSelect = true,
+            ButtonL1 = true, ButtonR3 = true, Thumbstick1 = true, ButtonL3 = true, ButtonY = true, ButtonB = true,
+        }
+        local Items = Enum.KeyCode:GetEnumItems()
+        assert(#Items == 292, `expected 292 KeyCodes, got {#Items}`)
+        local NonEmpty, Empty = 0, 0
+        for _, Item in Items do
+            local Got = UIS:GetImageForKeyCode(Item)
+            assert(typeof(Got) == "string", Item.Name)
+            if Mapped[Item.Name] then
+                local Expected = `rbxasset://textures/ui/Controls/DefaultController/{Item.Name}@2x.png`
+                assert(Got == Expected, `{Item.Name}: {Got}, not {Expected}`)
+                NonEmpty += 1
+            else
+                assert(Got == "", `{Item.Name}: expected empty string, got {Got}`)
+                Empty += 1
+            end
+        end
+        assert(NonEmpty == 24 and Empty == 268, `{NonEmpty} / {Empty}`)
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.A) == "")
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.Space) == "")
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.Unknown) == "")
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.Thumbstick1Up) == "")
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.Thumbstick2Right) == "")
+        assert(UIS:GetImageForKeyCode("ButtonA") == "rbxasset://textures/ui/Controls/DefaultController/ButtonA@2x.png")
+        assert(UIS:GetImageForKeyCode(Enum.KeyCode.ButtonA.Value) == "rbxasset://textures/ui/Controls/DefaultController/ButtonA@2x.png")
+        assert(UIS:GetImageForKeyCode("A") == "")
+
+        local function Refused(Expected, ...)
+            local Ok, Message = pcall(UIS.GetImageForKeyCode, ...)
+            assert(not Ok and Message == Expected, `{Ok} {Message}, not {Expected}`)
+        end
+        Refused("Argument 1 missing or nil", UIS)
+        Refused("Argument 1 missing or nil", UIS, nil)
+        Refused("Unable to cast string to KeyCode", UIS, "Nope")
+        Refused("Unable to cast double to KeyCode", UIS, 999999)
+        Refused("Unable to cast UserInputType to KeyCode", UIS, Enum.UserInputType.Keyboard)
+        Refused("Unable to cast bool to KeyCode", UIS, true)
+        Refused("Unable to cast Array to KeyCode", UIS, {})
+        Refused("Expected ':' not '.' calling member function GetImageForKeyCode", Enum.KeyCode.ButtonA)
+    "##;
+
+    let edit = Options { unemulated: crate::UnemulatedMode::Report, ..Options::default() };
+    let mut play_client = client();
+    play_client.unemulated = crate::UnemulatedMode::Report;
+    let mut play_server = server();
+    play_server.unemulated = crate::UnemulatedMode::Report;
+    let mut strict_client = client();
+    strict_client.unemulated = crate::UnemulatedMode::Error;
+
+    for options in [edit, play_client, play_server, strict_client] {
+        assert_eq!(run(options, source, 0.0), NOTHING);
+    }
+}
+
+/// UserInputService:GetImageForKeyCode retains explicit unemulated/stand-in signaling when a gamepad brand is connected or
+/// GamepadEnabled is true (unmeasured), without assuming DefaultController results for connected brands, while preserving
+/// argument validation and GetStringForKeyCode
+#[test]
+fn get_image_for_key_code_preserves_unemulated_signaling_for_connected_gamepads_and_brands() {
+    use crate::services::{GamepadBrand, key_image, key_string};
+
+    assert_eq!(key_image("ButtonA", None), Some("rbxasset://textures/ui/Controls/DefaultController/ButtonA@2x.png"));
+    assert_eq!(key_image("A", None), Some(""));
+    assert_eq!(key_image("Thumbstick1Up", None), Some(""));
+    for brand in [GamepadBrand::Xbox, GamepadBrand::PlayStation] {
+        assert_eq!(key_image("ButtonA", Some(brand)), None);
+        assert_eq!(key_image("A", Some(brand)), None);
+    }
+
+    let run_with_brand = |options: Options, brand: Option<GamepadBrand>, source: &str| -> Vec<String> {
+        let engine = Engine::new(options).expect("engine");
+        engine.gamepad_brand.set(brand);
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        let script = {
+            let mut state = engine.state.borrow_mut();
+            let class = engine.reflection.class_id("ModuleScript").unwrap();
+            super::instance::create_named(&mut state, &engine.reflection, class, "Test")
+        };
+        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+        let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+            panic!("test script failed: {message}");
+        }
+        if let Err(message) = call.finish(&lua, &engine) {
+            panic!("test script failed: {message}");
+        }
+        let output = &engine.state.borrow().output;
+        let errors: Vec<_> = output.entries.iter().filter(|entry| entry.kind == "error").map(|entry| entry.message.to_string()).collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        output.entries.iter().filter(|entry| entry.kind == "missing").map(|entry| entry.message.to_string()).collect()
+    };
+
+    // Invalid/missing arguments still fail validation before recording missing, even with a connected brand
+    let invalid_only = r##"
+        local UIS = game:GetService("UserInputService")
+        local Ok1, Msg1 = pcall(UIS.GetImageForKeyCode, UIS)
+        assert(not Ok1 and Msg1 == "Argument 1 missing or nil", tostring(Msg1))
+        local Ok2, Msg2 = pcall(UIS.GetImageForKeyCode, UIS, "Nope")
+        assert(not Ok2 and Msg2 == "Unable to cast string to KeyCode", tostring(Msg2))
+    "##;
+    for brand in [GamepadBrand::Xbox, GamepadBrand::PlayStation] {
+        let mut report = client();
+        report.unemulated = crate::UnemulatedMode::Report;
+        assert_eq!(run_with_brand(report, Some(brand), invalid_only), NOTHING);
+
+        let mut report = client();
+        report.unemulated = crate::UnemulatedMode::Report;
+        let expected_button_str = key_string("ButtonA", false, Some(brand));
+        let source = format!(
+            r##"
+            local UIS = game:GetService("UserInputService")
+            assert(UIS:GetImageForKeyCode(Enum.KeyCode.ButtonA) == "")
+            assert(UIS:GetImageForKeyCode(Enum.KeyCode.A) == "")
+            assert(UIS:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "{expected_button_str}")
+            "##
+        );
+        assert_eq!(run_with_brand(report, Some(brand), &source), ["UserInputService.GetImageForKeyCode is not emulated"]);
+
+        let mut strict = client();
+        strict.unemulated = crate::UnemulatedMode::Error;
+        let strict_source = r##"
+            local UIS = game:GetService("UserInputService")
+            local Suffix = "UserInputService.GetImageForKeyCode is not emulated"
+            local Ok, Message = pcall(UIS.GetImageForKeyCode, UIS, Enum.KeyCode.ButtonA)
+            assert(not Ok and string.sub(Message, -#Suffix) == Suffix, tostring(Message))
+        "##;
+        assert_eq!(run_with_brand(strict, Some(brand), strict_source), ["UserInputService.GetImageForKeyCode is not emulated"]);
+    }
+
+    // GamepadEnabled = true (gamepad device or explicit input flag) is unmeasured and reports missing
+    let configures: [fn(&mut Options); 2] = [
+        |o| o.profile.device.kind = Some(crate::client_profile::DeviceKind::Gamepad),
+        |o| o.profile.device.inputs.gamepad = Some(true),
+    ];
+    for configure in configures {
+        let mut report = client();
+        report.unemulated = crate::UnemulatedMode::Report;
+        configure(&mut report);
+        let report_source = r##"
+            local UIS = game:GetService("UserInputService")
+            assert(UIS.GamepadEnabled)
+            assert(UIS:GetImageForKeyCode(Enum.KeyCode.ButtonA) == "")
+            assert(UIS:GetImageForKeyCode(Enum.KeyCode.A) == "")
+        "##;
+        assert_eq!(run_with_brand(report, None, report_source), ["UserInputService.GetImageForKeyCode is not emulated"]);
+
+        let mut strict = client();
+        strict.unemulated = crate::UnemulatedMode::Error;
+        configure(&mut strict);
+        let strict_source = r##"
+            local UIS = game:GetService("UserInputService")
+            local Suffix = "UserInputService.GetImageForKeyCode is not emulated"
+            local Ok, Message = pcall(UIS.GetImageForKeyCode, UIS, Enum.KeyCode.ButtonA)
+            assert(not Ok and string.sub(Message, -#Suffix) == Suffix, tostring(Message))
+        "##;
+        assert_eq!(run_with_brand(strict, None, strict_source), ["UserInputService.GetImageForKeyCode is not emulated"]);
+    }
+}

@@ -1,0 +1,24 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_sensor_ladder_reach/20261223T122331Z-bc77
+# captured: 2026-12-23
+a root 2, 2, 1, SearchDistance 0.5: finds a truss whose face is from 0.02 to 0.72 from its centre, 15 of 131 places
+a root 2, 2, 1, SearchDistance 1: finds a truss whose face is from 0.02 to 1.47 from its centre, 30 of 131 places
+a root 2, 2, 1, SearchDistance 2: finds a truss whose face is from 0.02 to 2.97 from its centre, 60 of 131 places
+a root 2, 2, 1, SearchDistance 3: finds a truss whose face is from 0.02 to 4.47 from its centre, 90 of 131 places
+a root 2, 4, 1, SearchDistance 0.5: finds a truss whose face is from 0.02 to 0.72 from its centre, 15 of 131 places
+a root 2, 4, 1, SearchDistance 1: finds a truss whose face is from 0.02 to 1.47 from its centre, 30 of 131 places
+a root 2, 4, 1, SearchDistance 2: finds a truss whose face is from 0.02 to 2.97 from its centre, 60 of 131 places
+a root 2, 4, 1, SearchDistance 3: finds a truss whose face is from 0.02 to 4.47 from its centre, 90 of 131 places
+a root 4, 2, 1, SearchDistance 0.5: finds a truss whose face is from 0.02 to 0.72 from its centre, 15 of 131 places
+a root 4, 2, 1, SearchDistance 1: finds a truss whose face is from 0.02 to 1.47 from its centre, 30 of 131 places
+a root 4, 2, 1, SearchDistance 2: finds a truss whose face is from 0.02 to 2.97 from its centre, 60 of 131 places
+a root 4, 2, 1, SearchDistance 3: finds a truss whose face is from 0.02 to 4.47 from its centre, 90 of 131 places
+a root 2, 2, 3, SearchDistance 0.5: finds a truss whose face is from 0.02 to 0.72 from its centre, 15 of 131 places
+a root 2, 2, 3, SearchDistance 1: finds a truss whose face is from 0.02 to 1.47 from its centre, 30 of 131 places
+a root 2, 2, 3, SearchDistance 2: finds a truss whose face is from 0.02 to 2.97 from its centre, 60 of 131 places
+a root 2, 2, 3, SearchDistance 3: finds a truss whose face is from 0.02 to 4.47 from its centre, 90 of 131 places
+a root 1, 1, 1, SearchDistance 0.5: finds a truss whose face is from 0.02 to 0.72 from its centre, 15 of 131 places
+a root 1, 1, 1, SearchDistance 1: finds a truss whose face is from 0.02 to 1.47 from its centre, 30 of 131 places
+a root 1, 1, 1, SearchDistance 2: finds a truss whose face is from 0.02 to 2.97 from its centre, 60 of 131 places
+a root 1, 1, 1, SearchDistance 3: finds a truss whose face is from 0.02 to 4.47 from its centre, 90 of 131 places
+done

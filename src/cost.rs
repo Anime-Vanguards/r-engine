@@ -3969,6 +3969,7 @@ unsafe extern "C-unwind" {
     fn lua_setworkexempt(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
     fn lua_workmute(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
     fn lua_setworkcounting(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
+    fn lua_setworknative(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
     fn lua_setsafesandbox(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
     fn lua_setsafeglobalbase(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
     fn lua_setgcclock(state: *mut mlua::ffi::lua_State, clock: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> f64>, ud: *mut std::ffi::c_void);
@@ -4105,6 +4106,14 @@ pub fn set_work_counting(lua: &mlua::Lua, on: bool) {
                 lua_setgcclock(state, None, std::ptr::null_mut());
             }
         });
+    }
+}
+
+/// Whether chunks loaded from here on count what a code generator would compile as native code, so it is priced with
+/// [`NATIVE_OPS`] (patches/luau/43-work-native-switch.patch): off for a VM of a device that runs no native code.
+pub fn set_work_native(lua: &mlua::Lua, on: bool) {
+    unsafe {
+        let _ = lua.exec_raw::<()>((), |state| lua_setworknative(state, on as std::ffi::c_int));
     }
 }
 
