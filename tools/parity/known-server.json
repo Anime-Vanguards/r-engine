@@ -351,12 +351,16 @@
 	],
 	"plugin_services": [
 		{
-			"line": "sweep get 17 ",
-			"why": "Studio's own code (identity 4) gets six Studio services r-engine has no class of (InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the dump nor rbx-dom describes them), so GetService answers nil for them in r-engine"
+			"line": "root CoreGui=",
+			"why": "Studio's own code (the command bar's capabilities) also gets the services Studio keeps for its own tools: a play test's server holds StudioService and ScriptEditorService before anything asks, where r-engine makes them when code asks for them"
 		},
 		{
-			"line": "sweep nil 182 ",
-			"why": "Studio's own code (identity 4) gets six Studio services r-engine has no class of (InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the dump nor rbx-dom describes them), so GetService answers nil for them in r-engine"
+			"line": "sweep get 24 ",
+			"why": "Studio's own code (the command bar's capabilities) also gets the services Studio keeps for its own tools: a play test's server answers 24 names here and r-engine 11. It has no class for some of them (BranchService, InstanceFileSyncService, PlaceSettings, PluginConnectionService, ScriptDebuggerService, StudioCaptureService, StudioDeviceSimulatorService: neither the API dump nor rbx-dom describes them) and doesn't give this code the rest yet"
+		},
+		{
+			"line": "sweep nil 175 ",
+			"why": "the names the line above answers are missing from this one: r-engine still says nil for them"
 		}
 	],
 	"description_scales": [

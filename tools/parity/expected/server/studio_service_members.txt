@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (loadstring in the server's bridge, script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-12-10
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/studio_service_members/2026-12-24-040853-eaf281-server
+# captured: 2026-12-24
 service: ok Instance StudioService StudioService StudioService
 property ActiveScript: ok nil nil
 property AlignDraggedObjects: error The current thread cannot read 'AlignDraggedObjects' (lacking capability RobloxScript)
