@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-20
+# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's Edit data model, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/global_settings_tree/2026-12-24-035601-7120e5
+# captured: 2026-12-24
 root Instance GlobalSettings | Global Settings | Global Settings | Global Settings
 same true true parent nil archivable true
 isa Instance true
@@ -44,17 +44,17 @@ index RenderSettings error RenderSettings is not a valid member of GlobalSetting
 index GameSettings error GameSettings is not a valid member of GlobalSettings "Global Settings"
 index Name ok string Global Settings
 index NotAMember error NotAMember is not a valid member of GlobalSettings "Global Settings"
-prop RenderSettings.AutoFRMLevel ok number 1
+prop RenderSettings.AutoFRMLevel ok number 21
 prop RenderSettings.EagerBulkExecution ok boolean false
-prop RenderSettings.EditQualityLevel ok EnumItem Enum.QualityLevel.Automatic
-prop RenderSettings.Enable VR Mode ok boolean false
-prop RenderSettings.EnableFRM ok boolean true
+prop RenderSettings.EditQualityLevel ok EnumItem Enum.QualityLevel.Level21
+prop RenderSettings.Enable VR Mode ok boolean true
+prop RenderSettings.EnableFRM ok boolean false
 prop RenderSettings.ExportMergeByMaterial ok boolean false
 prop RenderSettings.FrameRateManager ok EnumItem Enum.FramerateManagerMode.Automatic
 prop RenderSettings.GraphicsMode ok EnumItem Enum.GraphicsMode.Automatic
 prop RenderSettings.MeshCacheSize ok number 33554432
 prop RenderSettings.MeshPartDetailLevel ok EnumItem Enum.MeshPartDetailLevel.DistanceBased
-prop RenderSettings.QualityLevel ok EnumItem Enum.QualityLevel.Automatic
+prop RenderSettings.QualityLevel ok EnumItem Enum.QualityLevel.Level21
 prop RenderSettings.ReloadAssets ok boolean false
 prop RenderSettings.RenderCSGTrianglesDebug ok boolean false
 prop RenderSettings.ShowBoundingBoxes ok boolean false
@@ -134,24 +134,24 @@ prop TaskScheduler.ThreadPoolConfig ok EnumItem Enum.ThreadPoolConfig.Auto
 prop TaskScheduler.ThreadPoolSize ok number
 prop LuaSettings.GcPause error GcPause is not a valid member of LuaSettings "Lua"
 prop LuaSettings.DefaultWaitTime error DefaultWaitTime is not a valid member of LuaSettings "Lua"
-enum ok Automatic 0 QualityLevel true
+enum ok Level21 21 QualityLevel false
 method GetMaxQualityLevel ok 22 | dot error Expected ':' not '.' calling member function GetMaxQualityLevel
 method dot error Expected ':' not '.' calling member function GetService | error Expected ':' not '.' calling member function FindService
 write QualityLevel ok EnumItem Enum.QualityLevel.Level05 | number ok EnumItem Enum.QualityLevel.Level03 | name ok EnumItem Enum.QualityLevel.Level07 | bad error Unable to assign property QualityLevel. Invalid value "Nope" for enum QualityLevel | wrong enum error Unable to assign property QualityLevel. EnumItem of type QualityLevel expected, got an EnumItem of type Material
-restored EnumItem Enum.QualityLevel.Automatic
+restored EnumItem Enum.QualityLevel.Level21
 write read-only error Unable to assign property RobloxVersion. Property is read only | error Unable to assign property ThreadPoolSize. Property is read only | error The current thread cannot write 'HttpProxyURL' (lacking capability RobloxScript) | error The current thread cannot write 'HttpProxyEnabled' (lacking capability RobloxScript)
 write missing error NotAProp is not a valid member of RenderSettings "Rendering" | root error NotAProp is not a valid member of GlobalSettings "Global Settings"
 missing error NotAProp is not a valid member of RenderSettings "Rendering" | root error NotAProp is not a valid member of GlobalSettings "Global Settings" | method error NotAMethod is not a valid member of GlobalSettings "Global Settings"
-changed RenderSettings.QualityLevel ok EnumItem Enum.QualityLevel.Level04 | seen  | restored EnumItem Enum.QualityLevel.Automatic
-changed RenderSettings.EditQualityLevel ok EnumItem Enum.QualityLevel.Level04 | seen  | restored EnumItem Enum.QualityLevel.Automatic
+changed RenderSettings.QualityLevel ok EnumItem Enum.QualityLevel.Level04 | seen  | restored EnumItem Enum.QualityLevel.Level21
+changed RenderSettings.EditQualityLevel ok EnumItem Enum.QualityLevel.Level04 | seen  | restored EnumItem Enum.QualityLevel.Level21
 changed RenderSettings.ShowBoundingBoxes ok boolean true | seen  | restored boolean false
 changed RenderSettings.MeshPartDetailLevel ok EnumItem Enum.MeshPartDetailLevel.Level02 | seen  | restored EnumItem Enum.MeshPartDetailLevel.DistanceBased
-changed RenderSettings.AutoFRMLevel ok number 3 | seen  | restored number 1
+changed RenderSettings.AutoFRMLevel ok number 3 | seen  | restored number 21
 changed RenderSettings.EagerBulkExecution ok boolean true | seen  | restored boolean false
 changed RenderSettings.ExportMergeByMaterial ok boolean true | seen  | restored boolean false
 changed RenderSettings.RenderCSGTrianglesDebug ok boolean true | seen  | restored boolean false
 changed RenderSettings.ViewMode ok EnumItem Enum.ViewMode.Transparent | seen  | restored EnumItem Enum.ViewMode.None
-changed RenderSettings.EnableFRM ok boolean false | seen  | restored boolean true
+changed RenderSettings.EnableFRM ok boolean false | seen  | restored boolean false
 changed RenderSettings.FrameRateManager ok EnumItem Enum.FramerateManagerMode.Off | seen  | restored EnumItem Enum.FramerateManagerMode.Automatic
 changed RenderSettings.MeshCacheSize ok number 1048576 | seen  | restored number 33554432
 changed PhysicsSettings.AllowSleep ok boolean false | seen AllowSleep,signal | restored boolean true

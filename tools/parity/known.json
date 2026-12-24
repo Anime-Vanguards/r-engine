@@ -191,6 +191,50 @@
 		{
 			"line": "studio ",
 			"why": "Studio's settings are not emulated: its Theme (a StudioTheme) reads nil, and each read reports itself (Output missing)"
+		},
+		{
+			"line": "prop RenderSettings.AutoFRMLevel ok number 21",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "prop RenderSettings.EditQualityLevel ok EnumItem Enum.QualityLevel.Level21",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "prop RenderSettings.Enable VR Mode ok boolean true",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "prop RenderSettings.EnableFRM ok boolean false",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "prop RenderSettings.QualityLevel ok EnumItem Enum.QualityLevel.Level21",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "enum ok Level21 21 QualityLevel false",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "restored EnumItem Enum.QualityLevel.Level21",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "changed RenderSettings.QualityLevel ok",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "changed RenderSettings.EditQualityLevel ok",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "changed RenderSettings.AutoFRMLevel ok",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
+		},
+		{
+			"line": "changed RenderSettings.EnableFRM ok",
+			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
 		}
 	],
 	"kept_values": [

@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/script_stops_source_write/2026-12-24-035601-7120e5
+# captured: 2026-12-24
+== restarts
+Bsrc start, first source
+Btwice start
+HB
+a restart runs the Source as it is then
+Bsrc start, second source
+HB
