@@ -1,5 +1,4 @@
 -- parity: capture=hand
--- parity-page: physics group="Terrain casts"
 -- Where a sphere, a box, a turned box, a wedge and a ball meet smooth terrain: flat ground from above, at a slant and from a start in
 -- it, the end of a slab, a slope, lone cells, water, a blob of random occupancies from its six sides, with a Margin or a SizeGradient,
 -- and a part level with the ground. A sphere's and the turned box's lines have the Position too; another box's lies anywhere on what it
