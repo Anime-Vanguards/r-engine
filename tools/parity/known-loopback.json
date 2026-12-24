@@ -49,6 +49,16 @@
 			"why": "a roster's clients join together, at one frame boundary (the D02 boundary: no joins at separate frames), so the folders the server makes as each player comes in are all made after every client joined and arrive in order; the real session's clients joined one after another, so a later client was sent the earlier ones with its join, in an order of the join stream (clients_join_lists). The players' order matches: r-engine lists a later client's earlier players with the last first"
 		}
 	],
+	"player_join": [
+		{
+			"line": "client: PlayerGui={} Backpack={} PlayerScripts=",
+			"why": "a client that runs a test's own script gets no copies of StarterPlayerScripts' children, so that a game's scripts don't run beside the test; one that runs the place's own scripts gets them (src/loopback/mod.rs, copy_player_scripts)"
+		},
+		{
+			"line": "client: spawned PlayerGui={ScreenGui:JoinGui} Backpack={Tool:JoinTool} PlayerScripts=",
+			"why": "a client that runs a test's own script gets no copies of StarterPlayerScripts' children, so that a game's scripts don't run beside the test; one that runs the place's own scripts gets them (src/loopback/mod.rs, copy_player_scripts)"
+		}
+	],
 	"clients_join_lists": [
 		{
 			"line": "client3: joins K1,J2a,J2b,J2c,J1b,J1c,J1a,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
