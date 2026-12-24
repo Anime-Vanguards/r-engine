@@ -9,7 +9,11 @@
 //!   through a gap twice [`Map::clearance`] wide (tools/parity/probes/studio_pathfinding_door_widths.luau and
 //!   studio_pathfinding_door_fine.luau: doors 2 to 16 studs wide against radii 0.5 to 12, all 285 answers; a client and a server
 //!   alike), so a radius up to 6 passes a 2-stud door. The width alone is not the whole rule: doors exactly that wide, moved along
-//!   the wall or in a thicker one, differ in 3 of studio_pathfinding_door_heldout.luau's 30 cases, recorded after the fit.
+//!   the wall or in a thicker one, differ in 3 of studio_pathfinding_door_heldout.luau's 30 cases, recorded after the fit. What a
+//!   door lets through turns on where it stands in the world, with radii of 7 to 11 (our own automation tool's server, 109 walls): one
+//!   4 studs wide centred on z = 0 stops radii past 8, centred on 1.25 to 2 none, on 2.25 to 4 all of them, and a route that needs no
+//!   turn passes at every radius. Its route turns AgentRadius + 0.5 studs from the door's corner, through the wall beside it, so
+//!   its answer comes from the polygons its map has there and not from the room beside the agent; a grid search does not follow it.
 //! - **How it moves:** it walks to a place beside it at most [`STEP`] higher or lower (own). With AgentCanJump it jumps up or down
 //!   [`JUMP_HEIGHT`] studs and across a gap of [`JUMP_REACH`] (own: what a default character can), which the search "attempts to avoid"
 //!   ([`JUMP_COST`]). With AgentCanClimb it climbs a TrussPart, at the cost "Climb", 1 by default. A PathfindingLink takes it from one
