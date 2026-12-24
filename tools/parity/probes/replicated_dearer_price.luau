@@ -5,6 +5,7 @@
 -- what it holds). Only comparisons are printed: with a client a server spends 0.17-0.19 us more on most writes it replicates, 0.34-0.38
 -- on a part's Color, 0.375-0.40 on its Anchored, 0.31-0.345 on an ObjectValue's Value (with no client 0.12, 0.31, 0.33 and 0.165: r-engine's
 -- server run has none).
+-- not measured (recording-unclear): It compares how long writes take in real time, so its lines follow the computer that recorded them.
 P.sync()
 local Server = game:GetService("RunService"):IsServer()
 local Replicated = Instance.new("Folder")

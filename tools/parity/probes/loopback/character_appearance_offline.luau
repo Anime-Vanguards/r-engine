@@ -1,10 +1,9 @@
 -- parity: loopback place=studio web=off
 -- A player's character when the avatar's appearance cannot come from Roblox's web (captured with the web unreachable: every
--- request fails to connect): when the joining player's character comes, whether CharacterAppearanceLoaded fires with it, and
+-- request fails to connect): whether the joining player's CharacterAppearanceLoaded fires with its CharacterAdded, and
 -- what the character is made of (its children, colours, the Humanoid's HumanoidDescription), then the same for a LoadCharacter
 -- and a LoadCharacterAsync. The web's failure is printed first (a group lookup), so the capture shows it ran without the web.
--- The waits are printed as ranges (two takes: the join's CharacterAdded 127 and 129 frames after PlayerAdded, LoadCharacter's 121
--- and 122 frames after the call).
+-- How many frames the character takes isn't printed: it follows how fast the request fails.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Frame = 0
@@ -15,9 +14,6 @@ end)
 local Rows = {}
 local function Note(Text)
 	table.insert(Rows, Text)
-end
-local function Range(Value, Low, High)
-	return if Value >= Low and Value <= High then ("%d to %d"):format(Low, High) else tostring(Value)
 end
 local function Describe(Label, Character)
 	local Names = {}
@@ -82,24 +78,22 @@ local First = Player.Character
 local function Load(Label, Method)
 	local Before = Player.Character
 	Added, Appeared = nil, nil
-	local Started = Frame
 	Player[Method](Player)
-	Note(("%s: returned after %s frames, character changed %s"):format(Label, Range(Frame - Started, 118, 126),
-		tostring(Player.Character ~= Before)))
+	Note(("%s: returned, character changed %s"):format(Label, tostring(Player.Character ~= Before)))
 	local Waited = os.clock() + 30
 	while os.clock() < Waited and Player.Character == Before do
 		task.wait()
 	end
 	task.wait(1)
-	Note(("%s: CharacterAdded %s frames after the call, CharacterAppearanceLoaded the same frame %s"):format(Label,
-		if Added then Range(Added - Started, 118, 126) else "never", tostring(Appeared ~= nil and Appeared == Added)))
+	Note(("%s: CharacterAdded %s, CharacterAppearanceLoaded the same frame %s"):format(Label,
+		if Added then "came" else "never came", tostring(Appeared ~= nil and Appeared == Added)))
 	if Player.Character and Player.Character ~= Before then
 		Describe(Label, Player.Character)
 	end
 end
 if First then
-	Note(("join: CharacterAdded %s frames after PlayerAdded, CharacterAppearanceLoaded the same frame %s"):format(
-		Range(Added - Joined, 124, 132), tostring(Appeared == Added)))
+	Note(("join: CharacterAdded in a later frame than PlayerAdded %s, CharacterAppearanceLoaded the same frame %s"):format(
+		tostring(Added > Joined), tostring(Appeared == Added)))
 	task.wait(1)
 	Note("join: appearance loaded " .. tostring(Player:HasAppearanceLoaded()))
 	Describe("join", First)

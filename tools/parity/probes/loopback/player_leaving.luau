@@ -5,10 +5,12 @@
 -- the leave and the Player five, a kicked player staying about a second, an InvokeClient waiting on the player) and that the
 -- client sees the players and characters gone. A game script cannot make a Player, so in the real engine the session's three
 -- other clients (they run nothing) are the ones that leave; r-engine's loopback run has one client, so its server's harness lets the
--- three in itself (Context.Join; the real engine's job has no Context).
+-- three in itself (Context.Join; the real engine's job has no Context). No character spawns by itself (CharacterAutoLoads off):
+-- where one's appearance took long to load, it came in place of the one the probe gave the player.
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 --- server
+Players.CharacterAutoLoads = false
 local Me = P.player()
 local Leavers = {}
 if Context then

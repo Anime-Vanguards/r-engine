@@ -1,9 +1,10 @@
 -- parity: loopback place=studio clients=2 web=off
--- When a joining player's character comes (Players.CharacterAutoLoads, src/services/players.rs JOIN_LOAD_DELAY, src/lua/server.luau
--- R.AppearanceWait): frames from the server's PlayerAdded to its CharacterAdded for a player whose load takes no appearance
--- (CanLoadCharacterAppearance off) and for one whose load takes the avatar's (the default R15). Captured with Roblox's web
--- unreachable, as r-engine runs: the avatar request fails and the stand-in comes, so its wait is printed as a range. The first one's
--- frames follow the server's load (2 to 4 in quiet sessions, 5 to 8 on a busy PC, with the web or without).
+-- A joining player's character (Players.CharacterAutoLoads, src/services/players.rs JOIN_LOAD_DELAY, src/lua/server.luau
+-- R.AppearanceWait): whether the server's CharacterAdded comes in a later frame than its PlayerAdded, and whether
+-- CharacterAppearanceLoaded fires, for a player whose load takes no appearance (CanLoadCharacterAppearance off) and for one
+-- whose load takes the avatar's (the default R15). Captured with Roblox's web unreachable, as r-engine runs: the avatar request
+-- fails and the stand-in comes. How many frames pass isn't printed: it follows the server's load and how fast the request fails
+-- (2 to 10 frames for the first player, 4 to 55 for the second, over six sessions).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Frame = 0
@@ -13,17 +14,17 @@ end)
 --- server
 local Rows = {}
 Players.PlayerAdded:Connect(function(Player)
-	local Joined = Frame
+	local Joined, Added = Frame, nil
 	local Takes = Player.UserId == 2
 	Player.CanLoadCharacterAppearance = Takes
 	local Label = if Takes then "with the appearance" else "without the appearance"
 	Player.CharacterAdded:Connect(function()
-		local After = Frame - Joined
-		local Range = if Takes then (if After >= 120 and After <= 136 then "120 to 136" else tostring(After)) else (if After >= 2 and After <= 8 then "2 to 8" else tostring(After))
-		table.insert(Rows, Player.UserId .. ": " .. Label .. ", CharacterAdded " .. Range .. " frames after PlayerAdded")
+		Added = Frame
+		table.insert(Rows, Player.UserId .. ": " .. Label .. ", CharacterAdded in a later frame than PlayerAdded " .. tostring(Added > Joined))
 	end)
 	Player.CharacterAppearanceLoaded:Connect(function()
-		table.insert(Rows, Player.UserId .. ": " .. Label .. ", CharacterAppearanceLoaded with its character in place " .. tostring(Player.Character ~= nil))
+		table.insert(Rows, Player.UserId .. ": " .. Label .. ", CharacterAppearanceLoaded with its character in place "
+			.. tostring(Player.Character ~= nil) .. ", in CharacterAdded's frame " .. tostring(Added == Frame))
 	end)
 end)
 local All = P.players()

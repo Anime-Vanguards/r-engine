@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-18
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/settings/20261223T104755Z-6446
+# captured: 2026-12-23
 UserGameSettings.MouseSensitivity ok 1
 UserGameSettings.GamepadCameraSensitivity ok 1
 UserGameSettings.RotationType ok Enum.RotationType.MovementRelative

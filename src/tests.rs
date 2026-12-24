@@ -13882,14 +13882,14 @@ fn json_encode_refuses_cycles_and_deep_nesting() {
 }
 
 /// JSONEncode writes a table out each time it appears, as Roblox does (a 0.747 client wrote 10,000,000 values, 20 MB, in
-/// 0.31 s), and stops past r-engine's guard on a copy (lua/bindable.rs `COPY_VALUES`, every value written counted) with its own
+/// 0.31 s), and stops past r-engine's guard on what it writes (lua/bindable.rs `JSON_VALUES`, every value written counted) with its own
 /// error: the same 100,000 zeros held 100,000 times (10^10 values, 20 GB of text without the guard) and a tree of
-/// `{ t, t }` 40 deep raise it once 4,194,304 values are written (about 8 MB); a table of 1,000 zeros held 1,000 times is
-/// written whole.
+/// `{ t, t }` 40 deep raise it once 16,777,216 values are written (about 32 MB); a table of 1,000 zeros held 1,000 times and one
+/// held 10,000 times, as the client's, are written whole.
 #[test]
 fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears() {
     let (lua, engine) = start();
-    let guard = crate::lua::bindable::COPY_VALUES;
+    let guard = crate::lua::bindable::JSON_VALUES;
     let output = run(
         &lua,
         &engine,
@@ -13909,6 +13909,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         Try("at the guard", table.create(GUARD - 1, 0))
         Try("past the guard", table.create(GUARD, 0))
         Try("fan", table.create(1000, table.create(1000, 0)))
+        Try("wide fan", table.create(10000, table.create(1000, 0)))
         "#
         .replace("GUARD", &guard.to_string()),
     );
@@ -13920,6 +13921,7 @@ fn json_encode_stops_at_rees_guard_on_a_table_written_for_each_place_it_appears(
         format!("print: at the guard true {}", 2 * (guard - 1) + 1),
         format!("print: past the guard false {past}"),
         "print: fan true 2002001".to_string(),
+        "print: wide fan true 20020001".to_string(),
     ];
     assert_eq!(output, wanted);
 }
@@ -20448,7 +20450,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
         local RS = game:GetService("RunService")
         for Index = 1, 3 do RS:BindToRenderStep("shared", Index, function() end) end
         RS:UnbindFromRenderStep("shared")
-        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true))
+        print("content", Try(game:GetService("ContentProvider").GetAssetFetchStatus, game:GetService("ContentProvider"), 5), Try(game:GetService("TextService").GetFamilyInfoAsync, game:GetService("TextService"), true), game:GetService("ContentProvider"):GetAssetFetchStatus("").Name, game:GetService("ContentProvider"):GetAssetFetchStatus("rbxassetid://1").Name)
         local Script = Instance.new("Script")
         print("caps", Try(function() Script.RunContext = Enum.RunContext.Client end), Try(function() return Instance.new("Model").LevelOfDetail end), Try(function() return game:GetService("ScriptContext").ErrorDetailed:Connect(print) end))
         "#,
@@ -20465,7 +20467,7 @@ fn service_answers_follow_a_clients_casts_and_rules() {
             "print: url 0%2E1%2D0%5F%7Ea",
             "print: query Test:15: invalid argument #2 (string expected, got boolean) Test:15: missing argument #2 (string expected) Test:15: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 0",
             "warn: RunService:UnbindFromRenderStep removed different functions with same reference name shared 3 times.",
-            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId",
+            "print: content Unable to cast double to ContentId Unable to cast bool to ContentId Failure None",
             "print: caps The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud) The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud) The current thread cannot connect 'ErrorDetailed' (lacking capability RobloxScript)",
         ],
         "{output:?}"

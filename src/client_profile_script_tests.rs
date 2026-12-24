@@ -405,6 +405,38 @@ fn a_server_answers_for_the_profiles_player_and_starts_with_its_data() {
     );
 }
 
+/// In a place that is not published every data store and memory structure is refused, as Studio does in one
+/// (tools/parity/probes/stores_sync.luau, table_depth.luau); a place that says it is published, or says nothing, has them
+#[test]
+fn a_place_that_is_not_published_has_no_stores() {
+    let harness = r#"
+        local Data, Memory = game:GetService("DataStoreService"), game:GetService("MemoryStoreService")
+        local function Try(Label, Work)
+            local Good, Text = pcall(Work)
+            print(Label, if Good then "made" else Text)
+        end
+        Try("data", function() return Data:GetDataStore("A") end)
+        Try("global", function() return Data:GetGlobalDataStore() end)
+        Try("ordered", function() return Data:GetOrderedDataStore("A") end)
+        Try("map", function() return Memory:GetSortedMap("A") end)
+        Try("hash", function() return Memory:GetHashMap("A") end)
+        Try("queue", function() return Memory:GetQueue("A") end)
+        return function() end
+    "#;
+    let lines = |context: &str, profile: &str| printed(&run_harness("unpublished", harness, &["--run-context", context, "--client-profile", profile]));
+    let made = ["data made", "global made", "ordered made", "map made", "hash made", "queue made"];
+    let data = "You must publish this place to the web to access DataStore.";
+    let memory = "You must publish this place to use MemoryStoreService.";
+    let refused = [format!("data {data}"), format!("global {data}"), format!("ordered {data}"), format!("map {memory}"), format!("hash {memory}"), format!("queue {memory}")];
+    assert_eq!(lines("server", r#"{"game":{"published":false}}"#)[..6], refused);
+    assert_eq!(lines("server", r#"{"game":{"published":true}}"#)[..6], made);
+    assert_eq!(lines("server", "{}")[..6], made);
+    // (a client's data stores are refused for being a client's first)
+    let client = lines("client", r#"{"game":{"published":false}}"#);
+    assert_eq!(client[0], "data DataStore can't be accessed from client");
+    assert_eq!(client[3], format!("map {memory}"));
+}
+
 /// A loopback pair: the client is the profile's player, and the server's Player for it has the same identity and answers
 /// from the profile, with its data
 #[test]

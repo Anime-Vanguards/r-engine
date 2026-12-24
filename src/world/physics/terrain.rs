@@ -143,7 +143,7 @@ impl Ground {
     /// A rig that no controller here drives looks for a floor `reach` below its root and `side` to every side of it. What is not built
     /// there is from the next step on.
     pub fn ask(&mut self, voxels: &Voxels, root: InstanceId, at: Vec3, reach: f32, side: f32) {
-        if voxels.count() == 0 { return; }
+        if voxels.is_empty() { return; }
         let (lo, hi) = (at - Vec3::new(side, reach, side), at + side);
         self.asked.insert(root, (lo, hi));
         self.ranges.add(lo, hi);
@@ -160,7 +160,7 @@ impl Physics {
     pub(super) fn update_terrain(&mut self, engine: &Engine, state: &State, setup: &gravity::Setup) -> bool {
         let voxels = &state.terrain;
         let last = std::mem::replace(&mut self.terrain.version, voxels.version());
-        if voxels.count() == 0 && self.terrain.built.is_empty() { return false; }
+        if voxels.is_empty() && self.terrain.built.is_empty() { return false; }
         let workspace = engine.world().workspace;
         let class = self.terrain.class;
         let find = || state.dom.at(workspace).children.iter().copied().find(|&child| Some(state.dom.at(child).class) == class);
@@ -223,7 +223,7 @@ impl Physics {
     /// predicted; whether there was any. It was there all along for what sleeps, so it wakes nothing.
     pub(super) fn cover_ground(&mut self, state: &State, setup: &gravity::Setup, dt: f32, gravity: Option<Vec3>) -> bool {
         let voxels = &state.terrain;
-        if self.terrain.part.is_none() || voxels.count() == 0 { return false; }
+        if self.terrain.part.is_none() || voxels.is_empty() { return false; }
         let mut ranges = std::mem::take(&mut self.terrain.ranges);
         for &id in &self.bodies.awake {
             if let Some((moved, turned)) = Broad::motion(&self.bodies, id, dt, gravity) { self.around(id, moved, turned, &mut ranges); }
@@ -832,10 +832,10 @@ mod tests {
             local part = Instance.new("Part")
             part.Size, part.CFrame, part.Parent = Vector3.new(8, 2, 8), CFrame.new(-8589934592, 5, 2), workspace
             workspace.Terrain:FillBlock(CFrame.new(-8589934592 + 512, 2, 2), Vector3.new(1024, 4, 4), Enum.Material.Brick)
-            assert(workspace.Terrain:CountCells() == 256, workspace.Terrain:CountCells())
             game:GetService("RunService").PostSimulation:Wait()
         "#);
         let first = IVec3::new(i32::MIN, 0, 0);
+        assert_eq!(engine.state.borrow().terrain.held().len(), 16);
         assert!(engine.state.borrow().physics.as_ref().unwrap().terrain.built[&(first / CHUNK)].units & 1 == 1 && pieces(&engine) > 0);
         let mut voxels = Voxels::default();
         for x in [i32::MIN, i32::MAX] { voxels.set(IVec3::new(x, 0, 0), crate::world::terrain::Cell { material: 5, occupancy: 255 }); }

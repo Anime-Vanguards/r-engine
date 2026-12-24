@@ -24,6 +24,10 @@ local Frames = 0
 local Counter = game:GetService("RunService").Heartbeat:Connect(function()
 	Frames += 1
 end)
+-- (which side of 9 and 12 s: the tenths follow the frame it ends in)
+local function Lasted(Seconds)
+	return if Seconds < 9 then "in under 9 s" elseif Seconds > 12 then "after more than 12 s" else "after 9 to 12 s"
+end
 local T0 = time()
 local Results = {}
 local Cases = {
@@ -49,7 +53,7 @@ for Index, Case in Cases do
 		else
 			Text = "error " .. P.err(R)
 		end
-		Results[Index] = Text .. " | " .. (if Frames == At then "at once" else string.format("after %.1f s", time() - T0))
+		Results[Index] = Text .. " | " .. (if Frames == At then "at once" else Lasted(time() - T0))
 	end)
 end
 while #Results < #Cases or Results[#Cases] == nil do
@@ -73,4 +77,4 @@ local Ok, R = pcall(function()
 	return L:GetTranslatorForLocaleAsync("de-de")
 end)
 Counter:Disconnect()
-print("again", Ok, if Ok then R.LocaleId else P.err(R), string.format("%.1f s", time() - Before), Frames > 300)
+print("again", Ok, if Ok then R.LocaleId else P.err(R), Lasted(time() - Before), Frames > 300)

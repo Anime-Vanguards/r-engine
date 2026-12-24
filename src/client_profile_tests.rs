@@ -45,7 +45,7 @@ fn every_field_reads_back() {
         "policy": { "AreAdsAllowed": false, "AllowedExternalLinkReferences": [] },
         "ownership": { "gamePasses": [1, 2], "assets": "all", "bundles": [], "badges": [5], "subscriptions": ["EXP-1"] },
         "social": { "groups": [{ "id": 7, "rank": 255, "role": "Owner", "name": "Seven", "isPrimary": true }], "friends": [{ "userId": 2, "name": "Bo", "online": true, "presence": { "PlaceId": 3 } }], "blocked": [4] },
-        "game": { "placeId": 10, "gameId": 11, "creatorId": 12, "creatorType": "User", "jobId": "job", "placeVersion": 3, "privateServerId": "ps", "privateServerOwnerId": 13, "streamingTargetRadius": 400 },
+        "game": { "placeId": 10, "gameId": 11, "creatorId": 12, "creatorType": "User", "jobId": "job", "placeVersion": 3, "privateServerId": "ps", "privateServerOwnerId": 13, "published": false, "streamingTargetRadius": 400 },
         "data": {
             "dataStores": { "Players": { "global": { "Player_1": { "Coins": 5 } } } },
             "orderedDataStores": { "Wins": { "global": { "1": 3 } } },

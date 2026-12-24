@@ -1,0 +1,4 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, run through Studio's own MCP server, nothing else asking for the files first; 2 sessions print both lines alike (captured by hand as `-- parity: capture=hand`, in studio-lod-default.json and studio-lod-off.json)
+# captured: 2026-12-23
+unheld Decal before None returned callback [the id Success] after Success
+unheld ImageLabel before None returned callback [the id Success] after Success

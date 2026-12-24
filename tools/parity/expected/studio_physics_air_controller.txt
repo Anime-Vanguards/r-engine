@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 8 of 8 lines all 3 sessions print alike; frame time 234.7 fps (mean 4.26 ms, sd 1.15 ms, 2.00-7.06 ms over 60 Heartbeats) / 234.4 fps (mean 4.27 ms, sd 1.16 ms, 2.01-8.00 ms over 60 Heartbeats) / 234.2 fps (mean 4.27 ms, sd 1.44 ms, 1.08-8.04 ms over 60 Heartbeats); recording parity/studio_physics_air_controller/2026-12-23-130553-a4668b
+# captured: 2026-12-23
+MoveMaxForce 100 on a mass of 4: speeds up by 25
+MoveMaxForce 400 on a mass of 4: speeds up by 100
+MoveMaxForce 1000 on a mass of 4: speeds up by 250
+MaintainLinearMomentum true: 0 7.0 -10.0
+MaintainLinearMomentum true with MovingDirection X at 5: 5.0 0 0
+MaintainLinearMomentum false: 0 7.0 0
+MaintainLinearMomentum false with MovingDirection X at 5: 5.0 0 0
+done

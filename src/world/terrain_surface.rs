@@ -131,7 +131,7 @@ fn between(voxels: &Voxels, cell: I64Vec3, axis: usize, sign: i32, wet: bool, mu
 /// Where a ray first meets the surface: the share of `direction` up to there, the surface's normal, and its material as a cell holds it
 pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, DVec3, u8)> {
     // (no cell lies past what an i32 counts)
-    if voxels.count() == 0 || origin.abs().max_element() > 1e9 {
+    if voxels.is_empty() || origin.abs().max_element() > 1e9 {
         return None;
     }
     let (origin, direction) = (origin.as_dvec3(), direction.as_dvec3());

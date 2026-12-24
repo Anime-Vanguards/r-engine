@@ -213,7 +213,7 @@ test('the command writes parity.json and, with --results, the results that go wi
 			assert.equal(g.total, g.match + g.failing.length + (g.notMeasured ?? []).length, g.name);
 			assert.ok(!g.failing.some((f) => hidesState(f.note)), g.name);
 		}
-		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751 and Roblox's documentation$/);
+		assert.match(data.categories[0].roblox, /^Roblox Studio 0\.751( and 0\.\d+)* and Roblox's documentation$/);
 	} finally {
 		rmSync(records, { recursive: true, force: true });
 	}
@@ -266,8 +266,8 @@ test('a probe that cannot be measured says why in its own text, and only where i
 	assert.deepEqual(probeReason('p.luau', 'old-source', '-- What it asks.\nprint("-- not measured (no-test)")'), ['old-source']);
 	assert.throws(() => probeReason('p.luau', 'old-source', '-- not measured: later'), /must read/);
 	const rows = [{ name: 'character_blocking', total: 1, missing: 0 }, { name: 'track_write_price', total: 14, missing: 1 }];
-	const { group } = probeGroup('client', 'Client', rows, { recordingOf: () => null, unrecorded: [] });
-	assert.deepEqual(away(group), [['character_blocking', 'not-recordable'], ['track_write_price', 'recording-unclear']]);
+	const { group } = probeGroup('client', 'Client', [rows[1]], { recordingOf: () => null, unrecorded: [] });
+	assert.deepEqual(away(group), [['track_write_price', 'recording-unclear']]);
 	assert.ok(group.notMeasured.every((c) => c.note && c.note.length < 160));
 	const measured = probeGroup('client', 'Client', rows, { recordingOf: () => 'studio', unrecorded: [], stopped: () => false }).group;
 	assert.deepEqual([measured.match, measured.failing.length, measured.notMeasured.length], [1, 1, 0]);

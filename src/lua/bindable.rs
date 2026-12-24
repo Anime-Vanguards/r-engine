@@ -116,6 +116,10 @@ pub const STACK_FULL: &str = "Max lua stack size reached";
 /// times what a game sends, and r-engine's copy of this many holds about half a gigabyte.
 pub const COPY_VALUES: u64 = 1 << 22;
 
+/// The same guard for what JSONEncode writes, which is text and holds no copy: four times as many values, so the 10,000,000 a 0.747
+/// client and server wrote (table_breadth.luau) are written here too.
+pub const JSON_VALUES: u64 = 1 << 24;
+
 /// r-engine's guard on the bytes one copy makes: the strings and dictionary keys it writes out and buffers' bytes (a string a
 /// bindable passes on is shared, not counted); as much as one Luau string may hold.
 pub const COPY_BYTES: u64 = 1 << 30;
@@ -140,6 +144,14 @@ impl Tally {
         if self.values > COPY_VALUES || self.bytes > COPY_BYTES { Err(self.too_large()) } else { Ok(()) }
     }
 
+    /// One more value written by JSONEncode, of `bytes` bytes: [`too_large`]'s error past its guard ([`JSON_VALUES`])
+    #[inline]
+    pub fn add_written(&mut self, bytes: usize) -> Result<(), String> {
+        self.values += 1;
+        self.add_bytes(bytes)?;
+        if self.values > JSON_VALUES { Err(too_large(JSON_VALUES, "values")) } else { Ok(()) }
+    }
+
     /// `count` more values made at once (the empty slots a SharedTable conversion walks, the slots of a node its deep copy
     /// copies): [`too_large`]'s error past the guard
     #[inline]
@@ -159,7 +171,7 @@ impl Tally {
     #[inline]
     pub fn add_bytes(&mut self, bytes: usize) -> Result<(), String> {
         self.bytes += bytes as u64;
-        if self.bytes > COPY_BYTES { Err(self.too_large()) } else { Ok(()) }
+        if self.bytes > COPY_BYTES { Err(too_large(COPY_BYTES, "bytes")) } else { Ok(()) }
     }
 
     #[cold]

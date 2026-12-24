@@ -1,0 +1,141 @@
+# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), only the 139 of 139 lines all 2 sessions print alike; frame time 156.9 fps (mean 6.37 ms, sd 6.66 ms, 1.00-40.92 ms over 60 Heartbeats) / 64.6 fps (mean 15.47 ms, sd 36.90 ms, 1.00-198.92 ms over 60 Heartbeats); recording parity/studio_terrain_count_blocks/2026-12-23-091747-d997dd
+# captured: 2026-12-23
+one cell at 2/256 2
+one cell at 32/256 2
+one cell at 64/256 2
+one cell at 96/256 2
+one cell at 128/256 2
+one cell at 129/256 2
+one cell at 160/256 2
+one cell at 192/256 2
+one cell at 224/256 2
+one cell at 255/256 2
+one cell at 256/256 2
+three cells at 32/256 2
+three cells at 64/256 2
+three cells at 96/256 2
+three cells at 128/256 2
+three cells at 160/256 2
+three cells at 192/256 4
+three cells at 224/256 4
+two full cells and one at 32/256 4
+two full cells and one at 64/256 4
+two full cells and one at 96/256 4
+two full cells and one at 128/256 4
+two full cells and one at 160/256 4
+two full cells and one at 192/256 4
+two full cells and one at 224/256 4
+four full cells and one at 16/256 6
+four full cells and one at 64/256 6
+four full cells and one at 128/256 6
+four full cells and one at 192/256 6
+four full cells and one at 240/256 6
+1 cells of water 2
+2 cells of water 2
+3 cells of water 4
+4 cells of water 4
+5 cells of water 6
+a cell of water at 128/256 2
+two rock and one water 4
+one rock and two water 4
+one rock and one grass 2
+half solid, half water in one cell 2
+a quarter solid, no water in one cell 2
+no solid, all water in one cell 2
+6 full cells of a block 6
+7 full cells of a block 8
+8 full cells of a block 8
+15 full cells of a block 16
+63 full cells of a block 64
+65 full cells of a block 66
+255 full cells of a block 256
+256 full cells of a block 256
+257 full cells of a block 258
+511 full cells of a block 512
+512 full cells of a block 512
+a whole block at 2/256 4
+a whole block at 3/256 6
+a whole block at 4/256 8
+a whole block at 8/256 16
+a whole block at 16/256 32
+a whole block at 64/256 128
+a whole block at 128/256 256
+a whole block at 192/256 384
+eight cells side by side at 2/256 2
+eight cells in the corners at 2/256 2
+eight cells side by side at 4/256 2
+eight cells in the corners at 4/256 2
+eight cells side by side at 8/256 2
+eight cells in the corners at 8/256 2
+eight cells side by side at 16/256 2
+eight cells in the corners at 16/256 2
+eight cells side by side at 32/256 2
+eight cells in the corners at 32/256 2
+two blocks of one cell at 64/256 4
+two blocks of three cells at 128/256 4
+three blocks of five cells 18
+a ball of radius 10 68
+a ball of radius 23 off the grid 820
+a turned block 168
+a wedge 114
+a ball of water 188
+tiled RRRRRRRR 256 256 64 64 256 256 64 64 272
+tiled RRRRRRRR 10 20 40 60 80 200 120 140 148
+tiled WWWWWWWW 256 256 64 64 256 256 64 64 272
+tiled WWWWWWWW 10 20 40 60 80 200 120 140 148
+tiled RRWWRRWW 256 256 64 64 256 256 64 64 320
+tiled RRWWRRWW 10 20 40 60 80 200 120 140 168
+tiled WWRRWWRR 256 256 64 64 256 256 64 64 320
+tiled WWRRWWRR 10 20 40 60 80 200 120 140 168
+tiled RRGGRRGG 256 256 64 64 256 256 64 64 320
+tiled RRGGRRGG 10 20 40 60 80 200 120 140 168
+tiled RRRRRRRW 256 256 64 64 256 256 64 64 320
+tiled RRRRRRRW 10 20 40 60 80 200 120 140 168
+tiled WRRRRRRR 256 256 64 64 256 256 64 64 320
+tiled WRRRRRRR 10 20 40 60 80 200 120 140 168
+tiled RRRRRGWR 256 256 64 64 256 256 64 64 320
+tiled RRRRRGWR 10 20 40 60 80 200 120 140 168
+tiled RRRRRRRR 10 20 40 60 80 200 120 0 134
+tiled RRRRRRRR 0 20 40 60 80 200 120 140 166
+parts RRRRRRRR 148
+parts WWWWWWWW 148
+parts RRRRRRRW 180
+parts RRRRGGGG 180
+parts RWRWRWRW 180
+random 1 of W, 97 in 100 238
+random 2 of RG, 80 in 100 216
+random 3 of RW, 40 in 100 106
+random 4 of RRRRRRRW, 100 in 100 280
+random 5 of R, 97 in 100 256
+random 6 of W, 80 in 100 206
+random 7 of RG, 40 in 100 112
+random 8 of RW, 100 in 100 272
+random 9 of RRRRRRRW, 97 in 100 250
+random 10 of R, 80 in 100 214
+random 11 of W, 40 in 100 112
+random 12 of RG, 100 in 100 260
+random 13 of RW, 97 in 100 248
+random 14 of RRRRRRRW, 80 in 100 232
+random 15 of R, 40 in 100 118
+random 16 of W, 100 in 100 246
+random 17 of RG, 97 in 100 252
+random 18 of RW, 80 in 100 214
+random 19 of RRRRRRRW, 40 in 100 102
+random 20 of R, 100 in 100 254
+random 21 of W, 97 in 100 250
+random 22 of RG, 80 in 100 216
+random 23 of RW, 40 in 100 114
+random 24 of RRRRRRRW, 100 in 100 262
+random 25 of R, 97 in 100 252
+random 26 of W, 80 in 100 220
+random 27 of RG, 40 in 100 102
+random 28 of RW, 100 in 100 252
+random 29 of RRRRRRRW, 97 in 100 252
+random 30 of R, 80 in 100 216
+random 31 of W, 40 in 100 104
+random 32 of RG, 100 in 100 266
+random 33 of RW, 97 in 100 252
+random 34 of RRRRRRRW, 80 in 100 220
+random 35 of R, 40 in 100 102
+random 36 of W, 100 in 100 264
+cleared 0

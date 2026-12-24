@@ -1927,7 +1927,7 @@ fn count_ground(ground: Option<Ground>, hit: Option<f32>, (met, admitted, walks)
 /// The Terrain's surface where a ray meets it, one its filter leaves out too (measured: tools/parity/probes/studio_terrain_surface.luau,
 /// and that the Terrain's CanQuery and CanCollide keep no ray off it)
 fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Ground> {
-    if world != engine.world().workspace || engine.state.borrow().terrain.count() == 0 {
+    if world != engine.world().workspace || engine.state.borrow().terrain.is_empty() {
         return None;
     }
     let part = super::terrain(engine, world)?;

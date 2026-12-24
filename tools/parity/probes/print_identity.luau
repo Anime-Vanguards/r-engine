@@ -5,6 +5,7 @@
 -- what it spawns, defers, delays and wraps, a handler it connects (fired by it and by the game), a callback it sets (invoked by the
 -- game), the game's script, a module the game required first, and the game's handler fired by the tooling; the prefix's forms and
 -- what the call returns. Lines are sorted (deferred threads may run in either order); each names its scope.
+-- not measured (not-recordable): It prints the number of the identity a script runs at, and our recorder runs at another number than Studio's command bar.
 local RS = game:GetService("ReplicatedStorage")
 local IS_SERVER = game:GetService("RunService"):IsServer()
 local Holder = game:GetService(if IS_SERVER then "ServerScriptService" else "ReplicatedFirst")

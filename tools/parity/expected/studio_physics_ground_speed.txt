@@ -1,0 +1,14 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 12 of 15 lines all 3 sessions print alike; frame time 108.4 fps (mean 9.23 ms, sd 11.71 ms, 3.01-62.78 ms over 60 Heartbeats) / 176.8 fps (mean 5.66 ms, sd 2.28 ms, 3.01-14.04 ms over 60 Heartbeats) / 107.3 fps (mean 9.32 ms, sd 13.49 ms, 2.99-60.60 ms over 60 Heartbeats); recording parity/studio_physics_ground_speed/2026-12-23-140016-944a32
+# captured: 2026-12-23
+a floor of Friction 1, Friction nil FrictionWeight nil: speeds up by 2.25 of Gravity, slows down by 1.5
+a floor of Friction 0, Friction 0 FrictionWeight nil: speeds up by 0 of Gravity, slows down by 0
+BaseMoveSpeed 60 MoveSpeedFactor 1 AccelerationTime 1: speeds up by 60
+walks at 60.0
+DecelerationTime 2: slows down by 30
+BaseMoveSpeed 60 MoveSpeedFactor 0.5 AccelerationTime 1: speeds up by 30
+walks at 30.0
+DecelerationTime 2: slows down by 15
+on a slope of 20 degrees at 10: 9.4 3.4 0
+on a slope of -20 degrees at 10: 9.4 -3.4 0
+standing on a floor that moves at 5: 5.0 0 0
+done

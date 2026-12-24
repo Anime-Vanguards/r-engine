@@ -1,7 +1,7 @@
 -- parity: loopback players=2
--- A teleport that fails, seen from a server and from a teleported player's client (the capture's session reaches no network): the
--- events each side fires for each listed player, in their order, a list some of whose players may not be asked for (throttled, or a
--- request under way), and a list naming a player who left. A second player is in the server (the real engine's second client, which
+-- A teleport that fails, seen from a server and from a teleported player's client (the capture's session reaches no network, so
+-- Roblox can't look up the destination's experience and fires no event): a list some of whose players may not be asked for
+-- (throttled, or a request under way), and a list naming a player who left. A second player is in the server (the real engine's second client, which
 -- runs nothing; r-engine's server's harness lets it in, Context.Join, and answers as the network does there, Context.OnRequest; the real
 -- engine's job has no Context).
 local TS = game:GetService("TeleportService")
@@ -29,9 +29,9 @@ end
 local A = P.player()
 if Context then
 	Context.Join({ identity = { name = "Second" } })
-	Context.OnRequest(function(Request)
+	Context.OnRequest(function()
 		task.wait(0.02)
-		return if Request.Options then "HTTP unknown error (HttpError: ConnectFail)" else "Failed to send teleport authorization request"
+		return "Unable to look up the experience of the teleport destination."
 	end)
 end
 while #Players:GetPlayers() < 2 do

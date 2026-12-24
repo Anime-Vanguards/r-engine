@@ -12,8 +12,8 @@
 //!   consulted; a table inside itself raises `tables cannot be cyclic`, nesting past [`ENCODE_DEPTH`] `Max lua stack
 //!   size reached`, the depth checked first (a cycle closing one level past the limit raises the depth's error:
 //!   table_depth.luau, Studio 0.747). A table that appears several times is written each time, with no limit of its own
-//!   (a 0.747 client wrote 10,000,000 values, 20 MB, in 0.31 s); r-engine stops one past its guard on a copy (bindable.rs
-//!   `Tally`), and one whose own price on the work clock passes the run's script timeout with the timeout's error.
+//!   (a 0.747 client wrote 10,000,000 values, 20 MB, in 0.31 s); r-engine stops one past a guard of its own (bindable.rs
+//!   `JSON_VALUES`), and one whose own price on the work clock passes the run's script timeout with the timeout's error.
 //! - A number has Grisu2's digits (Loitsch 2010, the rapidjson form) with its last digit rounded toward the value only
 //!   when at most eight digits came from the fraction loop (600 of 600 random doubles in json_numbers.luau), laid out
 //!   as ECMAScript's Number::toString lays digits out but without `+` in an exponent (`1e21`, `100000000000000000000`,
@@ -92,7 +92,7 @@ pub(crate) struct Counted<T> {
 }
 
 /// What an encode has written so far: its values (which price it: [`priced`]) and the bytes of its strings, buffers and keys,
-/// against r-engine's guard on a copy (bindable.rs [`Tally`]), and the script timeout its own price may not pass
+/// against r-engine's guard on what it writes (bindable.rs [`Tally::add_written`]), and the script timeout its own price may not pass
 struct Written<'a> {
     engine: &'a Engine,
     tally: Tally,
@@ -108,7 +108,7 @@ impl Written<'_> {
     /// work clock the script timeout (what they cost is charged first, as a finished encode's is)
     #[inline]
     fn value(&mut self, bytes: usize) -> Result<(), String> {
-        self.tally.add(bytes)?;
+        self.tally.add_written(bytes)?;
         if self.tally.values % TIMEOUT_EVERY == 0 {
             if let Some(limit) = self.timeout {
                 let cost = crate::cost::json(0, self.tally.values, false);

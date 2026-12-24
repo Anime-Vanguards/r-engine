@@ -1,0 +1,13 @@
+{
+	"className": "Terrain",
+	"properties": {
+		"WaterWaveSize": 0.5,
+		"WaterReflectance": 0.25,
+		"Tags": [
+			"land"
+		]
+	},
+	"attributes": {
+		"biome": "desert"
+	}
+}

@@ -576,6 +576,7 @@ fn a_gui_in_core_gui_is_styled() {
             Gui.Parent = game:GetService("ReplicatedStorage")
         end
         Case("Core")
+        Case("Plugin")
         Case("Stored")
         "##,
         0.1,
@@ -583,10 +584,13 @@ fn a_gui_in_core_gui_is_styled() {
     assert!(output.is_empty(), "{output:?}");
     let game = engine.world().game;
     let core = crate::services::studio_view::get(&engine, game, "CoreGui").ok().expect("CoreGui");
+    let plugins = crate::services::studio_view::get(&engine, game, "PluginGuiService").expect("plugins");
+    crate::lua::instance::set_parent(&engine, named(&engine, "Plugin"), Some(plugins)).expect("moved");
     crate::lua::instance::set_parent(&engine, named(&engine, "Core"), Some(core)).ok().expect("moved");
     frames(&lua, &engine, 3);
     let name = crate::K::BackgroundTransparency as crate::NameId;
     let state = engine.state.borrow();
+    assert_eq!(super::styled(&state, named(&engine, "PluginA"), name).and_then(Value::as_number), Some(0.5));
     assert_eq!(super::styled(&state, named(&engine, "CoreA"), name).and_then(Value::as_number), Some(0.5));
     assert_eq!(super::styled(&state, named(&engine, "StoredA"), name).map(|_| ()), None);
 }

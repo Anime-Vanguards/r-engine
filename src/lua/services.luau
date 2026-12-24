@@ -2296,14 +2296,16 @@ local AnalyticsTypes = {
 local function AnalyticsField(Field, Why)
 	return `AnalyticsService: Event field {Field} is invalid. {Why}`
 end
-local AnalyticsEmpty = "Because the field is empty."
--- (the characters as the line lists them; a newline ends its first line)
-local AnalyticsCharacters = "Because the field contains one of these characters: , \" ' \r \n"
-local function AnalyticsName(Field, Value)
-	if Value == "" then
-		return AnalyticsField(Field, AnalyticsEmpty)
+-- What is wrong with a text field, or nil: every method's texts alike (Studio 0.752: tools/parity/probes/studio_analytics_fields.luau).
+-- Its length is in bytes; `MayBeEmpty`: a field left out reads "" and is no problem. The characters are listed as the line lists them,
+-- so a newline ends its first line.
+local function AnalyticsText(Field, Value, MayBeEmpty)
+	if Value == "" and not MayBeEmpty then
+		return AnalyticsField(Field, "Because the field is empty.")
+	elseif #Value > 50 then
+		return AnalyticsField(Field, "Because the field is greater than 50 characters.")
 	elseif string.find(Value, "[,\"'\r\n]") then
-		return AnalyticsField(Field, AnalyticsCharacters)
+		return AnalyticsField(Field, "Because the field contains one of these characters: , \" ' \r \n ")
 	end
 	return nil
 end
@@ -2313,45 +2315,35 @@ local function AnalyticsStep(Step)
 	end
 	return nil
 end
--- each method's own fields, by its arguments after the player: the first problem's line, or nil
+-- each method's own fields, by its arguments after the player: the first problem's line, or nil (which of two bad fields is named was
+-- measured for the progression methods only: the level before the path)
 local AnalyticsRules = {
-	LogEconomyEvent = function(_, Currency, Amount)
-		if Currency == "" then
-			return AnalyticsField("currencyType", AnalyticsEmpty)
-		elseif Amount < 0 then
-			return AnalyticsField("amount < 0", "")
-		end
-		return nil
+	LogCustomEvent = function(Name)
+		return AnalyticsText("eventName", Name)
 	end,
-	LogFunnelStepEvent = function(_, _, Step)
-		return AnalyticsStep(Step)
+	LogEconomyEvent = function(_, Currency, Amount, _, Transaction, Sku)
+		return AnalyticsText("currencyType", Currency) or (if Amount < 0 then AnalyticsField("amount < 0", "") else nil)
+			or AnalyticsText("transactionType", Transaction) or AnalyticsText("itemSku", Sku, true)
 	end,
-	LogOnboardingFunnelStepEvent = function(Step)
-		return AnalyticsStep(Step)
+	LogFunnelStepEvent = function(Funnel, Session, Step, StepName)
+		return AnalyticsText("funnelName", Funnel) or AnalyticsText("funnelSessionId", Session, true) or AnalyticsStep(Step) or AnalyticsText("stepName", StepName, true)
+	end,
+	LogOnboardingFunnelStepEvent = function(Step, StepName)
+		return AnalyticsStep(Step) or AnalyticsText("stepName", StepName, true)
 	end,
 	LogJourneyEvent = function(Journey, Node)
-		local Problem = AnalyticsName("journeyName", Journey) or AnalyticsName("nodeName", Node)
-		if not Problem and string.sub(Node, 1, 2) == "__" then
-			Problem = AnalyticsField("nodeName", "Because the field starts with '__', which is reserved.")
-		end
-		return Problem
+		return AnalyticsText("journeyName", Journey) or AnalyticsText("nodeName", Node)
+			or (if string.sub(Node, 1, 2) == "__" then AnalyticsField("nodeName", "Because the field starts with '__', which is reserved.") else nil)
+	end,
+	LogProgressionEvent = function(Path, _, _, Level)
+		return AnalyticsText("levelName", Level) or AnalyticsText("progressionPathName", Path)
+	end,
+	LogProgressionStartEvent = function(Path, _, Level)
+		return AnalyticsText("levelName", Level) or AnalyticsText("progressionPathName", Path)
 	end,
 }
--- the progression methods: a level name before the path's
-local function ProgressionRule(Path, LevelName)
-	if LevelName == "" then
-		return AnalyticsField("levelName", AnalyticsEmpty)
-	end
-	return AnalyticsName("progressionPathName", Path)
-end
-AnalyticsRules.LogProgressionStartEvent = function(Path, _, LevelName)
-	return ProgressionRule(Path, LevelName)
-end
 AnalyticsRules.LogProgressionCompleteEvent = AnalyticsRules.LogProgressionStartEvent
 AnalyticsRules.LogProgressionFailEvent = AnalyticsRules.LogProgressionStartEvent
-AnalyticsRules.LogProgressionEvent = function(Path, _, _, LevelName)
-	return ProgressionRule(Path, LevelName)
-end
 for Name, Types in AnalyticsTypes do
 	Method("AnalyticsService", Name, function(_, ...)
 		local Arguments = table.pack(CastAll(Types, ...))
@@ -3172,7 +3164,10 @@ end)
 -- "Argument 1 missing or nil", a timeout that is no number "Unable to cast string to int") and then refuse a client: "MemoryStoreService
 -- must be called from a Server." (a server's structures are server.luau's; an edit run is no client); GetDistributedCounter raises "MemoryStoreDistributedCounter
 -- is not enabled." on both sides once its name is cast. ListDataStoresAsync and MessagingService's methods refuse a client likewise
--- (lua/sides.rs), so a client's script reaches no store's network members.
+-- (lua/sides.rs), so a client's script reaches no store's network members. In a place that is not published (the profile's
+-- game.published false; Studio 0.751 and 0.752 play tests, stores_sync.luau) a server's data store constructors raise "You must publish
+-- this place to the web to access DataStore." once their arguments pass, and the memory structures' "You must publish this place to use
+-- MemoryStoreService.", on a client too.
 -- (a store's or a memory structure's name: server.luau's memory stores read theirs the same way)
 local function StoreText(Value, Argument)
 	return StringParam.Read(Value, Argument)
@@ -3233,6 +3228,8 @@ end
 local function StoreSide()
 	if R.Side == "client" then
 		error("DataStore can't be accessed from client", 0)
+	elseif R.Unpublished then
+		error("You must publish this place to the web to access DataStore.", 0)
 	end
 end
 Method("DataStoreService", "GetDataStore", function(_, Name, Scope, Options)
@@ -3346,6 +3343,15 @@ local function MemoryInstance(Class, Name, Extra)
 	return Made, true
 end
 R.MemoryInstance = MemoryInstance
+-- (a server's structures too: server.luau Memory)
+local function MemorySide()
+	if R.Unpublished then
+		error("You must publish this place to use MemoryStoreService.", 0)
+	elseif R.Side == "client" then
+		error("MemoryStoreService must be called from a Server.", 0)
+	end
+end
+R.MemorySide = MemorySide
 local MemoryClasses = { GetSortedMap = "MemoryStoreSortedMap", GetHashMap = "MemoryStoreHashMap", GetQueue = "MemoryStoreQueue" }
 for _, Name in { "GetSortedMap", "GetHashMap", "GetQueue" } do
 	Method("MemoryStoreService", Name, function(_, Structure, Timeout)
@@ -3353,9 +3359,7 @@ for _, Name in { "GetSortedMap", "GetHashMap", "GetQueue" } do
 			Timeout = Cast.int(Timeout, 2, 30)
 		end
 		Structure = StoreText(Structure, 1)
-		if R.Side == "client" then
-			error("MemoryStoreService must be called from a Server.", 0)
-		end
+		MemorySide()
 		return (MemoryInstance(MemoryClasses[Name], Structure, if Name == "GetQueue" then Timeout else nil))
 	end)
 end
