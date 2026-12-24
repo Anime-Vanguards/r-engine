@@ -247,6 +247,7 @@ impl Step<'_> {
     fn runner(&mut self, index_in_rigs: usize, r: &Rig, i: BodyId, part: usize) -> Option<Runner> {
         if !supported(r) { return None; }
         let d = r.drive;
+        if d.walk.face.is_some() { return None; }
         let b = self.b;
         let mass = b.inv_mass[i].recip();
         let desired = motion::walk_velocity(d.walk, d.speed, Vec3::Y, d.slope_cos);

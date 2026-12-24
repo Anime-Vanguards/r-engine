@@ -83,3 +83,11 @@ impl Turning {
         angle.abs() >= 122.0_f32.to_radians() - f32::EPSILON
     }
 }
+
+/// What the turning motor still takes of a frame's turn to the camera (humanoid.rs `face_camera`), which itself is whole at once: half
+/// of it for the frame's ticks on a floor, none in the air or for a turn of up to 0.1 rad. After one tick from rest 5.75 degrees left
+/// 0.1673 rad/s, 60 left 1.7453 and 179 left 5.2069, walking as standing, and 5.7 degrees nothing (parity/rui_rotation_type_4, _6).
+#[doc(hidden)]
+pub fn camera_turn(turn: f32, supported: bool) -> f32 {
+    if supported && turn.abs() > 0.1 { 0.5 * turn } else { 0.0 }
+}

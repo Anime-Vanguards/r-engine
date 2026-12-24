@@ -466,6 +466,10 @@ impl rows::Source for Motors {
                 // In both matched-rig jumps the launch frame retained its prior spin,
                 // subject only to CORE's free angular decay. The air motor resumed one frame later.
                 (None, false)
+            } else if let Some(turn) = drive.walk.face.filter(|_| drive.rotates) {
+                let angle = motion::camera_turn(turn, supported);
+                let target = r.turning.speed(step.state.sched.frame, angle, drive_spin.y, step.dt, false, decay);
+                (Some(target), angle == 0.0 && r.turning.can_skip_straight())
             } else if drive.rotates && (heading != Vec3::ZERO || walk_pairs.is_some() && r.turning.has_heading() && drive_spin.y != 0.0) {
                 let forward = -pose.rot.z_axis;
                 // speed-change-and-height-return: with no further heading request,
@@ -491,7 +495,7 @@ impl rows::Source for Motors {
                 && upright && yaw_rest && spin == Vec3::ZERO && pose.rot.y_axis == Vec3::Y
                 && current == flat && r.relative.y.abs() <= motion::REST_SPEED && r.floor_velocity == Vec3::ZERO
                 && r.support_speed.is_some() && r.lowering.is_none() && !r.onset && r.pair_speed.is_none()
-                && r.feedback.seat.is_none() && ladder.is_none()
+                && r.feedback.seat.is_none() && ladder.is_none() && drive.walk.face.is_none()
                 && let Some(s) = ground {
                 steady.riders.push(steady::Rider { body, root: drive.root, floor: s.part, size: drive.size, reach,
                     turning: (drive.rotates && heading != Vec3::ZERO).then_some(slots[id.index as usize]) });

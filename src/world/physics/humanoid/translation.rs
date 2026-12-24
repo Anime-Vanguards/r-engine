@@ -126,7 +126,7 @@ impl Rider {
         self.fast_walk = minimum_end.map(|minimum_end| FastWalk { body, root: drive.root, floor: s.part, next_tick: tick + 1, minimum_end });
         let walk_pairs = self.fast_walk.is_none();
         let heading = drive.walk.direction.with_y(0.0).normalize_or_zero();
-        if drive.rotates && heading != Vec3::ZERO {
+        if drive.rotates && drive.walk.face.is_none() && heading != Vec3::ZERO {
             let forward = -pose.rot.z_axis;
             let angle = forward.cross(heading).y.atan2(forward.dot(heading));
             // A high turn keeps single position advances even on the HipHeight write itself.

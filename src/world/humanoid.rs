@@ -634,7 +634,8 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
         }
     }
     if engine.options.physics && !frame.remote {
-        sync_controller(engine, names, id, frame.root);
+        let face = frame.root.and_then(|root| face_camera(engine, names, id, root));
+        sync_controller(engine, names, id, frame.root, face);
     }
     // (a server's dead Humanoid: its Health goes back to 0)
     if frame.server {
@@ -933,7 +934,51 @@ fn rig_parts(state: &State, reflection: &Reflection, names: &Names, id: Instance
     (is_r15, legs)
 }
 
-fn sync_controller(engine: &Engine, names: &Names, id: InstanceId, root: Option<InstanceId>) {
+/// UserGameSettings.RotationType CameraRelative, which Roblox's camera scripts set for Shift Lock and in first person: from the frame's
+/// Stepped handlers on, the root of the player's own character faces the way from the CurrentCamera to its Focus, flattened to the ground,
+/// however far that is, standing, walking, falling, climbing, in PlatformStand, in the states Physics and FallingDown and anchored. It stays
+/// where it is while it swims or sits, with AutoRotate off, and unless the camera's CameraSubject is its own Humanoid (its root, its head,
+/// another part and none do not count). Gives the angle turned, whose rest the turning motor takes (physics/humanoid/motion.rs
+/// `camera_turn`). Measured in Studio 0.751 play tests' clients (parity/rui_rotation_type_3 to _10, two takes each: turns of 5 to 170
+/// degrees, a camera looking 80 degrees up and down). Not measured: a dead or ragdolled character (held here) and a leaning root (turned
+/// about the vertical here).
+fn face_camera(engine: &Engine, names: &Names, id: InstanceId, root: InstanceId) -> Option<f32> {
+    let player = engine.world().local_player?;
+    {
+        let state = engine.state.borrow();
+        let type_of = |settings| state.dom.raw_get(settings, names.rotation_type).and_then(Value::as_enum);
+        if names.camera_relative.is_none() || type_of(state.humanoids.user_settings?) != names.camera_relative { return None; }
+        let still = matches!(state.humanoids.kept.get(&id)?.state, DEAD | SEATED | SWIMMING | RAGDOLL);
+        if still || state.dom.boolean(id, names.auto_rotate) == Some(false) { return None; }
+        if crate::services::players::of_character(&state, state.dom.at(id).parent?) != Some(player) { return None; }
+    }
+    let camera = camera::current(engine)?;
+    let hooks = engine.hooks.borrow();
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    if state.dom.raw_get(camera, names.camera_subject).and_then(Value::as_instance) != Some(id) { return None; }
+    let at = |name| frame::affine_of(state.dom.raw_get(camera, name)).translation;
+    let way = Vec3::from(at(names.focus) - at(names.cframe)).with_y(0.0);
+    // (a Focus straight above or below the camera: the root faces +Z, atan2's answer for two negative zeros)
+    let look = if way == Vec3::ZERO { Vec3::Z } else { way.normalize_or_zero() };
+    let mut pose = frame::affine_of(state.dom.raw_get(root, names.cframe));
+    let forward = Vec3::from(pose.matrix3 * glam::Vec3A::NEG_Z).with_y(0.0).normalize_or_zero();
+    if look == Vec3::ZERO || forward == Vec3::ZERO { return None; }
+    let turn = forward.cross(look).y.atan2(forward.dot(look));
+    let before = pose.matrix3;
+    pose.matrix3 = if before.y_axis == glam::Vec3A::Y {
+        glam::Mat3A::from_cols(glam::Vec3A::new(-look.z, 0.0, look.x), glam::Vec3A::Y, glam::Vec3A::from(-look))
+    } else {
+        glam::Mat3A::from_rotation_y(turn) * before
+    };
+    if turn != 0.0 && pose.matrix3 != before {
+        // (no Changed event of the root tells of the turn: parity/rui_rotation_type_5)
+        core::raw_set_unsignalled(state, &engine.reflection, &hooks, root, names.cframe, frame::cframe_value(&pose));
+    }
+    Some(turn)
+}
+
+fn sync_controller(engine: &Engine, names: &Names, id: InstanceId, root: Option<InstanceId>, face: Option<f32>) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let Some(control) = state.humanoids.control.clone() else { return };
@@ -953,7 +998,7 @@ fn sync_controller(engine: &Engine, names: &Names, id: InstanceId, root: Option<
         let direction = state.dom.raw_get(id, names.move_direction).and_then(frame::vector_of).unwrap_or(Vec3::ZERO);
         (direction, kept.move_fraction)
     };
-    let walk = if direction == Vec3::ZERO { WalkInput::default() } else { WalkInput { direction, strength } };
+    let walk = if direction == Vec3::ZERO { WalkInput { face, ..WalkInput::default() } } else { WalkInput { direction, strength, face } };
     if control.borrow_mut().update_input(state, id, root, machine, walk, can_support) { return; }
     let (is_r15, legs) = rig_parts(state, &engine.reflection, names, id);
     let input = super::physics::humanoid::Input { id, root, state: machine, can_support, walk, legs, is_r15,
@@ -1248,9 +1293,9 @@ pub fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
     // 0.707106829 for (1, 1, 0) and 0.999999583, 0, 0.000999999582 for (1000, 0, 1) among them; humanoid_move.luau)
     let heading = if length > 1.0 { unit.normalize() } else { unit };
     let direction = heading.clamp_length_max(1.0);
-    if !physics { return WalkInput { direction, strength: 1.0 }; }
+    if !physics { return WalkInput { direction, strength: 1.0, face: None }; }
     let strength = if length > 1.0 { (held / length).length() } else { length };
-    WalkInput { direction, strength }
+    WalkInput { direction, strength, face: None }
 }
 
 /// A direction relative to a camera that looks along `look`: x to the right of the look flattened to the ground, -z along it, y

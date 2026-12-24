@@ -72,6 +72,116 @@ fn a_ledge_among_the_five_walk_rays_holds_their_mean_height() {
 }
 
 #[test]
+fn a_camera_relative_client_turns_its_own_character_with_the_camera() {
+    // Readings of 2026-12-23 and 24 (two Studio 0.751 play tests each, parity/rui_rotation_type_3 to _10): from the frame's Stepped on the
+    // root faces the way from the camera to its Focus, whole at once at every angle, walking or still; AutoRotate off holds it.
+    let options = Options { physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: true, ..Options::default() };
+    let engine = Engine::new(options).unwrap();
+    let lua = mlua::Lua::new();
+    lua::start(&lua, &engine).unwrap();
+    run(&lua, &engine, &format!("{RIG}\nframes(75)\n{}", r#"
+        local player = game:GetService("Players").LocalPlayer
+        player.Character = model
+        local settings = UserSettings():GetService("UserGameSettings")
+        local camera = workspace.CurrentCamera
+        camera.CameraType = Enum.CameraType.Scriptable
+        camera.CameraSubject = h
+        local turn, pitch = 0, -20
+        local function yaw() return math.deg(math.atan2(-root.CFrame.LookVector.X, -root.CFrame.LookVector.Z)) end
+        local function off(by) return math.abs((yaw() - turn + 540) % 360 - 180 - (by or 0)) end
+        local at
+        game:GetService("RunService").PreSimulation:Connect(function() at = off() end)
+        local function to(by, tilt)
+            turn, pitch = (turn + by) % 360, tilt or -20
+            camera.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(turn), 0) * CFrame.Angles(math.rad(pitch), 0, 0) * CFrame.new(0, 0, 12)
+            camera.Focus = CFrame.new(root.Position)
+            post:Wait()
+        end
+        to(60)
+        assert(at > 59, `turned as MovementRelative: {at}`)
+        settings.RotationType = Enum.RotationType.CameraRelative
+        to(0)
+        frames(30)
+        local told = 0
+        root:GetPropertyChangedSignal("CFrame"):Connect(function() told += 1 end)
+        -- (the motor holds half the turn for the frame's four ticks: 1.7453 rad/s after the first for 60 degrees)
+        for by, spin in { [0] = 0, [5.7] = 0, [5.75] = .3548, [30] = 1.851, [60] = 3.702, [170] = 10.49, [-100] = -6.171 } do
+            to(by)
+            assert(at < .01, `{by}: {at}`)
+            assert(math.abs(root.AssemblyAngularVelocity.Y - spin) < .01, `{by}: spin {root.AssemblyAngularVelocity.Y}`)
+            frames(30)
+            assert(off() < .01, `{by} at rest: {off()}`)
+        end
+        to(40, 80)
+        assert(at < .01, `looking up: {at}`)
+        -- the place of Focus counts, not the camera's look: a camera 3 studs aside of 12 turns it 14.04 degrees more
+        to(0, 0)
+        camera.CFrame *= CFrame.new(3, 0, 0)
+        frames(30)
+        assert(math.abs(off() - math.deg(math.atan2(3, 12))) < .01, `a camera aside: {off()}`)
+        camera.Focus = camera.CFrame * CFrame.new(0, 0, -5)
+        frames(30)
+        assert(off() < .01, `a Focus straight ahead: {off()}`)
+        camera.CFrame = CFrame.new(root.Position + Vector3.new(0, 4, 0)) * CFrame.Angles(0, 1, 0)
+        camera.Focus = CFrame.new(root.Position)
+        frames(30)
+        assert(root.CFrame.LookVector:Dot(Vector3.zAxis) > .9999, `a camera right above it: {root.CFrame.LookVector}`)
+        to(0)
+        frames(30)
+        h:Move(Vector3.new(1, 0, 0))
+        frames(30)
+        assert(off() < .01 and root.AssemblyLinearVelocity.X > 15, `walking aside: {off()}, {root.AssemblyLinearVelocity}`)
+        to(90)
+        assert(at < .01, `walking: {at}`)
+        h:Move(Vector3.zero)
+        frames(20)
+        local reached
+        h.MoveToFinished:Connect(function(done) reached = done end)
+        h:MoveTo(root.Position + Vector3.new(4, 0, 0))
+        frames(5)
+        to(-70)
+        assert(at < .01 and reached == nil, `walking to a point: {at}, {reached}`)
+        frames(60)
+        assert(reached == true, `the walk after a turn: {reached}`)
+        assert(told == 0, `Changed {told} times`)
+        frames(20)
+        h.AutoRotate = false
+        to(45)
+        assert(math.abs(at - 45) < .01, `AutoRotate off: {at}`)
+        h.AutoRotate = true
+        to(0)
+        assert(at < .01, `AutoRotate on: {at}`)
+        frames(30)
+        -- only its own Humanoid as the subject turns it
+        for _, subject in { root, model.Head, workspace.Terrain } do
+            camera.CameraSubject = subject
+            to(40)
+            assert(math.abs(at - 40) < .01, `subject {subject}: {at}`)
+            camera.CameraSubject = h
+            to(0)
+            assert(at < .01, `subject its Humanoid after {subject}: {at}`)
+            frames(30)
+        end
+        h.Sit = true
+        frames(5)
+        to(60)
+        assert(h:GetState() == Enum.HumanoidStateType.Seated and math.abs(at - 60) < 1, `{h:GetState()}: {at}`)
+        h.Sit = false
+        frames(60)
+        for _, state in { Enum.HumanoidStateType.Physics, Enum.HumanoidStateType.FallingDown } do
+            h:ChangeState(state)
+            to(50)
+            assert(h:GetState() == state and at < .01, `{state}, {h:GetState()}: {at}`)
+            h:ChangeState(Enum.HumanoidStateType.GettingUp)
+            frames(60)
+        end
+        settings.RotationType = Enum.RotationType.MovementRelative
+        to(70)
+        assert(at > 69, `MovementRelative again: {at}`)
+    "#));
+}
+
+#[test]
 fn walking_batch_dead_heads_still_recover_on_motion_after_detaching() {
     // A death that broke the joints gives the model's head CanCollide back
     // each step, a replacement's too. With BreakJointsOnDeath off it never

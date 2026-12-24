@@ -45,7 +45,7 @@ fn humanoid_motion_matches_the_measured_inputs_and_velocities() {
     for _ in 0..12 { speed = drive_speed(speed, Vec3::ZERO, AIR_ACCELERATION, 1.0 / 240.0); }
     assert!((speed.x - 8.849995).abs() < 0.00002);
     let n = Vec3::new(-0.5, 30_f32.to_radians().cos(), 0.0);
-    let input = WalkInput { direction: Vec3::X, strength: 1.0 };
+    let input = WalkInput { direction: Vec3::X, strength: 1.0, face: None };
     let walk = walk_velocity(input, 16.0, n, n.y);
     assert!((walk.x - 13.8564).abs() < 0.0001 && (walk.y - 8.0).abs() < 0.0001);
     assert_eq!(walk_velocity(input, 16.0, n, 29_f32.to_radians().cos()), Vec3::ZERO);

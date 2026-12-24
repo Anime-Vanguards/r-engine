@@ -60,6 +60,16 @@ pub struct Names {
     pub state_enabled_changed: NameId,
     #[doc(hidden)]
     pub move_to_finished: NameId,
+    #[doc(hidden)]
+    pub auto_rotate: NameId,
+    #[doc(hidden)]
+    pub rotation_type: NameId,
+    #[doc(hidden)]
+    pub focus: NameId,
+    #[doc(hidden)]
+    pub camera_subject: NameId,
+    #[doc(hidden)]
+    pub camera_relative: Option<EnumItemId>,
     /// Each state's own event by its value (Dead's is Died), the enum and its items
     #[doc(hidden)]
     pub events: [Option<NameId>; 19],
@@ -103,6 +113,9 @@ pub struct Humanoids {
     /// The Workspace's first ones were listed (the first step)
     #[doc(hidden)]
     pub scanned: bool,
+    /// The UserGameSettings, from UserSettings()'s first call on (services::user_settings): its RotationType ([`face_camera`])
+    #[doc(hidden)]
+    pub user_settings: Option<InstanceId>,
     /// The roots of the walks under way, and their Humanoids
     #[doc(hidden)]
     pub walking: Vec<(InstanceId, InstanceId)>,

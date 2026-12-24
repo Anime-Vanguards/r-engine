@@ -37,6 +37,9 @@ pub struct WalkInput {
     pub direction: Vec3,
     #[doc(hidden)]
     pub strength: f32,
+    /// The angle the frame turned the root to face the camera (UserGameSettings.RotationType CameraRelative), else None
+    #[doc(hidden)]
+    pub face: Option<f32>,
 }
 
 impl WalkInput {

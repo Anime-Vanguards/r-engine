@@ -607,7 +607,8 @@ pub fn user_settings(engine: &Engine) -> Option<InstanceId> {
     };
     // GameSettings is there from the start: scripts read `UserSettings().GameSettings` (Roblox's own
     // PlayerModule among them) before any GetService
-    let _ = get_service(engine, id, "UserGameSettings");
+    let settings = get_service(engine, id, "UserGameSettings").ok();
+    engine.state.borrow_mut().humanoids.user_settings = settings;
     Some(id)
 }
 
