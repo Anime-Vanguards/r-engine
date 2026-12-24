@@ -1769,10 +1769,6 @@
 			"why": "the normal's Z is 0.925, which rounds up here and down in Studio"
 		},
 		{
-			"line": "turned box end 63 ",
-			"why": "the box touches the ground along an edge: Studio's Position is another point of it"
-		},
-		{
 			"line": "blob 0.00 1.00 0.00 7 turned box ",
 			"why": "the last distance is 14.805, which rounds up here and down in Studio"
 		}

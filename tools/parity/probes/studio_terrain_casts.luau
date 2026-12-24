@@ -115,7 +115,15 @@ Dry.SizeGradient = 1
 for _, Name in Names do
 	Say("growing", Name, V(16.3, 60, 111.3), Down)
 end
+-- (growing into the ground it goes along, off, or starts in; and going off faster than it grows)
+Say("parallel growth", "sphere", V(33.3, 8, 31.7), V(1, 0, 0))
+Say("parallel growth", "box", V(33.3, 6.9, 31.7), V(1, 0, 0))
+Say("growth on the way up", "sphere", V(33.3, 8, 31.7), V(1, 0.5, 0))
+Say("growth on the way off", "sphere", V(33.3, 8, 31.7), V(1, 4, 0))
+Say("growth inside", "sphere", V(33.3, 3.8, 31.7), V(3, 0, 0))
 Dry.SizeGradient = 0
+local Flat = workspace:Blockcast(CFrame.new(20.3, 16, 20.7), V(2, -4, 2), Down, Dry)
+print("negative side", Flat.Instance.Name, N(Flat.Distance))
 local Lid = Part("Part", V(8, 2, 8))
 Lid.Position = V(33, 5, 32)
 task.wait(0.5)
