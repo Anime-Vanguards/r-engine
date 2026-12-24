@@ -4,6 +4,8 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::Path;
 
@@ -1200,4 +1202,36 @@ Say("length", S.TimeLength, S.IsLoaded)
     assert_in_order(&without, &["length 0 false"]);
     assert!(without.iter().any(|line| line.starts_with("Failed to load sound rbxasset://sounds/ours.ogg")), "{without:#?}");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// PlaybackLoudness of a sound decoded as it plays: the same readings from a second Sound of the id once the first is gone (its samples
+/// are let go then), after a jump ahead and round a loop
+#[test]
+fn a_playing_sounds_loudness_reads_the_same_each_time() {
+    let harness = r#"
+local function Reads()
+	local S, Out = New(TWO, "s"), {}
+	S.Looped = true
+	Frames(3)
+	S:Play()
+	for _, Position in { 0, 1.2, 1.9 } do
+		S.TimePosition = Position
+		for _ = 1, 4 do
+			Frames(5)
+			table.insert(Out, S.PlaybackLoudness)
+		end
+	end
+	S:Destroy()
+	Frames(2)
+	return Out
+end
+local First, Second = Reads(), Reads()
+local Heard, Apart = 0, 0
+for I, Loudness in First do
+	Heard += if Loudness > 1 then 1 else 0
+	Apart = math.max(Apart, math.abs(Loudness - Second[I]))
+end
+Say("heard", Heard, "same", Apart < 0.01)
+"#;
+    assert_in_order(&lines_of("loudness-again", "client", harness), &["heard 12 same true"]);
 }

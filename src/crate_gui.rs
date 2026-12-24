@@ -450,7 +450,12 @@ pub mod signal {
 }
 pub use r_engine_base::sort;
 pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
+pub mod sound_wave {
+    pub use r_engine_base::sound_wave::*;
+    pub use r_engine_engine::sound_wave::in_engine;
+    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
+    pub use r_engine_engine::sound_wave::in_engine::mono;
+}
 pub mod styles;
 pub use r_engine_base::testing;
 pub mod text_measure {

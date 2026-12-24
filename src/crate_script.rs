@@ -471,7 +471,12 @@ pub mod sort {
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
 pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
+pub mod sound_wave {
+    pub use r_engine_base::sound_wave::*;
+    pub use r_engine_engine::sound_wave::in_engine;
+    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
+    pub use r_engine_engine::sound_wave::in_engine::mono;
+}
 pub mod styles {
     pub mod cast {
         pub use r_engine_kinds::styles::cast::in_kinds;

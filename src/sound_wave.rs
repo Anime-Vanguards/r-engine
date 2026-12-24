@@ -4,47 +4,57 @@
 use std::io::Cursor;
 
 use symphonia::core::{
-    codecs::{CodecParameters, audio::AudioDecoderOptions},
-    formats::{FormatOptions, probe::Hint},
+    codecs::{
+        CodecParameters,
+        audio::{AudioDecoder, AudioDecoderOptions},
+    },
+    formats::{FormatOptions, FormatReader, probe::Hint},
     io::{MediaSourceStream, MediaSourceStreamOptions},
     meta::MetadataOptions,
 };
 
-/// The samples of `bytes` on one channel and the stream's rate, or why they can't be read. A packet that does not decode is left
-/// out, as a player skips it.
-pub fn mono(bytes: Vec<u8>) -> Result<(Vec<f32>, u32), String> {
-    let source = MediaSourceStream::new(Box::new(Cursor::new(bytes)), MediaSourceStreamOptions::default());
-    let mut reader = symphonia::default::get_probe()
-        .probe(&Hint::new(), source, FormatOptions::default(), MetadataOptions::default())
-        .map_err(|error| format!("a sound that does not read: {error}"))?;
-    let (track, params) = reader
-        .tracks()
-        .iter()
-        .find_map(|track| match &track.codec_params {
-            Some(CodecParameters::Audio(audio)) => Some((track.id, audio.clone())),
-            _ => None,
-        })
-        .ok_or("a sound with no audio stream")?;
-    let rate = params.sample_rate.filter(|&rate| rate > 0).ok_or("a sound without a sample rate")?;
-    let mut decoder = symphonia::default::get_codecs()
-        .make_audio_decoder(&params, &AudioDecoderOptions::default())
-        .map_err(|error| format!("a sound that does not decode: {error}"))?;
-    let (mut out, mut frame) = (Vec::new(), Vec::<f32>::new());
-    loop {
-        let packet = match reader.next_packet() {
-            Ok(Some(packet)) => packet,
-            Ok(None) => break,
-            Err(error) => return Err(format!("a sound that does not read to its end: {error}")),
-        };
-        if packet.track_id != track {
-            continue;
-        }
-        let Ok(decoded) = decoder.decode(&packet) else { continue };
-        let channels = decoded.spec().channels().count().max(1);
-        decoded.copy_to_vec_interleaved(&mut frame);
-        out.extend(frame.chunks(channels).map(|samples| samples.iter().sum::<f32>() / channels as f32));
+
+/// A sound's samples on one channel, as far as they were asked for: a playing Sound's are decoded as it plays them (a track of 200 s
+/// takes about half a second to decode, and 35 MB)
+pub struct Wave {
+    pub samples: Vec<f32>,
+    pub rate: u32,
+    #[doc(hidden)]
+    pub rest: Option<Rest>,
+}
+
+/// What is left to decode
+#[doc(hidden)]
+pub struct Rest {
+    #[doc(hidden)]
+    pub reader: Box<dyn FormatReader>,
+    #[doc(hidden)]
+    pub decoder: Box<dyn AudioDecoder>,
+    #[doc(hidden)]
+    pub track: u32,
+}
+
+impl Wave {
+    /// Nothing decoded yet
+    pub fn open(bytes: Vec<u8>) -> Result<Self, String> {
+        let source = MediaSourceStream::new(Box::new(Cursor::new(bytes)), MediaSourceStreamOptions::default());
+        let reader = symphonia::default::get_probe()
+            .probe(&Hint::new(), source, FormatOptions::default(), MetadataOptions::default())
+            .map_err(|error| format!("a sound that does not read: {error}"))?;
+        let (track, params) = reader
+            .tracks()
+            .iter()
+            .find_map(|track| match &track.codec_params {
+                Some(CodecParameters::Audio(audio)) => Some((track.id, audio.clone())),
+                _ => None,
+            })
+            .ok_or("a sound with no audio stream")?;
+        let rate = params.sample_rate.filter(|&rate| rate > 0).ok_or("a sound without a sample rate")?;
+        let decoder = symphonia::default::get_codecs()
+            .make_audio_decoder(&params, &AudioDecoderOptions::default())
+            .map_err(|error| format!("a sound that does not decode: {error}"))?;
+        Ok(Self { samples: Vec::new(), rate, rest: Some(Rest { reader, decoder, track }) })
     }
-    Ok((out, rate))
 }
 
 /// The waveform a client gives of `wave` (at `rate`) over `start` to `end` seconds for `count` samples: places a `count`th of the

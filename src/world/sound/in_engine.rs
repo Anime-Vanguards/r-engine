@@ -1,9 +1,11 @@
 //! What the crate `engine` has of `world::sound`, which itself is in `sound`
 
 use super::*;
+use crate::sound_wave::Wave;
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -45,9 +47,10 @@ pub struct Sounds {
     /// Each SoundId's length or why it has none, read once an engine ([`length_of`])
     #[doc(hidden)]
     pub lengths: FxHashMap<Str, Result<f64, String>>,
-    /// The samples of each SoundId whose PlaybackLoudness was read, on one channel, with their rate (None: they don't read)
+    /// The samples of each SoundId whose PlaybackLoudness was read, as far as it has played (None: they don't read), let go with the
+    /// last Sound that has the id loaded ([`release`])
     #[doc(hidden)]
-    pub waves: FxHashMap<Str, Option<Rc<Wave>>>,
+    pub waves: FxHashMap<Str, Option<Rc<RefCell<Wave>>>>,
     /// The ids whose failure was said
     #[doc(hidden)]
     pub warned: FxHashSet<Str>,
@@ -149,10 +152,6 @@ impl Sounds {
 
 /// Hears each [`Change`] of a Sound, with the state as the change left it.
 pub type Observer = Rc<dyn Fn(&State, InstanceId, Change)>;
-
-/// A sound's samples on one channel and their rate (sound_wave.rs `mono`)
-#[doc(hidden)]
-pub type Wave = (Vec<f32>, u32);
 
 /// The TimePosition a copy of the Sound `original` takes (instance.rs's Clone, a loopback server's tree or join copy for its client):
 /// a playing Sound's read now, where a 0.747 client's copy plays from once it is in the DataModel and loaded, Playing kept and no

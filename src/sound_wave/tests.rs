@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::sound_wave::WaveInEngine as _;
 use super::*;
 
 fn close(got: &[f64], wanted: &[f64]) {
@@ -34,6 +36,25 @@ fn a_blocks_loudness_is_the_rms_of_what_the_mixer_played() {
     // round a loop: the block's first half is the loop's end, its second half the loop's start
     let two: Vec<f32> = (0..48_000).map(|i| if i < 24_000 { 0.2 } else { 0.8 }).collect();
     near(block_rms(&two, 48_000, BLOCK_SECONDS * 0.5, 1.0, Some((0.0, 1.0))), ((0.04 + 0.64) / 2.0f64).sqrt());
+}
+
+/// Decoded a tenth of a second at a time, the samples are those of the whole file, and no more than a packet past what was asked
+/// for is there
+#[test]
+fn a_wave_decoded_as_it_plays_is_the_whole_one() {
+    for name in ["odd_48k_stereo.ogg", "two_44k_mono.ogg", "lame_cbr_44k_stereo.mp3"] {
+        let bytes = std::fs::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/sounds").join(name)).unwrap();
+        let (whole, rate) = mono(bytes.clone()).unwrap();
+        let mut wave = Wave::open(bytes).unwrap();
+        assert_eq!((wave.samples.len(), wave.rate), (0, rate), "{name}");
+        let tenth = rate as usize / 10;
+        for tenths in 1..=whole.len() / tenth {
+            wave.decode_to(tenth * tenths).unwrap();
+            assert!((tenth * tenths..tenth * tenths + 8192).contains(&wave.samples.len()), "{name}: {} samples", wave.samples.len());
+        }
+        wave.decode_to(usize::MAX).unwrap();
+        assert!(wave.samples == whole, "{name}: {} samples, not {}", wave.samples.len(), whole.len());
+    }
 }
 
 /// The counts the recording gave for ranges of 64 frames and of 32, and of a 7,327-frame sound

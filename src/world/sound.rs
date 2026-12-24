@@ -643,6 +643,7 @@ pub fn release(sounds: &mut Sounds, id: InstanceId) {
         *count -= 1;
         if *count == 0 {
             sounds.held.remove(&uri);
+            sounds.waves.remove(&uri);
         }
     }
 }

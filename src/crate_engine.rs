@@ -280,37 +280,51 @@ pub mod project {
         pub mod conversion_digest;
         #[doc(hidden)]
         pub mod in_engine;
+        #[allow(unused_imports)] pub(crate) use crate::dom::flags;
+        #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
+        #[allow(unused_imports)] pub(crate) use crate::instance as core;
         pub use crate::project::model_assets::in_engine::BundleStore;
         pub use crate::project::model_assets::in_engine::Decoding;
         pub use crate::project::model_assets::in_engine::LoadedPlan;
         pub use crate::project::model_assets::in_engine::LoadedPlans;
         pub use crate::project::model_assets::in_engine::ModelAssets;
         pub use crate::project::model_assets::in_engine::alias_source;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::asset_file;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::clear_root;
         pub use crate::project::model_assets::in_engine::conversion_digest;
         pub use crate::project::model_assets::in_engine::convert_file;
         pub use crate::project::model_assets::in_engine::converted_key;
         pub use crate::project::model_assets::in_engine::folder;
         pub use crate::project::model_assets::in_engine::forget_stale_bundles;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::import_from;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::import_from_plans;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::import_root;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::import_root_plans;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::install;
         pub use crate::project::model_assets::in_engine::keep;
         pub use crate::project::model_assets::in_engine::keep_bundles;
         pub use crate::project::model_assets::in_engine::keep_bundles_in;
         pub use crate::project::model_assets::in_engine::kept_plan;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::kept_unless_noted;
         pub use crate::project::model_assets::in_engine::loaded_key;
         pub use crate::project::model_assets::in_engine::loaded_plan;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::made_here;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::mark_above;
         pub use crate::project::model_assets::in_engine::place_all;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::plan_downloaded;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::plan_for;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::plans_in_order;
         pub use crate::project::model_assets::in_engine::prepare_ahead;
         pub use crate::project::model_assets::in_engine::read_plan;
         pub use crate::project::model_assets::in_engine::remember;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::root_plans;
         pub use crate::project::model_assets::in_engine::share_aliases;
         pub use crate::project::model_assets::in_engine::stop;
+        #[allow(unused_imports)] pub(crate) use crate::project::model_assets::in_engine::tagged_waiting;
         pub use crate::project::model_assets::in_engine::tags_for;
         pub use crate::project::model_assets::in_engine::take_aliases;
         pub use crate::project::model_assets::in_engine::warm;
-        
-        #[allow(unused_imports)] pub(crate) use crate::dom::flags;
-        #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
-        #[allow(unused_imports)] pub(crate) use crate::instance as core;
         #[allow(unused_imports)] pub(crate) use crate::project::plan::ModelPlan;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
@@ -609,7 +623,21 @@ pub mod sort {
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
 pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
+pub mod sound_wave {
+    pub use r_engine_base::sound_wave::*;
+    #[doc(hidden)]
+    pub mod in_engine;
+    pub use crate::sound_wave::in_engine::WaveInEngine;
+    pub use crate::sound_wave::in_engine::mono;
+    #[allow(unused_imports)] pub(crate) use std::io::Cursor;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::codecs::CodecParameters;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::codecs::audio::AudioDecoderOptions;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::formats::FormatOptions;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::formats::probe::Hint;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::io::MediaSourceStream;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::io::MediaSourceStreamOptions;
+    #[allow(unused_imports)] pub(crate) use symphonia::core::meta::MetadataOptions;
+}
 pub mod styles {
     pub mod cast {
         pub use r_engine_kinds::styles::cast::in_kinds;

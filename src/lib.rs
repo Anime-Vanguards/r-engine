@@ -626,7 +626,12 @@ pub mod signal {
     pub use r_engine_engine::signal::*;
 }
 pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
+pub mod sound_wave {
+    pub use r_engine_base::sound_wave::*;
+    #[doc(hidden)] pub use r_engine_engine::sound_wave::in_engine;
+    #[doc(hidden)] pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
+    pub use r_engine_engine::sound_wave::in_engine::mono;
+}
 pub use r_engine_base::video_info;
 pub mod styles {
     pub use r_engine_gui::styles::*;

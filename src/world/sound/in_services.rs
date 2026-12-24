@@ -1,6 +1,9 @@
 //! What the crate `services` has of `world::sound`, which itself is in `sound`
 
 use super::*;
+use crate::sound_wave::Wave;
+use crate::sound_wave::in_engine::WaveInEngine as _;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 /// PlaybackLoudness: 1,000 times the RMS of the mixer's last finished block of the Sound's own samples, before its Volume, group or
@@ -17,8 +20,8 @@ pub fn loudness(engine: &Engine, names: &Names, id: InstanceId) -> Option<f64> {
     let wave = known.unwrap_or_else(|| {
         let read = asset_file(engine, &uri)
             .and_then(|file| std::fs::read(file).ok())
-            .and_then(|bytes| crate::sound_wave::mono(bytes).ok())
-            .map(Rc::new);
+            .and_then(|bytes| Wave::open(bytes).ok())
+            .map(|wave| Rc::new(RefCell::new(wave)));
         engine.state.borrow_mut().sounds.waves.insert(uri, read.clone());
         read
     })?;
@@ -28,5 +31,10 @@ pub fn loudness(engine: &Engine, names: &Names, id: InstanceId) -> Option<f64> {
     }
     let end = kept.position + (kept.began + blocks * crate::sound_wave::BLOCK_SECONDS - kept.at) * kept.speed;
     let turn = (kept.looped && kept.loops > 0).then_some((kept.loop_start, kept.active_end));
-    Some(crate::sound_wave::block_rms(&wave.0, wave.1, end, kept.speed, turn) * 1000.0)
+    let mut wave = wave.borrow_mut();
+    // (the block's last place and the sample after it; past a loop's turn the block has the loop's end too, played by then. A file
+    // that breaks off is silent from there on)
+    let played = turn.map_or(end, |(_, to)| end.max(to)) * f64::from(wave.rate);
+    let _ = wave.decode_to(played.ceil() as usize + 2);
+    Some(crate::sound_wave::block_rms(&wave.samples, wave.rate, end, kept.speed, turn) * 1000.0)
 }
