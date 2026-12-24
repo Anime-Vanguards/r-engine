@@ -1535,7 +1535,7 @@ impl<'a> Pass<'a> {
 
     /// Resolves a GuiObject's final unscaled size (constraints + automatic size) (ComputeSize).
     fn compute_size(&mut self, id: InstanceId, args: SizeArgs) -> Sized {
-        let SizeArgs { parent_w, parent_h, scale, available, measure_parent_w, measure_parent_h, available_h, full_w, full_h } = args;
+        let SizeArgs { intrinsic, parent_w, parent_h, scale, available, measure_parent_w, measure_parent_h, available_h, full_w, full_h } = args;
         let (automatic, auto_x, auto_y) = self.automatic_axes(id);
         let is_automatic = automatic != E::EMPTY && automatic != E::NONE;
         if let Some(slot) = self.l.text_carries.get_mut(id) {
@@ -1802,6 +1802,7 @@ impl<'a> Pass<'a> {
                                 }
                             } else {
                                 let item = self.compute_size(child, SizeArgs {
+                                    intrinsic: None,
                                     parent_w: inner_available,
                                     parent_h: inner_height,
                                     scale: scale * child_scale,
@@ -1930,9 +1931,9 @@ impl<'a> Pass<'a> {
                         natural_y = lmax(natural_y, (child_record.y + child_record.h - first_content.y) / scale);
                     }
                 };
-                self.layout_children(id, &first, true, Some(&mut collect))
+                self.layout_children_with_basis(id, &first, true, Some(&mut collect), intrinsic)
             } else {
-                self.layout_children(id, &first, true, None)
+                self.layout_children_with_basis(id, &first, true, None, intrinsic)
             };
             if flow_aspect {
                 natural_x = offset_x;
@@ -1940,8 +1941,8 @@ impl<'a> Pass<'a> {
             }
             if flow.is_none() {
                 // Descendants below the children (plain containers): sized against the available size.
-                let deep_w = if !auto_x { inner_width } else if inner_available < INF { inner_available } else { 0.0 };
-                let deep_h = if !auto_y { inner_height } else if inner_available_h < INF { inner_available_h } else { 0.0 };
+                let deep_w = if matches!(intrinsic, Some((E::X, _))) || !auto_x { inner_width } else if inner_available < INF { inner_available } else { 0.0 };
+                let deep_h = if matches!(intrinsic, Some((E::Y, _))) || !auto_y { inner_height } else if inner_available_h < INF { inner_available_h } else { 0.0 };
                 let mut deep = probe(deep_w, deep_h, None, None);
                 if auto_x || aspect_x {
                     deep.cold_mut().size_w = Some(deep.content.w);
@@ -2113,12 +2114,28 @@ impl<'a> Pass<'a> {
                 second.set_cold(if auto_x { Some(lmax(box_w - left - right, 0.0) * scale) } else { None }, |cold| &mut cold.gap_w);
                 second.set_cold(if auto_y { Some(lmax(box_h - top - bottom, 0.0) * scale) } else { None }, |cold| &mut cold.gap_h);
             }
-            let (extent_x, extent_y) = self.layout_children(id, &second, true, None);
+            // The second pass through a plain automatic flex item gives nested lists its
+            // stable box as their scale basis (Studio 0.751, auto_nested).
+            let second_basis = if flow.is_none() {
+                intrinsic.map(|(axis, _)| (axis, if axis == E::X { second.content.w } else { second.content.h }))
+            } else {
+                intrinsic
+            };
+            let (extent_x, extent_y) = self.layout_children_with_basis(id, &second, true, None, second_basis);
             // Measured (layout-probe-autocenter; fixtures/layout-autosize-constraint.luau): where children end
             // up extends the frame without its padding, past a MaxSize too (a 40 px child of a frame capped at
             // 30 makes it 40).
             width = if auto_x { lmax(stable_w, extent_x) } else { stable_w };
             height = if auto_y { lmax(stable_h, extent_y) } else { stable_h };
+            // The extension of a plain automatic container beyond the room it was given
+            // does not give a nested list more room on the next layout (auto_room).
+            if flow.is_none() && !aspect && intrinsic.is_none() {
+                let x = (auto_x && width > inner_available + pad_left + pad_right).then_some(inner_available);
+                let y = (auto_y && height > inner_available_h + pad_top + pad_bottom).then_some(inner_available_h);
+                if x.is_some() || y.is_some() {
+                    grow = Some((x, y));
+                }
+            }
             base_w = box_w;
             base_h = box_h;
             held_w = if auto_x && asked_w > width { Some(asked_w) } else { None };
@@ -2488,7 +2505,11 @@ impl<'a> Pass<'a> {
                 grow.push(g);
                 shrink.push(s);
             }
-            if !main_measured {
+            // An automatic list can shrink into the available room while measuring, but does
+            // not grow to fill it. Growth uses the final box (Studio 0.751, auto_basis).
+            let room = if horizontal { parent.available } else { parent.available_h };
+            let target = if main_measured { room.map_or(INF, |v| v / scale) } else { main_size };
+            if !main_measured || (line.main > target && shrink.iter().any(|&s| s > 0.0)) {
                 // (the items' own UISizeConstraints, in this container's units: none, an empty list)
                 limits.clear();
                 let flexed = |index: usize| grow[index] > 0.0 || shrink[index] > 0.0;
@@ -2499,7 +2520,7 @@ impl<'a> Pass<'a> {
                         limits.push(limit);
                     }
                 }
-                distribute(mains, grow, shrink, limits, main_size - line.main);
+                distribute(mains, grow, shrink, limits, target - line.main);
             }
             let mut sum = 0.0;
             // (the content is where the last item ends, walked in float32)
@@ -2852,6 +2873,7 @@ impl<'a> Pass<'a> {
             for (cell_index, &cell) in cells.iter().enumerate() {
                 let cell_scale = scale * self.own_scale(cell);
                 let sized = self.resolve_size(cell, SizeArgs {
+                    intrinsic: None,
                     parent_w: content_w_local,
                     parent_h: content_h_local,
                     scale: cell_scale,
@@ -2952,7 +2974,11 @@ impl<'a> Pass<'a> {
 
     /// Lays out the children of `id` whose own record is `record`. In measure mode nothing is
     /// stored; returns the unscaled extent of the visible content (for AutomaticSize).
-    pub(crate) fn layout_children(&mut self, id: InstanceId, record: &Record, measure: bool, mut collect: Option<Collect>) -> (f64, f64) {
+    pub(crate) fn layout_children(&mut self, id: InstanceId, record: &Record, measure: bool, collect: Option<Collect>) -> (f64, f64) {
+        self.layout_children_with_basis(id, record, measure, collect, None)
+    }
+
+    fn layout_children_with_basis(&mut self, id: InstanceId, record: &Record, measure: bool, mut collect: Option<Collect>, intrinsic: Option<(u8, f64)>) -> (f64, f64) {
         if measure {
             self.l.stats.measures += 1;
         }
@@ -3009,6 +3035,7 @@ impl<'a> Pass<'a> {
         let n_position = self.l.ids.n.Position;
         let n_anchor = self.l.ids.n.AnchorPoint;
         let n_auto = self.l.ids.n.AutomaticSize;
+        let mut flex_axis = None;
         for &child in &items {
             // Width a child may grow to (AutomaticSize X): the parent's available content width minus
             // the child's X position; children placed by a layout get the whole width.
@@ -3021,21 +3048,59 @@ impl<'a> Pass<'a> {
                 let anchor = self.vec2(child, n_anchor).unwrap_or((0.0, 0.0));
                 let available = growth_space(available_w, position[0] * content_w + position[1], anchor.0);
                 let available_h = growth_space(available_height, position[2] * content_h + position[3], anchor.1);
+                // Studio 0.751, auto_basis: one UIFlexItem switches the whole list to intrinsic
+                // automatic bases on its main axis, even for siblings without a UIFlexItem.
+                let axis = *flex_axis.get_or_insert_with(|| {
+                    let Some(list) = layout.filter(|l| l.class(self.state) == self.l.ids.c.UIListLayout) else { return E::NONE };
+                    let list = styled::resolve(self.state, list);
+                    let n = self.l.ids.n;
+                    let horizontal = self.code(list, n.FillDirection) == E::HORIZONTAL;
+                    let main = if horizontal { n.HorizontalFlex } else { n.VerticalFlex };
+                    if self.code(list, main) == E::FILL || items.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some()) {
+                        if horizontal { E::X } else { E::Y }
+                    } else {
+                        E::NONE
+                    }
+                });
+                let intrinsic_x = axis == E::X && matches!(automatic, E::X | E::XY);
+                let intrinsic_y = axis == E::Y && matches!(automatic, E::Y | E::XY);
+                let inherited = intrinsic.filter(|(axis, _)| automatic == *axis || automatic == E::XY);
+                let list_basis = inherited.filter(|_| layout.is_some());
+                let nested_list = layout.is_none() && inherited.is_none()
+                    && (basis_w > available_w || basis_h > available_height)
+                    && self.layout_object(child).is_some_and(|l| l.class(self.state) == self.l.ids.c.UIListLayout);
+                let basis_w = if nested_list && matches!(automatic, E::X | E::XY) { lmin(basis_w, available_w) } else { basis_w };
+                let basis_h = if nested_list && matches!(automatic, E::Y | E::XY) { lmin(basis_h, available_height) } else { basis_h };
                 self.resolve_size_auto(child, automatic, SizeArgs {
-                    parent_w: basis_w,
-                    parent_h: basis_h,
+                    intrinsic: if intrinsic_x || intrinsic_y { Some((axis, 0.0)) } else if layout.is_none() { inherited } else { None },
+                    parent_w: if intrinsic_x { 0.0 } else if let Some((E::X, w)) = list_basis { w / scale } else { basis_w },
+                    parent_h: if intrinsic_y { 0.0 } else if let Some((E::Y, h)) = list_basis { h / scale } else { basis_h },
                     scale: scale * child_scale,
                     available: Some(available),
                     measure_parent_w: record.measure_w.map(|v| v / scale),
                     measure_parent_h: record.measure_h.map(|v| v / scale),
                     available_h: Some(available_h),
-                    full_w,
-                    full_h,
+                    full_w: if intrinsic_x { Some(0.0) } else { full_w },
+                    full_h: if intrinsic_y { Some(0.0) } else { full_h },
                 })
             } else {
                 self.compute_size_non_auto(child, basis_w, basis_h)
             };
             let (mut width, mut height, text_box, mut base_w, mut base_h) = (sized.w, sized.h, sized.text_box, sized.base_w, sized.base_h);
+            // A non-flex list first counts the scaled window, then the automatic canvas
+            // content can extend it (Studio 0.751, auto_flow: 700 in 600 gives 740, not 780).
+            if measure && intrinsic.is_none() && flex_axis == Some(E::NONE) && self.class(child) == self.l.ids.c.ScrollingFrame
+                && let Some(list) = layout.filter(|l| l.class(self.state) == self.l.ids.c.UIListLayout)
+            {
+                let horizontal = self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) == E::HORIZONTAL;
+                let size = self.udim2(child, self.l.ids.n.Size);
+                if horizontal && record.item_w.is_some() && matches!(automatic, E::X | E::XY) && size[0] != 0.0 {
+                    width = self.base_size(child, basis_w, basis_h).0;
+                }
+                if !horizontal && record.item_h.is_some() && matches!(automatic, E::Y | E::XY) && size[2] != 0.0 {
+                    height = self.base_size(child, basis_w, basis_h).1;
+                }
+            }
             if let Some(kept) = text_carry.as_ref().and_then(|carry| carry.get(child)) {
                 // Measured (fixtures/layout-autotext-matrix.luau, a 0.747 client): a carried label keeps the measure's
                 // height but draws (and reports TextBounds for) its text laid out in its own box: "Which units would
@@ -3286,6 +3351,14 @@ impl<'a> Pass<'a> {
             if let Some((measure_w, measure_h)) = entry.measure {
                 child_record.cold_mut().measure_w = Some(measure_w * child_record.scale);
                 child_record.cold_mut().measure_h = Some(measure_h * child_record.scale);
+            }
+            // A flex item whose contents extended it still offers its stable size, up to
+            // the space it actually got (auto_room: a 580 base extended to 620, then cut to 600).
+            if flex_axis == Some(E::X) && entry.base_w < width && width <= entry.w {
+                child_record.cold_mut().available = Some(entry.base_w * child_record.scale);
+            }
+            if flex_axis == Some(E::Y) && entry.base_h < height && height <= entry.h {
+                child_record.cold_mut().available_h = Some(entry.base_h * child_record.scale);
             }
             // (an aspect holder's children grow into the room its constraint leaves, after the measure too)
             if let Some((grow_w, grow_h)) = entry.grow {
@@ -4253,6 +4326,7 @@ impl<'a> Pass<'a> {
         if info.is_a(c.GuiObject) {
             let own = self.own_scale(root);
             let sized = self.resolve_size(root, SizeArgs {
+                intrinsic: None,
                 parent_w: 0.0,
                 parent_h: 0.0,
                 scale: own,

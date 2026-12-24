@@ -178,6 +178,8 @@ pub(crate) struct Sized {
 /// ComputeSize's inputs (the memo key; compared with Luau `==`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SizeArgs {
+    /// Main axis on which an automatic flex item is being measured from its contents.
+    pub intrinsic: Option<(u8, f64)>,
     pub parent_w: f64,
     pub parent_h: f64,
     pub scale: f64,
