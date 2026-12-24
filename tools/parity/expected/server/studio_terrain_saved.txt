@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 80 of 80 lines alike in two sessions; recording terrain-saved-2026-12-23
-# captured: 2026-12-23
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 80 of 80 lines alike in two sessions; recording terrain-saved-2026-12-25
+# captured: 2026-12-25
 material 1 WoodPlanks63 WoodPlanks127 WoodPlanks191 WoodPlanks256
 material 2 Basalt63 Basalt127 Basalt191 Basalt256
 material 3 Slate63 Slate127 Slate191 Slate256
@@ -21,7 +21,7 @@ material 18 Asphalt63 Asphalt127 Asphalt191 Asphalt256
 material 19 Salt63 Salt127 Salt191 Salt256
 material 20 Ice63 Ice127 Ice191 Ice256
 material 21 Glacier63 Glacier127 Glacier191 Glacier256
-ground 1 Grass - - 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+ground 1 Grass - 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 ground 2 Grass 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31
 ground 3 Grass 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47
 ground 4 Grass 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63
@@ -37,7 +37,7 @@ ground 13 Grass 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207
 ground 14 Grass 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223
 ground 15 Grass 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239
 ground 16 Grass 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 256
-water 1 Water - - 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+water 1 Water - 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 water 2 Water 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31
 water 3 Water 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47
 water 4 Water 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63
@@ -64,11 +64,11 @@ both layer 3 64 624385550
 both layer 4 56 285050380
 both layer 5 56 285050380
 random layer 3 97 807051432
-random layer 4 99 890058459
+random layer 4 100 142503964
 random layer 5 91 644734089
 random layer 6 99 46914992
 random layer 7 92 429068498
-random layer 8 90 235983783
+random layer 8 91 117856330
 random layer 9 99 61282409
 random layer 10 87 924881543
 random layer 11 94 810733755
