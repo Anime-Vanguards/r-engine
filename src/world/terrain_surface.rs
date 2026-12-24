@@ -16,7 +16,7 @@
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
 //! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
-//! material, and 68 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
+//! material, and 60 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
 //! the next PostSimulation; here it does at once.
 use glam::{DVec3, I64Vec3, IVec3, Vec3};
 
