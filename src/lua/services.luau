@@ -5277,9 +5277,9 @@ end)
 -- Model.WorldPivot while it was never set: the centre of the box of the model's parts, as GetPivot answers without a PrimaryPart
 -- (Model's page: "For a newly created Model, its pivot will be treated as the center of the bounding box of its contents until
 -- the first time its Model.WorldPivot property is set"; a Studio 0.751 play test reads 10, 4, 0 for a fresh model holding one
--- part there: studio_model_mesh_decal_edges). Decal's EmissiveStrength holds at least 0 and its EmissiveTint each channel in 0 to
--- 1; a Texture's StudsPerTileU and StudsPerTileV keep what they held when written 0 or less (the same recording: -3 reads 0,
--- Color3.new(2, -1, 0.5) reads 1, 0, 0.5, and 0 and -2 leave 2). Here at the end, so no line above moves.
+-- part there: studio_model_mesh_decal_edges). Every EmissiveStrength holds at least 0 and every EmissiveTint each channel in 0 to 1
+-- (the same recording: -3 reads 0, Color3.new(2, -1, 0.5) reads 1, 0, 0.5; studio_emissive_limits, studio_material_variant_limits);
+-- a Texture's StudsPerTileU and StudsPerTileV keep what they held when written 0 or less (0 and -2 leave 2). No line above moves.
 Getter("Model", "WorldPivot", function(Self)
 	local Stored = RawGet(Self, "WorldPivotData", true)
 	if not Stored then
@@ -5287,15 +5287,15 @@ Getter("Model", "WorldPivot", function(Self)
 	end
 	return Stored or PartBounds(Self, R.PivotBasis(Self)) or CFrame.new()
 end)
-ContentSetter("Decal", "EmissiveStrength", function(_, Value)
-	return if type(Value) == "number" and Value < 0 then 0 else Value
-end)
-ContentSetter("Decal", "EmissiveTint", function(_, Value)
-	if typeof(Value) ~= "Color3" then
-		return Value
-	end
-	return Color3.new(math.clamp(Value.R, 0, 1), math.clamp(Value.G, 0, 1), math.clamp(Value.B, 0, 1))
-end)
+for _, ClassName in { "Decal", "MaterialVariant", "SurfaceAppearance", "TerrainDetail" } do
+	ContentSetter(ClassName, "EmissiveStrength", function(_, Value)
+		return if type(Value) == "number" and Value < 0 then 0 else Value
+	end)
+	ContentSetter(ClassName, "EmissiveTint", function(_, Value)
+		return if typeof(Value) ~= "Color3" then Value
+			else Color3.new(math.clamp(Value.R, 0, 1), math.clamp(Value.G, 0, 1), math.clamp(Value.B, 0, 1))
+	end)
+end
 for _, Property in { "StudsPerTileU", "StudsPerTileV" } do
 	ContentSetter("Texture", Property, function(Self, Value)
 		return if type(Value) == "number" and Value <= 0 then RawGet(Self, Property) else Value

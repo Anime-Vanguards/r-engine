@@ -1,0 +1,47 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 45 of 45 lines all 2 sessions print alike; frame time 71.1 fps (mean 14.05 ms, sd 5.66 ms, 5.99-28.44 ms over 60 Heartbeats) / 63.6 fps (mean 15.72 ms, sd 6.10 ms, 5.96-34.32 ms over 60 Heartbeats); recording parity/studio_emissive_limits/2026-12-24-105107-2a4d30
+# captured: 2026-12-24
+SurfaceAppearance.EmissiveStrength 0: ok holds 0, Changed 1
+SurfaceAppearance.EmissiveStrength -0.5: ok holds 0, Changed 1
+SurfaceAppearance.EmissiveStrength -3: ok holds 0, Changed 1
+SurfaceAppearance.EmissiveStrength 1.5: ok holds 1.5, Changed 1
+SurfaceAppearance.EmissiveStrength 100: ok holds 100, Changed 1
+SurfaceAppearance.EmissiveStrength 1000000: ok holds 1000000, Changed 1
+SurfaceAppearance.EmissiveStrength inf: ok holds inf, Changed 1
+SurfaceAppearance.EmissiveStrength -inf: ok holds 0, Changed 1
+SurfaceAppearance.EmissiveStrength nan: ok holds nan, Changed 1
+SurfaceAppearance.EmissiveTint 2 -1 0.5: ok holds 1 0 0.5, Changed 1
+SurfaceAppearance.EmissiveTint 0.5 0.5 100: ok holds 0.5 0.5 1, Changed 1
+SurfaceAppearance.EmissiveTint -1 -1 -1: ok holds 0 0 0, Changed 1
+SurfaceAppearance.EmissiveTint inf 0.5 -inf: ok holds 1 0.5 0, Changed 1
+SurfaceAppearance.EmissiveTint nan 0.5 0.5: ok holds nan 0.5 0.5, Changed 1
+SurfaceAppearance.EmissiveTint 0.300000012 0.600000024 0.899999976: ok holds 0.300000012 0.600000024 0.899999976, Changed 1
+Texture.EmissiveStrength 0: ok holds 0, Changed 1
+Texture.EmissiveStrength -0.5: ok holds 0, Changed 1
+Texture.EmissiveStrength -3: ok holds 0, Changed 1
+Texture.EmissiveStrength 1.5: ok holds 1.5, Changed 1
+Texture.EmissiveStrength 100: ok holds 100, Changed 1
+Texture.EmissiveStrength 1000000: ok holds 1000000, Changed 1
+Texture.EmissiveStrength inf: ok holds inf, Changed 1
+Texture.EmissiveStrength -inf: ok holds 0, Changed 1
+Texture.EmissiveStrength nan: ok holds nan, Changed 1
+Texture.EmissiveTint 2 -1 0.5: ok holds 1 0 0.5, Changed 1
+Texture.EmissiveTint 0.5 0.5 100: ok holds 0.5 0.5 1, Changed 1
+Texture.EmissiveTint -1 -1 -1: ok holds 0 0 0, Changed 1
+Texture.EmissiveTint inf 0.5 -inf: ok holds 1 0.5 0, Changed 1
+Texture.EmissiveTint nan 0.5 0.5: ok holds nan 0.5 0.5, Changed 1
+Texture.EmissiveTint 0.300000012 0.600000024 0.899999976: ok holds 0.300000012 0.600000024 0.899999976, Changed 1
+TerrainDetail.EmissiveStrength 0: ok holds 0, Changed 1
+TerrainDetail.EmissiveStrength -0.5: ok holds 0, Changed 1
+TerrainDetail.EmissiveStrength -3: ok holds 0, Changed 1
+TerrainDetail.EmissiveStrength 1.5: ok holds 1.5, Changed 1
+TerrainDetail.EmissiveStrength 100: ok holds 100, Changed 1
+TerrainDetail.EmissiveStrength 1000000: ok holds 1000000, Changed 1
+TerrainDetail.EmissiveStrength inf: ok holds inf, Changed 1
+TerrainDetail.EmissiveStrength -inf: ok holds 0, Changed 1
+TerrainDetail.EmissiveStrength nan: ok holds nan, Changed 1
+TerrainDetail.EmissiveTint 2 -1 0.5: ok holds 1 0 0.5, Changed 1
+TerrainDetail.EmissiveTint 0.5 0.5 100: ok holds 0.5 0.5 1, Changed 1
+TerrainDetail.EmissiveTint -1 -1 -1: ok holds 0 0 0, Changed 1
+TerrainDetail.EmissiveTint inf 0.5 -inf: ok holds 1 0.5 0, Changed 1
+TerrainDetail.EmissiveTint nan 0.5 0.5: ok holds nan 0.5 0.5, Changed 1
+TerrainDetail.EmissiveTint 0.300000012 0.600000024 0.899999976: ok holds 0.300000012 0.600000024 0.899999976, Changed 1

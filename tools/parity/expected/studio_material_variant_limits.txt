@@ -1,0 +1,32 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 30 of 30 lines all 2 sessions print alike; frame time 240.5 fps (mean 4.16 ms, sd 0.88 ms, 1.99-6.48 ms over 60 Heartbeats) / 230.4 fps (mean 4.34 ms, sd 1.40 ms, 1.05-8.92 ms over 60 Heartbeats); recording parity/studio_material_variant_limits/2026-12-24-095119-2a4e27
+# captured: 2026-12-24
+EmissiveStrength 0 over 2.5: ok kept, holds 0, a copy 0, Changed 1
+EmissiveStrength -0.5 over 2.5: ok kept, holds 0, a copy 0, Changed 1
+EmissiveStrength -3 over 2.5: ok kept, holds 0, a copy 0, Changed 1
+EmissiveStrength 1.5 over 2.5: ok kept, holds 1.5, a copy 1.5, Changed 1
+EmissiveStrength 10 over 2.5: ok kept, holds 10, a copy 10, Changed 1
+EmissiveStrength 100 over 2.5: ok kept, holds 100, a copy 100, Changed 1
+EmissiveStrength 1000000 over 2.5: ok kept, holds 1000000, a copy 1000000, Changed 1
+EmissiveStrength inf over 2.5: ok kept, holds inf, a copy inf, Changed 1
+EmissiveStrength -inf over 2.5: ok kept, holds 0, a copy 0, Changed 1
+EmissiveStrength not a number over 2.5: ok kept, holds nan, a copy nan, Changed 1
+EmissiveStrength 2.5 over 2.5: ok kept, holds 2.5, a copy 2.5, Changed 0
+EmissiveTint 2 0.5 0.5 over a grey: ok kept, holds 1 0.5 0.5, a copy 1 0.5 0.5, Changed 1
+EmissiveTint 0.5 -1 0.5 over a grey: ok kept, holds 0.5 0 0.5, a copy 0.5 0 0.5, Changed 1
+EmissiveTint 0.5 0.5 100 over a grey: ok kept, holds 0.5 0.5 1, a copy 0.5 0.5 1, Changed 1
+EmissiveTint -1 -1 -1 over a grey: ok kept, holds 0 0 0, a copy 0 0 0, Changed 1
+EmissiveTint inf 0.5 0.5 over a grey: ok kept, holds 1 0.5 0.5, a copy 1 0.5 0.5, Changed 1
+EmissiveTint 0.300000012 0.600000024 0.899999976 over a grey: ok kept, holds 0.300000012 0.600000024 0.899999976, a copy 0.300000012 0.600000024 0.899999976, Changed 1
+EmissiveTint not a number over a grey: ok kept, holds nan 0.5 0.5, a copy nan 0.5 0.5, Changed 1
+AlphaMode Overlay: ok kept, holds Overlay, a copy Overlay, Changed 1
+AlphaMode Transparency: ok kept, holds Transparency, a copy Transparency, Changed 1
+AlphaMode TintMask: ok kept, holds TintMask, a copy TintMask, Changed 1
+AlphaMode Opaque: ok kept, holds Opaque, a copy Opaque, Changed 1
+AlphaMode a name: ok kept, holds Overlay, a copy Overlay, Changed 1
+AlphaMode a value: ok kept, holds Overlay, a copy Overlay, Changed 1
+AlphaMode a value no item has: error Unable to assign property AlphaMode. Invalid value 99 for enum AlphaMode, holds Transparency, a copy Transparency, Changed 0
+MaterialPattern Regular: ok kept, holds Regular, a copy Regular, Changed 1
+MaterialPattern Organic: ok kept, holds Organic, a copy Organic, Changed 1
+MaterialPattern a name: ok kept, holds Regular, a copy Regular, Changed 1
+MaterialPattern a value: ok kept, holds Regular, a copy Regular, Changed 1
+MaterialPattern a value no item has: error Unable to assign property MaterialPattern. Invalid value 99 for enum MaterialPattern, holds Organic, a copy Organic, Changed 0
