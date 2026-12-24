@@ -7,6 +7,8 @@ use r_engine::lua::globals::CallInSync as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use crate::{Emulator, Engine, Options, RunContext, loopback, loopback_tests::{lines, run_pair}, mount::ProjectSpec, record::run, scheduler};
 
 /// What a pair printed whose client steps ahead of its server, the server on the client's thread or on one of its own

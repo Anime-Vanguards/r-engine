@@ -972,9 +972,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::sound::in_kinds::Playback;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::sound::in_kinds::read_of;
     }
-    pub mod terrain {
-        pub use r_engine_kinds::world::terrain::*;
-    }
     #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)] pub(crate) use crate::world::in_engine::world_cframe;
@@ -984,6 +981,7 @@ pub mod world {
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::in_kinds::Holder;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::in_kinds::WorldEvent;
+    pub use r_engine_kinds::world::terrain;
     pub use r_engine_kinds::world::wireframe;
 }
 #[allow(unused_imports)] pub(crate) use ::mlua;

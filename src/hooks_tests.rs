@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
 /// However many properties are named before it, a hook runs for its own and no other, in registration order.

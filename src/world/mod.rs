@@ -116,7 +116,8 @@ pub mod joints {
         #[allow(unused_imports)]
         pub(crate) use r_engine_physics::world::joints::listed::in_physics::moved_descendants;
     }
-    
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, Shapes};
     pub use crate::world::joints::in_world::{property_changed, reparented, move_alone};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::reflection::{ClassId, NameId, Reflection};
@@ -230,6 +231,7 @@ pub mod physics {
             pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
         }
         pub mod floor {
+            pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
             pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
         }
         pub use r_engine_engine::world::physics::humanoid::in_engine;
@@ -284,6 +286,13 @@ pub mod physics {
         pub use r_engine_engine::world::physics::summaries::in_engine;
         pub use r_engine_kinds::world::physics::summaries::in_kinds;
     }
+    #[doc(hidden)]
+    pub mod terrain {
+        pub use r_engine_engine::world::physics::terrain::*;
+        #[doc(hidden)]
+        pub mod in_world;
+        pub use crate::world::physics::terrain::in_world::GroundInWorld;
+    }
 }
 pub mod query {
     pub use r_engine_physics::world::query::*;
@@ -299,9 +308,9 @@ pub mod sound_rules;
 pub mod terrain {
     pub use r_engine_kinds::world::terrain::*;
     #[doc(hidden)]
-    pub mod in_world;
-    #[allow(unused_imports)]
-    pub(crate) use crate::world::terrain::in_world::MATERIALS;
+    pub use r_engine_physics::world::terrain::in_physics;
+    #[doc(hidden)]
+    pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
 }
 #[doc(hidden)]
 pub mod terrain_saved;
@@ -309,6 +318,15 @@ pub mod terrain_saved;
 pub mod terrain_cells;
 #[doc(hidden)]
 pub mod terrain_colors;
+#[doc(hidden)]
+pub mod terrain_surface {
+    pub use r_engine_physics::world::terrain_surface::*;
+    #[doc(hidden)]
+    pub mod in_world;
+    pub use crate::world::terrain_surface::in_world::{centre, faces};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::terrain::{CELL, Voxels};
+}
 pub mod wireframe {
     pub use r_engine_kinds::world::wireframe::*;
     #[doc(hidden)]
@@ -340,7 +358,7 @@ pub(crate) use in_engine::world_root_of;
 use in_engine::{hung_from, transformed_cframe};
 pub use in_engine::{cframe_name, world_cframe};
 pub(crate) use in_physics::objects_arg;
-pub use in_physics::{cframe_arg, cframe_of, vector_arg};
+pub use in_physics::{cframe_arg, cframe_of, terrain, vector_arg};
 
 /// Where `emitter` emits from now; None when it is on neither a part nor an attachment (r-object holds
 /// such an emitter at the world's origin, as Studio draws one).

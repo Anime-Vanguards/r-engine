@@ -100,7 +100,6 @@ impl Bounds {
         bounds.finite().then_some(bounds)
     }
 
-    #[doc(hidden)]
     pub fn swept(self, moved: Vec3, pad: f32) -> Self {
         let pad = Vec3::splat(pad);
         Self { lo: self.lo + moved.min(Vec3::ZERO) - pad, hi: self.hi + moved.max(Vec3::ZERO) + pad }

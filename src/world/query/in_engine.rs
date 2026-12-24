@@ -24,6 +24,8 @@ pub struct Filter {
     /// IncludeInstances
     pub include_instances: Listed,
     pub respect_can_collide: bool,
+    /// Terrain's Water is not seen
+    pub ignore_water: bool,
     pub max_parts: usize,
     /// Parts with CanQuery and CanCollide both off are seen too: the PlayerMouse's view of the Workspace (world/mouse.rs), and a query
     /// whose params set BruteForceAllSlow

@@ -481,6 +481,7 @@ pub mod services {
     }
     pub mod starting {
         pub use r_engine_kinds::services::starting::in_kinds;
+        pub use r_engine_physics::services::starting::in_physics;
     }
     pub mod tools {
         pub use r_engine_engine::services::tools::in_engine;

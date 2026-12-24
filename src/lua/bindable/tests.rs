@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use mlua::{ffi, prelude::*};
 
 use super::{COPY_BYTES, COPY_VALUES, Key, Sent, Tally, push_sent_on_stack, too_large};

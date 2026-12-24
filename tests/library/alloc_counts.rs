@@ -78,6 +78,8 @@ mod loopback_alloc {
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
     use r_engine::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
 
     use super::{allocations, live, run};
@@ -386,6 +388,8 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 mod query_memory {
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
     use r_engine::{Emulator, Engine, Options, mount::ProjectSpec};
 
     use super::{peak_during, run};

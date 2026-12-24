@@ -12,6 +12,8 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInAnim as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 mod common;
 #[path = "planted/engine.rs"]
 mod engine;

@@ -11,6 +11,9 @@ use crate::world::physics::in_kinds::FlightShapeInKinds as _;
 use crate::world::physics::in_physics::PhysicsInPhysics as _;
 use crate::world::physics::in_services::PhysicsInServices as _;
 use crate::world::physics::skateboard::in_engine::BoardInEngine as _;
+use crate::world::physics::terrain::in_motion::GroundInMotion as _;
+use crate::world::physics::terrain::in_motion::PhysicsInMotion as _;
+use crate::world::physics::terrain::in_world::GroundInWorld as _;
 use glam::Mat3;
 use glam::Quat;
 use glam::Vec3;
@@ -60,7 +63,7 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
         sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
-        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None, winches: None,
+        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None, winches: None, terrain: terrain::Ground::new(r),
     }));
 
     engine.state.borrow_mut().joints.physics_links = Some(Vec::new());
@@ -221,7 +224,7 @@ pub(crate) fn group_index(state: &State, part: InstanceId, name: NameId) -> Opti
     (0.0..f64::from(u32::BITS)).contains(&group).then_some(group as usize)
 }
 
-fn collision_filter(state: &State, part: InstanceId, name: NameId, masks: &[u32]) -> (u32, u32) {
+pub(crate) fn collision_filter(state: &State, part: InstanceId, name: NameId, masks: &[u32]) -> (u32, u32) {
     group_index(state, part, name).map_or((0, u32::MAX), |g| (1 << g, masks[g]))
 }
 
@@ -388,15 +391,16 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     let Some(scene) = &state.physics else { return (true, false) };
     let pairs = humanoid::translation::whole_pairs(&state, scene.clock.next);
     let fixed = scene.clock.first_slots.is_none() && scene.clock.measured_birth.is_some() && scene.fixed(&state, engine.world().workspace);
+    let ground = scene.terrain.changed(&state.terrain) || !scene.has_work() && scene.terrain.refiltered(engine, &state, scene.names.group);
     let scene = state.physics.as_mut().expect("installed physics state");
     let schedule = scene.clock.increment(delta, fixed, pairs);
     let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links;
-    if !topology && !scene.has_work() { return (true, false); }
+    if !topology && !ground && !scene.has_work() { return (true, false); }
     let Some(setup) = state.gravity.setup.clone() else { return (true, false) };
     // Property hooks from the single write-back see no scene to dirty or wake.
     let mut scene = state.physics.take().expect("installed physics state");
     if topology { scene.collect_topology(engine, &mut state); }
-    let skipped = !scene.has_work();
+    let skipped = !ground && !scene.has_work();
     if !skipped {
         // Sources::notify consumes the rest/wake notices before the first
         // emission and again before each staged tick. Any change to the
@@ -433,6 +437,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
                 if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
             }
         }
+        let edits = if scene.update_terrain(engine, &state, &setup) { SceneEdits::Other } else { edits };
         scene.resolve_endpoints(engine, &mut state);
         if schedule.count > 0 {
             if !scene.conveyors.items.is_empty() { scene.keep_conveyor_motion(engine, &mut state, &setup); }
@@ -1088,6 +1093,7 @@ impl PhysicsInMotion for Physics {
                 self.broad.sleeping_changed(&self.bodies, &mut self.sleep);
                 self.sleep_changed = false;
             }
+            self.cover_ground(state, setup, frame.dt, updated.then_some(frame.gravity));
             loop {
                 // A wake can add a moving obstacle on any pass around this loop.
                 humanoid::walk::mixed::guard(self, state, frame);
@@ -1236,11 +1242,11 @@ impl PhysicsInMotion for Physics {
         }
     }
 
-    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, schedule: rows::Schedule, edits: SceneEdits) {
-        let steady_scene = edits == SceneEdits::None;
+    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, schedule: rows::Schedule, mut edits: SceneEdits) {
+        let mut steady_scene = edits == SceneEdits::None;
         // (the walkers' frame paths read every rig's body as it is now)
         // (a body that fell asleep or woke since the last frame: the broadphase files it below, before any walker reads it)
-        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
+        let mut walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
             || edits == SceneEdits::Motion && humanoid::walk::placed_scene();
         let dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
@@ -1274,6 +1280,8 @@ impl PhysicsInMotion for Physics {
         self.flights.expect(state, &self.bodies, walk_scene && air.is_none());
         self.prepare(state, setup, frame);
         self.flights.expect(state, &self.bodies, false);
+        // (new ground is in no walker's frame path)
+        if self.cover_ground(state, setup, dt, None) { (edits, steady_scene, walk_scene) = (SceneEdits::Other, false, false); }
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         self.sources.clear_rows();
         humanoid::walk::begin(state, steps);

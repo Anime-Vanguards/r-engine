@@ -1,6 +1,7 @@
 //! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
-//! `ReadVoxels` and counted by `CountCells`. Nothing collides with it yet: the cells are data only.
+//! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
+//! (world/physics/terrain.rs) and rays meet it (world/terrain_surface.rs); overlap queries, sphere and block casts don't.
 //!
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
@@ -40,7 +41,7 @@
 //!   studio_terrain_count_cells_edges, 0.751, counts where 261 cells are not empty).
 use std::sync::Arc;
 
-use glam::{Affine3A, IVec3, Vec3};
+use glam::{Affine3A, I64Vec3, IVec3, Vec3};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 
@@ -95,7 +96,8 @@ pub const CHUNK: i32 = 16;
 pub const CHUNK_CELLS: usize = (CHUNK * CHUNK * CHUNK) as usize;
 
 /// A chunk's cells, shared with the copies a loopback server sent until one side writes ([`Changes`])
-type Cells = Arc<[Cell; CHUNK_CELLS]>;
+#[doc(hidden)]
+pub type Cells = Arc<[Cell; CHUNK_CELLS]>;
 
 #[doc(hidden)]
 pub struct Chunk {
@@ -107,6 +109,9 @@ pub struct Chunk {
     /// [`Voxels::version`] at its last change
     #[doc(hidden)]
     pub version: u64,
+    /// [`Voxels::version`] when a slot last gave cells it holds another base material
+    #[doc(hidden)]
+    pub rebased: u64,
 }
 
 /// The Terrain's cells, in chunks of 16³ made when a cell in one is first filled
@@ -140,7 +145,7 @@ struct Pending {
     /// [`Voxels::version`] when the changes were last taken: a chunk at or below it has not changed since
     taken: u64,
     /// Each chunk changed since, with its cells before (None: it had none)
-    chunks: FxHashMap<IVec3, Option<Cells>>,
+    pub chunks: FxHashMap<IVec3, Option<Cells>>,
     /// The slot entries before the first slot changed since
     slots: Option<Vec<(u8, Option<Slot>)>>,
     /// The blocks a Clear since emptied
@@ -156,11 +161,13 @@ pub struct Changes {
     slots: Vec<(u8, Option<Slot>)>,
     /// The blocks a Clear emptied, before the chunks below changed
     cleared: Vec<IVec3>,
-    chunks: Vec<ChunkChange>,
+    #[doc(hidden)]
+    pub chunks: Vec<ChunkChange>,
 }
 
 #[derive(Clone, Debug)]
-struct ChunkChange {
+#[doc(hidden)]
+pub struct ChunkChange {
     key: IVec3,
     was: Option<Cells>,
     /// Its cells now and how many are filled (None: none is)
@@ -257,6 +264,13 @@ impl Voxels {
         self.chunks.get(&chunk).map_or(Cell::EMPTY, |chunk| chunk.cells[at])
     }
 
+    /// The cell at a place that may lie outside the grid, where all is empty
+    #[doc(hidden)]
+    pub fn at(&self, cell: I64Vec3) -> Cell {
+        let near = cell.as_ivec3();
+        if near.as_i64vec3() == cell { self.get(near) } else { Cell::EMPTY }
+    }
+
     pub fn set(&mut self, cell: IVec3, value: Cell) {
         // (a cell made Air is empty, whatever it held: ReplaceMaterial to Air takes it out of CountCells, Studio 0.752)
         let value = if value.is_empty() { Cell::EMPTY } else { value };
@@ -278,7 +292,7 @@ impl Voxels {
                 if let Some(pending) = &mut self.pending {
                     pending.chunks.entry(key).or_insert(None);
                 }
-                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0 })
+                self.chunks.entry(key).or_insert_with(|| Chunk { cells: Arc::new([Cell::EMPTY; CHUNK_CELLS]), filled: 0, version: 0, rebased: 0 })
             }
         };
         let was = !chunk.cells[at].is_empty();
@@ -299,6 +313,27 @@ impl Voxels {
             self.chunks.remove(&key);
             self.gone.insert(key, self.version);
         }
+    }
+
+    /// Whether a chunk has a cell
+    #[doc(hidden)]
+    pub fn holds(&self, chunk: IVec3) -> bool {
+        self.chunks.contains_key(&chunk)
+    }
+
+    /// A number that moves when a cell of the 27 chunks around `chunk` does, or the base material of one: what the surface of its cells follows from. None when
+    /// the chunk has no cell, so no surface
+    #[doc(hidden)]
+    pub fn surroundings(&self, chunk: IVec3) -> Option<u64> {
+        self.chunks.get(&chunk)?;
+        let version = |at: IVec3| self.chunks.get(&at).map(|chunk| chunk.version.max(chunk.rebased)).or_else(|| self.gone.get(&at).copied()).unwrap_or(0);
+        (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
+    }
+
+    /// The chunks with a cell, in no order
+    #[doc(hidden)]
+    pub fn held(&self) -> impl ExactSizeIterator<Item = IVec3> + '_ {
+        self.chunks.keys().copied()
     }
 
     /// CountCells: twice [`block_count`] of every block of 8³ cells
@@ -339,6 +374,7 @@ impl Voxels {
         if let Some(pending) = &mut self.pending {
             pending.slots.get_or_insert_with(|| self.slots.clone());
         }
+        let was = self.base(index);
         match self.slots.iter_mut().find(|(at, _)| *at == index) {
             Some((_, held)) => *held = slot,
             None => {
@@ -346,6 +382,16 @@ impl Voxels {
                 self.slots.sort_unstable_by_key(|(at, _)| *at);
             }
         }
+        if self.base(index) != was {
+            for chunk in self.chunks.values_mut().filter(|chunk| chunk.cells.iter().any(|cell| cell.material == index)) {
+                chunk.rebased = self.version;
+            }
+        }
+    }
+
+    /// The base material of a slot, its own index where nothing set it
+    fn base(&self, index: u8) -> u8 {
+        self.slot(index).map_or(index, |slot| slot.base)
     }
 
     /// Clear: "removing all material and occupancy data from every voxel"
@@ -432,7 +478,7 @@ impl Voxels {
                     Some((cells, filled)) => {
                         self.gone.remove(key);
                         self.filled += u64::from(*filled);
-                        self.chunks.insert(*key, Chunk { cells: cells.clone(), filled: *filled, version: self.version })
+                        self.chunks.insert(*key, Chunk { cells: cells.clone(), filled: *filled, version: self.version, rebased: 0 })
                     }
                     None => {
                         self.gone.insert(*key, self.version);

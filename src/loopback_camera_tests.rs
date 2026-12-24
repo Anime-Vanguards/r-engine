@@ -7,6 +7,8 @@
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use crate::loopback_tests::{lines, run_pair};
 
 /// Both sides' helpers: a tree as `Name{children by name}`, and a Camera with a Part, what is in that, and a Folder

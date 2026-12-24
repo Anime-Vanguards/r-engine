@@ -438,6 +438,15 @@ pub mod services {
     }
     pub mod starting {
         pub use r_engine_kinds::services::starting::in_kinds;
+        #[doc(hidden)]
+        pub mod in_physics;
+        #[allow(unused_imports)] pub(crate) use crate::dom::flags;
+        #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        #[allow(unused_imports)] pub(crate) use crate::services::starting::in_physics::terrain;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     }
     pub mod tools {
         pub use r_engine_engine::services::tools::in_engine;
@@ -669,6 +678,7 @@ pub mod world {
                 pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
             }
             pub mod floor {
+                pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
                 pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
             }
             pub use r_engine_engine::world::physics::humanoid::in_engine;
@@ -736,12 +746,21 @@ pub mod world {
     }
     pub mod terrain {
         pub use r_engine_kinds::world::terrain::*;
+        #[doc(hidden)]
+        pub mod in_physics;
+        pub use crate::world::terrain::in_physics::MATERIALS;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_physics::ray;
+        #[allow(unused_imports)] pub(crate) use glam::Vec3;
     }
+    pub mod terrain_surface;
     #[allow(unused_imports)] pub(crate) use crate::lua::convert;
     #[allow(unused_imports)] pub(crate) use crate::world::in_physics::cframe_arg;
     #[allow(unused_imports)] pub(crate) use crate::world::in_physics::objects_arg;
+    #[allow(unused_imports)] pub(crate) use crate::world::in_physics::terrain;
     #[allow(unused_imports)] pub(crate) use crate::world::in_physics::vector_arg;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::world::in_engine::cframe_name;
     pub use r_engine_kinds::world::wireframe;

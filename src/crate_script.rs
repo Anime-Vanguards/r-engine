@@ -631,6 +631,7 @@ pub mod world {
                 pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
             }
             pub mod floor {
+                pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
                 pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
             }
             pub use r_engine_engine::world::physics::humanoid::in_engine;
@@ -692,9 +693,7 @@ pub mod world {
         pub use r_engine_engine::world::sound::in_engine;
         pub use r_engine_kinds::world::sound::in_kinds;
     }
-    pub mod terrain {
-        pub use r_engine_kinds::world::terrain::*;
-    }
+    pub use r_engine_kinds::world::terrain;
     pub use r_engine_kinds::world::wireframe;
 }
 #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;

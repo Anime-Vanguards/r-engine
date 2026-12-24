@@ -681,6 +681,7 @@ pub mod world {
                 pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
             }
             pub mod floor {
+                pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
                 pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
             }
             pub mod motion {
@@ -738,6 +739,18 @@ pub mod world {
         }
         pub mod summaries {
             pub use r_engine_motion::world::physics::summaries::*;
+        }
+        pub mod terrain {
+            pub use r_engine_engine::world::physics::terrain::*;
+            pub use r_engine_motion::world::physics::terrain::in_motion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::GRASS;
+            pub use r_engine_motion::world::physics::terrain::in_motion::GroundInMotion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::REACH;
+            pub use r_engine_motion::world::physics::terrain::in_motion::RangesInMotion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::UNIT;
+            pub use r_engine_motion::world::physics::terrain::in_motion::UNITS;
+            pub use r_engine_motion::world::physics::terrain::in_motion::rectangles;
+            pub use r_engine_motion::world::physics::terrain::in_motion::unit;
         }
         pub use r_engine_motion::world::physics::in_motion::angular_stride;
         pub use r_engine_motion::world::physics::in_motion::birth_ticks;

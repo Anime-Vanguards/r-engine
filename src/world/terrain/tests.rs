@@ -6,6 +6,8 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::*;
 
 /// ReplaceMaterial to Air takes the cells out: none of them reads an occupancy, counts as filled or keeps its chunk
@@ -681,7 +683,7 @@ fn terrain_join_cost() {
     for x in -64..64 {
         for z in -64..64 {
             let cells = Arc::new(std::array::from_fn(|at| Cell { material: ROCK, occupancy: 255 - (at % 7) as u8 }));
-            server.chunks.insert(IVec3::new(x, 0, z), Chunk { cells, filled: CHUNK_CELLS as u32, version: 1 });
+            server.chunks.insert(IVec3::new(x, 0, z), Chunk { cells, filled: CHUNK_CELLS as u32, version: 1, rebased: 0 });
             server.filled += CHUNK_CELLS as u64;
         }
     }

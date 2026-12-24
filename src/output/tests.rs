@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
 /// A loopback session of several clients: each verbose line says whose it is (a client's by its user id, the server's);

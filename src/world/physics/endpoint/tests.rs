@@ -1,5 +1,7 @@
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::*;
 use crate::{Options, RunContext, lua, scheduler};
 use crate::world::{physics::rows, tests::run};

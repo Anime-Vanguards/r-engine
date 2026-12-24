@@ -9,6 +9,10 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInAnim as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use mlua::prelude::*;
 use rbx_dom_weak::types::Variant;
 use serde_json::{Map, Value as Json, json};

@@ -6,9 +6,12 @@ use super::super::{body::{Collider, FloorGeometry}, collide::{Pose, Shape}, cont
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
 pub(crate) use in_kinds::{Sensor, Surface, WalkPlane};
 #[doc(hidden)]
 pub use in_kinds::Observation;
+use crate::world::physics::humanoid::floor::in_engine::SensorInEngine as _;
 
 #[doc(hidden)]
 pub struct Footprint {
@@ -38,7 +41,8 @@ const WALK_OFFSETS: [f32; 5] = [-1.0, -0.5, 0.0, 0.5, 1.0];
 impl Footprint {
     // All yaw angles fit in the sum of half-extents. The five walk rays
     // extend 0.8 full root depths to either side (slope-seam-dimensions).
-    pub(super) fn radius(half: Vec3) -> f32 { (half.x + half.z).max(1.6 * half.z) }
+    #[doc(hidden)]
+    pub fn radius(half: Vec3) -> f32 { (half.x + half.z).max(1.6 * half.z) }
 
     // step-dimensions: the support sensor starts at 80% of the root half-height.
     pub(super) fn min_depth(half_height: f32) -> f32 { half_height * 0.8 }
@@ -111,7 +115,7 @@ impl Footprint {
                         }
                         flat = Some(Surface { body: piece.body, part: piece.part, point, height: point.y, normal: Vec3::Y,
                             friction: walking_friction(piece.material),
-                            material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                            material: sensor.material(step.state, piece) });
                     }
                     return;
                 }
@@ -129,7 +133,7 @@ impl Footprint {
                     && tread.is_none_or(|s| s.height < point.y) {
                     tread = Some(Surface { body: piece.body, part: piece.part, point, height: point.y, normal,
                         friction: walking_friction(piece.material),
-                        material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                        material: sensor.material(step.state, piece) });
                 }
             }
             for ((hit, hit_level), (rx, rz)) in hits.iter_mut().zip(hit_levels.iter_mut()).zip(SAMPLES) {
@@ -146,7 +150,7 @@ impl Footprint {
                 let height = point.y + normal.dot(offset) / normal.y;
                 *hit = Some(Surface { body: piece.body, part: piece.part, point, height, normal,
                     friction: walking_friction(piece.material),
-                    material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                    material: sensor.material(step.state, piece) });
             }
         });
         // On the 75-degree approach both native takes kept Concrete through the
@@ -241,7 +245,7 @@ enum FloorRay<'a> {
 impl<'a> FloorRay<'a> {
     fn for_piece(step: &Step<'_>, piece: &'a Collider) -> Option<(Pose, Self)> {
         match &piece.floor_geometry {
-            FloorGeometry::Collider => Some((piece.pose, Self::Primitive(&piece.shape))),
+            FloorGeometry::Collider | FloorGeometry::Terrain(_) => Some((piece.pose, Self::Primitive(&piece.shape))),
             FloorGeometry::OtherMeshPiece => None,
             FloorGeometry::Mesh(mesh) => {
                 // In humanoid-mesh-floor both rigs stood on the sharp sheet, 15 studs above

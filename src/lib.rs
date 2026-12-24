@@ -724,7 +724,6 @@ pub mod world {
     }
     #[doc(hidden)] pub use r_engine_anim::world::in_anim;
     #[doc(hidden)] pub use r_engine_motion::world::in_motion;
-    #[doc(hidden)] pub use r_engine_services::world::in_services;
     #[doc(hidden)] pub use r_engine_sound::world::in_sound;
     pub mod interact {
         #[doc(hidden)] pub use r_engine_services::world::interact::in_services;
@@ -915,6 +914,21 @@ pub mod world {
         pub mod summaries {
             pub use r_engine_motion::world::physics::summaries::*;
         }
+        #[doc(hidden)]
+        pub mod terrain {
+            pub use r_engine_engine::world::physics::terrain::*;
+            pub use r_engine_motion::world::physics::terrain::in_motion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::GRASS;
+            pub use r_engine_motion::world::physics::terrain::in_motion::GroundInMotion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::REACH;
+            pub use r_engine_motion::world::physics::terrain::in_motion::RangesInMotion;
+            pub use r_engine_motion::world::physics::terrain::in_motion::UNIT;
+            pub use r_engine_motion::world::physics::terrain::in_motion::UNITS;
+            pub use r_engine_motion::world::physics::terrain::in_motion::rectangles;
+            pub use r_engine_motion::world::physics::terrain::in_motion::unit;
+            pub use r_engine_world::world::physics::terrain::in_world;
+            pub use r_engine_world::world::physics::terrain::in_world::GroundInWorld;
+        }
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::angular_stride;
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::birth_ticks;
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::on_mobile_support;
@@ -937,14 +951,16 @@ pub mod world {
         #[doc(hidden)] pub use r_engine_anim::world::terrain::in_anim;
         pub use r_engine_anim::world::terrain::in_anim::install;
         pub use r_engine_kinds::world::terrain::*;
+        #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics;
+        #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::GRASS;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_steps;
         pub use r_engine_sound::world::terrain::in_sound::crater;
+        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::version;
         pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::written_steps;
-        #[doc(hidden)] pub use r_engine_world::world::terrain::in_world;
     }
     #[doc(hidden)]
     pub mod terrain_cells {
@@ -963,13 +979,19 @@ pub mod world {
         pub use r_engine_sound::world::terrain_saved::in_sound;
         pub use r_engine_world::world::terrain_saved::*;
     }
+    #[doc(hidden)]
+    pub mod terrain_surface {
+        pub use r_engine_physics::world::terrain_surface::*;
+        pub use r_engine_world::world::terrain_surface::in_world;
+        pub use r_engine_world::world::terrain_surface::in_world::centre;
+        pub use r_engine_world::world::terrain_surface::in_world::faces;
+    }
     pub mod wireframe {
         pub use r_engine_kinds::world::wireframe::*;
         #[doc(hidden)] pub use r_engine_world::world::wireframe::in_world;
         pub use r_engine_world::world::wireframe::in_world::encoded;
     }
     pub use r_engine_motion::world::in_motion::install;
-    pub use r_engine_services::world::in_services::terrain;
 }
 
 pub use dom::Dom;

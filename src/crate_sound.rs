@@ -474,6 +474,7 @@ pub mod services {
     }
     pub mod starting {
         pub use r_engine_kinds::services::starting::in_kinds;
+        pub use r_engine_physics::services::starting::in_physics;
     }
     pub mod tools {
         pub use r_engine_engine::services::tools::in_engine;
@@ -668,6 +669,7 @@ pub mod world {
                 pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
             }
             pub mod floor {
+                pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
                 pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
             }
             pub use r_engine_engine::world::physics::humanoid::in_engine;
@@ -723,6 +725,11 @@ pub mod world {
             pub use r_engine_engine::world::physics::summaries::in_engine;
             pub use r_engine_kinds::world::physics::summaries::in_kinds;
         }
+        pub mod terrain {
+            pub use r_engine_engine::world::physics::terrain::*;
+            pub use r_engine_world::world::physics::terrain::in_world;
+            pub use r_engine_world::world::physics::terrain::in_world::GroundInWorld;
+        }
     }
     pub mod query {
         pub use r_engine_physics::world::query::*;
@@ -731,24 +738,53 @@ pub mod world {
     pub mod sound;
     pub mod terrain {
         pub use r_engine_kinds::world::terrain::*;
+        pub use r_engine_physics::world::terrain::in_physics;
         #[doc(hidden)]
         pub mod in_sound;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::CHANNELS;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::Channel;
         pub use crate::world::terrain::in_sound::GRASS;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::MOST_FILLED;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::Materials;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::SLOTS;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::aligned_region;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::cell_total;
         pub use crate::world::terrain::in_sound::channel_occupancy;
         pub use crate::world::terrain::in_sound::channel_steps;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::column;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::copy_region;
         pub use crate::world::terrain::in_sound::crater;
-        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::version;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::edit;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::extents;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::fill_guard;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::paste_region;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::read_voxels;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::region_cells;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::region_of;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::split_cell;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::typed;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::variant_exists;
+        pub use crate::world::terrain::in_sound::version;
         pub use crate::world::terrain::in_sound::voxels_on;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::writable_slot;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::write_voxel_channels;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::write_voxels;
         pub use crate::world::terrain::in_sound::written_steps;
-        pub use r_engine_world::world::terrain::in_world;
-        #[allow(unused_imports)] pub(crate) use r_engine_world::world::terrain::in_world::MATERIALS;
+        #[allow(unused_imports)] pub(crate) use glam::IVec3;
+        #[allow(unused_imports)] pub(crate) use glam::Vec3;
+        pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
     }
     pub mod terrain_saved {
         pub use r_engine_world::world::terrain_saved::*;
         #[doc(hidden)]
         pub mod in_sound;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain_saved::in_sound::load;
+    }
+    pub mod terrain_surface {
+        pub use r_engine_physics::world::terrain_surface::*;
+        pub use r_engine_world::world::terrain_surface::in_world;
+        pub use r_engine_world::world::terrain_surface::in_world::centre;
+        pub use r_engine_world::world::terrain_surface::in_world::faces;
     }
     pub mod wireframe {
         pub use r_engine_kinds::world::wireframe::*;

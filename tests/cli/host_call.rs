@@ -8,6 +8,10 @@
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},

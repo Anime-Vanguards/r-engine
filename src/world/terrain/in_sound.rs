@@ -143,7 +143,8 @@ pub(crate) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Ve
 }
 
 /// The voxels' version ([`Voxels::version`])
-pub(crate) fn version(engine: &Engine) -> u64 {
+#[doc(hidden)]
+pub fn version(engine: &Engine) -> u64 {
     store(engine).version()
 }
 

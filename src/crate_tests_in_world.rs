@@ -43,6 +43,7 @@ pub mod world {
                 pub use r_engine::world::physics::FINE_DT as H;
                 pub use r_engine::world::physics::body::Bodies;
                 pub use r_engine::world::physics::humanoid::walk::*;
+#[allow(unused_imports)] use r_engine::world::physics::terrain::RangesInMotion as _;
 
 #[test]
 fn walking_batch_corrects_a_turn_on_the_last_sweep() {
@@ -83,6 +84,7 @@ fn walking_batch_corrects_a_turn_on_the_last_sweep() {
                     pub use ::glam::Vec3;
                     pub use r_engine::world::physics::FINE_DT as H;
                     pub use r_engine::world::physics::humanoid::walk::angular::*;
+#[allow(unused_imports)] use r_engine::world::physics::terrain::RangesInMotion as _;
 
 #[test]
 fn walking_batch_applies_the_zero_angular_response_at_tick_1409() {
@@ -177,6 +179,7 @@ fn walking_batch_waiting_flights_stay_inside_their_sweep() {
                 pub mod slice {
 #[allow(unused_imports)] use r_engine::lua::stand_ins::StandInInScript as _;
                     pub use r_engine::world::physics::humanoid::walk::slice::*;
+#[allow(unused_imports)] use r_engine::world::physics::terrain::GroundInWorld as _;
 
 #[test]
 fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
@@ -380,6 +383,19 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
             pub use r_engine::world::physics::summaries::*;
             pub(crate) mod tests;
         }
+        pub mod terrain {
+            pub use ::glam::IVec3;
+            pub use ::glam::Vec3;
+            pub use ::rustc_hash::FxHashMap;
+            pub use r_engine::Engine;
+            pub use r_engine::world::physics::rows;
+            pub use r_engine::world::physics::terrain::*;
+            pub use r_engine::world::terrain::CELL;
+            pub use r_engine::world::terrain::CHUNK;
+            pub use r_engine::world::terrain::Voxels;
+            pub use r_engine::world::terrain_surface;
+            mod tests;
+        }
     }
     pub mod tests {
 pub use r_engine_test_help::world::tests::*;
@@ -493,6 +509,14 @@ pub use r_engine_test_help::world::tests::*;
         pub use ::glam::IVec3;
         pub use r_engine::Engine;
         pub use r_engine::world::terrain_saved::*;
+        mod tests;
+    }
+    pub mod terrain_surface {
+        pub use ::glam::I64Vec3;
+        pub use ::glam::IVec3;
+        pub use r_engine::world::terrain::Cell;
+        pub use r_engine::world::terrain::Voxels;
+        pub use r_engine::world::terrain_surface::*;
         mod tests;
     }
 }

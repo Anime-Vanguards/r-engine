@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
 const HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;

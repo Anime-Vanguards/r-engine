@@ -74,7 +74,7 @@ use rustc_hash::FxHashMap;
 
 use super::{frame, joints};
 
-use crate::{Engine, Hooks, InstanceId, NameId, Reflection, State, value::Value};
+use crate::{Engine, Hooks, InstanceId, NameId, Reflection, State, reflection::EnumItemId, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_solver::world::gravity::in_solver;
@@ -548,6 +548,11 @@ pub fn step(engine: &Engine, delta: f64) {
 fn own_mass(state: &mut State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> f32 {
     let mass = part_body::<false>(state, setup, part).0;
     if massless(state, setup, part) && joints::root_part(state, reflection, part).is_some_and(|root| root != part) { 0.0 } else { mass }
+}
+
+/// What PhysicalProperties.new(material) gives, for a terrain cell of that material
+pub(super) fn material_properties(setup: &Setup, material: EnumItemId) -> [f32; 6] {
+    setup.materials.get(&material).copied().unwrap_or(crate::derived::MATERIAL_PHYSICAL_PROPERTIES[0].1)
 }
 
 /// Both 0.747 events/inertia takes give 0.006868132390 about X for the density-0.7 brick.

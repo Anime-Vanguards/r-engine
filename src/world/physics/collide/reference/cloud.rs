@@ -3,6 +3,8 @@
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::Hull;
 use glam::{DVec2, DVec3, Vec3};
 use std::collections::BTreeMap;

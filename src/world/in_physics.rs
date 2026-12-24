@@ -51,3 +51,8 @@ pub fn objects_arg(args: &Args, index: usize) -> Result<LuaTable, Flow> {
         }
     }
 }
+
+/// The Workspace's Terrain, made when it is missing (services/starting.rs)
+pub fn terrain(engine: &Engine, workspace: InstanceId) -> Option<InstanceId> {
+    crate::services::starting::terrain(engine, workspace)
+}

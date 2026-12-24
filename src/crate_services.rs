@@ -1124,8 +1124,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::RUNNING;
     }
     pub use r_engine_anim::world::in_anim;
-    #[doc(hidden)]
-    pub mod in_services;
     pub use r_engine_sound::world::in_sound;
     pub mod interact {
         pub use r_engine_sound::world::interact::*;
@@ -1399,6 +1397,11 @@ pub mod world {
             pub use r_engine_engine::world::physics::summaries::in_engine;
             pub use r_engine_kinds::world::physics::summaries::in_kinds;
         }
+        pub mod terrain {
+            pub use r_engine_engine::world::physics::terrain::*;
+            pub use r_engine_world::world::physics::terrain::in_world;
+            pub use r_engine_world::world::physics::terrain::in_world::GroundInWorld;
+        }
         #[allow(unused_imports)] pub(crate) use crate::world::joints;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
@@ -1424,14 +1427,16 @@ pub mod world {
         pub use r_engine_anim::world::terrain::in_anim;
         pub use r_engine_anim::world::terrain::in_anim::install;
         pub use r_engine_kinds::world::terrain::*;
+        pub use r_engine_physics::world::terrain::in_physics;
+        pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
         pub use r_engine_sound::world::terrain::in_sound;
         pub use r_engine_sound::world::terrain::in_sound::GRASS;
         pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         pub use r_engine_sound::world::terrain::in_sound::channel_steps;
         pub use r_engine_sound::world::terrain::in_sound::crater;
+        pub use r_engine_sound::world::terrain::in_sound::version;
         pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         pub use r_engine_sound::world::terrain::in_sound::written_steps;
-        pub use r_engine_world::world::terrain::in_world;
     }
     pub mod terrain_cells {
         pub use r_engine_anim::world::terrain_cells::in_anim;
@@ -1447,14 +1452,17 @@ pub mod world {
         pub use r_engine_sound::world::terrain_saved::in_sound;
         pub use r_engine_world::world::terrain_saved::*;
     }
+    pub mod terrain_surface {
+        pub use r_engine_physics::world::terrain_surface::*;
+        pub use r_engine_world::world::terrain_surface::in_world;
+        pub use r_engine_world::world::terrain_surface::in_world::centre;
+        pub use r_engine_world::world::terrain_surface::in_world::faces;
+    }
     pub mod wireframe {
         pub use r_engine_kinds::world::wireframe::*;
         pub use r_engine_world::world::wireframe::in_world;
         pub use r_engine_world::world::wireframe::in_world::encoded;
     }
-    pub use crate::world::in_services::terrain;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::MethodFn;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::world::in_engine::model_pivot;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::world::in_engine::world_root_of;

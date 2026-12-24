@@ -33,6 +33,8 @@ pub mod gui {
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)] use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)] use r_engine::world::physics::terrain::GroundInWorld as _;
+#[allow(unused_imports)] use r_engine::world::physics::terrain::RangesInMotion as _;
 
 #[test]
 fn part_motion_leaves_an_attached_surface_gui_laid_out() {

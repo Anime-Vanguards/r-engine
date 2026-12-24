@@ -5,6 +5,8 @@
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use crate::{launch::Host, record::run};
 
 /// The lines a play run's harness prints, on a client or a server: a rig with a root, anchored or free, and what its Humanoid

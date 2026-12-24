@@ -2,6 +2,8 @@
 //! (https://create.roblox.com/docs/reference/engine/classes/RodConstraint and beside it).
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::tests::check;
 
 /// r-engine public issue 102: a rod, a rope, a spring, a torsion spring and a plane hold what they join; a disabled one holds nothing

@@ -6,6 +6,10 @@
 use r_engine::lua::globals::CallInSync as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::{cell::RefCell, rc::Rc};
 
 use mlua::prelude::*;

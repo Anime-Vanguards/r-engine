@@ -51,7 +51,8 @@ impl WallSamples {
 // climb-attach-range: the last sustained distances, from the root to the face.
 // The next 0.025-stud sample failed, or 0.050 on the R15 truss. Approaching
 // from either side of the threshold gave the same settled state.
-pub(super) fn reach(r15: bool, truss: bool) -> f32 {
+#[doc(hidden)]
+pub fn reach(r15: bool, truss: bool) -> f32 {
     let held = match (r15, truss) {
         (false, false) => 0.675, (false, true) => 1.025,
         (true, false) => 1.175, (true, true) => 1.800,

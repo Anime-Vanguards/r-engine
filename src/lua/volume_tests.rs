@@ -6,6 +6,8 @@
 
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use mlua::prelude::*;
 
 use crate::{Emulator, Engine, Options, RunContext, lua::globals::CallOutcome, mount::ProjectSpec};

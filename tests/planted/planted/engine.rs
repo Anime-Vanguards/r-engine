@@ -8,6 +8,8 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInAnim as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::common::Temp;
 use r_engine_profile_view::{app::View, cli, metric::Metric, sites::alloc_sites, theme::ThemeKind};
 

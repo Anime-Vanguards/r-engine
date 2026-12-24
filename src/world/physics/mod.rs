@@ -132,9 +132,15 @@ pub mod humanoid {
         pub(crate) use r_engine_kinds::world::physics::humanoid::climb::in_kinds::Ladder;
     }
     pub mod floor {
+        #[doc(hidden)]
+        pub mod in_engine;
         pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
         #[allow(unused_imports)]
+        pub(crate) use r_engine_solver::world::physics::body::Collider;
+        #[allow(unused_imports)]
         pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Observation, Sensor, WalkPlane};
+        #[allow(unused_imports)]
+        pub(crate) use crate::in_engine::State;
     }
     #[doc(hidden)]
     pub mod in_engine;
@@ -280,6 +286,8 @@ pub mod summaries {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::summaries::in_kinds::{Summary, patch_area};
 }
+#[doc(hidden)]
+pub mod terrain;
 
 use std::rc::Rc;
 use glam::{Quat, Vec3};
@@ -477,6 +485,9 @@ pub struct Physics {
     pub controllers: Option<controllers::Shared>,
     #[doc(hidden)]
     pub winches: Option<constraints::Winches>,
+    /// The Terrain's surface near what moves (terrain.rs)
+    #[doc(hidden)]
+    pub terrain: terrain::Ground,
     #[doc(hidden)]
     pub timings: Option<Vec<StepTiming>>,
 }
@@ -562,7 +573,7 @@ impl Physics {
     #[doc(hidden)]
     pub fn assembly_roots(&self, world: InstanceId) -> impl Iterator<Item = (InstanceId, Vec3)> + '_ {
         let bodies = &self.bodies;
-        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world).map(|(id, m)| (m.root, bodies.pos[id]))
+        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world && bodies.find(m.root).is_some()).map(|(id, m)| (m.root, bodies.pos[id]))
     }
 
     #[doc(hidden)]

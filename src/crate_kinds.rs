@@ -585,6 +585,7 @@ pub mod world {
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use crate::world::gravity::in_kinds::flight_steps;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::EnumItemId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         pub use r_engine_solver::world::gravity::in_solver;
         #[allow(unused_imports)] pub(crate) use r_engine_solver::world::gravity::in_solver::Body;
