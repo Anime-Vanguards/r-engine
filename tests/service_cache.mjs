@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { after, describe, test } from "node:test";
 import { realPath } from "../tools/release/common.mjs";
-import { pixelPng, removeTestFolder, servedRun, startManualService, stopServices } from "../tools/release/smoke.mjs";
+import { keepBurst, pixelPng, removeTestFolder, servedRun, startManualService, stopServices } from "../tools/release/smoke.mjs";
 import { installREngine, removeStage } from "./install.mjs";
 
 const WINDOWS = process.platform === "win32";
@@ -182,6 +182,7 @@ for (const manual of [false, true]) check(`relative XDG_CACHE_HOME keeps the per
 	if (!manual) {
 		const firstServiceFallback = await rEngine(["run", "--service", ...job]);
 		assert.equal(JSON.parse(firstServiceFallback).errors, 0);
+		keepBurst(state);
 	}
 	const imagesBeforeService = images();
 	const started = manual ? startManualService(executable, project, env) : null;
@@ -554,6 +555,7 @@ for (const override of [null, "R_INTERFACE_CACHE_DIR", "R_INTERFACE_STATE_DIR"])
 	};
 	const firstServiceFallback = await rEngine(["run", "--service", ...job]);
 	assertServiceRun(firstServiceFallback, 2);
+	keepBurst(state);
 	assertServiceRun(await servedRun(rEngine, ["run", "--service", ...job]), 3);
 	const before = (await rEngine(["serve", "--status"])).trim().split("\n").map(JSON.parse);
 	assert.equal(before.length, 1, "the burst started one service");

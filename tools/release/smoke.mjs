@@ -194,6 +194,17 @@ async function runningServices(rEngine, pid) {
 	return pid === undefined ? services : services.filter((service) => service.pid === pid);
 }
 
+// Makes the next --service job one of a burst, however long this machine takes to get to it. A client starts a service only
+// when a job of its build and environment came or ended within the last 10 s (src/serve/client.rs, BURST), and a check starts
+// two processes between two of its jobs: on a busy machine that took longer, the next job ran in its client too, and no
+// service ever came. `state` is the state folder; the job before must have left its time in it, which moves an hour ahead.
+export function keepBurst(state) {
+	const services = path.join(state, "services");
+	const times = fs.readdirSync(services).filter((name) => name.endsWith(".last"));
+	assert(times.length > 0, "a --service job leaves the time it came");
+	for (const name of times) fs.writeFileSync(path.join(services, name), String(Date.now() + 3_600_000));
+}
+
 // Runs a --service job or a serve --warm and returns its output. A client that cannot use its service runs the job
 // itself and still succeeds, so success proves nothing about where it ran. The proof is the expected service: it keeps
 // its process id and its completed-job count rises by one.
@@ -363,6 +374,7 @@ async function smoke(options, root) {
 		// the service.
 		const serviceRun = ["run", "--service", ...harness];
 		await expectHarnessRun(serviceRun);
+		keepBurst(state);
 		await expectHarnessRun(serviceRun, true);
 		await expectHarnessRun(serviceRun, true);
 		// Empty roots parse as no roots: local content still belongs to the caller's project, also in the service.

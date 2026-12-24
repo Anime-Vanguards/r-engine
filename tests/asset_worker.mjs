@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { after, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { realPath } from "../tools/release/common.mjs";
-import { SERVICE_WAIT_MS, removeTestFolder, servedRun, startManualService, stopServices, waitForProcesses } from "../tools/release/smoke.mjs";
+import { SERVICE_WAIT_MS, keepBurst, removeTestFolder, servedRun, startManualService, stopServices, waitForProcesses } from "../tools/release/smoke.mjs";
 import { installNode, installREngine, removeStage } from "./install.mjs";
 
 const CONCURRENCY = os.availableParallelism() >= 8 ? Math.min(6, Math.floor(os.availableParallelism() / 4)) : 1;
@@ -678,6 +678,7 @@ end`);
 	// through the service.
 	const serviceArgs = [...args, "--service"];
 	const firstServiceFallback = await failed(directory, serviceArgs);
+	keepBurst(env.R_INTERFACE_STATE_DIR);
 	const servedReply = await servedRun(inDirectory(rEngine, directory), serviceArgs, undefined, { run: inDirectory(failed, directory), counted: "failed" });
 	for (const output of [firstServiceFallback, servedReply]) {
 		const served = JSON.parse(output);
@@ -704,6 +705,7 @@ end`);
 	// failure through the service.
 	const serviceArgs = [...args, "--service"];
 	const firstServiceFallback = await failed(directory, serviceArgs);
+	keepBurst(env.R_INTERFACE_STATE_DIR);
 	const servedReply = await servedRun(inDirectory(rEngine, directory), serviceArgs, undefined, { run: inDirectory(failed, directory), counted: "failed" });
 	for (const output of [firstServiceFallback, servedReply]) {
 		const served = JSON.parse(output);
