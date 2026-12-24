@@ -1,16 +1,14 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (loadstring in the server's bridge, script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server (a Script in ServerScriptService; script identity 2; ScriptContext:SetTimeout(0.3) set through Studio's own MCP server before it starts; Workspace.SignalBehavior Deferred), only the 17 of 19 lines both sessions print alike; recording parity-timeout-server/timeout_points/2026-12-24-060354-425299
+# captured: 2026-12-24
 deferred, over the limit alone: a cut [Script timeout: exhausted allowed execution time]
 deferred, two: a done, b cut [Script timeout: exhausted allowed execution time for the current resumption point]
 deferred, three: a done, b cut [Script timeout: exhausted allowed execution time for the current resumption point | Script timeout: exhausted allowed execution time for the current resumption point]
 deferred, the second deferred by the first: a done, b cut [Script timeout: exhausted allowed execution time for the current resumption point]
-deferred, the second spawned inside the first: a done, b cut [Script timeout: exhausted allowed execution time | @64: Script timeout: exhausted allowed execution time]
-deferred, busy in a function it called: a cut [@46: Script timeout: exhausted allowed execution time]
-deferred, busy two calls down: a cut [@49: Script timeout: exhausted allowed execution time]
+deferred, the second spawned inside the first: a done, b cut [Script timeout: exhausted allowed execution time | @66: Script timeout: exhausted allowed execution time]
+deferred, busy in a function it called: a cut [@48: Script timeout: exhausted allowed execution time]
+deferred, busy two calls down: a cut [@51: Script timeout: exhausted allowed execution time]
 task.wait resumptions: a done, b done []
 task.delay resumptions: a done, b done []
-wait resumptions: a done, b done []
-a task.wait resumption, then what it deferred: a done, b done []
 Heartbeat handlers: b done, a cut [Script timeout: exhausted allowed execution time for the current resumption point]
 a deferred thread, then a Heartbeat handler: a done, b cut [Script timeout: exhausted allowed execution time for the current resumption point]
 a Heartbeat handler, then what it deferred: a done, b cut [Script timeout: exhausted allowed execution time for the current resumption point]

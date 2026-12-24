@@ -1,7 +1,9 @@
--- parity: identity=4 timeout=0.3
+-- parity: timeout=0.3
 -- Which resumptions share the script timeout's timer (a resumption point), and the error each gets: busy threads of 0.25 s
--- under a 0.3 s limit (ScriptContext:SetTimeout at the capture's identity 4; r-engine takes the limit from the probe's timeout=).
--- Each case prints which threads ran to their end and which were cut, in the order they began, and the errors logged.
+-- under a 0.3 s limit (ScriptContext:SetTimeout, which a game script may not call: a recording sets it with a plugin's rights before
+-- this script starts, and Studio's MCP server's own code runs under no limit; r-engine takes it from the probe's timeout=).
+-- Each case prints which threads ran to their end and which were cut, in the order they began, and the errors logged (Roblox's own
+-- scripts, which share the resumption point and are cut too, name themselves "[Roblox]": left out).
 local ScriptContext = game:GetService("ScriptContext")
 local LogService = game:GetService("LogService")
 local RunService = game:GetService("RunService")
@@ -12,7 +14,7 @@ end)
 local Escaped = string.gsub(P.chunk(), "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 local Seen = {}
 local Listener = LogService.MessageOut:Connect(function(Message, Kind)
-	if Kind == Enum.MessageType.MessageError then
+	if Kind == Enum.MessageType.MessageError and not string.find(Message, "^%[Roblox%]") then
 		local Text = string.split(Message, "\n")[1]
 		Text = string.gsub(Text, Escaped .. ":(%d+):", function(Line)
 			return "@" .. (tonumber(Line) - P.base) .. ":"
@@ -66,9 +68,12 @@ local function Busy(Name, Seconds, After, Nest)
 	end
 end
 local function Report(Case)
-	for _ = 1, 8 do
+	-- (0.3 s and at least 8 frames: a legacy spawn and wait take 0.06 s, which is many frames at a high frame rate)
+	local Until, Frames = os.clock() + 0.3, 0
+	repeat
 		task.wait()
-	end
+		Frames += 1
+	until Frames >= 8 and os.clock() >= Until
 	local Parts = {}
 	for _, Name in Order do
 		table.insert(Parts, Name .. " " .. (if Ran[Name].Done then "done" else "cut"))
