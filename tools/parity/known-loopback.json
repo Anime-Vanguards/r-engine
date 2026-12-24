@@ -8,11 +8,11 @@
 	"player_friends": [
 		{
 			"line": "server: web ",
-			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
+			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
 		},
 		{
 			"line": "client: web ",
-			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
+			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
 		}
 	],
 	"clients_order": [

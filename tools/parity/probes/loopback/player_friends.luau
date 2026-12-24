@@ -54,10 +54,10 @@ local function Call(Player, Name, Self, ...)
 	return Answer, if Ran then "yielded" else "now"
 end
 -- a call's outcome where only the checks are compared: an error it raised, else "passes" (an answer, or the web's refusal of
--- a player signed in to no account)
+-- a player signed in to no account, which is a 401 or a 403)
 local function Checked(Player, Name, Self, ...)
 	local Answer = Call(Player, Name, Self, ...)
-	return if Answer == "error HTTP 401" or string.sub(Answer, 1, 3) == "ok " then "passes" else Answer
+	return if Answer == "error HTTP 401" or Answer == "error HTTP 403" or string.sub(Answer, 1, 3) == "ok " then "passes" else Answer
 end
 local function Run(Me, Other, Client)
 	for _, Name in Names do

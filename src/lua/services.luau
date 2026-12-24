@@ -3348,7 +3348,7 @@ end)
 -- the warning, and only then is a negative count refused. A negative user id answers false at once. Everything else is a
 -- question the player asks the web (FriendQuestion), its friends (IsFriendsWith by either name, GetFriendsInServerAsync) or its
 -- online friends (the other three). What the web answers is the profile's (profile.luau); the offline player has no friends
--- (false, empty lists), where the sim's client, signed in to no account, gets "HTTP 401".
+-- (false, empty lists), where the web refuses a client signed in to no account.
 local FriendsOnlineCap = 200
 local function FriendCastName(Value)
 	return if type(Value) == "thread" then "null" else CastName(Value)

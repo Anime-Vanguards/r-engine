@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 2 clients (the probe's the first to join, the others running no job) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-27
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 2 clients, the probe's the first to join, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; online and signed out), two sessions agree; recording automation/loopback/player_friends/20261223T173025Z-7285
+# captured: 2026-12-23
 server: read IsFriendsWith ok function
 server: read IsFriendsWithAsync ok function
 server: read GetFriendsOnline ok function
@@ -23,17 +24,17 @@ server: list-fresh IsFriendsWithAsync 2^63 ok false now
 server: list-fresh IsFriendsWithAsync 1e20 ok false now
 server: list-fresh IsFriendsWithAsync -2^63 ok false now
 server: list-first IsFriendsWithAsync -0.6 yielded
-server: web IsFriendsWithAsync -0.6 error HTTP 401
+server: web IsFriendsWithAsync -0.6 error HTTP 403
 server: list-later IsFriendsWithAsync 5 now
-server: web IsFriendsWithAsync 5 error HTTP 401
+server: web IsFriendsWithAsync 5 error HTTP 403
 server: list-later IsFriendsWith 6 now
-server: web IsFriendsWith 6 error HTTP 401
+server: web IsFriendsWith 6 error HTTP 403
 server: list-later GetFriendsInServerAsync nil now
-server: web GetFriendsInServerAsync nil error HTTP 401
+server: web GetFriendsInServerAsync nil error HTTP 403
 server: list-later IsFriendsWithAsync -0.6 now
-server: web IsFriendsWithAsync -0.6 error HTTP 401
+server: web IsFriendsWithAsync -0.6 error HTTP 403
 server: list-later IsFriendsWith true now
-server: web IsFriendsWith true error HTTP 401
+server: web IsFriendsWith true error HTTP 403
 server: online GetFriendsInUniverseAsync nil error GetFriendsInUniverse must be invoked on the Local Player now
 server: online GetFriendsOnlineAsync 3 error GetFriendsOnline must be invoked on the Local Player now
 server: online GetFriendsOnline nil error GetFriendsOnline must be invoked on the Local Player now
@@ -41,9 +42,9 @@ server: online GetFriendsInUniverseAsync nil error GetFriendsInUniverse must be 
 server: online GetFriendsOnlineAsync nil error GetFriendsOnline must be invoked on the Local Player now
 server: other found
 server: other-first IsFriendsWithAsync 5 -
-server: web other IsFriendsWithAsync 5 error HTTP 401
+server: web other IsFriendsWithAsync 5 error HTTP 403
 server: other-later GetFriendsInServerAsync now
-server: web other GetFriendsInServerAsync error HTTP 401
+server: web other GetFriendsInServerAsync error HTTP 403
 server: other GetFriendsOnline 5 error GetFriendsOnline must be invoked on the Local Player now | -1 error GetFriendsOnline must be invoked on the Local Player now | 'abc' error Unable to cast string to int now | none error GetFriendsOnline must be invoked on the Local Player now
 server: other GetFriendsOnlineAsync 5 error GetFriendsOnline must be invoked on the Local Player now | -1 error GetFriendsOnline must be invoked on the Local Player now | 'abc' error Unable to cast string to int now | none error GetFriendsOnline must be invoked on the Local Player now
 server: other GetFriendsInUniverseAsync 5 error GetFriendsInUniverse must be invoked on the Local Player now | -1 error GetFriendsInUniverse must be invoked on the Local Player now | 'abc' error GetFriendsInUniverse must be invoked on the Local Player now | none error GetFriendsInUniverse must be invoked on the Local Player now
@@ -85,17 +86,17 @@ client: list-fresh IsFriendsWithAsync 2^63 ok false now
 client: list-fresh IsFriendsWithAsync 1e20 ok false now
 client: list-fresh IsFriendsWithAsync -2^63 ok false now
 client: list-first IsFriendsWithAsync -0.6 yielded
-client: web IsFriendsWithAsync -0.6 error HTTP 401
+client: web IsFriendsWithAsync -0.6 error HTTP 403
 client: list-later IsFriendsWithAsync 5 now
-client: web IsFriendsWithAsync 5 error HTTP 401
+client: web IsFriendsWithAsync 5 error HTTP 403
 client: list-later IsFriendsWith 6 now
-client: web IsFriendsWith 6 error HTTP 401
+client: web IsFriendsWith 6 error HTTP 403
 client: list-later GetFriendsInServerAsync nil now
-client: web GetFriendsInServerAsync nil error HTTP 401
+client: web GetFriendsInServerAsync nil error HTTP 403
 client: list-later IsFriendsWithAsync -0.6 now
-client: web IsFriendsWithAsync -0.6 error HTTP 401
+client: web IsFriendsWithAsync -0.6 error HTTP 403
 client: list-later IsFriendsWith true now
-client: web IsFriendsWith true error HTTP 401
+client: web IsFriendsWith true error HTTP 403
 client: online-first GetFriendsInUniverseAsync nil yielded
 client: web GetFriendsInUniverseAsync nil error HTTP 401
 client: online-later GetFriendsOnlineAsync 3 now
@@ -108,9 +109,9 @@ client: online-later GetFriendsOnlineAsync nil now
 client: web GetFriendsOnlineAsync nil error HTTP 401
 client: other found
 client: other-first IsFriendsWithAsync 5 yielded
-client: web other IsFriendsWithAsync 5 error HTTP 401
+client: web other IsFriendsWithAsync 5 error HTTP 403
 client: other-later GetFriendsInServerAsync now
-client: web other GetFriendsInServerAsync error HTTP 401
+client: web other GetFriendsInServerAsync error HTTP 403
 client: other GetFriendsOnline 5 error GetFriendsOnline must be invoked on the Local Player now | -1 error GetFriendsOnline must be invoked on the Local Player now | 'abc' error Unable to cast string to int now | none error GetFriendsOnline must be invoked on the Local Player now
 client: other GetFriendsOnlineAsync 5 error GetFriendsOnline must be invoked on the Local Player now | -1 error GetFriendsOnline must be invoked on the Local Player now | 'abc' error Unable to cast string to int now | none error GetFriendsOnline must be invoked on the Local Player now
 client: other GetFriendsInUniverseAsync 5 error GetFriendsInUniverse must be invoked on the Local Player now | -1 error GetFriendsInUniverse must be invoked on the Local Player now | 'abc' error GetFriendsInUniverse must be invoked on the Local Player now | none error GetFriendsInUniverse must be invoked on the Local Player now
