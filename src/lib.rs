@@ -961,9 +961,12 @@ pub mod world {
         #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::GRASS;
+        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_steps;
+        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::checked_region;
         pub use r_engine_sound::world::terrain::in_sound::crater;
+        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::fill_guard;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::version;
         pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::written_steps;

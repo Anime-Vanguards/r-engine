@@ -10,6 +10,24 @@ use r_engine::world::physics::skateboard::BoardInEngine as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::*;
 
+#[test]
+fn terrain_region_limits_include_empty_rows() {
+    let cells = |studs: Vec3| (studs / CELL).round().as_ivec3();
+    for side in [8388608.0, 16777216.0] {
+        let past = cells(Vec3::splat(side));
+        assert!(checked_region(IVec3::ZERO, past, MOST_READ).is_none());
+        assert!(fill_guard(IVec3::ZERO, past - IVec3::ONE).is_err());
+    }
+    let flat = cells(Vec3::new(1048576.0, 1048576.0, 0.0));
+    assert!(checked_region(IVec3::ZERO, flat, MOST_READ).is_none());
+    let limit = IVec3::new(2048, 2048, 0);
+    assert_eq!(checked_region(IVec3::ZERO, limit, MOST_READ), Some((IVec3::ZERO, limit)));
+    let lo = IVec3::new(i32::MIN, 0, 0);
+    let past = IVec3::new(i32::MAX, 1, 1);
+    assert!(checked_region(lo, past, MOST_READ).is_none());
+    assert!(fill_guard(lo, past - IVec3::ONE).is_err());
+}
+
 /// ReplaceMaterial to Air takes the cells out: none of them reads an occupancy, counts as filled or keeps its chunk
 #[test]
 fn a_cell_replaced_with_air_is_empty() {
@@ -225,6 +243,11 @@ fn voxel_methods_answer_as_studio_does() {
             Fails("Argument 2 missing or nil", function() T:ReadVoxels(box, "4") end)
             Fails("Argument 1 missing or nil", function() (T.ReadVoxels :: any)(T, nil, 4) end)
             Fails("Region is too large", function() T:ReadVoxels(Region3.new(Vector3.zero, Vector3.one * 648), 4) end)
+            -- No channel tables to allocate even if the size check fails to reject these regions.
+            local Huge = Region3.new(Vector3.zero, Vector3.one * 16777216)
+            Fails("Region is too large", function() T:WriteVoxelChannels(Huge, 4, nil) end)
+            Fails("Region is too large", function() T:ReadVoxelChannels(Region3.new(Vector3.zero, V(1048576, 1048576, 0)), 4, {}) end)
+            Fails("Region is too large", function() T:ReplaceMaterial(Huge, 4, G, R) end)
             local w = V(128, 128, 0)
             local region = Region3.new(w, w + Vector3.one * 8)
             T:WriteVoxels(region, 4, { { { R, W }, { G, A } }, { { R, R }, { I, R } } }, { { { 1, 0.5 }, { 0.25, 1 } }, { { 0, 1 }, { 1, 0.333 } } })
@@ -298,6 +321,8 @@ fn clear_empties_and_replace_material_swaps() {
         r#"
             local Terrain = workspace.Terrain
             Terrain:FillBlock(CFrame.new(8, 2, 2), Vector3.new(16, 4, 4), Enum.Material.Grass)
+            local Empty = Region3.new(Vector3.new(-8589935616, 0, 0), Vector3.new(-8589934592, 4, 4))
+            Terrain:ReplaceMaterial(Empty, 4, Enum.Material.Grass, Enum.Material.Sand)
             local Before = Terrain:CountCells()
             assert(Before > 0)
             Terrain:ReplaceMaterial(Region3.new(Vector3.new(0, 0, 0), Vector3.new(8, 4, 4)), 4, Enum.Material.Grass, Enum.Material.Rock)

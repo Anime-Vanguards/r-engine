@@ -26,7 +26,8 @@ pub fn voxels_on() -> bool {
 pub const GRASS: u8 = 2;
 
 /// The most cells ReadVoxels and WriteVoxels take (measured: a region of 162³ cells, just past 2²², raises "Region is too large")
-const MOST_READ: i64 = 1 << 22;
+#[doc(hidden)]
+pub const MOST_READ: i64 = 1 << 22;
 
 /// The most cells a fill walks: past it a fill raises "Region is too large" (not measured: a guard against filling the
 /// memory; 2²⁶ cells is a 4096 × 256 × 4096-stud block)
@@ -55,6 +56,11 @@ pub fn written_steps(value: f32) -> u16 {
 pub fn region_cells(min: Vec3, max: Vec3, most: i64) -> Option<(IVec3, IVec3)> {
     let lo = (min / CELL).floor().as_ivec3();
     let hi = (max / CELL).floor().as_ivec3();
+    checked_region(lo, hi, most)
+}
+
+#[doc(hidden)]
+pub fn checked_region(lo: IVec3, hi: IVec3, most: i64) -> Option<(IVec3, IVec3)> {
     let count = [span(lo.x, hi.x), span(lo.y, hi.y), span(lo.z, hi.z)];
     if count[0].max(1).saturating_mul(count[1].max(1)).saturating_mul(count[2].max(1)) > most {
         return None;
@@ -68,8 +74,7 @@ fn span(lo: i32, hi: i32) -> i64 {
     (i64::from(hi) - i64::from(lo)).max(0)
 }
 
-#[doc(hidden)]
-pub fn cell_total(count: IVec3) -> i64 {
+fn cell_total(count: IVec3) -> i64 {
     i64::from(count.x) * i64::from(count.y) * i64::from(count.z)
 }
 
@@ -333,12 +338,10 @@ pub fn aligned_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<(IVec3,
     if (min / CELL).fract().abs().max_element() > 1e-4 || (max / CELL).fract().abs().max_element() > 1e-4 {
         return raise("Region has to be aligned to the grid");
     }
-    let lo = (min / CELL).round().as_ivec3();
-    let count = ((max / CELL).round().as_ivec3() - lo).max(IVec3::ZERO);
-    if cell_total(count) > MOST_READ {
-        return raise("Region is too large");
+    match checked_region((min / CELL).round().as_ivec3(), (max / CELL).round().as_ivec3(), MOST_READ) {
+        Some(cells) => Ok(cells),
+        None => raise("Region is too large"),
     }
-    Ok((lo, count))
 }
 
 /// The voxel channels: "`SolidMaterial` or `SolidMaterialIndex`, `SolidOccupancy`, and/or `LiquidOccupancy`"

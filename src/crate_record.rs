@@ -896,9 +896,12 @@ pub mod world {
         pub use r_engine_kinds::world::terrain::*;
         pub use r_engine_sound::world::terrain::in_sound;
         pub use r_engine_sound::world::terrain::in_sound::GRASS;
+        pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
         pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
         pub use r_engine_sound::world::terrain::in_sound::channel_steps;
+        pub use r_engine_sound::world::terrain::in_sound::checked_region;
         pub use r_engine_sound::world::terrain::in_sound::crater;
+        pub use r_engine_sound::world::terrain::in_sound::fill_guard;
         pub use r_engine_sound::world::terrain::in_sound::version;
         pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         pub use r_engine_sound::world::terrain::in_sound::written_steps;

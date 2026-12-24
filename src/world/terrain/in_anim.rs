@@ -175,13 +175,12 @@ pub fn install(engine: &Rc<Engine>) {
                 if (min / CELL).fract().abs().max_element() > 1e-4 || (max / CELL).fract().abs().max_element() > 1e-4 {
                     return raise("Region has to be aligned to the grid");
                 }
-                let (lo, hi) = ((min / CELL).round().as_ivec3(), (max / CELL).round().as_ivec3() - IVec3::ONE);
-                if hi.cmplt(lo).any() {
+                let (lo, past) = ((min / CELL).round().as_ivec3(), (max / CELL).round().as_ivec3());
+                if past.cmple(lo).any() {
                     return Ok(none());
                 }
-                if cell_total(hi - lo + IVec3::ONE) > MOST_FILLED {
-                    return raise("Region is too large");
-                }
+                let hi = past - IVec3::ONE;
+                fill_guard(lo, hi)?;
                 edit(engine, |voxels| voxels.replace(lo, hi, from, to));
                 Ok(none())
             })
