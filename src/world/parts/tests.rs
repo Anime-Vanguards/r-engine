@@ -703,6 +703,49 @@ fn a_constraint_roots_an_assembly_at_the_part_it_enters() {
     );
 }
 
+/// A joint that left a part's list still names the part it led to, and an assembly's tree is grown from such joints too: one that is
+/// freed by then ends there (r-engine's own rule: reading the tree must not look the part up).
+#[test]
+fn a_tree_grows_past_joints_to_parts_that_are_freed() {
+    let (lua, engine) = start_play();
+    run(
+        &lua,
+        &engine,
+        &format!(
+            "{HELPERS}\n{}",
+            r#"
+        local function Rope(A, B)
+            local Made, A0, A1 = Instance.new("RopeConstraint"), Instance.new("Attachment"), Instance.new("Attachment")
+            A0.Parent, A1.Parent = A, B
+            Made.Attachment0, Made.Attachment1, Made.Length = A0, A1, 1000
+            Made.Parent = A
+            return Made
+        end
+        local A, D, C = Part("A"), Part("D"), Part("C")
+        local AD = Join("WeldConstraint", A, D)
+        local W = Join("Weld", A, D)
+        Rope(A, C)
+        for _ = 1, 2 do
+            local Roped, Welded = Part("Roped"), Part("Welded", false, Vector3.one * 5)
+            local Way, Held = Rope(A, Roped), Join("Weld", D, Welded)
+            Way:Destroy()
+            Held:Destroy()
+            Roped:Destroy()
+            Welded:Destroy()
+        end
+        _G.Read = function()
+            return `{Names(A:GetConnectedParts(true))} {A.AssemblyRootPart} {AD.Active} {W.Active}`
+        end
+        _G.Before = _G.Read()
+        "#
+        ),
+    );
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    engine_lua::raw::collect(&lua, &engine).unwrap();
+    run(&lua, &engine, r#"local Now = _G.Read() assert(Now == _G.Before, `{Now} once the parts are freed, {_G.Before} before`)"#);
+}
+
 /// GetRootPart is AssemblyRootPart; GetConnectedParts() the part and each of its joints' parts (one for each joint), GetConnectedParts(true)
 /// a free assembly's tree from its root (joints touching the better ranked part first, then the newer; each part before its children,
 /// the newest joint's child first) and a component holding an anchored part a stack walk from the part; outside every world the part

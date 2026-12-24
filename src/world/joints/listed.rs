@@ -99,7 +99,7 @@ const REPLAYED: usize = 1_000_000;
 
 /// The joints that hold `part`'s assembly together, the constraints between two parts and what they lead to among them, and those that
 /// left the lists of its parts since: what its tree grows from. It ends at an anchored part, whose other joints change nothing on this
-/// side of it.
+/// side of it, and at one that a joint which left names and that is freed by now.
 #[doc(hidden)]
 pub fn tree_links(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<Link> {
     let Some(setup) = super::setup_of(state) else { return Vec::new() };
@@ -111,7 +111,7 @@ pub fn tree_links(state: &mut State, reflection: &Reflection, part: InstanceId) 
     seen.insert(part);
     let mut waiting = vec![part];
     while let Some(at) = waiting.pop() {
-        if at != part && super::anchored(state, &setup, at) {
+        if state.dom.get(at).is_none() || (at != part && super::anchored(state, &setup, at)) {
             continue;
         }
         let here = joints.on_part(at).iter().filter_map(|&joint| joints.link(joint));

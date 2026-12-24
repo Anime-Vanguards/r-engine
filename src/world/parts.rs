@@ -341,9 +341,10 @@ fn assembly_tree(state: &State, reflection: &Reflection, links: &[joints::Link],
             })
         })
         .collect();
+    let freed = |part: InstanceId| state.dom.get(part).is_none();
     let ranks: Vec<(bool, bool, i64, f32)> = parts
         .iter()
-        .map(|&part| if state.dom.get(part).is_some() { joints::part_rank(state, reflection, part) } else { (false, false, i64::MIN, f32::NEG_INFINITY) })
+        .map(|&part| if freed(part) { (false, false, i64::MIN, f32::NEG_INFINITY) } else { joints::part_rank(state, reflection, part) })
         .collect();
     let better = |a: usize, b: usize| {
         let (a, b) = (&ranks[a], &ranks[b]);
@@ -366,7 +367,7 @@ fn assembly_tree(state: &State, reflection: &Reflection, links: &[joints::Link],
     let turns = in_order((0..links.len()).collect(), &|a, b| {
         links[a].order.cmp(&links[b].order).then_with(|| better(touches(b), touches(a))).then(links[b].made.cmp(&links[a].made))
     });
-    let anchored = parts.iter().map(|&part| joints::is_anchored(state, part)).collect();
+    let anchored = parts.iter().map(|&part| !freed(part) && joints::is_anchored(state, part)).collect();
 
     // (what came and went, in turn)
     let mut changes: Vec<(u64, usize, bool)> = Vec::with_capacity(links.len());
