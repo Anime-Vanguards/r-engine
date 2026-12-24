@@ -12,7 +12,7 @@ const SHA256 = createHash("sha256").update(ARCHIVE).digest("hex");
 
 // A server on a free local port that answers its requests in turn with `answers`, the last one from then on: a status
 // (the archive with 200, an error page otherwise), "drop" (the connection closes before any answer), "cut" (it closes
-// halfway through the archive) or "stall" (no answer at all). The server closes when the test ends.
+// halfway through the archive) or a function, called in place of an answer. The server closes when the test ends.
 async function serve(t, ...answers) {
 	const requests = [];
 	const server = http.createServer((request, response) => {
@@ -23,7 +23,9 @@ async function serve(t, ...answers) {
 		} else if (answer === "cut") {
 			response.writeHead(200, { "Content-Length": ARCHIVE.length });
 			response.write(ARCHIVE.subarray(0, 8), () => request.socket.destroy());
-		} else if (answer !== "stall") {
+		} else if (typeof answer === "function") {
+			answer();
+		} else {
 			response.writeHead(answer).end(answer === 200 ? ARCHIVE : "an error page");
 		}
 	});
@@ -73,11 +75,24 @@ test("a connection that closes halfway through the archive, an answer of 429 and
 	assert.deepEqual(await download(limited.url, p), ARCHIVE);
 	assert.match(p.logs[0], /attempt 1 of 4 failed: HTTP 429/);
 
-	const stalled = await serve(t, "stall", 200);
-	const q = options({ timeout: 200 });
+	// The limit passes once the stalled request is there, and never for the attempt after it: a real limit of 200 ms also
+	// ended the attempts a busy machine answered late.
+	const limits = [];
+	const stalled = await serve(t, () => limits.at(-1).abort(new DOMException("the limit passed", "TimeoutError")), 200);
+	const limit = ms => {
+		assert.equal(ms, 200);
+		limits.push(new AbortController());
+		return limits.at(-1).signal;
+	};
+	const q = options({ timeout: 200, limit });
 	assert.deepEqual(await download(stalled.url, q), ARCHIVE);
 	assert.equal(stalled.requests.length, 2);
+	assert.equal(limits.length, 2);
 	assert.match(q.logs[0], /attempt 1 of 4 failed: no complete answer in 0\.2 s/);
+
+	// with no stand-in, `timeout` ms by the clock end an attempt that is never answered
+	const unanswered = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+	await assert.rejects(download(stalled.url, { timeout: 20, attempts: 1, get: unanswered }), /the last one failed: no complete answer in 0\.02 s$/);
 });
 
 test("the pauses double, 2, 4 and 8 s, and the fourth failure gives up with the address and its reason", async (t) => {

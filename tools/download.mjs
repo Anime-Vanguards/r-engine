@@ -29,14 +29,15 @@ function reason(error, timeout) {
 
 // The bytes at `url`, checked against `sha256` when the options name one (`name` names the bytes in that error; a
 // `sha256` that is there but undefined fails the check too, so a pin that lost its hash is never taken unchecked).
-// `get`, `pause` and `log` stand in for fetch, the pause between attempts and where a retry is reported.
+// `get`, `limit`, `pause` and `log` stand in for fetch, the signal that ends an attempt after `timeout` ms, the pause
+// between attempts and where a retry is reported.
 export async function download(url, options = {}) {
-	const { sha256, name = url, headers, attempts = 4, wait = 2_000, timeout = 120_000, get = fetch, pause = sleep, log = console.error } = options;
+	const { sha256, name = url, headers, attempts = 4, wait = 2_000, timeout = 120_000, get = fetch, limit = ms => AbortSignal.timeout(ms), pause = sleep, log = console.error } = options;
 	const pinned = Object.hasOwn(options, "sha256");
 	for (let attempt = 1; ; attempt++) {
 		let bytes;
 		try {
-			const response = await get(url, { headers, signal: AbortSignal.timeout(timeout) });
+			const response = await get(url, { headers, signal: limit(timeout) });
 			if (!response.ok) {
 				// (the error page is not read: drop it, freeing the connection)
 				await response.body?.cancel().catch(() => {});
