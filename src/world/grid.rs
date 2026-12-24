@@ -265,7 +265,8 @@ impl CellList {
         }
     }
 
-    fn push(&mut self, entry: u32) {
+    #[doc(hidden)]
+    pub fn push(&mut self, entry: u32) {
         match self {
             Self::Empty => *self = Self::One(entry),
             Self::One(only) => {
@@ -320,8 +321,15 @@ fn within(key: Key, (lo, hi): (Key, Key)) -> bool {
     (0..3).all(|axis| lo[axis] <= key[axis] && key[axis] <= hi[axis])
 }
 
-fn count((lo, hi): (Key, Key)) -> u64 {
-    (0..3).map(|axis| (i64::from(hi[axis]) - i64::from(lo[axis]) + 1).max(0) as u64).product()
+#[doc(hidden)]
+pub fn count((lo, hi): (Key, Key)) -> u64 {
+    (0..3).map(|axis| (i64::from(hi[axis]) - i64::from(lo[axis]) + 1).max(0) as u64).fold(1, u64::saturating_mul)
+}
+
+/// An empty last axis can still leave trillions of iterations on the first two.
+#[doc(hidden)]
+pub fn scan_coordinates(cells: u64, nodes: usize) -> bool {
+    (1..=(nodes as u64).max(64)).contains(&cells)
 }
 
 /// What a walk did, as a client's walk of every cell in range costs it: the root cells in its range (empty or not, counted, not
@@ -557,12 +565,13 @@ impl Grid {
             ranges[level as usize] = cells(lo, hi, level, true);
         }
         let mut walked = Walked { root_cells: count(ranges[lr as usize]), ..Walked::default() };
+        // An empty root range can still meet parts on coarser levels, whose far bounds extend farther.
         // the root level's cells in range, raster order: cell by cell when few, else the level's nodes in range, sorted
         let mut roots = std::mem::take(&mut self.roots);
         roots.clear();
         let range = ranges[lr as usize];
         let map = &self.levels[lr as usize];
-        if walked.root_cells <= (map.len() as u64).max(64) {
+        if scan_coordinates(walked.root_cells, map.len()) {
             let (a, b) = range;
             for x in a[0]..=b[0] {
                 for y in a[1]..=b[1] {
@@ -573,7 +582,7 @@ impl Grid {
                     }
                 }
             }
-        } else {
+        } else if walked.root_cells != 0 {
             roots.extend(map.keys().copied().filter(|&key| within(key, range)));
             roots.sort_unstable();
         }
@@ -645,7 +654,8 @@ impl Grid {
         let mut stack = std::mem::take(&mut self.stack);
         stack.clear();
         let map = &self.levels[level as usize];
-        if count(range) <= (map.len() as u64).max(64) {
+        let total = count(range);
+        if scan_coordinates(total, map.len()) {
             let (a, b) = range;
             for x in a[0]..=b[0] {
                 for y in a[1]..=b[1] {
@@ -656,7 +666,7 @@ impl Grid {
                     }
                 }
             }
-        } else {
+        } else if total != 0 {
             stack.extend(map.keys().copied().map(|key| (level, key)));
         }
         while let Some((level, key)) = stack.pop() {
@@ -767,18 +777,15 @@ impl Grid {
                 }
             }
         }
-        let (a, b) = ranges[lr as usize];
-        for x in a[0]..=b[0] {
-            for y in a[1]..=b[1] {
-                for z in a[2]..=b[2] {
-                    // (the levels from the query's down to the root's above this root cell: empty, as they are above the top)
-                    for level in (u32::from(lr) + 1..=lq.min(LEVELS as u32 - 1)).rev() {
-                        let shift = level - u32::from(lr);
-                        Self::visit_cell(levels, seen, walk, level as u8, [x >> shift, y >> shift, z >> shift], first, &mut walked, &mut visit);
-                    }
-                    descend(levels, seen, walk, &ranges, lr, [x, y, z], first, &mut walked, &mut visit);
-                }
+        let (lo, hi) = ranges[lr as usize];
+        let roots = CellIter { lo, hi, cur: lo, done: walked.root_cells == 0 };
+        for key in roots {
+            // (the levels from the query's down to the root's above this root cell: empty, as they are above the top)
+            for level in (u32::from(lr) + 1..=lq.min(LEVELS as u32 - 1)).rev() {
+                let shift = level - u32::from(lr);
+                Self::visit_cell(levels, seen, walk, level as u8, key.map(|c| c >> shift), first, &mut walked, &mut visit);
             }
+            descend(levels, seen, walk, &ranges, lr, key, first, &mut walked, &mut visit);
         }
         for level in (lq + 1)..=u32::from(top) {
             let (a, b) = ranges[level as usize];

@@ -1,5 +1,38 @@
 use super::*;
 
+#[test]
+fn huge_shape_casts_skip_coordinate_loops() {
+    let radius = Vec3::splat(1e10);
+    let full = count(cells(-radius, radius, 5, true));
+    assert_eq!(full, u64::MAX);
+    assert_eq!(count_walk(-radius, radius, 5), u64::MAX);
+    assert!(!scan_coordinates(full, 0));
+
+    let origin = Vec3::new(0.0, 0.0, 1e10);
+    let radius = Vec3::splat(1e9);
+    let empty = count(cells(origin - radius, origin + radius, 5, true));
+    assert_eq!(empty, 0);
+    assert!(!scan_coordinates(empty, 0));
+    assert!(scan_coordinates(64, 0));
+}
+
+#[test]
+fn an_empty_root_range_still_finds_parts_on_coarser_levels() {
+    let mut grid = Grid::default();
+    let at = Vec3::new(100663296.0, 0.0, 300.0);
+    let half = Vec3::splat(100.0);
+    let filing = Filing::of_box(at - half, at + half, ANCHORED, false).unwrap();
+    grid.file(0, &filing, 1);
+    let mut found = Vec::new();
+    let walked = grid.walk_box(at, at, 1, 1, ANCHORED, |entry| {
+        found.push(entry);
+        true
+    });
+    assert_eq!(walked.root_cells, 0);
+    assert_eq!(found, [0]);
+    assert_eq!(grid.walk_box_reference(at, at, 1, 1, ANCHORED), (found, walked));
+}
+
 struct Rng(u64);
 
 impl Rng {
