@@ -13323,7 +13323,8 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
         r##"
         local V = Vector3.new
         workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
-        local From, Beside, Down = V(0.3, 12, 0.3), V(500.3, 12, 0.3), V(0, -1000, 0)
+        -- (a power of two along, so that a part's distance and the ground's round alike)
+        local From, Beside, Down = V(0.3, 12, 0.3), V(500.3, 12, 0.3), V(0, -1024, 0)
         local Slab, Pile, Caster, Ball = Instance.new("Part"), Instance.new("Folder"), Instance.new("Part"), Instance.new("Part")
         Slab.Anchored, Slab.Size, Slab.Position, Slab.Parent = true, V(8, 2, 8), V(500, 1, 0), workspace
         Caster.Size, Ball.Size, Ball.Shape = V(2, 2, 2), V(2, 2, 2), Enum.PartType.Ball
@@ -13366,6 +13367,40 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
             for Index, Before in Costs do
                 Same(Name, "over parts below the ground " .. Index, Cost(Casts[Name], From, if Index == 1 then Plain elseif Index == 2 then Excluded else Growing), Before)
             end
+        end
+        Pile:Destroy()
+        -- a filter is asked about the ground as about a part, and what it leaves out is crossed as one is
+        Slab.Size, Slab.Position = V(8, 0.2, 8), V(500, 1.9, 0)
+        local Elsewhere, Left = RaycastParams.new(), RaycastParams.new()
+        Elsewhere.FilterDescendantsInstances = { game.Lighting, game.ReplicatedStorage, game.ServerStorage }
+        Left.FilterDescendantsInstances = { workspace.Terrain, Slab }
+        local function Through(Cast, At)
+            Cast(At, Left)
+            local Start = os.clock()
+            local Hit = Cast(At, Left)
+            local Spent = os.clock() - Start
+            assert(not Hit, tostring(Hit))
+            return Spent
+        end
+        local Crossings = {}
+        for Name, Cast in Casts do
+            Same(Name, "with a filter of others", Cost(Cast, From, Elsewhere), Cost(Cast, Beside, Elsewhere))
+            Crossings[Name] = Through(Cast, From)
+            Same(Name, "through what it leaves out", Crossings[Name], Through(Cast, Beside))
+            assert(Crossings[Name] - Through(Cast, V(900, 12, 0)) > 1e-9, `{Name}: a crossing costs nothing`)
+        end
+        -- a part level with the ground, and two level with each other
+        local Twin, Level = Slab:Clone(), Slab:Clone()
+        Twin.Parent, Level.Position, Level.Parent = workspace, V(0, 1.9, 0), workspace
+        local function Tied(Cast, At, Params)
+            Cast(At, Params)
+            local Start = os.clock()
+            Cast(At, Params)
+            return os.clock() - Start
+        end
+        for Name, Cast in Casts do
+            Same(Name, "over a tie", Tied(Cast, From, Plain), Tied(Cast, Beside, Plain))
+            Same(Name, "over a tie with a filter of others", Tied(Cast, From, Elsewhere), Tied(Cast, Beside, Elsewhere))
         end
         "##,
     );

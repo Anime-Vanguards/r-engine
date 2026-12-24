@@ -1836,16 +1836,17 @@ fn nearest_on_face(solid: &Solid, normal: Vec3, point: Vec3) -> Option<Vec3> {
 /// hit and by [`cast_counts`] for what its path (along `direction`, `enter` the shape's entry test) meets. It takes in
 /// `world`'s parts ([`take_in_of`]); a WorldModel outside the DataModel has none. `ground` is where the shape meets the Terrain.
 #[allow(clippy::too_many_arguments)]
-fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction: Vec3, enter: impl Fn(&Entry, f32) -> Option<f32>, swept: Option<(Vec3, Vec3)>, moving: Sweep<'_>, ground: Option<Hit>, cast: impl Fn(&State, &[(InstanceId, Entry)]) -> Option<Hit>) -> (Option<Hit>, (usize, usize)) {
+fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction: Vec3, enter: impl Fn(&Entry, f32) -> Option<f32>, swept: Option<(Vec3, Vec3)>, moving: Sweep<'_>, ground: Option<Ground>, cast: impl Fn(&State, &[(InstanceId, Entry)]) -> Option<Hit>) -> (Option<Hit>, (usize, usize)) {
     let Some(index) = take_in_of(engine, world) else { return (None, (0, 0)) };
     let then = |near: &[(InstanceId, Entry)]| {
         let state = engine.state.borrow();
         let hit = moving.cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry), |parts| cast(&state, parts));
         let hit = nearer(hit, ground);
         let (met, admitted, walks) = cast_counts(&state, near.iter().map(|(part, entry)| (*part, entry)), filter, hit.map(|hit| hit.distance), direction.length(), &enter, |_, _| 1);
+        let (met, admitted, walks) = count_ground(ground, hit.map(|hit| hit.distance), (met, admitted, walks));
         drop(state);
         charge_query(engine, walks);
-        (hit, with_ground((met, admitted), hit, ground))
+        (hit, (met, admitted))
     };
     match swept {
         Some((lo, hi)) => walk_box(engine, index, lo, hi, grid::ANCHORED, |near, _| then(near)),
@@ -1905,7 +1906,7 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
         let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
-        let (met, admitted) = with_ground((met, admitted), hit, ground);
+        let (met, admitted, walks) = count_ground(ground, hit.map(|hit| hit.distance), (met, admitted, walks));
         (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
     });
     charge_query(engine, counts.2);
@@ -1914,62 +1915,81 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
     hit
 }
 
-/// The Terrain, when `filter` lets a cast in `world` meet it (measured: tools/parity/probes/studio_terrain_surface.luau, and that the
-/// Terrain's CanQuery and CanCollide keep no ray off it)
-fn seen_terrain(engine: &Engine, world: InstanceId, filter: &Filter) -> Option<InstanceId> {
-    if world != engine.world().workspace || engine.state.borrow().terrain.count() == 0 {
+/// The Terrain's surface where a cast meets it, whether its filter admits the Terrain, and what the filter's check costs
+#[derive(Clone, Copy)]
+struct Ground {
+    hit: Hit,
+    admitted: bool,
+    walk: f64,
+}
+
+/// Whether a cast in `world` can meet the Terrain at all
+fn has_ground(engine: &Engine, world: InstanceId) -> bool {
+    world == engine.world().workspace && engine.state.borrow().terrain.count() != 0
+}
+
+/// Where `find` says a cast in `world` meets the Terrain, which its filter may leave out (measured:
+/// tools/parity/probes/studio_terrain_surface.luau, and that the Terrain's CanQuery and CanCollide keep no ray off it)
+fn met_ground(engine: &Engine, world: InstanceId, filter: &Filter, find: impl FnOnce(&State, InstanceId) -> Option<Hit>) -> Option<Ground> {
+    if !has_ground(engine, world) {
         return None;
     }
     let part = super::terrain(engine, world)?;
     let state = engine.state.borrow();
-    (filter.groups_pass(&state, part) && filter.admits(&state, part)).then_some(part)
+    let hit = find(&state, part)?;
+    let (admitted, walk) = if filter.groups_pass(&state, part) { filter.check(&state, part, true) } else { (false, 0.0) };
+    Some(Ground { hit, admitted, walk })
 }
 
-/// The first of a cast's hits on a part and on the Terrain (in Studio a part's top level with the ground gives way to it for a ray, a
-/// sphere and most boxes)
-fn nearer(part: Option<Hit>, ground: Option<Hit>) -> Option<Hit> {
-    match (part, ground) {
+/// The first of a cast's hits on a part and on the Terrain, if its filter admits that (in Studio a part's top level with the ground
+/// gives way to it for a ray, a sphere and most boxes)
+fn nearer(part: Option<Hit>, ground: Option<Ground>) -> Option<Hit> {
+    match (part, ground.filter(|ground| ground.admitted).map(|ground| ground.hit)) {
         (Some(part), Some(ground)) => Some(if part.distance < ground.distance { part } else { ground }),
         (part, ground) => part.or(ground),
     }
 }
 
-/// [`cast_counts`]' parts with the ground, which is met as a part is where it is the hit (own: no client's cast on terrain was timed)
-fn with_ground((met, admitted): (usize, usize), hit: Option<Hit>, ground: Option<Hit>) -> (usize, usize) {
-    let on_ground = usize::from(hit.is_some_and(|hit| ground.is_some_and(|ground| ground.part == hit.part)));
-    (met + on_ground, admitted + on_ground)
+/// [`cast_counts`]' counts with the ground's: it is met as a part whose face lies there is, admitted or not, and the filter asked about
+/// it once (own: no client's cast on terrain was timed)
+fn count_ground(ground: Option<Ground>, hit: Option<f32>, (met, admitted, walks): (usize, usize, f64)) -> (usize, usize, f64) {
+    let Some(ground) = ground.filter(|ground| hit.is_none_or(|hit| ground.hit.distance - FILTER_MARGIN <= hit)) else { return (met, admitted, walks) };
+    let crossed = hit.is_none_or(|hit| ground.hit.distance <= hit);
+    (met + usize::from(crossed), admitted + usize::from(crossed && hit.is_some() && ground.admitted), walks + ground.walk)
 }
 
 /// The Terrain's surface where a ray meets it
-fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
-    let part = seen_terrain(engine, world, filter)?;
-    let (time, normal, material) = super::terrain::ray(&engine.state.borrow().terrain, origin, direction, filter.ignore_water)?;
-    let distance = (f64::from(direction.length()) * time) as f32;
-    let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
-    Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Ground> {
+    met_ground(engine, world, filter, |state, part| {
+        let (time, normal, material) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water)?;
+        let distance = (f64::from(direction.length()) * time) as f32;
+        let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
+        Some(Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+    })
 }
 
 /// The Terrain's surface where a cast shape meets it (measured: tools/parity/probes/studio_terrain_casts.luau).
 /// A box or a wedge touches a triangle where the GJK witness says, as it does a part's box; a cylinder is cast as its box, as
 /// against parts.
-fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3) -> Option<Hit> {
-    let part = seen_terrain(engine, world, filter)?;
-    let (gradient, along) = (f64::from(filter.gradient), direction.as_dvec3());
-    let (center, reach) = moving.reach(filter.gradient);
-    let found = super::terrain::sweep(&engine.state.borrow().terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
-        Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
-        Growing::Shape(shapes) => {
-            let [shape, own] = &**shapes;
-            let triangle = convex::Polytope::of_triangle(corners);
-            let (time, normal) = convex::sweep_growing(shape, own, gradient, direction, &triangle).filter(|(time, _)| *time < before)?;
-            let grown = shape.grown(own, gradient * time, glam::DVec3::ZERO);
-            let point = box_cast::witness(|d| grown.support(d), along, |d| triangle.support(d));
-            Some((time, normal, point.unwrap_or_else(|| convex::contact(&grown.moved(along * time), normal, &triangle).as_dvec3())))
-        }
-    });
-    let (time, normal, point, material) = found?;
-    let distance = (along.length() * time) as f32;
-    Some(Hit { part, position: point.as_vec3(), normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3) -> Option<Ground> {
+    met_ground(engine, world, filter, |state, part| {
+        let (gradient, along) = (f64::from(filter.gradient), direction.as_dvec3());
+        let (center, reach) = moving.reach(filter.gradient);
+        let found = super::terrain::sweep(&state.terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
+            Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
+            Growing::Shape(shapes) => {
+                let [shape, own] = &**shapes;
+                let triangle = convex::Polytope::of_triangle(corners);
+                let (time, normal) = convex::sweep_growing(shape, own, gradient, direction, &triangle).filter(|(time, _)| *time < before)?;
+                let grown = shape.grown(own, gradient * time, glam::DVec3::ZERO);
+                let point = box_cast::witness(|d| grown.support(d), along, |d| triangle.support(d));
+                Some((time, normal, point.unwrap_or_else(|| convex::contact(&grown.moved(along * time), normal, &triangle).as_dvec3())))
+            }
+        });
+        let (time, normal, point, material) = found?;
+        let distance = (along.length() * time) as f32;
+        Some(Hit { part, position: point.as_vec3(), normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) })
+    })
 }
 
 /// The place in `near` of the entry whose solid `solid` is (that one, not an equal copy)
@@ -2221,7 +2241,7 @@ pub fn install(engine: &Rc<Engine>) {
         let swept = box_extent(&frame, size).map(|extent| (center.min(center + direction) - extent, center.max(center + direction) + extent));
         let moving = cast_shape(&frame, size);
         let enter = |entry: &Entry, extra: f32| sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t);
-        let ground = seen_terrain(engine, world, &filter).and_then(|_| shape_on_terrain(engine, world, &filter, &growing(), direction));
+        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
         charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
         keep_filter(engine, filter);
@@ -2298,7 +2318,7 @@ pub fn install(engine: &Rc<Engine>) {
             Shape::Ball(radius) => ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t),
             _ => sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t),
         };
-        let ground = seen_terrain(engine, world, &filter).and_then(|_| shape_on_terrain(engine, world, &filter, &growing(), direction));
+        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), ground, |state, near| match cast.shape {
             Shape::Ball(radius) => cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, Some(part)),
             Shape::Wedge(_) | Shape::CornerWedge(_) => cast_polytope(near, |part, entry| filter.sees(state, part, entry), &cast.polytope(), direction, Some(part)),

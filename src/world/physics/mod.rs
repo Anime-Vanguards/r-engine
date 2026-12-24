@@ -1303,6 +1303,7 @@ impl Physics {
                 self.broad.sleeping_changed(&self.bodies, &mut self.sleep);
                 self.sleep_changed = false;
             }
+            self.cover_ground(state, setup, frame.dt, updated.then_some(frame.gravity));
             loop {
                 // A wake can add a moving obstacle on any pass around this loop.
                 humanoid::walk::mixed::guard(self, state, frame);
@@ -1536,11 +1537,11 @@ impl Physics {
         removed
     }
 
-    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, schedule: rows::Schedule, edits: SceneEdits) {
-        let steady_scene = edits == SceneEdits::None;
+    fn advance(&mut self, engine: &Engine, state: &mut State, setup: &gravity::Setup, schedule: rows::Schedule, mut edits: SceneEdits) {
+        let mut steady_scene = edits == SceneEdits::None;
         // (the walkers' frame paths read every rig's body as it is now)
         // (a body that fell asleep or woke since the last frame: the broadphase files it below, before any walker reads it)
-        let walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
+        let mut walk_scene = matches!(edits, SceneEdits::None | SceneEdits::Poses) || edits == SceneEdits::Sleep && humanoid::walk::sleep_scene()
             || edits == SceneEdits::Motion && humanoid::walk::placed_scene();
         let dt = schedule.frame_dt;
         let workspace = engine.world().workspace;
@@ -1574,6 +1575,8 @@ impl Physics {
         self.flights.expect(state, &self.bodies, walk_scene && air.is_none());
         self.prepare(state, setup, frame);
         self.flights.expect(state, &self.bodies, false);
+        // (new ground is in no walker's frame path)
+        if self.cover_ground(state, setup, dt, None) { (edits, steady_scene, walk_scene) = (SceneEdits::Other, false, false); }
         self.sources.notify(state, &mut self.bodies, &self.broad, schedule);
         self.sources.clear_rows();
         humanoid::walk::begin(state, steps);
@@ -2026,7 +2029,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     let links = state.joints.physics_links.as_ref().is_some_and(|ends| !ends.is_empty());
     let Some(scene) = &state.physics else { return (true, false) };
     let fixed = scene.clock.first_slots.is_none() && scene.clock.measured_birth.is_some() && scene.fixed(&state, engine.world().workspace);
-    let ground = scene.terrain.changed(&state.terrain);
+    let ground = scene.terrain.changed(&state.terrain) || !scene.has_work() && scene.terrain.refiltered(engine, &state, scene.names.group);
     let scene = state.physics.as_mut().expect("installed physics state");
     let schedule = scene.clock.increment(delta, fixed);
     let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links;
@@ -2072,7 +2075,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
                 if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
             }
         }
-        let edits = if scene.update_terrain(engine, &state, &setup, delta as f32) { SceneEdits::Other } else { edits };
+        let edits = if scene.update_terrain(engine, &state, &setup) { SceneEdits::Other } else { edits };
         scene.resolve_endpoints(engine, &mut state);
         if schedule.count > 0 {
             if !scene.conveyors.items.is_empty() { scene.keep_conveyor_motion(engine, &mut state, &setup); }

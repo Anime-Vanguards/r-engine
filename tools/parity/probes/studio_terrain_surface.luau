@@ -136,6 +136,24 @@ for _, Ignore in { true, false, "true", "false", 1, 0, -1, 0.5, 2, 0 / 0, math.h
 	print(`ignoring water {typeof(Ignore)} {Ignore}`, table.concat(Read, " "))
 end
 print("GetPartBoundsInBox", #workspace:GetPartBoundsInBox(CFrame.new(16, 4, 336), V(8, 8, 8)))
+-- rays that end or start at a flat top, short of it, on it and past it, over ground whose top lies on its cells' (Brick) and at the
+-- centres of the cells above (Grass), and over a part as high as each
+local Kerb = Instance.new("Part")
+Kerb.Anchored, Kerb.Size, Kerb.Parent = true, V(16, 4, 16), workspace
+Fill(0, 0, 120, 8, 1, 8, M.Brick, 1)
+Fill(12, 0, 120, 8, 1, 8, M.Grass, 1)
+for _, Case in { { "Brick", 18, 4 }, { "Grass", 66, 6 }, { "Part", 114, 4 }, { "Part", 114, 6 } } do
+	local Name, X, Top = Case[1], Case[2], Case[3]
+	Kerb.Position = V(114, Top - 2, 496)
+	Settle()
+	for _, Past in { -0.01, -1 / 1024, 0, 1 / 1024, 0.01 } do
+		local Ends = workspace:Raycast(V(X + 0.3, Top + 10, 496.3), V(0, -10 - Past, 0), Dry)
+		local Starts = workspace:Raycast(V(X + 0.3, Top - Past, 496.3), V(0, -1, 0), Dry)
+		local Short = workspace:Raycast(V(X + 0.3, Top - Past, 496.3), V(0, -1 / 512, 0), Dry)
+		print(`{Name} at {Top}, {N(Past * 1024)} past`, `ends {if Ends then N(Ends.Distance) else "-"} starts {if Starts then N(Starts.Distance) else "-"} short {if Short then N(Short.Distance) else "-"}`)
+	end
+end
+Kerb:Destroy()
 -- a blob of random occupancies and materials, met from its six sides: the distance and a letter for the material
 local Random = P.rng(7)
 local Kinds = { M.Grass, M.Sand, M.Mud, M.Ground }

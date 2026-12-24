@@ -36,7 +36,7 @@
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use glam::{Affine3A, IVec3, Vec3};
+use glam::{Affine3A, I64Vec3, IVec3, Vec3};
 use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -209,6 +209,12 @@ impl Voxels {
         self.chunks.get(&chunk).map_or(Cell::EMPTY, |chunk| chunk.cells[at])
     }
 
+    /// The cell at a place that may lie outside the grid, where all is empty
+    pub(super) fn at(&self, cell: I64Vec3) -> Cell {
+        let near = cell.as_ivec3();
+        if near.as_i64vec3() == cell { self.get(near) } else { Cell::EMPTY }
+    }
+
     pub fn set(&mut self, cell: IVec3, value: Cell) {
         // (a cell made Air is empty, whatever it held: ReplaceMaterial to Air takes it out of CountCells, Studio 0.752)
         let value = if value.occupancy == 0 || value.material == AIR { Cell::EMPTY } else { value };
@@ -301,9 +307,9 @@ impl Voxels {
         found
     }
 
-    /// The chunks that hold a cell
-    pub(super) fn chunks_count(&self) -> usize {
-        self.chunks.len()
+    /// The chunks with a cell, in no order
+    pub(super) fn held(&self) -> impl ExactSizeIterator<Item = IVec3> + '_ {
+        self.chunks.keys().copied()
     }
 
     /// CountCells: the non-empty cells
