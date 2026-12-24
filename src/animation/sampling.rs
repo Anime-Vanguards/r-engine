@@ -180,6 +180,10 @@ pub fn sample_bracketed(keys: &[Key], time: f32, even: bool, bracket: ClipBracke
     }
 }
 
+/// The offset of a joint whose mix is no number: whatever is mixed with it is none either, and the joint's Transform is written as the
+/// identity (anim_late_first_key_blend: alone, at half weight, over, under and beside another track)
+pub const UNPOSED: (Quat, Vec3A) = (Quat::NAN, Vec3A::NAN);
+
 /// A joint's offset (rotation, translation) at `time` seconds; `even` is the clip's (`Clip::even`), `turn` whether
 /// rotations go through [`through_angle`] (Animator:StepAnimations; a running game's frame step does not). A time that
 /// is no number gives a KeyframeSequence's last key (measured).
@@ -201,15 +205,18 @@ pub fn sample(keys: &[Key], time: f32, even: bool, turn: bool) -> (Quat, Vec3A) 
     let next = keys.partition_point(|key| key.time <= time);
     if next == 0 {
         // Held before the first key, packed or not (a joint that starts later than its clip isn't asked for: `Clip::drives`). In a
-        // clip that is not evenly keyed the first key is mixed with itself there, its share carried on past 1 along the first gap,
-        // which shows in the last digit (studio_anim_sequence_edges, first uneven and even-eased at 0.2 s).
+        // clip that is not evenly keyed the first key is mixed with itself there, its share carried on past 1 along the first gap. That
+        // shows in the last digit (studio_anim_sequence_edges, first uneven and even-eased at 0.2 s), and where the first key comes many
+        // gaps in it takes the pose far off, a Cubic share being cubed: Roblox shows it so too, up to no turn at all for a key at 10 s
+        // (anim_late_first_key, client and server). An Elastic Out share grows past what a float32 holds: no pose ([`UNPOSED`]).
         let first = &keys[0];
         if first.style < PACKED
             && let Some(second) = keys.get(1).filter(|second| second.time > first.time)
         {
             let kept = kept(first.style, first.direction, still_to_go(first.time, second.time, time));
             let turn = first.rotation.xyz();
-            return (turned(turns::mixed(turn, turn, kept)), first.translation);
+            let rotation = turns::mixed(turn, turn, kept);
+            return if rotation.is_finite() { (turned(rotation), first.translation) } else { UNPOSED };
         }
         return (turned(held(first)), first.translation);
     }
@@ -274,7 +281,9 @@ fn kept(style: u32, direction: u32, left: f32) -> f32 {
         (CUBIC, _) => (1.0 - 4.0 * (1.0 - left as f64).powi(3)) as f32,
         (CUBIC_V2, _) => 0.5 * (1.0 - cube(2.0 - 2.0 * left)) + 0.5,
         (ELASTIC, IN) => elastic_out(left),
-        (ELASTIC, OUT) => 1.0 - elastic_out(1.0 - left),
+        // (not 1 less elastic_out, which adds the 1 and loses digits by it: anim_late_first_key_blend at 1.5 s; nor held before the key)
+        (ELASTIC, OUT) if left > 0.0 => -elastic_wave(1.0 - left),
+        (ELASTIC, OUT) => 0.0,
         (ELASTIC, _) => elastic_in_out(left),
         (BOUNCE, IN) => bounce_out(left),
         (BOUNCE, OUT) => 1.0 - bounce_out(1.0 - left),
@@ -317,8 +326,12 @@ fn elastic_out(u: f32) -> f32 {
     if u <= 0.0 || u >= 1.0 {
         return u.clamp(0.0, 1.0);
     }
-    let period = ELASTIC_PERIOD;
-    power_of_two(-10.0 * u) * turns::sine((u - period / 4.0) * std::f32::consts::TAU / period) + 1.0
+    elastic_wave(u) + 1.0
+}
+
+/// How far an Elastic Out is past its end
+fn elastic_wave(u: f32) -> f32 {
+    power_of_two(-10.0 * u) * turns::sine((u - ELASTIC_PERIOD / 4.0) * std::f32::consts::TAU / ELASTIC_PERIOD)
 }
 
 /// Penner's Elastic InOut stretches the period by half. In float32 this is one step above

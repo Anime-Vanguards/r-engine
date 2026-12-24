@@ -1469,6 +1469,9 @@ fn joint_pose_ahead(animations: &Animations, state: &State, reflection: &Reflect
     if still {
         rotation = blend(turning.as_mut_slice()).0;
     }
+    if !translation.is_finite() {
+        return Affine3A::IDENTITY;
+    }
     Affine3A::from_rotation_translation(rotation, (translation * scale).into())
 }
 
@@ -1698,9 +1701,13 @@ fn whole(sum: Option<Quat>, priorities: usize, remaining: f32) -> Quat {
 }
 
 /// A joint's Transform from its blended turn and place: a Motor6D's or a Bone's, or an AnimationConstraint's ([`turns::constraint`]). A
-/// Transform a script writes is kept as written.
+/// Transform a script writes is kept as written. A pose that is no number leaves the joint as if nothing posed it
+/// ([`clip::UNPOSED`]).
 #[doc(hidden)]
 pub fn transform(rotation: Quat, translation: Vec3A, constraint: bool) -> Affine3A {
+    if !translation.is_finite() || !rotation.is_finite() {
+        return Affine3A::IDENTITY;
+    }
     let matrix3 = if constraint { turns::constraint(rotation) } else { Mat3A::from_quat(turns::unit(rotation)) };
     Affine3A { matrix3, translation }
 }
@@ -1765,6 +1772,11 @@ pub fn blend(layers: &mut [Layer]) -> (Quat, Vec3A) {
         priorities += 1;
         translation += level_translation * (share / total);
         remaining -= share;
+    }
+    // (a track that no share is left for is mixed in all the same, which only one that is no number shows: anim_late_first_key_blend,
+    // under a higher track)
+    if layers[start..].iter().any(|layer| !layer.3.is_finite()) {
+        return clip::UNPOSED;
     }
     (whole(rotation, priorities, remaining), translation)
 }

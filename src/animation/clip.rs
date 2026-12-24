@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{Affine3A, Quat};
 
-pub use super::sampling::{ClipBracket, Key, PACKED, SAMPLED, SAMPLED_COARSE, ValueKey, ease, sample, sample_bracketed, sample_value, through_angle};
+pub use super::sampling::{ClipBracket, Key, PACKED, SAMPLED, SAMPLED_COARSE, UNPOSED, ValueKey, ease, sample, sample_bracketed, sample_value, through_angle};
 use super::sampling::IN;
 use super::turns;
 

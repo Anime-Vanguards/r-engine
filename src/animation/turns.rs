@@ -120,18 +120,19 @@ pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     };
     let (a_around, b_around) = (around(a), around(b));
     let (near, later, earlier) = (length(b - a), length(b_around - a), length(b - a_around));
-    let (a, b) = if later < near && later < earlier {
-        (a, b_around)
+    let (a, b, around_one) = if later < near && later < earlier {
+        (a, b_around, true)
     } else if earlier < near {
-        (a_around, b)
+        (a_around, b, true)
     } else {
-        (a, b)
+        (a, b, false)
     };
     let turn = a * kept + b * (1.0 - kept);
     // Taking either key the other way round can leave the mix past half a turn. Bringing the mix
     // back before taking its sine and cosine matters in the last digits (studio_anim_sequence_keys,
-    // late any, and studio_anim_sequence_edges, first even-eased).
-    if length(turn) > std::f32::consts::PI {
+    // late any, and studio_anim_sequence_edges, first even-eased). A mix of the two as they are is taken as it is, past half a turn too
+    // (anim_late_first_key: each of its lines that comes there; and an easing that overshoots, anim_late_first_key_blend at 1.5 s).
+    if around_one && length(turn) > std::f32::consts::PI {
         let wrapped = around(turn);
         // The opposite axis can round back to a half-turn, leaving both cosines negative.
         // A partly weighted track would then take the opposite path from its key.
