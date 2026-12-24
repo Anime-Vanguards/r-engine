@@ -1,0 +1,33 @@
+{
+	"tops": [
+		"Workspace",
+		"Lighting",
+		"ReplicatedStorage",
+		"ReplicatedFirst",
+		"StarterPlayer",
+		"ServerStorage",
+		"SoundService"
+	],
+	"all": [
+		"Value"
+	],
+	"at": {
+		"Workspace": [
+			"Gravity",
+			"FallenPartsDestroyHeight"
+		],
+		"Lighting": [
+			"Brightness",
+			"Ambient",
+			"FogEnd"
+		],
+		"StarterPlayer": [
+			"CharacterWalkSpeed",
+			"CameraMode"
+		],
+		"SoundService": [
+			"DistanceFactor",
+			"RolloffScale"
+		]
+	}
+}

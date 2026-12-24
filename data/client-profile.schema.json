@@ -50,6 +50,7 @@
 			"additionalProperties": false,
 			"properties": {
 				"kind": { "description": "--device, R_ENGINE_DEVICE: the inputs' defaults, and a phone's work-clock prices. Unset: desktop", "enum": ["desktop", "touch", "gamepad", "phone"] },
+				"platform": { "description": "The operating system, an Enum.Platform item's name. A client compiles --!native and @native code only on Android (server scripts always), so this prices them. Unset: Android on a phone, else Windows", "type": "string" },
 				"inputs": {
 					"description": "UserInputService's *Enabled inputs; each unset one follows the kind",
 					"type": "object",

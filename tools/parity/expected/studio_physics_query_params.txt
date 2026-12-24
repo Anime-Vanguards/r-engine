@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_query_params/20261223T122325Z-15b3
+# captured: 2026-12-23
+OverlapParams.Tolerance = -1 error: Tolerance outside bounds: Expected 0 - 0.050000, got -1.000000
+OverlapParams.Tolerance = 0 reads 0
+OverlapParams.Tolerance = 0.05 reads 0.05000000074505806
+OverlapParams.Tolerance = 0.0501 reads 0.05009999871253967
+OverlapParams.Tolerance = 0.051 error: Tolerance outside bounds: Expected 0 - 0.050000, got 0.051000
+OverlapParams.Tolerance = 0.1 error: Tolerance outside bounds: Expected 0 - 0.050000, got 0.100000
+OverlapParams.Tolerance = 5 error: Tolerance outside bounds: Expected 0 - 0.050000, got 5.000000
+massless alone: Mass 8 GetMass 8 AssemblyMass inf
+massless and welded: Mass 0 GetMass 0 AssemblyMass 32 the other's Mass 32
+Touched connected with CanTouch false: Connected true
+a connection: Connected true TouchTransmitter true
+CanTouch turned off: Connected true TouchTransmitter false
+and on again: Connected true TouchTransmitter true
+done

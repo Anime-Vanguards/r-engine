@@ -1,3 +1,4 @@
+-- parity: physics=on
 -- What each part of an assembly reads as its motion (AssemblyLinearVelocity, AssemblyAngularVelocity and the legacy Velocity
 -- and RotVelocity) after its assembly changes in the frame a script set a velocity: two free parts welded either way round, a
 -- free part welded to a moving anchored one that is then freed and anchored again, two welded pairs joined, a welded model

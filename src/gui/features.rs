@@ -3,22 +3,20 @@
 //! (create.roblox.com/docs/reference/engine/classes/TextLabel: "Failed to parse features.", "Unsupported feature: <tag>", "Partial
 //! feature enabling not supported.").
 //!
-//! The syntax is the one HarfBuzz's manual gives for a feature string: `kern`, `+kern`, `-kern`, `kern=0`, `aalt=2`, `kern on`,
-//! `kern off`, `"kern"`, and a range in brackets, which Roblox refuses. The reference says only that "a supported subset" is applied,
-//! not which: a tag OpenType's feature registry names is taken here (learn.microsoft.com/typography/opentype/spec/featurelist), any
-//! other is unsupported. Of a list with more than one bad entry the first is named.
+//! The syntax is the one HarfBuzz's manual gives for a feature string (hb_feature_from_string): `liga`, `+liga`, `-liga`, `liga=0`,
+//! `ss03=2`, `liga on`, `liga off`, `"liga"`, and a range in brackets, which Roblox refuses. The reference says only that "a supported
+//! subset" is applied, not which: Studio 0.751 takes the same four features in every font asked (ui-text/opentype-features-supported,
+//! seven fonts: `calt`, `liga`, `zero` and `ss03`, whether the font has them or not) and refuses the others, naming the whole entry
+//! ("Unsupported feature: kern off"). Of a list with more than one bad entry the first is named.
 
-/// The registered feature tags but the numbered ones (`cv01` to `cv99`, `ss01` to `ss20`)
-const REGISTERED: &str = "aalt abvf abvm abvs afrc akhn apkn blwf blwm blws calt case ccmp cfar chws cjct clig cpct cpsp cswh curs \
-    c2pc c2sc dist dlig dnom dtls expt falt fin2 fin3 fina flac frac fwid half haln halt hist hkna hlig hngl hojo hwid init isol ital \
-    jalt jp78 jp83 jp90 jp04 kern lfbd liga ljmo lnum locl ltra ltrm mark med2 medi mgrk mkmk mset nalt nlck nukt numr onum opbd ordn \
-    ornm palt pcap pkna pnum pref pres pstf psts pwid qwid rand rclt rkrf rlig rphf rtbd rtla rtlm ruby rvrn salt sinf size smcp smpl \
-    ssty stch subs sups swsh titl tjmo tnam tnum trad twid unic valt vapk vatu vchw vert vhal vjmo vkna vkrn vpal vrt2 vrtr zero";
+/// The supported subset
+const SUPPORTED: [&str; 4] = ["calt", "liga", "ss03", "zero"];
 
 /// Why a feature string is refused
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FeatureError {
     Malformed,
+    /// the whole entry, as the string has it
     Unsupported(String),
     Partial,
 }
@@ -28,27 +26,16 @@ impl FeatureError {
     pub fn message(&self) -> String {
         match self {
             FeatureError::Malformed => "Failed to parse features.".into(),
-            FeatureError::Unsupported(tag) => format!("Unsupported feature: {tag}"),
+            FeatureError::Unsupported(entry) => format!("Unsupported feature: {entry}"),
             FeatureError::Partial => "Partial feature enabling not supported.".into(),
         }
     }
 }
 
-fn registered(tag: &str) -> bool {
-    let numbered = |prefix: &str, last: u32| tag.strip_prefix(prefix).is_some_and(|digits| digits.len() == 2 && digits.parse::<u32>().is_ok_and(|number| (1..=last).contains(&number)));
-    REGISTERED.split_ascii_whitespace().any(|known| known == tag) || numbered("cv", 99) || numbered("ss", 20)
-}
-
-/// The features a string names, each with its value (0: off), in its order; an empty string names none, and a comma at its
-/// end ends the list (Studio 0.751: "zero," reads no error, ui-text/opentype-features-later)
+/// The features a string names, each with its value (0: off), in its order. An empty string names none, and so does an empty entry
+/// ("," and "zero,,ss03" read no error); an entry of spaces alone is malformed (ui-text/opentype-features-supported).
 pub fn parse(text: &str) -> Result<Vec<(String, u32)>, FeatureError> {
-    let text = text.trim();
-    // (only after an entry: "," alone is still malformed)
-    let text = text.strip_suffix(',').filter(|rest| !rest.trim().is_empty()).unwrap_or(text);
-    if text.trim().is_empty() {
-        return Ok(Vec::new());
-    }
-    text.split(',').map(|entry| entry_of(entry.trim())).collect()
+    text.split(',').filter(|entry| !entry.is_empty()).map(|entry| entry_of(entry.trim_ascii())).collect()
 }
 
 /// What OpenTypeFeaturesError reads of each text object whose OpenTypeFeatures a script changed: a client sets it when it lays
@@ -82,48 +69,51 @@ impl Changes {
     }
 }
 
-/// One entry: `[+-]tag[range][=value]`
+/// A feature's value at the start of `text`, as C's strtoul reads one, which HarfBuzz's parser does: a sign is taken and a negative
+/// number wraps round ("zero=-2" reads no error), one past 32 bits is none. With it, what follows.
+fn number(text: &str) -> Option<(u32, &str)> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let (digits, rest) = digits.split_at(digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len()));
+    let value: u32 = digits.parse().ok()?;
+    Some((if text.starts_with('-') { value.wrapping_neg() } else { value }, rest))
+}
+
+/// One entry, `[+-]tag[range][=value]`, read as HarfBuzz's hb_feature_from_string reads it: spaces may stand between the parts, and a
+/// word after the tag that is neither `on` nor `off` is passed over unless `=` asks for a value ("ze o" is the feature `ze`)
 fn entry_of(entry: &str) -> Result<(String, u32), FeatureError> {
-    let (sign, rest) = match entry.as_bytes().first() {
-        Some(b'+') => (Some(1), &entry[1..]),
-        Some(b'-') => (Some(0), &entry[1..]),
-        _ => (None, entry),
-    };
-    let (tag, rest) = match rest.as_bytes().first() {
-        Some(&quote @ (b'"' | b'\'')) => {
-            let end = rest[1..].find(quote as char).ok_or(FeatureError::Malformed)? + 1;
-            (&rest[1..end], &rest[end + 1..])
-        }
-        _ => rest.split_at(rest.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len())),
-    };
-    if tag.len() != 4 || !tag.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+    // (before anything else: "[1:3]" and "zero[a]" are Partial too)
+    if entry.contains('[') {
+        return Err(FeatureError::Partial);
+    }
+    let on = u32::from(!entry.starts_with('-'));
+    let rest = entry.strip_prefix(['+', '-']).unwrap_or(entry).trim_ascii_start();
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''));
+    let rest = quote.map_or(rest, |_| &rest[1..]);
+    let (tag, rest) = rest.split_at(rest.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(rest.len()));
+    if tag.is_empty() || tag.len() > 4 || quote.is_some() && tag.len() != 4 {
         return Err(FeatureError::Malformed);
     }
-    let rest = rest.trim_start();
-    if let Some(range) = rest.strip_prefix('[') {
-        let (inside, _) = range.split_once(']').ok_or(FeatureError::Malformed)?;
-        let bound = |text: &str| text.trim().bytes().all(|byte| byte.is_ascii_digit());
-        return Err(if inside.split(':').count() <= 2 && inside.split(':').all(bound) { FeatureError::Partial } else { FeatureError::Malformed });
-    }
-    let value = match rest.strip_prefix('=').unwrap_or(rest).trim() {
-        "" if rest.is_empty() => sign.unwrap_or(1),
-        "on" => 1,
-        "off" => 0,
-        digits => digits.parse().map_err(|_| FeatureError::Malformed)?,
+    let rest = quote.map_or(Some(rest), |quote| rest.strip_prefix(quote)).ok_or(FeatureError::Malformed)?.trim_ascii_start();
+    let (asked, rest) = rest.strip_prefix('=').map_or((false, rest), |rest| (true, rest.trim_ascii_start()));
+    let (value, rest) = match number(rest) {
+        Some((value, rest)) => (Some(value), rest),
+        None => {
+            let (word, rest) = rest.split_at(rest.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(rest.len()));
+            (if word.eq_ignore_ascii_case("on") { Some(1) } else if word.eq_ignore_ascii_case("off") { Some(0) } else { None }, rest)
+        }
     };
-    if !registered(tag) {
-        return Err(FeatureError::Unsupported(tag.into()));
+    if asked && value.is_none() || !rest.trim_ascii_start().is_empty() {
+        return Err(FeatureError::Malformed);
     }
-    Ok((tag.into(), value))
+    if !SUPPORTED.contains(&tag) {
+        return Err(FeatureError::Unsupported(entry.into()));
+    }
+    Ok((tag.into(), value.unwrap_or(on)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn error(text: &str) -> String {
-        parse(text).err().map(|error| error.message()).unwrap_or_default()
-    }
 
     /// Source: docs https://create.roblox.com/docs/reference/engine/classes/TextLabel#OpenTypeFeaturesError
     /// Source: studio-automation ui-text/opentype-features-later/2026-12-19-073700-81d5a2-auto
@@ -141,43 +131,67 @@ mod tests {
         changes.changed(id, 30, "zero[3]");
         assert_eq!(changes.read(id, 30).as_deref(), Some(""));
         assert_eq!(changes.read(id, 31).as_deref(), Some("Partial feature enabling not supported."));
-        assert_eq!(error("zero,"), "");
-        assert_eq!(error("zero ss03"), "Failed to parse features.");
+    }
+
+    /// Source: studio-automation ui-text/opentype-features-forms/2026-12-20-154722-3bb66a-auto
+    /// Source: studio-automation ui-text/opentype-features-later/2026-12-19-073700-81d5a2-auto
+    /// Source: studio-automation ui-text/opentype-features-supported/2026-12-21-071116-13300b-auto
+    #[test]
+    fn each_string_reads_studio_s_error() {
+        let taken = [
+            "+zero", "-zero", "-liga", "zero=1", "zero=0", "liga off", "zero off", "zero on", "'zero'", "\"zero\"", "\"zero\" 1", "'zero'=1",
+            ",zero", "zero,", "zero,,ss03", " zero , ss03 ", "zero,ss03", "", "zero =1", "zero= 1", "zero=-1", "ss03=2", "zero=2", "zero=255",
+            "liga=2", ",", ",,", "zero,,", ",,zero", "\tzero", "zero\t", "zero\n", "zero\n,ss03", "zero\t=\t1", "+ zero", "zero=+1", "zero=-2",
+            "zero=01", "zero=on", "zero=off", "zero ON", "-zero=1", "-zero 1",
+        ];
+        for text in taken.into_iter().chain(SUPPORTED) {
+            assert_eq!(error_of(text), "", "{text:?}");
+        }
+        let malformed = [
+            " ", "!!!,abcd", "zero=x", " ,", "zero, ,ss03", "  ", "++zero", "zero=1.5", "zero=0x1", "zero=99999999999", "zero ss03=1", "zero;ss03",
+            "zero1", "zéro",
+        ];
+        for text in malformed {
+            assert_eq!(error_of(text), "Failed to parse features.", "{text:?}");
+        }
+        let partial = [
+            "zero[]", "zero[1:3]=1", "zero[1:3],abcd", "[1:3]", "zero[1:3", "zero[a]", "zero[1;3]", "abcd[1:3]", "zero[0:]",
+        ];
+        for text in partial {
+            assert_eq!(error_of(text), "Partial feature enabling not supported.", "{text:?}");
+        }
+        let unsupported = [
+            ("ss01=2", "ss01=2"), ("kern on", "kern on"), ("kern off", "kern off"), ("abcd,zero", "abcd"), ("abcd,efgh", "abcd"),
+            ("abcd,!!!", "abcd"), ("-abcd", "-abcd"), ("abcd=0", "abcd=0"), ("kern,-kern", "kern"), ("-kern,kern", "-kern"), ("ss01=0", "ss01=0"),
+            ("ss01=1", "ss01=1"), ("salt=2", "salt=2"), ("salt=3", "salt=3"), ("aalt=1", "aalt=1"), ("aalt=2", "aalt=2"), ("aalt=9", "aalt=9"),
+            ("ss01 2", "ss01 2"), ("\"ss01\" 2", "\"ss01\" 2"), (" abcd ", "abcd"), ("abcd , zero", "abcd"), ("zero, abcd =1", "abcd =1"),
+            ("+abcd", "+abcd"), ("'abcd'", "'abcd'"), ("\"abcd\" 1", "\"abcd\" 1"), ("abcd on", "abcd on"), ("abcd off", "abcd off"), ("zer", "zer"),
+            ("ze o", "ze o"),
+        ];
+        for (text, entry) in unsupported {
+            assert_eq!(error_of(text), format!("Unsupported feature: {entry}"), "{text:?}");
+        }
+        // (the registered tags Studio refuses, in seven fonts)
+        let refused = "aalt abvf abvm abvs afrc akhn apkn blwf blwm blws c2pc c2sc case ccmp cfar chws cjct clig cpct cpsp cswh curs cv01 cv02 cv03 cv04 cv05 \
+            cv06 cv07 cv08 cv09 cv10 cv11 cv12 cv13 cv14 cv15 cv16 cv17 cv18 cv19 cv20 cv99 dist dlig dnom dtls expt falt fin2 fin3 fina flac frac \
+            fwid half haln halt hist hkna hlig hngl hojo hwid init isol ital jalt jp04 jp78 jp83 jp90 kern lfbd ljmo lnum locl ltra ltrm mark med2 \
+            medi mgrk mkmk mset nalt nlck nukt numr onum opbd ordn ornm palt pcap pkna pnum pref pres pstf psts pwid qwid rand rclt rkrf rlig rphf \
+            rtbd rtla rtlm ruby rvrn salt sinf size smcp smpl ss01 ss02 ss04 ss05 ss06 ss07 ss08 ss09 ss10 ss11 ss12 ss13 ss14 ss15 ss16 ss17 ss18 \
+            ss19 ss20 ssty stch subs sups swsh titl tjmo tnam tnum trad twid unic valt vapk vatu vchw vert vhal vjmo vkna vkrn vpal vrt2 vrtr";
+        for tag in refused.split_ascii_whitespace() {
+            assert_eq!(error_of(tag), format!("Unsupported feature: {tag}"));
+        }
     }
 
     #[test]
-    fn each_documented_error_has_its_message() {
-        assert_eq!(error("!!!"), "Failed to parse features.");
-        assert_eq!(error("abcd"), "Unsupported feature: abcd");
-        assert_eq!(error("zero[1:3]"), "Partial feature enabling not supported.");
-        for applied in ["", "  ", "zero", " zero , ss03 ", "ss03"] {
-            assert_eq!(error(applied), "", "{applied:?}");
+    fn entries_have_harfbuzz_s_values() {
+        let values = [
+            ("liga", 1), ("+liga", 1), ("-liga", 0), ("liga=0", 0), ("liga = 2", 2), ("liga on", 1), ("liga=off", 0), ("\"liga\" 1", 1), ("'liga'", 1),
+            ("-liga=1", 1), ("liga=-1", u32::MAX),
+        ];
+        for (text, want) in values {
+            assert_eq!(parse(text), Ok(vec![("liga".to_string(), want)]), "{text}");
         }
-    }
-
-    #[test]
-    fn entries_follow_the_feature_string_syntax() {
-        let on = |tag: &str, value: u32| Ok(vec![(tag.to_string(), value)]);
-        for (text, want) in [("kern", 1), ("+kern", 1), ("-kern", 0), ("kern=0", 0), ("kern=1", 1), ("kern = 2", 2), ("kern on", 1), ("\"kern\" 1", 1), ("'kern'", 1)] {
-            assert_eq!(parse(text), on("kern", want), "{text}");
-        }
-        for malformed in [",", "zero ss03", "toolong", "abc", "kern=", "kern=x", "\"kern", "zero[1", "zero[a]", "zero[1:2:3]", "zéro", "-"] {
-            assert_eq!(error(malformed), "Failed to parse features.", "{malformed}");
-        }
-        for partial in ["zero[]", "zero[3]", "zero[:5]", "zero[3:5]=2"] {
-            assert_eq!(error(partial), "Partial feature enabling not supported.", "{partial}");
-        }
-        assert_eq!(error("zero,abcd,!!!"), "Unsupported feature: abcd");
-        for (tag, known) in [("ss01", true), ("ss20", true), ("ss21", false), ("ss00", false), ("cv99", true), ("cv00", false), ("smcp", true), ("ZERO", false)] {
-            assert_eq!(registered(tag), known, "{tag}");
-        }
-    }
-
-    /// Studio 0.751 reads "kern off" as one feature it does not support (recording ui-text/opentype-features-later/
-    /// 2026-12-19-073700-81d5a2-auto, 3 repeats agree), while "zero ss03" fails to parse; this parser reads it as kern=0.
-    #[test]
-    #[ignore = "open: Studio 0.751 gives Unsupported feature: kern off (ui-text/opentype-features-later); this parser reads kern=0, its rule waits on scene ui-text/opentype-features-forms"]
-    fn a_feature_and_a_word_after_it_is_one_unsupported_feature() {
-        assert_eq!(error("kern off"), "Unsupported feature: kern off");
+        assert_eq!(parse("zero,,-ss03"), Ok(vec![("zero".to_string(), 1), ("ss03".to_string(), 0)]));
     }
 }

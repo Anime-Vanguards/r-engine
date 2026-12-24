@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server, Windows desktop, blank place, quality 10, no gamepad, public scripting API through a Studio plugin. Edit returned the same results. Studio recording key-images-2026-12-22-59fcbdd10a3a
+# captured: 2026-12-22
+false 292 24
+ButtonA=rbxasset://textures/ui/Controls/DefaultController/ButtonA@2x.png
+ButtonB=rbxasset://textures/ui/Controls/DefaultController/ButtonB@2x.png
+ButtonBack=rbxasset://textures/ui/Controls/DefaultController/ButtonBack@2x.png
+ButtonCenter=rbxasset://textures/ui/Controls/DefaultController/ButtonCenter@2x.png
+ButtonDown=rbxasset://textures/ui/Controls/DefaultController/ButtonDown@2x.png
+ButtonL1=rbxasset://textures/ui/Controls/DefaultController/ButtonL1@2x.png
+ButtonL2=rbxasset://textures/ui/Controls/DefaultController/ButtonL2@2x.png
+ButtonL3=rbxasset://textures/ui/Controls/DefaultController/ButtonL3@2x.png
+ButtonLeft=rbxasset://textures/ui/Controls/DefaultController/ButtonLeft@2x.png
+ButtonR1=rbxasset://textures/ui/Controls/DefaultController/ButtonR1@2x.png
+ButtonR2=rbxasset://textures/ui/Controls/DefaultController/ButtonR2@2x.png
+ButtonR3=rbxasset://textures/ui/Controls/DefaultController/ButtonR3@2x.png
+ButtonRight=rbxasset://textures/ui/Controls/DefaultController/ButtonRight@2x.png
+ButtonSelect=rbxasset://textures/ui/Controls/DefaultController/ButtonSelect@2x.png
+ButtonStart=rbxasset://textures/ui/Controls/DefaultController/ButtonStart@2x.png
+ButtonUp=rbxasset://textures/ui/Controls/DefaultController/ButtonUp@2x.png
+ButtonX=rbxasset://textures/ui/Controls/DefaultController/ButtonX@2x.png
+ButtonY=rbxasset://textures/ui/Controls/DefaultController/ButtonY@2x.png
+DPadDown=rbxasset://textures/ui/Controls/DefaultController/DPadDown@2x.png
+DPadLeft=rbxasset://textures/ui/Controls/DefaultController/DPadLeft@2x.png
+DPadRight=rbxasset://textures/ui/Controls/DefaultController/DPadRight@2x.png
+DPadUp=rbxasset://textures/ui/Controls/DefaultController/DPadUp@2x.png
+Thumbstick1=rbxasset://textures/ui/Controls/DefaultController/Thumbstick1@2x.png
+Thumbstick2=rbxasset://textures/ui/Controls/DefaultController/Thumbstick2@2x.png

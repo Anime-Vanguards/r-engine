@@ -416,19 +416,40 @@ fn properties_case(case: &str) -> PathBuf {
     root
 }
 
+/// What a run of `words` over fixture copy `root` dumps, the lines `rojo build`'s place gives (expected.txt), of the lines `kept`,
+/// and all the run said
+fn dumped_beside_rojos(root: &Path, words: &[&str], kept: impl Fn(&str) -> bool) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let dump = std::fs::read_to_string(properties_data().join("dump.luau")).unwrap().replace("\r\n", "\n");
+    let dump = dump.trim_end().strip_suffix("return dump").expect("dump.luau returns dump");
+    let spec = std::fs::read_to_string(root.join("spec.json")).unwrap();
+    let harness = format!(
+        "{dump}\nreturn function(Context)\n\tlocal spec = game:GetService(\"HttpService\"):JSONDecode([==[{spec}]==])\n\tlocal root = if spec.root then game:GetService(spec.root) else game\n\tfor _, line in dump(root, spec) do\n\t\tprint(\"@@\" .. line)\n\tend\nend\n"
+    );
+    std::fs::write(root.join("Dump.luau"), harness).unwrap();
+    let harness = root.join("Dump.luau").to_string_lossy().into_owned();
+    let (summary, lines) = run_words(&[&["--harness", &harness, "--mode", "edit", "--seconds", "0.05"], words].concat());
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    // (compared where Rojo's place says something: r-engine's own instances (a Camera, the run's player) and the properties Lune
+    // reads none of (a part's Position, which its CFrame holds; ContentId properties) are left out)
+    let key = |line: &str| -> String { if line.contains(" = ") { line.split(" = ").next().unwrap_or(line).to_string() } else { line.split(' ').next().unwrap_or(line).to_string() } };
+    let expected = std::fs::read_to_string(root.join("expected.txt")).unwrap().replace("\r\n", "\n");
+    let expected: Vec<String> = expected.lines().filter(|line| kept(line)).map(str::to_string).collect();
+    let keys: std::collections::HashSet<String> = expected.iter().map(|line| key(line)).collect();
+    let dumped = lines.iter().filter_map(|line| line.strip_prefix("print: @@")).filter(|line| keys.contains(&key(line))).map(str::to_string).collect();
+    (dumped, expected, lines)
+}
+
 /// Each fixture's project mounted by `r-engine run --rojo` has the values `rojo build` 7.6.1 wrote into its place, property by
 /// property (the --rojo mounts, and a folder's own default.project.json that a `$path` names: "nested"), and says what Rojo warns
 /// of (a `Name` given); an empty Tags or Attributes given over a meta or model file's empties them ("emptyValues"); a node
 /// whose optional `$path` is missing is its `$className`'s instance, or a service's, with its values and children ("optional");
 /// a node named as something its parent's `$path` made is another instance, after it ("sameName", "paths" F15, "nested");
 /// `Rojo_Target_<Property>` attributes set Ref properties to the instances whose `$id`, meta or model `id` or `Rojo_Id` they
-/// name ("refs")
+/// name ("refs"); a folder that a service's `$path` names gives the service the values of its init.meta.json, under the node's own
+/// ("serviceMeta")
 #[test]
 fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
-    let data = properties_data();
-    let dump = std::fs::read_to_string(data.join("dump.luau")).unwrap().replace("\r\n", "\n");
-    let dump = dump.trim_end().strip_suffix("return dump").expect("dump.luau returns dump");
-    let cases: [(&str, &[&str]); 14] = [
+    let cases: [(&str, &[&str]); 15] = [
         ("implicit", &[]),
         ("explicit", &[]),
         ("attributes", &[]),
@@ -443,26 +464,13 @@ fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
         ("optional", &[]),
         ("sameName", &[]),
         ("refs", &["Attribute Rojo_Target_Value is of type Float64 when it was expected to be a String"]),
+        ("serviceMeta", &[]),
     ];
     for (case, named) in cases {
         let root = properties_case(case);
-        let spec = std::fs::read_to_string(root.join("spec.json")).unwrap();
-        let harness = format!(
-            "{dump}\nreturn function(Context)\n\tlocal spec = game:GetService(\"HttpService\"):JSONDecode([==[{spec}]==])\n\tlocal root = if spec.root then game:GetService(spec.root) else game\n\tfor _, line in dump(root, spec) do\n\t\tprint(\"@@\" .. line)\n\tend\nend\n"
-        );
-        std::fs::write(root.join("Dump.luau"), harness).unwrap();
-        let harness = root.join("Dump.luau").to_string_lossy().into_owned();
         let project = root.join("default.project.json").to_string_lossy().into_owned();
-        let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05"]);
-        let expected = std::fs::read_to_string(root.join("expected.txt")).unwrap().replace("\r\n", "\n");
+        let (dumped, expected, lines) = dumped_beside_rojos(&root, &["--rojo", &project], |_| true);
         let _ = std::fs::remove_dir_all(&root);
-        assert_eq!(summary["status"], "ok", "{case}: {lines:?}");
-        // (compared where Rojo's place says something: r-engine's own instances (a Camera, the run's player) and the properties Lune
-        // reads none of (a part's Position, which its CFrame holds; ContentId properties) are left out)
-        let key = |line: &str| -> String { if line.contains(" = ") { line.split(" = ").next().unwrap_or(line).to_string() } else { line.split(' ').next().unwrap_or(line).to_string() } };
-        let expected: Vec<&str> = expected.lines().collect();
-        let keys: std::collections::HashSet<String> = expected.iter().map(|line| key(line)).collect();
-        let dumped: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: @@")).filter(|line| keys.contains(&key(line))).collect();
         assert_eq!(dumped, expected, "{case}");
         // (Rojo warns of a Name it ignores and of a Ref attribute that is no string, and of nothing else these projects give)
         let warnings: Vec<&String> = lines.iter().filter(|line| line.starts_with("warn:")).collect();
@@ -470,6 +478,102 @@ fn a_rojo_projects_properties_and_attributes_are_what_rojo_build_writes() {
         for (warning, name) in warnings.iter().zip(named) {
             let wanted = if name.contains(' ') { format!("warn: {name}") } else { format!("warn: Property 'Name' cannot be set manually, ignoring. Attempted to set in '{name}' at ") };
             assert!(warning.starts_with(&wanted), "{case}: {warning}");
+        }
+    }
+}
+
+/// The folders of a `--roots` root give their services their init.meta.json's values as Rojo gives them to a service whose `$path`
+/// names the folder ("serviceMeta", but for what its project file adds)
+#[test]
+fn a_roots_service_folder_gives_the_service_its_meta_file() {
+    let root = properties_case("serviceMeta");
+    let src = root.join("src").to_string_lossy().into_owned();
+    let (dumped, expected, lines) = dumped_beside_rojos(&root, &["--roots", &src], |line| !line.starts_with("ServerStorage") && !line.starts_with("SoundService .DistanceFactor"));
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(expected.iter().any(|line| line == "Workspace .Gravity = 50"), "{expected:?}");
+    assert_eq!(dumped, expected);
+    for own in ["ServerStorage @fromMeta = boolean:true", "ServerStorage #tags = meta", "SoundService .DistanceFactor = 2"] {
+        assert!(lines.iter().any(|line| line.strip_prefix("print: @@") == Some(own)), "{own}: {lines:?}");
+    }
+    assert!(!lines.iter().any(|line| line.starts_with("warn:")), "{lines:?}");
+}
+
+/// The init.meta.json of a service's folder where `rojo build` (7.6.1, 7.7.0 and 7.7.1 alike) refuses the project or makes
+/// something other than the service: reported, none of its values applied, and the folder's contents mounted, from `--rojo` and
+/// `--roots`. A service's property in a file that names no className (the folder is a Folder when Rojo applies the file), another
+/// class, a folder with an init script, a file that doesn't read, a property the service lacks; a `$className` beside a folder
+/// whose file names the service's class is refused too, and the file still applied. One beside a default.project.json is not read
+#[test]
+fn a_services_meta_file_rojo_refuses_is_reported() {
+    let root = scratch("service-meta-refused");
+    write(
+        &root,
+        &[
+            (
+                "default.project.json",
+                r#"{ "name": "Refused", "tree": { "$className": "DataModel",
+                    "Workspace": { "$path": "src/Workspace" }, "Lighting": { "$path": "src/Lighting" },
+                    "ReplicatedStorage": { "$path": "src/ReplicatedStorage" }, "ReplicatedFirst": { "$path": "src/ReplicatedFirst" },
+                    "ServerStorage": { "$path": "src/ServerStorage" }, "StarterGui": { "$path": "src/StarterGui" },
+                    "StarterPlayer": { "$path": "src/StarterPlayer" }, "SoundService": { "$path": "src/SoundService" },
+                    "Teams": { "$className": "Teams", "$path": "src/Teams" } } }"#,
+            ),
+            ("src/Workspace/init.meta.json", r#"{ "properties": { "Gravity": 50 }, "attributes": { "a": 1 } }"#),
+            ("src/Workspace/M.luau", "return 1"),
+            ("src/Lighting/init.meta.json", r#"{ "className": "Model", "attributes": { "a": 1 } }"#),
+            ("src/ReplicatedStorage/init.meta.json", r#"{ "attributes": { "a": 1 } }"#),
+            ("src/ReplicatedStorage/init.luau", "return 1"),
+            ("src/ReplicatedFirst/init.meta.json", r#"{ "attributes": { "a": 1 } }"#),
+            ("src/ReplicatedFirst/default.project.json", r#"{ "name": "In", "tree": { "$path": "lib" } }"#),
+            ("src/ReplicatedFirst/lib/M.luau", "return 1"),
+            ("src/ServerStorage/init.meta.json", r#"{ "className": "ServerStorage", "attributes": { "a": 1 } }"#),
+            ("src/ServerStorage/init.csv", "Key,Source,en\nK,s,x\n"),
+            ("src/StarterGui/init.meta.json", r#"{ "ignoreUnknownInstances": true }"#),
+            ("src/StarterGui/init.luau", "return 1"),
+            ("src/StarterPlayer/init.meta.json", r#"{ "className": "StarterPlayer", "attributes": { "a": null } }"#),
+            ("src/SoundService/init.meta.json", r#"{ "className": "SoundService", "properties": { "DistanceFactor": 2, "Nope": 1 } }"#),
+            ("src/Teams/init.meta.json", r#"{ "className": "Teams", "attributes": { "a": 1 } }"#),
+            (
+                "Harness.luau",
+                "return function(Context)\n\
+                 for _, name in { 'Workspace', 'Lighting', 'ReplicatedStorage', 'ReplicatedFirst', 'ServerStorage', 'StarterGui', 'StarterPlayer', 'SoundService', 'Teams' } do\n\
+                 if game:GetService(name):GetAttribute('a') then print('given', name) end\n\
+                 end\n\
+                 print('values', math.round(workspace.Gravity), math.round(game:GetService('SoundService').DistanceFactor * 100), workspace.M.ClassName)\n\
+                 end",
+            ),
+        ],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let project = root.join("default.project.json").to_string_lossy().into_owned();
+    let src = root.join("src").to_string_lossy().into_owned();
+    let runs = [["--rojo", &project], ["--roots", &src]].map(|words| run_words(&[&["--harness", &harness, "--mode", "edit", "--seconds", "0.05"], &words[..]].concat()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = root.to_string_lossy().replace('\\', "/");
+    let refused = [
+        ("Lighting", "className is Model, not Lighting; Rojo builds an instance of Model named Lighting, not the service; not applied"),
+        ("ReplicatedStorage", "Rojo builds what init.luau makes, named ReplicatedStorage, not the service; not applied"),
+        ("ServerStorage", "className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build); not applied"),
+        ("SoundService", "error applying meta file (Unknown property SoundService.Nope; Rojo refuses the build); not applied"),
+        ("StarterPlayer", "File contained malformed init.meta.json data ("),
+        (
+            "Workspace",
+            r#"error applying meta file (Unknown property Folder.Gravity; Rojo refuses the build: it reads the file's properties as a Folder's without "className": "Workspace" in it); not applied"#,
+        ),
+    ];
+    for (index, (summary, lines)) in runs.iter().enumerate() {
+        assert_eq!(summary["status"], "ok", "{lines:?}");
+        let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+        assert_eq!(printed, ["given Teams", "values 196 333 ModuleScript"], "{lines:?}");
+        let mut warnings: Vec<String> = lines.iter().filter_map(|line| line.strip_prefix("warn: ")).map(|line| line.replace('\\', "/").replace(&format!("{folder}/"), "")).collect();
+        warnings.sort();
+        if index == 0 {
+            let pair = warnings.iter().position(|line| line.contains(r#"Teams has "$className": "Teams" and a $path to "#) && line.contains("Rojo refuses the build"));
+            warnings.remove(pair.unwrap_or_else(|| panic!("{warnings:?}")));
+        }
+        assert_eq!(warnings.len(), refused.len(), "{warnings:?}");
+        for (warning, (service, why)) in warnings.iter().zip(refused) {
+            assert!(warning.starts_with(&format!("src/{service}/init.meta.json: {why}")), "{warning}");
         }
     }
 }

@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_controller_turning/20261223T122510Z-bc77
+# captured: 2026-12-23
+GroundController BaseTurnSpeed 2 TurnSpeedFactor 1: turns at most 2.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 4 TurnSpeedFactor 1: turns at most 4.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 8 TurnSpeedFactor 1: turns at most 8.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 16 TurnSpeedFactor 1: turns at most 16.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 4 TurnSpeedFactor 2: turns at most 8.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 8 TurnSpeedFactor 0.5: turns at most 4.0 and ends looking along 1.0 0 0
+GroundController BaseTurnSpeed 8 TurnSpeedFactor 0: turns at most 0 and ends looking along 0 0 -1.0
+AirController BaseTurnSpeed 2 TurnSpeedFactor 1: turns at most 2.0 and ends looking along 1.0 0 0
+AirController BaseTurnSpeed 4 TurnSpeedFactor 1: turns at most 4.0 and ends looking along 1.0 0 0
+AirController BaseTurnSpeed 8 TurnSpeedFactor 1: turns at most 8.0 and ends looking along 1.0 0 0
+AirController BaseTurnSpeed 4 TurnSpeedFactor 2: turns at most 8.0 and ends looking along 1.0 0 0
+AirController BaseTurnSpeed 8 TurnSpeedFactor 0.5: turns at most 4.0 and ends looking along 1.0 0 0
+AirController BaseTurnSpeed 8 TurnSpeedFactor 0: turns at most 0 and ends looking along 0 0 -1.0
+AirController TurnMaxTorque 10: turns faster by 6 each second
+and ends looking along 1.0 0 0
+AirController TurnMaxTorque 20: turns faster by 12 each second
+and ends looking along 1.0 0 0
+AirController TurnMaxTorque 0: turns at most 0 and ends looking along 0 0 -1.0
+done

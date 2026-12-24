@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run with plugin security through Studio's own MCP server (execute_luau: the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two play tests agree; recording parity-plugin/script_env_source_write/2026-12-23-173432-a2daad
+# captured: 2026-12-23
+syntax error Requested module experienced an error while loading
+syntax log MessageError:ReplicatedStorage.ParityEnv.BadSyntax:2: Expected identifier when parsing variable name, got '='
+syntax errors 
+syntax again error Requested module experienced an error while loading
+syntax fixed error Requested module experienced an error while loading
+syntax again log 
+syntax again errors 

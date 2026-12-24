@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_controller_upright/20261223T122316Z-15b3
+# captured: 2026-12-23
+AirController BalanceSpeed 1: turns at most 1.0, leans 0 degrees after 4 seconds
+AirController BalanceSpeed 2: turns at most 2.0, leans 0 degrees after 4 seconds
+AirController BalanceSpeed 5: turns at most 5.0, leans 0 degrees after 4 seconds
+AirController BalanceMaxTorque 12: turns faster by 4.5 each second
+AirController BalanceMaxTorque 20: turns faster by 7.5 each second
+GroundController: leans 0 degrees after a second
+GroundController BalanceMaxTorque 0: leans 60 degrees after a second
+GroundController BalanceSpeed 0: leans 60 degrees after a second
+GroundController BalanceRigidityEnabled, BalanceMaxTorque 0 and BalanceSpeed 0: leans 0 degrees after half a second
+AirController: leans 0 degrees after a second
+AirController BalanceMaxTorque 0: leans 60 degrees after a second
+AirController BalanceSpeed 0: leans 60 degrees after a second
+AirController BalanceRigidityEnabled, BalanceMaxTorque 0 and BalanceSpeed 0: leans 0 degrees after half a second
+done

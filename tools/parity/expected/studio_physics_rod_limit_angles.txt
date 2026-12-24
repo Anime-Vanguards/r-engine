@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/studio_physics_rod_limit_angles/20261223T122152Z-15b3
+# captured: 2026-12-23
+the rod goes to 5 X, LimitAngle1 60: attachment 1's axis and the way back to attachment 0 part by at most 65 degrees true, by 55 at some time true
+the rod goes to 5 X, LimitAngle1 120: attachment 1's axis and the way back to attachment 0 part by at most 125 degrees true, by 115 at some time true
+the rod goes to -5 X, LimitAngle1 30: attachment 1's axis and the way back to attachment 0 part by at most 35 degrees true, by 25 at some time true
+the rod goes to -5 X, LimitAngle1 90: attachment 1's axis and the way back to attachment 0 part by at most 95 degrees true, by 85 at some time true
+the rod goes to -5 X, LimitAngle1 150: attachment 1's axis and the way back to attachment 0 part by at most 155 degrees true, by 145 at some time true
+LimitAngle0 30: attachment 0's axis and the way to attachment 1 part by at most 35 degrees true, by 25 at some time true
+LimitAngle0 80: attachment 0's axis and the way to attachment 1 part by at most 85 degrees true, by 75 at some time true
+done

@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 28 of 60 lines all 3 sessions print alike; frame time 75.8 fps (mean 13.20 ms, sd 8.12 ms, 2.00-41.29 ms over 60 Heartbeats) / 121.3 fps (mean 8.24 ms, sd 4.20 ms, 1.00-23.11 ms over 60 Heartbeats) / 88.2 fps (mean 11.34 ms, sd 6.69 ms, 1.99-35.78 ms over 60 Heartbeats); recording parity/studio_invalid_writes/2026-12-23-093245-31361f
+# captured: 2026-12-23
+X-input -nan(ind) 128 12 1 0 0 0 1 0 0 0 1
+X-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Y-input 24 -nan(ind) 12 1 0 0 0 1 0 0 0 1
+Y-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Z-input 36 128 -nan(ind) 1 0 0 0 1 0 0 0 1
+Z-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+InfiniteX-input inf 128 12 1 0 0 0 1 0 0 0 1
+InfiniteX-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Rotation-input 60 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+Rotation-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+MatrixEntry-input 72 128 12 1 -nan(ind) 0 0 1 0 0 0 1
+MatrixEntry-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredX-input -nan(ind) 128 12 1 0 0 0 1 0 0 0 1
+AnchoredX-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-input 96 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+AnchoredRotation-write Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+Repaired-input 108 128 12 -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind) -nan(ind)
+Repaired-write Workspace 108 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 0 0 0
+Linear-input 9 -nan(ind) 6
+Linear-write Workspace 120 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0
+Angular-input 9 -nan(ind) 6
+Angular-write Workspace 132 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 0 0 0 1 2 3
+InfiniteLinear-input 9 inf 6
+InfiniteLinear-write Workspace 144 128 12 0.860089362 -0.174348727 -0.47942555 0.0509402752 0.964440823 -0.259343386 0.507593751 0.198636413 0.838386655 1 2 3 0 0 0
+AnchoredX-next Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-next Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredX-retained Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0
+AnchoredRotation-retained Workspace 0 -1000000 0 1 0 0 0 1 0 0 0 1 0 0 0 0 0 0

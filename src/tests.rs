@@ -15438,40 +15438,60 @@ fn table_create_and_clear_count_their_work() {
     assert_eq!(stored, unsafe_stored, "table storage booked to the instructions: {stored} bytes, {unsafe_stored} after getfenv");
 }
 
-/// A `--!native` module's instructions are priced as a client's machine code takes them (cost.rs NATIVE_OPS: a keyed table read or
-/// write 0.42 ns, an addition or loop step 0.43; interpreted 2.45 and 0.48), whether or not this VM compiles the module: the parity
-/// bench's native rows run 0.8-7.8x faster than the same loops interpreted.
+/// A `--!native` module's instructions are priced as machine code takes them (cost.rs NATIVE_OPS: a keyed table read or write
+/// 0.42 ns, an addition or loop step 0.43; interpreted 2.45 and 0.48) where Roblox compiles it, a server and a playing client
+/// on Android, and as interpreted ones in any other playing client (https://create.roblox.com/docs/luau/native-code-gen),
+/// whether or not this VM compiles the module: a playing Studio client on Windows (0.751) ran a module's native copy no
+/// faster than its interpreted one. An edit run (Studio's own DataModel) keeps the native price.
 #[test]
 fn a_native_modules_instructions_cost_what_native_code_takes() {
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let source = |prefix: &str| {
         format!(
             "{prefix}return function(N) local t = {{ x = 0 }} local t0 = os.clock() for i = 1, N do t.x = t.x + i end return (os.clock() - t0) / N * 1e9 end\n"
         )
     };
-    let output = run(
-        &lua,
-        &engine,
-        &format!(
-            r#"
-            local Interpreted, Native = Instance.new("ModuleScript"), Instance.new("ModuleScript")
-            __setSource(Interpreted, {interpreted:?})
-            __setSource(Native, {native:?})
-            print(string.format("%.2f %.2f", require(Interpreted)(10000), require(Native)(10000)))
-            "#,
-            interpreted = source(""),
-            native = source("--!native\n")
-        ),
-    );
-    let line = output.iter().find_map(|line| line.strip_prefix("print: ")).unwrap_or_else(|| panic!("{output:?}"));
-    let (interpreted, native): (f64, f64) = {
+    // an interpreted and a `--!native` module's time a step: a play run's client on `platform`, its server (None), or an
+    // edit run
+    let steps = |mode: &str, platform: Option<&str>| {
+        let mut options = Options { mode: mode.into(), ..Default::default() };
+        match platform {
+            Some(platform) => options.profile.device.platform = Some(platform.to_string()),
+            None => {
+                options.run_context = crate::RunContext::Server;
+                options.local_player = false;
+            }
+        }
+        let (lua, engine) = start_with(options);
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(
+            &lua,
+            &engine,
+            &format!(
+                r#"
+                local Interpreted, Native = Instance.new("ModuleScript"), Instance.new("ModuleScript")
+                __setSource(Interpreted, {interpreted:?})
+                __setSource(Native, {native:?})
+                print(string.format("%.2f %.2f", require(Interpreted)(10000), require(Native)(10000)))
+                "#,
+                interpreted = source(""),
+                native = source("--!native\n")
+            ),
+        );
+        let line = output.iter().find_map(|line| line.strip_prefix("print: ")).unwrap_or_else(|| panic!("{output:?}"));
         let mut numbers = line.split(' ').map(|n| n.parse::<f64>().unwrap());
         (numbers.next().unwrap(), numbers.next().unwrap())
     };
-    assert!((5.0..7.0).contains(&interpreted), "interpreted: {interpreted} ns a step");
-    assert!((1.3..2.2).contains(&native), "native: {native} ns a step");
+    for (mode, platform) in [("play", Some("Android")), ("play", None), ("edit", Some("Windows"))] {
+        let (interpreted, native) = steps(mode, platform);
+        assert!((5.0..7.0).contains(&interpreted), "{mode} {platform:?} interpreted: {interpreted} ns a step");
+        assert!((1.3..2.2).contains(&native), "{mode} {platform:?} native: {native} ns a step");
+    }
+    // (the default profile is a Windows desktop's, and an iPhone runs no native code either)
+    for platform in ["Windows", "IOS"] {
+        let (interpreted, native) = steps("play", Some(platform));
+        assert!((native - interpreted).abs() < 0.2, "{platform}: {native} ns a step, interpreted {interpreted}");
+    }
 }
 
 /// A ray pays for the parts its path crosses, whatever its filter admits, a bounds query for the parts it returns, and GetPartsInPart

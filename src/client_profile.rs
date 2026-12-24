@@ -130,6 +130,8 @@ pub struct Inputs {
 pub struct Device {
     /// desktop, touch, gamepad or phone. Unset: desktop
     pub kind: Option<DeviceKind>,
+    /// The operating system, an Enum.Platform item's name. Unset: Android on a phone, else Windows
+    pub platform: Option<String>,
     pub inputs: Inputs,
     /// UserInputService.PreferredInput, an Enum.PreferredInput item's name. Unset: Touch on a touch device, Gamepad on a
     /// gamepad, else the class's default (KeyboardAndMouse)
@@ -157,6 +159,17 @@ pub struct Device {
 impl Device {
     pub fn kind(&self) -> DeviceKind {
         self.kind.unwrap_or_default()
+    }
+
+    /// The operating system, an Enum.Platform item's name
+    pub fn platform(&self) -> &str {
+        self.platform.as_deref().unwrap_or(if self.kind() == DeviceKind::Phone { "Android" } else { "Windows" })
+    }
+
+    /// Whether a client on this device compiles `--!native` and `@native` code: Android's does, no other client does
+    /// (https://create.roblox.com/docs/luau/native-code-gen: "server-side scripts and client-side scripts on Android devices")
+    pub fn native_client_code(&self) -> bool {
+        self.platform() == "Android"
     }
 
     pub fn viewport(&self) -> (f64, f64) {
@@ -555,8 +568,8 @@ pub const SECTIONS: [&str; 13] = [
     "identity", "device", "settings", "localization", "policy", "ownership", "social", "prompts", "game", "data", "web", "joinData", "playerScripts",
 ];
 const IDENTITY: [&str; 9] = ["name", "displayName", "userId", "accountAge", "accountCreated", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
-const DEVICE: [&str; 11] = [
-    "kind", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing",
+const DEVICE: [&str; 12] = [
+    "kind", "platform", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing",
     "editableMemoryBytes",
 ];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
@@ -665,6 +678,7 @@ impl ClientProfile {
             }
             profile.device = Device {
                 kind,
+                platform: enum_item(map, path, "platform", "Platform")?,
                 inputs,
                 preferred_input: enum_item(map, path, "preferredInput", "PreferredInput")?,
                 last_input_type: enum_item(map, path, "lastInputType", "UserInputType")?,

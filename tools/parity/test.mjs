@@ -116,6 +116,15 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(profile(rEngineRun("camera_steps", os.tmpdir()).args), RENDERED_PROFILE);
 });
 
+test("a rendered probe runs at its recording's device scale: the header's, a Studio play test's 1.5, else 1", () => {
+	const scale = name => { const args = rEngineRun(name, os.tmpdir()).args, at = args.indexOf("--scale"); return at < 0 ? null : args[at + 1]; };
+	assert.equal(scale("gui_objects_at_position"), "1.5", "its header says so");
+	assert.equal(scale("path2d_layout"), "1", "its header says so");
+	assert.equal(scale("gui_layout"), "1.5", "a Studio play test's client whose header names no scale");
+	assert.equal(scale("camera_steps"), "1", "a client of its own on a display of scale 1");
+	assert.equal(scale("part_world"), null, "not a rendered probe");
+});
+
 test("a top-bar probe recorded in a Studio play test's client runs under that client's profile; a gamepad-only one keeps its own", () => {
 	const profile = args => { const at = args.indexOf("--client-profile"); return at < 0 ? null : args[at + 1]; };
 	// (recording parity/topbar_inset/2026-12-18-210718-b68e90: the play client's bar reads TopbarInset 164,0,1920,58)
@@ -182,9 +191,8 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	try {
 		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
 		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
-		// (and what run.mjs reads a recording's source with)
-		fs.mkdirSync(path.join(root, "tools", "parity-page"));
-		fs.copyFileSync(path.join(source, "..", "parity-page", "collect.mjs"), path.join(root, "tools", "parity-page", "collect.mjs"));
+		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
+		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
 		fs.writeFileSync(path.join(here, "probes", "waits.luau"), 'print("a client")\n');
 		fs.writeFileSync(path.join(here, "probes", "loopback", "waits.luau"), '-- parity: loopback seconds=5\n--- server\nP.player()\nprint("a server")\n--- client\nprint("a client")\n');

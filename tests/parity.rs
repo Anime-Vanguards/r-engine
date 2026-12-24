@@ -327,6 +327,14 @@ fn rendered_without_topbar(name: &str) -> bool {
         .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("no top-bar inset")))
 }
 
+/// The device scale a rendered client probe's recording was drawn at (run.mjs `renderedScale`)
+fn rendered_scale(name: &str) -> String {
+    let text = std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt"))).unwrap_or_default();
+    let engine = text.lines().find(|line| line.starts_with("# engine:")).unwrap_or_default();
+    let said = engine.split_once("at device scale ").map(|(_, rest)| rest.split(|c: char| !c.is_ascii_digit() && c != '.').next().unwrap_or_default().trim_end_matches('.'));
+    said.filter(|scale| !scale.is_empty()).unwrap_or(if studio_play_client(name) { "1.5" } else { "1" }).to_owned()
+}
+
 /// Whether a probe's server expected file was recorded in a Studio play test's server, which steps as fast as its client (run.mjs
 /// `studioPlayServer`)
 fn studio_play_server(name: &str) -> bool {
@@ -415,10 +423,10 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     if directive("device=phone") && !server {
         args.extend(["--client-profile", "phone"].map(str::to_owned));
     } else if directive("rendered") && !directive("topbar") && !directive("topbar=gamepad") && !server {
-        // ("rendered": a rendered 1920 x 1080 desktop client at device scale 1 under a 58 px top-bar inset, or under none where the
-        // recording's client had no top bar: run.mjs RENDERED_PROFILE, RENDERED_NO_TOPBAR_PROFILE)
+        // ("rendered": a rendered 1920 x 1080 desktop client under a 58 px top-bar inset, or under none where the recording's
+        // client had no top bar, at the recording's device scale: run.mjs RENDERED_PROFILE, RENDERED_NO_TOPBAR_PROFILE, renderedScale)
         let inset = if rendered_without_topbar(name) { 0 } else { 58 };
-        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":{inset},"viewport":[1920,1080]}}}}"#), "--scale".to_owned(), "1".to_owned()]);
+        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":{inset},"viewport":[1920,1080]}}}}"#), "--scale".to_owned(), rendered_scale(name)]);
     } else if !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile", r#"{"device":{"topbarInset":58}}"#].map(str::to_owned));
