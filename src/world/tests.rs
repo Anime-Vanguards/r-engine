@@ -10991,7 +10991,7 @@ fn a_mouse_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
         for _, rise in { 0, 0.001 } do
             lid.Position = V(0, 5 + rise, 0)
             workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
-            local lids = {}
+            local expected, wrong = if rise == 0 then terrain else lid, {}
             for _, height in heights do
                 for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
                     camera.CFrame = CFrame.new(0, height, 0)
@@ -10999,10 +10999,10 @@ fn a_mouse_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
                         local turn = CFrame.lookAt(V(), along) * CFrame.lookAt(V(), mouse.UnitRay.Direction):Inverse()
                         camera.CFrame = turn * camera.CFrame.Rotation + V(0, height, 0)
                     end
-                    if mouse.Target == lid then table.insert(lids, height) end
+                    if mouse.Target ~= expected then table.insert(wrong, height) end
                 end
             end
-            assert(#lids == if rise == 0 then 0 else 3 * #heights, `{rise} over the ground, Target from {#lids} heights: {table.concat(lids, " ", 1, math.min(#lids, 8))}`)
+            assert(#wrong == 0, `{rise} over the ground, not {expected} from {#wrong} heights: {table.concat(wrong, " ", 1, math.min(#wrong, 8))}`)
         end
         "##,
     );
