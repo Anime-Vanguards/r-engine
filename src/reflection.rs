@@ -934,6 +934,8 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
     // (the Terrain's material colours, which scripts reach only through GetMaterialColor and SetMaterialColor: world/terrain_colors.rs)
     ("Terrain", "MaterialColors", "any", "BinaryString", false, true),
+    // (its cells as a file holds them, which only the engine reads, once: world/terrain_saved.rs)
+    ("Terrain", "SmoothGrid", "any", "BinaryString", false, true),
     // (a member of a class only rbx-dom describes, as the reference has it: Player.yaml)
     ("Player", "Presence", "EnumItem", "PlayerPresence", true, false),
     ("Workspace", "StreamingMinRadius", "number", "int", true, true),
