@@ -1,6 +1,7 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/argument_checks_insert_int/20261220T060257Z-31d8
-# captured: 2026-12-20
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/argument_checks_insert_int/20261225T131550Z-de45
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.0.7511587, automation/server/argument_checks_insert_int/20261220T060257Z-31d8, stopped at the probe's own error; the 33 lines it had before that are all here
 int yields: Argument 2 missing or nil <- nil
 int yields: Argument 1 missing or nil <- true  5  0  -2.5  nan  inf  2^40  '5'  ' 5 '
 int yields: Unable to cast string to int <- 'x'  ''  '5.5'  '1e2'  '0x10'  'true'  'False'
@@ -34,3 +35,39 @@ int yields: Unable to cast Random to int <- Random
 int yields: Unable to cast buffer to int <- buffer
 int yields: Unable to cast InstanceRef to int <- handle
 int yields: Unable to cast EventInstance to int <- signal
+text -5: error Argument 1 missing or nil
+text +5: error Unable to cast string to int
+text 5.: error Unable to cast string to int
+text .5: error Unable to cast string to int
+text .: error Unable to cast string to int
+text -: error Unable to cast string to int
+text +: error Unable to cast string to int
+text e5: error Unable to cast string to int
+text 5e: error Unable to cast string to int
+text 5e+: error Unable to cast string to int
+text inf: error Unable to cast string to int
+text infx: error Unable to cast string to int
+text Infinity: error Unable to cast string to int
+text nanx: error Unable to cast string to int
+text 1e400: error Unable to cast string to int
+text 0x: error Unable to cast string to int
+text 0xg: error Unable to cast string to int
+text 0x.8: error Unable to cast string to int
+text 0b1: error Unable to cast string to int
+text 5 5: error Unable to cast string to int
+text 5x: error Unable to cast string to int
+text x5: error Unable to cast string to int
+text ?5: error Argument 1 missing or nil
+text 5?: error Unable to cast string to int
+text 5?x: error Unable to cast string to int
+text ?: error Unable to cast string to int
+text  : error Unable to cast string to int
+text 1_000: error Unable to cast string to int
+text -0x10: error Unable to cast string to int
+text 0x1p4: error Unable to cast string to int
+text 0x1p: error Unable to cast string to int
+text 0x1P-2z: error Unable to cast string to int
+text - 5: error Unable to cast string to int
+text --5: error Unable to cast string to int
+text 1,5: error Unable to cast string to int
+still list: error Argument 2 missing or nil

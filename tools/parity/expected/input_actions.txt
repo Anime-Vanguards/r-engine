@@ -1,5 +1,8 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity/input_actions/2026-12-16-183053-da5488
-# captured: 2026-12-16
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two of three sessions agree, and the earlier play test with them; recording automation/client/input_actions/20261225T142846Z-a5b9
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.630.7511057, parity/input_actions/2026-12-16-183053-da5488, stopped at the probe's own error; the 145 lines it had before that are all here
+# odd session: client/input_actions/20261225T124823Z-f104 printed instead: Direction2D fire Vector3:1 2 3 ok Vector2:0 0 | Direction2D fire number:1 ok Vector2:0 0 | Direction2D fire boolean:true ok Vector2:0 0
 default Bool boolean:false
 default Direction1D number:0
 default Direction2D Vector2:0 0
@@ -145,4 +148,79 @@ ViewportPosition fire-nil error Argument 1 missing or nil
 ViewportPosition nil: (nothing)
 ViewportPosition fire-noarg error Argument 1 missing or nil
 ViewportPosition noarg: (nothing)
-probe-error @149: attempt to iterate over a nil value
+CFrame fire CFrame:1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1 error Action:Fire() on InputActionType.Bool should be called with a bool state
+CFrame CFrame:1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1: (nothing)
+CFrame fire CFrame:0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 error Action:Fire() on InputActionType.Bool should be called with a bool state
+CFrame CFrame:0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1: (nothing)
+CFrame fire Vector3:1 2 3 error Action:Fire() on InputActionType.Bool should be called with a bool state
+CFrame Vector3:1 2 3: (nothing)
+CFrame fire number:1 error Action:Fire() on InputActionType.Bool should be called with a bool state
+CFrame number:1: (nothing)
+CFrame fire boolean:true ok boolean:true
+CFrame boolean:true: CFrame Pressed(0) now boolean:true | CFrame StateChanged(1) boolean:true now boolean:true
+CFrame fire boolean:true ok boolean:true
+CFrame boolean:true: (nothing)
+CFrame fire boolean:false ok boolean:false
+CFrame boolean:false: CFrame Released(0) now boolean:false | CFrame StateChanged(1) boolean:false now boolean:false
+CFrame fire-nil error Argument 1 missing or nil
+CFrame nil: (nothing)
+CFrame fire-noarg error Argument 1 missing or nil
+CFrame noarg: (nothing)
+twice state boolean:false
+twice: twice Pressed(0) now boolean:false | twice StateChanged(1) boolean:true now boolean:false | twice Released(0) now boolean:false | twice StateChanged(1) boolean:false now boolean:false
+twice1d: twice1d StateChanged(1) number:0.40000000596046448 now number:0.20000000298023224 | twice1d StateChanged(1) number:0.89999997615814209 now number:0.20000000298023224 | twice1d StateChanged(1) number:0.20000000298023224 now number:0.20000000298023224
+bind-bool fire boolean:true error InputBinding:Fire() can only be called when Type is Scriptable
+bind-bool boolean:true: (nothing)
+bind-bool fire boolean:false error InputBinding:Fire() can only be called when Type is Scriptable
+bind-bool boolean:false: (nothing)
+bind-bool fire number:0.69999999999999996 error InputBinding:Fire() can only be called when Type is Scriptable
+bind-bool number:0.69999999999999996: (nothing)
+bind-bool fire Vector2:1 0 error InputBinding:Fire() can only be called when Type is Scriptable
+bind-bool Vector2:1 0: (nothing)
+bind-bool fire string:x error InputBinding:Fire() can only be called when Type is Scriptable
+bind-bool string:x: (nothing)
+bind-1d fire number:0.25 ok number:0.25
+bind-1d number:0.25: bind-1d StateChanged(1) number:0.25 now number:0.25
+bind-1d fire number:0.050000000000000003 ok number:0.05000000074505806
+bind-1d number:0.050000000000000003: bind-1d StateChanged(1) number:0.05000000074505806 now number:0.05000000074505806
+bind-1d fire number:0.59999999999999998 ok number:0.60000002384185791
+bind-1d number:0.59999999999999998: bind-1d StateChanged(1) number:0.60000002384185791 now number:0.60000002384185791
+bind-1d fire boolean:true error InputBinding:Fire() on InputActionType.Direction1D should be called with a number state
+bind-1d boolean:true: (nothing)
+bind-1d fire boolean:false error InputBinding:Fire() on InputActionType.Direction1D should be called with a number state
+bind-1d boolean:false: (nothing)
+bind-1d fire number:-0.29999999999999999 ok number:-0.30000001192092896
+bind-1d number:-0.29999999999999999: bind-1d StateChanged(1) number:-0.30000001192092896 now number:-0.30000001192092896
+bind-1d fire number:0 ok number:0
+bind-1d number:0: bind-1d StateChanged(1) number:0 now number:0
+bind-1d-curve fire number:0.5 ok number:0.5
+bind-1d-curve number:0.5: bind-1d-curve StateChanged(1) number:0.5 now number:0.5
+bind-1d-curve fire number:0.050000000000000003 ok number:0.05000000074505806
+bind-1d-curve number:0.050000000000000003: bind-1d-curve StateChanged(1) number:0.05000000074505806 now number:0.05000000074505806
+bind-1d-curve fire number:1 ok number:1
+bind-1d-curve number:1: bind-1d-curve StateChanged(1) number:1 now number:1
+bind-2d fire Vector2:0.300000012 0.400000006 ok Vector2:0.300000012 0.400000006
+bind-2d Vector2:0.300000012 0.400000006: bind-2d StateChanged(1) Vector2:0.300000012 0.400000006 now Vector2:0.300000012 0.400000006
+bind-2d fire Vector2:0.0500000007 0 ok Vector2:0.0500000007 0
+bind-2d Vector2:0.0500000007 0: bind-2d StateChanged(1) Vector2:0.0500000007 0 now Vector2:0.0500000007 0
+bind-2d fire Vector2:3 4 ok Vector2:3 4
+bind-2d Vector2:3 4: bind-2d StateChanged(1) Vector2:3 4 now Vector2:3 4
+bind-2d fire number:0.5 error InputBinding:Fire() on InputActionType.Direction2D should be called with a Vector2 state
+bind-2d number:0.5: (nothing)
+bind-2d fire boolean:true error InputBinding:Fire() on InputActionType.Direction2D should be called with a Vector2 state
+bind-2d boolean:true: (nothing)
+bind-thresh fire number:0.69999999999999996 error InputBinding:Fire() on InputActionType.Bool should be called with a bool state
+bind-thresh number:0.69999999999999996: (nothing)
+bind-thresh fire number:0.84999999999999998 error InputBinding:Fire() on InputActionType.Bool should be called with a bool state
+bind-thresh number:0.84999999999999998: (nothing)
+bind-thresh fire number:0.5 error InputBinding:Fire() on InputActionType.Bool should be called with a bool state
+bind-thresh number:0.5: (nothing)
+bind-thresh fire number:0.29999999999999999 error InputBinding:Fire() on InputActionType.Bool should be called with a bool state
+bind-thresh number:0.29999999999999999: (nothing)
+bind-thresh fire number:0.90000000000000002 error InputBinding:Fire() on InputActionType.Bool should be called with a bool state
+bind-thresh number:0.90000000000000002: (nothing)
+bind-thresh fire boolean:true ok boolean:true
+bind-thresh boolean:true: bind-thresh Pressed(0) now boolean:true | bind-thresh StateChanged(1) boolean:true now boolean:true
+bind-thresh fire boolean:false ok boolean:false
+bind-thresh boolean:false: bind-thresh Released(0) now boolean:false | bind-thresh StateChanged(1) boolean:false now boolean:false
+binding-type-default Enum.InputBindingType.Automatic

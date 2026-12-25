@@ -4076,7 +4076,7 @@ do
 		local Item = CastEnum("ChatCallbackType", Type, 1)
 		local Callback = Registered[Item]
 		if Callback == nil then
-			if not game:GetService("RunService"):IsServer() and game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then return end error(`No function is registered for {Item.Name}`, 0) -- (a client in a legacy-chat place answers nothing: Studio 0.751, studio_services_client)
+			if game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then return end error(`No function is registered for {Item.Name}`, 0) -- (a client and a server in a legacy-chat place answer nothing: Studio 0.751, studio_services_client and docs_chat)
 		end
 		return Callback(...)
 	end)
@@ -4138,7 +4138,7 @@ do
 	end
 	--[[ (a legacy-chat place refuses these calls on a client and a server, after their arguments' cast and before the side's check: Studio 0.751, studio_text_chat_legacy) ]] local function Enabled() if game:GetService("TextChatService").ChatVersion == Enum.ChatVersion.LegacyChatService then error("TextChatService is not enabled. Check TextChatService.ChatVersion and make sure it is not set as ChatVersion.LegacyChatService.", 0) end end local function ClientOnly(Member)
 		if game:GetService("RunService"):IsServer() then
-			error(`{Member} can only be called from the client`, 0)
+			error(`TextChannel:{Member} can only be called on the client.`, 0) -- (DisplaySystemMessage's words: docs_text_channel on a server; SendAsync's are taken to be alike)
 		end
 	end
 	local function Received(Channel, Message)

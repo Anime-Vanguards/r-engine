@@ -1,5 +1,7 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording parity-server/collection_changed/2026-12-17-204258-9a3bc1
-# captured: 2026-12-17
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/collection_changed/20261225T131549Z-de45
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.630.7511057, parity-server/collection_changed/2026-12-17-204258-9a3bc1, stopped at the probe's own error; the 12 lines it had before that are all here
 after assigning OnAdded(A) OnAdded(B)
 rename A.Changed(Name) OnChanged(A2,string:Name)
 two writes A.Changed(Transparency) OnChanged(A2,string:Transparency) A.Changed(Transparency) OnChanged(A2,string:Transparency)
@@ -12,4 +14,8 @@ add then write OnAdded(D2) OnChanged(D2,string:Parent) OnChanged(D2,string:Name)
 write then remove OnRemoved(B2)
 two added OnAdded(E) OnChanged(E,string:Parent) OnAdded(F) OnChanged(F,string:Parent)
 two removed OnRemoved(E) OnRemoved(F)
-probe-error Callback OnAdded already assigned
+second assignment error Callback OnAdded already assigned
+after the second assignment OnAdded(E) OnChanged(E,string:Parent)
+destroy ok 
+destroyed OnRemoved(A2) OnRemoved(E) OnRemoved(D2)
+added after destroy 

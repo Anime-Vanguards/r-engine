@@ -1,6 +1,7 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_chat/20261220T043654Z-edba
-# captured: 2026-12-20
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_chat/20261225T131546Z-de45
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.0.7511587, automation/server/docs_chat/20261220T043654Z-edba, stopped at the probe's own error; the 7 lines it had before that are all here
 load-default-chat true
 load-default-chat-write false true
 bubble-chat-true true
@@ -8,4 +9,8 @@ bubble-chat-false false
 chatted-count 2
 chatted-1 true Hello Enum.ChatColor.Blue
 chatted-2 true Again Enum.ChatColor.Red
-probe-error Chat client callbacks can only be set from a local script.
+register-client-only error Chat client callbacks can only be set from a local script.
+invoke-registered ok 
+invoke-unregistered true
+register-server-only true
+bubble-settings false

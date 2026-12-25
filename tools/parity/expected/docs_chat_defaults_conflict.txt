@@ -1,14 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/docs_chat_defaults_conflict/2026-12-17-212433-3bd0fb
-# captured: 2026-12-17
-# note: measured in a bare place, which saves no TextChatService children; the docs state the default channels and commands are made
-channels error @18: attempt to index nil with 'WaitForChild'
-commands error @24: attempt to index nil with 'ClassName'
-RBXClearCommand error @28: attempt to index nil with 'WaitForChild'
-RBXConsoleCommand error @28: attempt to index nil with 'WaitForChild'
-RBXEmoteCommand error @28: attempt to index nil with 'WaitForChild'
-RBXHelpCommand error @28: attempt to index nil with 'WaitForChild'
-RBXMuteCommand error @28: attempt to index nil with 'WaitForChild'
-RBXTeamCommand error @28: attempt to index nil with 'WaitForChild'
-RBXUnmuteCommand error @28: attempt to index nil with 'WaitForChild'
-RBXVersionCommand error @28: attempt to index nil with 'WaitForChild'
-RBXWhisperCommand error @28: attempt to index nil with 'WaitForChild'
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; TextChatService.ChatVersion TextChatService), two sessions agree; recording automation/client/docs_chat_defaults_conflict/20261225T131526Z-83e7
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.630.7511057, parity/docs_chat_defaults_conflict/2026-12-17-212433-3bd0fb, stopped at the probe's own error
+channels true no TextChannels folder
+commands true no TextChatCommands folder

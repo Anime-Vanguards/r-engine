@@ -1,6 +1,7 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_audio_player/20261220T043752Z-edba
-# captured: 2026-12-20
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_audio_player/20261225T131546Z-de45
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.0.7511587, automation/server/docs_audio_player/20261220T043752Z-edba, stopped at the probe's own error; the 23 lines it had before that are all here
 classname AudioPlayer
 inputs []
 outputs [Output]
@@ -24,4 +25,11 @@ playbackregion 1.00000 4.00000
 loopregion 2.00000 3.00000
 play-return nil isplaying true
 stop-return nil isplaying false
-probe-error AudioPlayer:Play(atTime) cannot be used on the server
+play-at error AudioPlayer:Play(atTime) cannot be used on the server
+stop-at error AudioPlayer:Stop(atTime) cannot be used on the server
+cancel-unknown false
+connected-wires 1 true
+wiring-events 2
+wiring 1 true Output true true
+wiring 2 false Output true true
+connected-wires-after 0

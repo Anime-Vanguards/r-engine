@@ -1,4 +1,17 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), only the 2 of 7 lines all 4 sessions print alike; recording parity-server/deferred_points/2026-12-16-182659-18c3e8
-# captured: 2026-12-16
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 13 of 19 lines all three sessions print alike; recording automation/server/deferred_points/20261225T142906Z-1391
+# captured: 2026-12-25
+# earlier: Roblox Studio 0.751.630.7511057, parity-server/deferred_points/2026-12-16-182659-18c3e8, stopped at the probe's own error; the 1 lines it had before that are all here
 from-PreRender 
-probe-error RenderStepped event can only be used from local scripts
+from-Stepped c0 |PreS c1 c2 c3 c4 c5 c6 |Post |Hear |PreA |PreS |Post |Hear |PreA |PreS |Post
+from-RenderStepped error RenderStepped event can only be used from local scripts
+from-delay c0 c1 |Hear c2 c3 c4 c5 c6 |PreA |PreS |Post |Hear |PreA |PreS |Post
+from-legacy-wait c0 c1 c2 c3 c4 c5 c6 |PreA |PreS |Post |Hear |PreA |PreS |Post
+from-bindtorenderstep 
+defer-chain-1000 steps 80 per-frame 0:1,1:79
+cut-event count 80 messages 1 Enum.MessageType.MessageError Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function on line @133 in <probe>
+after-cut fires 1
+defer-cut steps 80 nil
+mixed-chain steps 80
+named-handler-chain value 81
+logged 3 Maximum re-entrancy depth (80) exceeded calling task.defer | Maximum event re-entrancy depth exceeded for BindableEvent.Event when calling anonymous function on line @205 in <probe> | Maximum event re-entrancy depth exceeded for Object.ValueChanged when calling OnValue on line @218 in <probe>
