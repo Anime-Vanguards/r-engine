@@ -1591,12 +1591,12 @@ pub(crate) struct ScanNode {
     pub(crate) unlisted: bool,
     /// Approximate instance count in this subtree (used to pre-reserve the DOM slot arena).
     pub(crate) approx_instances: usize,
-    /// Whether an entry is named as a meta file (`*.meta.json`, in any case): only then does a file entry look for the meta
+    /// Whether an entry is named as a meta file (`*.meta.json` or `*.meta.jsonc`, in any case): only then does a file entry look for the meta
     /// file beside it ([`adjacent_meta_files`])
     pub(crate) meta_files: bool,
     /// Whether any entry starts with `init.` (ignoring ASCII case), so plain directory mounts skip scanning for init files
     pub(crate) has_init: bool,
-    /// Index of the first `default.project.json` entry (matching [`opens_as`]), if present
+    /// Index of the first `default.project.json`, falling back to `default.project.jsonc` ([`opens_as`])
     pub(crate) default_project: Option<u32>,
 }
 
@@ -4363,21 +4363,15 @@ fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::sync:
         MountTarget::Path(path) => {
             let path = normalize(path).trim_end_matches('/').to_string();
             crate::files::note(Path::new(&path));
-            let node = match pre_node {
-                Some(node) if template_files().is_none() => Some(node),
-                _ => {
-                    let is_dir = match template_files() {
-                        Some(files) => files.is_dir(&path),
-                        None => std::fs::metadata(&path).map(|metadata| metadata.is_dir()),
-                    };
-                    if is_dir.map_err(|e| format!("{}={path}: {e}", spec.segments.join("/")))? {
-                        Some(listed(path.clone()))
-                    } else {
-                        None
-                    }
-                }
+            let files = template_files();
+            let is_dir = match &files {
+                Some(files) => files.is_dir(&path),
+                None => std::fs::metadata(&path).map(|metadata| metadata.is_dir()),
             };
-            if let Some(node) = node {
+            if is_dir.map_err(|e| format!("{}={path}: {e}", spec.segments.join("/")))? {
+                // Check the mount itself at its turn. Edits inside a directory after its scan
+                // can still be missed, just as with the other prescanned roots.
+                let node = pre_node.filter(|_| files.is_none()).unwrap_or_else(|| listed(path.clone()));
                 engine.state.borrow_mut().dom.reserve(node.approx_instances);
                 let ignored = (!spec.ignored.is_empty()).then(|| spec.ignored.iter().map(|rule| rule.clone().at(&node.path)).collect());
                 let mounted = with_ignored(engine, ignored, || match last {
@@ -6870,6 +6864,7 @@ mod studio_index_tests {
 
     #[test]
     fn rojo_prescan_stops_before_a_rejected_service_and_later_mounts() {
+        let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
         let engine = &emu.engine;
         let dir = unique_dir("rojo-services");
@@ -6894,7 +6889,27 @@ mod studio_index_tests {
     }
 
     #[test]
+    fn rojo_prescan_rechecks_a_directory_renamed_before_mount() {
+        let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+        let engine = &emu.engine;
+        let dir = unique_dir("rojo-renamed");
+        std::fs::create_dir(dir.join("before")).unwrap();
+        let path = normalize(dir.join("before").to_str().unwrap());
+        let spec = Mount::parse(&format!("ReplicatedStorage/Child={path}"), false).unwrap();
+        let mut prescan = Prescan::start(&[], &engine.reflection);
+        prescan.start_rojo(std::slice::from_ref(&spec), &engine.reflection);
+        let node = listing(prescan.rojo.remove(&path).unwrap()).unwrap();
+        std::fs::rename(dir.join("before"), dir.join("after")).unwrap();
+        let expected = mount_at(engine, &spec).err().expect("missing directory");
+        let actual = mount_at_with_node(engine, &spec, Some(node)).err();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(actual.as_deref(), Some(expected.as_str()));
+    }
+
+    #[test]
     fn rojo_prescan_bounds_pending_listings_and_mounts_every_batch_in_order() {
+        let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = unique_dir("rojo-batches");
         let path = normalize(dir.to_str().unwrap());
         let mut mounts = Vec::new();
@@ -6932,6 +6947,7 @@ mod studio_index_tests {
 
     #[test]
     fn rojo_prescan_waits_for_a_service_file_or_metadata_error_before_listing_later_paths() {
+        let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
         let engine = &emu.engine;
         let dir = unique_dir("rojo-service-file");
@@ -6977,6 +6993,7 @@ mod studio_index_tests {
     /// as a non-prescanned template mount, and template mounts preserve warnings on malformed/invalid `.meta.json` files.
     #[test]
     fn rojo_prescan_and_template_meta_preserve_exact_parity_and_warnings() {
+        let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = unique_dir("rojo-prescan-meta");
         std::fs::create_dir_all(dir.join("src/Shared/Sub")).unwrap();
         std::fs::write(dir.join("src/Shared/Sub/init.luau"), "return 1").unwrap();

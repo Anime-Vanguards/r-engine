@@ -16,9 +16,9 @@
 //! space makes nothing; one Rojo would reject (not a model, an unknown property given implicitly, a
 //! value of the wrong type) makes nothing either and is reported.
 //!
-//! The tree then goes through rbx_binary and back, as `rojo build` writes it into a place: a property
+//! [`decode`] passes the tree through rbx_binary and back, as `rojo build` writes it into a place. A property
 //! that does not serialize is dropped (a part's Position: its CFrame holds it), a part's Color is kept
-//! as Color3uint8, and the result converts as any model file does ([`super::ModelPlan`]).
+//! as Color3uint8. Mounting can skip that step when the resulting [`super::ModelPlan`] is the same.
 
 use rustc_hash::FxHashMap;
 
@@ -267,15 +267,14 @@ fn is_simple_attribute(value: &Variant) -> bool {
     matches!(value, Variant::Bool(_) | Variant::Float64(_) | Variant::String(_))
 }
 
-/// Whether `class_name` is in `rbx_reflection_database`, so `rbx_binary` knows to serialize `Attributes` as
-/// `AttributesSerialize` (for an unknown class, `rbx_binary` rejects `Attributes` with "Unsupported property type")
-#[inline]
-fn class_supports_attributes(class_name: &str) -> bool {
-    rbx_reflection_database::get().ok().is_some_and(|db| db.classes.contains_key(class_name))
+fn writes(class: &str, property: &str) -> bool {
+    use rbx_reflection::{PropertyKind, PropertySerialization};
+    let kind = crate::record::encode::dom_property(class, property).map(|descriptor| &descriptor.kind);
+    matches!(kind, Some(PropertyKind::Canonical { serialization: PropertySerialization::Serializes | PropertySerialization::SerializesAs(_) }))
 }
 
 /// The instance `model` describes, named `name`, and whether the whole subtree has no regular properties and only
-/// simple attributes (`Bool`/`Float64`/`String`) on known classes, so `rbx_binary` round-tripping is an identity transform.
+/// simple attributes (`Bool`/`Float64`/`String`) on classes that store them, so mounting gives the same plan.
 fn build(model: JsonModel, name: String) -> Result<(InstanceBuilder, bool), String> {
     let JsonModel { class_name, children, properties, attributes, .. } = model;
     let mut builder = InstanceBuilder::new(class_name.as_str()).with_name(name);
@@ -293,7 +292,7 @@ fn build(model: JsonModel, name: String) -> Result<(InstanceBuilder, bool), Stri
         }
     }
     if !attributes.is_empty() {
-        simple &= class_supports_attributes(&class_name);
+        simple &= writes(&class_name, "Attributes");
         let mut attributes: Vec<(String, UnresolvedValue)> = attributes.into_iter().collect();
         crate::sort::by(&mut attributes, |(a, _), (b, _)| a.cmp(b));
         let mut list = Attributes::new();
@@ -317,17 +316,23 @@ fn build(model: JsonModel, name: String) -> Result<(InstanceBuilder, bool), Stri
 /// holds it; None for a file of white space alone. Read as Rojo reads it (lenient JSON, data_files.rs: a byte order mark is
 /// refused, as `rojo build` 7.6.1 refuses it), its errors in Rojo's words.
 pub fn decode(bytes: &[u8], name: &str) -> Result<Option<WeakDom>, String> {
-    decode_with_id(bytes, name).map(|res| res.map(|(dom, _)| dom))
+    let Some(model) = parse_model(bytes)? else { return Ok(None) };
+    let (top, _) = build(model, name.to_string()).map_err(|error| format!("Could not load JSON model ({error})"))?;
+    written(top).map(Some)
 }
 
-/// [`decode`], also returning the top instance's `id` (for Rojo's Ref attributes) from the same parse.
-pub(crate) fn decode_with_id(bytes: &[u8], name: &str) -> Result<Option<(WeakDom, Option<String>)>, String> {
+fn parse_model(bytes: &[u8]) -> Result<Option<JsonModel>, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "File was not valid UTF-8".to_string())?;
     if text.trim().is_empty() {
         return Ok(None);
     }
-    let model: JsonModel = super::data_files::read_json_as(text.as_bytes()).map_err(|error| format!("File is not a valid JSON model ({error})"))?;
-    let id = model.id.clone();
+    super::data_files::read_json_as(text.as_bytes()).map(Some).map_err(|error| format!("File is not a valid JSON model ({error})"))
+}
+
+/// Only for mounting: string attributes become BinaryString on disk, but produce the same plan.
+pub(super) fn decode_with_id(bytes: &[u8], name: &str) -> Result<Option<(WeakDom, Option<String>)>, String> {
+    let Some(mut model) = parse_model(bytes)? else { return Ok(None) };
+    let id = model.id.take();
     let (top, simple) = build(model, name.to_string()).map_err(|error| format!("Could not load JSON model ({error})"))?;
     let dom = if simple {
         let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -358,9 +363,6 @@ fn written(top: InstanceBuilder) -> Result<WeakDom, String> {
 fn drop_unwritable(dom: &mut WeakDom, top: rbx_dom_weak::types::Ref) {
     use rbx_reflection::{PropertyKind, PropertySerialization};
     let kind = |class: &str, property: &str| crate::record::encode::dom_property(class, property).map(|descriptor| &descriptor.kind);
-    let writes = |class: &str, property: &str| {
-        matches!(kind(class, property), Some(PropertyKind::Canonical { serialization: PropertySerialization::Serializes | PropertySerialization::SerializesAs(_) }))
-    };
     let mut stack = vec![top];
     while let Some(referent) = stack.pop() {
         let Some(instance) = dom.get_by_ref_mut(referent) else { continue };
@@ -477,7 +479,7 @@ impl Meta {
             builder.add_property(property.as_str(), value);
         }
         if !self.attributes.is_empty() {
-            simple &= class_supports_attributes(class_name);
+            simple &= writes(class_name, "Attributes");
             let mut list = Attributes::new();
             for (attribute, value) in self.attributes {
                 let value = value.resolve_attribute().map_err(MetaError::Attribute)?;
@@ -619,6 +621,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn public_decode_keeps_binary_string_attributes() {
+        let dom = decode(br#"{"className":"Folder","attributes":{"Label":"hi"}}"#, "Top").unwrap().unwrap();
+        let instance = dom.get_by_ref(dom.root().children()[0]).unwrap();
+        let Some(Variant::Attributes(attrs)) = instance.properties.get(&rbx_dom_weak::ustr("Attributes")) else { panic!("missing Attributes") };
+        assert_eq!(attrs.get("Label"), Some(&Variant::BinaryString(b"hi".to_vec().into())));
+    }
+
     /// Simple models and meta files (no regular properties, only Bool/Float64/String attributes) bypass the `rbx_binary`
     /// roundtrip while producing the exact same `ModelPlan` as `written()`. Non-simple models/metas (regular properties,
     /// explicit Variant attributes, invalid values) still go through `written()`.
@@ -644,10 +654,15 @@ mod tests {
             let plan_ref = ModelPlan::new(&reflection, &dom_ref, dom_ref.root().children());
             assert_eq!(format!("{plan_fast:?}"), format!("{plan_ref:?}"), "ModelPlan mismatch for {json}");
         }
-        // Unknown class with attributes must NOT bypass rbx_binary, preserving its exact error
-        let unknown_attrs = br#"{"className":"UnknownCustomClass","attributes":{"X":1,"Y":"ok"}}"#;
-        let err = decode_with_id(unknown_attrs, "Top").unwrap_err();
-        assert!(err.contains("UnknownCustomClass.Attributes"), "unexpected error: {err}");
+        // A class without a stored Attributes property must report the same error, even in a child.
+        for (json, property) in [
+            (r#"{"className":"UnknownCustomClass","attributes":{"X":1,"Y":"ok"}}"#, "UnknownCustomClass.Attributes"),
+            (r#"{"className":"Object","attributes":{"X":1}}"#, "Object.Attributes"),
+            (r#"{"className":"Folder","children":[{"className":"Object","attributes":{"X":1}}]}"#, "Object.Attributes"),
+        ] {
+            let err = decode_with_id(json.as_bytes(), "Top").unwrap_err();
+            assert!(err.contains(property), "unexpected error: {err}");
+        }
         // Regular properties or non-simple explicit attributes must NOT skip rbx_binary roundtrip
         for json in [
             r#"{"className":"Part","properties":{"Position":[1,2,3],"Color":[1,0,0]}}"#,
