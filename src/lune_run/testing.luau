@@ -12,6 +12,7 @@ local testing = {}
 function testing.clock()
 	local now = 0
 	local queue = {}
+	local tails = {}
 	local tasks = {}
 	local frame = 1 / 60
 	local advancing = false
@@ -20,12 +21,28 @@ function testing.clock()
 		assert(seconds == seconds and seconds < math.huge, "expected a finite delay")
 		local thread = if type(callback) == "thread" then callback else coroutine.create(callback)
 		local due = now + math.max(0, seconds)
-		-- Earliest at the end so popping costs O(1). Older ties run first.
-		local i = #queue + 1
-		while i > 1 and queue[i - 1].due <= due do
-			i -= 1
+		local event = { due = due, thread = thread, args = table.pack(...) }
+		-- A min-heap of ordered lists. Each deadline belongs to just one list,
+		-- so its tail lets us append ties in submission order without a search.
+		local tail = tails[due]
+		tails[due] = event
+		if tail then
+			event.next = tail.next
+			tail.next = event
+		elseif queue[1] and due < queue[1].due then
+			-- A new earliest timer can go straight in front of the root.
+			event.next = queue[1]
+			queue[1] = event
+		else
+			local i = #queue + 1
+			while i > 1 do
+				local parent = math.floor(i / 2)
+				if queue[parent].due < due then break end
+				queue[i] = queue[parent]
+				i = parent
+			end
+			queue[i] = event
 		end
-		table.insert(queue, i, { due = due, thread = thread, args = table.pack(...) })
 		return thread
 	end
 
@@ -53,9 +70,33 @@ function testing.clock()
 		return coroutine.yield()
 	end
 
+	local function pop()
+		local event = queue[1]
+		if event.next and event.next.due == event.due then
+			queue[1] = event.next
+		else
+			tails[event.due] = nil
+			-- The next distinct deadline in this list (or the last heap entry
+			-- if the list is empty) must compete with the other lists again.
+			local last = event.next or table.remove(queue)
+			local i = 1
+			while 2 * i <= #queue do
+				local child = 2 * i
+				if child < #queue and queue[child + 1].due < queue[child].due then
+					child += 1
+				end
+				if last.due < queue[child].due then break end
+				queue[i] = queue[child]
+				i = child
+			end
+			if #queue > 0 then queue[i] = last end
+		end
+		return event
+	end
+
 	local function drain(target)
-		while #queue > 0 and queue[#queue].due <= target do
-			local event = table.remove(queue)
+		while #queue > 0 and queue[1].due <= target do
+			local event = pop()
 			now = event.due
 			if coroutine.status(event.thread) ~= "dead" then
 				tasks.spawn(event.thread, table.unpack(event.args, 1, event.args.n))
