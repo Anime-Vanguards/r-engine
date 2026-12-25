@@ -570,6 +570,11 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::character_mood::in_world::changed;
     }
     pub mod character_sounds;
+    pub mod convex {
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+        pub use r_engine_solver::world::convex::*;
+    }
     pub mod csg;
     pub mod default_listener {
         pub use r_engine_kinds::world::default_listener::in_kinds;

@@ -13,6 +13,8 @@
 //!   beside its first have one material, else from its first to its third.
 //! - A ray that ends or starts on the surface to the bit meets it (one that ends or starts so on a part's top does not).
 //! - A ray meets a face from outside only, and reads the material of the corner nearest to where it does (the largest barycentric weight).
+//! - A cast shape meets the same triangles, also from outside only, and each by itself: one it touches at the start lets it through, while
+//!   those further on still stop it (tools/parity/probes/studio_terrain_casts.luau).
 //!
 //! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
 //! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
@@ -131,6 +133,95 @@ pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: 
     }
 }
 
+/// Where a shape whose box is `lo`..`hi` (as large as it gets on the way) first meets the surface along `direction`: the share of it up
+/// to there, the normal, the point, and the material as a cell holds it. `meet` gives the first three for a triangle of the surface met
+/// before a share, its corners counter-clockwise from outside.
+#[doc(hidden)]
+pub fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water: bool, meet: impl Fn([DVec3; 3], f64) -> Option<(f64, DVec3, DVec3)>) -> Option<(f64, DVec3, DVec3, u8)> {
+    if voxels.is_empty() || lo.min(hi).min_element() < -1e9 || lo.max(hi).max_element() > 1e9 {
+        return None;
+    }
+    let (lo, hi, direction) = (lo.as_dvec3(), hi.as_dvec3(), direction.as_dvec3());
+    let (from, to) = (lo.min(lo + direction), hi.max(hi + direction));
+    let mut best: Option<(f64, DVec3, DVec3, u8)> = None;
+    for wet in [false, true] {
+        if wet && ignore_water {
+            break;
+        }
+        let drop = if wet { DVec3::Y * WATER_DROP } else { DVec3::ZERO };
+        // (a cell's faces reach the centres of the cells around it)
+        let cells = |at: DVec3| (at + drop) / f64::from(CELL) - 0.5;
+        let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
+        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction);
+        // (the chunks that hold cells, the one the shape comes to first last: however large the box, there are no more than those)
+        let (first, last) = (cells(from).floor().as_ivec3(), cells(to).ceil().as_ivec3());
+        let mut chunks = Vec::new();
+        voxels.chunks_within(first.div_euclid(IVec3::splat(CHUNK)), last.div_euclid(IVec3::splat(CHUNK)), |chunk| {
+            let (low, high) = ((chunk * CHUNK).max(first), (chunk * CHUNK + CHUNK - 1).min(last));
+            chunks.extend(enters(low, high).map(|enter| (enter, low, high)));
+        });
+        chunks.sort_unstable_by(|(a, low, _), (b, other, _)| b.total_cmp(a).then_with(|| other.to_array().cmp(&low.to_array())));
+        let mut boxes: Vec<_> = chunks.into_iter().map(|(_, low, high)| (low, high)).collect();
+        while let Some((low, high)) = boxes.pop() {
+            if crate::testing::on() {
+                LOOKED.with(|looked| looked.set(looked.get() + 1));
+            }
+            let Some(enter) = enters(low, high) else { continue };
+            if best.is_some_and(|(time, ..)| time < enter) {
+                continue;
+            }
+            let size = high - low;
+            if size != IVec3::ZERO {
+                // the half the shape comes to first is looked at first
+                let axis = size.max_position();
+                let middle = low[axis] + size[axis] / 2;
+                let (mut first, mut second) = ((low, high), (low, high));
+                (first.1[axis], second.0[axis]) = (middle, middle + 1);
+                boxes.extend(if direction[axis] < 0.0 { [first, second] } else { [second, first] });
+                continue;
+            }
+            let low = low.as_i64vec3();
+            let held = voxels.at(low);
+            if !if wet { water(held) } else { solid(held) } {
+                continue;
+            }
+            let at = (low.as_dvec3() + 0.5) * f64::from(CELL) - drop;
+            for (axis, sign) in (0..3).flat_map(|axis| [(axis, 1), (axis, -1)]) {
+                let beside = voxels.at(low + I64Vec3::AXES[axis] * i64::from(sign));
+                if solid(beside) || wet && water(beside) {
+                    continue;
+                }
+                between(voxels, low, axis, sign, wet, |face| {
+                    for i in 1..face.len - 1 {
+                        let corners = [0, i, i + 1].map(|i| at + face.corners[i].as_dvec3());
+                        if let Some((time, normal, point)) = meet(corners, best.map_or(1.0, |(time, ..)| time)) {
+                            best = Some((time, normal, point, face.materials[nearest(weights(point, corners), i)]));
+                        }
+                    }
+                });
+            }
+        }
+    }
+    best
+}
+
+/// When a point at the origin going along `direction` enters the box `lo`..`hi`, 0 if it starts there; None if it does not in its whole way
+fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
+    let (mut enter, mut leave) = (0.0f64, 1.0f64);
+    for axis in 0..3 {
+        if direction[axis] == 0.0 {
+            if lo[axis] > 0.0 || hi[axis] < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = (lo[axis] / direction[axis], hi[axis] / direction[axis]);
+        enter = enter.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    (enter <= leave).then_some(enter)
+}
+
 fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(f64, DVec3, u8)> {
     // In cubes between cells' centres: a face's corners lie one in each of the 4 cubes around the pair of centres it parts, and so
     // does every point of it.
@@ -161,8 +252,7 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
                             if let Some((time, normal, weights)) = meet(origin, direction, [0, i, i + 1].map(|i| face.corners[i].as_dvec3()))
                                 && best.is_none_or(|(best, ..)| time < best)
                             {
-                                let nearest = if weights[0] >= weights[1] && weights[0] >= weights[2] { 0 } else if weights[1] >= weights[2] { i } else { i + 1 };
-                                best = Some((time, normal, face.materials[nearest]));
+                                best = Some((time, normal, face.materials[nearest(weights, i)]));
                             }
                         }
                     });
@@ -174,10 +264,15 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
     best
 }
 
+
+thread_local! {
+    /// The boxes of cells [`sweep`] looked at
+    pub static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Where a ray meets a triangle's outer side: the share of `direction`, the normal, and the corners' weights there
 fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, DVec3, [f64; 3])> {
-    let (u, v) = (b - a, c - a);
-    let normal = u.cross(v);
+    let normal = (b - a).cross(c - a);
     let into = normal.dot(direction);
     if into >= 0.0 {
         return None;
@@ -187,12 +282,23 @@ fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, 
         return None;
     }
     let time = time.clamp(0.0, 1.0);
-    let at = origin + direction * time - a;
+    let weights = weights(origin + direction * time, [a, b, c]);
+    // (corners are f32: a ray through an edge meets one of its two faces)
+    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal.normalize(), weights))
+}
+
+/// The barycentric weights of a point on a triangle's plane
+fn weights(at: DVec3, [a, b, c]: [DVec3; 3]) -> [f64; 3] {
+    let (u, v, at) = (b - a, c - a, at - a);
+    let normal = u.cross(v);
     let area = normal.length_squared();
     let (second, third) = (at.cross(v).dot(normal) / area, u.cross(at).dot(normal) / area);
-    let weights = [1.0 - second - third, second, third];
-    // (corners are f32: a ray through an edge meets one of its two faces)
-    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal / area.sqrt(), weights))
+    [1.0 - second - third, second, third]
+}
+
+/// Which corner of a face a point is nearest to, by its weights in the triangle of the face's corners 0, `i` and `i + 1`
+fn nearest(weights: [f64; 3], i: usize) -> usize {
+    if weights[0] >= weights[1] && weights[0] >= weights[2] { 0 } else if weights[1] >= weights[2] { i } else { i + 1 }
 }
 
 /// Visits the unit cubes from `from` along `along`, each with when the ray enters and leaves it, between two shares of `along`, while

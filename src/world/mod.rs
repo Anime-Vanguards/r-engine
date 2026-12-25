@@ -56,7 +56,11 @@ pub mod character_sounds {
     pub use r_engine_kinds::world::character_sounds::in_kinds;
 }
 #[doc(hidden)]
-pub use r_engine_solver::world::convex;
+pub mod convex {
+    pub use r_engine_solver::world::convex::*;
+    pub use r_engine_kinds::world::convex::in_kinds;
+    pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+}
 #[doc(hidden)]
 pub mod camera_fov;
 #[doc(hidden)]

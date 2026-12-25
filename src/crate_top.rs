@@ -593,6 +593,10 @@ pub mod world {
         pub use r_engine_engine::world::character_sounds::in_engine;
         pub use r_engine_kinds::world::character_sounds::in_kinds;
     }
+    pub mod convex {
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+    }
     pub mod csg {
         pub use r_engine_anim::world::csg::in_anim;
     }

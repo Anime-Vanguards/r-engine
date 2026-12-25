@@ -761,7 +761,11 @@ pub mod world {
         pub use r_engine_kinds::world::character_sounds::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::character_sounds::in_kinds::Bound;
     }
-    pub use r_engine_solver::world::convex;
+    pub mod convex {
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+        pub use r_engine_solver::world::convex::*;
+    }
     pub mod default_listener {
         pub use r_engine_kinds::world::default_listener::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::default_listener::in_kinds::DefaultListener;

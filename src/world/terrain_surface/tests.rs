@@ -60,6 +60,36 @@ fn a_lone_cell_keeps_its_measured_size() {
     faces(&voxels, I64Vec3::ZERO, |_, _| panic!("Water has a surface"));
 }
 
+/// One cell two million studs out, inside a box of 30 trillion chunks
+#[test]
+fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
+    let mut voxels = Voxels::default();
+    voxels.set(IVec3::new(500_000, 0, 0), Cell { material: index("Grass"), occupancy: 255 });
+    let looked = |reach: f32, voxels: &Voxels| {
+        LOOKED.with(|looked| looked.set(0));
+        assert!(sweep(voxels, Vec3::splat(-reach), Vec3::splat(reach), Vec3::NEG_Y, false, |_, _| None).is_none());
+        LOOKED.with(std::cell::Cell::get)
+    };
+    assert_eq!(looked(1e6, &voxels), 0, "out of reach");
+    let found = looked(3e6, &voxels);
+    // (its chunk halved down to its cells, once for the ground and once for Water)
+    assert!((1..=2 * (2 * 4096 - 1)).contains(&found), "{found} boxes for one cell");
+    for at in 1..=9 {
+        voxels.set(IVec3::new(500_000 - at * 50_000, 0, 0), Cell { material: index("Grass"), occupancy: 255 });
+    }
+    let ten = looked(3e6, &voxels);
+    assert!(ten <= found * 10, "{ten} boxes for ten cells, {found} for one");
+    let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
+    let vm = mlua::Lua::new();
+    crate::lua::start(&vm, &engine).unwrap();
+    crate::world::tests::run(&vm, &engine, r#"
+            workspace.Terrain:FillBlock(CFrame.new(2000002, 2, 2), Vector3.one * 4, Enum.Material.Grass)
+            local grow = RaycastParams.new()
+            grow.SizeGradient = 1000000
+            assert(workspace:Spherecast(Vector3.zero, 1, -Vector3.yAxis, grow) == nil)
+        "#);
+}
+
 /// "water", "from" and the filters: a full Water cell's surface lies at its top, the ground's 2 studs over its own
 #[test]
 fn rays_meet_the_ground_and_its_water_from_outside() {
@@ -112,5 +142,60 @@ fn rays_meet_the_ground_and_its_water_from_outside() {
             met(workspace:Raycast(V(15.7, 50, 0.3), down), 2, M.Sand)
             lid.Position = V(15.7, -5, 0.3)
             met(workspace:Raycast(V(15.7, 50, 0.3), down), 2, M.Sand)
+        "#);
+}
+
+/// studio_terrain_casts.luau: over a slab with the ground at 6 and its end at x 64, where a sphere, a box and a wedge stop
+#[test]
+fn cast_shapes_stop_on_the_ground() {
+    let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
+    let vm = mlua::Lua::new();
+    crate::lua::start(&vm, &engine).unwrap();
+    crate::world::tests::run(&vm, &engine, r#"
+            local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
+            terrain:FillBlock(CFrame.new(32, 2, 32), V(64, 4, 64), M.Grass)
+            local down = V(0, -80, 0)
+            local function met(result, distance, normal, at)
+                assert(result and result.Instance == terrain and result.Material == M.Grass, tostring(result))
+                assert(math.abs(result.Distance - distance) < 1e-3, `{result.Distance}, not {distance}`)
+                assert((result.Normal - normal).Magnitude < 1e-3, `{result.Normal}, not {normal}`)
+                assert(not at or (result.Position - at).Magnitude < 1e-2, `{result.Position}, not {at}`)
+            end
+            local over, up, slope = V(33.3, 40, 31.7), Vector3.yAxis, V(0.44721, 0.89443, 0)
+            met(workspace:Spherecast(over, 1.5, down), 32.5, up, V(33.3, 6, 31.7))
+            met(workspace:Spherecast(V(62.3, 40, 31.7), 1.5, down), 33.47295, slope, V(61.62918, 5.18541, 31.7))
+            met(workspace:Spherecast(V(65.3, 40, 31.7), 1.5, down), 35.25167, V(0.86666, 0.49889, 0), V(64, 4, 31.7))
+            assert(workspace:Spherecast(V(66.3, 40, 31.7), 1.5, down) == nil, "beside the slab")
+            met(workspace:Spherecast(V(33.3, 7, 31.7), 1.5, V(0, -40, 0)), 0.25167, V(0.86660, 0.49900, 0), V(32, 6, 31.7))
+            local size, turn = V(2, 1, 3), CFrame.Angles(math.rad(20), math.rad(35), math.rad(50))
+            met(workspace:Blockcast(CFrame.new(over), size, down), 33.5, up, V(33.53333, 6, 30.97143))
+            met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
+            met(workspace:Blockcast(turn + V(65.3, 40, 31.7), size, down), 35.51146, V(0.58595, 0.81035, 0), V(64, 4, 30.54220))
+            assert(workspace:Blockcast(CFrame.new(65.3, 40, 31.7), size, down) == nil, "beside the slab")
+            assert(workspace:Blockcast(CFrame.new(33.3, 3, 31.7), size, V(0, 40, 0)) == nil, "out of the ground")
+            local wedge, margin, grow, without = Instance.new("WedgePart"), RaycastParams.new(), RaycastParams.new(), RaycastParams.new()
+            wedge.Size, margin.Margin, grow.SizeGradient, without.FilterDescendantsInstances = V(2, 2, 3), 0.5, 1, { terrain }
+            met(workspace:Shapecast(wedge, down, nil, CFrame.new(V(62.3, 40, 31.7))), 33.65, slope)
+            met(workspace:Raycast(over, down, margin), 33.5, up, V(33.3, 6, 31.7))
+            met(workspace:Spherecast(over, 1.5, down, grow), 31.90184, up, V(33.3, 6, 31.7))
+            met(workspace:Blockcast(CFrame.new(over), V(6, 6, 6), down, grow), 29.87952, up)
+            met(workspace:Spherecast(V(33.3, 8, 31.7), 1.5, V(1, 0, 0), grow), 0.33333, up, V(33.63333, 6, 31.7))
+            met(workspace:Blockcast(CFrame.new(33.3, 6.9, 31.7), size, V(1, 0, 0), grow), 0.8, up)
+            assert(workspace:Spherecast(V(33.3, 8, 31.7), 1.5, V(1, 4, 0), grow) == nil, "off the ground faster than it grows")
+            met(workspace:Blockcast(turn + V(63.3, 40, 31.7), size, down), 34.46086, slope, V(62.22897, 4.88551, 30.30698))
+            assert(workspace:Spherecast(over, 1.5, down, without) == nil, "filtered out")
+            local lid = Instance.new("Part")
+            lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(8, 2, 8), V(33, 5.5, 32), workspace
+            assert(workspace:Spherecast(over, 1.5, down).Instance == lid, "the part above")
+            lid.Position = V(33, 5, 32)
+            met(workspace:Spherecast(over, 1.5, down), 32.5, up)
+            met(workspace:Raycast(over, down), 34, up)
+            terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
+            assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
+            -- (a negative side, over a Brick top at 4 with a part's top at 3 under it)
+            terrain:FillBlock(CFrame.new(132, 2, 32), V(64, 4, 64), M.Brick)
+            lid.Position = V(132, 2, 32)
+            local result = workspace:Blockcast(CFrame.new(132, 10, 32), V(2, -4, 2), V(0, -10, 0))
+            assert(result.Instance == terrain and math.abs(result.Distance - 4) < 1e-5, `{result.Instance} at {result.Distance}`)
         "#);
 }

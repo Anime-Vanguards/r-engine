@@ -457,18 +457,20 @@
 			"why": "Studio's play test makes SpawnerService when a player's character loads, and this recording read it after one had. The runner's server has no player"
 		}
 	],
+	"studio_terrain_casts": [
+		{
+			"line": "big sphere from 7 down ",
+			"why": "the normal's Z is 0.925, which rounds up here and down in Studio"
+		},
+		{
+			"line": "blob 0.00 1.00 0.00 7 turned box ",
+			"why": "the last distance is 14.805, which rounds up here and down in Studio"
+		}
+	],
 	"studio_terrain_surface": [
 		{
 			"line": "flat at once ",
 			"why": "in Studio a ray meets a change of the cells only after the next PostSimulation; in r-engine at once"
-		},
-		{
-			"line": "sphere",
-			"why": "a sphere or block cast meets no Terrain in r-engine yet"
-		},
-		{
-			"line": "block ",
-			"why": "a sphere or block cast meets no Terrain in r-engine yet"
 		},
 		{
 			"line": "blob 1.00 0.00 0.00 1 ",

@@ -30,6 +30,15 @@ pub trait Support {
     fn support(&self, d: DVec3) -> DVec3;
 }
 
+/// A shape taken by its furthest corner alone, whatever else its casts would say about it
+pub(super) struct LastCorner<'a>(pub(super) &'a Polytope);
+
+impl Support for LastCorner<'_> {
+    fn support(&self, d: DVec3) -> DVec3 {
+        self.0.support(d)
+    }
+}
+
 impl Support for Polytope {
     /// Of corners equally far (1e-7 studs), the first in the shape's cast order
     fn support(&self, d: DVec3) -> DVec3 {

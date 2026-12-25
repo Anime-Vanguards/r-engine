@@ -681,6 +681,10 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_services::world::character_sounds::in_services::network_step;
         pub use r_engine_sound::world::character_sounds::*;
     }
+    pub mod convex {
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+    }
     pub mod csg {
         pub use r_engine_anim::world::csg::in_anim;
         pub use r_engine_sound::world::csg::*;

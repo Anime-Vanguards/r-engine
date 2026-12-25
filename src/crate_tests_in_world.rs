@@ -531,6 +531,7 @@ pub use r_engine_test_help::world::tests::*;
     pub mod terrain_surface {
         pub use ::glam::I64Vec3;
         pub use ::glam::IVec3;
+        pub use ::glam::Vec3;
         pub use r_engine::world::terrain::Cell;
         pub use r_engine::world::terrain::Voxels;
         pub use r_engine::world::terrain_surface::*;

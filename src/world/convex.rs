@@ -24,6 +24,7 @@
 
 use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
 
+
 /// Which of the two shapes
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -272,7 +273,8 @@ impl Hull {
 }
 
 /// Whether `q` (on the plane of the face with normal `n` and these corners) is inside the face or on its edges
-fn inside_face(vertices: &[DVec3], corners: &[u8], n: DVec3, q: DVec3) -> bool {
+#[doc(hidden)]
+pub fn inside_face(vertices: &[DVec3], corners: &[u8], n: DVec3, q: DVec3) -> bool {
     let count = corners.len();
     (0..count).all(|i| {
         let (a, b) = (vertices[corners[i] as usize], vertices[corners[(i + 1) % count] as usize]);
@@ -280,7 +282,8 @@ fn inside_face(vertices: &[DVec3], corners: &[u8], n: DVec3, q: DVec3) -> bool {
     })
 }
 
-fn closest_on_segment(a: DVec3, b: DVec3, p: DVec3) -> DVec3 {
+#[doc(hidden)]
+pub fn closest_on_segment(a: DVec3, b: DVec3, p: DVec3) -> DVec3 {
     let ab = b - a;
     let length = ab.length_squared();
     if length <= 0.0 {
@@ -385,6 +388,28 @@ impl Polytope {
         }
         let half = corners.iter().fold(Vec2::ZERO, |half, corner| half.max(corner.abs())).as_dvec2();
         Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8, cast_order: &[] }
+    }
+
+    /// A flat triangle, facing along the normal its corners go counter-clockwise about
+    pub fn of_triangle([a, b, c]: [DVec3; 3]) -> Polytope {
+        let center = (a + b + c) / 3.0;
+        let mut shape = Polytope { center, axes: [DVec3::ZERO; 3], half: DVec3::ZERO, pivot: center, vertices: [DVec3::ZERO; 8], vertex_count: 3, normals: [DVec3::ZERO; 5], normal_count: 1, edges: [DVec3::ZERO; 6], edge_count: 3, cast_order: &[] };
+        shape.vertices[..3].copy_from_slice(&[a, b, c]);
+        shape.normals[0] = (b - a).cross(c - a).normalize_or_zero();
+        shape.edges[..3].copy_from_slice(&[b - a, c - b, a - c].map(DVec3::normalize_or_zero));
+        shape
+    }
+
+    /// Its corner furthest along `d`, the last of equals
+    pub fn support(&self, d: DVec3) -> DVec3 {
+        self.vertices().iter().copied().max_by(|a, b| a.dot(d).total_cmp(&b.dot(d))).unwrap_or(self.center)
+    }
+
+    /// Its corner furthest against `normal`, if no other is as far
+    pub fn corner_against(&self, normal: DVec3) -> Option<DVec3> {
+        let least = self.interval(normal).0;
+        let mut touching = self.vertices().iter().filter(|corner| corner.dot(normal) < least + 1e-4);
+        touching.next().copied().filter(|_| touching.next().is_none())
     }
 
     pub fn vertices(&self) -> &[DVec3] {

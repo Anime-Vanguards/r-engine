@@ -553,7 +553,11 @@ pub mod world {
         pub use r_engine_engine::world::character_sounds::in_engine;
         pub use r_engine_kinds::world::character_sounds::in_kinds;
     }
-    pub use r_engine_solver::world::convex;
+    pub mod convex {
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
+        pub use r_engine_solver::world::convex::*;
+    }
     pub mod default_listener {
         pub use r_engine_kinds::world::default_listener::in_kinds;
     }
@@ -762,6 +766,7 @@ pub mod world {
         pub mod in_physics;
         pub use crate::world::terrain::in_physics::MATERIALS;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_physics::ray;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_physics::sweep;
         #[allow(unused_imports)] pub(crate) use glam::Vec3;
     }
     pub mod terrain_surface;

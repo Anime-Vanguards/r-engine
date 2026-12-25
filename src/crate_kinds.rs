@@ -565,7 +565,13 @@ pub mod world {
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     }
-    pub use r_engine_solver::world::convex;
+    pub mod convex {
+        pub use r_engine_solver::world::convex::*;
+        #[doc(hidden)]
+        pub mod in_kinds;
+        pub use crate::world::convex::in_kinds::sweep_sphere_triangle;
+        #[allow(unused_imports)] pub(crate) use glam::DVec3;
+    }
     pub mod default_listener {
         #[doc(hidden)]
         pub mod in_kinds;

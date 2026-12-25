@@ -14,6 +14,16 @@ pub const MATERIALS: [&str; 23] = [
 /// material's name, a slot's base material for a slot of the place's own
 pub(crate) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, glam::DVec3, &'static str)> {
     let (time, normal, material) = super::super::terrain_surface::ray(voxels, origin, direction, ignore_water)?;
+    Some((time, normal, material_name(voxels, material)))
+}
+
+/// Where a shape cast first meets it ([`super::terrain_surface::sweep`]), with the material's name as [`ray`] gives it
+pub(crate) fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water: bool, meet: impl Fn([glam::DVec3; 3], f64) -> Option<(f64, glam::DVec3, glam::DVec3)>) -> Option<(f64, glam::DVec3, glam::DVec3, &'static str)> {
+    let (time, normal, point, material) = super::super::terrain_surface::sweep(voxels, lo, hi, direction, ignore_water, meet)?;
+    Some((time, normal, point, material_name(voxels, material)))
+}
+
+fn material_name(voxels: &Voxels, material: u8) -> &'static str {
     let base = voxels.slot(material).map_or(material, |slot| slot.base);
-    Some((time, normal, MATERIALS.get(usize::from(base)).copied().unwrap_or("Grass")))
+    MATERIALS.get(usize::from(base)).copied().unwrap_or("Grass")
 }

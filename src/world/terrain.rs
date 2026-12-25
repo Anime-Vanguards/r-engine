@@ -1,7 +1,7 @@
 //! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
 //! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
-//! (world/physics/terrain.rs) and rays meet it (world/terrain_surface.rs); overlap queries, sphere and block casts don't.
+//! (world/physics/terrain.rs) and rays and cast shapes meet it (world/terrain_surface.rs); overlap queries don't.
 //!
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
@@ -357,6 +357,26 @@ impl Voxels {
         self.chunks.get(&chunk)?;
         let version = |at: IVec3| self.chunks.get(&at).map(|chunk| chunk.version.max(chunk.rebased)).or_else(|| self.gone.get(&at).copied()).unwrap_or(0);
         (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
+    }
+
+    /// The chunks with a cell from `lo` up to and including `hi`, however large that box is
+    #[doc(hidden)]
+    pub fn chunks_within(&self, lo: IVec3, hi: IVec3, mut visit: impl FnMut(IVec3)) {
+        let size = hi.as_dvec3() - lo.as_dvec3() + 1.0;
+        if size.element_product() > self.chunks.len() as f64 {
+            self.chunks.keys().filter(|at| at.cmpge(lo).all() && at.cmple(hi).all()).for_each(|&at| visit(at));
+            return;
+        }
+        for x in lo.x..=hi.x {
+            for y in lo.y..=hi.y {
+                for z in lo.z..=hi.z {
+                    let at = IVec3::new(x, y, z);
+                    if self.chunks.contains_key(&at) {
+                        visit(at);
+                    }
+                }
+            }
+        }
     }
 
     /// The chunks with a cell, in no order
