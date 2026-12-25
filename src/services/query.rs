@@ -372,11 +372,12 @@ const HAS_PROBE_FANOUT: usize = 32;
 enum Match { Yes, No, Dead }
 
 /// Accumulator for sparse `:has(list)` host marks (`direct` isolates `>` marks from `>>` climbs on mixed arms;
-/// `visited` deduplicates `(ancestor, prev_step)` `>>` climbs during one mark build and is dropped with the sink).
+/// `watermarks[..slots]` tracks the highest DFS-prefix depth already exhausted per `>>` step across `list`).
 struct MarkSink {
     marks: FxHashSet<InstanceId>,
     direct: Option<FxHashSet<InstanceId>>,
-    visited: FxHashSet<(InstanceId, *const Step)>,
+    watermarks: [u32; HAS_MARK_MAX_STEPS],
+    base: usize,
 }
 
 /// Sparse per-query `:has(list)` host marks within `root` (including `root`; ancestors above it fall back to walking).
@@ -544,23 +545,23 @@ impl Matcher<'_> {
 
     /// Climbs `steps[..=index]` from `node` within `scope`. With `sink: Some`, records `:has()` hosts instead of
     /// matching. Returns `Match::Dead` once no higher ancestor of `node` can add a new match or mark.
-    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>, mut sink: Option<&mut MarkSink>) -> LuaResult<Match> {
+    /// Only mark builds with ancestor combinators track depth. Other walks pass zero.
+    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>, mut sink: Option<&mut MarkSink>, depth: u32) -> LuaResult<Match> {
         let step = &steps[index];
         if !self.compound_matches(node, &step.compound)? {
             return Ok(Match::No);
         }
-        let parent = self.parent(node);
         if index == 0 {
-            if let Some(sink) = sink { return Ok(self.record_mark(sink, parent, step.child_only, scope)); }
+            if let Some(sink) = sink { return Ok(self.record_mark(sink, self.parent(node), step.child_only, scope)); }
             let Some(scope) = scope else { return Ok(Match::Yes) };
             if step.child_only {
-                return Ok(if parent == Some(scope) { Match::Yes } else { Match::No });
+                return Ok(if self.parent(node) == Some(scope) { Match::Yes } else { Match::No });
             }
             // With marks, every `Some(scope)` call comes from `walk(scope)`, so `node` is already a strict descendant of `scope`.
             if self.marks.is_some() {
                 return Ok(Match::Yes);
             }
-            let mut current = parent;
+            let mut current = self.parent(node);
             while let Some(c) = current {
                 if c == scope {
                     return Ok(Match::Yes);
@@ -571,31 +572,40 @@ impl Matcher<'_> {
         }
         // Marks cover `root` and its descendants; drop them before climbing above `root` (e.g. `:not(A >> B)`).
         let mut next = if self.marks.is_some_and(|m| node == m.root) { Self { marks: None, ..*self } } else { *self };
+        let mut parent_depth = depth.saturating_sub(1);
         if step.child_only {
-            return match parent {
-                Some(p) if Some(p) != scope => next.match_from(p, steps, index - 1, scope, sink),
+            return match self.parent(node) {
+                Some(p) if Some(p) != scope => next.match_from(p, steps, index - 1, scope, sink, parent_depth),
                 _ => Ok(Match::No),
             };
         }
-        let mut current = parent;
+        // A climb exhausts the path up to the root, even when a recursive call finishes it early.
+        // Recursive calls use lower step indices, so none can read this slot before we return.
+        let mut covered = 0;
+        if let Some(s) = sink.as_deref_mut() {
+            let slot = &mut s.watermarks[s.base + index];
+            if parent_depth <= *slot { return Ok(Match::Dead); }
+            covered = *slot;
+            *slot = parent_depth;
+        }
+        let mut current = self.parent(node);
         while let Some(c) = current {
             #[cfg(test)]
             tests::count_visit();
             if Some(c) == scope {
                 break;
             }
-            match sink.as_deref_mut() {
-                Some(s) => { if !s.visited.insert((c, std::ptr::from_ref(&steps[index - 1]))) { break; } }
-                None => {
-                    if let Some(marks) = self.marks && scope.is_some_and(|s| s != marks.root) && marks.credit.get() > 1 {
-                        marks.credit.set(marks.credit.get() - 1);
-                    }
-                }
+            if sink.is_none() && let Some(marks) = self.marks && scope.is_some_and(|s| s != marks.root) && marks.credit.get() > 1 {
+                marks.credit.set(marks.credit.get() - 1);
             }
-            match next.match_from(c, steps, index - 1, scope, sink.as_deref_mut())? {
+            match next.match_from(c, steps, index - 1, scope, sink.as_deref_mut(), parent_depth)? {
                 Match::Yes => return Ok(Match::Yes),
                 Match::Dead => break,
                 Match::No => {}
+            }
+            if sink.is_some() {
+                parent_depth -= 1;
+                if parent_depth <= covered { break; }
             }
             if next.marks.is_some_and(|m| c == m.root) { next = Self { marks: None, ..next }; }
             current = self.parent(c);
@@ -606,7 +616,7 @@ impl Matcher<'_> {
 
     fn matches_list(&self, id: InstanceId, list: &[Selector], scope: Option<InstanceId>) -> LuaResult<bool> {
         for selector in list {
-            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope, None)? == Match::Yes {
+            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope, None, 0)? == Match::Yes {
                 return Ok(true);
             }
         }
@@ -634,11 +644,43 @@ impl Matcher<'_> {
         if let Some(marked) = marks.lists.borrow().get(&key) { return Ok(marked.contains(&id)); }
         let mixed = list.iter().any(|s| s.steps.first().is_some_and(|st| st.child_only))
             && list.iter().any(|s| s.steps.first().is_some_and(|st| !st.child_only));
-        let mut sink = MarkSink { marks: FxHashSet::default(), direct: mixed.then(FxHashSet::default), visited: FxHashSet::default() };
+        let has_climb = list.iter().any(|s| s.steps.iter().skip(1).any(|st| !st.child_only));
+        let slots = if has_climb { list.iter().map(|s| s.steps.len()).sum() } else { 0 };
+        debug_assert!(slots <= HAS_MARK_MAX_STEPS);
+        let mut sink = MarkSink {
+            marks: FxHashSet::default(),
+            direct: mixed.then(FxHashSet::default),
+            watermarks: [0; HAS_MARK_MAX_STEPS],
+            base: 0,
+        };
+        let (mut cursor, mut depth) = (marks.root, 0u32);
         self.walk(marks.root, |node| {
+            if slots > 0 {
+                // In preorder the next node's parent is the last common ancestor with the previous
+                // node. Keep only the exhausted prefix they share. Each edge is climbed at most once.
+                let state = self.engine.state.borrow();
+                let dom = &state.dom;
+                let p = dom.at(node).parent.expect("walk visits descendants");
+                if cursor != p {
+                    while cursor != p {
+                        #[cfg(test)]
+                        tests::count_visit();
+                        cursor = dom.at(cursor).parent.expect("previous path contains parent");
+                        depth -= 1;
+                    }
+                    for w in &mut sink.watermarks[..slots] {
+                        *w = (*w).min(depth);
+                    }
+                }
+                cursor = node;
+                depth += 1;
+            }
+            let mut base = 0;
             for selector in list {
                 if let Some(last) = selector.steps.len().checked_sub(1) {
-                    self.match_from(node, &selector.steps, last, Some(marks.root), Some(&mut sink))?;
+                    sink.base = base;
+                    self.match_from(node, &selector.steps, last, Some(marks.root), Some(&mut sink), depth)?;
+                    base += selector.steps.len();
                 }
             }
             Ok(true)
@@ -1232,5 +1274,91 @@ mod tests {
             check(&format!("Folder:has(#Tip:not({}))", vec!["TextLabel"; n - 1].join(" > ")), lists);
             check(&format!("Folder:has(Folder:has({}#Tip))", "#Nope, ".repeat(n - 2)), lists * 2);
         }
+    }
+
+    /// DFS prefix watermarks avoid re-probing exhausted ancestors across deep chains and multi-arm sibling brooms,
+    /// preserve exact results on multi-tail/sibling-diverging branches, keep 32-step/32-list bounds, and keep Luau
+    /// work accounting unchanged.
+    #[test]
+    fn has_climb_watermark_avoids_reprobes_and_preserves_branching_bounds_and_work() {
+        let emu = emulator();
+        let (lua, eng, ws) = (&*emu.lua, &emu.engine, emu.engine.world().workspace);
+        let run = |s: &str, root, mode| counts(mode, || Query::parse(s).unwrap().descendants(lua, eng, root).unwrap());
+
+        // 1. Deep 2,000-node chain: fast exit at depth 1 and pre-parent stop avoid re-probing the prior ancestor
+        // (2,000 collect + 2,000 mark walk + 1,999 climbs = 5,999; visited-set re-probes hit 7,999).
+        let deep = child(eng, "Folder", "WmDeep", ws);
+        chain(eng, deep, 2000);
+        let (out, v, m, l) = run("Folder:has(Model >> Folder)", deep, 2);
+        assert!(out.is_empty() && m == 0 && l == 1 && v <= 6_000, "deep chain: v={v} m={m} l={l}");
+
+        // 2. 1,000-deep spine + 1,000 sibling Part leaves with 10 `>>` arms (20 steps <= 32): shared boundary step +
+        // 0-visit fast exit across all 10 arms (14,999 visits; visited-set re-probes every arm for 24,000 visits).
+        let broom = child(eng, "Folder", "WmBroom", ws);
+        let tip = chain(eng, broom, 1000);
+        for j in 0..1000 { child(eng, "Part", &format!("P{j}"), tip); }
+        let arms10 = format!("Folder:has({})", (0..10).map(|i| format!("TextLabel#T{i} >> Part")).collect::<Vec<_>>().join(", "));
+        let (b_out, bv, bm, bl) = run(&arms10, broom, 2);
+        assert!(b_out.is_empty() && bm == 0 && bl == 1 && bv <= 16_000, "10-arm broom: bv={bv} bm={bm} bl={bl}");
+
+        // 3. Multi-tail + sibling divergence after early `Match::Dead` inside `>` (`> .A >> .B > .C >> .D`,
+        // `.A > .B >> .C > .D >> .E`, and mixed `>`/`>>` multi-tail arms) across every divergence depth 0..=4.
+        let tag = |id, t: &str| crate::instance::add_tag(&mut eng.state.borrow_mut(), id, crate::value::Str::from(t));
+        for div in 0usize..=4 {
+            let br = child(eng, "Folder", &format!("WmDiv{div}"), ws);
+            let mut spine = vec![br];
+            for d in 1usize..=5 {
+                let n = child(eng, "Folder", &format!("S{d}"), *spine.last().unwrap());
+                if d == 1 || d == 3 { tag(n, "A"); }
+                if d.is_multiple_of(2) || d == 3 { tag(n, "B"); }
+                if d >= 2 { tag(n, "C"); }
+                if d >= 4 { tag(n, "D"); }
+                spine.push(n);
+            }
+            let l1 = child(eng, "Folder", "L1", *spine.last().unwrap());
+            for t in ["D", "E"] { tag(l1, t); }
+            let sb1 = child(eng, "Folder", "SB1", spine[div]);
+            for t in ["A", "B", "C"] { tag(sb1, t); }
+            let sb2 = child(eng, "Folder", "SB2", sb1);
+            for t in ["B", "C", "D"] { tag(sb2, t); }
+            let l2 = child(eng, "Folder", "L2", sb2);
+            for t in ["D", "E"] { tag(l2, t); }
+            let nodes = eng.state.borrow().dom.descendants(br);
+            for q in [
+                "Folder:has(> .A >> .B > .C >> .D)",
+                "Folder:has(.A > .B >> .C > .D >> .E)",
+                "Folder:has(> .A >> .B >> .C, .A >> .B >> .C)",
+                "Folder:has(.A >> .B > .C, > .A > .B >> .C)",
+            ] {
+                check_diff(&emu, br, &nodes, q, &format!("div={div} {q}"));
+            }
+        }
+
+        // 4. Exact 32-step / 33-step `>>` bound preserved (31 climbs allowed, 32 climbs falls back to direct walk).
+        let b32 = child(eng, "Folder", "WmBound32", ws);
+        chain(eng, b32, 40);
+        let q32_all = format!("Folder:has({})", vec!["Folder"; 32].join(" >> "));
+        let (a32, _, _, l32) = run(&q32_all, b32, 2);
+        assert_eq!((a32.len(), l32), (8, 1), "32-step all-Folder >>");
+        let q32_named = format!("Folder:has({})", (1..=32).map(|i| format!("#F{i}")).collect::<Vec<_>>().join(" >> "));
+        let q33_named = format!("Folder:has({})", (1..=33).map(|i| format!("#F{i}")).collect::<Vec<_>>().join(" >> "));
+        let ((o32, _, _, ls32), (r32, _, _, _)) = (run(&q32_named, b32, 2), run(&q32_named, b32, 1));
+        let ((o33, v33, m33, ls33), (r33, rv33, _, _)) = (run(&q33_named, b32, 0), run(&q33_named, b32, 1));
+        assert!(o32 == r32 && o32.len() == 1 && ls32 == 1);
+        assert!(o33 == r33 && o33.len() == 1 && ls33 == 0 && m33 == 0 && v33 == rv33);
+
+        // 5. Luau `QueryDescendants` work accounting is identical across adaptive, direct, and forced-watermark modes.
+        let luau_work = |mode: u8, expected_lists: usize| {
+            let e = emulator();
+            let r = child(&e.engine, "Folder", "WRoot", e.engine.world().workspace);
+            chain(&e.engine, r, 400);
+            let before = e.engine.state.borrow().sched.work_total();
+            let (_, _, _, lists) = counts(mode, || e.run("W", r#"assert(#workspace.WRoot:QueryDescendants("Folder:has(Model >> Folder)") == 0)"#).unwrap().finish(&e.lua, &e.engine).unwrap());
+            assert_eq!(lists, expected_lists, "mode={mode}");
+            e.engine.state.borrow().sched.work_total() - before
+        };
+        let direct_work = luau_work(1, 0);
+        assert_eq!(luau_work(0, 1), direct_work);
+        assert_eq!(luau_work(2, 1), direct_work);
     }
 }
