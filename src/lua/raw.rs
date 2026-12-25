@@ -2547,7 +2547,11 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 let mut looked = 0;
                 let hidden = crate::services::studio_view::hidden_from(engine, state);
                 let found = linstance::find_first_child_counting(engine, id, Some(&name), recursive, &mut looked, hidden.as_deref());
-                linstance::charge_find(engine, looked, recursive);
+                let seconds = linstance::find_charge_seconds(looked, recursive);
+                if seconds > 0.0 {
+                    api.charge(seconds);
+                    crate::boundary::add_cost(seconds);
+                }
                 push_optional_instance(state, api, engine, found)
             }
             Base::IsA => {

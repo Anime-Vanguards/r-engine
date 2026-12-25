@@ -371,8 +371,8 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
     if state.physics.is_some() { crate::world::physics::events::signal_created(state, id, name, signal); }
     state
         .dom
-        .at_mut(id)
-        .cold_mut().signals
+        .cold_mut_quiet(id)
+        .signals
         .get_or_insert_with(Box::default)
         .events
         .push((name, signal));
@@ -403,8 +403,8 @@ pub fn property_signal(state: &mut State, reflection: &Reflection, id: InstanceI
     let signal = state.signals.create_labelled(Str::from(changed.as_str()), Str::from(format!("Object.{changed}").as_str()));
     state
         .dom
-        .at_mut(id)
-        .cold_mut().signals
+        .cold_mut_quiet(id)
+        .signals
         .get_or_insert_with(Box::default)
         .properties
         .push((name, signal));
@@ -419,7 +419,7 @@ pub fn styled_signal(state: &mut State, reflection: &Reflection, id: InstanceId,
     }
     let changed = format!("{}Changed", reflection.name(name));
     let signal = state.signals.create_labelled(Str::from(changed.as_str()), Str::from(format!("Object.{changed}").as_str()));
-    state.dom.at_mut(id).cold_mut().signals.get_or_insert_with(Box::default).styled.push((name, signal));
+    state.dom.cold_mut_quiet(id).signals.get_or_insert_with(Box::default).styled.push((name, signal));
     signal
 }
 
@@ -434,8 +434,8 @@ pub fn attribute_signal(state: &mut State, id: InstanceId, name: &Str) -> Signal
     let signal = state.signals.create_labelled(Str::new(&changed), Str::new(&label));
     state
         .dom
-        .at_mut(id)
-        .cold_mut().signals
+        .cold_mut_quiet(id)
+        .signals
         .get_or_insert_with(Box::default)
         .attributes
         .push((name.clone(), signal));
@@ -1964,22 +1964,21 @@ impl KeptTree {
 /// SetAttribute after type validation: stores (or removes) and fires AttributeChanged plus the
 /// attribute's own signal when the value changed.
 pub fn set_attribute(state: &mut State, reflection: &Reflection, id: InstanceId, name: Str, value: Value) {
-    let instance = state.dom.at_mut(id);
     // (an Instance attribute keeps its instance as an instance property does: lua::raw's collector walks both)
     if value.references_instance() {
-        instance.flags |= flags::HOLDS_REFS;
+        state.dom.set_flag_quiet(id, flags::HOLDS_REFS, true);
     }
-    let index = instance.cold().attributes.iter().position(|(n, _)| *n == name);
+    let index = state.dom.at(id).cold().attributes.iter().position(|(n, _)| *n == name);
     match (index, value.is_nil()) {
-        (Some(index), _) if instance.cold().attributes.as_slice()[index].1.same(&value) => return,
+        (Some(index), _) if state.dom.at(id).cold().attributes.as_slice()[index].1.same(&value) => return,
         (None, true) => return,
         (Some(index), true) => {
-            instance.cold_mut().attributes.own_mut().remove(index);
+            state.dom.cold_mut_quiet(id).attributes.own_mut().remove(index);
         }
-        (Some(index), false) => instance.cold_mut().attributes.own_mut()[index].1 = value,
-        (None, false) => instance.cold_mut().attributes.own_mut().push((name.clone(), value)),
+        (Some(index), false) => state.dom.cold_mut_quiet(id).attributes.own_mut()[index].1 = value,
+        (None, false) => state.dom.cold_mut_quiet(id).attributes.own_mut().push((name.clone(), value)),
     }
-    instance.version = instance.version.wrapping_add(1);
+    state.dom.bump_instance_version_quiet(id);
     let _ = reflection;
     if let Some(signal) = existing_event(state, id, K::AttributeChanged as NameId) {
         fire_measured(state, signal, vec![Value::String(name.clone())], SignalKind::Attribute);
@@ -1996,7 +1995,7 @@ pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
     if state.dom.at(id).cold().tags.contains(&tag) {
         return;
     }
-    state.dom.at_mut(id).cold_mut().tags.push(tag.clone());
+    state.dom.cold_mut_quiet(id).tags.push(tag.clone());
     state.dom.bump_version(id);
     super::services::tag_added(state, id, &tag);
     super::services::collections::tag_changed(state, id);
@@ -2019,7 +2018,7 @@ pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
     let Some(index) = state.dom.at(id).cold().tags.iter().position(|t| t == tag) else {
         return;
     };
-    let tags = &mut state.dom.at_mut(id).cold_mut().tags;
+    let tags = &mut state.dom.cold_mut_quiet(id).tags;
     tags.remove(index);
     state.dom.bump_version(id);
     super::services::tag_removed(state, id, tag);

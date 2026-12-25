@@ -567,9 +567,7 @@ impl Spatial {
             if self.slots.get(part.index as usize) == Some(&(world + 1, entry + 1)) {
                 self.slots[part.index as usize] = (0, 0);
             }
-            if let Some(instance) = dom.get_mut(part) {
-                instance.flags &= !(flags::INDEXED | flags::LOGGED);
-            }
+            dom.clear_flags_quiet(part, flags::INDEXED | flags::LOGGED);
         }
         self.free_worlds.push(world);
     }
@@ -861,9 +859,7 @@ pub(crate) fn wait_out(state: &mut State, reflection: &crate::Reflection, root: 
             for other in gone {
                 let id = state.spatial.index(world).parts[other as usize];
                 state.spatial.remove(world, other, frame);
-                if let Some(instance) = state.dom.get_mut(id) {
-                    instance.flags &= !(flags::INDEXED | flags::LOGGED);
-                }
+                state.dom.clear_flags_quiet(id, flags::INDEXED | flags::LOGGED);
             }
             return;
         }
@@ -887,9 +883,7 @@ pub(crate) fn wait_out(state: &mut State, reflection: &crate::Reflection, root: 
         held.anchored = held.anchored.saturating_sub(1);
     }
     state.spatial.remove(world, entry, frame);
-    if let Some(instance) = state.dom.get_mut(part) {
-        instance.flags &= !(flags::INDEXED | flags::LOGGED);
-    }
+    state.dom.clear_flags_quiet(part, flags::INDEXED | flags::LOGGED);
 }
 
 /// What a write left for the settle at its end ([`settle`]): the subtree a Parent write moved and the parts it brought into waits
@@ -1794,7 +1788,7 @@ fn put(state: &mut State, engine: &Engine, names: Names, world: u32, part: Insta
     // (the Workspace's log keeps the writes of the parts its index holds from their first read: a part that came into the wait is
     // read here before it is taken in)
     if root == workspace {
-        state.dom.at_mut(part).flags |= flags::INDEXED;
+        state.dom.set_flag_quiet(part, flags::INDEXED, true);
     }
 }
 
@@ -1977,8 +1971,9 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
         }
     }
     for &id in &written {
-        let Some(instance) = state.dom.get_mut(id) else { continue };
-        instance.flags &= !flags::LOGGED;
+        if !state.dom.clear_flags_quiet(id, flags::LOGGED) {
+            continue;
+        }
         if state.spatial.holder(id).is_some_and(|(holder, _)| holder == world) {
             put(state, engine, names, world, id, had_unfiled);
         }
@@ -2154,7 +2149,7 @@ fn walk_world(state: &mut State, engine: &Engine, names: Names, world: u32, root
                 let serial = state.dom.at(member).serial;
                 entries.push(state.spatial.add(world, member, entry, serial, frame));
                 if root == engine.world().workspace {
-                    state.dom.at_mut(member).flags |= flags::INDEXED;
+                    state.dom.set_flag_quiet(member, flags::INDEXED, true);
                 }
             }
             let unit = state.spatial.index_mut(world).new_unit(&entries);

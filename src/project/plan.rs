@@ -2059,6 +2059,7 @@ fn make_level(state: &mut State, reflection: &Reflection, import: u32, parent: I
         state.project.imports[import as usize].ids[index as usize] = id;
         if pending {
             state.project.lazy.insert(id, (import, index));
+            state.project.lazy_registered = state.project.lazy_registered.wrapping_add(1);
         }
         state.project.lazy_made += 1;
     }
@@ -2118,6 +2119,7 @@ fn make_as(state: &mut State, reflection: &Reflection, import: u32, index: u32, 
     state.project.imports[import as usize].ids[index as usize] = target;
     if pending {
         state.project.lazy.insert(target, (import, index));
+        state.project.lazy_registered = state.project.lazy_registered.wrapping_add(1);
     }
     // (the instances its values reference first, which may make its children)
     let targets: Vec<u32> = plan.references(index).collect();

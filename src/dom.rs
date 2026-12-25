@@ -1187,6 +1187,9 @@ pub struct Dom {
     /// The children of wide parents by name, built for the parents that are searched by name and kept as their lists
     /// change ([`Dom::find_child_counting`])
     child_names: std::cell::RefCell<ChildNames>,
+    /// Bounded lazy first-match indexes for recursive `FindFirstChild(..., true)` roots
+    /// (`lua::instance::find_first_child_counting`), invalidated on any mutation inside the indexed subtree
+    recursive_names: std::cell::RefCell<RecursiveNames>,
 }
 
 /// The fewest children a parent's names are indexed from: below it a search of the list is a handful of compares
@@ -1324,6 +1327,95 @@ thread_local! {
     pub(crate) static VERIFY_CHILD_NAMES: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     /// How many finds this thread's doms answered from an index
     pub(crate) static INDEXED_FINDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Whether an indexed recursive FindFirstChild lookup is cross-checked against plain search
+    pub(crate) static VERIFY_RECURSIVE_NAMES: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// How many recursive FindFirstChild calls this thread's doms answered from a recursive index
+    pub(crate) static RECURSIVE_INDEXED_FINDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Fewest descendants a root's subtree must hold before building a recursive first-match index:
+/// smaller trees finish a single-borrow walk in tens of nanoseconds without hash-table overhead.
+const RECURSIVE_INDEX_MIN_NODES: usize = 32;
+/// Most descendants a single recursive index covers.
+const RECURSIVE_INDEX_MAX_NODES: usize = 250_000;
+/// Most roots simultaneously holding a built recursive index per Dom.
+const RECURSIVE_INDEX_MAX_ROOTS: usize = 32;
+/// Total distinct name entries held across all built recursive indexes in one Dom.
+const RECURSIVE_INDEX_MAX_TOTAL_ENTRIES: usize = 131_072;
+/// Cap on tracked search-debt roots so one-shot searches over thousands of roots stay bounded.
+const RECURSIVE_DEBT_CAP: usize = 256;
+/// Cap on the clean-ancestor set used to make unrelated-subtree invalidations O(1) amortized.
+const RECURSIVE_CLEAN_CAP: usize = 4_096;
+
+/// External readiness state stamped on a [`RecursiveIndex`]: if any counter advances (a new
+/// starting holder noted, a new manifest bundle registered, a new lazy plan node inserted) or a
+/// Studio snapshot exists without every indexed node already materialized, the index is discarded.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct RecursiveStamp {
+    pub has_studio: bool,
+    pub starting_noted: u32,
+    pub bundles_registered: u32,
+    pub lazy_registered: u32,
+}
+
+#[derive(Default)]
+struct RecursiveNames {
+    built: FxHashMap<u32, RecursiveIndex>,
+    total_entries: usize,
+    clock: u64,
+    debt: FxHashMap<u32, RecursiveDebt>,
+    /// Nodes guaranteed to be neither in `built` nor under any ancestor in `built`.
+    /// Cleared whenever a new root enters `built` or a raw `&mut Instance` borrow invalidates.
+    clean: FxHashSet<InstanceId>,
+    scratch: Vec<InstanceId>,
+}
+
+impl RecursiveNames {
+    #[inline]
+    fn active(&self) -> bool {
+        !self.built.is_empty()
+    }
+
+    fn clear_for_standby(&mut self) {
+        self.built.clear();
+        self.built.shrink_to_fit();
+        self.total_entries = 0;
+        self.debt.clear();
+        self.debt.shrink_to_fit();
+        self.clean.clear();
+        self.clean.shrink_to_fit();
+        self.scratch.clear();
+        self.scratch.shrink_to_fit();
+    }
+}
+
+struct RecursiveDebt {
+    generation: u32,
+    searches: u32,
+    compared: u32,
+    next_try: u32,
+    backoff: u8,
+}
+
+struct RecursiveIndex {
+    generation: u32,
+    starting_noted: u32,
+    bundles_registered: u32,
+    lazy_registered: u32,
+    all_materialized: bool,
+    miss_looked: u32,
+    distinct: usize,
+    uses: u32,
+    backoff: u8,
+    last_use: u64,
+    entries: FxHashMap<u64, RecursiveEntry>,
+}
+
+#[allow(clippy::box_collection)] // keeps RecursiveEntry at 16 bytes for the common One variant
+enum RecursiveEntry {
+    One(InstanceId, u32),
+    /// Only allocated on an actual 64-bit FxHash collision between distinct names.
+    Many(Box<Vec<(InstanceId, u32)>>),
 }
 
 /// What is above an instance's home ([`Dom::homes_above`]): the outermost home its homes lead to (the last of them, which is in
@@ -1520,6 +1612,7 @@ impl Dom {
             self.world_walk.clear();
             self.world_walk.shrink_to_fit();
         }
+        self.recursive_names.get_mut().clear_for_standby();
     }
 
     /// Whether `id` is one of the harness's own scripts ([`Dom::set_harness_owned`]): its slot's bit, for its live generation (a
@@ -1775,7 +1868,7 @@ impl Dom {
             Some(Value::String(name)) => name.clone(),
             _ => Str::from(&*reflection.class(class).name),
         };
-        let instance = self.at_mut(id);
+        let instance = self.slot_mut(id);
         instance.class = class;
         // (an instance with no stored name reads its class's: it has the name already unless the class's differs)
         let renamed = instance.stored(K::Name as NameId).is_none() && instance.name != default_name;
@@ -1784,6 +1877,7 @@ impl Dom {
             self.rename(id, default_name);
             self.name_version = self.name_version.wrapping_add(1);
         }
+        self.invalidate_recursive(id);
         self.structure_version += 1;
         self.write_version += 1;
         self.shape_changed(id);
@@ -2134,6 +2228,22 @@ impl Dom {
             names.built.remove(&id.index);
             names.debt.remove(&id.index);
         }
+        if let Some(parent) = instance.parent {
+            self.invalidate_recursive(parent);
+        }
+        {
+            let rnames = self.recursive_names.get_mut();
+            if !(rnames.built.is_empty() && rnames.debt.is_empty() && rnames.clean.is_empty()) {
+                if let Some(removed) = rnames.built.remove(&id.index) {
+                    rnames.total_entries -= removed.distinct;
+                    if rnames.built.is_empty() {
+                        rnames.clean.clear();
+                    }
+                }
+                rnames.debt.remove(&id.index);
+                rnames.clean.remove(&id);
+            }
+        }
         if !self.home_classes.is_empty() {
             if self.home_classes.get(instance.class as usize).copied().unwrap_or(false) {
                 if let Some(old_home) = self.homes[id.index as usize] {
@@ -2253,12 +2363,38 @@ impl Dom {
     }
 
     #[inline]
-    pub fn get_mut(&mut self, id: InstanceId) -> Option<&mut Instance> {
+    fn slot_mut_opt(&mut self, id: InstanceId) -> Option<&mut Instance> {
         let slot = self.slots.get_mut(id.index as usize)?;
         if slot.generation != id.generation {
             return None;
         }
         slot.instance.as_mut()
+    }
+
+    #[inline]
+    fn slot_mut(&mut self, id: InstanceId) -> &mut Instance {
+        self.slot_mut_opt(id).expect("stale instance id")
+    }
+
+    #[inline]
+    fn invalidate_raw(&mut self, id: InstanceId) {
+        if self.recursive_names.get_mut().active() {
+            self.invalidate_recursive_raw(id);
+        }
+        if self.child_names.get_mut().indexed() {
+            let parent = self.get(id).and_then(|instance| instance.parent);
+            let names = self.child_names.get_mut();
+            names.built.remove(&id.index);
+            if let Some(parent) = parent {
+                names.built.remove(&parent.index);
+            }
+        }
+    }
+
+    #[inline]
+    pub fn get_mut(&mut self, id: InstanceId) -> Option<&mut Instance> {
+        self.invalidate_raw(id);
+        self.slot_mut_opt(id)
     }
 
     /// The instance behind a live id (panics on a stale id: an engine bug).
@@ -2269,7 +2405,40 @@ impl Dom {
 
     #[inline]
     pub fn at_mut(&mut self, id: InstanceId) -> &mut Instance {
-        self.get_mut(id).expect("stale instance id")
+        self.invalidate_raw(id);
+        self.slot_mut(id)
+    }
+
+    /// Sets or clears a flag that cannot affect recursive `FindFirstChild` lookup (`MATERIALIZED`,
+    /// `INDEXED`, `LOGGED`, `HOLDS_REFS`), without invalidating recursive descendant indexes.
+    #[inline]
+    pub(crate) fn set_flag_quiet(&mut self, id: InstanceId, flag: u16, on: bool) {
+        debug_assert_eq!(flag & (flags::LAZY_PENDING | flags::BUNDLE_ROOT | flags::STUDIO_ONLY), 0);
+        self.slot_mut(id).set_flag(flag, on);
+    }
+
+    /// Clears non-structural flags on a live instance (returns whether the id was live),
+    /// without invalidating recursive descendant indexes.
+    #[inline]
+    pub(crate) fn clear_flags_quiet(&mut self, id: InstanceId, mask: u16) -> bool {
+        debug_assert_eq!(mask & (flags::LAZY_PENDING | flags::BUNDLE_ROOT | flags::STUDIO_ONLY), 0);
+        let Some(instance) = self.slot_mut_opt(id) else { return false };
+        instance.flags &= !mask;
+        true
+    }
+
+    /// Mutable access to an instance's [`Cold`] block (attributes, tags, signals, callbacks),
+    /// which cannot alter name, hierarchy, class, or lazy/bundle flags.
+    #[inline]
+    pub(crate) fn cold_mut_quiet(&mut self, id: InstanceId) -> &mut Cold {
+        self.slot_mut(id).cold_mut()
+    }
+
+    /// Bumps an instance's own `version` counter without invalidating recursive descendant indexes.
+    #[inline]
+    pub(crate) fn bump_instance_version_quiet(&mut self, id: InstanceId) {
+        let instance = self.slot_mut(id);
+        instance.version = instance.version.wrapping_add(1);
     }
 
     /// The id stored in slot `index` (for walks keyed by slot).
@@ -2389,16 +2558,20 @@ impl Dom {
 
     fn link(&mut self, child: InstanceId, parent: InstanceId) {
         self.touch_rigs(parent);
-        let parent_instance = self.at_mut(parent);
+        let parent_instance = self.slot_mut(parent);
         let place = parent_instance.children.slots.len() as u32;
         parent_instance.children.slots.push(child);
         parent_instance.child_version = parent_instance.child_version.wrapping_add(1);
-        let instance = self.at_mut(child);
+        let instance = self.slot_mut(child);
         instance.parent = Some(parent);
         instance.place = place;
         if self.child_names.get_mut().indexed() {
             let key = name_key(self.at(child).name.as_bytes());
             self.edit_child_names(parent, 1, |index| index.insert(key, place));
+        }
+        if self.recursive_names.get_mut().active() {
+            self.invalidate_recursive(parent);
+            self.drop_recursive_root(child);
         }
         self.structure_version += 1;
         self.shape_attached(child, parent);
@@ -2428,16 +2601,16 @@ impl Dom {
         let mut searched = 0;
         let taken = self.place_in(parent, child);
         if let Some(place) = taken {
-            let moved = self.at_mut(parent).children.take(place);
+            let moved = self.slot_mut(parent).children.take(place);
             if !moved.is_empty() {
                 searched = place;
             }
             for at in moved {
                 let id = self.at(parent).children.slots[at];
-                self.at_mut(id).place = at as u32;
+                self.slot_mut(id).place = at as u32;
             }
         }
-        let parent_instance = self.at_mut(parent);
+        let parent_instance = self.slot_mut(parent);
         parent_instance.child_version = parent_instance.child_version.wrapping_add(1);
         if let Some(place) = taken
             && self.child_names.get_mut().indexed()
@@ -2452,7 +2625,11 @@ impl Dom {
             let place = place as u32;
             self.edit_child_names(parent, 1, |index| index.remove(key, place) && moved.is_none_or(|moved| index.remove(moved, last) && index.insert(moved, place)));
         }
-        self.at_mut(child).parent = None;
+        self.slot_mut(child).parent = None;
+        if self.recursive_names.get_mut().active() {
+            self.invalidate_recursive(parent);
+            self.drop_recursive_root(child);
+        }
         self.structure_version += 1;
         self.shape_changed(parent);
         searched
@@ -2470,11 +2647,13 @@ impl Dom {
     pub fn hand_children(&mut self, from: InstanceId, to: InstanceId) {
         self.forget_child_names(from);
         self.forget_child_names(to);
-        let children = std::mem::take(&mut self.at_mut(from).children);
+        let children = std::mem::take(&mut self.slot_mut(from).children);
         for &child in &children {
-            self.at_mut(child).parent = Some(to);
+            self.slot_mut(child).parent = Some(to);
         }
-        self.at_mut(to).children = children;
+        self.slot_mut(to).children = children;
+        self.invalidate_recursive(from);
+        self.invalidate_recursive(to);
         self.shape_changed(from);
         self.shape_changed(to);
     }
@@ -2483,13 +2662,14 @@ impl Dom {
     /// its new place. Moves nothing's version: the caller bumps `child_version` and `structure_version` when anything moved.
     pub fn reorder_children(&mut self, parent: InstanceId, order: &[InstanceId]) {
         self.forget_child_names(parent);
-        let mut children = std::mem::take(&mut self.at_mut(parent).children);
+        let mut children = std::mem::take(&mut self.slot_mut(parent).children);
         children.slots.clear();
         children.slots.extend_from_slice(order);
         for (place, &child) in children.slots.iter().enumerate() {
-            self.at_mut(child).place = place as u32;
+            self.slot_mut(child).place = place as u32;
         }
-        self.at_mut(parent).children = children;
+        self.slot_mut(parent).children = children;
+        self.invalidate_recursive(parent);
         self.shape_changed(parent);
     }
 
@@ -2502,7 +2682,7 @@ impl Dom {
         let mut order = first.to_vec();
         order.extend(children.iter().filter(|child| !first.contains(child)));
         self.reorder_children(parent, &order);
-        let instance = self.at_mut(parent);
+        let instance = self.slot_mut(parent);
         instance.child_version = instance.child_version.wrapping_add(1);
         self.structure_version += 1;
     }
@@ -2512,16 +2692,21 @@ impl Dom {
         self.touch_rigs(parent);
         self.forget_child_names(parent);
         let place = self.place_in(parent, old);
-        let parent_instance = self.at_mut(parent);
+        let parent_instance = self.slot_mut(parent);
         if let Some(place) = place {
             parent_instance.children.slots[place] = new;
         }
         parent_instance.child_version = parent_instance.child_version.wrapping_add(1);
-        self.at_mut(old).parent = None;
-        let instance = self.at_mut(new);
+        self.slot_mut(old).parent = None;
+        let instance = self.slot_mut(new);
         instance.parent = Some(parent);
         if let Some(place) = place {
             instance.place = place as u32;
+        }
+        if self.recursive_names.get_mut().active() {
+            self.invalidate_recursive(parent);
+            self.drop_recursive_root(old);
+            self.drop_recursive_root(new);
         }
         self.structure_version += 1;
         self.shape_attached(new, parent);
@@ -2862,6 +3047,338 @@ impl Dom {
         answer
     }
 
+    /// Looks up `name` in `root`'s built recursive first-match index if present and still valid for
+    /// `stamp`, returning `(first_match, exact_looked)`. Returns `None` if `root` is not indexed or
+    /// its external stamp moved (evicting the stale entry).
+    pub(crate) fn find_recursive_indexed(&self, root: InstanceId, name: Option<&[u8]>, stamp: RecursiveStamp) -> Option<(Option<InstanceId>, usize)> {
+        let mut names = self.recursive_names.borrow_mut();
+        if !names.active() {
+            return None;
+        }
+        let next_clock = names.clock.wrapping_add(1);
+        let answer = {
+            let index = names.built.get_mut(&root.index)?;
+            let valid = index.generation == root.generation
+                && index.starting_noted == stamp.starting_noted
+                && index.bundles_registered == stamp.bundles_registered
+                && index.lazy_registered == stamp.lazy_registered
+                && (!stamp.has_studio || index.all_materialized);
+            if !valid {
+                let removed = names.built.remove(&root.index).expect("checked");
+                names.total_entries -= removed.distinct;
+                if names.built.is_empty() {
+                    names.clean.clear();
+                }
+                return None;
+            }
+            index.uses = index.uses.saturating_add(1);
+            if index.uses >= 4 {
+                index.backoff = 0;
+            }
+            index.last_use = next_clock;
+            match name {
+                Some(name) => match index.entries.get(&name_key(name)) {
+                    None => (None, index.miss_looked as usize),
+                    Some(&RecursiveEntry::One(found, looked)) => {
+                        if self.at(found).name.as_bytes() == name {
+                            (Some(found), looked as usize)
+                        } else {
+                            (None, index.miss_looked as usize)
+                        }
+                    }
+                    Some(RecursiveEntry::Many(list)) => match list.iter().find(|&&(found, _)| self.at(found).name.as_bytes() == name) {
+                        Some(&(found, looked)) => (Some(found), looked as usize),
+                        None => (None, index.miss_looked as usize),
+                    },
+                },
+                None => (None, index.miss_looked as usize),
+            }
+        };
+        names.clock = next_clock;
+        #[cfg(test)]
+        RECURSIVE_INDEXED_FINDS.with(|count| count.set(count.get() + 1));
+        Some(answer)
+    }
+
+    /// Records a plain recursive search of `root` that compared `compared` descendant names and
+    /// lazily builds a bounded first-match index once `root` is repeatedly searched and its entire
+    /// subtree passes `is_ready` (no unmade lazy plans, pending bundles, waiting starting holders,
+    /// or unmaterialized Studio snapshot nodes).
+    pub(crate) fn note_recursive_search(
+        &self,
+        root: InstanceId,
+        compared: usize,
+        stamp: RecursiveStamp,
+        mut is_ready: impl FnMut(&Dom, InstanceId) -> bool,
+    ) {
+        if self.get(root).is_none_or(|instance| instance.children.is_empty()) {
+            return;
+        }
+        let mut names = self.recursive_names.borrow_mut();
+        if names.built.contains_key(&root.index) {
+            return;
+        }
+        if names.debt.len() >= RECURSIVE_DEBT_CAP && !names.debt.contains_key(&root.index) {
+            names.debt.clear();
+        }
+        let debt = names.debt.entry(root.index).or_insert(RecursiveDebt {
+            generation: root.generation,
+            searches: 0,
+            compared: 0,
+            next_try: RECURSIVE_INDEX_MIN_NODES as u32,
+            backoff: 0,
+        });
+        if debt.generation != root.generation {
+            *debt = RecursiveDebt {
+                generation: root.generation,
+                searches: 0,
+                compared: 0,
+                next_try: RECURSIVE_INDEX_MIN_NODES as u32,
+                backoff: 0,
+            };
+        }
+        debt.searches = debt.searches.saturating_add(1);
+        debt.compared = debt.compared.saturating_add(compared.min(u32::MAX as usize) as u32);
+        if debt.searches < 2 || debt.compared < debt.next_try {
+            return;
+        }
+        let budget = (debt.compared as usize).saturating_mul(2).min(RECURSIVE_INDEX_MAX_NODES);
+        let backoff = debt.backoff;
+        let names = &mut *names;
+        names.scratch.clear();
+        names.scratch.push(root);
+        let mut descendants: usize = 0;
+        let mut all_materialized = true;
+        let mut eligible = true;
+        let mut exceeded_budget = false;
+        while let Some(node) = names.scratch.pop() {
+            if !is_ready(self, node) {
+                eligible = false;
+                break;
+            }
+            let instance = self.at(node);
+            all_materialized &= instance.has(flags::MATERIALIZED);
+            let children = instance.children.slice();
+            descendants += children.len();
+            if descendants > budget {
+                exceeded_budget = true;
+                break;
+            }
+            names.scratch.extend(children.iter().rev().copied());
+        }
+        names.scratch.clear();
+        if !eligible {
+            if let Some(debt) = names.debt.get_mut(&root.index) {
+                let step = (debt.compared as usize).clamp(RECURSIVE_INDEX_MIN_NODES, 1024) as u32;
+                debt.next_try = debt.compared.saturating_add(step);
+            }
+            if names.scratch.capacity() > 1024 {
+                names.scratch = Vec::new();
+            }
+            return;
+        }
+        if exceeded_budget {
+            if let Some(debt) = names.debt.get_mut(&root.index) {
+                debt.next_try = if budget >= RECURSIVE_INDEX_MAX_NODES {
+                    debt.compared.saturating_add(RECURSIVE_INDEX_MAX_NODES as u32)
+                } else {
+                    (budget.min(RECURSIVE_INDEX_MAX_NODES)) as u32
+                };
+            }
+            if names.scratch.capacity() > 1024 {
+                names.scratch = Vec::new();
+            }
+            return;
+        }
+        if descendants < RECURSIVE_INDEX_MIN_NODES {
+            if let Some(debt) = names.debt.get_mut(&root.index) {
+                debt.next_try = debt.compared.saturating_add(1024);
+            }
+            return;
+        }
+        // Build the first-match index in exact `find_first_child_counting` visitation order:
+        // pop parent, inspect direct children 0..len incrementing `visited`, then push children reversed.
+        let mut entries: FxHashMap<u64, RecursiveEntry> = FxHashMap::default();
+        let mut distinct: usize = 0;
+        let mut visited: u32 = 0;
+        names.scratch.push(root);
+        while let Some(node) = names.scratch.pop() {
+            let children = self.at(node).children.slice();
+            for &child in children {
+                visited += 1;
+                let child_name = self.at(child).name.as_bytes();
+                let key = name_key(child_name);
+                let mut added = false;
+                match entries.entry(key) {
+                    std::collections::hash_map::Entry::Vacant(slot) => {
+                        slot.insert(RecursiveEntry::One(child, visited));
+                        added = true;
+                    }
+                    std::collections::hash_map::Entry::Occupied(mut slot) => match slot.get_mut() {
+                        RecursiveEntry::One(first_id, first_looked) => {
+                            if self.at(*first_id).name.as_bytes() != child_name {
+                                let existing = (*first_id, *first_looked);
+                                *slot.get_mut() = RecursiveEntry::Many(Box::new(vec![existing, (child, visited)]));
+                                added = true;
+                            }
+                        }
+                        RecursiveEntry::Many(list) => {
+                            if !list.iter().any(|&(id, _)| self.at(id).name.as_bytes() == child_name) {
+                                list.push((child, visited));
+                                added = true;
+                            }
+                        }
+                    },
+                }
+                if added {
+                    distinct += 1;
+                    if distinct > RECURSIVE_INDEX_MAX_TOTAL_ENTRIES {
+                        names.scratch.clear();
+                        if names.scratch.capacity() > 1024 {
+                            names.scratch = Vec::new();
+                        }
+                        if let Some(debt) = names.debt.get_mut(&root.index) {
+                            debt.next_try = debt.compared.saturating_add(RECURSIVE_INDEX_MAX_NODES as u32);
+                        }
+                        return;
+                    }
+                }
+            }
+            names.scratch.extend(children.iter().rev().copied());
+        }
+        if names.scratch.capacity() > 1024 {
+            names.scratch = Vec::new();
+        }
+        debug_assert_eq!(visited as usize, descendants);
+        while !names.built.is_empty()
+            && (names.built.len() >= RECURSIVE_INDEX_MAX_ROOTS || names.total_entries + distinct > RECURSIVE_INDEX_MAX_TOTAL_ENTRIES)
+        {
+            let oldest = names.built.iter().min_by_key(|(_, index)| index.last_use).map(|(&key, _)| key);
+            if let Some(key) = oldest
+                && let Some(evicted) = names.built.remove(&key)
+            {
+                names.total_entries -= evicted.distinct;
+            } else {
+                break;
+            }
+        }
+        names.debt.remove(&root.index);
+        names.clean.clear();
+        names.clock = names.clock.wrapping_add(1);
+        let last_use = names.clock;
+        names.total_entries += distinct;
+        names.built.insert(root.index, RecursiveIndex {
+            generation: root.generation,
+            starting_noted: stamp.starting_noted,
+            bundles_registered: stamp.bundles_registered,
+            lazy_registered: stamp.lazy_registered,
+            all_materialized,
+            miss_looked: visited,
+            distinct,
+            uses: 0,
+            backoff,
+            last_use,
+            entries,
+        });
+    }
+
+    #[inline]
+    fn invalidate_recursive(&mut self, start: InstanceId) {
+        if !self.recursive_names.get_mut().active() {
+            return;
+        }
+        self.invalidate_recursive_slow(start, true);
+    }
+
+    #[inline]
+    fn invalidate_recursive_parent(&mut self, id: InstanceId) {
+        if !self.recursive_names.get_mut().active() {
+            return;
+        }
+        if let Some(parent) = self.get(id).and_then(|instance| instance.parent) {
+            self.invalidate_recursive_slow(parent, true);
+        }
+    }
+
+    #[inline]
+    fn invalidate_recursive_raw(&mut self, id: InstanceId) {
+        if !self.recursive_names.get_mut().active() {
+            return;
+        }
+        self.invalidate_recursive_slow(id, false);
+    }
+
+    #[inline]
+    fn drop_recursive_root(&mut self, id: InstanceId) {
+        let names = self.recursive_names.get_mut();
+        if let Some(removed) = names.built.remove(&id.index) {
+            names.total_entries -= removed.distinct;
+            if names.built.is_empty() {
+                names.clean.clear();
+            }
+        }
+        names.clean.remove(&id);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn invalidate_recursive_slow(&mut self, start: InstanceId, allow_clean: bool) {
+        let slots = &self.slots;
+        let names = self.recursive_names.get_mut();
+        if names.built.is_empty() {
+            return;
+        }
+        let live = |id: InstanceId| slots.get(id.index as usize).filter(|slot| slot.generation == id.generation).and_then(|slot| slot.instance.as_ref());
+        if live(start).is_none() {
+            return;
+        }
+        if !allow_clean {
+            names.clean.clear();
+        } else {
+            names.scratch.clear();
+        }
+        let mut at = Some(start);
+        while let Some(node) = at {
+            if allow_clean && names.clean.contains(&node) {
+                break;
+            }
+            if let Some(removed) = names.built.remove(&node.index) {
+                names.total_entries -= removed.distinct;
+                if removed.generation == node.generation && removed.uses < 4 {
+                    let backoff = (removed.backoff + 1).min(8);
+                    let factor = 2u64 << backoff;
+                    let next_try = (u64::from(removed.miss_looked.max(RECURSIVE_INDEX_MIN_NODES as u32)).saturating_mul(factor)).min(u32::MAX as u64) as u32;
+                    if names.debt.len() < RECURSIVE_DEBT_CAP || names.debt.contains_key(&node.index) {
+                        names.debt.insert(node.index, RecursiveDebt {
+                            generation: node.generation,
+                            searches: 0,
+                            compared: 0,
+                            next_try,
+                            backoff,
+                        });
+                    }
+                }
+            }
+            if allow_clean {
+                names.scratch.push(node);
+            }
+            at = live(node).and_then(|instance| instance.parent);
+        }
+        if names.built.is_empty() {
+            names.clean.clear();
+            names.scratch.clear();
+            return;
+        }
+        if allow_clean {
+            if names.clean.len() + names.scratch.len() > RECURSIVE_CLEAN_CAP {
+                names.clean.clear();
+            }
+            for node in names.scratch.drain(..) {
+                names.clean.insert(node);
+            }
+        }
+    }
+
     pub fn find_child_of_class(&self, parent: InstanceId, class: ClassId) -> Option<InstanceId> {
         self.at(parent).children.iter().copied().find(|&child| self.at(child).class == class)
     }
@@ -2883,6 +3400,7 @@ impl Dom {
 
     /// Gives `id` the effective name `name`: its parent's index of its children's names follows.
     fn rename(&mut self, id: InstanceId, name: Str) {
+        let changed = self.at(id).name != name;
         if self.child_names.get_mut().indexed()
             && let Some(parent) = self.at(id).parent
         {
@@ -2894,7 +3412,10 @@ impl Dom {
                 self.edit_child_names(parent, 0, |index| index.remove(old, place) && index.insert(new, place));
             }
         }
-        self.at_mut(id).name = name;
+        if changed {
+            self.invalidate_recursive_parent(id);
+        }
+        self.slot_mut(id).name = name;
     }
 
     /// Lets go of `parent`'s index of its children's names: its list is edited in a way the index does not follow.
@@ -2989,7 +3510,7 @@ impl Dom {
     }
 
     pub fn bump_version(&mut self, id: InstanceId) {
-        let instance = self.at_mut(id);
+        let instance = self.slot_mut(id);
         instance.version = instance.version.wrapping_add(1);
         let (indexed, class) = (instance.flags & flags::INDEXED != 0, instance.class);
         self.write_version = self.write_version.wrapping_add(1);
@@ -3010,11 +3531,11 @@ impl Dom {
     /// of their indexes was made, so a collision-group change does not have an index read every part whose id it changed again.
     pub fn bump_version_of(&mut self, id: InstanceId, name: NameId) {
         if self.unread.contains(&name) {
-            let instance = self.at_mut(id);
+            let instance = self.slot_mut(id);
             instance.version = instance.version.wrapping_add(1);
             self.write_version = self.write_version.wrapping_add(1);
         } else {
-            let instance = self.at_mut(id);
+            let instance = self.slot_mut(id);
             instance.version = instance.version.wrapping_add(1);
             let (indexed, class) = (instance.flags & flags::INDEXED != 0, instance.class);
             self.write_version = self.write_version.wrapping_add(1);
@@ -3315,7 +3836,7 @@ impl Dom {
     #[inline]
     fn motion_changed(&mut self, id: InstanceId, changed_mask: u8, names: [NameId; 5]) {
         if changed_mask != 0 {
-            let instance = self.at_mut(id);
+            let instance = self.slot_mut(id);
             let class = instance.class;
             let changes = changed_mask.count_ones();
             instance.version = instance.version.wrapping_add(changes);

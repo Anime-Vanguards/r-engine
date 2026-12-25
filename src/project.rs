@@ -84,6 +84,8 @@ pub struct ProjectState {
     pub imports: Vec<LazyImport>,
     /// The lazily imported instances whose plan children are not made yet: (import, node)
     pub lazy: FxHashMap<InstanceId, (u32, u32)>,
+    /// Bumped whenever an instance is inserted into `lazy` (read by `Dom`'s recursive find index)
+    pub(crate) lazy_registered: u32,
     /// Instances made of lazy imports so far
     pub lazy_made: u32,
     /// While a lazy import makes everything below instances it made in a world (plan.rs make_level)
@@ -898,7 +900,7 @@ pub fn materialize(state: &mut State, reflection: &Reflection, id: InstanceId) {
     if state.dom.at(id).has(flags::MATERIALIZED) {
         return;
     }
-    state.dom.at_mut(id).set_flag(flags::MATERIALIZED, true);
+    state.dom.set_flag_quiet(id, flags::MATERIALIZED, true);
     let Some((game, index, joined)) = state.project.studio.as_ref().map(|s| (s.game, s.index.clone(), s.joined)) else { return };
     if id == game {
         return;
