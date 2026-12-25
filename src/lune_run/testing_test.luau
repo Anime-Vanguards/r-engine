@@ -39,6 +39,21 @@ assert(first.now() == 3)
 task.spawn(function() assert(task.wait() == 1 / 60) end)
 first.advance()
 
+-- New work at the current deadline joins the back of the tie, even if
+-- the callback that scheduled it fails and drain resumes on another call.
+local clock, order = testing.clock(), {}
+clock.task.delay(3, table.insert, order, 3)
+clock.task.delay(1, function()
+	clock.task.defer(table.insert, order, 2)
+	error("interrupt the drain")
+end)
+clock.task.delay(1, table.insert, order, 1)
+assert(not pcall(clock.advance, 3) and clock.now() == 1)
+clock.advance(0)
+assert(table.concat(order, ",") == "1,2")
+clock.advance(2)
+assert(table.concat(order, ",") == "1,2,3")
+
 local map = {
 	name = "Project",
 	className = "DataModel",
