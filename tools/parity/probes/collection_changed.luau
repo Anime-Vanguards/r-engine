@@ -70,13 +70,19 @@ flush("two added")
 E.Parent = nil
 F.Parent = nil
 flush("two removed")
--- a second assignment replaces the first
+-- a second assignment is refused, and the first stays
 local Handle: any = H
-Handle.OnAdded = function(Instance)
-	table.insert(Log, "second OnAdded(" .. Instance.Name .. ")")
-end
+print("second assignment " .. P.try(function()
+	Handle.OnAdded = function(Instance)
+		table.insert(Log, "second OnAdded(" .. Instance.Name .. ")")
+	end
+end))
 E.Parent = Root
-flush("replaced")
-H:Destroy()
+flush("after the second assignment")
+print("destroy " .. P.try(function()
+	H:Destroy()
+end))
 flush("destroyed")
+F.Parent = Root
+flush("added after destroy")
 Root:Destroy()
