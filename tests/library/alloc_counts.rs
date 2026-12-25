@@ -508,6 +508,72 @@ mod query_memory {
         // Only the small fixed chunk-load overhead of `emulator.run` is allowed; per-reparent allocations would be >= 2,000.
         assert!(allocs < 200, "expected ~0 per-reparent heap allocations, got {allocs} across 2,000 reparents");
     }
+
+    /// Ten ancestor steps used to cost 1.67 MB on a chain of 5,000 folders with no matches.
+    /// A side branch at each level still needs space in the ordinary traversal stack.
+    #[test]
+    fn query_descendants_has_climbs_keep_transient_memory_bounded() {
+        let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+        run(
+            &emulator,
+            "HasScenes",
+            r#"
+            local function Chain(Name, Depth, WithParts)
+                local Top = Instance.new("Folder")
+                for _ = 1, Depth do
+                    local F = Instance.new("Folder")
+                    Top.Parent = F
+                    if WithParts then Instance.new("Part", F) end
+                    Top = F
+                end
+                Top.Name = Name
+                Top.Parent = workspace
+            end
+            Chain("Chain", 5000, false)
+            Chain("Comb", 2000, true)
+
+            local Wide = Instance.new("Folder")
+            Wide.Name = "Wide"
+            for _ = 1, 40 do
+                local M = Instance.new("Model")
+                Instance.new("Part").Parent = M
+                for _ = 1, 30 do
+                    Instance.new("Frame").Parent = M
+                end
+                M.Parent = Wide
+            end
+            Wide.Parent = workspace
+
+            "#,
+        );
+        use r_engine::services::query::Query;
+        let ws = emulator.engine.world().workspace;
+        let (chain_root, wide_root, comb_root) = {
+            let state = emulator.engine.state.borrow();
+            (
+                state.dom.find_child(ws, b"Chain").unwrap(),
+                state.dom.find_child(ws, b"Wide").unwrap(),
+                state.dom.find_child(ws, b"Comb").unwrap(),
+            )
+        };
+        let chain_q = Query::parse("Folder:has(TextLabel >> Folder >> Folder >> Folder >> Folder >> Folder >> Folder >> Folder >> Folder >> Folder >> Folder)").unwrap();
+        let easy_q = Query::parse("Model:has(Part)").unwrap();
+        let comb_q = Query::parse("Folder:has(TextLabel >> Folder >> Folder >> Folder >> Folder >> Part)").unwrap();
+
+        let chain_peak = peak_during(|| {
+            assert!(chain_q.descendants(&emulator.lua, &emulator.engine, chain_root).unwrap().is_empty());
+        });
+        let easy_peak = peak_during(|| {
+            assert_eq!(easy_q.descendants(&emulator.lua, &emulator.engine, wide_root).unwrap().len(), 40);
+        });
+        let comb_peak = peak_during(|| {
+            assert!(comb_q.descendants(&emulator.lua, &emulator.engine, comb_root).unwrap().is_empty());
+        });
+        eprintln!("query :has() peak heap: deep 10x>> chain={chain_peak} B, easy wide={easy_peak} B, 2000-deep 5x>> comb={comb_peak} B");
+        assert!(chain_peak < 64_000, "deep chain allocated {chain_peak} B");
+        assert!(easy_peak < 32_000, "wide tree allocated {easy_peak} B");
+        assert!(comb_peak < 128_000, "deep comb allocated {comb_peak} B");
+    }
 }
 
 mod run_memory {
