@@ -646,12 +646,16 @@ local function KindOf(Name)
 	end
 	return nil
 end
--- The default description's (BodyTypeScale 0.3, ProportionScale 1, the others 1) friction torques, by the kind of part holding the
--- socket, as measured
-local DEFAULT_FRICTION = {
-	Hand = 16.1796341, LowerArm = 55.8828011, UpperArm = 47.9370308, Foot = 25.2530556, LowerLeg = 67.2404175, UpperTorso = 40.5195007,
-	UpperLeg = 24.0251923, Head = 37.7048035,
+-- Each kind of part's ball socket by its name (after the part's side), and the part's mass at which its friction torque is 50
+-- (SetTorque below)
+local SOCKETS = {
+	Hand = { "WristBallSocket", 0.691325665 }, LowerArm = { "ElbowBallSocket", 0.701964557 }, UpperArm = { "ShoulderBallSocket", 0.90918225 },
+	Foot = { "AnkleBallSocket", 0.436716944 }, LowerLeg = { "KneeBallSocket", 0.653893888 }, UpperLeg = { "HipBallSocket", 1.91750169 },
+	UpperTorso = { "WaistBallSocket", 2.86155868 }, Head = { "NeckBallSocket", 1.02492344 },
 }
+for _, Entry in SOCKETS do
+	Entry[2] = V(Entry[2], 0, 0).X -- (the float32 its nine digits name)
+end
 -- The description's colour of each body part (R15's and R6's)
 local COLOURS = {
 	Head = "HeadColor", UpperTorso = "TorsoColor", LowerTorso = "TorsoColor", Torso = "TorsoColor", LeftUpperArm = "LeftArmColor",
@@ -697,8 +701,20 @@ local function MoveTo(Attachment, To, Notify)
 	local _, _, _, R00, R01, R02, R10, R11, R12, R20, R21, R22 = RawGet(Attachment, "CFrame"):GetComponents()
 	RawSet(Attachment, "CFrame", CFrame.new(To.X, To.Y, To.Z, R00, R01, R02, R10, R11, R12, R20, R21, R22), not Notify)
 end
-local function Volume(Size)
-	return Size.X * Size.Y * Size.Z
+-- The MaxFrictionTorque a scaling gives a body part's ball socket: 50 times the part's Mass over its kind's mass in SOCKETS, the
+-- product and the quotient each a float32 (a vector's component is one). Fitted on recordings alone (Studio 0.751, a client and a server
+-- alike, tools/parity/probes/description_masses.luau): of the ways to round it this one gives all 378 torques, 50 is the only number (but
+-- for powers of two of it) that can, and each mass the only float32. The 280 of description_scales.luau agree. Every scaling writes it,
+-- over whatever the torque was, also where the part's size stays and where the socket is not Enabled; the Mass counts the part's own
+-- density and is 0 where the part is Massless; Workspace.Gravity plays no part. The socket is the part's child of that name: another one
+-- in the part, the body's under another name and one in a part that is not the body's keep theirs (ragdoll_torques.luau).
+local function SetTorque(Kind, Part)
+	local Entry = SOCKETS[Kind]
+	if not Entry then return end
+	local Socket = Part:FindFirstChild((string.match(Part.Name, "^Left") or string.match(Part.Name, "^Right") or "") .. Entry[1])
+	if Socket and Socket:IsA("BallSocketConstraint") then
+		Socket.MaxFrictionTorque = V(50 * Part.Mass, 0, 0).X / Entry[2]
+	end
 end
 local function BodyFactor(Kind, BodyType, Proportion)
 	local Normal, Slender = SCALING[Kind][1], SCALING[Kind][2]
@@ -885,8 +901,6 @@ local function UpdateMotorOffsets(Model, Live)
 end
 local function Scale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
 	local Type, ProportionClamped = math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1)
-	local Default = BodyType == DEFAULT_BODY_TYPE and Proportion == 1 and Width == 1 and Height == 1
-		and Depth == 1 and HeadScale == 1
 	local Body = V(Width, Height, Depth)
 	local Root = Model:FindFirstChild("HumanoidRootPart")
 	for _, Part in Model:GetChildren() do
@@ -916,10 +930,9 @@ local function Scale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth
 		for _, X in Part:GetChildren() do
 			if X:IsA("Attachment") then
 				MoveTo(X, if Kind then (X.OriginalPosition.Value * Factor) * Axes else PositionOf(X) * Axes)
-			elseif X:IsA("BallSocketConstraint") then
-				X.MaxFrictionTorque = if Default and DEFAULT_FRICTION[Kind] then DEFAULT_FRICTION[Kind] else X.MaxFrictionTorque * Volume(Part.Size) / Volume(Before)
 			end
 		end
+		SetTorque(Kind, Part)
 	end
 	UpdateMotorOffsets(Model, false)
 	if Type ~= 0 or Height ~= 1 then
@@ -1021,6 +1034,11 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
 		local P = RawGet(RootPivot, "CFrame").Position
 		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
+	end
+	if Sized then
+		for _, Part in Model:GetChildren() do
+			if Part:IsA("BasePart") then SetTorque(KindOf(Part.Name), Part) end
+		end
 	end
 	UpdateMotorOffsets(Model, true)
 	-- scaling-joint-owner and hip-levels: either child-owned leg can supply the
@@ -1246,7 +1264,6 @@ end
 -- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
 -- (RescalePart: one part of it, a body part's Kind or the root's nil; whether its Size changed)
 local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
-	local Default = BodyType == DEFAULT_BODY_TYPE and Proportion == 1 and Width == 1 and Height == 1 and Depth == 1 and HeadScale == 1
 	local Factor, Axes = Vector3.one, V(Width, Height, Depth)
 	if Kind then
 		Factor = BodyFactor(Kind, math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1))
@@ -1279,10 +1296,9 @@ local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Dept
 			if not Holds(RawGet(X, "CFrame").Position, To) then
 				MoveTo(X, To, true)
 			end
-		elseif X:IsA("BallSocketConstraint") and Size ~= Before then
-			X.MaxFrictionTorque = if Default and DEFAULT_FRICTION[Kind] then DEFAULT_FRICTION[Kind] else X.MaxFrictionTorque * Volume(Size) / Volume(Before)
 		end
 	end
+	SetTorque(Kind, Part)
 	return Size ~= Before
 end
 local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)

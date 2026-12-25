@@ -467,32 +467,6 @@
 			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
 		}
 	],
-	"description_scales": [
-		{
-			"line": "type1-prop0 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type1 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type0.5-prop0.5 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type0-sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "large friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		}
-	],
 	"gui_write_place": [
 		{
 			"line": "Frame BackgroundTransparency in the DataModel dearer than out of it by two quiet writes true",

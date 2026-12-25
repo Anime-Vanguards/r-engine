@@ -2833,6 +2833,60 @@ fn a_client_joins_the_accessories_a_character_brings() {
     }
 }
 
+/// Scaling a body writes the MaxFrictionTorque of its ball sockets from their parts' masses, to the last digit (rigs.luau SetTorque;
+/// the recorded numbers of a Studio 0.751 client and server, which are alike: tools/parity/probes/description_masses.luau and
+/// ragdoll_torques.luau): in a description's model, and by a description applied to a live body, where density and Massless count and
+/// a socket that isn't the body's own by name keeps its torque.
+#[test]
+fn scaling_a_body_writes_its_sockets_friction_torques_from_its_masses() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local Players = game:GetService("Players")
+        local function Say(Label, Model)
+            for _, Name in { "Head", "UpperTorso", "LeftHand", "RightFoot" } do
+                local Part = Model[Name]
+                print(Label, Name, string.format("%.9g %.9g", Part.Mass, Part:FindFirstChildWhichIsA("BallSocketConstraint").MaxFrictionTorque))
+            end
+        end
+        local Description = Instance.new("HumanoidDescription")
+        local Rig = Players:CreateHumanoidModelFromDescriptionAsync(Description, Enum.HumanoidRigType.R15)
+        Say("made", Rig)
+        Rig.HumanoidRootPart.Anchored = true
+        Rig.Parent = workspace
+        Rig.UpperTorso.CustomPhysicalProperties = PhysicalProperties.new(2, 0.3, 0.5)
+        Rig.RightFoot.Massless = true
+        Rig.LeftHand:FindFirstChildWhichIsA("BallSocketConstraint").MaxFrictionTorque = 7
+        local Own = Instance.new("BallSocketConstraint")
+        Own.Name, Own.MaxFrictionTorque, Own.Parent = "Own", 5, Rig.LowerTorso
+        Rig.Humanoid:ApplyDescription(Description)
+        Say("applied", Rig)
+        print("own", Own.MaxFrictionTorque)
+        local Narrow = Instance.new("HumanoidDescription")
+        Narrow.BodyTypeScale, Narrow.ProportionScale, Narrow.HeightScale, Narrow.WidthScale, Narrow.DepthScale = 0, 0, 1.05, 0.75, 0.85
+        Say("narrow", Players:CreateHumanoidModelFromDescriptionAsync(Narrow, Enum.HumanoidRigType.R15))
+        "#,
+        0.5,
+    );
+    for wanted in [
+        "made Head 0.772890747 37.7048035",
+        "made UpperTorso 2.31897855 40.5195007",
+        "made LeftHand 0.223707914 16.1796341",
+        "made RightFoot 0.220568761 25.2530556",
+        "applied Head 0.772890747 37.7048035",
+        "applied UpperTorso 6.62565327 115.770004",
+        "applied LeftHand 0.223707914 16.1796341",
+        "applied RightFoot 0 0",
+        "own 5",
+        "narrow Head 0.837906003 40.8765182",
+        "narrow UpperTorso 1.49940026 26.1990147",
+        "narrow LeftHand 0.140615761 10.1700087",
+        "narrow RightFoot 0.14056839 16.0937634",
+    ] {
+        assert!(has(&lines, &format!("print: {wanted}")), "{wanted}: {lines:?}");
+    }
+}
+
 /// Studio 0.751.0.7511605, Play server and client (docs/engine.md, #218): both rigid and layered entries are children,
 /// so their transforms and layering survive Clone even when the description has never been applied.
 #[test]

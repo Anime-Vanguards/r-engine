@@ -253,32 +253,6 @@
 			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
 		}
 	],
-	"description_scales": [
-		{
-			"line": "type1-prop0 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type1 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type0.5-prop0.5 friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "type0-sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "sized friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		},
-		{
-			"line": "large friction ",
-			"why": "a ball socket's MaxFrictionTorque on a scaled R15 body, one or two float32 steps off: r-engine scales the unscaled torque by the volume of the socket's part; no float32 order of that product gives the recorded torques, and no single factor of the box volume can give them all for any part"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "BuilderExtended ",

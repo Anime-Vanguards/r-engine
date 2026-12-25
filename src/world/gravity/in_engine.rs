@@ -77,6 +77,10 @@ pub fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part:
     if let Some(properties) = crate::meshes_collision::mass(state, part, size, density) {
         return properties;
     }
+    // (an engine without physics keeps no mesh data; a MeshPart saved with none weighs there what it weighs with physics)
+    if Some(class) == setup.mesh_part && state.mesh_collision.is_none() && state.dom.at(part).cold().unmodeled.is_none() {
+        return crate::meshes_collision::unsaved_mass(state, part, setup.mesh_id, setup.initial_size, size, density);
+    }
     let size = size.max(Vec3::splat(MASS_MIN_SIZE));
     let shape = setup.shape.and_then(|name| state.dom.raw_get(part, name)).and_then(|value| match value {
         Value::EnumItem(item) => Some(*item),

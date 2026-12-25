@@ -96,11 +96,6 @@ impl Meshes {
         self.reflection.class(state.dom.at(part).class).is_a(self.triangle_mesh)
     }
 
-    fn is_default_head(&self, state: &State, part: InstanceId) -> bool {
-        matches!(self.mesh_id.and_then(|name| state.dom.raw_get(part, name)),
-            Some(Value::String(uri)) if uri.as_bytes().strip_suffix(DEFAULT_HEAD.as_bytes()).is_some_and(|rest| !rest.last().is_some_and(u8::is_ascii_digit)))
-    }
-
     #[doc(hidden)]
     #[inline]
     pub fn source(&self, state: &State, part: InstanceId) -> Option<Rc<Source>> {
@@ -169,6 +164,27 @@ impl Meshes {
     }
 }
 
+/// What a mesh saved with no physics data weighs, in an engine with physics and in one without: the default R15 head as its mesh
+/// does; any other as a box, whose volume is the one at the size it was made at times the scale to Size, each product a float32
+/// (186 of 186 recorded masses of the default body, where the product of Size gives 141: Studio 0.751, description_masses.luau).
+pub(crate) fn unsaved_mass(state: &State, part: InstanceId, mesh_id: Option<NameId>, initial_size: Option<NameId>, size: Vec3, density: f32) -> (f32, Mat3, Vec3) {
+    let physical = size.max(Vec3::splat(0.05));
+    if let Some(Value::String(uri)) = mesh_id.and_then(|name| state.dom.raw_get(part, name))
+        && uri.as_bytes().strip_suffix(DEFAULT_HEAD.as_bytes()).is_some_and(|rest| !rest.last().is_some_and(u8::is_ascii_digit))
+    {
+        return DEFAULT_HEAD_MASS.scaled(size, physical / DEFAULT_HEAD_SIZE, density, false);
+    }
+    let (mut volume, tensor, centre) = physical_box(size);
+    if let Some(made) = initial_size.and_then(|name| state.dom.raw_get(part, name)).and_then(frame::vector_of)
+        && made.cmpgt(Vec3::ZERO).all()
+        && size.is_finite()
+        && (physical / made).is_finite()
+    {
+        volume = made.element_product() * (physical / made).element_product();
+    }
+    (volume * density, tensor * density, centre)
+}
+
 /// Scaled local mass, centered inertia and center. The caller supplies the material's density.
 #[doc(hidden)]
 pub fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option<(f32, Mat3, Vec3)> {
@@ -183,8 +199,8 @@ pub fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option
         Some(Mass { moments, bounds: source.collision_bounds() })
     });
     let Some(mass) = mass else {
-        if matches!(source.input, Input::Empty) && meshes.is_default_head(state, part) {
-            return Some(DEFAULT_HEAD_MASS.scaled(size, size.max(Vec3::splat(0.05)), density, false));
+        if matches!(source.input, Input::Empty) {
+            return Some(unsaved_mass(state, part, meshes.mesh_id, Some(meshes.initial_size), size, density));
         }
         let (volume, tensor, centre) = physical_box(size);
         return Some((volume * density, tensor * density, centre));
