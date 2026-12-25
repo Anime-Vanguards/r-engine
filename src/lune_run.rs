@@ -9,7 +9,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::VecDeque,
+    collections::{BTreeSet, VecDeque},
     ffi::{c_int, c_void},
     fs,
     hash::{Hash, Hasher},
@@ -786,9 +786,46 @@ struct TimerEntry {
     is_wait: bool,
 }
 
+#[derive(Default)]
+struct TimerQueue {
+    entries: Vec<TimerEntry>,
+    by_deadline: BTreeSet<(Instant, usize)>,
+}
+
+impl TimerQueue {
+    fn push(&mut self, timer: TimerEntry) {
+        if !self.by_deadline.is_empty() {
+            self.by_deadline.insert((timer.deadline, self.entries.len()));
+        }
+        self.entries.push(timer);
+    }
+
+    fn pop(&mut self) -> Option<TimerEntry> {
+        // Small queues are cheaper to scan. Build the index on the first large drain
+        // and maintain it until empty, even if callbacks schedule more timers.
+        if self.by_deadline.is_empty() {
+            if self.entries.len() < 128 {
+                let (slot, _) = self.entries.iter().enumerate().min_by_key(|(_, timer)| timer.deadline)?;
+                return Some(self.entries.swap_remove(slot));
+            }
+            self.by_deadline.extend(self.entries.iter().enumerate().map(|(i, timer)| (timer.deadline, i)));
+        }
+
+        // The scan breaks ties by current slot, not insertion order. Keep the key
+        // of the timer moved from the end in sync with swap_remove.
+        let (_, slot) = self.by_deadline.pop_first()?;
+        let timer = self.entries.swap_remove(slot);
+        if let Some(moved) = self.entries.get(slot) {
+            self.by_deadline.remove(&(moved.deadline, self.entries.len()));
+            self.by_deadline.insert((moved.deadline, slot));
+        }
+        Some(timer)
+    }
+}
+
 struct TaskQueue {
     deferred: VecDeque<(LuaThread, Vec<LuaValue>)>,
-    timers: Vec<TimerEntry>,
+    timers: TimerQueue,
     cancelled: FxHashSet<*const c_void>,
 }
 
@@ -796,7 +833,7 @@ impl TaskQueue {
     fn new() -> Self {
         Self {
             deferred: VecDeque::new(),
-            timers: Vec::new(),
+            timers: TimerQueue::default(),
             cancelled: FxHashSet::default(),
         }
     }
@@ -2405,20 +2442,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
             }
             continue;
         }
-        let next_timer = {
-            let mut q = rt.tasks.borrow_mut();
-            if q.timers.is_empty() {
-                None
-            } else {
-                let mut best = 0usize;
-                for i in 1..q.timers.len() {
-                    if q.timers[i].deadline < q.timers[best].deadline {
-                        best = i;
-                    }
-                }
-                Some(q.timers.swap_remove(best))
-            }
-        };
+        let next_timer = rt.tasks.borrow_mut().timers.pop();
         let Some(timer) = next_timer else {
             break;
         };
@@ -3001,6 +3025,37 @@ mod tests {
     fn sha1_matches_rfc3174() {
         assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
         assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    }
+
+    #[test]
+    fn lune_timer_queue_preserves_slot_order_across_drains() {
+        let lua = Lua::new();
+        let thread = lua.create_thread(lua.load("return").into_function().unwrap()).unwrap();
+        let now = Instant::now();
+        let mut timers = TimerQueue::default();
+        let mut pending = Vec::new();
+        // The old scan chose the first minimum and swapped the last timer into its slot.
+        // Exercise ties, pushes during a drain, and reuse after the index empties.
+        for buckets in [1, 7, 257] {
+            for i in 0..768 {
+                let started = now + Duration::from_micros(i);
+                let deadline = now + Duration::from_secs(1 + i * 37 % buckets);
+                pending.push((deadline, started));
+                timers.push(TimerEntry { deadline, started, thread: thread.clone(), args: Vec::new(), is_wait: false });
+                if i % 3 != 0 {
+                    continue;
+                }
+                let slot = pending.iter().enumerate().min_by_key(|(_, t)| t.0).unwrap().0;
+                let timer = timers.pop().unwrap();
+                assert_eq!((timer.deadline, timer.started), pending.swap_remove(slot));
+            }
+            assert_eq!(timers.by_deadline.len(), pending.len());
+            while let Some((slot, _)) = pending.iter().enumerate().min_by_key(|(_, t)| t.0) {
+                let timer = timers.pop().unwrap();
+                assert_eq!((timer.deadline, timer.started), pending.swap_remove(slot));
+            }
+            assert!(timers.pop().is_none());
+        }
     }
 
     #[test]
