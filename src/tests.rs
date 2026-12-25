@@ -20433,6 +20433,55 @@ fn collection_service_tags_as_a_client_answers_them() {
     );
 }
 
+/// Moving a tagged subtree checks `held_elsewhere` once per distinct tag while preserving TagAdded / TagRemoved and
+/// GetInstanceAddedSignal / GetInstanceRemovedSignal order across enter, in-tree move, leave, loose move, re-enter and Destroy.
+#[test]
+fn collection_service_subtree_moved_dedupes_held_elsewhere_per_tag() {
+    let (lua, engine) = start();
+    crate::services::HELD_ELSEWHERE_CALLS.with(|calls| calls.set(0));
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local CS = game:GetService("CollectionService")
+        local RS = game:GetService("ReplicatedStorage")
+        local Loose = Instance.new("Folder"); Loose:AddTag("OnlyA")
+        local Dead = Instance.new("Folder"); Dead:AddTag("OnlyB"); Dead.Parent = workspace; Dead:Destroy()
+        local Root = Instance.new("Folder"); Root.Name = "Root"; Root:AddTag("Keep"); Root:AddTag("OnlyA")
+        local A = Instance.new("Folder"); A.Name = "A"; A:AddTag("Keep"); A:AddTag("OnlyB"); A:AddTag("OnlyA"); A.Parent = Root
+        local A1 = Instance.new("Folder"); A1.Name = "A1"; A1:AddTag("Keep"); A1:AddTag("OnlyB"); A1.Parent = A
+        local B = Instance.new("Folder"); B.Name = "B"; B:AddTag("Keep"); B:AddTag("OnlyC"); B.Parent = Root
+        local Surv = Instance.new("Folder"); Surv:AddTag("Keep"); Surv.Parent = workspace
+        task.wait()
+        local Log = {}
+        CS.TagAdded:Connect(function(T) table.insert(Log, "+T:" .. T) end)
+        CS.TagRemoved:Connect(function(T) table.insert(Log, "-T:" .. T) end)
+        for _, T in { "Keep", "OnlyA", "OnlyB", "OnlyC" } do
+            CS:GetInstanceAddedSignal(T):Connect(function(I) table.insert(Log, "+I:" .. T .. ":" .. I.Name) end)
+            CS:GetInstanceRemovedSignal(T):Connect(function(I) table.insert(Log, "-I:" .. T .. ":" .. I.Name) end)
+        end
+        for _, Step in {
+            { "E", function() Root.Parent = workspace end },
+            { "M", function() Root.Parent = RS end },
+            { "L", function() Root.Parent = nil end },
+            { "O", function() Root.Parent = Loose; Root.Parent = nil end },
+            { "R", function() Root.Parent = workspace end },
+            { "D", function() Root:Destroy() end },
+        } do
+            table.insert(Log, Step[1])
+            Step[2]()
+            task.wait()
+        end
+        print(table.concat(Log, ","))
+        "#,
+    );
+    let enter = "+T:OnlyA,+T:OnlyB,+T:OnlyC,+I:Keep:Root,+I:OnlyA:Root,+I:Keep:A,+I:OnlyB:A,+I:OnlyA:A,+I:Keep:A1,+I:OnlyB:A1,+I:Keep:B,+I:OnlyC:B";
+    let leave = "-I:Keep:Root,-I:OnlyA:Root,-I:Keep:A,-I:OnlyB:A,-I:OnlyA:A,-I:Keep:A1,-I:OnlyB:A1,-I:Keep:B,-I:OnlyC:B,-T:OnlyA,-T:OnlyB,-T:OnlyC";
+    assert_eq!(output, [format!("print: E,{enter},M,L,{leave},O,R,{enter},D,{leave}")]);
+    let calls = crate::services::HELD_ELSEWHERE_CALLS.with(|calls| calls.get());
+    assert_eq!(calls, 16, "4 DataModel crossings x 4 distinct tags");
+}
+
 /// StarterGui's core GUI switches and core settings, Players:GetPlayerByUserId's cast, UrlEncode, QueryDescendants' selector,
 /// UnbindFromRenderStep of a shared name, the ContentId casts and the capability refusals, as a 0.747 client answers them
 /// (tools/parity/probes/service_answers.luau, events_fired.luau, instances.luau). r-engine answered true for every core GUI type,
