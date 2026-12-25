@@ -51,6 +51,7 @@ pub mod terrain;
 pub(crate) mod terrain_saved;
 mod terrain_cells;
 mod terrain_colors;
+mod terrain_surface;
 pub mod wireframe;
 
 #[cfg(test)]
