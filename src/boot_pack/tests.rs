@@ -98,9 +98,21 @@ fn cook_activate_lookup_and_invalidate() {
 
 }
 
+/// In a process of its own (the counter of texts read and the promise that files stay as they are are the process's): a text
+/// another test read meanwhile counted here, and a file another test edited meanwhile was not read again.
 #[test]
 fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
-    let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    const CHILD: &str = "R_ENGINE_BOOT_PACK_ZERO_READS_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["boot_pack::tests::engine_requires_luau_and_json_from_pack_with_zero_source_reads", "--exact", "--nocapture", "--test-threads=1"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && stdout.contains("1 passed"), "{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+        return;
+    }
     let root = temp_dir("engine_zero_reads");
     let project = root.join("game");
     let rs = project.join("source/ReplicatedStorage");
@@ -122,7 +134,6 @@ fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
     assert_eq!(open.luau, 1);
     assert_eq!(open.bjson, 1);
 
-    let prev_frozen = modules::is_batch_frozen();
     modules::set_batch_frozen(true);
     let reads_before = files::source_bytes_read();
     let text_before = files::text_reads();
@@ -150,7 +161,6 @@ fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
         .eval()
         .expect("require from boot pack succeeds");
 
-    modules::set_batch_frozen(prev_frozen);
     assert_eq!(result, "packed:42");
     assert_eq!(files::source_bytes_read(), reads_before, "no loose source bytes should be read when served from boot pack");
     assert_eq!(files::text_reads(), text_before, "no FileText fallback reads should occur for normal require()");
