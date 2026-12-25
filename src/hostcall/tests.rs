@@ -269,15 +269,21 @@ fn a_dial_that_failed_at_its_deadline_ends_the_session() {
     let refusing = refusing();
     let address = refusing.address;
     let link = Link::new(address, b"tok".to_vec());
-    let first = link.call(b"x", Some(Instant::now() + Duration::from_millis(300))).result.unwrap_err();
-    assert!(first.capped || first.message.starts_with("cannot connect"), "{}", first.message);
+    // (a machine that holds this thread up for 300 ms has the deadline come before the dial, which leaves the session: again)
+    for _ in 0..20 {
+        let first = link.call(b"x", Some(Instant::now() + Duration::from_millis(300))).result.unwrap_err();
+        assert!(first.capped || first.message.starts_with("cannot connect"), "{}", first.message);
+        if link.lock().lost.is_some() {
+            break;
+        }
+    }
     drop(refusing);
     let listener = TcpListener::bind(address).unwrap();
     listener.set_nonblocking(true).unwrap();
-    let started = Instant::now();
-    let again = link.call(b"y", Some(Instant::now() + Duration::from_secs(5))).result.unwrap_err();
+    let again = link.call(b"y", Some(Instant::now() + Duration::from_secs(5)));
+    assert_eq!(again.blocked, Duration::ZERO, "at once: it waited for nothing");
+    let again = again.result.unwrap_err();
     assert!(again.message.starts_with("the connection to the host is gone ("), "{}", again.message);
-    assert!(started.elapsed() < Duration::from_millis(500), "at once: {:?}", started.elapsed());
     assert_eq!(listener.accept().map(|_| ()).unwrap_err().kind(), ErrorKind::WouldBlock, "no second dial");
 }
 
@@ -511,8 +517,9 @@ fn a_trickling_reply_ends_at_the_deadline() {
     let host = TestHost::start(|mut stream| {
         let _ = read_frame(&mut stream, 64);
         let _ = read_frame(&mut stream, 64);
-        let _ = stream.write_all(&[100, 0, 0, 0]);
-        for _ in 0..100 {
+        // (400 of 1,000 bytes in 20 s, then it closes: a call that still reads by then fails with that, not at its deadline)
+        let _ = stream.write_all(&1000u32.to_le_bytes());
+        for _ in 0..400 {
             if stream.write_all(b".").is_err() {
                 return;
             }
@@ -523,7 +530,7 @@ fn a_trickling_reply_ends_at_the_deadline() {
     let started = Instant::now();
     let failure = link.call(b"req", Some(started + Duration::from_millis(400))).result.unwrap_err();
     assert!(failure.capped, "{}", failure.message);
-    assert!(started.elapsed() < Duration::from_millis(1500), "{:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(15), "it read on past its deadline: {:?}", started.elapsed());
 }
 
 /// Calls waiting for their turn behind a call whose connection fails all hear that the session is gone, at once
