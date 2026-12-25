@@ -49,7 +49,7 @@ use in_base::{
 };
 pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, ReplayStatus, Timer, TimerKind, f32r, standard_offset_min_seconds, standard_offset_seconds};
 #[doc(hidden)]
-pub use in_base::{HourPin, pin_hour, wall_hour_millis};
+pub use in_base::{HourPin, WAITER_KEY_VISITS, pin_hour, wall_hour_millis};
 pub use in_luacore::error_message;
 pub(crate) use in_kinds::ThreadEnd;
 use in_kinds::QueuedJob;
