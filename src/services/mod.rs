@@ -127,7 +127,7 @@ pub mod tween {
 pub mod video_frame;
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     rc::Rc,
 };
 
@@ -665,40 +665,65 @@ pub struct RenderStep {
     #[doc(hidden)]
     pub name: String,
     #[doc(hidden)]
-    pub priority: f64,
+    pub priority: i32,
     #[doc(hidden)]
     pub callback: LuaFunction,
-    #[doc(hidden)]
-    pub sequence: u64,
     /// The thread that bound it: its calls take its memory category, and its owner tag and globals when it is a script's
     /// ([`binding_thread`])
     #[doc(hidden)]
     pub binder: Option<LuaThread>,
+    /// Cleared on removal so an in-flight `Phase::RenderStep` skips unbound steps in O(1) without rescanning `list`
+    #[doc(hidden)]
+    pub live: Cell<bool>,
 }
 
+#[derive(Default)]
 #[doc(hidden)]
 pub struct RenderSteps {
+    /// Kept sorted by `priority` (equal priorities in bind order)
     #[doc(hidden)]
     pub list: Vec<Rc<RenderStep>>,
-    /// Reusable immutable snapshot for `Phase::RenderStep` (rebuilt only on bind/unbind: 0 allocs/frame)
+    /// Reusable immutable snapshot for `Phase::RenderStep`, cleared on bind/unbind so dead closures are not retained and
+    /// rebuilt lazily before the next dispatch (0 allocs on unchanged frames)
     #[doc(hidden)]
-    pub snapshot: Rc<[Rc<RenderStep>]>,
-    /// Incremented on every bind/unbind so unchanged steps skip `Rc::ptr_eq` scans
-    #[doc(hidden)]
-    pub version: u64,
+    pub snapshot: Option<Rc<[Rc<RenderStep>]>>,
     /// The bindings' idle thread, shared with the step bindings ([`binding_thread`])
     #[doc(hidden)]
     pub idle: IdleThread,
 }
 
-impl Default for RenderSteps {
-    fn default() -> Self {
-        RenderSteps {
-            list: Vec::new(),
-            snapshot: Rc::from([]),
-            version: 0,
-            idle: IdleThread::default(),
+impl RenderSteps {
+    #[doc(hidden)]
+    pub fn bind(&mut self, name: String, priority: i32, callback: LuaFunction, binder: Option<LuaThread>) {
+        let at = self.list.partition_point(|step| step.priority <= priority);
+        self.list.insert(at, Rc::new(RenderStep { name, priority, callback, binder, live: Cell::new(true) }));
+        self.snapshot = None;
+    }
+
+    #[doc(hidden)]
+    pub fn unbind(&mut self, name: &str) -> usize {
+        let before = self.list.len();
+        self.list.retain(|step| {
+            if step.name == name {
+                step.live.set(false);
+                false
+            } else {
+                true
+            }
+        });
+        let removed = before - self.list.len();
+        if removed > 0 {
+            self.snapshot = None;
         }
+        removed
+    }
+
+    #[doc(hidden)]
+    pub fn snapshot(&mut self) -> Option<Rc<[Rc<RenderStep>]>> {
+        if self.list.is_empty() {
+            return None;
+        }
+        Some(self.snapshot.get_or_insert_with(|| Rc::from(self.list.as_slice())).clone())
     }
 }
 

@@ -77,7 +77,7 @@ pub use r_engine_services::services::context_actions::in_services;
 pub(crate) mod in_guiserv;
 use in_kinds::{Binding, Handler, Input, Names};
 pub use in_engine::{Actions, TouchButtons};
-pub(crate) use in_anim::int_argument;
+pub(crate) use in_anim::{int_argument, round_int};
 use crate::services::context_actions::in_guiserv::NamesInGuiserv as _;
 
 /// What a setter or GetButton warns for a name that is not bound

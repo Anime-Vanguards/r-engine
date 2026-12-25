@@ -726,6 +726,7 @@ pub mod services {
         pub use r_engine_guiserv::services::audio::*;
     }
     pub mod context_actions {
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::services::context_actions::in_anim::round_int;
         pub use r_engine_guiserv::services::context_actions::*;
     }
     pub use r_engine_guiserv::services::in_guiserv;

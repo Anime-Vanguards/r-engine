@@ -127,7 +127,6 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         }
 
         let steps: Rc<RefCell<RenderSteps>> = Rc::default();
-        let sequence = Rc::new(std::cell::Cell::new(0u64));
         let bind_steps = steps.clone();
         behaviors.add_method(run_service, K::BindToRenderStep as NameId, method(move |lua, engine, _, args| {
             let LuaValue::Function(callback) = args.get(3).clone() else {
@@ -142,19 +141,14 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 },
                 _ => args.number(2).unwrap_or(0.0),
             };
-            sequence.set(sequence.get() + 1);
-            let level = if level >= 0.0 { level.floor() } else { level.ceil() };
+            // (measured on a playing client, Roblox 0.751: rounded half away from zero, non-finite or out of range -> -2147483648)
+            let level = context_actions::round_int(level);
             // (the name last, as a client casts the arguments from the last: services::cast_strings)
             let name = match args.get(1) {
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
                 value => String::from_utf8_lossy(&convert::string_param(lua, engine, value, 1, true)?).into_owned(),
             };
-            let mut held = bind_steps.borrow_mut();
-            let binder = Some(lua.current_thread());
-            held.list.push(Rc::new(RenderStep { name, priority: level, callback, sequence: sequence.get(), binder }));
-            crate::sort::by(&mut held.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
-            held.version = held.version.wrapping_add(1);
-            held.snapshot = Rc::from(held.list.as_slice());
+            bind_steps.borrow_mut().bind(name, level, callback, Some(lua.current_thread()));
             Ok(none())
         }));
         // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
@@ -240,20 +234,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // removed different functions with same reference name <name> <n> times.", without a stack: measured, 0.747,
         // tools/parity/probes/service_answers.luau)
         behaviors.add_method(run_service, K::UnbindFromRenderStep as NameId, strings(FIRST, method(move |_, engine, _, args| {
-            let name = args.string(1).map(|s| s.to_string_lossy());
-            let removed = {
-                let mut held = unbind_steps.borrow_mut();
-                let before = held.list.len();
-                held.list.retain(|step| Some(&step.name) != name.as_ref());
-                let removed = before - held.list.len();
-                if removed > 0 {
-                    held.version = held.version.wrapping_add(1);
-                    held.snapshot = Rc::from(held.list.as_slice());
-                }
-                removed
+            let Some(name) = args.string(1).map(|s| s.to_string_lossy()) else {
+                return Ok(none());
             };
+            let removed = unbind_steps.borrow_mut().unbind(&name);
             if removed > 1 {
-                let name = name.unwrap_or_default();
                 engine.output("warn", format!("RunService:UnbindFromRenderStep removed different functions with same reference name {name} {removed} times."), None);
             }
             Ok(none())
@@ -268,20 +253,15 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
             // Camera:Interpolate's step: at the start of the render step, before the bindings (world/camera_moves.rs)
             crate::world::camera_moves::step(engine, delta);
-            let (snapshot, version, idle) = {
-                let held = hook_steps.borrow();
-                if held.snapshot.is_empty() {
-                    return Ok(());
-                }
-                (held.snapshot.clone(), held.version, held.idle.clone())
+            let Some((snapshot, idle)) = ({
+                let mut held = hook_steps.borrow_mut();
+                held.snapshot().map(|snapshot| (snapshot, held.idle.clone()))
+            }) else {
+                return Ok(());
             };
             for step in snapshot.iter() {
                 // Unbound by an earlier callback of this render step: skipped
-                let still_bound = {
-                    let held = hook_steps.borrow();
-                    held.version == version || held.list.iter().any(|s| Rc::ptr_eq(s, step))
-                };
-                if still_bound {
+                if step.live.get() {
                     // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)
                     let thread = binding_thread(lua, &idle, &step.callback, step.binder.as_ref())?;
                     super::super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RENDER_STEP_DISPATCH, 0);
