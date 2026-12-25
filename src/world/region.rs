@@ -25,7 +25,8 @@
 //!   and its descendants; a whitelist keeps only what it names and their descendants: for each instance of the list in its
 //!   order, until one is the part or an ancestor of it, a walk up from the part, each before that one to the top of the tree,
 //!   and only until the result is full (a client's checks cost the same way and stop there: [`Keep::keeps`]). `maxParts`
-//!   keeps the first parts found. The result is a plain table; IsRegion3Empty* return whether none was found.
+//!   keeps the first parts found. The result is a plain table; IsRegion3Empty* return whether none was found, and in the
+//!   Workspace false over a filled cell of the Terrain too ([`over_cells`]), though none of these queries names the Terrain.
 //! - What a query looks at is what its world's grid walk gives it over its region (world/broadphase.rs, world/grid.rs: the
 //!   Workspace's grid, which holds none of a WorldModel's parts in it, or the WorldModel's own), its world box clamped to its
 //!   centre +- 7,500 studs as a box query's (world/query.rs CLAMP: a part kept must also meet the clamped box), a cell's
@@ -383,6 +384,15 @@ fn find(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3), keep: Keep, l
     found
 }
 
+/// Whether a region reaches into a filled cell of the Terrain, Water too, whatever the query ignores: the cells from its low corner,
+/// rounded down, to its high one, rounded up, so a flat region on a face between two cells holds none (measured, Studio 0.751:
+/// tools/parity/probes/studio_terrain_queries.luau).
+fn over_cells(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3)) -> bool {
+    let state = engine.state.borrow();
+    root == engine.world().workspace && lo.is_finite() && hi.is_finite()
+        && state.terrain.any_within((lo / super::terrain::CELL).floor().as_ivec3(), ((hi / super::terrain::CELL).ceil() - 1.0).as_ivec3())
+}
+
 /// What a Region3 query costs beyond its call and its list's read (cost.rs REGION_FOUND and after; world/mod.rs ignore_list):
 /// each part found, each one what it ignores or keeps leaves out, its checks of them ([`Keep::keeps`]) and the walk that ordered
 /// them, each other part its world's tree gave it (CanQuery and CanCollide off, near the region, further out), and each part it
@@ -593,14 +603,14 @@ pub fn install(engine: &Rc<Engine>) {
             let region = region_argument(engine, args, 1)?;
             let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), 1, false);
             charge_region(engine, &found, true);
-            Ok(values([LuaValue::Boolean(found.parts.is_empty())]))
+            Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),
         ("IsRegion3EmptyWithIgnoreList", Rc::new(|_, engine, root, args| {
             let listed = super::ordered_ignore_list(engine, args, 2)?;
             let region = region_argument(engine, args, 1)?;
             let found = find(engine, root, region, Keep::IgnoreList(&listed), 1, false);
             charge_region(engine, &found, true);
-            Ok(values([LuaValue::Boolean(found.parts.is_empty())]))
+            Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),
         ("ArePartsTouchingOthers", Rc::new(move |lua, engine, root, args| {
             let result = touching(lua, engine, names, root, args);

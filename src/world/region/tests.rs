@@ -13,6 +13,41 @@ use super::{broadphase, query};
 /// own world the spatial index holds, their world-aligned collision boxes against the region's, touching included; CanQuery
 /// off alone hides nothing; the ignored instance, ignore list and whitelist with their descendants; maxParts as an int, 20 when
 /// nil, none past 0 for all; the argument errors from the last argument to the first.
+/// studio_terrain_queries.luau
+#[test]
+fn only_the_emptiness_of_a_region_sees_the_terrains_cells() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+            local V, terrain = Vector3.new, workspace.Terrain
+            terrain:FillBlock(CFrame.new(32, 2, 32), V(64, 4, 64), Enum.Material.Grass)
+            terrain:FillBlock(CFrame.new(132, 2, 32), V(64, 4, 64), Enum.Material.Water)
+            local function empty(low, high)
+                return workspace:IsRegion3Empty(Region3.new(low, high))
+            end
+            local inside = Region3.new(V(33, 1, 33), V(35, 3, 35))
+            assert(not workspace:IsRegion3Empty(inside) and not workspace:IsRegion3Empty(inside, terrain))
+            assert(not workspace:IsRegion3EmptyWithIgnoreList(inside, { terrain }) and not empty(V(133, 1, 33), V(135, 3, 35)))
+            assert(#workspace:FindPartsInRegion3(inside) == 0 and #workspace:GetPartBoundsInBox(CFrame.new(34, 2, 34), V(3, 3, 3)) == 0)
+            assert(not empty(V(33, 3.99, 33), V(35, 5, 35)) and empty(V(33, 4, 33), V(35, 5, 35)), "the cells' top")
+            assert(not empty(V(33, 2, 33), V(33, 2, 33)) and empty(V(32, 2, 33), V(32, 2, 33)), "a point")
+            assert(not empty(V(-900, -900, -900), V(900, 900, 900)) and empty(V(65, 1, 1), V(99, 2, 2)))
+            assert(not empty(V(35, 3, 35), V(33, 1, 33)) and empty(V(62, 3, 62), V(2, 1, 2)) and empty(V(900, 3, 900), V(-900, 1, -900)), "inside out")
+            assert(empty(V(-1e9, -1e9, 0), V(1e9, 1e9, 0)) and empty(V(0, -1e9, -1e9), V(0, 1e9, 1e9)), "a wide plane on a face")
+            assert(not empty(V(-1e9, -1e9, 1), V(1e9, 1e9, 1)), "a wide plane through cells")
+            local model = Instance.new("WorldModel")
+            model.Parent = workspace
+            assert(model:IsRegion3Empty(inside), "a WorldModel's world has no Terrain")
+            local ok, message = pcall(workspace.GetPartsInPart, workspace, terrain)
+            assert(not ok and message == "GetPartsInPart does not support Terrain.", message)
+            terrain:Clear()
+            assert(workspace:IsRegion3Empty(inside))
+        "#,
+    );
+}
+
 #[test]
 fn region3_queries_find_what_a_client_finds() {
     let (lua, engine) = start();

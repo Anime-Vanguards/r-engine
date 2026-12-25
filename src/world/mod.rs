@@ -341,6 +341,8 @@ pub mod terrain {
     pub use r_engine_physics::world::terrain::in_physics;
     #[doc(hidden)]
     pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_physics::world::terrain::in_physics::ray;
 }
 #[doc(hidden)]
 pub mod terrain_saved;

@@ -116,7 +116,8 @@ pub fn between(voxels: &Voxels, cell: I64Vec3, axis: usize, sign: i32, wet: bool
 }
 
 /// Where a ray first meets the surface: the share of `direction` up to there, the surface's normal, and its material as a cell holds it
-pub(super) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, DVec3, u8)> {
+#[doc(hidden)]
+pub fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, DVec3, u8)> {
     // (no cell lies past what an i32 counts)
     if voxels.is_empty() || origin.abs().max_element() > 1e9 {
         return None;
@@ -152,12 +153,12 @@ pub fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water:
         // (a cell's faces reach the centres of the cells around it)
         let cells = |at: DVec3| (at + drop) / f64::from(CELL) - 0.5;
         let bounds = |cell: IVec3, by: f64| (cell.as_dvec3() + 0.5 + by) * f64::from(CELL) - drop;
-        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction);
+        let enters = |low: IVec3, high: IVec3| meets_box(bounds(low, -1.0) - hi, bounds(high, 1.0) - lo, direction).map(|(enter, _)| enter);
         // (the chunks that hold cells, the one the shape comes to first last: however large the box, there are no more than those)
         let (first, last) = (cells(from).floor().as_ivec3(), cells(to).ceil().as_ivec3());
         let mut chunks = Vec::new();
         voxels.chunks_within(first.div_euclid(IVec3::splat(CHUNK)), last.div_euclid(IVec3::splat(CHUNK)), |chunk| {
-            let (low, high) = ((chunk * CHUNK).max(first), (chunk * CHUNK + CHUNK - 1).min(last));
+            let (low, high) = ((chunk * CHUNK).max(first), (chunk * CHUNK + IVec3::splat(CHUNK - 1)).min(last));
             chunks.extend(enters(low, high).map(|enter| (enter, low, high)));
         });
         chunks.sort_unstable_by(|(a, low, _), (b, other, _)| b.total_cmp(a).then_with(|| other.to_array().cmp(&low.to_array())));
@@ -205,8 +206,9 @@ pub fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water:
     best
 }
 
-/// When a point at the origin going along `direction` enters the box `lo`..`hi`, 0 if it starts there; None if it does not in its whole way
-fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
+/// When a point at the origin going along `direction` enters and leaves the box `lo`..`hi`, 0 and 1 where it starts and ends there; None
+/// if it does not meet it in its whole way
+fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<(f64, f64)> {
     let (mut enter, mut leave) = (0.0f64, 1.0f64);
     for axis in 0..3 {
         if direction[axis] == 0.0 {
@@ -219,7 +221,7 @@ fn meets_box(lo: DVec3, hi: DVec3, direction: DVec3) -> Option<f64> {
         enter = enter.max(a.min(b));
         leave = leave.min(a.max(b));
     }
-    (enter <= leave).then_some(enter)
+    (enter <= leave).then_some((enter, leave))
 }
 
 fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(f64, DVec3, u8)> {
@@ -228,20 +230,16 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
     let from = origin / f64::from(CELL) - 0.5;
     let along = direction / f64::from(CELL);
     let mut best: Option<(f64, DVec3, u8)> = None;
-    walk(from / f64::from(CHUNK), along / f64::from(CHUNK), 0.0, 1.0, |chunk, enter, leave| {
-        // (a cube reaches one cell on: into the next chunk from a chunk's last)
-        if !(0..8).any(|i| voxels.holds(chunk + IVec3::new(i >> 2, i >> 1 & 1, i & 1))) {
-            return true;
-        }
+    let mut within = |enter: f64, leave: f64| {
         walk(from, along, enter, leave, |cube, _, leave| {
             for corner in 0..8 {
-                let cell = cube.as_i64vec3() + I64Vec3::new(corner >> 2, corner >> 1 & 1, corner & 1);
+                let cell = cube + I64Vec3::new(corner >> 2, corner >> 1 & 1, corner & 1);
                 let held = voxels.at(cell);
                 if !if wet { water(held) } else { solid(held) } {
                     continue;
                 }
                 for axis in 0..3 {
-                    let sign = if cell[axis] == i64::from(cube[axis]) { 1 } else { -1 };
+                    let sign = if cell[axis] == cube[axis] { 1 } else { -1 };
                     let beside = voxels.at(cell + I64Vec3::AXES[axis] * i64::from(sign));
                     if solid(beside) || wet && water(beside) {
                         continue;
@@ -260,6 +258,27 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
             }
             best.is_none_or(|(time, ..)| time > leave)
         })
+    };
+    let (chunk_from, chunk_along) = (from / f64::from(CHUNK), along / f64::from(CHUNK));
+    // (past as many chunks as hold cells, the ray looks for those instead: a scaled camera's is as long as a float is)
+    if chunk_along.abs().element_sum() > voxels.held().len() as f64 {
+        let mut chunks = Vec::new();
+        for chunk in voxels.held() {
+            // (a cube reaches one cell on: a chunk's cells are in cubes from one before its first)
+            let low = (chunk * CHUNK).as_dvec3() - 1.0;
+            chunks.extend(meets_box(low - from, low + f64::from(CHUNK) + 1.0 - from, along));
+        }
+        chunks.sort_unstable_by(|(a, _), (b, _)| a.total_cmp(b));
+        for (enter, leave) in chunks {
+            if !within(enter, leave) {
+                break;
+            }
+        }
+        return best;
+    }
+    walk(chunk_from, chunk_along, 0.0, 1.0, |chunk, enter, leave| {
+        // (into the next chunk from a chunk's last)
+        !(0..8).any(|i| voxels.holds(chunk.as_ivec3() + IVec3::new(i >> 2, i >> 1 & 1, i & 1))) || within(enter, leave)
     });
     best
 }
@@ -302,12 +321,14 @@ fn nearest(weights: [f64; 3], i: usize) -> usize {
 }
 
 /// Visits the unit cubes from `from` along `along`, each with when the ray enters and leaves it, between two shares of `along`, while
-/// `visit` returns true; whether it always did
-fn walk(from: DVec3, along: DVec3, start: f64, end: f64, mut visit: impl FnMut(IVec3, f64, f64) -> bool) -> bool {
-    let mut cube = (from + along * start).floor().as_ivec3();
+/// `visit` returns true; whether it always did. They go on past the ends of the grid.
+fn walk(from: DVec3, along: DVec3, start: f64, end: f64, mut visit: impl FnMut(I64Vec3, f64, f64) -> bool) -> bool {
+    let mut cube = (from + along * start).floor().as_i64vec3();
     let step = DVec3::select(along.cmplt(DVec3::ZERO), DVec3::NEG_ONE, DVec3::ONE);
     let mut enter = start;
-    loop {
+    // (a cube for each whole number passed along an axis, and some to spare for rounding: never without end)
+    let most = (along.abs() * (end - start)).ceil().element_sum() as u64 + 8;
+    for _ in 0..most {
         let bounds = cube.as_dvec3() + step.max(DVec3::ZERO);
         let crossing = DVec3::select(along.cmpeq(DVec3::ZERO), DVec3::INFINITY, (bounds - from) / along);
         let axis = crossing.min_position();
@@ -319,7 +340,8 @@ fn walk(from: DVec3, along: DVec3, start: f64, end: f64, mut visit: impl FnMut(I
         if leave > end + ENDS {
             return true;
         }
-        cube[axis] += step[axis] as i32;
+        cube[axis] += step[axis] as i64;
         enter = leave;
     }
+    true
 }

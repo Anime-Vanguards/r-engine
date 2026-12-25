@@ -10914,6 +10914,131 @@ fn player_mouse_is_an_instance_whose_rays_follow_the_camera() {
     );
 }
 
+#[test]
+fn the_player_mouse_points_at_the_terrain() {
+    // tools/parity/probes/studio_terrain_mouse.luau (the mouse at (-1000, -1000) looks aside of the camera, here still down)
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local ray = mouse.UnitRay
+        local function pointed(target, side, height)
+            local at = mouse.Hit.Position
+            assert(mouse.Target == target and mouse.TargetSurface == side, `{mouse.Target} {mouse.TargetSurface}`)
+            assert(math.abs(at.Y - height) < 1e-3 and (at - ray.Origin).Unit:Dot(ray.Direction) > 0.99999, tostring(at))
+        end
+        local top = Enum.NormalId.Top
+        pointed(terrain, top, 2)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(400, 2, 400), V(0, 3, 0), workspace
+        workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+        pointed(lid, top, 4)
+        mouse.TargetFilter = lid
+        pointed(terrain, top, 2)
+        terrain:FillBlock(CFrame.new(0, 12, 0), V(400, 24, 400), Enum.Material.Water)
+        pointed(terrain, top, 24)
+        mouse.TargetFilter = terrain
+        pointed(lid, top, 4)
+        mouse.TargetFilter = workspace
+        assert(mouse.Target == nil and mouse.TargetSurface == Enum.NormalId.Right)
+        -- a scaled camera's ray is a trillion studs long, and past the one cell
+        mouse.TargetFilter = nil
+        lid:Destroy()
+        terrain:Clear()
+        terrain:FillBlock(CFrame.new(402, 2, 402), V(4, 4, 4), Enum.Material.Sand)
+        camera.CFrame = CFrame.new(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 100000000)
+        assert(mouse.Target == nil)
+        "##,
+    );
+}
+
+/// A part's top level with the ground gives way to it from wherever the camera looks, and one a little higher is the Target
+#[test]
+fn a_mouse_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, 2, 0), V(1200, 4, 1200), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(1200, 2, 1200), workspace
+        local heights = { 13, 14 }
+        for i = 1, 300 do table.insert(heights, 7 + i * 0.637) end
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            local expected, wrong = if rise == 0 then terrain else lid, {}
+            for _, height in heights do
+                for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                    camera.CFrame = CFrame.new(0, height, 0)
+                    for _ = 1, 3 do
+                        local turn = CFrame.lookAt(V(), along) * CFrame.lookAt(V(), mouse.UnitRay.Direction):Inverse()
+                        camera.CFrame = turn * camera.CFrame.Rotation + V(0, height, 0)
+                    end
+                    if mouse.Target ~= expected then table.insert(wrong, height) end
+                end
+            end
+            assert(#wrong == 0, `{rise} over the ground, not {expected} from {#wrong} heights: {table.concat(wrong, " ", 1, math.min(#wrong, 8))}`)
+        end
+        "##,
+    );
+}
+
+/// A mouse on the Terrain costs what one on a part as far away does, whatever lies beyond the ground
+#[test]
+fn a_mouse_on_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local pile = Instance.new("Folder")
+        pile.Parent = workspace
+        local function slab(y, parent)
+            local part = Instance.new("Part")
+            part.Anchored, part.Size, part.Position, part.Parent = true, V(400, 2, 400), V(0, y, 0), parent
+            return part
+        end
+        local function cost(target)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            assert(mouse.Target == target, tostring(mouse.Target))
+            local start = os.clock()
+            local _ = mouse.Target
+            return os.clock() - start
+        end
+        local function same(what, a, b) assert(math.abs(a - b) < 1e-9, `{what}: {a} s, not {b}`) end
+        local part = slab(1, workspace)
+        local on, filtered = cost(part), nil
+        mouse.TargetFilter = pile
+        local filter = cost(part)
+        slab(20, pile)
+        filtered = cost(part)
+        assert(filtered > filter)
+        part:Destroy()
+        pile:ClearAllChildren()
+        mouse.TargetFilter = nil
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        same("on the ground", cost(terrain), on)
+        mouse.TargetFilter = pile
+        same("with a filter", cost(terrain), filter)
+        for i = 1, 5 do slab(-100 * i, pile) end
+        same("over filtered parts below the ground", cost(terrain), filter)
+        slab(20, pile)
+        same("under one before it", cost(terrain), filtered)
+        mouse.TargetFilter = nil
+        pile:ClearAllChildren()
+        slab(-100, workspace)
+        same("over a part below the ground", cost(terrain), on)
+        "##,
+    );
+}
+
 /// The PlayerMouse sees the parts the spatial index has (Studio 0.747, a playing client: tools/parity/probes/mouse_index.luau):
 /// a part that just entered the Workspace is no Target until a spatial query (a Raycast) or the physics step takes it in, and
 /// no mouse read takes it in; a part moved or turned counts at once, one removed is gone at once, and one put back waits for

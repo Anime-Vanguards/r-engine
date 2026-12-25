@@ -12,7 +12,8 @@ pub const MATERIALS: [&str; 23] = [
 
 /// Where a ray first meets the cells' surface (world/terrain_surface.rs): the share of `direction` up to there, the normal, and the
 /// material's name, a slot's base material for a slot of the place's own
-pub(crate) fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, glam::DVec3, &'static str)> {
+#[doc(hidden)]
+pub fn ray(voxels: &Voxels, origin: Vec3, direction: Vec3, ignore_water: bool) -> Option<(f64, glam::DVec3, &'static str)> {
     let (time, normal, material) = super::super::terrain_surface::ray(voxels, origin, direction, ignore_water)?;
     Some((time, normal, material_name(voxels, material)))
 }

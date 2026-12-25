@@ -1,6 +1,8 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
@@ -88,6 +90,50 @@ fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
             grow.SizeGradient = 1000000
             assert(workspace:Spherecast(Vector3.zero, 1, -Vector3.yAxis, grow) == nil)
         "#);
+}
+
+/// A ray of a trillion studs, past and through cells, finds what one of 200 does
+#[test]
+fn a_ray_however_long_ends() {
+    let mut voxels = Voxels::default();
+    for at in 0..4096 {
+        voxels.set(IVec3::new(at / 64, -1, at % 64), Cell { material: index("Grass"), occupancy: 255 });
+    }
+    for along in [Vec3::new(0.4, -1.0, 0.3), Vec3::new(-0.2, -1.0, 0.1), Vec3::NEG_Y, Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)] {
+        for from in [Vec3::new(120.3, 40.0, 90.7), Vec3::new(9.0, 9.0, 9.0)] {
+            let short = ray(&voxels, from, along * 200.0, false);
+            let long = ray(&voxels, from, along * 1e12, false);
+            assert_eq!(short.is_some(), long.is_some(), "{from} {along}");
+            assert_eq!(short.is_some(), along.y < 0.0, "{from} {along}");
+            if let (Some(short), Some(long)) = (short, long) {
+                assert!((short.0 * 200.0 - long.0 * 1e12).abs() < 1e-3 && short.1.abs_diff_eq(long.1, 1e-9) && short.2 == long.2);
+            }
+        }
+    }
+    assert!(ray(&voxels, Vec3::ZERO, Vec3::splat(f32::MAX / 4.0), false).is_none());
+}
+
+/// The first and the last cell of the grid: rays that pass them go on beyond it, and what looks there finds nothing more
+#[test]
+fn the_ends_of_the_grid_are_passed() {
+    for (end, along) in [(i32::MIN, -1e10), (i32::MAX, 1e10)] {
+        let cell = IVec3::new(end, 0, 0);
+        let mut voxels = Voxels::default();
+        voxels.set(cell, Cell { material: index("Grass"), occupancy: 255 });
+        let along = Vec3::new(along, 0.0, 0.0);
+        // (a lone cell reaches 4/3 stud from its centre)
+        for (height, hit) in [(2.0, true), (3.9, false)] {
+            assert_eq!(ray(&voxels, Vec3::new(0.0, height, 2.0), along, false).is_some(), hit, "{end} {height}");
+        }
+        let met = std::cell::Cell::new(0);
+        sweep(&voxels, Vec3::ONE, Vec3::splat(3.0), along, false, |_, _| {
+            met.set(met.get() + 1);
+            None
+        });
+        assert!(met.get() > 0, "{end}");
+        assert!(voxels.any_within(cell - IVec3::Y, cell + IVec3::Y), "{end}");
+        assert!(!voxels.any_within(cell + IVec3::Y, cell + IVec3::Y * 2), "{end}");
+    }
 }
 
 /// "water", "from" and the filters: a full Water cell's surface lies at its top, the ground's 2 studs over its own
