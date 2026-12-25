@@ -44,6 +44,9 @@ for _, Id in { 930000002, 930000003 } do
 	Market:PromptGamePassPurchase(Player, Id)
 	local Who, Shown, Bought = Wait()
 	print("pass", Who == Player, Shown, Bought, "owns", Market:UserOwnsGamePassAsync(Player.UserId, Id))
+	-- (Active "Matches `UserOwnsGamePassAsync`"; Owned "Whether the player purchased the pass")
+	local Pass = Market:GetPassOwnershipAsync(Player, Id)
+	print("pass ownership", Pass.Owned, Pass.Active)
 end
 for _, Id in { 990000001, 990000005 } do
 	local Wait = Next(Market.PromptPurchaseFinished)
@@ -130,7 +133,7 @@ P.meet("start")
 local SeenWho, SeenShown, SeenBought = Seen()
 print("seen here", SeenWho == Player, SeenShown, SeenBought)
 P.meet("bought")
-print("owns here too", Market:UserOwnsGamePassAsync(Player.UserId, 930000002))
+print("owns here too", Market:UserOwnsGamePassAsync(Player.UserId, 930000002), Market:GetPassOwnershipAsync(Player, 930000002).Owned)
 P.meet("client")
 local Own = Next(Market.PromptGamePassPurchaseFinished)
 Market:PromptGamePassPurchase(Player, 930000004)

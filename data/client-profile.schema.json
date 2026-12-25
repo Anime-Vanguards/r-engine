@@ -115,7 +115,7 @@
 			"type": "object",
 			"additionalProperties": false,
 			"properties": {
-				"gamePasses": { "description": "MarketplaceService:UserOwnsGamePassAsync", "$ref": "#/$defs/ids" },
+				"gamePasses": { "description": "MarketplaceService:UserOwnsGamePassAsync, GetPassOwnershipAsync", "$ref": "#/$defs/ids" },
 				"assets": { "description": "MarketplaceService:PlayerOwnsAsset, PlayerOwnsAssetAsync", "$ref": "#/$defs/ids" },
 				"bundles": { "description": "MarketplaceService:PlayerOwnsBundle, PlayerOwnsBundleAsync", "$ref": "#/$defs/ids" },
 				"badges": { "description": "BadgeService:UserHasBadgeAsync, CheckUserBadgesAsync, GetUserBadgesAsync; set, a server's AwardBadgeAsync awards the badges the player does not have", "$ref": "#/$defs/ids" },

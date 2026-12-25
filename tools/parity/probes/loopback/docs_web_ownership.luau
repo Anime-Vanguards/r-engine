@@ -6,6 +6,12 @@ local Market, Badges = game:GetService("MarketplaceService"), game:GetService("B
 local Player = P.player()
 -- "Returns true if the user with the given Player.UserId owns the pass", "You can use this method on both the client and the server"
 print("pass", Market:UserOwnsGamePassAsync(Player.UserId, 930000001), Market:UserOwnsGamePassAsync(Player.UserId, 930000002))
+-- Owned "Whether the player purchased the pass", Active "Whether the player currently has access through a purchase or an active trial",
+-- StartTime and EndTime "Included while a trial is active"
+for _, Id in { 930000001, 930000002 } do
+	local Pass = Market:GetPassOwnershipAsync(Player, Id)
+	print("pass ownership", Id, Pass.Owned, Pass.Active, "trial", Pass.StartTime ~= nil, Pass.EndTime ~= nil)
+end
 -- "Returns whether the inventory of a specific user contains an asset", and "contains a bundle"
 print("asset", Market:PlayerOwnsAssetAsync(Player, 940000001), Market:PlayerOwnsAssetAsync(Player, 940000002))
 print("bundle", Market:PlayerOwnsBundleAsync(Player, 950000001), Market:PlayerOwnsBundleAsync(Player, 950000002))

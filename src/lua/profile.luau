@@ -202,6 +202,14 @@ Wrap("MarketplaceService", "UserOwnsGamePassAsync", function(Stub, Self, UserId,
 	end
 	return Stub(Self, UserId, GamePassId, ...)
 end)
+-- (a pass the player has is bought: no trial runs, services.luau)
+Wrap("MarketplaceService", "GetPassOwnershipAsync", function(Stub, Self, Player, GamePassId, ...)
+	local Owns = Owned("gamePasses", ProfileOf(Player), GamePassId)
+	if Owns ~= nil then
+		return { Owned = Owns, Active = Owns }
+	end
+	return Stub(Self, Player, GamePassId, ...)
+end)
 for Name, Kind in { PlayerOwnsAsset = "assets", PlayerOwnsBundle = "bundles" } do
 	Wrap("MarketplaceService", Name, function(Stub, Self, Player, Id, ...)
 		local Owns = Owned(Kind, ProfileOf(Player), Id)

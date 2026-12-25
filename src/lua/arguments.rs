@@ -56,6 +56,7 @@ pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("GuiService", "AddSelectionParent"), ("GuiService", "Select"), ("GuiService", "SetEmotesMenuOpen"),
     ("Humanoid", "EquipTool"),
     ("InsertService", "LoadAsset"), ("InsertService", "LoadAssetVersion"),
+    ("MarketplaceService", "GetPassOwnershipAsync"),
     ("MarketplaceService", "GetProductInfo"), ("MarketplaceService", "GetProductInfoAsync"), ("MarketplaceService", "PlayerOwnsAsset"),
     ("MarketplaceService", "PlayerOwnsBundle"), ("MarketplaceService", "PromptBundlePurchase"), ("MarketplaceService", "PromptGamePassPurchase"),
     ("MarketplaceService", "PromptPremiumPurchase"), ("MarketplaceService", "PromptProductPurchase"), ("MarketplaceService", "PromptPurchase"),

@@ -1413,6 +1413,11 @@ for _, Name in { "UserOwnsGamePassAsync", "PlayerOwnsAsset", "PlayerOwnsBundle" 
 		return false
 	end)
 end
+-- (Owned "whether the player purchased the pass", Active "whether the player currently has access through a purchase or an active
+-- trial"; StartTime and EndTime are "included while a trial is active", which no pass here has: Roblox's page on passes)
+Method("MarketplaceService", "GetPassOwnershipAsync", function()
+	return { Owned = false, Active = false }
+end)
 -- (in a place of no experience, GameId 0, the web answers "HTTP 404 (Not Found)" after its wait: a Studio play test's client, 0.751,
 -- tools/parity/probes/studio_place_web_answers.luau)
 Method("MarketplaceService", "GetDeveloperProductsAsync", function()

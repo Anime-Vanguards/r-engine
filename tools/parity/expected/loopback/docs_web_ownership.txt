@@ -1,7 +1,10 @@
 # source: docs https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
 # source: docs https://create.roblox.com/docs/reference/engine/classes/BadgeService
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
+# source: docs https://create.roblox.com/docs/production/monetization/passes
+# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739; the pass ownership 2026-12-25, from 58e4f6c07df84e8235cca0f73fb869ca1661d618
 server: pass true false
+server: pass ownership 930000001 true true trial false false
+server: pass ownership 930000002 false false trial false false
 server: asset true false
 server: bundle true false
 server: subscription EXP-900000001 true boolean
@@ -17,6 +20,8 @@ server: award owned false
 server: award disabled false false
 server: award to nobody here false
 client: pass true false
+client: pass ownership 930000001 true true trial false false
+client: pass ownership 930000002 false false trial false false
 client: asset true false
 client: bundle true false
 client: subscription EXP-900000001 true boolean

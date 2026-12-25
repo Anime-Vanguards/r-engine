@@ -95,7 +95,7 @@ const CLIENT_READS: &str = include_str!("client_profile_tests/reads.luau");
 /// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2), and
 /// GetCore("GetBlockedUserIds"), an empty list where nobody is blocked (a 0.751 play test's client, service_answers.luau), and the
 /// three modes a player picks in Roblox's menu, read since
-const DEFAULT_LINES: [&str; 30] = [
+const DEFAULT_LINES: [&str; 32] = [
     r#"print player Player Player 1 0 Enum.MembershipType.None false en-us 0"#,
     r#"print inputs true true false false false false false"#,
     r#"print input Enum.PreferredInput.KeyboardAndMouse Enum.UserInputType.MouseMovement"#,
@@ -109,6 +109,9 @@ const DEFAULT_LINES: [&str; 30] = [
     r#"print owns false false false false false"#,
     r#"missing MarketplaceService.PlayerOwnsAssetAsync is not emulated"#,
     r#"print owns async false"#,
+    // (GetPassOwnershipAsync answered nil then: its fields are Roblox's page on passes')
+    r#"print pass 11 false false nil nil"#,
+    r#"print pass 12 false false nil nil"#,
     r#"missing MarketplaceService.GetUserSubscriptionStatusAsync is not emulated"#,
     r#"print subscription []"#,
     r#"print badges false false"#,
@@ -183,6 +186,8 @@ fn each_field_changes_what_scripts_read() {
             r#"print policy {"AllowedExternalLinkReferences":0,"AreAdsAllowed":false,"ArePaidRandomItemsRestricted":false,"IsContentSharingAllowed":true,"IsEligibleToPurchaseCommerceProduct":false,"IsEligibleToPurchaseSubscription":true,"IsEndlessContentAutoplayAllowed":true,"IsEndlessContentLoadAllowed":true,"IsPaidItemTradingAllowed":true,"IsPhotoToAvatarAllowed":false,"IsSubjectToChinaPolicies":false,"IsThirdPartyAccountLinkingAllowed":true}"#,
             r#"print owns true false true false true"#,
             r#"print owns async true"#,
+            r#"print pass 11 true true nil nil"#,
+            r#"print pass 12 false false nil nil"#,
             r#"print subscription {"IsSubscribed":true,"IsRenewing":true}"#,
             r#"print badges true false"#,
             r#"print badge list [41]"#,
@@ -398,7 +403,7 @@ fn a_server_answers_for_the_profiles_player_and_starts_with_its_data() {
     assert_eq!(summary["status"], "ok", "{summary}");
     assert_eq!(
         printed(&summary),
-        ["owns true false", "ads false true", "rank 9 0 Mod", "country SE US", "saved 120 2 1 nil", "wins 5 30 6 10", "global hello DataStoreKeyInfo", "lobby true", "ranks a 1 2 b", "jobs x,y", "@done"]
+        ["owns true false", "owns pass true false", "ads false true", "rank 9 0 Mod", "country SE US", "saved 120 2 1 nil", "wins 5 30 6 10", "global hello DataStoreKeyInfo", "lobby true", "ranks a 1 2 b", "jobs x,y", "@done"]
     );
 }
 
@@ -730,6 +735,8 @@ fn a_profiles_player_answers_prompts() {
 	end
 	Market.PromptGamePassPurchaseFinished:Connect(function(Who, Id, Bought)
 		print("pass", Who == Player, Id, Bought, math.round((time() - Start) * 10) / 10, Market:UserOwnsGamePassAsync(Player.UserId, Id))
+		local Pass = Market:GetPassOwnershipAsync(Player, Id)
+		print("ownership", Id, Pass.Owned, Pass.Active)
 	end)
 	Market.PromptProductPurchaseFinished:Connect(function(UserId, Id, Bought)
 		print("product", UserId == Player.UserId, Id, Bought)
@@ -745,7 +752,7 @@ end
     let profile = r#"{"prompts":{"accepts":["PromptGamePassPurchase:11","PromptProductPurchase"]}}"#;
     let summary = run_harness("prompts_server", harness, &["--run-context", "server", "--client-profile", profile]);
     assert_eq!(summary["status"], "ok", "{summary}");
-    assert_eq!(printed(&summary), ["prompted true", "pass true 11 true 0.5 true", "pass true 12 false 0.5 false", "product true 21 true", "receipts 21"], "{summary}");
+    assert_eq!(printed(&summary), ["prompted true", "pass true 11 true 0.5 true", "ownership 11 true true", "pass true 12 false 0.5 false", "ownership 12 false false", "product true 21 true", "receipts 21"], "{summary}");
     let without = run_harness("prompts_none", harness, &["--run-context", "server"]);
     assert!(!printed(&without).iter().any(|line| line.starts_with("pass") || line.starts_with("product")), "{without}");
 

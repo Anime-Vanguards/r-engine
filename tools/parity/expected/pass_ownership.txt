@@ -1,0 +1,15 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran, online and signed out (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/pass_ownership/20261225T010841Z-40b5
+# captured: 2026-12-25
+pass 1 Active boolean false, Owned boolean false
+pass 2 Active boolean false, Owned boolean false
+pass 0 Active boolean false, Owned boolean false
+pass -1 Active boolean false, Owned boolean false
+pass 1.5 Active boolean false, Owned boolean false
+a pass as text Active boolean false, Owned boolean false
+one argument more Active boolean false, Owned boolean false
+no pass raises Argument 2 missing or nil
+no player raises Argument 1 missing or nil
+a number for the player raises Unable to cast value to Object
+the Workspace for the player raises Argument 1 is invalid: expected 'Player' instance type
+a Folder for the player raises Argument 1 is invalid: expected 'Player' instance type

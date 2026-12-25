@@ -37,6 +37,10 @@ return function(Context)
 	local MS = game:GetService("MarketplaceService")
 	print("owns", MS:UserOwnsGamePassAsync(P.UserId, 11), MS:UserOwnsGamePassAsync(P.UserId, 12), MS:PlayerOwnsAsset(P, 21), MS:PlayerOwnsAsset(P, 22), MS:PlayerOwnsBundle(P, 31))
 	print("owns async", Try(MS.PlayerOwnsAssetAsync, MS, P, 21))
+	for _, Id in { 11, 12 } do
+		local Pass = MS:GetPassOwnershipAsync(P, Id)
+		print("pass", Id, Pass.Owned, Pass.Active, Pass.StartTime, Pass.EndTime)
+	end
 	Json("subscription", function() return MS:GetUserSubscriptionStatusAsync(P, "EXP-1") end)
 	local BS = game:GetService("BadgeService")
 	print("badges", BS:UserHasBadgeAsync(P.UserId, 41), BS:UserHasBadgeAsync(P.UserId, 42))
