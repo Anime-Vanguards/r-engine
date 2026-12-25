@@ -200,8 +200,13 @@ pub mod lua {
     }
 }
 pub mod lune_run {
+    pub use ::mlua::prelude::Lua;
+    pub use ::mlua::prelude::LuaResult;
+    pub use ::mlua::prelude::LuaTable;
     pub use ::serde_json::Value as Json;
+    pub use ::std::cell::Cell;
     pub use ::std::fs;
+    pub use ::std::rc::Rc;
     pub use ::std::sync::atomic::Ordering;
     pub use r_engine::lune_run::*;
     pub(crate) mod tests;

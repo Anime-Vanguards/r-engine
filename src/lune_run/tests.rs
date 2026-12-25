@@ -1,4 +1,6 @@
 #[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
@@ -28,6 +30,38 @@ fn immutable_git_show_parser() {
 fn sha1_matches_rfc3174() {
     assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
     assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+}
+
+#[test]
+fn testing_clock_does_not_scan_the_queue_for_each_timer() -> LuaResult<()> {
+    // Count VM interrupts (including loop back edges), not wall time. The clock needs none of the project libraries.
+    let lua = Lua::new();
+    lua.enable_jit(false);
+    lua.globals().set("require", lua.create_function(|_, _: String| Ok(()))?)?;
+    let testing: LuaTable = lua.load(include_str!("../lune_run/testing.luau")).eval()?;
+    lua.globals().set("testing", testing)?;
+    let work = Rc::new(Cell::new(0usize));
+    let count = work.clone();
+    lua.set_interrupt(move |_| {
+        count.set(count.get() + 1);
+        Ok(mlua::VmState::Continue)
+    });
+    lua.load(r#"
+local clock = testing.clock()
+local seen = 0
+local function fire(i)
+	seen += 1
+	assert(i == seen and clock.now() == math.ceil(i / 4))
+end
+for i = 1, 4096 do
+	clock.task.delay(math.ceil(i / 4), fire, i)
+end
+clock.advance(1024)
+assert(seen == 4096)
+"#).exec()?;
+    // The reverse sorted array scanned over 8 million entries for this burst.
+    assert!(work.get() < 4096 * 100, "{} interrupts for 4096 timers", work.get());
+    Ok(())
 }
 
 #[test]
