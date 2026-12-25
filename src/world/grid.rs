@@ -26,7 +26,8 @@
 //! Host work: only cells that hold something exist (a map a level, each node with its lists and a mask of which of its eight
 //! children exist, kept up to level 7), so a walk descends only into what is there, and a range of many root cells is read from
 //! the level's nodes rather than cell by cell; what a client spends walking every cell in range is counted ([`Walked`]), not
-//! walked. A part's place in a list is found by a search of the list (lists are short).
+//! walked. A part's place in a short list is found by a search of the list; a crowded unique list keeps a position map so
+//! removal stays constant-time with the same swap-remove order.
 
 use glam::{Affine3A, Vec3};
 use rustc_hash::FxHashMap;
@@ -243,22 +244,37 @@ pub fn count_ray(origin: Vec3, direction: Vec3, top: u8) -> u64 {
     (0..=top).map(|level| count(cells(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level, false))).fold(0u64, u64::saturating_add)
 }
 
+/// Promote a unique cell list to a boxed position map at this length, and demote back to a plain vector at
+/// [`CELL_LIST_DEMOTE`] so oscillation near either threshold does not rebuild repeatedly.
+const CELL_LIST_PROMOTE: usize = 64;
+const CELL_LIST_DEMOTE: usize = 16;
+
+#[derive(Debug)]
+struct IndexedCellList {
+    entries: Vec<u32>,
+    positions: FxHashMap<u32, u32>,
+}
+
 /// Most newly entered cells on a walking path hold one assembly. Keep that
-/// entry in the node until a second assembly needs the same ordered list.
+/// entry in the node until a second assembly needs the same ordered list, and
+/// box a position map beside the dense vector only once a unique list grows crowded.
 #[derive(Debug, Default)]
 enum CellList {
     #[default]
     Empty,
     One(u32),
     Many(Vec<u32>),
+    Indexed(Box<IndexedCellList>),
 }
 
 impl CellList {
+    #[inline]
     fn as_slice(&self) -> &[u32] {
         match self {
             Self::Empty => &[],
             Self::One(only) => std::slice::from_ref(only),
             Self::Many(entries) => entries,
+            Self::Indexed(indexed) => &indexed.entries,
         }
     }
 
@@ -270,7 +286,24 @@ impl CellList {
                 entries.extend([*only, entry]);
                 *self = Self::Many(entries);
             }
-            Self::Many(entries) => entries.push(entry),
+            Self::Many(entries) => {
+                entries.push(entry);
+                if entries.len() == CELL_LIST_PROMOTE {
+                    let mut positions = FxHashMap::with_capacity_and_hasher(entries.len(), Default::default());
+                    if entries.iter().enumerate().all(|(at, &e)| positions.insert(e, at as u32).is_none()) {
+                        let entries = std::mem::take(entries);
+                        *self = Self::Indexed(Box::new(IndexedCellList { entries, positions }));
+                    }
+                }
+            }
+            Self::Indexed(indexed) => {
+                let at = indexed.entries.len() as u32;
+                indexed.entries.push(entry);
+                if indexed.positions.insert(entry, at).is_some() {
+                    let entries = std::mem::take(&mut indexed.entries);
+                    *self = Self::Many(entries);
+                }
+            }
         }
     }
 
@@ -278,9 +311,56 @@ impl CellList {
         match self {
             Self::One(only) if *only == entry => *self = Self::Empty,
             Self::Many(entries) => {
-                if let Some(at) = entries.iter().position(|&e| e == entry) { entries.swap_remove(at); }
+                let Some(at) = entries.iter().position(|&e| e == entry) else { return };
+                entries.swap_remove(at);
+                if entries.is_empty() {
+                    *self = Self::Empty;
+                } else if entries.len() == 1 && entries.capacity() > CELL_LIST_DEMOTE {
+                    let only = entries[0];
+                    *self = Self::One(only);
+                } else {
+                    let floor = entries.len().max(CELL_LIST_PROMOTE);
+                    if entries.capacity() > floor * 4 { entries.shrink_to(floor * 2); }
+                }
+            }
+            Self::Indexed(indexed) => {
+                let Some(at) = indexed.positions.remove(&entry) else { return };
+                let at = at as usize;
+                indexed.entries.swap_remove(at);
+                if let Some(&moved) = indexed.entries.get(at) {
+                    *indexed.positions.get_mut(&moved).expect("indexed entry") = at as u32;
+                }
+                let len = indexed.entries.len();
+                if len <= CELL_LIST_DEMOTE {
+                    let mut entries = std::mem::take(&mut indexed.entries);
+                    if entries.capacity() > CELL_LIST_DEMOTE * 4 { entries.shrink_to(CELL_LIST_DEMOTE * 2); }
+                    *self = Self::Many(entries);
+                } else {
+                    let floor = len.max(CELL_LIST_PROMOTE);
+                    if indexed.entries.capacity() > floor * 4 { indexed.entries.shrink_to(floor * 2); }
+                    if indexed.positions.capacity() > floor * 4 { indexed.positions.shrink_to(floor + floor / 2); }
+                }
             }
             _ => {}
+        }
+    }
+
+    #[cfg(test)]
+    fn check(&self) -> Result<(), String> {
+        match self {
+            Self::Many(entries) if entries.is_empty() => Err("an empty Many cell list".to_string()),
+            Self::Indexed(indexed) => {
+                if indexed.entries.len() <= CELL_LIST_DEMOTE || indexed.positions.len() != indexed.entries.len() {
+                    return Err(format!("indexed len {} map {}", indexed.entries.len(), indexed.positions.len()));
+                }
+                for (at, &entry) in indexed.entries.iter().enumerate() {
+                    if indexed.positions.get(&entry).copied() != Some(at as u32) {
+                        return Err(format!("entry {entry} at {at} mapped to {:?}", indexed.positions.get(&entry)));
+                    }
+                }
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
 }
@@ -695,6 +775,9 @@ impl Grid {
                 if node.is_empty() {
                     return Err(format!("an empty node at level {level} {key:?}"));
                 }
+                for (list, entries) in node.lists.iter().enumerate() {
+                    entries.check().map_err(|error| format!("level {level} {key:?} list {list}: {error}"))?;
+                }
                 for m in 0..8u8 {
                     let exists = level > 0 && self.levels[level - 1].contains_key(&child(*key, m));
                     if exists != (node.children & (1 << m) != 0) {
@@ -1052,5 +1135,144 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Crowded cells keep exact swap-remove order across sparse/indexed transitions, threshold oscillation,
+    /// duplicates, and live Grid walks without growing CellList or pinning peak storage on drain
+    #[test]
+    fn crowded_cell_preserves_swap_remove_order_and_releases_storage() {
+        #[allow(dead_code)]
+        enum UnindexedCellList { Empty, One(u32), Many(Vec<u32>) }
+        assert!(std::mem::size_of::<CellList>() <= std::mem::size_of::<UnindexedCellList>());
+
+        let push = |list: &mut CellList, expected: &mut Vec<u32>, entry: u32| {
+            list.push(entry);
+            expected.push(entry);
+            assert_eq!(list.as_slice(), expected.as_slice());
+            list.check().expect("sound");
+        };
+        let take = |list: &mut CellList, expected: &mut Vec<u32>, entry: u32| {
+            list.take(entry);
+            if let Some(at) = expected.iter().position(|&e| e == entry) { expected.swap_remove(at); }
+            assert_eq!(list.as_slice(), expected.as_slice());
+            list.check().expect("sound");
+        };
+
+        // sparse -> promoted (64) -> tail moves/reinserts/absent -> hysteresis at 64 & 16 -> drain
+        let (mut list, mut expected) = (CellList::default(), Vec::new());
+        take(&mut list, &mut expected, 999);
+        push(&mut list, &mut expected, 10);
+        take(&mut list, &mut expected, 10);
+        for entry in 0..96u32 { push(&mut list, &mut expected, entry); }
+        assert!(matches!(list, CellList::Indexed(_)));
+        for entry in [0u32, 95, 94, 40, 0, 999_999] { take(&mut list, &mut expected, entry); }
+        for entry in [0u32, 95, 40] { push(&mut list, &mut expected, entry); }
+        while expected.len() > 64 { let e = expected[expected.len() / 2]; take(&mut list, &mut expected, e); }
+        for step in 0..32u32 {
+            let probe = expected[32];
+            take(&mut list, &mut expected, probe);
+            assert!(matches!(list, CellList::Indexed(_)));
+            push(&mut list, &mut expected, probe);
+            assert!(matches!(list, CellList::Indexed(_)));
+            take(&mut list, &mut expected, 800_000 + step);
+        }
+        while expected.len() > 16 { let e = expected[0]; take(&mut list, &mut expected, e); }
+        assert!(matches!(list, CellList::Many(_)));
+        for step in 0..32u32 {
+            push(&mut list, &mut expected, 700_000 + step);
+            assert!(matches!(list, CellList::Many(_)));
+            take(&mut list, &mut expected, 700_000 + step);
+            assert!(matches!(list, CellList::Many(_)));
+        }
+        while !expected.is_empty() { let e = expected[0]; take(&mut list, &mut expected, e); }
+
+        // duplicates before, at, and after promotion keep exact first-match swap_remove order
+        for (prefix, dup, suffix) in [(10u32, 5u32, 70u32), (63, 7, 70), (70, 12, 72)] {
+            let (mut dl, mut de) = (CellList::default(), Vec::new());
+            for entry in 0..prefix { push(&mut dl, &mut de, entry); }
+            push(&mut dl, &mut de, dup);
+            for entry in prefix..suffix { push(&mut dl, &mut de, entry); }
+            for _ in 0..3 { take(&mut dl, &mut de, dup); }
+            while !de.is_empty() { let e = de[0]; take(&mut dl, &mut de, e); }
+        }
+
+        // live Grid file/move_cells/unfile and box/ray walks across crowded level-0 cells
+        let cell = |x: f32, list: u8| Filing::of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
+        let (a_free, a_fix, b_free, b_fix) = (cell(4.0, UNANCHORED), cell(4.0, ANCHORED), cell(12.0, UNANCHORED), cell(12.0, ANCHORED));
+        let ab_free = Filing { hi: [1, 0, 0], ..a_free };
+        let (mut grid, mut held, mut order_a) = (Grid::default(), vec![None; 160], Vec::new());
+        for entry in 0..80u32 { grid.file(entry, &a_free, 1); held[entry as usize] = Some(a_free); order_a.push(entry); }
+        for entry in 80..160u32 { grid.file(entry, &a_fix, 1); held[entry as usize] = Some(a_fix); }
+        for entry in [0u32, 79, 40] {
+            grid.unfile(entry, &a_free, 1);
+            held[entry as usize] = None;
+            if let Some(at) = order_a.iter().position(|&e| e == entry) { order_a.swap_remove(at); }
+        }
+        grid.move_cells(10, &a_free, &ab_free, 1);
+        held[10] = Some(ab_free);
+        grid.move_cells(10, &ab_free, &b_free, 1);
+        held[10] = Some(b_free);
+        if let Some(at) = order_a.iter().position(|&e| e == 10) { order_a.swap_remove(at); }
+        grid.move_cells(90, &a_fix, &b_fix, 1);
+        held[90] = Some(b_fix);
+        let filed: Vec<(u32, Filing)> = held.iter().enumerate().filter_map(|(i, f)| f.map(|f| (i as u32, f))).collect();
+        grid.check(&filed).expect("sound crowded grid");
+        assert_eq!(grid.levels[0][&[0, 0, 0]].lists[UNANCHORED as usize].as_slice(), order_a.as_slice());
+        for first in [UNANCHORED, ANCHORED] {
+            let mut got = Vec::new();
+            let walked = grid.walk_box(Vec3::splat(1.0), Vec3::new(15.0, 7.0, 7.0), 1, 160, first, |e| { got.push(e); true });
+            assert_eq!((got, walked), grid.walk_box_reference(Vec3::splat(1.0), Vec3::new(15.0, 7.0, 7.0), 1, 160, first));
+        }
+        let (mut passed, mut out) = (Vec::new(), Vec::new());
+        grid.walk_ray(Vec3::new(1.0, 4.0, 4.0), Vec3::new(14.0, 0.0, 0.0), 1, 160, &mut passed, &mut out);
+        assert_eq!((passed, out), grid.walk_ray_reference(Vec3::new(1.0, 4.0, 4.0), Vec3::new(14.0, 0.0, 0.0), 1, 160));
+
+        // draining releases peak storage on partial drain, demotion, 1-left, empty, and surviving-node empty list
+        let mut drain = CellList::default();
+        for entry in 0..4096u32 { drain.push(entry); }
+        for entry in 0..3968u32 { drain.take(entry); }
+        assert!(matches!(&drain, CellList::Indexed(i) if i.entries.capacity() <= 512 && i.positions.capacity() <= 512));
+        for entry in 3968..4080u32 { drain.take(entry); }
+        assert!(matches!(&drain, CellList::Many(v) if v.capacity() <= 64));
+        for entry in 4080..4095u32 { drain.take(entry); }
+        assert!(matches!(drain, CellList::One(4095)));
+        drain.take(4095);
+        assert!(matches!(drain, CellList::Empty));
+        let mut surviving = Grid::default();
+        surviving.file(0, &a_fix, 1);
+        for entry in 1..=4096u32 { surviving.file(entry, &a_free, 1); }
+        for entry in 1..=4096u32 { surviving.unfile(entry, &a_free, 1); }
+        surviving.check(&[(0, a_fix)]).expect("surviving anchored node");
+        assert!(matches!(surviving.levels[0][&[0, 0, 0]].lists[UNANCHORED as usize], CellList::Empty));
+    }
+
+    /// Unfiling a crowded cell stays linear in the cell's population instead of scanning quadratically
+    #[test]
+    fn crowded_cell_teardown_scales_linearly() {
+        let filing = Filing::of(&Affine3A::from_translation(Vec3::new(4.0, 4.0, 4.0)), Vec3::splat(0.2), UNANCHORED, false).expect("finite");
+        let measure = |n: u32, runs: usize| {
+            let mut grids: Vec<Grid> = (0..runs).map(|_| {
+                let mut grid = Grid::default();
+                for entry in 0..n { grid.file(entry, &filing, 1); }
+                grid
+            }).collect();
+            let start = std::time::Instant::now();
+            for grid in &mut grids {
+                for entry in (0..n).rev() { grid.unfile(entry, &filing, 1); }
+            }
+            let took = start.elapsed();
+            for grid in &grids {
+                grid.check(&[]).expect("empty grid");
+                assert_eq!(grid.counts(), [0; LEVELS]);
+            }
+            took
+        };
+        let small = (0..3).map(|_| measure(1024, 32)).min().expect("min");
+        let mut big = std::time::Duration::MAX;
+        for _ in 0..3 {
+            big = big.min(measure(32_768, 1));
+            if big < small * 6 { return; }
+        }
+        panic!("32,768 unfiles in one cell took {big:?}, 32x1,024 took {small:?}");
     }
 }
