@@ -21552,3 +21552,73 @@ fn rojo_jsonc_files_and_sync_rules() {
         "print: Dir=Model, M=Part, M=Camera, P=Part, P=Camera, T=plain, V.Model=ModuleScript, X=1second, X=2second",
     ]);
 }
+
+/// `FindFirstChildWhichIsA` and `FindFirstAncestorWhichIsA` resolve `Reflection::class_id` once per query across
+/// direct, recursive, lazy, and ancestor traversals (`:` and `.`), preserving ancestor work-clock charging.
+#[test]
+fn which_is_a_resolves_class_id_once() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    use super::reflection::CLASS_ID_LOOKUPS;
+    let take_lookups = || CLASS_ID_LOOKUPS.with(|n| n.replace(0));
+    let (lua, engine) = start();
+    let cls = |name| engine.reflection.class_id(name).unwrap();
+    let (folder, model, part, decal) = (cls("Folder"), cls("Model"), cls("Part"), cls("Decal"));
+    let mk = |s: &mut super::State, class, name: &str, parent| { let id = super::instance::create_named(s, &engine.reflection, class, name); s.dom.attach(id, parent); id };
+    let (wide, wide_hit, rec_root, rec_hit, anc_top, anc_deep, lazy_root) = {
+        let mut s = engine.state.borrow_mut();
+        let ws = engine.world().workspace;
+        let wide = mk(&mut s, folder, "Wide", ws);
+        for i in 0..32 { mk(&mut s, folder, &format!("W_{i}"), wide); }
+        let rec_root = mk(&mut s, folder, "RecRoot", ws);
+        let mut last = rec_root;
+        for b in 0..6 { let branch = mk(&mut s, folder, &format!("B_{b}"), rec_root); last = mk(&mut s, part, &format!("P_{b}"), branch); }
+        let anc_top = mk(&mut s, model, "AncTop", ws);
+        let mut cur = anc_top;
+        for d in 0..32 { cur = mk(&mut s, folder, &format!("D_{d}"), cur); }
+        (wide, mk(&mut s, part, "WideHit", wide), rec_root, mk(&mut s, decal, "LateDecal", last), anc_top, mk(&mut s, part, "AncDeep", cur), mk(&mut s, folder, "LazyRoot", ws))
+    };
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let pack = dom.insert(dom.root_ref(), InstanceBuilder::new("Folder").with_name("LazyPack"));
+    for i in 0..20 { dom.insert(pack, InstanceBuilder::new("Part").with_name(format!("LP_{i}"))); }
+    std::sync::Arc::new(super::project::ModelPlan::new(&engine.reflection, &dom, dom.root().children())).instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, lazy_root);
+    let val = |id| engine_lua::instance_value(&lua, &engine, id).unwrap();
+    let (wide_v, rec_v, deep_v, lazy_v) = (val(wide), val(rec_root), val(anc_deep), val(lazy_root));
+    let [child_colon, child_dot, anc_colon, anc_dot] = [
+        "return function(r, c, rec) return r:FindFirstChildWhichIsA(c, rec) end",
+        "return function(r, c, rec) return r.FindFirstChildWhichIsA(r, c, rec) end",
+        "return function(r, c) return r:FindFirstAncestorWhichIsA(c) end",
+        "return function(r, c) return r.FindFirstAncestorWhichIsA(r, c) end",
+    ].map(|src| lua.load(src).eval::<LuaFunction>().unwrap());
+    // Warm member dispatch caches (`:` and `.`) so counts reflect only query class_id lookups.
+    for f in [&child_colon, &child_dot] { let _ = f.call::<LuaValue>((wide_v.clone(), "BasePart", false)).unwrap(); }
+    for f in [&anc_colon, &anc_dot] { let _ = f.call::<LuaValue>((deep_v.clone(), "Model")).unwrap(); }
+
+    let check_child = |f: &LuaFunction, r: &LuaValue, c: &[u8], rec: bool, want: Option<super::InstanceId>, lookups: u64, label: &str| {
+        let arg = lua.create_string(c).unwrap();
+        take_lookups();
+        let got = f.call::<LuaValue>((r.clone(), arg, rec)).unwrap();
+        assert_eq!((engine_lua::instance_id(&got), take_lookups()), (want, lookups), "{label}");
+    };
+    for (f, tag) in [(&child_colon, ":"), (&child_dot, ".")] {
+        check_child(f, &wide_v, b"BasePart", false, Some(wide_hit), 1, tag);
+        check_child(f, &rec_v, b"Decal", true, Some(rec_hit), 1, tag);
+    }
+    check_child(&child_colon, &wide_v, b"NoSuchClass", false, None, 1, "direct unknown");
+    check_child(&child_colon, &wide_v, &[0xff_u8, 0xfe], false, None, 0, "direct bad utf8");
+    let made0 = engine.state.borrow().project.lazy_made;
+    check_child(&child_colon, &lazy_v, b"Sound", true, None, 1, "lazy recursive miss");
+    assert_eq!(engine.state.borrow().project.lazy_made, made0, "lazy miss materializes nothing");
+    let check_anc = |f: &LuaFunction, c: &[u8], want: Option<super::InstanceId>, lookups: u64, label: &str| {
+        let arg = lua.create_string(c).unwrap();
+        take_lookups();
+        let w0 = engine.state.borrow().sched.work.get();
+        let got = f.call::<LuaValue>((deep_v.clone(), arg)).unwrap();
+        assert_eq!((engine_lua::instance_id(&got), take_lookups()), (want, lookups), "{label}");
+        engine.state.borrow().sched.work.get() - w0
+    };
+    for (f, tag) in [(&anc_colon, ":"), (&anc_dot, ".")] {
+        let (w_hit, w_sound) = (check_anc(f, b"Model", Some(anc_top), 1, tag), check_anc(f, b"Sound", None, 1, tag));
+        let (w_unknown, w_bad) = (check_anc(f, b"NoSuchClass", None, 1, tag), check_anc(f, &[0xff_u8, 0xfe], None, 0, tag));
+        assert!((w_unknown - w_sound).abs() < 1e-12 && (w_bad - w_sound).abs() < 1e-12 && (w_sound - w_hit - 2.0 * crate::cost::ANCESTOR_STEP).abs() < 1e-12, "{tag}");
+    }
+}
