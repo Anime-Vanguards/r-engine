@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::services::query::ClassFilterInWorld as _;
 use super::*;
 
 /// (globset 0.4.14's own answers, taken on Windows and Linux; a difference of 40 million random patterns and paths is none)

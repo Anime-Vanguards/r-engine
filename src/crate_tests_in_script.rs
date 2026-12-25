@@ -284,6 +284,15 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod query {
+        pub use ::mlua::prelude::Lua;
+        pub use ::mlua::prelude::LuaFunction;
+        pub use ::mlua::prelude::LuaString;
+        pub use ::mlua::prelude::LuaValue;
+        pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
+        pub use r_engine::InstanceId;
+        pub use r_engine::Reflection;
+        pub use r_engine::lua::instance_value;
         pub use r_engine::services::query::*;
         pub(crate) mod tests;
     }

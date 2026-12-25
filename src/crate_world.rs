@@ -481,6 +481,7 @@ pub mod services {
         pub mod in_world;
         #[allow(unused_imports)] pub(crate) use crate::services::query::in_world::may_match;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::query::in_kinds::ClassFilter;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::query::in_kinds::Selector;
     }
     pub mod reflection_data {

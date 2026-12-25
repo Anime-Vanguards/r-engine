@@ -1,13 +1,24 @@
 //! What the crate `kinds` has of `services::query`, which itself is in `services`
 
+use crate::ClassId;
+use std::sync::OnceLock;
 
+#[derive(Debug)]
+#[doc(hidden)]
+pub struct ClassFilter {
+    #[doc(hidden)]
+    pub name: String,
+    /// First resolved `(reflection.unique(), class_id)`, misses included; other reflections fall back to `class_id`.
+    #[doc(hidden)]
+    pub resolved: OnceLock<(u64, Option<ClassId>)>,
+}
 
 #[derive(Debug, Default)]
 #[doc(hidden)]
 pub struct Compound {
     /// Every class filter must hold (a space between filters does not start a new step: "Part Part" is one)
     #[doc(hidden)]
-    pub classes: Vec<String>,
+    pub classes: Vec<ClassFilter>,
     #[doc(hidden)]
     pub names: Vec<String>,
     #[doc(hidden)]

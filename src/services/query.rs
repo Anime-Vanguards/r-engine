@@ -12,17 +12,12 @@
 //!
 #![cfg_attr(not(doctest), doc = include_str!("../../docs/examples/query.md"))]
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 
 use mlua::prelude::*;
-use std::cell::RefCell;
 
 use super::{Behaviors, method, values};
-use crate::{
-    Engine, InstanceId,
-    lua::{Flow, instance::get, instance_value, raise_plain, typeof_value},
-    project,
-};
+use crate::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise_plain, typeof_value}, project};
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::query::in_kinds;
@@ -30,10 +25,14 @@ pub use r_engine_kinds::services::query::in_kinds;
 pub use r_engine_world::services::query::in_world;
 #[doc(hidden)]
 pub use r_engine_gui::services::query::in_gui;
+use in_kinds::ClassFilter;
 #[doc(hidden)]
 pub use in_kinds::{Compound, Selector, Step};
 #[doc(hidden)]
+pub use in_world::{CLASS_LOOKUPS, ClassFilterInWorld, may_match};
+#[doc(hidden)]
 pub use in_gui::MAX_STEPS;
+use crate::services::query::in_world::ClassFilterInWorld as _;
 
 /// The most :not() and :has() lists a selector may nest (r-engine's own limit)
 #[doc(hidden)]
@@ -226,7 +225,7 @@ impl Parser<'_> {
             }
             _ => {
                 let class = self.run(is_word);
-                compound.classes.push(string(class));
+                compound.classes.push(ClassFilter { name: string(class), resolved: OnceLock::new() });
             }
         }
         Ok(0)
@@ -254,7 +253,15 @@ pub struct Query {
     selectors: Vec<Selector>,
     /// (whether a selector tests descendants (`:has(...)`): matching one instance then needs its subtree made)
     has: bool,
+    /// (whether any compound, nested `:not(...)` / `:has(...)` included, filters a property or attribute, which can mutate the tree)
+    #[doc(hidden)]
+    pub has_properties: bool,
 }
+
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>(_: &[T]) {}
+    assert_send_sync::<Query>(&[]);
+};
 
 /// A query QueryDescendants refuses: the message is the text it raises (`pcall` gives it with no position), for a malformed
 /// query ("Expected at least one filter") or a comparison Studio does not support ("Property Size of type Vector3 is not
@@ -294,7 +301,8 @@ impl Query {
     fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
         let selectors = parse_list(text).map_err(|message| QueryError { message })?;
         let has = has_filter(&selectors);
-        Ok(Query { selectors, has })
+        let (_, properties, attributes) = compared(&selectors);
+        Ok(Query { selectors, has, has_properties: !properties.is_empty() || !attributes.is_empty() })
     }
 
     /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance
@@ -302,7 +310,7 @@ impl Query {
     /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
     pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
         project::materialize_deep(engine, root);
-        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?)
+        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?.0)
     }
 
     /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
@@ -324,13 +332,15 @@ fn has_filter(list: &[Selector]) -> bool {
 }
 
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
-/// order, an instance two of them match listed twice.
-fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<Vec<InstanceId>> {
+/// order, an instance two of them match listed twice, with the first selector's walk count (`None` when `list` is empty).
+fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
     let mut result = Vec::new();
+    let mut visited = None;
     for selector in list {
-        matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+        let count = matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+        visited.get_or_insert(count);
     }
-    Ok(result)
+    Ok((result, visited))
 }
 
 struct Matcher<'a> {
@@ -373,7 +383,7 @@ impl Matcher<'_> {
         let (class, name_ok, tags_ok) = {
             let state = self.engine.state.borrow();
             let instance = state.dom.at(id);
-            let class_ok = compound.classes.iter().all(|c| self.engine.reflection.is_a(instance.class, c));
+            let class_ok = compound.classes.iter().all(|c| c.matches(&self.engine.reflection, instance.class));
             let name_ok = compound.names.iter().all(|n| instance.name.as_bytes() == n.as_bytes());
             let tags_ok = compound.tags.iter().all(|t| instance.cold().tags.iter().any(|x| x.as_bytes() == t.as_bytes()));
             (class_ok, name_ok, tags_ok)
@@ -473,14 +483,18 @@ impl Matcher<'_> {
         Ok(found)
     }
 
-    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`
-    fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<()> {
+    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`, returning how many were visited.
+    #[doc(hidden)]
+    pub fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<usize> {
+        let mut visited = 0;
         self.walk(node, |child| {
+            visited += 1;
             if self.matches_list(child, list, Some(scope))? {
                 result.push(child);
             }
             Ok(true)
-        })
+        })?;
+        Ok(visited)
     }
 
     /// Calls `visit` on each descendant of `node` in tree order (GetDescendants'), until it returns false or fails. A stack in
@@ -517,7 +531,8 @@ pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]
 }
 
 /// Whether `id` is one of the instances `scope:QueryDescendants` of `list` answers.
-pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
+#[doc(hidden)]
+pub fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
     Matcher { lua, engine }.matches_list(id, list, Some(scope))
 }
 
@@ -525,7 +540,7 @@ pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Se
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
     let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
-        Ok(result) => result,
+        Ok((result, _)) => result,
         Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
         Err(error) => return Err(error.into()),
     };
@@ -565,7 +580,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let cache: Rc<RefCell<crate::value::TextMap<Vec<u8>, Rc<Query>>>> = Rc::default();
     let query = {
         let cache = cache.clone();
-        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<Vec<InstanceId>, Flow> {
+        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
             project::materialize_deep(engine, id);
             let cached = cache.borrow().get(text).cloned();
             let query = match cached {
@@ -580,7 +595,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 }
             };
             match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
-                Ok(result) => Ok(result),
+                Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
                 // (a comparison Studio does not support raises its own text, with no position)
                 Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
                 Err(error) => Err(error.into()),
@@ -594,12 +609,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let text = selector(lua, engine, args)?;
             // (the call's own touch of the root says whether it was cold)
             let cold = engine.state.borrow().sched.touched.borrow_mut().take_last_cold();
-            let found = query(lua, engine, id, &text)?;
+            let (found, visited) = query(lua, engine, id, &text)?;
             // (Studio: about 10 ns a descendant looked at and 15 a match, cost.rs; the frame's first query runs its code cold, and a
             // node the frame had not touched is read cold: Path::Query, QUERY_COLD_NODE)
             {
                 let state = engine.state.borrow();
-                let mut seconds = state.dom.descendants(id).len() as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
+                let queried = visited.unwrap_or_else(|| state.dom.descendants(id).len());
+                let mut seconds = queried as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
                 let mut touched = state.sched.touched.borrow_mut();
                 touched.count(|ops| ops.queries += 1);
                 seconds += touched.first_path(crate::cost::Path::Query)
