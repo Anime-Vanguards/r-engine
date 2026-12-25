@@ -2689,20 +2689,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Ok(wanted) => wanted,
                     Err(out) => return out,
                 };
-                let wanted = Some(&*wanted);
-                let (found, steps) = {
-                    let dom_state = engine.state.borrow();
-                    let mut current = dom_state.dom.at(id).parent;
-                    let mut steps = 0;
-                    while let Some(node) = current {
-                        steps += 1;
-                        if is_a_bytes(engine, dom_state.dom.at(node).class, wanted) {
-                            break;
-                        }
-                        current = dom_state.dom.at(node).parent;
-                    }
-                    (current, steps)
-                };
+                let (found, steps) = linstance::find_first_ancestor_which_is_a(engine, id, Some(&wanted));
                 linstance::charge_ancestors(engine, steps);
                 push_optional_instance(state, api, engine, found)
             }

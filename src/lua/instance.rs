@@ -1908,42 +1908,71 @@ pub fn charge_find(engine: &Engine, looked: usize, recursive: bool) {
     }
 }
 
+#[inline]
+fn resolve_class_id(engine: &Engine, name: Option<&[u8]>) -> Option<ClassId> {
+    name.and_then(|n| std::str::from_utf8(n).ok()).and_then(|n| engine.reflection.class_id(n))
+}
+
+#[inline]
+fn class_is_target(engine: &Engine, class: ClassId, target: Option<ClassId>) -> bool {
+    target.is_some_and(|id| engine.reflection.class(class).is_a(id))
+}
+
 fn class_is_a(engine: &Engine, class: ClassId, name: Option<&[u8]>) -> bool {
-    match name.and_then(|n| std::str::from_utf8(n).ok()) {
-        Some(name) => engine.reflection.is_a(class, name),
-        None => false,
-    }
+    class_is_target(engine, class, resolve_class_id(engine, name))
 }
 
 /// FindFirstChildWhichIsA (recursive: each child's subtree in turn, after the direct children, as [`find_first_child`] searches), for
 /// code that does not see the services `hidden` lists (services/studio_view.rs)
 pub fn find_first_child_which_is_a(engine: &Engine, id: InstanceId, name: Option<&[u8]>, recursive: bool, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
+    let find = |id, target| find_child_where(engine, id, hidden, |state, child| class_is_target(engine, state.dom.at(child).class, target));
+    if !recursive {
+        materialize(engine, id);
+        if engine.state.borrow().dom.at(id).children.is_empty() {
+            return None;
+        }
+        return find(id, resolve_class_id(engine, name));
+    }
+    let target = resolve_class_id(engine, name);
     let mut stack = vec![id];
     while let Some(id) = stack.pop() {
-        if recursive {
-            let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |_, class| class_is_a(engine, class, name));
-            if let Some(found) = unmade {
-                if found.is_some() {
-                    return found;
-                }
-                continue;
+        let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |_, class| class_is_target(engine, class, target));
+        if let Some(found) = unmade {
+            if found.is_some() {
+                return found;
             }
+            continue;
         }
         materialize(engine, id);
-        let found = find_child_where(engine, id, hidden, |state, child| class_is_a(engine, state.dom.at(child).class, name));
+        let found = find(id, target);
         if found.is_some() {
             return found;
         }
-        if recursive {
-            let state = engine.state.borrow();
-            let children = state.dom.at(id).children.iter().rev();
-            match hidden {
-                Some(hidden) => stack.extend(children.filter(|child| !hidden.contains(child))),
-                None => stack.extend(children),
-            }
+        let state = engine.state.borrow();
+        let children = state.dom.at(id).children.iter().rev();
+        match hidden {
+            Some(hidden) => stack.extend(children.filter(|child| !hidden.contains(child))),
+            None => stack.extend(children),
         }
     }
     None
+}
+
+/// FindFirstAncestorWhichIsA, returning the matching ancestor (if any) and the ancestor steps walked
+/// for work-clock charging ([`charge_ancestors`]).
+pub(super) fn find_first_ancestor_which_is_a(engine: &Engine, id: InstanceId, name: Option<&[u8]>) -> (Option<InstanceId>, usize) {
+    let state = engine.state.borrow();
+    let mut current = state.dom.at(id).parent;
+    let target = current.and_then(|_| resolve_class_id(engine, name));
+    let mut steps = 0;
+    while let Some(node) = current {
+        steps += 1;
+        if class_is_target(engine, state.dom.at(node).class, target) {
+            break;
+        }
+        current = state.dom.at(node).parent;
+    }
+    (current, steps)
 }
 
 fn optional_instance(lua: &Lua, engine: &Engine, id: Option<InstanceId>) -> Ret {
@@ -2391,21 +2420,9 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(NAME, method(|lua, engine, id, args| {
-        let (found, steps) = {
-            let state = engine.state.borrow();
-            let mut current = state.dom.at(id).parent;
-            let wanted = name_arg(args.get(1));
-            let wanted = wanted.as_ref().map(|s| s.as_bytes());
-            let mut steps = 0;
-            while let Some(node) = current {
-                steps += 1;
-                if class_is_a(engine, state.dom.at(node).class, wanted.as_deref()) {
-                    break;
-                }
-                current = state.dom.at(node).parent;
-            }
-            (current, steps)
-        };
+        let wanted = name_arg(args.get(1));
+        let wanted = wanted.as_ref().map(|s| s.as_bytes());
+        let (found, steps) = find_first_ancestor_which_is_a(engine, id, wanted.as_deref());
         charge_ancestors(engine, steps);
         optional_instance(lua, engine, found)
     })));
