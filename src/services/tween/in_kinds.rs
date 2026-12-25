@@ -284,6 +284,9 @@ pub struct TweenData {
     pub reverses: bool,
     #[doc(hidden)]
     pub phase: Option<TweenPhase>,
+    /// Whether this tween is currently queued in `Tweens::displaced`, avoiding linear dedup/cleanup scans.
+    #[doc(hidden)]
+    pub displaced: bool,
     #[doc(hidden)]
     pub delay_elapsed: f64,
     #[doc(hidden)]
@@ -295,6 +298,27 @@ pub struct TweenData {
     /// Index in `Tweens::active` while listed (`None` otherwise), making `unlist` and `Play` O(1).
     #[doc(hidden)]
     pub active_pos: Option<usize>,
+    /// Index in `Tweens::active_by_target[target]` while listed (valid when `active_pos.is_some()` and `target.is_some()`).
+    #[doc(hidden)]
+    pub target_pos: usize,
+}
+
+/// Active tweens currently listed on one target instance (inline for the common single-tween case).
+#[doc(hidden)]
+pub enum TargetTweens {
+    One(InstanceId),
+    Many(Vec<InstanceId>),
+}
+
+impl TargetTweens {
+    #[inline]
+    #[doc(hidden)]
+    pub fn as_slice(&self) -> &[InstanceId] {
+        match self {
+            TargetTweens::One(id) => std::slice::from_ref(id),
+            TargetTweens::Many(list) => list.as_slice(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -307,6 +331,9 @@ pub struct Tweens {
     /// takes one out where it reaches it cancelled or it completes there, the list's last taking its place
     #[doc(hidden)]
     pub active: Vec<InstanceId>,
+    /// Listed tweens grouped by target instance, so GuiObject:Tween* checks only the target's active tweens
+    #[doc(hidden)]
+    pub active_by_target: FxHashMap<InstanceId, TargetTweens>,
     /// (target, property) -> the tween that last took it with Play()
     #[doc(hidden)]
     pub owners: FxHashMap<(InstanceId, NameId), InstanceId>,
@@ -320,6 +347,67 @@ pub struct Tweens {
     /// The callbacks of the GuiObject methods' tweens, each run once its tween ends ([`play_gui`])
     #[doc(hidden)]
     pub callbacks: FxHashMap<InstanceId, LuaThread>,
+}
+
+impl Tweens {
+    #[doc(hidden)]
+    pub fn index_active_target(&mut self, target: InstanceId, tween: InstanceId) -> usize {
+        match self.active_by_target.entry(target) {
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(TargetTweens::One(tween));
+                0
+            }
+            std::collections::hash_map::Entry::Occupied(mut entry) => match entry.get_mut() {
+                TargetTweens::One(existing) => {
+                    let first = *existing;
+                    debug_assert_ne!(first, tween);
+                    *entry.get_mut() = TargetTweens::Many(vec![first, tween]);
+                    1
+                }
+                TargetTweens::Many(list) => {
+                    let pos = list.len();
+                    list.push(tween);
+                    pos
+                }
+            },
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn unindex_active_target(&mut self, target: InstanceId, tween: InstanceId, target_pos: usize) {
+        let mut moved = None;
+        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.active_by_target.entry(target) {
+            let remove_entry = match entry.get_mut() {
+                TargetTweens::One(existing) => {
+                    debug_assert_eq!(*existing, tween);
+                    debug_assert_eq!(target_pos, 0);
+                    true
+                }
+                TargetTweens::Many(list) => {
+                    debug_assert_eq!(list.get(target_pos).copied(), Some(tween));
+                    list.swap_remove(target_pos);
+                    if let Some(&swapped) = list.get(target_pos) {
+                        moved = Some((swapped, target_pos));
+                    }
+                    if list.len() == 1 {
+                        let last = list[0];
+                        *entry.get_mut() = TargetTweens::One(last);
+                        false
+                    } else {
+                        list.is_empty()
+                    }
+                }
+            };
+            if remove_entry {
+                entry.remove();
+            }
+        }
+        if let Some((swapped, pos)) = moved
+            && let Some(swapped_data) = self.data.get_mut(&swapped)
+        {
+            swapped_data.target_pos = pos;
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy)]

@@ -185,7 +185,16 @@ fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f6
     };
     let delta = f32r(render_delta);
     if has_displaced {
-        let displaced = std::mem::take(&mut tweens.borrow_mut().displaced);
+        let displaced = {
+            let mut shared = tweens.borrow_mut();
+            let displaced = std::mem::take(&mut shared.displaced);
+            for &tween in &displaced {
+                if let Some(data) = shared.data.get_mut(&tween) {
+                    data.displaced = false;
+                }
+            }
+            displaced
+        };
         for tween in displaced {
             if States::is(state_item(engine, states, tween), &[states.playing, states.delayed, states.paused]) {
                 finish_item(engine, states, tween, states.cancelled);
@@ -251,9 +260,17 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             debug_assert!(data.active_pos.is_none());
             if let Some(target) = data.target {
                 state.dom.unpin(target);
+                for prop in &data.properties {
+                    if let std::collections::hash_map::Entry::Occupied(entry) = tweens.owners.entry((target, prop.name))
+                        && *entry.get() == id
+                    {
+                        entry.remove();
+                    }
+                }
             }
-            tweens.owners.retain(|_, owner| *owner != id);
-            tweens.displaced.retain(|tween| *tween != id);
+            if data.displaced {
+                tweens.displaced.retain(|tween| *tween != id);
+            }
         }
     }));
 

@@ -29,11 +29,11 @@ use crate::{
 pub use r_engine_kinds::services::tween::in_kinds;
 #[doc(hidden)]
 pub use r_engine_anim::services::tween::in_anim;
-pub(crate) use in_kinds::{EaseDirection, EaseStyle, Shared, Tweens, blend_fast, blend_spec};
-use in_kinds::{Property, StartVal, States, TweenData, TweenPhase, number_kind};
+pub(crate) use in_kinds::{BlendSpec, EaseDirection, EaseStyle, Shared, blend_fast, blend_spec, ease_fast};
+use in_kinds::{NumberKind, StartVal, States, TweenPhase, lerp_value, number_kind};
 pub use in_kinds::ease;
 #[doc(hidden)]
-pub use in_kinds::{FastWrite, Kind, lerp_offset, round_half_away};
+pub use in_kinds::{FastWrite, Kind, Property, TargetTweens, TweenData, Tweens, lerp_offset, round_half_away};
 pub(crate) use in_anim::{cast_name, enum_arg};
 
 #[doc(hidden)]
@@ -88,7 +88,7 @@ pub fn state_item(engine: &Engine, states: States, tween: InstanceId) -> Option<
 /// Takes a tween out of the step's list in O(1), the list's last taking its place (and lets it go); false if it was not listed.
 #[doc(hidden)]
 pub fn unlist(engine: &Engine, shared: &mut Tweens, tween: InstanceId) -> bool {
-    let Some(index) = shared.data.get_mut(&tween).and_then(|data| data.active_pos.take()) else {
+    let Some((index, target, target_pos)) = shared.data.get_mut(&tween).and_then(|data| data.active_pos.take().map(|index| (index, data.target, data.target_pos))) else {
         return false;
     };
     debug_assert_eq!(shared.active.get(index).copied(), Some(tween));
@@ -97,6 +97,9 @@ pub fn unlist(engine: &Engine, shared: &mut Tweens, tween: InstanceId) -> bool {
         && let Some(moved_data) = shared.data.get_mut(&moved)
     {
         moved_data.active_pos = Some(index);
+    }
+    if let Some(target) = target {
+        shared.unindex_active_target(target, tween, target_pos);
     }
     engine.state.borrow_mut().dom.unpin(tween);
     true
@@ -284,11 +287,13 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
             repeat_count: info.repeats(),
             reverses: info.reverses,
             phase: None,
+            displaced: false,
             delay_elapsed: 0.0,
             elapsed: 0.0,
             iteration: 0.0,
             start: None,
             active_pos: None,
+            target_pos: 0,
         }
     };
     let tween = {
@@ -526,7 +531,10 @@ pub fn play(engine: &Engine, states: States, shared: &Shared, tween: InstanceId)
             continue;
         }
         unlist(engine, tweens, previous);
-        if !tweens.displaced.contains(&previous) {
+        if let Some(prev_data) = tweens.data.get_mut(&previous)
+            && !prev_data.displaced
+        {
+            prev_data.displaced = true;
             tweens.displaced.push(previous);
             engine.state.borrow_mut().dom.pin(previous);
         }
@@ -535,7 +543,10 @@ pub fn play(engine: &Engine, states: States, shared: &Shared, tween: InstanceId)
     unlist(engine, tweens, tween);
     let pos = tweens.active.len();
     tweens.active.push(tween);
-    tweens.data.get_mut(&tween).unwrap().active_pos = Some(pos);
+    let target_pos = tweens.index_active_target(target, tween);
+    let data = tweens.data.get_mut(&tween).unwrap();
+    data.active_pos = Some(pos);
+    data.target_pos = target_pos;
     engine.state.borrow_mut().dom.pin(tween);
 }
 
@@ -565,11 +576,13 @@ pub(crate) fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: Ins
     let (acting, kept) = {
         let shared = tweens.borrow();
         let (mut acting, mut kept) = (false, false);
-        for &tween in &shared.active {
-            let Some(data) = shared.data.get(&tween).filter(|data| data.target == Some(target)) else { continue };
-            if States::is(state_item(engine, states, tween), &[states.playing, states.delayed]) {
-                acting = true;
-                kept |= data.properties.iter().any(|property| owns(&shared, tween, data, property.name) && !goals.iter().any(|&(name, _)| name == property.name));
+        if let Some(listed) = shared.active_by_target.get(&target) {
+            for &tween in listed.as_slice() {
+                let Some(data) = shared.data.get(&tween) else { continue };
+                if States::is(state_item(engine, states, tween), &[states.playing, states.delayed]) {
+                    acting = true;
+                    kept |= data.properties.iter().any(|property| owns(&shared, tween, data, property.name) && !goals.iter().any(|&(name, _)| name == property.name));
+                }
             }
         }
         (acting, kept)

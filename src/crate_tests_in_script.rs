@@ -270,7 +270,9 @@ pub mod services {
     }
     pub mod tween {
         pub use ::mlua::prelude::Lua;
+        pub use ::mlua::prelude::LuaMultiValue;
         pub use ::mlua::prelude::LuaValue;
+        pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::instance as core;
         pub use r_engine::instance::Member;
