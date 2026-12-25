@@ -612,3 +612,37 @@ fn a_server_switches_a_broken_weld_constraint_off() {
         ),
     );
 }
+
+/// Two parts already in the queue can link to each other and to the same new part.
+#[test]
+fn connected_parts_keeps_walk_order_across_cross_edges_and_parallel_joints() {
+    check_play(r#"
+        local H, A, B, C = Part("H", true), Part("A"), Part("B"), Part("C")
+        Join("Weld", H, A)
+        Join("Weld", H, B)
+        Join("Weld", A, C)
+        Join("Weld", B, C)
+        Join("Weld", A, B)
+        Join("WeldConstraint", H, A, "HA2")
+        Is(Names(H:GetConnectedParts(true)), "H,A,B,C", "diamond from hub")
+        Is(Names(A:GetConnectedParts(true)), "A,H,C,B", "diamond from A")
+
+        local R = {}
+        for I = 1, 6 do R[I] = Part("R" .. I, I == 1) end
+        local Cut = Join("Weld", R[1], R[2])
+        for I = 2, 5 do Join("Weld", R[I], R[I + 1]) end
+        local Close = Join("Weld", R[6], R[1])
+        local Dup1 = Join("WeldConstraint", R[1], R[2], "D1")
+        local Dup2 = Join("Motor6D", R[1], R[2], "D2")
+        Is(#R[1]:GetConnectedParts(), 5, "non-recursive keeps parallel duplicates")
+        Is(Names(R[1]:GetConnectedParts(true)), "R1,R2,R6,R5,R4,R3", "anchored ring")
+        R[1].Anchored, R[1].Size = false, Vector3.new(3, 3, 3)
+        Is(Names(R[1]:GetConnectedParts(true)), "R1,R6,R5,R4,R3,R2", "free ring")
+        Cut.Enabled, Dup1.Enabled, Dup2.Enabled = false, false, false
+        Close.Parent = nil
+        Is(Names(R[1]:GetConnectedParts(true)), "R1", "disconnected")
+        Cut.Enabled, Dup1.Enabled, Dup2.Enabled = true, true, true
+        Close.Parent = R[6]
+        Is(Names(R[1]:GetConnectedParts(true)), "R1,R6,R5,R4,R3,R2", "restored free ring")
+    "#);
+}
