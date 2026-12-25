@@ -323,11 +323,43 @@ fn has_filter(list: &[Selector]) -> bool {
     })
 }
 
-/// Whether a selector of `list`, or one in its :not() / :has() lists, has a property or attribute filter.
-fn has_property_filter(list: &[Selector]) -> bool {
-    list.iter().any(|s| s.steps.iter().any(|step| {
-        !step.compound.properties.is_empty() || step.compound.not.iter().chain(&step.compound.has).any(|inner| has_property_filter(inner))
-    }))
+/// Maximum `:has()` lists and total steps inside them eligible for sparse host marks per outer selector.
+const HAS_MARK_MAX_LISTS: usize = 32;
+const HAS_MARK_MAX_STEPS: usize = 32;
+
+/// Whether `selector` has at least one `:has()`, no property/attribute filters, and stays within the sparse-mark
+/// list and step bounds (including `:has()` inside `:not()`, nested `:has()`, multiple arms, and `:not()` steps
+/// within `:has()`, counting each nested step once).
+fn allows_has_marks(selector: &Selector) -> bool {
+    fn walk(list: &[Selector], in_has: bool, lists: &mut usize, steps: &mut usize) -> bool {
+        for selector in list {
+            if in_has {
+                *steps += selector.steps.len();
+                if *steps > HAS_MARK_MAX_STEPS {
+                    return false;
+                }
+            }
+            for step in &selector.steps {
+                if !step.compound.properties.is_empty() {
+                    return false;
+                }
+                for inner in &step.compound.not {
+                    if !walk(inner, in_has, lists, steps) {
+                        return false;
+                    }
+                }
+                for inner in &step.compound.has {
+                    *lists += 1;
+                    if *lists > HAS_MARK_MAX_LISTS || !walk(inner, true, lists, steps) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+    let (mut lists, mut steps) = (0, 0);
+    walk(std::slice::from_ref(selector), false, &mut lists, &mut steps) && lists > 0
 }
 
 /// Initial direct `:has()` walk credit per outer selector (+3 per outer node while active; 0 = promoted).
@@ -396,11 +428,10 @@ impl HasMarks {
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
 /// order, an instance two of them match listed twice.
 fn query_descendants(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, list: &[Selector]) -> LuaResult<Vec<InstanceId>> {
-    let allow_marks = has_filter(list) && !has_property_filter(list);
     let mut result = Vec::new();
     for selector in list {
         let slice = std::slice::from_ref(selector);
-        let marks = (allow_marks && (list.len() == 1 || has_filter(slice)))
+        let marks = allows_has_marks(selector)
             .then(|| HasMarks { root, credit: Cell::new(HAS_WALK_CREDIT + 1), extended: Cell::new(false), lists: RefCell::default() });
         #[cfg(test)]
         let marks = marks.and_then(tests::configure_marks);
@@ -1170,5 +1201,36 @@ mod tests {
         for i in 0..50 { child(eng, "Frame", &format!("DF{i}"), deep_host); }
         let ((out, v, m, l), (r_out, r_v, _, _)) = (run(q, dom_root, 0), run(q, dom_root, 1));
         assert!(out.is_empty() && out == r_out && m == 0 && l >= 1 && v <= 1_000 && r_v > 4_000, "dominant: v={v} r_v={r_v} l={l}");
+    }
+
+    #[test]
+    fn has_marks_are_bounded_per_outer_selector() {
+        let emu = emulator();
+        let (lua, eng, ws) = (&*emu.lua, &emu.engine, emu.engine.world().workspace);
+        let root = child(eng, "Folder", "Bound", ws);
+        child(eng, "Part", "Tip", chain(eng, root, 150));
+        let check = |s: &str, expected_lists: usize| {
+            let query = Query::parse(s).unwrap();
+            let run = |mode| counts(mode, || query.descendants(lua, eng, root).unwrap());
+            let (actual, visits, marks, lists) = run(0);
+            let (direct, direct_visits, _, _) = run(1);
+            assert_eq!(actual, direct, "{s}");
+            assert_eq!(lists, expected_lists, "{s}");
+            if expected_lists == 0 {
+                assert_eq!((visits, marks), (direct_visits, 0), "{s}");
+            }
+        };
+        let at_limit = format!("Folder{}", ":has(#Tip)".repeat(32));
+        let over = format!("{at_limit}:has(#Tip)");
+        check(&at_limit, 32);
+        check(&over, 0);
+        check(&format!("{over}, Folder:has(#Tip)"), 1);
+        check(&format!("{at_limit}:not(:has(#Miss))"), 0);
+        for (n, lists) in [(32, 1), (33, 0)] {
+            check(&format!("Folder:has({})", vec!["Folder"; n].join(" > ")), lists);
+            check(&format!("Folder:has({}#Tip)", "#Nope, ".repeat(n - 1)), lists);
+            check(&format!("Folder:has(#Tip:not({}))", vec!["TextLabel"; n - 1].join(" > ")), lists);
+            check(&format!("Folder:has(Folder:has({}#Tip))", "#Nope, ".repeat(n - 2)), lists * 2);
+        }
     }
 }
