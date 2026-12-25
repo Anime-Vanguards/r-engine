@@ -470,6 +470,7 @@ pub mod project {
     pub use r_engine_engine::project::in_engine::mount_children;
     pub use r_engine_engine::project::in_engine::mount_stand_in_packages;
     pub use r_engine_engine::project::in_engine::placeholder_used;
+    pub use r_engine_engine::project::in_engine::rename;
     pub use r_engine_engine::project::in_engine::repo_path;
     pub use r_engine_engine::project::in_engine::resolve_rojo_refs;
     pub use r_engine_engine::project::in_engine::share_studio;
@@ -493,6 +494,7 @@ pub mod project {
     #[allow(unused_imports)] pub(crate) use r_engine_services::project::in_services::give_migrated_lighting;
     pub use r_engine_services::project::in_services::materialize_deep;
     pub use r_engine_services::project::in_services::mount_at;
+    pub use r_engine_services::project::in_services::mount_at_with_node;
     pub use r_engine_services::project::in_services::mount_layout_root;
     pub use r_engine_services::project::in_services::mount_place_content;
     pub use r_engine_services::project::in_services::mount_subtree;

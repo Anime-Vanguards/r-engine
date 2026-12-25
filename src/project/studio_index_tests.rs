@@ -1,4 +1,6 @@
 #[allow(unused_imports)]
+use r_engine::emulator::EmulatorInMotion as _;
+#[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
@@ -494,4 +496,275 @@ fn snapshot_plan_disk_cache_roundtrip_and_invalidation() {
     let (_, out3) = run_once();
     assert!(out3.iter().any(|l| l == "print:SlabB_Updated 1 2 3 false"), "stale snapshot cache used: {:?}", out3);
 
+}
+
+#[test]
+fn rojo_prescan_stops_before_a_rejected_service_and_later_mounts() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+    let engine = &emu.engine;
+    let dir = unique_dir("rojo-services");
+    let path = normalize(dir.to_str().unwrap());
+    for name in ["first", "rejected", "later"] {
+        std::fs::create_dir(dir.join(name)).unwrap();
+    }
+    let mounts = [
+        Mount::parse(&format!("ReplicatedStorage/First={path}/first"), false).unwrap(),
+        Mount::parse(&format!("Folder/Rejected={path}/rejected"), false).unwrap(),
+        Mount::parse(&format!("Workspace/Later={path}/later"), false).unwrap(),
+    ];
+    let mut prescan = Prescan::start(&[], &engine.reflection);
+    prescan.start_rojo(&mounts, &engine.reflection);
+    // A receiver is installed for every listing scheduled, even if the worker has already finished.
+    assert!(prescan.rojo.contains_key(&format!("{path}/first")));
+    assert_eq!(prescan.rojo.len(), 1);
+    prescan.mount_at(engine, &mounts[0]).unwrap();
+    let error = prescan.mount_at(engine, &mounts[1]).err().unwrap();
+    assert_eq!(error, "Folder/Rejected: Folder is not a service (paths start with one, e.g. ReplicatedStorage/Folder/Rejected)");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rojo_prescan_rechecks_a_directory_renamed_before_mount() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+    let engine = &emu.engine;
+    let dir = unique_dir("rojo-renamed");
+    std::fs::create_dir(dir.join("before")).unwrap();
+    let path = normalize(dir.join("before").to_str().unwrap());
+    let spec = Mount::parse(&format!("ReplicatedStorage/Child={path}"), false).unwrap();
+    let mut prescan = Prescan::start(&[], &engine.reflection);
+    prescan.start_rojo(std::slice::from_ref(&spec), &engine.reflection);
+    let node = listing(prescan.rojo.remove(&path).unwrap()).unwrap();
+    std::fs::rename(dir.join("before"), dir.join("after")).unwrap();
+    let expected = mount_at(engine, &spec).err().expect("missing directory");
+    let actual = mount_at_with_node(engine, &spec, Some(node)).err();
+    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!(actual.as_deref(), Some(expected.as_str()));
+}
+
+#[test]
+fn rojo_prescan_bounds_pending_listings_and_mounts_every_batch_in_order() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = unique_dir("rojo-batches");
+    let path = normalize(dir.to_str().unwrap());
+    let mut mounts = Vec::new();
+    let mut expected = Vec::new();
+    for i in (0..2 * MAX_ROJO_LISTINGS + 1).rev() {
+        let name = format!("Root{i}");
+        std::fs::create_dir(dir.join(&name)).unwrap();
+        mounts.push(Mount::parse(&format!("ReplicatedStorage/Batch/{name}={path}/{name}"), false).unwrap());
+        expected.push(name);
+    }
+    let engine = Engine::new(Options::default()).unwrap();
+    let mut prescan = Prescan::start(&[], &engine.reflection);
+    let next = prescan.start_rojo(&mounts, &engine.reflection);
+    // No mount has consumed a listing yet, including any that finished during scheduling.
+    assert_eq!(prescan.rojo.len(), MAX_ROJO_LISTINGS);
+    assert_eq!(next, MAX_ROJO_LISTINGS);
+    for name in &expected[..next] {
+        assert!(prescan.rojo.contains_key(&format!("{path}/{name}")));
+    }
+
+    let tree = crate::rojo::Tree { file: dir.join("default.project.json"), mounts, missing: Vec::new() };
+    let spec = ProjectSpec { rojo: Some(tree), ..Default::default() };
+    let emu = Emulator::start_with_prescan(engine, &spec, prescan).unwrap();
+    let engine = &emu.engine;
+    let storage = services::find_service(engine, engine.world().game, "ReplicatedStorage").unwrap();
+    let state = engine.state.borrow();
+    let batch = find_child(&state, storage, "Batch").unwrap();
+    let children = state.dom.children_of(batch);
+    assert_eq!(children.len(), expected.len());
+    for (&child, name) in children.iter().zip(expected) {
+        assert_eq!(state.dom.at(child).name.as_bytes(), name.as_bytes());
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rojo_prescan_waits_for_a_service_file_or_metadata_error_before_listing_later_paths() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
+    let engine = &emu.engine;
+    let dir = unique_dir("rojo-service-file");
+    let path = normalize(dir.to_str().unwrap());
+    std::fs::write(dir.join("bad.txt"), "not a model").unwrap();
+    std::fs::create_dir_all(dir.join("first")).unwrap();
+    std::fs::create_dir_all(dir.join("later/child")).unwrap();
+    let later = Mount::parse(&format!("Workspace={path}/later"), false).unwrap();
+    for (target, source) in [("ReplicatedStorage", "bad.txt"), ("ReplicatedStorage/Child", "missing")] {
+        let first = Mount::parse(&format!("{target}={path}/{source}"), false).unwrap();
+        let mut prescan = Prescan::start(&[], &engine.reflection);
+        let next = prescan.start_rojo(&[first.clone(), later.clone()], &engine.reflection);
+        assert!(!prescan.rojo.contains_key(&format!("{path}/later")), "scheduled Workspace after {source}");
+        assert_eq!(next, 1);
+        let error = prescan.mount_at(engine, &first).err().expect("mount should fail");
+        assert!(error.starts_with(&format!("{target}={path}/{source}: ")), "{error}");
+        if source == "bad.txt" {
+            assert!(error.contains("only a model file"), "{error}");
+        }
+    }
+    // A service model must succeed before the two directories can be queued together.
+    std::fs::write(dir.join("good.model.json"), r#"{"className":"Folder"}"#).unwrap();
+    let mounts = [
+        Mount::parse(&format!("ReplicatedStorage={path}/good.model.json"), false).unwrap(),
+        Mount::parse(&format!("ReplicatedStorage/First={path}/first"), false).unwrap(),
+        later,
+    ];
+    let mut prescan = Prescan::start(&[], &engine.reflection);
+    let next = prescan.start_rojo(&mounts, &engine.reflection);
+    assert_eq!(next, 1);
+    assert!(prescan.rojo.is_empty());
+    prescan.mount_at(engine, &mounts[0]).unwrap();
+    assert_eq!(prescan.start_rojo(&mounts[next..], &engine.reflection), 2);
+    assert!(prescan.rojo.contains_key(&format!("{path}/first")));
+    assert!(prescan.rojo.contains_key(&format!("{path}/later")));
+    for mount in &mounts[next..] {
+        prescan.mount_at(engine, mount).unwrap();
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Rojo `$path` prescanning produces the exact same DataModel (instances, order, serials, attributes, ignored specs)
+/// as a non-prescanned template mount, and template mounts preserve warnings on malformed/invalid `.meta.json` files.
+#[test]
+fn rojo_prescan_and_template_meta_preserve_exact_parity_and_warnings() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = unique_dir("rojo-prescan-meta");
+    std::fs::create_dir_all(dir.join("src/Shared/Sub")).unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/init.luau"), "return 1").unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Item.luau"), "return 2").unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Item.meta.json"), r#"{"ignoreUnknownInstances":true,"attributes":{"Level":3,"Kind":"ok"}}"#).unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Skip.spec.luau"), "return 0").unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Bad.luau"), "return 3").unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Bad.meta.json"), r#"{"properties":{"NoSuchProperty":1}}"#).unwrap();
+    std::fs::write(dir.join("src/Shared/Sub/Remote.model.json"), r#"{"className":"RemoteEvent","id":"rem-id","attributes":{"Ch":"main"}}"#).unwrap();
+    std::fs::write(
+        dir.join("default.project.json"),
+        r#"{"name":"Check","globIgnorePaths":["**/*.spec.luau"],"tree":{"$className":"DataModel","ReplicatedStorage":{"Shared":{"$path":"src/Shared"}}}}"#,
+    )
+    .unwrap();
+
+    let project_file = dir.join("default.project.json");
+    let spec = ProjectSpec { rojo: Some(crate::rojo::Tree::read(&project_file, None).unwrap()), ..Default::default() };
+    let template = crate::mount::DomTemplate::new(spec.clone());
+    let dump_and_warnings = |emu: &Emulator| {
+        let state = emu.engine.state.borrow();
+        let instances: Vec<String> = (0..state.dom.slot_count())
+            .filter_map(|i| state.dom.id_at_slot(i as u32))
+            .map(|id| {
+                let inst = state.dom.at(id);
+                format!("{} {} {}", inst.serial, emu.engine.reflection.class(inst.class).name, state.dom.full_name(&emu.engine.reflection, id))
+            })
+            .collect();
+        let warns: Vec<String> = state.output.entries.iter().filter(|e| e.kind == "warn").map(|e| e.message.to_string()).collect();
+        (instances, warns)
+    };
+    let plain = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
+    let (plain_dom, plain_warns) = dump_and_warnings(&plain);
+    assert!(plain_warns.iter().any(|w| w.contains("NoSuchProperty")), "expected warning on invalid meta: {plain_warns:?}");
+    let plain_call = plain
+        .run(
+            "Verify",
+            r#"
+                local Sub = game:GetService("ReplicatedStorage").Shared.Sub
+                assert(Sub:FindFirstChild("Skip.spec") == nil)
+                assert(Sub.Item:GetAttribute("Level") == 3 and Sub.Item:GetAttribute("Kind") == "ok")
+                assert(Sub.Remote.ClassName == "RemoteEvent" and Sub.Remote:GetAttribute("Ch") == "main")
+                "#,
+        )
+        .unwrap();
+    assert!(plain_call.is_finished().unwrap(), "plain verify failed");
+
+    let first_tpl = Emulator::from_template(Engine::new(Options::default()).unwrap(), &template).unwrap();
+    let second_tpl = Emulator::from_template(Engine::new(Options::default()).unwrap(), &template).unwrap();
+    assert_eq!(dump_and_warnings(&first_tpl), (plain_dom.clone(), plain_warns.clone()));
+    assert_eq!(dump_and_warnings(&second_tpl), (plain_dom, plain_warns));
+    let tpl_call = second_tpl
+        .run(
+            "VerifyTpl",
+            r#"
+                local Sub = game:GetService("ReplicatedStorage").Shared.Sub
+                assert(Sub.Item:GetAttribute("Level") == 3 and Sub.Item:GetAttribute("Kind") == "ok")
+                "#,
+        )
+        .unwrap();
+    assert!(tpl_call.is_finished().unwrap(), "template verify failed");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// In a non-frozen process that keeps state between runs (`r-engine serve`), editing `.meta.json` or `init.meta.json`
+/// with the exact same byte length and restoring its modification time must still take effect on the next remount.
+#[test]
+fn kept_remount_sees_same_length_restored_mtime_meta_edit() {
+    crate::lua::modules::reuse_compiled_modules();
+    assert!(crate::lua::modules::keeping_between_runs() && !crate::lua::modules::is_batch_frozen());
+
+    let dir = unique_dir("kept-meta-mtime");
+    let sub = dir.join("src/Shared/Sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join("Item.luau"), "return 1").unwrap();
+    let item_meta = sub.join("Item.meta.json");
+    let init_meta = sub.join("init.meta.json");
+    let item_before = r#"{"attributes":{"Level":1}}"#;
+    let item_after = r#"{"attributes":{"Level":2}}"#;
+    let init_before = r#"{"attributes":{"Stage":1}}"#;
+    let init_after = r#"{"attributes":{"Stage":2}}"#;
+    assert_eq!(item_before.len(), item_after.len());
+    assert_eq!(init_before.len(), init_after.len());
+    std::fs::write(&item_meta, item_before).unwrap();
+    std::fs::write(&init_meta, init_before).unwrap();
+    let item_mtime = std::fs::metadata(&item_meta).unwrap().modified().unwrap();
+    let init_mtime = std::fs::metadata(&init_meta).unwrap().modified().unwrap();
+    std::fs::write(
+        dir.join("default.project.json"),
+        r#"{"name":"Check","tree":{"$className":"DataModel","ReplicatedStorage":{"Shared":{"$path":"src/Shared"}}}}"#,
+    )
+    .unwrap();
+
+    let project_file = dir.join("default.project.json");
+    let spec = ProjectSpec { rojo: Some(crate::rojo::Tree::read(&project_file, None).unwrap()), ..Default::default() };
+
+    let first = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
+    let first_call = first
+        .run(
+            "First",
+            r#"
+                local Sub = game:GetService("ReplicatedStorage").Shared.Sub
+                assert(Sub:GetAttribute("Stage") == 1)
+                assert(Sub.Item:GetAttribute("Level") == 1)
+                "#,
+        )
+        .unwrap();
+    assert!(first_call.is_finished().unwrap(), "first mount check failed: {:?}", first.output());
+
+    let item_stamp_before = crate::files::stamp(&item_meta);
+    let init_stamp_before = crate::files::stamp(&init_meta);
+    std::fs::write(&item_meta, item_after).unwrap();
+    std::fs::File::options().write(true).open(&item_meta).unwrap().set_modified(item_mtime).unwrap();
+    std::fs::write(&init_meta, init_after).unwrap();
+    std::fs::File::options().write(true).open(&init_meta).unwrap().set_modified(init_mtime).unwrap();
+    assert_eq!(crate::files::stamp(&item_meta), item_stamp_before);
+    assert_eq!(crate::files::stamp(&init_meta), init_stamp_before);
+
+    let second = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
+    let second_call = second
+        .run(
+            "Second",
+            r#"
+                local Sub = game:GetService("ReplicatedStorage").Shared.Sub
+                local stage = Sub:GetAttribute("Stage")
+                local level = Sub.Item:GetAttribute("Level")
+                assert(stage == 2, "expected Stage=2 after same-length restored-mtime init.meta.json edit, got " .. tostring(stage))
+                assert(level == 2, "expected Level=2 after same-length restored-mtime Item.meta.json edit, got " .. tostring(level))
+                "#,
+        )
+        .unwrap();
+    let failure = match second_call.outcome().unwrap() {
+        crate::lua::globals::CallOutcome::Finished(_) => None,
+        crate::lua::globals::CallOutcome::Pending => Some("script yielded unexpectedly".to_string()),
+        crate::lua::globals::CallOutcome::Failed(message, _) => Some(message),
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(failure.is_none(), "remount missed same-length restored-mtime meta edit: {}", failure.unwrap_or_default());
 }

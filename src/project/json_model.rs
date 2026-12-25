@@ -16,9 +16,9 @@
 //! space makes nothing; one Rojo would reject (not a model, an unknown property given implicitly, a
 //! value of the wrong type) makes nothing either and is reported.
 //!
-//! The tree then goes through rbx_binary and back, as `rojo build` writes it into a place: a property
+//! [`decode`] passes the tree through rbx_binary and back, as `rojo build` writes it into a place. A property
 //! that does not serialize is dropped (a part's Position: its CFrame holds it), a part's Color is kept
-//! as Color3uint8, and the result converts as any model file does ([`super::ModelPlan`]).
+//! as Color3uint8. Mounting can skip that step when the resulting [`super::ModelPlan`] is the same.
 
 use rustc_hash::FxHashMap;
 
@@ -34,7 +34,8 @@ use crate::Reflection;
 // (fields in Rojo's order and of its types: one of another type is refused alike, the first in order first)
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct JsonModel {
+#[doc(hidden)]
+pub struct JsonModel {
     #[serde(rename = "$schema")]
     #[allow(dead_code)]
     schema: Option<String>,
@@ -43,11 +44,13 @@ struct JsonModel {
     #[serde(alias = "ClassName")]
     class_name: String,
     #[allow(dead_code)]
-    id: Option<String>,
+    #[doc(hidden)]
+    pub id: Option<String>,
     #[serde(alias = "Children", default)]
     children: Vec<JsonModel>,
     #[serde(alias = "Properties", default)]
-    properties: FxHashMap<String, UnresolvedValue>,
+    #[doc(hidden)]
+    pub properties: FxHashMap<String, UnresolvedValue>,
     #[serde(default)]
     attributes: FxHashMap<String, UnresolvedValue>,
 }
@@ -56,7 +59,8 @@ struct JsonModel {
 /// resolution.rs names it, which serde's "data did not match any variant of untagged enum UnresolvedValue" says.)
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum UnresolvedValue {
+#[doc(hidden)]
+pub enum UnresolvedValue {
     Explicit(Variant),
     Implicit(Implicit),
 }
@@ -65,7 +69,8 @@ enum UnresolvedValue {
 /// prints in "Cannot unambiguously resolve the value Array2([1.0, 2.0])").
 #[derive(Deserialize, Debug)]
 #[serde(untagged)]
-enum Implicit {
+#[doc(hidden)]
+pub enum Implicit {
     Bool(bool),
     String(String),
     StringArray(Vec<String>),
@@ -261,53 +266,95 @@ fn one_per_written(class_name: &str, mut values: Vec<(String, Variant)>) -> Vec<
     values
 }
 
-/// The instance `model` describes, named `name`.
-fn build(model: JsonModel, name: String) -> Result<InstanceBuilder, String> {
+/// Whether an attribute value round-trips through `rbx_binary` unconditionally and identically on known classes
+#[inline]
+fn is_simple_attribute(value: &Variant) -> bool {
+    matches!(value, Variant::Bool(_) | Variant::Float64(_) | Variant::String(_))
+}
+
+fn writes(class: &str, property: &str) -> bool {
+    use rbx_reflection::{PropertyKind, PropertySerialization};
+    let kind = crate::record::encode::dom_property(class, property).map(|descriptor| &descriptor.kind);
+    matches!(kind, Some(PropertyKind::Canonical { serialization: PropertySerialization::Serializes | PropertySerialization::SerializesAs(_) }))
+}
+
+/// The instance `model` describes, named `name`, and whether the whole subtree has no regular properties and only
+/// simple attributes (`Bool`/`Float64`/`String`) on classes that store them, so mounting gives the same plan.
+#[doc(hidden)]
+pub fn build(model: JsonModel, name: String) -> Result<(InstanceBuilder, bool), String> {
     let JsonModel { class_name, children, properties, attributes, .. } = model;
     let mut builder = InstanceBuilder::new(class_name.as_str()).with_name(name);
-    let mut properties: Vec<(String, UnresolvedValue)> = properties.into_iter().collect();
-    crate::sort::by(&mut properties, |(a, _), (b, _)| a.cmp(b));
-    let mut values = Vec::with_capacity(properties.len());
-    for (property, value) in properties {
-        let value = value.resolve(&class_name, &property)?;
-        values.push((property, value));
-    }
-    for (property, value) in one_per_written(&class_name, values) {
-        builder.add_property(property.as_str(), value);
+    let mut simple = properties.is_empty();
+    if !properties.is_empty() {
+        let mut properties: Vec<(String, UnresolvedValue)> = properties.into_iter().collect();
+        crate::sort::by(&mut properties, |(a, _), (b, _)| a.cmp(b));
+        let mut values = Vec::with_capacity(properties.len());
+        for (property, value) in properties {
+            let value = value.resolve(&class_name, &property)?;
+            values.push((property, value));
+        }
+        for (property, value) in one_per_written(&class_name, values) {
+            builder.add_property(property.as_str(), value);
+        }
     }
     if !attributes.is_empty() {
+        simple &= writes(&class_name, "Attributes");
         let mut attributes: Vec<(String, UnresolvedValue)> = attributes.into_iter().collect();
         crate::sort::by(&mut attributes, |(a, _), (b, _)| a.cmp(b));
         let mut list = Attributes::new();
         for (attribute, value) in attributes {
             let value = value.resolve_attribute()?;
+            simple &= is_simple_attribute(&value);
             list.insert(attribute, value);
         }
         builder.add_property("Attributes", list);
     }
     for child in children {
         let child_name = child.name.clone().unwrap_or_else(|| child.class_name.clone());
-        builder.add_child(build(child, child_name)?);
+        let (child_builder, child_simple) = build(child, child_name)?;
+        simple &= child_simple;
+        builder.add_child(child_builder);
     }
-    Ok(builder)
+    Ok((builder, simple))
 }
 
 /// A `.model.json` file's instance tree (its top instance named `name`) as a decoded model whose root
 /// holds it; None for a file of white space alone. Read as Rojo reads it (lenient JSON, data_files.rs: a byte order mark is
 /// refused, as `rojo build` 7.6.1 refuses it), its errors in Rojo's words.
 pub fn decode(bytes: &[u8], name: &str) -> Result<Option<WeakDom>, String> {
+    let Some(model) = parse_model(bytes)? else { return Ok(None) };
+    let (top, _) = build(model, name.to_string()).map_err(|error| format!("Could not load JSON model ({error})"))?;
+    written(top).map(Some)
+}
+
+fn parse_model(bytes: &[u8]) -> Result<Option<JsonModel>, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "File was not valid UTF-8".to_string())?;
     if text.trim().is_empty() {
         return Ok(None);
     }
-    let model: JsonModel = super::data_files::read_json_as(text.as_bytes()).map_err(|error| format!("File is not a valid JSON model ({error})"))?;
-    let top = build(model, name.to_string()).map_err(|error| format!("Could not load JSON model ({error})"))?;
-    written(top).map(Some)
+    super::data_files::read_json_as(text.as_bytes()).map(Some).map_err(|error| format!("File is not a valid JSON model ({error})"))
+}
+
+/// Only for mounting: string attributes become BinaryString on disk, but produce the same plan.
+#[doc(hidden)]
+pub fn decode_with_id(bytes: &[u8], name: &str) -> Result<Option<(WeakDom, Option<String>)>, String> {
+    let Some(mut model) = parse_model(bytes)? else { return Ok(None) };
+    let id = model.id.take();
+    let (top, simple) = build(model, name.to_string()).map_err(|error| format!("Could not load JSON model ({error})"))?;
+    let dom = if simple {
+        let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+        dom.insert(dom.root_ref(), top);
+        dom
+    } else {
+        written(top)?
+    };
+    Ok(Some((dom, id)))
 }
 
 /// One instance tree as `rojo build` writes it into a place: through rbx_binary and back, as a decoded model whose root
 /// holds it
-fn written(top: InstanceBuilder) -> Result<WeakDom, String> {
+#[doc(hidden)]
+pub fn written(top: InstanceBuilder) -> Result<WeakDom, String> {
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let top = dom.insert(dom.root_ref(), top);
     drop_unwritable(&mut dom, top);
@@ -324,9 +371,6 @@ fn written(top: InstanceBuilder) -> Result<WeakDom, String> {
 fn drop_unwritable(dom: &mut WeakDom, top: rbx_dom_weak::types::Ref) {
     use rbx_reflection::{PropertyKind, PropertySerialization};
     let kind = |class: &str, property: &str| crate::record::encode::dom_property(class, property).map(|descriptor| &descriptor.kind);
-    let writes = |class: &str, property: &str| {
-        matches!(kind(class, property), Some(PropertyKind::Canonical { serialization: PropertySerialization::Serializes | PropertySerialization::SerializesAs(_) }))
-    };
     let mut stack = vec![top];
     while let Some(referent) = stack.pop() {
         let Some(instance) = dom.get_by_ref_mut(referent) else { continue };
@@ -349,10 +393,10 @@ fn drop_unwritable(dom: &mut WeakDom, top: rbx_dom_weak::types::Ref) {
 struct AdjacentMetadata {
     #[serde(rename = "$schema")]
     schema: Option<String>,
-    id: Option<String>,
+    pub id: Option<String>,
     ignore_unknown_instances: Option<bool>,
     #[serde(default)]
-    properties: FxHashMap<String, UnresolvedValue>,
+    pub properties: FxHashMap<String, UnresolvedValue>,
     #[serde(default)]
     attributes: FxHashMap<String, UnresolvedValue>,
 }
@@ -364,10 +408,10 @@ struct AdjacentMetadata {
 struct DirectoryMetadata {
     #[serde(rename = "$schema")]
     schema: Option<String>,
-    id: Option<String>,
+    pub id: Option<String>,
     ignore_unknown_instances: Option<bool>,
     #[serde(default)]
-    properties: FxHashMap<String, UnresolvedValue>,
+    pub properties: FxHashMap<String, UnresolvedValue>,
     #[serde(default)]
     attributes: FxHashMap<String, UnresolvedValue>,
     class_name: Option<String>,
@@ -381,7 +425,8 @@ pub struct Meta {
     /// Its `id`, which Rojo's Ref attributes name ([`crate::project::resolve_rojo_refs`])
     #[doc(hidden)]
     pub id: Option<String>,
-    properties: Vec<(String, UnresolvedValue)>,
+    #[doc(hidden)]
+    pub properties: Vec<(String, UnresolvedValue)>,
     attributes: Vec<(String, UnresolvedValue)>,
 }
 
@@ -445,15 +490,24 @@ impl Meta {
             }
             values.push((property, value));
         }
+        let mut simple = values.is_empty();
         for (property, value) in one_per_written(class_name, values) {
             builder.add_property(property.as_str(), value);
         }
         if !self.attributes.is_empty() {
+            simple &= writes(class_name, "Attributes");
             let mut list = Attributes::new();
             for (attribute, value) in self.attributes {
-                list.insert(attribute, value.resolve_attribute().map_err(MetaError::Attribute)?);
+                let value = value.resolve_attribute().map_err(MetaError::Attribute)?;
+                simple &= is_simple_attribute(&value);
+                list.insert(attribute, value);
             }
             builder.add_property("Attributes", list);
+        }
+        if simple {
+            let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+            dom.insert(dom.root_ref(), builder);
+            return Ok((dom, left_out));
         }
         written(builder).map(|dom| (dom, left_out)).map_err(MetaError::Write)
     }
@@ -461,6 +515,7 @@ impl Meta {
 
 /// The `id` a `.model.json` gives its top instance, which Rojo's Ref attributes name (`rojo build` 7.6.1; a child's `id` names
 /// nothing); None for one that gives none or doesn't read
+#[allow(dead_code)]
 #[doc(hidden)]
 pub fn top_id(bytes: &[u8]) -> Option<String> {
     #[derive(Deserialize)]
@@ -496,7 +551,8 @@ pub struct NodeValues {
     /// The project file, as messages name it
     #[doc(hidden)]
     pub file: String,
-    properties: Vec<(String, serde_json::Value)>,
+    #[doc(hidden)]
+    pub properties: Vec<(String, serde_json::Value)>,
     attributes: Vec<(String, serde_json::Value)>,
 }
 

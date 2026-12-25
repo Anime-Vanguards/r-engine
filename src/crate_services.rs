@@ -819,6 +819,7 @@ pub mod project {
     pub use crate::project::in_services::Prescan;
     pub use crate::project::in_services::materialize_deep;
     pub use crate::project::in_services::mount_at;
+    pub use crate::project::in_services::mount_at_with_node;
     pub use crate::project::in_services::mount_layout_root;
     pub use crate::project::in_services::mount_place_content;
     pub use crate::project::in_services::mount_subtree;
@@ -864,7 +865,7 @@ pub mod project {
     #[allow(unused_imports)] pub(crate) use r_engine_engine::project::in_engine::plain_directory_on_service;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::project::in_engine::read_meta;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::project::in_engine::read_project_file;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::project::in_engine::rename;
+    pub use r_engine_engine::project::in_engine::rename;
     pub use r_engine_engine::project::in_engine::repo_path;
     pub use r_engine_engine::project::in_engine::resolve_rojo_refs;
     pub use r_engine_engine::project::in_engine::share_studio;

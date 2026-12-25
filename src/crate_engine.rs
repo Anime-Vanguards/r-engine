@@ -388,7 +388,7 @@ pub mod project {
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::plain_directory_on_service;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::read_meta;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::read_project_file;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::rename;
+    pub use crate::project::in_engine::rename;
     pub use crate::project::in_engine::repo_path;
     pub use crate::project::in_engine::resolve_rojo_refs;
     pub use crate::project::in_engine::share_studio;

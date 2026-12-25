@@ -729,3 +729,7 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
     }
     Ok((ActiveGuard { pack }, stats))
 }
+
+// Also held by the Rojo prescan tests: freezing a batch disables scheduling process-wide.
+#[doc(hidden)]
+pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -1,8 +1,4 @@
 use super::*;
-use std::sync::Mutex;
-
-/// Held by the tests that change what the whole process reads from, or count what it reads (files::tests takes it as well)
-pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn temp_dir(name: &str) -> crate::test_temp::Temp {
     crate::test_temp::Temp::new(name)

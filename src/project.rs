@@ -204,14 +204,16 @@ const STUDIO_INDEX_HEADER_BYTES: usize = 48;
 #[doc(hidden)]
 pub const STUDIO_INDEX_MAX_FILES: usize = 16;
 
-enum StudioBytes {
+#[doc(hidden)]
+pub enum StudioBytes {
     Mapped(std::sync::Arc<plan::Mapping>),
     /// 4-byte-aligned owned backing for non-mmap platforms or fallback.
     Owned { words: Box<[u32]>, byte_len: usize },
 }
 
 impl StudioBytes {
-    fn as_bytes(&self) -> &[u8] {
+    #[doc(hidden)]
+    pub fn as_bytes(&self) -> &[u8] {
         match self {
             StudioBytes::Mapped(mapping) => mapping.bytes(),
             StudioBytes::Owned { words, byte_len } => unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), *byte_len) },
@@ -659,8 +661,7 @@ pub const INIT_SCRIPTS: &[(&str, ScriptKind)] = &[
 
 /// A project file's `emitLegacyScripts` (true when it is absent or null), or why Rojo refuses the project ("Failed to deserialize
 /// JSON": `rojo build` 7.6.1 reads it as an optional boolean)
-#[doc(hidden)]
-pub fn emits_legacy_scripts(project: &serde_json::Value) -> Result<bool, String> {
+pub(crate) fn emits_legacy_scripts(project: &serde_json::Value) -> Result<bool, String> {
     match project.get("emitLegacyScripts") {
         None | Some(serde_json::Value::Null) => Ok(true),
         Some(serde_json::Value::Bool(emit)) => Ok(*emit),
@@ -668,14 +669,14 @@ pub fn emits_legacy_scripts(project: &serde_json::Value) -> Result<bool, String>
     }
 }
 
-/// A project file's (`path`'s) `emitLegacyScripts`, or why Rojo refuses the project: its `globIgnorePaths`, that setting, or a
-/// node's `$properties` or `$attributes` ([`json_model::check_tree`])
+/// A project file's (`path`'s) `emitLegacyScripts` and compiled `globIgnorePaths`, or why Rojo refuses the project: its
+/// `globIgnorePaths`, that setting, or a node's `$properties` or `$attributes` ([`json_model::check_tree`])
 #[doc(hidden)]
-pub fn project_problem(project: &serde_json::Value, path: &str) -> Result<bool, String> {
-    ignore_paths::project_globs(project)?;
+pub fn project_problem(project: &serde_json::Value, path: &str) -> Result<(bool, Vec<std::sync::Arc<ignore_paths::Glob>>), String> {
+    let globs = ignore_paths::project_globs(project)?;
     let emit = emits_legacy_scripts(project)?;
     json_model::check_tree(project.get("tree").unwrap_or(&serde_json::Value::Null), path)?;
-    Ok(emit)
+    Ok((emit, globs))
 }
 
 /// Runs `f`, which mounts the tree of a project file whose `emitLegacyScripts` is `emit`, with that setting for its scripts
@@ -1368,15 +1369,41 @@ pub struct ScanNode {
     /// Approximate instance count in this subtree (used to pre-reserve the DOM slot arena).
     #[doc(hidden)]
     pub approx_instances: usize,
-    /// Whether an entry is named as a meta file (`*.meta.json`, in any case): only then does a file entry look for the meta
+    /// Whether an entry is named as a meta file (`*.meta.json` or `*.meta.jsonc`, in any case): only then does a file entry look for the meta
     /// file beside it ([`adjacent_meta_files`])
     #[doc(hidden)]
     pub meta_files: bool,
+    /// Whether any entry starts with `init.` (ignoring ASCII case), so plain directory mounts skip scanning for init files
+    #[doc(hidden)]
+    pub has_init: bool,
+    /// Index of the first `default.project.json`, falling back to `default.project.jsonc` ([`opens_as`])
+    #[doc(hidden)]
+    pub default_project: Option<u32>,
 }
 
-/// Whether a directory's entries name a meta file ([`ScanNode::meta_files`])
-fn has_meta_files(entries: &[String]) -> bool {
-    entries.iter().any(|entry| ends_with_ignore_ascii_case(entry, ".meta.json") || ends_with_ignore_ascii_case(entry, ".meta.jsonc"))
+/// Scans `entries` once for meta files, `init.*` entries, and `default.project.json[c]`.
+pub(crate) fn scan_entry_flags(entries: &[String]) -> (bool, bool, Option<u32>) {
+    let mut meta_files = false;
+    let mut has_init = false;
+    let mut default_project = None;
+    let mut jsonc = None;
+    for (index, entry) in entries.iter().enumerate() {
+        if !meta_files && (ends_with_ignore_ascii_case(entry, ".meta.json") || ends_with_ignore_ascii_case(entry, ".meta.jsonc")) {
+            meta_files = true;
+        }
+        if !has_init && starts_with_ignore_ascii_case(entry, "init.") {
+            has_init = true;
+        }
+        if default_project.is_none() && opens_as(entry, "default.project.json") {
+            default_project = Some(index as u32);
+        } else if jsonc.is_none() && opens_as(entry, "default.project.jsonc") {
+            jsonc = Some(index as u32);
+        }
+        if meta_files && has_init && default_project.is_some() {
+            break;
+        }
+    }
+    (meta_files, has_init, default_project.or(jsonc))
 }
 
 /// A directory's entries (with their kinds and, when kept, their stamps) in the order Rojo mounts them: memofs sorts a
@@ -1408,7 +1435,8 @@ const GIT_DIRECTORY: &str = ".git";
 /// A directory on the way a walk took to the one it lists, for finding a link back to one of them.
 #[doc(hidden)]
 pub struct Above<'a> {
-    path: &'a str,
+    #[doc(hidden)]
+    pub path: &'a str,
     /// Its real path, the links resolved: found once, when a link below asks
     real: std::sync::OnceLock<Option<std::path::PathBuf>>,
     up: Option<&'a Above<'a>>,
@@ -1436,7 +1464,8 @@ impl<'a> Above<'a> {
 /// Whether a scan checks entry `entry` for a directory: any but a Luau source's name. A name that starts with a dot is listed
 /// and mounted as any other, as Rojo builds it (a package manager's folder, pesde's `Packages/.pesde`, which its link
 /// modules require through), but for [`GIT_DIRECTORY`]'s contents.
-fn may_be_directory(entry: &str) -> bool {
+#[doc(hidden)]
+pub fn may_be_directory(entry: &str) -> bool {
     !ends_with_ignore_ascii_case(entry, ".luau") && !ends_with_ignore_ascii_case(entry, ".lua")
 }
 
@@ -1466,7 +1495,15 @@ fn scan_below(path: String, up: Option<&Above>) -> ScanNode {
     let listed = crate::files::list_directory(Path::new(&path));
     #[cfg(not(windows))]
     let listed: Option<Vec<crate::files::Listed>> = None;
-    if let Some(listed) = listed {
+    if let Some(mut listed) = listed {
+        if !listed.is_sorted_by(|a, b| a.name <= b.name) {
+            listed.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        }
+        entries.reserve(listed.len());
+        kinds.reserve(listed.len());
+        if stamped {
+            stamps.reserve(listed.len());
+        }
         let remember_strict = crate::lua::modules::is_batch_frozen() && !crate::boot_pack::is_active();
         let mut strict_stamps: Vec<(String, crate::files::FileStamp)> = Vec::new();
         for entry in listed {
@@ -1530,8 +1567,8 @@ fn scan_below(path: String, up: Option<&Above>) -> ScanNode {
     }
     if candidates.is_empty() {
         let approx_instances = entries.len();
-        let meta_files = has_meta_files(&entries);
-        return ScanNode { path, entries: entries.into(), stamps, dirs: FxHashMap::default(), loops: Vec::new(), linked: has_symlink, unlisted: false, approx_instances, meta_files };
+        let (meta_files, has_init, default_project) = scan_entry_flags(&entries);
+        return ScanNode { path, entries: entries.into(), stamps, dirs: FxHashMap::default(), loops: Vec::new(), linked: has_symlink, unlisted: false, approx_instances, meta_files, has_init, default_project };
     }
     let here = Above::new(&path, up);
     let visit = |index: usize| -> Option<(String, Result<ScanNode, String>)> {
@@ -1550,7 +1587,7 @@ fn scan_below(path: String, up: Option<&Above>) -> ScanNode {
             return None;
         }
         if entry == GIT_DIRECTORY {
-            return Some((entry.clone(), Ok(ScanNode { path: child, entries: Vec::new().into(), stamps: Vec::new(), dirs: FxHashMap::default(), loops: Vec::new(), linked: false, unlisted: true, approx_instances: 1, meta_files: false })));
+            return Some((entry.clone(), Ok(ScanNode { path: child, entries: Vec::new().into(), stamps: Vec::new(), dirs: FxHashMap::default(), loops: Vec::new(), linked: false, unlisted: true, approx_instances: 1, meta_files: false, has_init: false, default_project: None })));
         }
         let via_link = !kind.is_some_and(|kind| !kind.is_symlink());
         if let Some(above) = via_link.then(|| here.looped_by(Path::new(&child))).flatten() {
@@ -1577,8 +1614,8 @@ fn scan_below(path: String, up: Option<&Above>) -> ScanNode {
     }
     let linked = has_symlink || dirs.values().any(|dir| dir.linked);
     let approx_instances = entries.len() + dirs.values().map(|d| d.approx_instances).sum::<usize>();
-    let meta_files = has_meta_files(&entries);
-    ScanNode { path, entries: entries.into(), stamps, dirs, loops, linked, unlisted: false, approx_instances, meta_files }
+    let (meta_files, has_init, default_project) = scan_entry_flags(&entries);
+    ScanNode { path, entries: entries.into(), stamps, dirs, loops, linked, unlisted: false, approx_instances, meta_files, has_init, default_project }
 }
 
 /// One scan per key for a whole batch (`r-engine run --batch` keeps the filesystem frozen): the first thread that asks for a
@@ -1711,7 +1748,8 @@ pub struct TemplateFiles {
     /// By the root and the reflection that told which of its directories are services ([`Reflection::unique`]: not its
     /// address, which a later reflection of other classes may have)
     layout_roots: std::sync::Mutex<FxHashMap<(String, u64), Vec<(String, std::sync::Arc<ScanNode>)>>>,
-    json: std::sync::Mutex<FxHashMap<String, Option<std::sync::Arc<serde_json::Value>>>>,
+    #[doc(hidden)]
+    pub json: std::sync::Mutex<FxHashMap<String, Option<std::sync::Arc<serde_json::Value>>>>,
     data_roots: std::sync::Mutex<FxHashMap<String, CachedDataRoot>>,
     directories: std::sync::Mutex<FxHashMap<String, Result<bool, (std::io::ErrorKind, String)>>>,
     files: std::sync::Mutex<FxHashMap<String, Result<std::sync::Arc<[u8]>, (std::io::ErrorKind, String)>>>,
@@ -1853,7 +1891,8 @@ pub fn listed(path: String) -> std::sync::Arc<ScanNode> {
 }
 
 /// [`listed`], of the file system as it is now
-fn listed_now(path: String) -> std::sync::Arc<ScanNode> {
+#[doc(hidden)]
+pub fn listed_now(path: String) -> std::sync::Arc<ScanNode> {
     if let Some(packed) = crate::boot_pack::lookup_dir(&path) {
         return packed;
     }
@@ -1947,7 +1986,7 @@ pub mod kept_listing {
 
     impl Watch {
         /// Of `path`'s tree, on a local fixed drive only (a share may not report changes, and reports them late).
-        fn open(path: &str) -> Option<Watch> {
+        pub fn open(path: &str) -> Option<Watch> {
             let absolute = std::path::absolute(path).ok()?;
             let absolute = absolute.to_str()?;
             let drive = absolute.as_bytes();
@@ -2123,12 +2162,19 @@ pub fn resolve_mount_class(reflection: &Reflection, class_name: &str) -> Option<
 
 #[doc(hidden)]
 pub fn default_project_path(node: &ScanNode) -> String {
-    format!("{}/{}", node.path, default_project(node).expect("nested project"))
+    format!("{}/{}", node.path, node.entries[node.default_project.expect("nested project") as usize])
 }
 
+/// A validated nested Rojo project file (`default.project.json`): its parsed JSON, `emitLegacyScripts`,
+/// and compiled `globIgnorePaths`.
 #[doc(hidden)]
-pub fn default_project(node: &ScanNode) -> Option<&String> {
-    ["default.project.json", "default.project.jsonc"].iter().find_map(|name| node.entries.iter().find(|entry| opens_as(entry, name)))
+pub struct ValidatedProject {
+    #[doc(hidden)]
+    pub json: std::sync::Arc<serde_json::Value>,
+    #[doc(hidden)]
+    pub emit: bool,
+    #[doc(hidden)]
+    pub globs: Vec<std::sync::Arc<ignore_paths::Glob>>,
 }
 
 /// How many projects a project can sit inside, the depth where r-interface's cli/rojo.mjs stops
@@ -2299,6 +2345,11 @@ pub enum MountTarget {
 }
 
 impl Mount {
+    #[doc(hidden)]
+    pub fn starts_with_service(&self, reflection: &Reflection) -> bool {
+        reflection.class_by_name(&self.segments[0]).is_some_and(|class| class.service)
+    }
+
     /// `Service/Name/...=<value>`; `class` for --instance.
     pub fn parse(text: &str, class: bool) -> Result<Mount, String> {
         let flag = if class { "--instance" } else { "--mount" };
@@ -2514,6 +2565,10 @@ pub fn scan_layout_root_early(root: &str) -> Vec<EarlyEntry> {
             .collect()
     }
 }
+
+// Each pending receiver can hold a whole directory tree, even after its worker finishes.
+#[doc(hidden)]
+pub const MAX_ROJO_LISTINGS: usize = 4;
 
 /// What a [`Prescan`] job sent (None if it failed). A caller that is a thread of the pool the job went
 /// to runs the jobs it queued there while it waits: a pool built on its caller's thread

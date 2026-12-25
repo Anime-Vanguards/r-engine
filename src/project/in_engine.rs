@@ -56,7 +56,8 @@ pub struct ProjectState {
     /// (record/prepare.rs: Some before the mount)
     pub listings: Option<Vec<Listing>>,
     /// The `globIgnorePaths` of the projects the mount at hand is in ([`mount_directory`] leaves out the entries they name)
-    ignored: Option<Rc<[IgnoreRule]>>,
+    #[doc(hidden)]
+    pub ignored: Option<Rc<[IgnoreRule]>>,
     /// While roots mount over one another ([`begin_root_listings`]): the children each directory's listings made, by the
     /// names of the entries that made them, so that a later root's entries take their places among an earlier root's
     #[doc(hidden)]
@@ -475,6 +476,11 @@ fn ensure_child_opt_class(
 /// A scanned directory's entries mounted as the children of `instance`, in the listing's order ([`sort_listing`]).
 #[doc(hidden)]
 pub fn mount_directory(engine: &Engine, node: &ScanNode, instance: InstanceId, mount: &mut MountCounts, relative: &str) {
+    let mut relative_buf = relative.to_string();
+    mount_directory_buf(engine, node, instance, mount, &mut relative_buf);
+}
+
+fn mount_directory_buf(engine: &Engine, node: &ScanNode, instance: InstanceId, mount: &mut MountCounts, relative: &mut String) {
     let has_loops = !node.loops.is_empty();
     let has_dirs = !node.dirs.is_empty();
     let mut child_index = Some(ChildIndex::new(&engine.state.borrow(), instance));
@@ -483,10 +489,8 @@ pub fn mount_directory(engine: &Engine, node: &ScanNode, instance: InstanceId, m
         Some(listed) => Some(listed.spare.pop().unwrap_or_default()),
         None => None,
     };
-    let mut full_path = String::with_capacity(node.path.len() + 64);
-    full_path.push_str(&node.path);
-    full_path.push('/');
-    let prefix_len = full_path.len();
+    let mut full_path = String::new();
+    let mut prefix_len = 0usize;
     let ignored = engine.state.borrow().project.ignored.clone();
     let mut left_out = ignored.as_deref().map(|rules| LeftOut::new(rules, &node.path));
     for (index, entry) in node.entries.iter().enumerate() {
@@ -499,17 +503,22 @@ pub fn mount_directory(engine: &Engine, node: &ScanNode, instance: InstanceId, m
                 continue;
             }
         }
-        if has_dirs {
+        if has_dirs && may_be_directory(entry) {
             if let Some(child_node) = node.dirs.get(entry) {
-                let child_relative = if relative.is_empty() { entry.clone() } else { format!("{relative}/{entry}") };
+                let rel_len = relative.len();
+                if rel_len > 0 {
+                    relative.push('/');
+                }
+                relative.push_str(entry);
                 let child = match nested_project(engine, child_node) {
                     // Named by the project's `name`, else by its directory (Rojo's src/project.rs, Project::set_file_name)
-                    Some(project) => {
-                        let name = project.get("name").and_then(serde_json::Value::as_str).unwrap_or(entry);
-                        mount_nested_project(engine, child_node, &project, instance, name, mount, &child_relative, child_index.as_mut())
+                    Some(valid) => {
+                        let name = valid.json.get("name").and_then(serde_json::Value::as_str).unwrap_or(entry);
+                        mount_nested_project(engine, child_node, &valid, instance, name, mount, relative, child_index.as_mut())
                     }
-                    None => mount_plain_directory_as(engine, child_node, instance, entry, mount, &child_relative, child_index.as_mut()),
+                    None => mount_plain_directory_as(engine, child_node, instance, entry, mount, relative, child_index.as_mut()),
                 };
+                relative.truncate(rel_len);
                 if let Some(made) = made.as_mut() {
                     made.push((index as u32, child));
                 }
@@ -521,7 +530,14 @@ pub fn mount_directory(engine: &Engine, node: &ScanNode, instance: InstanceId, m
         if is_init_entry(entry) || entry.ends_with(".meta.json") || opens_as(entry, "default.project.json") || opens_as(entry, "default.project.jsonc") {
             continue;
         }
-        full_path.truncate(prefix_len);
+        if prefix_len == 0 {
+            full_path.reserve(node.path.len() + 64);
+            full_path.push_str(&node.path);
+            full_path.push('/');
+            prefix_len = full_path.len();
+        } else {
+            full_path.truncate(prefix_len);
+        }
         full_path.push_str(entry);
         let child = mount_file(engine, &full_path, entry, None, instance, mount, child_index.as_mut(), Some(node));
         if let (Some(made), Some(child)) = (made.as_mut(), child) {
@@ -603,9 +619,10 @@ pub fn mount_directory_as(
     relative: &str,
     parent_index: Option<&mut ChildIndex>,
 ) -> InstanceId {
+    let mut relative_buf = relative.to_string();
     match nested_project(engine, node) {
-        Some(project) => mount_nested_project(engine, node, &project, parent, name, mount, relative, parent_index),
-        None => mount_plain_directory_as(engine, node, parent, name, mount, relative, parent_index),
+        Some(valid) => mount_nested_project(engine, node, &valid, parent, name, mount, &mut relative_buf, parent_index),
+        None => mount_plain_directory_as(engine, node, parent, name, mount, &mut relative_buf, parent_index),
     }
 }
 
@@ -613,18 +630,20 @@ pub fn mount_directory_as(
 /// directory" (rojo.space/docs/v7/sync-details/#projects), init scripts included. Wally packages each ship one.
 /// None, reported, for a file that isn't a project.
 #[doc(hidden)]
-pub fn nested_project(engine: &Engine, node: &ScanNode) -> Option<std::sync::Arc<serde_json::Value>> {
-    let file = default_project(node)?;
+pub fn nested_project(engine: &Engine, node: &ScanNode) -> Option<ValidatedProject> {
+    let file = &node.entries[node.default_project? as usize];
     let path = format!("{}/{file}", node.path);
     let Some(project) = read_json(&path).filter(|project| project.get("tree").is_some_and(serde_json::Value::is_object)) else {
         engine.warn(format!("{path}: not a project r-engine can read (JSON with a \"tree\" object); the directory mounts as it is"));
         return None;
     };
-    if let Err(problem) = project_problem(&project, &path) {
-        engine.warn(format!("{path}: not a valid Rojo project ({problem}; Rojo refuses the build); the directory mounts as it is"));
-        return None;
+    match project_problem(&project, &path) {
+        Ok((emit, globs)) => Some(ValidatedProject { json: project, emit, globs }),
+        Err(problem) => {
+            engine.warn(format!("{path}: not a valid Rojo project ({problem}; Rojo refuses the build); the directory mounts as it is"));
+            None
+        }
     }
-    Some(project)
 }
 
 /// Runs `f`, a part of a mount, with what `ignored` names left out
@@ -636,14 +655,13 @@ pub fn with_ignored<T>(engine: &Engine, ignored: Option<Rc<[IgnoreRule]>>, f: im
     result
 }
 
-/// Runs `f`, which mounts `project` (a file in `folder`), with what the project's own `globIgnorePaths` name left out too
-fn with_project_ignored<T>(engine: &Engine, project: &serde_json::Value, folder: &str, f: impl FnOnce() -> T) -> T {
-    let globs = ignore_paths::project_globs(project).unwrap_or_default();
+/// Runs `f`, which mounts a project in `folder`, with its compiled `globs` left out too
+fn with_project_globs<T>(engine: &Engine, globs: &[std::sync::Arc<ignore_paths::Glob>], folder: &str, f: impl FnOnce() -> T) -> T {
     let around = engine.state.borrow().project.ignored.clone();
     if globs.is_empty() && !around.as_deref().unwrap_or_default().iter().any(IgnoreRule::is_sync) {
         return f();
     }
-    let own = globs.into_iter().map(|glob| IgnoreRule::of_project(glob, folder));
+    let own = globs.iter().map(|glob| IgnoreRule::of_project(glob.clone(), folder));
     let ignored = around.as_deref().unwrap_or_default().iter().filter(|rule| !rule.is_sync()).cloned().chain(own).collect();
     with_ignored(engine, Some(ignored), f)
 }
@@ -651,12 +669,10 @@ fn with_project_ignored<T>(engine: &Engine, project: &serde_json::Value, folder:
 /// Runs `f`, which mounts the tree of `project` (a file in `folder`), a project inside the mount's, with that project's own
 /// `globIgnorePaths` and `emitLegacyScripts`
 #[doc(hidden)]
-pub fn in_project<T>(engine: &Engine, project: &serde_json::Value, folder: &str, mount: &mut MountCounts, f: impl FnOnce(&mut MountCounts) -> T) -> T {
+pub fn in_project<T>(engine: &Engine, project: &ValidatedProject, folder: &str, mount: &mut MountCounts, f: impl FnOnce(&mut MountCounts) -> T) -> T {
     mount.projects += 1;
     mount.project_depth += 1;
-    // (checked when the project was read: one whose setting is no boolean is not mounted as one)
-    let emit = emits_legacy_scripts(project).unwrap_or(true);
-    let result = with_project_ignored(engine, project, folder, || with_legacy_scripts(mount, emit, f));
+    let result = with_project_globs(engine, &project.globs, folder, || with_legacy_scripts(mount, project.emit, f));
     mount.project_depth -= 1;
     result
 }
@@ -667,11 +683,11 @@ pub fn in_project<T>(engine: &Engine, project: &serde_json::Value, folder: &str,
 fn mount_nested_project(
     engine: &Engine,
     node: &ScanNode,
-    project: &serde_json::Value,
+    valid: &ValidatedProject,
     parent: InstanceId,
     name: &str,
     mount: &mut MountCounts,
-    relative: &str,
+    relative: &mut String,
     mut parent_index: Option<&mut ChildIndex>,
 ) -> InstanceId {
     let project_file = default_project_path(node);
@@ -679,8 +695,8 @@ fn mount_nested_project(
         engine.warn(format!("{project_file}: {reason}; not mounted"));
         return ensure_child_indexed(&mut engine.state.borrow_mut(), &engine.reflection, parent, name, "Folder", mount, parent_index);
     }
-    let tree = project.get("tree").and_then(serde_json::Value::as_object);
-    let mounted = tree.and_then(|tree| in_project(engine, project, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, parent, name, mount, relative, parent_index.as_deref_mut())));
+    let tree = valid.json.get("tree").and_then(serde_json::Value::as_object);
+    let mounted = tree.and_then(|tree| in_project(engine, valid, &node.path, mount, |mount| mount_project_node(engine, node, &project_file, tree, None, parent, name, mount, relative, parent_index.as_deref_mut())));
     match mounted {
         Some(instance) => instance,
         None => mount_plain_directory_as(engine, node, parent, name, mount, relative, parent_index),
@@ -719,7 +735,7 @@ fn mount_listed_path(
 ) -> Option<InstanceId> {
     let (target, ignored) = listed_target(engine, base, path, segments)?;
     with_ignored(engine, ignored, || match target {
-        Listed::Base => Some(mount_plain_directory_as(engine, base, parent, name, mount, relative, parent_index)),
+        Listed::Base => Some(mount_plain_directory_as(engine, base, parent, name, mount, &mut relative.to_string(), parent_index)),
         Listed::Directory(dir) => Some(mount_directory_as(engine, dir, parent, name, mount, relative, parent_index)),
         Listed::File(folder, file) => mount_file(engine, &file, segments.last()?, Some(name), parent, mount, parent_index, Some(folder)),
     })
@@ -885,7 +901,7 @@ pub fn mount_plain_directory_as(
     parent: InstanceId,
     name: &str,
     mount: &mut MountCounts,
-    relative: &str,
+    relative: &mut String,
     parent_index: Option<&mut ChildIndex>,
 ) -> InstanceId {
     let reflection = &engine.reflection;
@@ -897,21 +913,23 @@ pub fn mount_plain_directory_as(
     let mut csv_entry: Option<&str> = None;
     // (priority in INIT_SCRIPTS, entry index, kind)
     let mut best_init: Option<(usize, usize, ScriptKind)> = None;
-    for (index, entry) in node.entries.iter().enumerate() {
-        if !starts_with_ignore_ascii_case(entry, "init.") {
-            continue;
-        }
-        if let Some(slot) = ["init.meta.json", "init.meta.jsonc"].iter().position(|name| opens_as(entry, name)) {
-            meta_entries[slot] = Some(entry.as_str());
-            continue;
-        }
-        if opens_as(entry, "init.csv") {
-            csv_entry = Some(entry.as_str());
-            continue;
-        }
-        if let Some(priority) = INIT_SCRIPTS.iter().position(|(name, _)| opens_as(entry, name)) {
-            if best_init.is_none_or(|(best_p, _, _)| priority < best_p) {
-                best_init = Some((priority, index, INIT_SCRIPTS[priority].1));
+    if node.has_init {
+        for (index, entry) in node.entries.iter().enumerate() {
+            if !starts_with_ignore_ascii_case(entry, "init.") {
+                continue;
+            }
+            if let Some(slot) = ["init.meta.json", "init.meta.jsonc"].iter().position(|name| opens_as(entry, name)) {
+                meta_entries[slot] = Some(entry.as_str());
+                continue;
+            }
+            if opens_as(entry, "init.csv") {
+                csv_entry = Some(entry.as_str());
+                continue;
+            }
+            if let Some(priority) = INIT_SCRIPTS.iter().position(|(name, _)| opens_as(entry, name)) {
+                if best_init.is_none_or(|(best_p, _, _)| priority < best_p) {
+                    best_init = Some((priority, index, INIT_SCRIPTS[priority].1));
+                }
             }
         }
     }
@@ -944,7 +962,7 @@ pub fn mount_plain_directory_as(
         let kind = if init.is_some() { "script" } else { "LocalizationTable" };
         engine.warn(format!("{file}: className in init.meta.json can only be specified if the affected directory would turn into a Folder instance (Rojo refuses the build); the directory is its init file's {kind}, not a {meta_class_name}"));
     }
-    let known = match relative {
+    let known = match relative.as_str() {
         "StarterPlayer/StarterPlayerScripts" => Some("StarterPlayerScripts"),
         "StarterPlayer/StarterCharacterScripts" => Some("StarterCharacterScripts"),
         "Workspace/Terrain" => Some("Terrain"),
@@ -1009,7 +1027,7 @@ pub fn mount_plain_directory_as(
         // `rojo build` 7.6.1 refuses a WaterWaveSize without className Terrain, "Unknown property Folder.WaterWaveSize")
         apply_meta_as(engine, child, placed_folder.then_some("Folder"), meta, &file);
     }
-    mount_directory(engine, node, child, mount, relative);
+    mount_directory_buf(engine, node, child, mount, relative);
     child
 }
 
@@ -1472,9 +1490,9 @@ fn mount_project_file(
     parent_index: Option<&mut ChildIndex>,
 ) -> Option<InstanceId> {
     let project = read_project_file(engine, path, mount)?;
-    let tree = project.get("tree")?.as_object()?;
+    let tree = project.json.get("tree")?.as_object()?;
     let stem = &file_name[..file_name.len() - ".project.json".len()];
-    let name = name.or_else(|| project.get("name")?.as_str()).unwrap_or(stem);
+    let name = name.or_else(|| project.json.get("name")?.as_str()).unwrap_or(stem);
     if let Some(reason) = projects_stopped(mount) {
         engine.warn(format!("{path}: {reason}; not mounted"));
         mount.skipped += 1;
@@ -1485,10 +1503,10 @@ fn mount_project_file(
 
 /// The project a `*.project.json` file holds; None, reported, for one Rojo refuses
 #[doc(hidden)]
-pub fn read_project_file(engine: &Engine, path: &str, mount: &mut MountCounts) -> Option<std::sync::Arc<serde_json::Value>> {
+pub fn read_project_file(engine: &Engine, path: &str, mount: &mut MountCounts) -> Option<ValidatedProject> {
     let problem = match read_json(path).filter(|project| project.get("tree").is_some_and(serde_json::Value::is_object)) {
         Some(project) => match project_problem(&project, path) {
-            Ok(_) => return Some(project),
+            Ok((emit, globs)) => return Some(ValidatedProject { json: project, emit, globs }),
             Err(problem) => problem,
         },
         None => "JSON with a \"tree\" object".to_string(),
@@ -1536,17 +1554,27 @@ fn decode_model_file(engine: &Engine, path: &str, bytes: &[u8]) -> Option<(WeakD
             }
         }
     } else {
-        // (the top instance's `id`, for Rojo's Ref attributes: kept by the file's path, as its plan is kept)
-        let id = bytes.windows(2).any(|pair| pair == b"id").then(|| json_model::top_id(bytes)).flatten();
-        if let Ok(mut ids) = model_json_ids().lock() {
-            match id {
-                Some(id) => crate::alloc::long_lived(|| ids.insert(path.to_string(), id)),
-                None => ids.remove(path),
-            };
-        }
-        match json_model::decode(bytes, model_name.unwrap_or_default()) {
-            Ok(dom) => dom?,
+        // (the top instance's `id`, for Rojo's Ref attributes: parsed in the same pass and kept by path)
+        match json_model::decode_with_id(bytes, model_name.unwrap_or_default()) {
+            Ok(Some((dom, id))) => {
+                if let Ok(mut ids) = model_json_ids().lock() {
+                    match id {
+                        Some(id) => crate::alloc::long_lived(|| ids.insert(path.to_string(), id)),
+                        None => ids.remove(path),
+                    };
+                }
+                dom
+            }
+            Ok(None) => {
+                if let Ok(mut ids) = model_json_ids().lock() {
+                    ids.remove(path);
+                }
+                return None;
+            }
             Err(message) => {
+                if let Ok(mut ids) = model_json_ids().lock() {
+                    ids.remove(path);
+                }
                 engine.warn(format!("{path}: {message}; not mounted"));
                 return None;
             }
@@ -1987,11 +2015,14 @@ pub fn snapshot_service(engine: &Engine, parent: InstanceId, name: &str, class: 
     find_child(&state, parent, name).filter(|&id| state.dom.at(id).class == class_id)
 }
 
-struct SnapshotRoot {
-    name: String,
+#[doc(hidden)]
+pub struct SnapshotRoot {
+    #[doc(hidden)]
+    pub name: String,
     stepping: WorkspaceStart,
     http: Option<bool>,
-    class: String,
+    #[doc(hidden)]
+    pub class: String,
     is_service: bool,
     plan: std::sync::Arc<ModelPlan>,
 }

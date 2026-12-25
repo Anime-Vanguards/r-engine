@@ -23,8 +23,7 @@ pub(crate) fn globs(list: Option<Vec<&str>>) -> Result<Vec<Arc<Glob>>, String> {
 }
 
 /// [`globs`] of a project file read as JSON; none when it names none
-#[doc(hidden)]
-pub fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>>, String> {
+pub(crate) fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>>, String> {
     let mut rules = match project.get("globIgnorePaths") {
         Some(list) => globs(list.as_array().and_then(|list| list.iter().map(serde_json::Value::as_str).collect())),
         None => Ok(Vec::new()),
@@ -106,6 +105,16 @@ impl IgnoreRule {
         self
     }
 
+    /// Whether `directory` sits at or below this rule's `root`
+    #[inline]
+    fn matches_directory(&self, directory: &str) -> bool {
+        match directory.strip_prefix(self.root.as_str()) {
+            Some("") => true,
+            Some(rest) => rest.starts_with('/'),
+            None => false,
+        }
+    }
+
     /// The path of `directory` from the project file's folder on, as [`IgnoreRule::prefix`] spells it
     #[doc(hidden)]
     pub fn prefix_of(&self, directory: &str) -> Option<String> {
@@ -140,27 +149,128 @@ fn up_to_name(entry: &Path) -> String {
     if cfg!(windows) { text.replace('\\', "/") } else { text }
 }
 
+/// One rule specialized for entries of a single directory (avoiding prefix string allocation and
+/// concatenation whenever the glob only inspects the entry name or can be pruned against the prefix)
+enum DirRule<'a> {
+    /// Entry name ends with `bytes` (`*.luau`, `**/*.spec.luau` with no `/` in suffix)
+    EntrySuffix(&'a [u8]),
+    /// Entry name equals `bytes` (`**/README.md` with no `/`, or exact path matching directory prefix)
+    EntryExact(&'a [u8]),
+    /// General path check: appends entry onto `path[..length]` and runs `glob.matches_with`
+    Full(&'a Glob, String, usize),
+}
+
+/// Reusable scratch buffers for Tier-3 general NFA matching (zero per-call heap allocations)
+#[derive(Default)]
+#[doc(hidden)]
+pub struct MatchScratch {
+    now: Vec<usize>,
+    next: Vec<usize>,
+    seen: Vec<usize>,
+    waiting: Vec<usize>,
+}
+
 /// Which entries of one directory its rules leave out
 #[doc(hidden)]
 pub struct LeftOut<'a> {
-    /// Each glob that reaches the directory, with the path its entries start with and that path's length
-    rules: Vec<(&'a Glob, String, usize)>,
+    /// True when at least one rule already matches every entry in this directory (`**`, `src/dir/**`, `**/dir/**`)
+    always: bool,
+    /// Specialized rules that can still match entries of this directory
+    rules: Vec<DirRule<'a>>,
+    /// Reusable scratch for large general NFA patterns (`steps.len() >= 64`)
+    scratch: MatchScratch,
 }
 
 impl<'a> LeftOut<'a> {
     #[doc(hidden)]
     pub fn new(rules: &'a [IgnoreRule], directory: &str) -> LeftOut<'a> {
-        let rules = rules.iter().filter(|rule| !rule.is_sync()).filter_map(|rule| rule.prefix_of(directory).map(|prefix| (&*rule.glob, prefix.len(), prefix)));
-        LeftOut { rules: rules.map(|(glob, length, prefix)| (glob, prefix, length)).collect() }
+        let mut dir_rules = Vec::with_capacity(rules.len());
+        for rule in rules.iter().filter(|rule| !rule.is_sync()) {
+            match &rule.glob.compiled {
+                Compiled::Any => {
+                    if rule.matches_directory(directory) {
+                        return LeftOut { always: true, rules: Vec::new(), scratch: MatchScratch::default() };
+                    }
+                }
+                Compiled::Suffix { bytes, entry_only: true } => {
+                    if rule.matches_directory(directory) {
+                        dir_rules.push(DirRule::EntrySuffix(bytes));
+                    }
+                }
+                Compiled::FolderExact { bytes, entry_only: true } => {
+                    if rule.matches_directory(directory) {
+                        dir_rules.push(DirRule::EntryExact(bytes));
+                    }
+                }
+                _ => {
+                    let Some(prefix) = rule.prefix_of(directory) else { continue };
+                    let prefix_bytes = prefix.as_bytes();
+                    match &rule.glob.compiled {
+                        Compiled::Prefix(p) => {
+                            if prefix_bytes.starts_with(p) {
+                                return LeftOut { always: true, rules: Vec::new(), scratch: MatchScratch::default() };
+                            }
+                            if prefix_bytes.len() >= p.len() {
+                                continue;
+                            }
+                            let length = prefix.len();
+                            dir_rules.push(DirRule::Full(&rule.glob, prefix, length));
+                        }
+                        Compiled::FolderPrefix(p) => {
+                            if matches_folder_prefix(p, prefix_bytes) {
+                                return LeftOut { always: true, rules: Vec::new(), scratch: MatchScratch::default() };
+                            }
+                            let length = prefix.len();
+                            dir_rules.push(DirRule::Full(&rule.glob, prefix, length));
+                        }
+                        Compiled::Exact(lit) => {
+                            let Some(rest) = lit.strip_prefix(prefix_bytes) else { continue };
+                            if !rest.contains(&b'/') {
+                                dir_rules.push(DirRule::EntryExact(rest));
+                            }
+                        }
+                        Compiled::PrefixSuffix { prefix: p, .. } => {
+                            let common = prefix_bytes.len().min(p.len());
+                            if prefix_bytes[..common] != p[..common] {
+                                continue;
+                            }
+                            let length = prefix.len();
+                            dir_rules.push(DirRule::Full(&rule.glob, prefix, length));
+                        }
+                        _ => {
+                            let length = prefix.len();
+                            dir_rules.push(DirRule::Full(&rule.glob, prefix, length));
+                        }
+                    }
+                }
+            }
+        }
+        LeftOut { always: false, rules: dir_rules, scratch: MatchScratch::default() }
     }
 
+    #[inline]
     #[doc(hidden)]
     pub fn has(&mut self, entry: &str) -> bool {
-        self.rules.iter_mut().any(|(glob, path, length)| {
-            path.truncate(*length);
-            path.push_str(entry);
-            glob.matches(path.as_bytes())
-        })
+        if self.always {
+            return true;
+        }
+        let entry_bytes = entry.as_bytes();
+        let scratch = &mut self.scratch;
+        for rule in &mut self.rules {
+            let matched = match rule {
+                DirRule::EntrySuffix(suffix) => entry_bytes.ends_with(suffix),
+                DirRule::EntryExact(exact) => entry_bytes == *exact,
+                DirRule::Full(glob, path, length) => {
+                    path.truncate(*length);
+                    path.push_str(entry);
+                    glob.matches_with(path.as_bytes(), scratch)
+                }
+            };
+            if matched {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -171,8 +281,33 @@ impl<'a> LeftOut<'a> {
 #[doc(hidden)]
 pub struct Glob {
     pattern: String,
-    steps: Vec<Step>,
+    #[doc(hidden)]
+    pub compiled: Compiled,
     pub(crate) sync: Option<Box<SyncRule>>,
+}
+
+/// Compiled matcher for a [`Glob`], semantically identical to its Thompson NFA (`emit`).
+#[derive(Clone, Debug)]
+#[doc(hidden)]
+pub enum Compiled {
+    /// Matches every path (`**`, `*`)
+    Any,
+    /// Exact byte sequence (`src/dir`)
+    Exact(Box<[u8]>),
+    /// Ends with `bytes` (`*.luau`, `**/*.spec.luau`); `entry_only` when `bytes` contains no `/`
+    Suffix { bytes: Box<[u8]>, entry_only: bool },
+    /// Starts with `bytes` (`src/*`, `src/dir/**`)
+    Prefix(Box<[u8]>),
+    /// Starts with `prefix` and ends with `suffix` (`src/*.luau`, `a**b`)
+    PrefixSuffix { prefix: Box<[u8]>, suffix: Box<[u8]> },
+    /// `(?:|.*/)<bytes>` (`**/README.md`); `entry_only` when `bytes` contains no `/`
+    FolderExact { bytes: Box<[u8]>, entry_only: bool },
+    /// `(?:|.*/)<bytes>.*` (`**/dir/**`)
+    FolderPrefix(Box<[u8]>),
+    /// Zero-allocation bitset NFA for general patterns with fewer than 64 steps
+    Bits { steps: Box<[Step]>, eps: Box<[u64]>, start: u64, end_bit: u64 },
+    /// General Thompson NFA for patterns with 64 or more steps
+    Nfa(Box<[Step]>),
 }
 
 impl PartialEq for Glob {
@@ -183,7 +318,8 @@ impl PartialEq for Glob {
 
 /// One step of a glob's matcher: what it takes, or where it goes on
 #[derive(Clone, Debug)]
-enum Step {
+#[doc(hidden)]
+pub enum Step {
     Byte(u8),
     Any,
     Set(Box<[bool; 256]>),
@@ -193,7 +329,8 @@ enum Step {
 }
 
 /// A glob's parts (globset's tokens)
-enum Part {
+#[doc(hidden)]
+pub enum Part {
     Literal(char),
     /// `?`
     Any,
@@ -209,6 +346,121 @@ enum Part {
     Either(Vec<Vec<Part>>),
 }
 
+/// Whether `path` matches `(?:|.*/)<prefix>.*`
+#[inline]
+fn matches_folder_prefix(prefix: &[u8], path: &[u8]) -> bool {
+    if path.len() < prefix.len() {
+        return false;
+    }
+    if path.starts_with(prefix) {
+        return true;
+    }
+    let limit = path.len() - prefix.len();
+    let mut at = 0;
+    while at < limit {
+        if path[at] == b'/' && path[at + 1..].starts_with(prefix) {
+            return true;
+        }
+        at += 1;
+    }
+    false
+}
+
+/// Simplifies literal/star/folders/below patterns into a fast slice matcher when algebraically exact
+fn compile_fast(parts: &[Part]) -> Option<Compiled> {
+    enum Simple {
+        Lit(Vec<u8>),
+        Star,
+        Folders,
+    }
+    let mut simple: Vec<Simple> = Vec::new();
+    let push_bytes = |simple: &mut Vec<Simple>, bytes: &[u8]| match simple.last_mut() {
+        Some(Simple::Lit(lit)) => lit.extend_from_slice(bytes),
+        _ => simple.push(Simple::Lit(bytes.to_vec())),
+    };
+    let push_star = |simple: &mut Vec<Simple>| match simple.last_mut() {
+        Some(Simple::Star) => {}
+        Some(last @ Simple::Folders) => *last = Simple::Star,
+        _ => simple.push(Simple::Star),
+    };
+    for part in parts {
+        match part {
+            Part::Literal(c) => {
+                let mut buf = [0u8; 4];
+                push_bytes(&mut simple, c.encode_utf8(&mut buf).as_bytes());
+            }
+            Part::Star => push_star(&mut simple),
+            Part::Folders => match simple.last() {
+                Some(Simple::Star | Simple::Folders) => {}
+                _ => simple.push(Simple::Folders),
+            },
+            Part::Below => {
+                push_bytes(&mut simple, b"/");
+                push_star(&mut simple);
+            }
+            Part::Any | Part::Between | Part::Class { .. } | Part::Either(_) => return None,
+        }
+    }
+    match simple.as_mut_slice() {
+        [] => Some(Compiled::Exact(Box::new([]))),
+        [Simple::Star] | [Simple::Folders] => Some(Compiled::Any),
+        [Simple::Lit(b)] => Some(Compiled::Exact(std::mem::take(b).into_boxed_slice())),
+        [Simple::Star, Simple::Lit(b)] => {
+            let bytes = std::mem::take(b).into_boxed_slice();
+            let entry_only = !bytes.contains(&b'/');
+            Some(Compiled::Suffix { bytes, entry_only })
+        }
+        [Simple::Lit(b), Simple::Star] => Some(Compiled::Prefix(std::mem::take(b).into_boxed_slice())),
+        [Simple::Lit(p), Simple::Star, Simple::Lit(s)] => Some(Compiled::PrefixSuffix {
+            prefix: std::mem::take(p).into_boxed_slice(),
+            suffix: std::mem::take(s).into_boxed_slice(),
+        }),
+        [Simple::Folders, Simple::Lit(b)] => {
+            let bytes = std::mem::take(b).into_boxed_slice();
+            let entry_only = !bytes.contains(&b'/');
+            Some(Compiled::FolderExact { bytes, entry_only })
+        }
+        [Simple::Folders, Simple::Lit(b), Simple::Star] => Some(Compiled::FolderPrefix(std::mem::take(b).into_boxed_slice())),
+        _ => None,
+    }
+}
+
+/// Compiles `steps` into a bitset NFA (`Compiled::Bits`) when `steps.len() < 64`, else `Compiled::Nfa`
+fn compile_nfa(steps: Vec<Step>) -> Compiled {
+    let end = steps.len();
+    if end >= 64 {
+        return Compiled::Nfa(steps.into_boxed_slice());
+    }
+    let mut eps = vec![0u64; end + 1];
+    let mut stack = Vec::new();
+    for start in 0..=end {
+        let mut mask = 0u64;
+        let mut visited = 0u64;
+        stack.clear();
+        let mut cur = Some(start);
+        while let Some(step) = cur.or_else(|| stack.pop()) {
+            cur = None;
+            let bit = 1u64 << step;
+            if visited & bit != 0 {
+                continue;
+            }
+            visited |= bit;
+            match steps.get(step) {
+                Some(Step::Jump(to)) => cur = Some(*to),
+                Some(Step::Split(a, b)) => {
+                    cur = Some(*a);
+                    stack.push(*b);
+                }
+                _ => mask |= bit,
+            }
+        }
+        eps[start] = mask;
+    }
+    let start = eps[0];
+    let end_bit = 1u64 << end;
+    Compiled::Bits { steps: steps.into_boxed_slice(), eps: eps.into_boxed_slice(), start, end_bit }
+}
+
 impl Glob {
     /// Why globset refuses the pattern, in its words
     #[doc(hidden)]
@@ -219,67 +471,125 @@ impl Glob {
             1 => parser.open.pop().unwrap_or_default(),
             _ => return Err("unclosed alternate group; missing '}' (maybe escape '{' with '[{]'?)".to_string()),
         };
-        let mut steps = Vec::new();
-        match parts.as_slice() {
-            // (the whole glob `**`: everything)
-            [Part::Folders] => star(&mut steps),
-            parts => emit(parts, &mut steps),
-        }
-        Ok(Glob { pattern: pattern.to_string(), steps, sync: None })
+        let compiled = if let Some(fast) = compile_fast(&parts) {
+            fast
+        } else {
+            let mut steps = Vec::new();
+            match parts.as_slice() {
+                // (the whole glob `**`: everything)
+                [Part::Folders] => star(&mut steps),
+                parts => emit(parts, &mut steps),
+            }
+            compile_nfa(steps)
+        };
+        Ok(Glob { pattern: pattern.to_string(), compiled, sync: None })
     }
 
     /// Whether the glob matches the whole `path` (every step it can be at is followed at once: no backtracking)
+    #[inline]
     #[doc(hidden)]
     pub fn matches(&self, path: &[u8]) -> bool {
-        let end = self.steps.len();
-        let (mut now, mut next) = (Vec::new(), Vec::new());
-        let mut seen = vec![usize::MAX; end + 1];
-        self.follow(0, 0, &mut now, &mut seen);
-        for (index, &byte) in path.iter().enumerate() {
-            next.clear();
-            for &step in &now {
-                let taken = match self.steps.get(step) {
-                    Some(Step::Byte(wanted)) => *wanted == byte,
-                    Some(Step::Any) => true,
-                    Some(Step::Set(set)) => set[byte as usize],
-                    _ => false,
-                };
-                if taken {
-                    self.follow(step + 1, index + 1, &mut next, &mut seen);
-                }
-            }
-            std::mem::swap(&mut now, &mut next);
-            if now.is_empty() {
-                return false;
-            }
-        }
-        now.contains(&end)
+        let mut scratch = MatchScratch::default();
+        self.matches_with(path, &mut scratch)
     }
 
-    /// Adds the steps that take a byte (or the end) `step` is or leads to, each once for the path's `index` (without
-    /// recursion: a pattern can be longer than any stack)
-    fn follow(&self, step: usize, index: usize, at: &mut Vec<usize>, seen: &mut [usize]) {
-        let mut waiting = Vec::new();
-        let mut next = Some(step);
-        while let Some(step) = next.or_else(|| waiting.pop()) {
-            next = None;
-            if std::mem::replace(&mut seen[step], index) == index {
-                continue;
-            }
-            match self.steps.get(step) {
-                Some(Step::Jump(to)) => next = Some(*to),
-                Some(Step::Split(a, b)) => {
-                    next = Some(*a);
-                    waiting.push(*b);
+    #[inline]
+    fn matches_with(&self, path: &[u8], scratch: &mut MatchScratch) -> bool {
+        match &self.compiled {
+            Compiled::Any => true,
+            Compiled::Exact(lit) => path == &**lit,
+            Compiled::Suffix { bytes, .. } => path.ends_with(bytes),
+            Compiled::Prefix(prefix) => path.starts_with(prefix),
+            Compiled::PrefixSuffix { prefix, suffix } => path.len() >= prefix.len() + suffix.len() && path.starts_with(prefix) && path.ends_with(suffix),
+            Compiled::FolderExact { bytes, .. } => path == &**bytes || (path.len() > bytes.len() && path.ends_with(bytes) && path[path.len() - bytes.len() - 1] == b'/'),
+            Compiled::FolderPrefix(prefix) => matches_folder_prefix(prefix, path),
+            Compiled::Bits { steps, eps, start, end_bit } => {
+                let mut active = *start;
+                for &byte in path {
+                    let mut next = 0u64;
+                    let mut m = active & !*end_bit;
+                    while m != 0 {
+                        let s = m.trailing_zeros() as usize;
+                        m &= m - 1;
+                        let taken = match &steps[s] {
+                            Step::Byte(wanted) => *wanted == byte,
+                            Step::Any => true,
+                            Step::Set(set) => set[byte as usize],
+                            _ => false,
+                        };
+                        if taken {
+                            next |= eps[s + 1];
+                        }
+                    }
+                    active = next;
+                    if active == 0 {
+                        return false;
+                    }
                 }
-                _ => at.push(step),
+                active & *end_bit != 0
             }
+            Compiled::Nfa(steps) => matches_nfa(steps, path, scratch),
+        }
+    }
+}
+
+/// Thompson NFA evaluation using reusable scratch buffers (no backtracking, zero per-call allocs after warmup)
+#[doc(hidden)]
+pub fn matches_nfa(steps: &[Step], path: &[u8], scratch: &mut MatchScratch) -> bool {
+    let end = steps.len();
+    let need = end + 1;
+    scratch.now.clear();
+    scratch.next.clear();
+    if scratch.seen.len() < need {
+        scratch.seen.resize(need, usize::MAX);
+    }
+    scratch.seen[..need].fill(usize::MAX);
+    follow(steps, 0, 0, &mut scratch.now, &mut scratch.seen, &mut scratch.waiting);
+    for (index, &byte) in path.iter().enumerate() {
+        scratch.next.clear();
+        for &step in &scratch.now {
+            let taken = match steps.get(step) {
+                Some(Step::Byte(wanted)) => *wanted == byte,
+                Some(Step::Any) => true,
+                Some(Step::Set(set)) => set[byte as usize],
+                _ => false,
+            };
+            if taken {
+                follow(steps, step + 1, index + 1, &mut scratch.next, &mut scratch.seen, &mut scratch.waiting);
+            }
+        }
+        std::mem::swap(&mut scratch.now, &mut scratch.next);
+        if scratch.now.is_empty() {
+            return false;
+        }
+    }
+    scratch.now.contains(&end)
+}
+
+/// Adds the steps that take a byte (or the end) `step` is or leads to, each once for the path's `index` (without
+/// recursion: a pattern can be longer than any stack)
+fn follow(steps: &[Step], step: usize, index: usize, at: &mut Vec<usize>, seen: &mut [usize], waiting: &mut Vec<usize>) {
+    waiting.clear();
+    let mut next = Some(step);
+    while let Some(step) = next.or_else(|| waiting.pop()) {
+        next = None;
+        if std::mem::replace(&mut seen[step], index) == index {
+            continue;
+        }
+        match steps.get(step) {
+            Some(Step::Jump(to)) => next = Some(*to),
+            Some(Step::Split(a, b)) => {
+                next = Some(*a);
+                waiting.push(*b);
+            }
+            _ => at.push(step),
         }
     }
 }
 
 /// `.*`
-fn star(steps: &mut Vec<Step>) {
+#[doc(hidden)]
+pub fn star(steps: &mut Vec<Step>) {
     let start = steps.len();
     steps.extend([Step::Split(start + 1, start + 3), Step::Any, Step::Jump(start)]);
 }
@@ -293,7 +603,8 @@ fn folders(steps: &mut Vec<Step>) {
     steps[start] = Step::Split(start + 1, steps.len());
 }
 
-fn emit(parts: &[Part], steps: &mut Vec<Step>) {
+#[doc(hidden)]
+pub fn emit(parts: &[Part], steps: &mut Vec<Step>) {
     for part in parts {
         match part {
             Part::Literal(c) => steps.extend(c.encode_utf8(&mut [0; 4]).bytes().map(Step::Byte)),
@@ -349,13 +660,18 @@ fn emit(parts: &[Part], steps: &mut Vec<Step>) {
 }
 
 /// globset 0.4.14's reading of a pattern
-struct Parser<'a> {
+#[doc(hidden)]
+pub struct Parser<'a> {
     /// The parts read so far, then those of each alternative of the group being read
-    open: Vec<Vec<Part>>,
-    chars: std::iter::Peekable<std::str::Chars<'a>>,
+    #[doc(hidden)]
+    pub open: Vec<Vec<Part>>,
+    #[doc(hidden)]
+    pub chars: std::iter::Peekable<std::str::Chars<'a>>,
     /// The character read last, and the one before it
-    last: Option<char>,
-    before: Option<char>,
+    #[doc(hidden)]
+    pub last: Option<char>,
+    #[doc(hidden)]
+    pub before: Option<char>,
 }
 
 impl Parser<'_> {
@@ -371,7 +687,8 @@ impl Parser<'_> {
         }
     }
 
-    fn parse(&mut self) -> Result<(), String> {
+    #[doc(hidden)]
+    pub fn parse(&mut self) -> Result<(), String> {
         while let Some(c) = self.next() {
             match c {
                 '?' => self.push(Part::Any),

@@ -94,7 +94,7 @@ fn a_file_stamp_is_the_same_by_path_handle_and_listing_and_moves_with_the_conten
 #[test]
 fn a_deferred_text_reads_its_file_once_when_asked() {
     // (its reads count for the whole process, and a test of the boot pack expects none while it runs)
-    let _serial = crate::boot_pack::tests::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = crate::test_temp::Temp::new("file-text");
     let file = temp.join("data");
     std::fs::write(&file, b"return 3").unwrap();

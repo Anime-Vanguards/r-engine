@@ -385,6 +385,15 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         pub use r_engine::project::received::*;
         pub(crate) mod tests;
     }
+    pub mod json_model {
+        pub use ::rbx_dom_weak::InstanceBuilder;
+        pub use ::rbx_dom_weak::types::Attributes;
+        pub use ::rbx_dom_weak::types::Color3;
+        pub use ::rbx_dom_weak::types::Variant;
+        pub use r_engine::Reflection;
+        pub use r_engine::project::json_model::*;
+        mod tests;
+    }
 }
 pub mod alloc {
     pub use r_engine::alloc::*;

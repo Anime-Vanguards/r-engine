@@ -1,6 +1,7 @@
 //! What the crate `services` has of `project`, which itself is in `project`
 
 use super::*;
+use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::path::Path;
 use super::super::dom::StudioNode;
@@ -20,7 +21,7 @@ pub fn materialize_deep(engine: &Engine, id: InstanceId) {
 /// ([`mount_beside_service`]). The instance it is, and whether it has a class of its own, which no `$className` can stand beside.
 fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> (InstanceId, bool) {
     let project = nested_project(engine, node);
-    if let Some((project, tree)) = project.as_ref().and_then(|project| Some((project, project.get("tree")?.as_object()?))) {
+    if let Some((project, tree)) = project.as_ref().and_then(|project| Some((project, project.json.get("tree")?.as_object()?))) {
         let project_file = default_project_path(node);
         let made = match project_on_service(engine, node, &project_file, project, service, service_name, mount) {
             Some(OnService::Other) => mount_beside_service(engine, service, service_name, &project_file, |game, name| {
@@ -34,7 +35,7 @@ fn mount_service_directory(engine: &Engine, node: &ScanNode, service: InstanceId
         }
     }
     let on = plain_directory_on_service(engine, node, service, service_name, mount);
-    let beside = (on == OnService::Other).then(|| mount_beside_service(engine, service, service_name, &node.path, |game, name| Some(mount_plain_directory_as(engine, node, game, name, mount, "", None)))).flatten();
+    let beside = (on == OnService::Other).then(|| mount_beside_service(engine, service, service_name, &node.path, |game, name| Some(mount_plain_directory_as(engine, node, game, name, mount, &mut String::new(), None)))).flatten();
     beside.map_or((service, on == OnService::Named), |made| (made, true))
 }
 
@@ -50,12 +51,12 @@ fn directory_on_service(engine: &Engine, node: &ScanNode, service: InstanceId, s
 /// `$path` to a project's directory: its tree's values and contents are the service's ([`tree_on_service`]). None, reported, when
 /// its tree is a `$path` that is refused or names nothing r-engine can mount: the directory mounts as it is. One past a limit gives
 /// nothing.
-fn project_on_service(engine: &Engine, folder: &ScanNode, project_file: &str, project: &serde_json::Value, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> Option<OnService> {
+fn project_on_service(engine: &Engine, folder: &ScanNode, project_file: &str, project: &ValidatedProject, service: InstanceId, service_name: &str, mount: &mut MountCounts) -> Option<OnService> {
     if let Some(reason) = projects_stopped(mount) {
         engine.warn(format!("{project_file}: {reason}; not mounted"));
         return Some(OnService::Folder);
     }
-    let tree = project.get("tree")?.as_object()?;
+    let tree = project.json.get("tree")?.as_object()?;
     in_project(engine, project, &folder.path, mount, |mount| tree_on_service(engine, folder, project_file, tree, service, service_name, mount))
 }
 
@@ -147,10 +148,15 @@ fn listed_path_on_service(engine: &Engine, base: &ScanNode, path: &str, segments
 /// directory / file / class instance at the last segment. A directory mounted at a service
 /// merges its contents into the service.
 pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
+    mount_at_with_node(engine, spec, None)
+}
+
+#[doc(hidden)]
+pub fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::sync::Arc<ScanNode>>) -> Result<MountCounts, String> {
     let mut mount = MountCounts { emit_legacy_scripts: spec.emit_legacy_scripts, ..MountCounts::default() };
     let reflection = &engine.reflection;
     let service_name = &spec.segments[0];
-    if !reflection.class_by_name(service_name).is_some_and(|c| c.service) {
+    if !spec.starts_with_service(reflection) {
         return Err(format!("{}: {service_name} is not a service (paths start with one, e.g. ReplicatedStorage/{})", spec.segments.join("/"), spec.segments.join("/")));
     }
     let game = engine.world().game;
@@ -200,12 +206,15 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
         MountTarget::Path(path) => {
             let path = normalize(path).trim_end_matches('/').to_string();
             crate::files::note(Path::new(&path));
-            let is_dir = match template_files() {
+            let files = template_files();
+            let is_dir = match &files {
                 Some(files) => files.is_dir(&path),
                 None => std::fs::metadata(&path).map(|metadata| metadata.is_dir()),
             };
             if is_dir.map_err(|e| format!("{}={path}: {e}", spec.segments.join("/")))? {
-                let node = listed(path);
+                // Check the mount itself at its turn. Edits inside a directory after its scan
+                // can still be missed, just as with the other prescanned roots.
+                let node = pre_node.filter(|_| files.is_none()).unwrap_or_else(|| listed(path.clone()));
                 engine.state.borrow_mut().dom.reserve(node.approx_instances);
                 let ignored = (!spec.ignored.is_empty()).then(|| spec.ignored.iter().map(|rule| rule.clone().at(&node.path)).collect());
                 let mounted = with_ignored(engine, ignored, || match last {
@@ -339,6 +348,11 @@ pub struct Prescan {
     early_roots: Vec<(String, crate::sort::channel::Receiver<Vec<EarlyEntry>>)>,
     /// The data roots ([`data_roots`]) and their subtrees listed: (relative path, listing) in order
     data: Option<crate::sort::channel::Receiver<Vec<(String, std::sync::Arc<ScanNode>)>>>,
+    /// Directory trees of a Rojo project's `$path` mounts listed in parallel during Engine.Start
+    #[doc(hidden)]
+    pub rojo: FxHashMap<String, crate::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
+    /// Whether this prescan schedules background directory listings (false for [`Prescan::none`])
+    enabled: bool,
 }
 
 impl Prescan {
@@ -346,7 +360,7 @@ impl Prescan {
     /// template's mount, whose listings are the template's)
     #[doc(hidden)]
     pub fn none() -> Prescan {
-        Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None }
+        Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false }
     }
 
     pub fn start(roots: &[String], reflection: &std::sync::Arc<Reflection>) -> Prescan {
@@ -360,7 +374,7 @@ impl Prescan {
     #[doc(hidden)]
     pub fn start_early(roots: &[String], place_roots: &[String]) -> Prescan {
         if crate::lua::modules::is_batch_frozen() {
-            return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None };
+            return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let early_roots: Vec<_> = roots
@@ -383,7 +397,7 @@ impl Prescan {
                 drop(send.send(listed));
             }));
         });
-        Prescan { roots: Vec::new(), early_roots, data: Some(receive) }
+        Prescan { roots: Vec::new(), early_roots, data: Some(receive), rojo: FxHashMap::default(), enabled: true }
     }
 
     /// [`Prescan::start`] of layout roots `roots`, with the data roots of the place `place_roots` names
@@ -392,7 +406,7 @@ impl Prescan {
         // In `r-engine run --batch`, OS worker threads share `batch_listed` directly instead of queuing
         // duplicate prescan jobs onto the global rayon pool.
         if crate::lua::modules::is_batch_frozen() {
-            return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None };
+            return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let layout: Vec<_> = roots
@@ -415,7 +429,58 @@ impl Prescan {
                 drop(send.send(listed));
             }));
         });
-        Prescan { roots: layout, early_roots: Vec::new(), data: Some(receive) }
+        Prescan { roots: layout, early_roots: Vec::new(), data: Some(receive), rojo: FxHashMap::default(), enabled: true }
+    }
+
+    /// Queue directory listings in mount order. Returns the number of mounts to apply before scanning can resume.
+    #[doc(hidden)]
+    pub fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) -> usize {
+        if !self.enabled || crate::lua::modules::is_batch_frozen() || template_files().is_some() || crate::files::is_noting() {
+            return mounts.len();
+        }
+        for (index, mount) in mounts.iter().enumerate() {
+            // Leave errors to the sequential mount, which reports the first one in project order.
+            if !mount.starts_with_service(reflection) {
+                return index + 1;
+            }
+            let MountTarget::Path(raw) = &mount.target else { continue };
+            let path = normalize(raw).trim_end_matches('/').to_string();
+            if self.rojo.contains_key(&path) {
+                continue;
+            }
+            if self.rojo.len() >= MAX_ROJO_LISTINGS {
+                return index;
+            }
+            let Ok(metadata) = std::fs::metadata(&path) else { return index + 1 };
+            if !metadata.is_dir() {
+                // Only mount_service_model can decide whether a file can stand for a service.
+                if mount.segments.len() == 1 {
+                    return index + 1;
+                }
+                continue;
+            }
+            let (send, receive) = crate::sort::channel::channel();
+            let scan_path = path.clone();
+            rayon::spawn(move || {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                    drop(send.send(listed_now(scan_path)));
+                }));
+            });
+            self.rojo.insert(path, receive);
+        }
+        mounts.len()
+    }
+
+    /// Applies one Rojo tree [`Mount`], reusing its prescanned directory listing if ready
+    #[doc(hidden)]
+    pub fn mount_at(&mut self, engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
+        let pre_node = if let MountTarget::Path(raw) = &spec.target {
+            let path = normalize(raw).trim_end_matches('/').to_string();
+            self.rojo.remove(&path).and_then(listing)
+        } else {
+            None
+        };
+        mount_at_with_node(engine, spec, pre_node)
     }
 
     /// The data roots' subtrees mounted from their listings (as mount_subtree mounts each, in
