@@ -447,7 +447,7 @@ fn held_elsewhere(state: &State, tag: &Str, counts: impl Fn(InstanceId) -> bool)
     HELD_ELSEWHERE_CALLS.with(|calls| calls.set(calls.get() + 1));
     state.collection.holders.get(tag).is_some_and(|holders| {
         holders.iter().any(|&holder| {
-            counts(holder) && state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && in_data_model(state, holder)
+            state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && counts(holder) && in_data_model(state, holder)
         })
     })
 }

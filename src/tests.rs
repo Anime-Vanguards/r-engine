@@ -5393,6 +5393,55 @@ fn collection_service_follows_the_data_model() {
     assert!(output.iter().all(|l| !l.starts_with("error")), "{output:?}");
 }
 
+/// Moving a tagged subtree into or out of the DataModel after an earlier holder of that tag was
+/// destroyed and collected skips the stale id in `CollectionState::holders` and keeps `TagAdded` /
+/// `TagRemoved` and instance tag signals in order.
+#[test]
+fn collection_service_tag_events_skip_collected_holder() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local CS = game:GetService("CollectionService")
+        local Log = {}
+        _G.Log = Log
+        CS.TagAdded:Connect(function(Tag) table.insert(Log, "+T:" .. Tag) end)
+        CS.TagRemoved:Connect(function(Tag) table.insert(Log, "-T:" .. Tag) end)
+        CS:GetInstanceAddedSignal("T"):Connect(function(Inst) table.insert(Log, "+I:" .. Inst.Name) end)
+        CS:GetInstanceRemovedSignal("T"):Connect(function(Inst) table.insert(Log, "-I:" .. Inst.Name) end)
+        local Dead = Instance.new("Folder")
+        Dead:AddTag("T")
+        Dead.Parent = workspace
+        Dead:Destroy()
+        _G.Dead = setmetatable({ Dead }, { __mode = "v" })
+        "#,
+    );
+    assert!(output.is_empty(), "{output:?}");
+    let before = engine.state.borrow().dom.live_count();
+    let after = held(&lua, &engine).0.instances;
+    assert!(after < before, "destroyed tag holder was not collected ({before} -> {after})");
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        assert(next(_G.Dead) == nil, "destroyed tag holder was not collected")
+        table.clear(_G.Log)
+        local Next = Instance.new("Folder")
+        local Child = Instance.new("Folder")
+        Child.Name = "Node"
+        Child:AddTag("T")
+        Child.Parent = Next
+        Next.Parent = workspace
+        task.wait()
+        Next:Destroy()
+        task.wait()
+        print(table.concat(_G.Log, ","))
+        "#,
+    );
+    assert_eq!(output, ["print: +T:T,+I:Node,-I:Node,-T:T"]);
+}
+
 /// Vector3 is the native vector type, as in Roblox (the values below are Studio 0.740's for the
 /// same expressions): Vide's spring keeps a Vector3 source's value as a vector.
 #[test]
