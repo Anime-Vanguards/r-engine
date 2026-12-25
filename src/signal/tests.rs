@@ -191,7 +191,7 @@ fn disconnecting_every_connection_of_a_signal_costs_their_number() {
             2 => ids = ids.iter().step_by(2).chain(ids.iter().skip(1).step_by(2)).copied().collect(),
             _ => {}
         }
-        let started = std::time::Instant::now();
+        let started = crate::profiler::cpu::ThreadTime::now();
         for &id in &ids {
             signals.disconnect(id);
         }

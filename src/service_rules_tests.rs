@@ -443,7 +443,7 @@ fn a_collections_members_keep_slots_the_next_to_join_take() {
          Box.Parent = Root\n\
          task.wait()\n\
          print(H:GetCount())";
-    let started = std::time::Instant::now();
+    let started = crate::profiler::cpu::ThreadTime::now();
     let lines = printed(play(), wide, 1.0);
     let took = started.elapsed();
     eprintln!("CollectionService: 10000 members moved out of a collection's root and back, the whole run: {took:?}");
@@ -467,7 +467,7 @@ fn ten_thousand_finds_among_ten_thousand_children_are_answered_from_an_index() {
          print(Found, Missed, Indexed, Root:FindFirstChild('Tile7'), Root:FindFirstChild('Tile9000') == Root:GetChildren()[7], Root:FindFirstChild('Tile5000'), Root:GetChildren()[5000].Name)";
     // (a timed run: its finds are not each checked against a search of the list, as every other test's are)
     let (verified, before) = (super::dom::VERIFY_CHILD_NAMES.with(|verify| verify.replace(false)), super::dom::INDEXED_FINDS.with(std::cell::Cell::get));
-    let started = std::time::Instant::now();
+    let started = crate::profiler::cpu::ThreadTime::now();
     let lines = printed(play(), source, 0.1);
     let took = started.elapsed();
     super::dom::VERIFY_CHILD_NAMES.with(|verify| verify.set(verified));

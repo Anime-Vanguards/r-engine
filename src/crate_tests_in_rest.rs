@@ -602,6 +602,10 @@ pub mod profiler {
         pub use r_engine::profiler::whatif::*;
         pub(crate) mod tests;
     }
+    pub mod cpu {
+        pub use r_engine::profiler::cpu::*;
+        mod tests;
+    }
 }
 pub mod rojo {
     pub use ::std::path::Path;

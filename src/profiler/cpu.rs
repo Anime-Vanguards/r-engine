@@ -210,6 +210,35 @@ pub fn thread_cycles() -> u64 {
     0
 }
 
+/// The calling thread's own CPU time since a moment: what a test weighs when it bounds the host time some work takes. The wall
+/// clock also counts what the thread waits for a CPU, which on a machine at work is many times the work itself.
+#[doc(hidden)]
+pub enum ThreadTime {
+    Cycles(u64),
+    Seconds(f64),
+    /// Where neither can be read
+    Wall(std::time::Instant),
+}
+
+impl ThreadTime {
+    #[doc(hidden)]
+    pub fn now() -> ThreadTime {
+        if cycles_per_ms() > 0.0 {
+            return ThreadTime::Cycles(thread_cycles());
+        }
+        crate::watchdog::thread_cpu_seconds().map_or_else(|| ThreadTime::Wall(std::time::Instant::now()), ThreadTime::Seconds)
+    }
+
+    #[doc(hidden)]
+    pub fn elapsed(&self) -> std::time::Duration {
+        match self {
+            ThreadTime::Cycles(then) => std::time::Duration::from_secs_f64(thread_cycles().saturating_sub(*then) as f64 / cycles_per_ms() * 1e-3),
+            ThreadTime::Seconds(then) => std::time::Duration::from_secs_f64((crate::watchdog::thread_cpu_seconds().unwrap_or(*then) - then).max(0.0)),
+            ThreadTime::Wall(then) => then.elapsed(),
+        }
+    }
+}
+
 /// Raises the calling thread to the time-critical priority (Windows; elsewhere nothing), for a thread that sleeps a millisecond
 /// at a time: when its sleep ends it runs at once, even while every CPU the process may use is busy, instead of waiting for
 /// one while the threads it times go on

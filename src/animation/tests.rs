@@ -1491,7 +1491,7 @@ fn registering_a_clip_makes_nothing_a_script_sees() {
     // measures the machine, not KeptTree.
     let mut each = f64::INFINITY;
     for _ in 0..20 {
-        let started = std::time::Instant::now();
+        let started = crate::profiler::cpu::ThreadTime::now();
         let kept = crate::instance::KeptTree::of(&engine.state.borrow(), sequence).expect("kept");
         let nodes = kept.nodes().len();
         drop(kept);

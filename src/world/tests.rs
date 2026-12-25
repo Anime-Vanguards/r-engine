@@ -2779,7 +2779,7 @@ fn a_repeated_entry_unjoins_on_little_host_time() {
         "#,
     );
     let time = |source: &str| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         run(&lua, &engine, source);
         start.elapsed().as_secs_f64()
     };
@@ -2911,7 +2911,7 @@ fn nested_world_models_leave(wrapped: bool, holds: &str) -> (f64, f64) {
         shared.set("Q", engine_lua::instance_value(&lua, &engine, q_id).unwrap()).unwrap();
     }
     let work = || engine.state.borrow().sched.work_total();
-    let start = std::time::Instant::now();
+    let start = crate::profiler::cpu::ThreadTime::now();
     let before = work();
     run(&lua, &engine, "shared.Chain[1].Parent = nil");
     let first = work() - before;
@@ -3221,7 +3221,7 @@ fn parts_named_by_joints_out_of_the_data_model_leave_on_little_host_time() {
     run(&lua, &engine, r#"assert(math.abs(shared.Work.Named - shared.Work.Lone) < 1e-9, `the named parts' trips cost {shared.Work.Named} s of work where the lone ones' {shared.Work.Lone}`)"#);
     let trips = compile(&lua, &engine, "local Name = ...; shared.Trips(Name)");
     let time = |name: &str| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &trips, name);
         start.elapsed().as_secs_f64()
     };
@@ -4092,7 +4092,7 @@ fn assembly_lookups_cost_the_same_however_deep_their_parts_are() {
     run(&lua, &engine, &format!("shared.Deeper, shared.ApartLevels = {:e}, {:e}", 300.0 * 10000.0 * crate::cost::ANCESTOR_LEVEL[0], 300.0 * 4000.0 * crate::cost::ANCESTOR_LEVEL[0]));
     for _ in 0..3 {
         for (index, name) in ["Shallow", "Deep", "Apart"].into_iter().enumerate() {
-            let start = std::time::Instant::now();
+            let start = crate::profiler::cpu::ThreadTime::now();
             call(&lua, &engine, &use_scene, name);
             host[index] = start.elapsed().as_secs_f64();
         }
@@ -4149,7 +4149,7 @@ fn indexing_a_joint_costs_the_same_however_many_joints_name_its_part() {
     );
     let index_fn = compile(&lua, &engine, "local N = ...; shared.Index(N)");
     let per_weld = |count: usize| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &index_fn, count);
         start.elapsed().as_secs_f64() / count as f64
     };
@@ -4390,10 +4390,10 @@ fn a_part_entering_a_world_skips_its_joints_outside_every_world() {
     call(&lua, &engine, &warm, "Named");
     let (mut lone, mut named) = (0.0, 0.0);
     for _ in 0..3 {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &move_fn, "Lone");
         lone = start.elapsed().as_secs_f64();
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &move_fn, "Named");
         named = start.elapsed().as_secs_f64();
         if named < 2.0 * lone + 0.05 {
@@ -4482,7 +4482,7 @@ fn a_part_outside_every_world_moves_without_working_its_joints_out() {
     );
     let move_fn = compile(&lua, &engine, "local Name = ...; shared.Move(Name)");
     let time = |name: &str| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &move_fn, name);
         start.elapsed().as_secs_f64()
     };
@@ -4716,7 +4716,7 @@ fn assembly_reads_and_joints_that_cannot_link_walk_nothing() {
     let reads_fn = compile(&lua, &engine, "local Name = ...; shared.Reads(Name)");
     let writes_fn = compile(&lua, &engine, "local Name = ...; shared.Writes(Name)");
     let time_call = |func: &LuaFunction, name: &str| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, func, name);
         start.elapsed().as_secs_f64()
     };
@@ -4820,7 +4820,7 @@ fn c0_and_c1_writes_on_non_linking_joints_walk_nothing() {
     );
     let write_fn = compile(&lua, &engine, "local Name = ...; shared.WriteNonLinking(Name)");
     let time_call = |name: &str| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &write_fn, name);
         start.elapsed().as_secs_f64()
     };
@@ -5913,7 +5913,7 @@ fn parallel_joints_cost_a_link_change_the_same_however_many() {
     };
     let mut time = |free: bool| {
         make_scene(free);
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &off, ());
         start.elapsed().as_secs_f64()
     };
@@ -6442,7 +6442,7 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
         host = [0.0; 2];
         for _ in 0..3 {
             for (index, (lua, engine, round)) in scenes.iter().enumerate() {
-                let start = std::time::Instant::now();
+                let start = crate::profiler::cpu::ThreadTime::now();
                 call(lua, engine, round, ());
                 host[index] += start.elapsed().as_secs_f64();
             }
@@ -6726,7 +6726,7 @@ fn centre_reads_after_a_move_work_nothing_out() {
     for _ in 0..100 {
         for (index, reader) in [&read_big, &read_lone].into_iter().enumerate() {
             call(&lua, &engine, &move_big, ());
-            let start = std::time::Instant::now();
+            let start = crate::profiler::cpu::ThreadTime::now();
             call(&lua, &engine, reader, ());
             times[index].push(start.elapsed().as_secs_f64());
         }
@@ -7263,10 +7263,10 @@ fn part_writes_cost_the_same_however_deep_the_part_is() {
     for (deep, shallow) in [("Deep", "Shallow"), ("World", "WorldShallow"), ("Loose", "LooseShallow")] {
         let (mut deep_s, mut shallow_s) = (0.0, 0.0);
         for _ in 0..3 {
-            let start = std::time::Instant::now();
+            let start = crate::profiler::cpu::ThreadTime::now();
             call(&lua, &engine, &use_part, shallow);
             shallow_s = start.elapsed().as_secs_f64();
-            let start = std::time::Instant::now();
+            let start = crate::profiler::cpu::ThreadTime::now();
             call(&lua, &engine, &use_part, deep);
             deep_s = start.elapsed().as_secs_f64();
             if deep_s < 2.0 * shallow_s + 0.05 {
@@ -7384,10 +7384,10 @@ fn a_part_below_worldmodels_pays_for_them_in_one_lookup() {
     call(&lua, &engine, &pivot_same, "Deep");
     let (mut deep, mut shallow) = (0.0, 0.0);
     for _ in 0..3 {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &pivot_same, "Shallow");
         shallow = start.elapsed().as_secs_f64();
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &pivot_same, "Deep");
         deep = start.elapsed().as_secs_f64();
         if deep < 2.0 * shallow + 0.02 {
@@ -7582,7 +7582,7 @@ fn free_flight_steps_cost_the_same_however_deep_or_wide_the_parts_are() {
             host = [0.0; 2];
             for _ in 0..frames {
                 for (index, (lua, engine, _, _)) in scenes.iter().enumerate() {
-                    let start = std::time::Instant::now();
+                    let start = crate::profiler::cpu::ThreadTime::now();
                     crate::scheduler::step(lua, engine, Some(1.0 / 60.0)).expect("step");
                     host[index] += start.elapsed().as_secs_f64();
                 }
@@ -12455,7 +12455,7 @@ fn far_parts_cost_a_query_no_host_work() {
     );
     super::broadphase::TAKEN.with(|taken| taken.set(0));
     super::broadphase::WORKSPACE_WALKS.with(|walks| walks.set(0));
-    let start = std::time::Instant::now();
+    let start = crate::profiler::cpu::ThreadTime::now();
     run(
         &lua,
         &engine,
@@ -12781,7 +12781,7 @@ fn query_order_walks_the_tree_only_up_to_where_the_parts_paths_meet() {
     let run_scene = |name: &str| {
         lua.gc_collect().expect("gc");
         lua.gc_stop();
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &use_scene, name);
         let elapsed = start.elapsed().as_secs_f64();
         lua.gc_restart();
@@ -12941,7 +12941,7 @@ fn parts_waiting_for_the_spatial_index_are_not_handed_to_the_mouse_or_the_cutoff
     );
     let taken = || super::broadphase::TAKEN.with(|taken| taken.get());
     let reads = |label: &str| {
-        let (before, start) = (taken(), std::time::Instant::now());
+        let (before, start) = (taken(), crate::profiler::cpu::ThreadTime::now());
         run(&lua, &engine, &format!("shared.Reads(2000, false, \"{label}\")"));
         (taken() - before, start.elapsed().as_secs_f64())
     };
@@ -13856,7 +13856,7 @@ fn queries_whose_geometry_is_not_finite_test_no_part() {
         "##,
     );
     let taken = || super::broadphase::TAKEN.with(|taken| taken.get());
-    let (before, start) = (taken(), std::time::Instant::now());
+    let (before, start) = (taken(), crate::profiler::cpu::ThreadTime::now());
     run(&lua, &engine, "for _ = 1, 20 do shared.Queries() end");
     let (took, host) = (taken() - before, start.elapsed().as_secs_f64());
     // (the finite point's segment and the box along x take the parts near them: a few)
@@ -14232,7 +14232,7 @@ fn parts_whose_bounds_are_not_finite_leave_the_index_in_a_step() {
                     3 => engine_lua::instance::set_parent(engine, *folder, Some(workspace)).expect("back"),
                     _ => call(lua, engine, destroy, ()),
                 }
-                let start = std::time::Instant::now();
+                let start = crate::profiler::cpu::ThreadTime::now();
                 call(lua, engine, query, ());
                 host[index] += start.elapsed().as_secs_f64();
                 let count = super::query::index_len(engine);
@@ -14309,7 +14309,7 @@ fn a_burst_of_changes_leaves_the_spatial_index_no_work_after_it() {
     let rounds = compile(&lua, &engine, "local Count = ...; shared.Rounds(Count)");
     let query_empty = compile(&lua, &engine, "shared.QueryEmpty()");
     let time = |count: usize| {
-        let start = std::time::Instant::now();
+        let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &rounds, count);
         start.elapsed().as_secs_f64()
     };
