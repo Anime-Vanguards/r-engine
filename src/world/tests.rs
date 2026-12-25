@@ -15288,3 +15288,148 @@ fn a_query_follows_its_params_margin_gradient_and_brute_force() {
         assert(#workspace:GetPartBoundsInRadius(Vector3.new(2.5, 90, 0), 0.2) == 0)
     "#);
 }
+
+/// Runs a settled-component cycle-reparent case in batch (`Inc.Parent = workspace`, sending the cycle through `join_started` ->
+/// `Joints::join`) or as a one-link reference (`X`, `WCL`, `cyc` parented individually). The cycle closes a 1-hop edge from the
+/// anchored root across a 2-hop chain (`A -> C` across `A -> B -> C`, or `D -> F` across `D -> E -> F` in the 2-component case),
+/// so BFS picks it unambiguously with no overconstrained edge-order dependence (Studio 0.747, assembly_roots.luau).
+fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: bool) -> ([(f32, f32); 4], bool, Result<(), String>, Result<(), String>) {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let (r, ws) = (engine.reflection.clone(), engine.world().workspace);
+    let rs = crate::services::get_service(&engine, engine.world().game, "ReplicatedStorage").expect("ReplicatedStorage");
+    let [part_c, weld_c, wc_c, folder_c] = ["Part", "Weld", "WeldConstraint", "Folder"].map(|s| r.class_id(s).unwrap());
+    let [anc_n, col_n, cf_n, p0_n, p1_n, en_n, st_n, c0_n] = ["Anchored", "CanCollide", "CFrame", "Part0", "Part1", "Enabled", "State", "C0"].map(|s| r.name_id(s).unwrap());
+    let cf = |x: f32, y: f32| {
+        crate::Value::Dom(Rc::new(rbx_dom_weak::types::Variant::CFrame(rbx_dom_weak::types::CFrame::new(rbx_dom_weak::types::Vector3::new(x, y, 0.0), rbx_dom_weak::types::Matrix3::identity()))))
+    };
+    let (a, d, target, old_edge, inc, x, wcl, cyc) = {
+        let mut st = engine.state.borrow_mut();
+        let part = |st: &mut crate::State, parent: crate::InstanceId, anchored: bool, x: f32, y: f32| {
+            let p = crate::instance::create_named(st, &r, part_c, "P");
+            for (k, v) in [(anc_n, crate::Value::Bool(anchored)), (col_n, crate::Value::Bool(false)), (cf_n, cf(x, y))] {
+                crate::instance::raw_set_silent(st, &r, p, k, v);
+            }
+            st.dom.attach(p, parent);
+            p
+        };
+        let joint = |st: &mut crate::State, parent: crate::InstanceId, pair: [crate::InstanceId; 2], dy: Option<f32>| {
+            let w = crate::instance::create_named(st, &r, if dy.is_some() { weld_c } else { wc_c }, "J");
+            let spec = match dy { Some(dy) => (c0_n, cf(0.0, dy)), None => (st_n, crate::Value::Number(1.0)) };
+            for (k, v) in [(p0_n, crate::Value::Instance(pair[0])), (p1_n, crate::Value::Instance(pair[1])), (en_n, crate::Value::Bool(true)), spec] {
+                crate::instance::raw_set_silent(st, &r, w, k, v);
+            }
+            st.dom.attach(w, parent);
+            super::joints::made_in_place(st, &r, w);
+            w
+        };
+        let (a, b, c) = (part(&mut st, ws, true, 0.0, 0.0), part(&mut st, ws, false, 0.0, 5.0), part(&mut st, ws, false, 0.0, 10.0));
+        joint(&mut st, a, [a, b], Some(5.0));
+        let wbc = joint(&mut st, b, [b, c], Some(5.0));
+        let (d, target, old_edge) = if two_comp {
+            let g = part(&mut st, ws, false, 0.0, 15.0);
+            joint(&mut st, c, [c, g], Some(5.0));
+            let (d, e, f) = (part(&mut st, ws, true, 50.0, 0.0), part(&mut st, ws, false, 50.0, 5.0), part(&mut st, ws, false, 50.0, 10.0));
+            joint(&mut st, d, [d, e], Some(5.0));
+            let wef = joint(&mut st, e, [e, f], Some(5.0));
+            (Some(d), f, wef)
+        } else {
+            (None, c, wbc)
+        };
+        let inc = crate::instance::create_named(&mut st, &r, folder_c, "Inc");
+        st.dom.attach(inc, rs);
+        let x = part(&mut st, inc, false, 10.0, 10.0);
+        let pair = [d.unwrap_or(a), target];
+        let (wcl, cyc) = if swap {
+            (joint(&mut st, inc, [a, x], None), joint(&mut st, inc, pair, weld_dy))
+        } else {
+            let cyc = joint(&mut st, inc, pair, weld_dy);
+            (joint(&mut st, inc, [a, x], None), cyc)
+        };
+        (a, d, target, old_edge, inc, x, wcl, cyc)
+    };
+    let t = lua.create_table().unwrap();
+    for (k, id) in [("a", a), ("target", target), ("old", old_edge), ("inc", inc), ("x", x), ("wcl", wcl), ("cyc", cyc)] {
+        t.set(k, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
+    }
+    if let Some(d) = d {
+        t.set("d", engine_lua::instance_value(&lua, &engine, d).unwrap()).unwrap();
+    }
+    t.set("batch", batch).unwrap();
+    t.set("x0", if two_comp { 50.0_f32 } else { 0.0_f32 }).unwrap();
+    let enter = compile(&lua, &engine, r#"
+        local t = ...
+        t.a.CFrame = CFrame.new(0, 10, 0)
+        if t.d then t.d.CFrame = CFrame.new(50, 10, 0) end
+        if t.batch then
+            t.inc.Parent = workspace
+        else
+            t.x.Parent = workspace
+            t.wcl.Parent = workspace
+            t.cyc.Parent = workspace
+        end
+        local p = t.target.Position
+        t.ex, t.ey = p.X, p.Y
+    "#);
+    call(&lua, &engine, &enter, t.clone());
+    let derived = engine.state.borrow().dom.number(cyc, st_n).is_some_and(|v| (v as i64) & 2 != 0);
+    let index_enter = super::joints::check_index(&mut engine.state.borrow_mut(), &r);
+    let after = compile(&lua, &engine, r#"
+        local t = ...
+        local root = t.d or t.a
+        root.CFrame = CFrame.new(t.x0 + 100, 10, 0)
+        local p1, px = t.target.Position, t.x.Position
+        t.m1x, t.m1y, t.xx, t.xy = p1.X, p1.Y, px.X, px.Y
+        t.old.Enabled = false
+        root.CFrame = CFrame.new(t.x0 + 120, 10, 0)
+        local p2 = t.target.Position
+        t.m2x, t.m2y = p2.X, p2.Y
+    "#);
+    call(&lua, &engine, &after, t.clone());
+    let index_after = super::joints::check_index(&mut engine.state.borrow_mut(), &r);
+    let get = |kx: &str, ky: &str| -> (f32, f32) { (t.get(kx).unwrap(), t.get(ky).unwrap()) };
+    ([get("ex", "ey"), get("m1x", "m1y"), get("xx", "xy"), get("m2x", "m2y")], derived, index_enter, index_after)
+}
+
+fn assert_cycle_reparent_matches_reference(weld_dy: Option<f32>) {
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3;
+    for two_comp in [false, true] {
+        let (x0, cy, xx) = (if two_comp { 50.0 } else { 0.0 }, if weld_dy.is_some() { 35.0 } else { 20.0 }, if two_comp { 10.0 } else { 110.0 });
+        let want = [(x0, cy), (x0 + 100.0, cy), (xx, 10.0), (x0 + 120.0, cy)];
+        let (ref_poses, ref_derived, ref_idx0, ref_idx1) = run_cycle_reparent(weld_dy, two_comp, false, false);
+        assert!(ref_poses.iter().zip(want).all(|(&g, w)| near(g, w)), "one-link reference mismatch (two_comp={two_comp}): got {ref_poses:?}, want {want:?}");
+        if weld_dy.is_none() {
+            assert!(ref_derived, "one-link reference WeldConstraint should be derived on enter (two_comp={two_comp})");
+        }
+        ref_idx0.expect("one-link reference joint index on enter");
+        ref_idx1.expect("one-link reference joint index after disable");
+        for swap in [false, true] {
+            let (poses, derived, idx0, idx1) = run_cycle_reparent(weld_dy, two_comp, true, swap);
+            assert!(
+                poses.iter().zip(ref_poses).all(|(&g, r)| near(g, r)),
+                "batch cycle mismatch vs one-link reference (weld_dy={weld_dy:?}, two_comp={two_comp}, swap={swap}): got {poses:?}, ref {ref_poses:?}"
+            );
+            if weld_dy.is_none() {
+                assert!(derived, "batch cycle WeldConstraint not derived on enter (two_comp={two_comp}, swap={swap})");
+            }
+            idx0.expect("batch cycle joint index on enter");
+            idx1.expect("batch cycle joint index after disable");
+        }
+    }
+}
+
+/// A batch reparent that closes a same-component cycle with an un-derived WeldConstraint (`State = 1`) must clear the component's
+/// `derived` and `settled` flags inside `Joints::join` so the cycle derives on entering Workspace instead of baking a stale offset
+/// on the next root move and after disabling the old edge.
+#[test]
+fn same_component_cycle_join_derives_weld_constraint() {
+    assert_cycle_reparent_matches_reference(None);
+}
+
+/// A batch reparent that closes a same-component cycle with a Weld must clear the component's `settled` flag inside `Joints::join`
+/// so the component settles immediately on entering Workspace and matches a one-link reparent through root moves and disabling the
+/// old edge.
+#[test]
+fn same_component_cycle_join_settles_weld() {
+    assert_cycle_reparent_matches_reference(Some(25.0));
+}
