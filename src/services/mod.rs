@@ -986,10 +986,14 @@ struct RenderSteps {
     /// Reusable immutable snapshot for `Phase::RenderStep`, cleared immediately on bind/unbind (so dead closures are never
     /// retained) and rebuilt lazily before the next dispatch (0 allocs on unchanged frames)
     snapshot: Option<Rc<[Rc<RenderStep>]>>,
-    /// Whether `list` needs sorting before building the next snapshot
+    /// Whether `list` (all non-NaN) needs sorting before building the next snapshot or inserting a `NaN` priority
     dirty_order: bool,
-    /// Whether any NaN priority has been bound since `list` was last empty (guards non-transitive float order on bind)
-    saw_nan: bool,
+    /// Number of currently bound entries whose priority is `NaN`; while `> 0`, every bind runs the exact per-insertion
+    /// sort so non-transitive `NaN` ordering matches upstream without tripping driftsort's total-order check
+    nan_count: usize,
+    /// Set once a `NaN` priority has been sorted into `list` and cleared only after a full non-NaN sort or `len <= 1`;
+    /// keeps the retained order if all `NaN`s are unbound without a subsequent bind, while forcing a re-sort on the next bind
+    post_nan_order: bool,
     /// Monotonic bind counter for tie-breaking equal priorities in bind order
     sequence: u64,
     /// The bindings' idle thread, shared with the step bindings ([`binding_thread`])
@@ -1019,23 +1023,48 @@ fn bump_render_step_counters(f: impl FnOnce(&mut RenderStepCounters)) {
 }
 
 impl RenderSteps {
+    fn sort_list(&mut self) {
+        if self.list.len() <= 1 {
+            return;
+        }
+        #[cfg(test)]
+        bump_render_step_counters(|c| c.sort_passes += 1);
+        crate::sort::by(&mut self.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
+    }
+
     fn bind(&mut self, name: String, priority: f64, callback: LuaFunction, binder: Option<LuaThread>) {
         self.sequence += 1;
-        if priority.is_nan() {
-            self.saw_nan = true;
+        let step = Rc::new(RenderStep { name, priority, callback, sequence: self.sequence, binder, live: Cell::new(true) });
+        let is_nan = priority.is_nan();
+        if is_nan || self.nan_count > 0 {
+            if self.dirty_order {
+                self.sort_list();
+                self.dirty_order = false;
+            }
+            if is_nan {
+                self.nan_count += 1;
+            }
+            self.post_nan_order = true;
+            self.list.push(step);
+            self.sort_list();
+        } else {
+            if !self.dirty_order && (self.post_nan_order || self.list.last().is_some_and(|last| priority < last.priority)) {
+                self.dirty_order = true;
+            }
+            self.list.push(step);
         }
-        if !self.dirty_order && (self.saw_nan || self.list.last().is_some_and(|last| priority < last.priority)) {
-            self.dirty_order = true;
-        }
-        self.list.push(Rc::new(RenderStep { name, priority, callback, sequence: self.sequence, binder, live: Cell::new(true) }));
         self.snapshot = None;
     }
 
     fn unbind(&mut self, name: &str) -> usize {
         let before = self.list.len();
+        let mut removed_nans = 0usize;
         self.list.retain(|step| {
             if step.name == name {
                 step.live.set(false);
+                if step.priority.is_nan() {
+                    removed_nans += 1;
+                }
                 false
             } else {
                 true
@@ -1043,14 +1072,15 @@ impl RenderSteps {
         });
         let removed = before - self.list.len();
         if removed > 0 {
+            self.nan_count -= removed_nans;
             self.snapshot = None;
             if self.list.len() <= 1 {
                 self.dirty_order = false;
-                if self.list.is_empty() {
-                    self.saw_nan = false;
-                    if self.list.capacity() > 256 {
-                        self.list = Vec::new();
-                    }
+                if self.nan_count == 0 {
+                    self.post_nan_order = false;
+                }
+                if self.list.is_empty() && self.list.capacity() > 256 {
+                    self.list = Vec::new();
                 }
             }
         }
@@ -1065,10 +1095,9 @@ impl RenderSteps {
             return Some(snapshot.clone());
         }
         if self.dirty_order {
-            #[cfg(test)]
-            bump_render_step_counters(|c| c.sort_passes += 1);
-            crate::sort::by(&mut self.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
+            self.sort_list();
             self.dirty_order = false;
+            self.post_nan_order = false;
         }
         #[cfg(test)]
         bump_render_step_counters(|c| c.snapshot_rebuilds += 1);
@@ -4106,5 +4135,279 @@ mod render_steps_tests {
         server_lua.gc_collect().unwrap();
         server_lua.gc_collect().unwrap();
         run_script(&server_lua, &server_engine, r#"assert(next(_G.WeakServer) == nil, "server unbound closure retained")"#);
+    }
+
+    /// Regression test for NaN priorities crossing driftsort's small-array boundary (`len > 20`):
+    /// verifies `n21k2` and the full matrix up to `n=96`, pending unsorted/monotonic finite batches
+    /// before the first NaN, unbinding NaN/finite/duplicate bindings (both with and without a subsequent
+    /// bind, including monotonic binds after the last NaN is removed), and in-dispatch NaN mutation
+    /// against an exact per-bind `crate::sort::by` oracle.
+    #[test]
+    fn render_steps_nan_priority_matches_per_bind_sort_order() {
+        #[derive(Default)]
+        struct Oracle {
+            list: Vec<(String, f64, u64)>,
+            sequence: u64,
+        }
+        impl Oracle {
+            fn bind(&mut self, name: &str, priority: f64) {
+                self.sequence += 1;
+                self.list.push((name.to_owned(), priority, self.sequence));
+                crate::sort::by(&mut self.list, |a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal).then(a.2.cmp(&b.2)));
+            }
+            fn unbind(&mut self, name: &str) {
+                self.list.retain(|entry| entry.0 != name);
+            }
+            fn names(&self) -> Vec<String> {
+                self.list.iter().map(|entry| entry.0.clone()).collect()
+            }
+        }
+
+        let lua = Lua::new();
+        let noop = lua.create_function(|_, ()| Ok(())).expect("noop");
+        let snapshot_names = |steps: &mut RenderSteps| -> Vec<String> {
+            steps.snapshot().map(|snap| snap.iter().map(|s| s.name.clone()).collect()).unwrap_or_default()
+        };
+
+        // 1. Direct oracle parity across the full small-array boundary matrix up to n=96 (including n21k2)
+        for &n in &[4usize, 16, 20, 21, 24, 32, 48, 64, 96] {
+            let mut ks = vec![0usize, 1, 2, n / 2, n - 2, n];
+            ks.sort_unstable();
+            ks.dedup();
+            for k in ks {
+                let mut steps = RenderSteps::default();
+                let mut oracle = Oracle::default();
+                for i in 1..=n {
+                    let priority = if i == k { f64::NAN } else { ((i * 11) % 17) as f64 };
+                    let name = format!("p{i}");
+                    steps.bind(name.clone(), priority, noop.clone(), None);
+                    oracle.bind(&name, priority);
+                }
+                let got = snapshot_names(&mut steps);
+                let expected = oracle.names();
+                assert_eq!(got, expected, "mismatch for n={n} k={k}");
+                if n == 21 && k == 2 {
+                    let indices: Vec<&str> = got.iter().map(|s| &s[1..]).collect();
+                    assert_eq!(indices.join(","), "1,2,17,14,11,8,5,19,16,13,10,7,4,21,18,15,12,9,6,3,20");
+                }
+            }
+        }
+
+        // 2. Pending unsorted finite batch before first NaN (verifies pre-sort happens only when NaN arrives)
+        {
+            reset_counters();
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for i in 1..=25usize {
+                let priority = ((i * 13) % 19) as f64;
+                let name = format!("pre{i}");
+                steps.bind(name.clone(), priority, noop.clone(), None);
+                oracle.bind(&name, priority);
+            }
+            // Unbinding from a pending unsorted finite batch before the first NaN must match upstream too
+            steps.unbind("pre3");
+            oracle.unbind("pre3");
+            steps.unbind("pre17");
+            oracle.unbind("pre17");
+            assert_eq!(take_counters().sort_passes, 0, "finite batch before first NaN should not sort eagerly");
+
+            steps.bind("nan1".into(), f64::NAN, noop.clone(), None);
+            oracle.bind("nan1", f64::NAN);
+            // 1 pre-sort for the pending unsorted finite list + 1 sort for the NaN insertion
+            assert_eq!(take_counters().sort_passes, 2);
+
+            for i in 1..=15usize {
+                let priority = ((i * 7) % 17) as f64;
+                let name = format!("post{i}");
+                steps.bind(name.clone(), priority, noop.clone(), None);
+                oracle.bind(&name, priority);
+            }
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+        }
+
+        // 3. Pending monotonic finite batch before first NaN (no pre-sort needed)
+        {
+            reset_counters();
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for i in 1..=25usize {
+                let priority = i as f64;
+                let name = format!("mono{i}");
+                steps.bind(name.clone(), priority, noop.clone(), None);
+                oracle.bind(&name, priority);
+            }
+            assert_eq!(take_counters().sort_passes, 0);
+            steps.bind("nan_mono".into(), f64::NAN, noop.clone(), None);
+            oracle.bind("nan_mono", f64::NAN);
+            assert_eq!(take_counters().sort_passes, 1, "already-monotonic finite list needs no pre-sort");
+            for i in (1..=10usize).rev() {
+                let name = format!("rev{i}");
+                steps.bind(name.clone(), i as f64, noop.clone(), None);
+                oracle.bind(&name, i as f64);
+            }
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+        }
+
+        // 4. Unbinding NaN / finite / duplicate names:
+        //    (a) removing the last NaN without a new bind preserves the retained order (no spurious sort on unbind)
+        //    (b) binding a monotonic finite priority (>= tail) afterward forces a full finite re-sort
+        //    (c) after that re-sort, monotonic finite binds return to the 0-sort fast path
+        //    (d) binding a new NaN directly after unbinding the last NaN (no intervening finite bind) matches oracle
+        //    (e) binding then unbinding a temporary monotonic finite after removing NaN still re-sorts remaining items
+        //    (f) removing one of two NaNs (including duplicate name with finite + NaN) keeps per-bind NaN sorting active
+        {
+            // (a)-(c)
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for (name, prio) in [("hi", 10.0), ("nan", f64::NAN), ("lo", 1.0)] {
+                steps.bind(name.into(), prio, noop.clone(), None);
+                oracle.bind(name, prio);
+            }
+            assert_eq!(snapshot_names(&mut steps), vec!["hi", "nan", "lo"]);
+            assert_eq!(oracle.names(), vec!["hi", "nan", "lo"]);
+
+            steps.unbind("nan");
+            oracle.unbind("nan");
+            // No new bind yet: must preserve retained [hi, lo] order without sorting
+            assert_eq!(snapshot_names(&mut steps), vec!["hi", "lo"]);
+            assert_eq!(oracle.names(), vec!["hi", "lo"]);
+
+            // Bind priority 20 (>= tail priority 1): must still re-sort [hi(10), lo(1), top(20)] -> [lo, hi, top]
+            steps.bind("top".into(), 20.0, noop.clone(), None);
+            oracle.bind("top", 20.0);
+            assert_eq!(snapshot_names(&mut steps), vec!["lo", "hi", "top"]);
+            assert_eq!(oracle.names(), vec!["lo", "hi", "top"]);
+
+            // Now finite order is clean again: subsequent monotonic binds do 0 sorts
+            reset_counters();
+            steps.bind("top2".into(), 30.0, noop.clone(), None);
+            oracle.bind("top2", 30.0);
+            steps.bind("top3".into(), 40.0, noop.clone(), None);
+            oracle.bind("top3", 40.0);
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+            assert_eq!(take_counters().sort_passes, 0, "finite fast path should resume after post-NaN re-sort");
+
+            // (d) Direct NaN -> unbind NaN -> new NaN (no intervening finite bind)
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for (name, prio) in [("hi", 10.0), ("nan1", f64::NAN), ("lo", 1.0)] {
+                steps.bind(name.into(), prio, noop.clone(), None);
+                oracle.bind(name, prio);
+            }
+            steps.unbind("nan1");
+            oracle.unbind("nan1");
+            steps.bind("nan2".into(), f64::NAN, noop.clone(), None);
+            oracle.bind("nan2", f64::NAN);
+            steps.bind("mid".into(), 5.0, noop.clone(), None);
+            oracle.bind("mid", 5.0);
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+
+            // (e) Unbind last NaN -> bind temporary high priority -> unbind temporary -> snapshot must be sorted
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for (name, prio) in [("hi", 10.0), ("nan", f64::NAN), ("lo", 1.0)] {
+                steps.bind(name.into(), prio, noop.clone(), None);
+                oracle.bind(name, prio);
+            }
+            steps.unbind("nan");
+            oracle.unbind("nan");
+            steps.bind("tmp".into(), 100.0, noop.clone(), None);
+            oracle.bind("tmp", 100.0);
+            steps.unbind("tmp");
+            oracle.unbind("tmp");
+            assert_eq!(snapshot_names(&mut steps), vec!["lo", "hi"]);
+            assert_eq!(oracle.names(), vec!["lo", "hi"]);
+
+            // (f) Multiple NaNs + duplicate name containing both finite and NaN + unbind finite while NaN active
+            let mut steps = RenderSteps::default();
+            let mut oracle = Oracle::default();
+            for (name, prio) in [("a", 12.0), ("dup", f64::NAN), ("dup", 3.0), ("b", 9.0), ("nan2", f64::NAN), ("c", 4.0)] {
+                steps.bind(name.into(), prio, noop.clone(), None);
+                oracle.bind(name, prio);
+            }
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+            // Removes 1 NaN + 1 finite; nan2 still active so nan_count remains 1
+            assert_eq!(steps.unbind("dup"), 2);
+            oracle.unbind("dup");
+            assert_eq!(steps.nan_count, 1);
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+            // Remove a finite while nan2 is still present, then bind 24 more finites crossing len > 20
+            steps.unbind("b");
+            oracle.unbind("b");
+            for i in 1..=24usize {
+                let prio = ((i * 11) % 17) as f64;
+                let name = format!("extra{i}");
+                steps.bind(name.clone(), prio, noop.clone(), None);
+                oracle.bind(&name, prio);
+            }
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+            steps.unbind("nan2");
+            oracle.unbind("nan2");
+            assert_eq!(steps.nan_count, 0);
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+            steps.bind("after_all".into(), 999.0, noop.clone(), None);
+            oracle.bind("after_all", 999.0);
+            assert_eq!(snapshot_names(&mut steps), oracle.names());
+        }
+
+        // 5. End-to-end RunService script check for n21k2 and in-dispatch NaN unbind/bind
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+        let rt_lua = Lua::new();
+        engine_lua::start(&rt_lua, &engine).expect("start");
+        scheduler::step(&rt_lua, &engine, Some(1.0 / 60.0)).expect("warmup");
+        run_script(
+            &rt_lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local trace = {}
+            for i = 1, 21 do
+                local priority = if i == 2 then 0/0 else ((i * 11) % 17)
+                rs:BindToRenderStep("p" .. i, priority, function() table.insert(trace, i) end)
+            end
+            _G.Trace21 = trace
+            "##,
+        );
+        scheduler::step(&rt_lua, &engine, Some(1.0 / 60.0)).expect("n21k2 step");
+        run_script(
+            &rt_lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local got = table.concat(_G.Trace21, ",")
+            assert(got == "1,2,17,14,11,8,5,19,16,13,10,7,4,21,18,15,12,9,6,3,20", got)
+            for i = 1, 21 do rs:UnbindFromRenderStep("p" .. i) end
+
+            -- In-dispatch unbind of a NaN step skips it immediately without resorting remaining entries,
+            -- and in-dispatch bind of a new NaN step takes effect on the next frame in upstream order
+            local seq = {}
+            local boundExtra = false
+            rs:BindToRenderStep("a", 10, function()
+                table.insert(seq, "a")
+                rs:UnbindFromRenderStep("n")
+                if not boundExtra then
+                    boundExtra = true
+                    rs:BindToRenderStep("n2", 0/0, function() table.insert(seq, "n2") end)
+                end
+            end)
+            rs:BindToRenderStep("n", 0/0, function() table.insert(seq, "n") end)
+            rs:BindToRenderStep("b", 1, function() table.insert(seq, "b") end)
+            _G.InDispatchSeq = seq
+            "##,
+        );
+        scheduler::step(&rt_lua, &engine, Some(1.0 / 60.0)).expect("in-dispatch step 1");
+        run_script(&rt_lua, &engine, r#"assert(table.concat(_G.InDispatchSeq, ",") == "a,b", table.concat(_G.InDispatchSeq, ",")) table.clear(_G.InDispatchSeq)"#);
+        scheduler::step(&rt_lua, &engine, Some(1.0 / 60.0)).expect("in-dispatch step 2");
+        run_script(
+            &rt_lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            assert(table.concat(_G.InDispatchSeq, ",") == "b,a,n2", table.concat(_G.InDispatchSeq, ","))
+            rs:UnbindFromRenderStep("a")
+            rs:UnbindFromRenderStep("b")
+            rs:UnbindFromRenderStep("n2")
+            "##,
+        );
     }
 }
