@@ -613,6 +613,7 @@ pub mod record {
 pub mod styles {
     pub use r_engine::styles::*;
     pub mod selector {
+        pub use r_engine::services::query::MAX_STEPS;
         pub use r_engine::styles::selector::*;
         pub(crate) mod tests;
     }

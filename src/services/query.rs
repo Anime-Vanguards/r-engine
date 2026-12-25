@@ -7,6 +7,9 @@
 //! answers (the same instances in the same order, duplicates of a selector list kept), and [`Query::matches`] says
 //! whether one instance is among them.
 //!
+//! A selector may nest at most 64 :not() and :has() lists and have at most 256 steps, those of its nested lists counted where a
+//! match goes on into them; more is an error as a malformed one is.
+//!
 #![cfg_attr(not(doctest), doc = include_str!("../../docs/examples/query.md"))]
 
 use std::rc::Rc;
@@ -26,7 +29,15 @@ pub use r_engine_kinds::services::query::in_kinds;
 #[doc(hidden)]
 pub use r_engine_world::services::query::in_world;
 #[doc(hidden)]
+pub use r_engine_gui::services::query::in_gui;
+#[doc(hidden)]
 pub use in_kinds::{Compound, Selector, Step};
+#[doc(hidden)]
+pub use in_gui::MAX_STEPS;
+
+/// The most :not() and :has() lists a selector may nest (r-engine's own limit)
+#[doc(hidden)]
+pub const MAX_NESTED: usize = 64;
 
 fn is_word(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
@@ -48,6 +59,8 @@ fn string(bytes: &[u8]) -> String {
 struct Parser<'a> {
     text: &'a [u8],
     position: usize,
+    /// How many :not() and :has() lists hold the position
+    nested: usize,
 }
 
 impl Parser<'_> {
@@ -83,6 +96,7 @@ impl Parser<'_> {
 
     fn selector(&mut self) -> Result<Selector, String> {
         let mut steps: Vec<Step> = Vec::new();
+        let mut reach = 0;
         let mut pending: Option<bool> = None;
         loop {
             self.skip_space();
@@ -106,17 +120,23 @@ impl Parser<'_> {
                 if steps.is_empty() {
                     return Err(if self.peek().is_none() { "Expected at least one combinator or a filter" } else { "Expected at least one filter" }.into());
                 }
-                return Ok(Selector { steps });
+                return Ok(Selector { steps, reach });
             }
             if pending.is_some() || steps.is_empty() {
                 steps.push(Step { child_only: pending.take().unwrap_or(false), compound: Compound::default() });
+                // (a match is in this step on its way to each before it)
+                reach += 1;
             }
             let compound = &mut steps.last_mut().expect("a step").compound;
-            self.filter(compound)?;
+            reach = reach.max(1 + self.filter(compound)?);
+            if reach > MAX_STEPS {
+                return Err(format!("A selector may have at most {MAX_STEPS} steps"));
+            }
         }
     }
 
-    fn filter(&mut self, compound: &mut Compound) -> Result<(), String> {
+    /// One filter, added to `compound`: the [`Selector::reach`] of the list it nests, 0 for none
+    fn filter(&mut self, compound: &mut Compound) -> Result<usize, String> {
         match self.peek() {
             Some(b'#') => {
                 self.position += 1;
@@ -190,19 +210,26 @@ impl Parser<'_> {
                     return Err(format!("Expected '(' after pseudo-class '{pseudo}'"));
                 }
                 self.position += 1;
+                if self.nested == MAX_NESTED {
+                    return Err(format!("A selector may nest at most {MAX_NESTED} :not() and :has() lists"));
+                }
+                self.nested += 1;
                 let list = self.list()?;
+                self.nested -= 1;
                 if self.peek() != Some(b')') {
                     return Err("Expected ')' to complete a pseudo-class filter".into());
                 }
                 self.position += 1;
+                let reach = list.iter().map(|selector| selector.reach).max().unwrap_or(0);
                 if pseudo == "not" { compound.not.push(list) } else { compound.has.push(list) }
+                return Ok(reach);
             }
             _ => {
                 let class = self.run(is_word);
                 compound.classes.push(string(class));
             }
         }
-        Ok(())
+        Ok(0)
     }
 }
 
@@ -212,7 +239,7 @@ pub fn parse_list(text: &[u8]) -> Result<Vec<Selector>, String> {
     if text.iter().all(|byte| byte.is_ascii_whitespace()) {
         return Ok(Vec::new());
     }
-    let mut parser = Parser { text, position: 0 };
+    let mut parser = Parser { text, position: 0, nested: 0 };
     let list = parser.list()?;
     match parser.peek() {
         None => Ok(list),
@@ -472,8 +499,9 @@ impl Matcher<'_> {
 
 /// A collection's query (services/collections.rs): its selectors, an empty one refused as any other malformed query is
 /// ("Expected at least one combinator or a filter", where QueryDescendants answers nothing).
-pub(super) fn parse_collection(text: &[u8]) -> Result<Vec<Selector>, String> {
-    let mut parser = Parser { text, position: 0 };
+#[doc(hidden)]
+pub fn parse_collection(text: &[u8]) -> Result<Vec<Selector>, String> {
+    let mut parser = Parser { text, position: 0, nested: 0 };
     let list = parser.list()?;
     parser.skip_space();
     match parser.peek() {

@@ -24,12 +24,14 @@
 //!   own syntax error, then a merge's error, then its own meaning error.
 //! - A group's first segment is relative to the link's parent (the scope root): with no combinator or `>>` it is the root or
 //!   any descendant of it, with `>` the root or a child of it. No segment matches above the root.
+//! - r-engine's own: a group has at most 256 segments ([`MAX_STEPS`]), a nested rule's with its ancestors'; a longer one is a syntax
+//!   error.
 
 use std::borrow::Cow;
 
 use rbx_dom_weak::types as _;
 
-use crate::{ClassId, InstanceId, Reflection, State, value::Str};
+use crate::{ClassId, InstanceId, Reflection, State, services::query::MAX_STEPS, value::Str};
 
 #[doc(hidden)]
 pub use r_engine_kinds::styles::selector::in_kinds;
@@ -50,6 +52,11 @@ pub(crate) const ANCESTOR_INVALID: &str = "Ancestor StyleRule has invalid select
 /// A tag, a state, a query or a comparator after a pseudo-instance's class
 const PSEUDO_PART: &str = "Expected class to follow `::`";
 
+/// A group of more than [`MAX_STEPS`] segments
+fn too_long() -> Cow<'static, str> {
+    Cow::Owned(format!("Selector groups may have at most {MAX_STEPS} segments"))
+}
+
 /// The classes a `::Class` segment may name (another class is an error that drops the segment)
 pub(crate) const PSEUDO_CLASSES: [&str; 14] = [
     "UICorner", "UIStroke", "UIPadding", "UIGradient", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIListLayout",
@@ -68,7 +75,7 @@ struct Parser<'a> {
     reflection: &'a Reflection,
     text: &'a [u8],
     at: usize,
-    error: Option<Cow<'static, str>>,
+    pub error: Option<Cow<'static, str>>,
     /// A segment of only property comparators was read (see [`Selector::nested_only`])
     bare: bool,
 }
@@ -178,6 +185,9 @@ impl<'a> Parser<'a> {
             if !dropped {
                 emptied |= segment.is_empty() && !bare;
                 segments.push(segment);
+                if segments.len() > MAX_STEPS {
+                    return Err(too_long());
+                }
             }
             self.skip_space();
             match self.combinator() {
@@ -389,6 +399,9 @@ impl<'a> Parser<'a> {
             if !dropped {
                 emptied |= is_empty && !bare;
                 segments += 1;
+                if segments > MAX_STEPS {
+                    return Err(too_long());
+                }
                 if let Some(prev_class) = prev_pseudo
                     && first_pseudo_err.is_none()
                     && !(combinator == Combinator::Pseudo && class.is_some_and(|child| nests(self.reflection, prev_class, child)))
@@ -612,7 +625,8 @@ pub fn parse(reflection: &Reflection, text: &[u8]) -> Selector {
 }
 
 /// A nested rule's selector: its own (`child`) composed with its parent rule's composed one (`parent`)
-pub(crate) fn compose(reflection: &Reflection, parent: &Selector, child: &Selector) -> Selector {
+#[doc(hidden)]
+pub fn compose(reflection: &Reflection, parent: &Selector, child: &Selector) -> Selector {
     // (an ancestor's syntax error first, the rule's own after it, then a merge's error before the rule's own meaning error:
     // measured, style_selector_errors.luau, a child of its own syntax error and one of `#Q#R` merged into `#A`)
     if !parent.valid {
@@ -690,7 +704,8 @@ pub(crate) fn compose(reflection: &Reflection, parent: &Selector, child: &Select
     if syntax.is_some() {
         return Selector { groups: Vec::new(), error, valid: false, nested_only: false };
     }
-    if let Some(message) = check_pseudo(reflection, &groups) {
+    let long = groups.iter().any(|group| group.segments.len() > MAX_STEPS).then(too_long);
+    if let Some(message) = long.or_else(|| check_pseudo(reflection, &groups)) {
         return Selector { groups: Vec::new(), error: Some(error.unwrap_or(message)), valid: false, nested_only: false };
     }
     Selector { groups, error, valid: true, nested_only: false }

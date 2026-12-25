@@ -49,3 +49,50 @@ fn parses_selectors_as_studio_does() {
         assert_eq!(error(text), message, "{text}");
     }
 }
+
+/// `text` in `levels` lists, each in the next
+fn nested(levels: usize, text: &str) -> String {
+    format!("{}{text}{}", "Part:not(".repeat(levels), ")".repeat(levels))
+}
+
+/// A selector of `steps` steps
+fn steps(steps: usize) -> String {
+    format!("Part{}", " > Part".repeat(steps - 1))
+}
+
+#[test]
+fn a_selector_nests_at_most_64_lists() {
+    let refused = "A selector may nest at most 64 :not() and :has() lists";
+    assert_eq!(parse(&nested(MAX_NESTED, "Part")).len(), 1);
+    assert_eq!(parse(&format!("{}Part{}", ":has(> Part:not(".repeat(MAX_NESTED / 2), ")".repeat(MAX_NESTED))).len(), 1);
+    for levels in [MAX_NESTED + 1, 300_000] {
+        assert_eq!(error(&nested(levels, "Part")), refused);
+        // (never closed, and of :has() lists)
+        assert_eq!(error(&"Part:not(".repeat(levels)), refused);
+        assert_eq!(error(&":has(>".repeat(levels)), refused);
+        assert_eq!(parse_collection(nested(levels, "Part").as_bytes()).unwrap_err(), refused);
+    }
+    // (lists beside each other, and in the selectors of a list, are not nested)
+    assert_eq!(parse(&"Part:not(#A)".repeat(300))[0].steps.len(), 1);
+    assert_eq!(parse(&vec![nested(MAX_NESTED, "Part"); 3].join(", ")).len(), 3);
+}
+
+#[test]
+fn a_selector_has_at_most_256_steps() {
+    let refused = "A selector may have at most 256 steps";
+    assert_eq!(parse(&steps(MAX_STEPS))[0].steps.len(), MAX_STEPS);
+    for count in [MAX_STEPS + 1, 300_000] {
+        assert_eq!(error(&steps(count)), refused);
+        assert_eq!(parse_collection(steps(count).as_bytes()).unwrap_err(), refused);
+    }
+    // a nested list's steps count from the step it is in to the last, the longest of a list's selectors alone
+    let inner = steps(200);
+    let reach = |text: &str| parse(text)[0].reach;
+    assert_eq!(reach(&format!("Part:has({inner}, {inner})")), 201);
+    assert_eq!(reach(&format!("Part:not({inner}) > {}", steps(55))), 256);
+    assert_eq!(reach(&format!("{} > Part:not({inner})", steps(255))), 256);
+    assert_eq!(error(&format!("Part:not({inner}) > {}", steps(56))), refused);
+    assert_eq!(error(&nested(2, &steps(255))), refused);
+    // (the selectors of a list each have their own)
+    assert_eq!(parse(&vec![steps(MAX_STEPS); 3].join(", ")).len(), 3);
+}

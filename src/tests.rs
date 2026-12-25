@@ -9830,6 +9830,42 @@ fn signal_handlers_and_queries_run_in_studios_order() {
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
+/// A selector at its limits (services/query.rs: 64 nested lists, 256 steps) answers, and one past them raises
+#[test]
+fn a_selector_past_its_limits_raises() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Root = Instance.new("Folder")
+        local At = Root
+        for _ = 1, 300 do
+            At = Instance.new("Folder", At)
+        end
+        local function Nested(Levels)
+            return string.rep("Folder:not(", Levels) .. "Folder" .. string.rep(")", Levels)
+        end
+        local function Steps(Count)
+            return "Folder" .. string.rep(" > Folder", Count - 1)
+        end
+        assert(#Root:QueryDescendants(Nested(63)) == 0 and #Root:QueryDescendants(Nested(64)) == 300, "nested")
+        assert(#Root:QueryDescendants(Steps(256)) == 45, "steps")
+        for _, Levels in { 65, 300000 } do
+            local Ok, Message = pcall(function() return Root:QueryDescendants(Nested(Levels)) end)
+            assert(not Ok and string.find(Message, "A selector may nest at most 64 :not() and :has() lists", 1, true), Message)
+        end
+        for _, Count in { 257, 300000 } do
+            local Ok, Message = pcall(function() return Root:QueryDescendants(Steps(Count)) end)
+            assert(not Ok and string.find(Message, "A selector may have at most 256 steps", 1, true), Message)
+        end
+        assert(#Root:QueryDescendants("Folder") == 300, "the next query")
+        print("limits hold")
+        "#,
+    );
+    assert!(output.contains(&"print: limits hold".to_string()), "{output:?}");
+}
+
 /// The Rust API (`services::query::Query`) answers as Instance:QueryDescendants does, on the tree and selectors of the test above
 /// (each row measured in Studio) and on property, attribute and enum filters: the same instances in the same order, a selector
 /// list's duplicates kept, the same error text, and `matches` true for exactly the instances `descendants` lists.

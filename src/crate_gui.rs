@@ -440,6 +440,9 @@ pub mod services {
         pub use r_engine_kinds::services::players::in_kinds;
     }
     pub mod query {
+        #[doc(hidden)]
+        pub mod in_gui;
+        #[allow(unused_imports)] pub(crate) use crate::services::query::in_gui::MAX_STEPS;
         pub use r_engine_kinds::services::query::in_kinds;
         pub use r_engine_world::services::query::in_world;
     }

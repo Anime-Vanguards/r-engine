@@ -34,4 +34,8 @@ pub struct Step {
 pub struct Selector {
     #[doc(hidden)]
     pub steps: Vec<Step>,
+    /// The most steps a match of it is in at once: it goes from the last step to the first, and from a step into the lists nested
+    /// there. For one with no nested list, its steps.
+    #[doc(hidden)]
+    pub reach: usize,
 }
