@@ -1,0 +1,68 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording clone-leaves-out-2026-12-25 (captured by hand)
+# captured: 2026-12-25
+Part LocalTransparencyModifier not copied 0 fromExisting alike
+MeshPart LocalTransparencyModifier not copied 0 fromExisting alike
+Decal LocalTransparencyModifier not copied 0 fromExisting alike
+Texture LocalTransparencyModifier not copied 0 fromExisting alike
+Beam LocalTransparencyModifier not copied 0 fromExisting alike
+Trail LocalTransparencyModifier not copied 0 fromExisting alike
+ParticleEmitter LocalTransparencyModifier not copied 0 fromExisting alike
+Explosion LocalTransparencyModifier not copied 0 fromExisting alike
+Fire LocalTransparencyModifier not copied 0 fromExisting alike
+Smoke LocalTransparencyModifier not copied 0 fromExisting alike
+Sparkles LocalTransparencyModifier not copied 0 fromExisting alike
+Motor CurrentAngle not copied 0 fromExisting alike
+Motor6D CurrentAngle not copied 0 fromExisting alike
+Motor6D Transform not copied 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 fromExisting alike
+Bone Transform not copied 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 fromExisting alike
+Part Elasticity not copied 0.5 fromExisting alike
+Part Friction not copied 0.30000001192092896 fromExisting alike
+Decal Shiny not copied 20 fromExisting alike
+Decal Specular not copied 0 fromExisting alike
+AirController LinearImpulse not copied 0, 0, 0 fromExisting alike
+AnimationPlayer TimePosition not copied 0 fromExisting alike
+BillboardGui DistanceStep not copied 0 fromExisting alike
+Dialog InUse not copied false fromExisting alike
+LocalizationTable Root not copied nil fromExisting alike
+PhysicsActivitySensor Position not copied 0, 0, 0 fromExisting alike
+PhysicsActivitySensor Size not copied 0, 0, 0 fromExisting alike
+Team AutoColorCharacters not copied true fromExisting alike
+Team Score not copied 0 fromExisting alike
+TextBox CursorPosition not copied 1 fromExisting alike
+TextBox SelectionStart not copied -1 fromExisting alike
+TextChatMessageProperties PrefixText not copied  fromExisting alike
+TextChatMessageProperties Text not copied  fromExisting alike
+TextChatMessageProperties Translation not copied  fromExisting alike
+BubbleChatMessageProperties Text not copied  fromExisting alike
+BubbleChatMessageProperties BackgroundColor3 not copied 0.980392, 0.980392, 0.980392 fromExisting alike
+BubbleChatMessageProperties BackgroundTransparency not copied 0.1 fromExisting alike
+BubbleChatMessageProperties FontFace not copied Font { Family = rbxasset://fonts/families/GothamSSm.json, Weight = Medium, Style = Normal } fromExisting alike
+BubbleChatMessageProperties TailVisible not copied true fromExisting alike
+BubbleChatMessageProperties TextColor3 not copied 0.223529, 0.231373, 0.239216 fromExisting alike
+BubbleChatMessageProperties TextSize not copied 16 fromExisting alike
+Humanoid CameraOffset not copied 0, 0, 0 fromExisting alike
+Humanoid PlatformStand not copied false fromExisting alike
+Humanoid Sit not copied false fromExisting alike
+Humanoid Jump not copied false fromExisting alike
+Humanoid TargetPoint not copied 0, 0, 0 fromExisting alike
+Humanoid WalkToPoint not copied 0, 0, 0 fromExisting alike
+AnimationConstraint Transform copied 1, 2, 3, -1, 8.74227766e-08, 0, -8.74227766e-08, -1, 0, 0, 0, 1 fromExisting alike
+Motor6D DesiredAngle copied 0.5 fromExisting alike
+Motor6D MaxVelocity copied 0.5 fromExisting alike
+Motor6D C0 copied 1, 2, 3, -1, 8.74227766e-08, 0, -8.74227766e-08, -1, 0, 0, 0, 1 fromExisting alike
+Bone CFrame copied 1, 2, 3, -1, 8.74227766e-08, 0, -8.74227766e-08, -1, 0, 0, 0, 1 fromExisting alike
+Part Transparency copied 0.5 fromExisting alike
+Sound TimePosition copied 1 fromExisting alike
+Decal Transparency copied 0.5 fromExisting alike
+Humanoid WalkSpeed copied 5 fromExisting alike
+FaceControls JawDrop copied 0.5 fromExisting alike
+the original 1 3002 0 1 0.5
+its clone 1 3002 0 0 0
+in the Workspace 0 3002 0
+later 0 3002 0 0
+KeyframeSequence GetAnimationClipAsync as registered Probe GetAnimationClipAsync false 0.25 0 0.5 true
+KeyframeSequence GetKeyframeSequenceAsync as registered KeyframeSequence 0.25 0 0.5 true
+CurveAnimation GetAnimationClipAsync as registered Probe GetAnimationClipAsync false 0.25 0 0.5 true
+KeyframeSequence GetAnimationClipAsync changed since Probe GetAnimationClipAsync true 0.25 0 0.5 true
+KeyframeSequence GetKeyframeSequenceAsync changed since KeyframeSequence 0.25 0 0.5 true
+CurveAnimation GetAnimationClipAsync changed since Probe GetAnimationClipAsync true 0.25 0 0.5 true

@@ -495,6 +495,8 @@ pub struct ClassInfo {
     pub parent_lock: ParentLock,
     /// Its instances are copied by nothing ([`crate::instance::UNCOPIED`])
     pub uncopied: bool,
+    /// Its properties a clone does not copy, its ancestors' too ([`crate::instance::UNSAVED`])
+    pub(crate) unsaved: Box<[NameId]>,
     /// Hot-path class flags ([`class_flags`])
     pub(crate) flags: u32,
     /// Hot-path parent rule tags ([`parent_rules`])
@@ -536,6 +538,14 @@ impl ClassInfo {
     pub fn is_a(&self, class: ClassId) -> bool {
         let word = (class / 64) as usize;
         word < self.ancestors.len() && self.ancestors[word] & (1u64 << (class % 64)) != 0
+    }
+
+    /// `props` of one of its instances without what a clone leaves out ([`crate::instance::UNSAVED`]).
+    pub(crate) fn saved(&self, mut props: crate::dom::Props) -> crate::dom::Props {
+        if self.unsaved.iter().any(|&name| props.get(name).is_some()) {
+            props.own_mut().retain(|(name, _)| !self.unsaved.contains(name));
+        }
+        props
     }
 }
 
@@ -1605,8 +1615,13 @@ impl Reflection {
             crate::sort::by(&mut list, |&a, &b| self.classes[a as usize].name.cmp(&self.classes[b as usize].name));
             self.classes[id].subclasses = list.into_boxed_slice();
         }
+        let unsaved: Vec<(ClassId, Vec<NameId>)> = crate::instance::UNSAVED
+            .iter()
+            .filter_map(|(owner, names)| Some((self.class_id(owner)?, names.iter().filter_map(|name| self.name_id(name)).collect())))
+            .collect();
         for class in &mut self.classes {
             class.uncopied = crate::instance::UNCOPIED.contains(&&*class.name);
+            class.unsaved = unsaved.iter().filter(|(owner, _)| class.is_a(*owner)).flat_map(|(_, names)| names).copied().collect();
             class.parent_lock = if CLASS_LOCKED.contains(&&*class.name) {
                 ParentLock::Class
             } else if class.service && !INSTANCE_LOCKED_SERVICES.contains(&&*class.name) {
@@ -1666,6 +1681,7 @@ impl Reflection {
             not_replicated: false,
             parent_lock: ParentLock::Instance,
             uncopied: false,
+            unsaved: Box::new([]),
             flags: 0,
             parent_rule: 0,
             ancestors: Box::new([]),
