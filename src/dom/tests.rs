@@ -785,7 +785,7 @@ fn taking_out_a_child_costs_the_same_host_time_wherever_it_is() {
         taken.push(last);
         take(&mut model, last);
     }
-    let started = std::time::Instant::now();
+    let started = crate::profiler::cpu::ThreadTime::now();
     for &index in &taken {
         dom.detach(made[index]);
     }

@@ -36,7 +36,7 @@ fn equal_names_keep_the_later_entry_where_it_is() {
     }
     // 10,000 keys, each name twice: in milliseconds
     let mut entries: Vec<(Key, Wire)> = (0..10_000).map(|number| (Key::Name(Str::from(format!("key{}", number % 5000))), Wire::Number(number as f64))).collect();
-    let started = std::time::Instant::now();
+    let started = crate::profiler::cpu::ThreadTime::now();
     keep_last_of_each_name(&mut entries);
     let took = started.elapsed();
     eprintln!("wire: 10000 dictionary keys, 5000 names: {took:?}");
