@@ -530,7 +530,7 @@ pub struct ChildIndex {
     /// Edits since a find last used it
     #[doc(hidden)]
     pub idle: u32,
-    places: FxHashMap<u64, Places>,
+    places: FxHashMap<NameKey, Places>,
 }
 
 /// The places of the children whose names have one hash, rising
@@ -539,13 +539,35 @@ enum Places {
     Many(Box<Vec<u32>>),
 }
 
+/// A child's name in a [`ChildIndex`]: its hash under a key each process draws for itself. It is good for finding the place in
+/// that index alone: it is never kept, shared or shown, and no answer follows the order of the index's entries.
+#[derive(Clone, Copy, Eq)]
+#[doc(hidden)]
+pub struct NameKey(u64);
+
+impl PartialEq for NameKey {
+    #[inline]
+    fn eq(&self, other: &NameKey) -> bool {
+        NAME_KEYS_COMPARED.with(|count| count.set(count.get() + 1));
+        self.0 == other.0
+    }
+}
+
+impl std::hash::Hash for NameKey {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(self.0);
+    }
+}
+
 #[inline]
 #[doc(hidden)]
-pub fn name_key(name: &[u8]) -> u64 {
-    use std::hash::Hasher;
-    let mut hasher = rustc_hash::FxHasher::default();
+pub fn name_key(name: &[u8]) -> NameKey {
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    static KEY: std::sync::OnceLock<RandomState> = std::sync::OnceLock::new();
+    let mut hasher = KEY.get_or_init(RandomState::new).build_hasher();
     hasher.write(name);
-    hasher.finish()
+    NameKey(hasher.finish())
 }
 
 impl ChildIndex {
@@ -560,7 +582,7 @@ impl ChildIndex {
 
     /// Whether the place was not there yet (it never is: an index that says otherwise is let go)
     #[doc(hidden)]
-    pub fn insert(&mut self, key: u64, place: u32) -> bool {
+    pub fn insert(&mut self, key: NameKey, place: u32) -> bool {
         use std::collections::hash_map::Entry;
         match self.places.entry(key) {
             Entry::Vacant(entry) => {
@@ -589,7 +611,7 @@ impl ChildIndex {
 
     /// Whether the place was there (it always is)
     #[doc(hidden)]
-    pub fn remove(&mut self, key: u64, place: u32) -> bool {
+    pub fn remove(&mut self, key: NameKey, place: u32) -> bool {
         use std::collections::hash_map::Entry;
         let Entry::Occupied(mut entry) = self.places.entry(key) else { return false };
         match entry.get_mut() {
@@ -614,12 +636,17 @@ impl ChildIndex {
     /// The first place of this hash whose child `named` says has the name
     #[inline]
     #[doc(hidden)]
-    pub fn first(&self, key: u64, named: impl Fn(u32) -> bool) -> Option<u32> {
+    pub fn first(&self, key: NameKey, named: impl Fn(u32) -> bool) -> Option<u32> {
         match self.places.get(&key)? {
             Places::One(place) => named(*place).then_some(*place),
             Places::Many(list) => list.iter().copied().find(|&place| named(place)),
         }
     }
+}
+
+thread_local! {
+    /// How many keys this thread's indexes of names compared
+    pub static NAME_KEYS_COMPARED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// What is above an instance's home ([`Dom::homes_above`]): the outermost home its homes lead to (the last of them, which is in

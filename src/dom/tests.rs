@@ -1,4 +1,6 @@
 #[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -535,6 +537,60 @@ fn a_wide_parents_children_are_found_by_name_as_a_search_finds_them() {
     let indexed = INDEXED_FINDS.with(std::cell::Cell::get) - indexed_before;
     assert!(widest > 300, "lists as wide as {widest}");
     assert!(indexed > finds / 2, "{indexed} of {finds} finds were answered from an index");
+}
+
+/// The index of a wide parent's names is built, read and kept with about one compare of keys a child, whatever the names are.
+#[test]
+fn a_wide_parents_index_compares_about_one_key_a_child() {
+    use std::hash::{BuildHasher, Hasher};
+    const K: u64 = 0xf135_7aea_2e62_a9c5;
+    let inverse = (0..6).fold(K, |inverse, _| inverse.wrapping_mul(2u64.wrapping_sub(K.wrapping_mul(inverse))));
+    let before = |hash: u64| hash.rotate_right(26).wrapping_mul(inverse);
+    let names: Vec<[u8; 16]> = (0..4096u64)
+        .map(|number| {
+            let last = before(before(number << 24)) ^ 16 ^ 0x1319_8a2e_0370_7344;
+            let mut name = [0; 16];
+            name[..8].copy_from_slice(&(0x243f_6a88_85a3_08d3u64 ^ 1).to_le_bytes());
+            name[8..].copy_from_slice(&last.to_le_bytes());
+            name
+        })
+        .collect();
+    for (number, name) in (0u64..).zip(&names) {
+        let mut hasher = rustc_hash::FxHasher::default();
+        hasher.write(name);
+        assert_eq!(rustc_hash::FxBuildHasher.hash_one(hasher.finish()), number << 24);
+    }
+    let reflection = Reflection::shared().unwrap();
+    let folder = reflection.class_id("Folder").unwrap();
+    let mut dom = Dom::new();
+    let parent = dom.create(&reflection, folder);
+    let children: Vec<InstanceId> = names
+        .iter()
+        .map(|name| {
+            let child = dom.create(&reflection, folder);
+            dom.exchange(child, K::Name as NameId, Value::String(Str::new(name)));
+            dom.refresh_name(&reflection, child);
+            dom.attach(child, parent);
+            child
+        })
+        .collect();
+    let compared = |from: u64| NAME_KEYS_COMPARED.with(std::cell::Cell::get) - from;
+    let (start, indexed) = (compared(0), INDEXED_FINDS.with(std::cell::Cell::get));
+    for _ in 0..2 {
+        assert_eq!(dom.find_child(parent, b"Nobody"), None);
+    }
+    assert!(dom.child_names.borrow().indexed(), "two finds of nobody pay for the index");
+    assert!(compared(start) < 4096, "{} compares to build it", compared(start));
+    for (name, &child) in names.iter().zip(&children) {
+        assert_eq!(dom.find_child(parent, name), Some(child));
+    }
+    assert_eq!(INDEXED_FINDS.with(std::cell::Cell::get) - indexed, 4096);
+    assert!(compared(start) < 3 * 4096, "{} compares to build it and find every child", compared(start));
+    for &child in children.iter().take(1000) {
+        dom.detach(child);
+    }
+    assert!(dom.child_names.borrow().indexed(), "the index follows the children that go");
+    assert!(compared(start) < 5 * 4096, "{} compares with a thousand children taken out", compared(start));
 }
 
 /// Each instance's children are in the order a client keeps them in (GetChildren's) and each child at its place in its parent's

@@ -11,12 +11,12 @@ use super::{reflection::{ClassId, K, NameId, Reflection}, value::{Str, Value}};
 #[doc(hidden)]
 pub use r_engine_base::dom::in_base;
 use in_base::{
-    ChildIndex, ChildNames, INDEXED_FROM, PLACE_UNKNOWN, STUDIO_NONE, STUDIO_UNKNOWN, UNPINNED_CAP,
-    cframe_bits_eq, cframe_is_clean, keeps_held, name_key,
+    ChildIndex, INDEXED_FROM, PLACE_UNKNOWN, STUDIO_NONE, STUDIO_UNKNOWN, UNPINNED_CAP, cframe_bits_eq,
+    cframe_is_clean, keeps_held, name_key,
 };
 pub use in_base::{Above, Ancestry, Children, Defaults, InstanceId, InstanceSignals, MOTION_ASSEMBLY_ANGULAR, MOTION_ASSEMBLY_LINEAR, MOTION_CFRAME, MOTION_ROT_VELOCITY, MOTION_VELOCITY, NAME_LIMIT, STARTING_SERIALS, ScriptSource, StudioNode, ThinVec, Watch, WorldLog, cut_name};
 #[doc(hidden)]
-pub use in_base::{SharedDefaults, assembly_turn, class_defaults, compute_default, shared_defaults, turn_about};
+pub use in_base::{ChildNames, NAME_KEYS_COMPARED, SharedDefaults, assembly_turn, class_defaults, compute_default, shared_defaults, turn_about};
 
 pub use r_engine_base::dom::flags;
 
@@ -669,7 +669,8 @@ pub struct Dom {
     home_log_full: bool,
     /// The children of wide parents by name, built for the parents that are searched by name and kept as their lists
     /// change ([`Dom::find_child_counting`])
-    child_names: std::cell::RefCell<ChildNames>,
+    #[doc(hidden)]
+    pub child_names: std::cell::RefCell<ChildNames>,
 }
 
 thread_local! {
