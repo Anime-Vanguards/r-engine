@@ -1165,7 +1165,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::parts_of;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::world_of;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::step;
-        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::Shapes;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::Surfaces;
         pub use r_engine_world::world::joints::in_world::install;
         pub use r_engine_world::world::joints::in_world::move_alone;

@@ -19,6 +19,15 @@ pub struct Unread {
     places: Vec<(InstanceId, Affine3A)>,
     /// By a part's slot, where its entry was put in `places`: the part's only while that entry names it, so clearing takes no walk
     at: Vec<u32>,
+    /// One more each time every part is placed ([`all_read`]), which builds the assemblies anew, once one of them had changed
+    builds: u32,
+    /// By a part's slot: `builds` and one more when its assembly last changed at this part ([`Unread::assembly_changed`])
+    changed: Vec<u32>,
+    #[doc(hidden)]
+    pub any_changed: bool,
+    /// Above zero while the root of an assembly that is as it was built carries its parts ([`super::carry`])
+    #[doc(hidden)]
+    pub carrying: u32,
 }
 
 impl Unread {
@@ -78,6 +87,29 @@ impl Unread {
     #[doc(hidden)]
     pub fn clear(&mut self) {
         self.places.clear();
+        if self.any_changed {
+            self.any_changed = false;
+            self.builds = self.builds.wrapping_add(1);
+        }
+    }
+
+    /// The assembly of `part` changed at it: a link of it or a constraint to another part came or went, or its Anchored, Size, Massless,
+    /// RootPriority or Name was written.
+    #[inline]
+    pub(crate) fn assembly_changed(&mut self, part: InstanceId) {
+        let slot = part.index as usize;
+        if self.changed.len() <= slot {
+            self.changed.resize(slot + 1, 0);
+        }
+        self.changed[slot] = self.builds.wrapping_add(1);
+        self.any_changed = true;
+    }
+
+    /// Whether the assembly of `parts` is as it was when every part was last placed
+    #[doc(hidden)]
+    pub fn is_built(&self, mut parts: impl Iterator<Item = InstanceId>) -> bool {
+        let now = self.builds.wrapping_add(1);
+        !self.any_changed || !parts.any(|part| self.changed.get(part.index as usize) == Some(&now))
     }
 }
 

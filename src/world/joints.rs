@@ -1217,6 +1217,29 @@ fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
     settle_with_skip(state, reflection, hooks, setup, assembly, anchor, Settling { tolerant, skip_place_memo: false }).0
 }
 
+/// Whether the parts of an assembly that a write moved go along for good: it is as it was built, and the write is not a BulkMoveTo of a
+/// part below its root (unread.rs).
+fn carries(state: &State, assembly: &Assembly, anchor: Anchor) -> bool {
+    let below = matches!(anchor, Anchor::Moved(index, _) if index != 0);
+    !(below && state.joints.bulk > 0) && state.joints.unread.is_built(assembly.nodes.iter().map(|node| node.part))
+}
+
+/// [`settle`] for an assembly that a CFrame write moved: its parts go along for good, or stay unread ([`carries`]).
+fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, anchor: Anchor, tolerant: bool) -> usize {
+    if !carries(state, assembly, anchor) {
+        return settle(state, reflection, hooks, setup, assembly, anchor, tolerant);
+    }
+    let placed = settle(&mut Raised::new(state, |joints| &mut joints.unread.carrying), reflection, hooks, setup, assembly, anchor, tolerant);
+    // (those that a C0 or C1 write had moved, and those that were in place already)
+    for node in &assembly.nodes {
+        if state.joints.unread.is_empty() {
+            break;
+        }
+        state.joints.unread.take(node.part);
+    }
+    placed
+}
+
 /// How [`settle_with_skip`] places an assembly's parts.
 #[derive(Clone, Copy)]
 struct Settling {
@@ -2527,8 +2550,8 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     let Some((assembly, index, node)) = tree.of(part) else { return };
     let carried = match node {
         _ if assembly.nodes.len() < 2 => 0,
-        0 => settle(state, reflection, hooks, setup, assembly, Anchor::Root, false),
-        node => settle(state, reflection, hooks, setup, assembly, Anchor::Moved(node, before), false),
+        0 => carry(state, reflection, hooks, setup, assembly, Anchor::Root, false),
+        node => carry(state, reflection, hooks, setup, assembly, Anchor::Moved(node, before), false),
     };
     // (the moved assembly is where its joints put it now, when the part written is; the others are as they were before the write)
     if tree.list.len() == 1 || unsettled == Some(part) {
@@ -3058,13 +3081,20 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
                 Some((rank, index)) => Anchor::Moved(index, written[rank].1),
                 None => Anchor::Root,
             };
-            // (each part it wrote but the root stands where its joint held it until it is read: unread.rs)
-            for node in &assembly.nodes[1..] {
-                if let Some(&rank) = order.get(&node.part) {
-                    unread::note(state, node.part, written[rank].1);
+            // (nothing the batch wrote moved it: its joints changed)
+            if first.is_none() {
+                carried += settle(state, reflection, hooks, &setup, assembly, anchor, true);
+                continue;
+            }
+            // (each part it wrote but the root stands where its joint held it until it is read, unless they go along: unread.rs)
+            if !carries(state, assembly, anchor) {
+                for node in &assembly.nodes[1..] {
+                    if let Some(&rank) = order.get(&node.part) {
+                        unread::note(state, node.part, written[rank].1);
+                    }
                 }
             }
-            carried += settle(state, reflection, hooks, &setup, assembly, anchor, true);
+            carried += carry(state, reflection, hooks, &setup, assembly, anchor, true);
         }
         found.settled.set(true);
         refresh_centres(state, &setup, &found);
@@ -3163,6 +3193,34 @@ fn held_pairs(state: &mut State, reflection: &Reflection, setup: &Setup, workspa
 pub fn rows_of(frame: &Affine3A) -> [[f32; 3]; 3] {
     let m = frame.matrix3;
     [[m.x_axis.x, m.y_axis.x, m.z_axis.x], [m.x_axis.y, m.y_axis.y, m.z_axis.y], [m.x_axis.z, m.y_axis.z, m.z_axis.z]]
+}
+
+/// The classes and names a part's shape is read from ([`Shapes::body`]).
+#[doc(hidden)]
+pub struct Shapes {
+    #[doc(hidden)]
+    pub terrain: Option<ClassId>,
+    #[doc(hidden)]
+    pub wedge: Option<ClassId>,
+    #[doc(hidden)]
+    pub corner_wedge: Option<ClassId>,
+    #[doc(hidden)]
+    pub part: Option<ClassId>,
+    #[doc(hidden)]
+    pub shape: Option<NameId>,
+}
+
+impl Shapes {
+    #[doc(hidden)]
+    pub fn new(reflection: &Reflection) -> Self {
+        Shapes {
+            terrain: reflection.class_id("Terrain"),
+            wedge: reflection.class_id("WedgePart"),
+            corner_wedge: reflection.class_id("CornerWedgePart"),
+            part: reflection.class_id("Part"),
+            shape: reflection.name_id("Shape"),
+        }
+    }
 }
 
 /// Holds [`Joints::unpriced`] up while it lives, so it comes down however UnjoinFromOutsiders' removals end: a Parent write's error,

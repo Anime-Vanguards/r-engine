@@ -417,7 +417,7 @@ fn a_part_a_joint_moved_goes_back_until_its_place_is_read() {
                 B:Destroy()
             end
         end
-        -- an assembly its root's write moved leaves its parts as unread as the joint did
+        -- an assembly that has just been joined leaves its parts as unread, when its root's write moves it, as the joint did
         local A, B, Weld = Pair()
         local _ = B.CFrame
         A.CFrame += Vector3.new(0, 0, 100)
@@ -426,6 +426,126 @@ fn a_part_a_joint_moved_goes_back_until_its_place_is_read() {
         Is(B.Position.Z, 3, "the other part did not")
         "#,
     );
+}
+
+/// A script moves a welded assembly and takes the weld out in the same frame: the parts stay where the move took them, read or not, on a
+/// client and on a server. (Roblox 0.751, a client and a server alike, for a free A held for some frames; the ways not recorded, an
+/// anchored A's most of all, are as r-engine had them before a joint's parts could stay unread.)
+#[test]
+fn a_moved_assemblys_parts_stay_when_their_weld_goes() {
+    check_both(
+        r#"
+        local Far = Vector3.new(0, 0, 100)
+        local function Pair(Anchored)
+            local Whole = Instance.new("Model")
+            local A, B = Part("A", Anchored), Part("B", false)
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            A.Parent, B.Parent = Whole, Whole
+            Whole.PrimaryPart, Whole.Parent = A, workspace
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            return { A = A, B = B, Whole = Whole, Weld = Weld }
+        end
+        local function Ray() workspace:Raycast(Vector3.yAxis * 900, Vector3.yAxis) end
+        local Ways = {
+            { "A's CFrame", function(Set) Set.A.CFrame += Far end },
+            { "B's CFrame", function(Set) Set.B.CFrame += Far end },
+            { "A's PivotTo", function(Set) Set.A:PivotTo(Set.A.CFrame + Far) end },
+            { "the model's PivotTo", function(Set) Set.Whole:PivotTo(Set.Whole:GetPivot() + Far) end },
+            { "BulkMoveTo", function(Set) workspace:BulkMoveTo({ Set.A }, { Set.A.CFrame + Far }) end },
+        }
+        local Ends = {
+            { "switched off", function(Set) Set.Weld.Enabled = false end },
+            { "taken out", function(Set) Set.Weld.Parent = nil end },
+            { "destroyed", function(Set) Set.Weld:Destroy() end },
+            { "B anchored", function(Set) Set.B.Anchored = true end },
+            { "B first", function(Set) Set.B.RootPriority = 5 end },
+        }
+        for _, Anchored in { false, true } do
+            for _, Held in { "some frames", "since a ray" } do
+                local Sets = {}
+                for Index in Ways do
+                    Sets[Index] = {}
+                    for Last in Ends do Sets[Index][Last] = Pair(Anchored) end
+                end
+                if Held == "some frames" then
+                    task.wait()
+                    task.wait()
+                else
+                    Ray()
+                end
+                for Index, Way in Ways do
+                    for Last, End in Ends do
+                        local Set = Sets[Index][Last]
+                        Way[2](Set)
+                        End[2](Set)
+                        local Name = `{Way[1]}, {End[1]}, held {Held}, A anchored {Anchored}`
+                        Is(Set.A.Position.Z, 100, `A, {Name}`)
+                        Is(Set.B.Position.Z, 103, `B, {Name}`)
+                    end
+                end
+            end
+        end
+        -- what is written before the move, and leaves the assembly as it is
+        for _, Case in {
+            { "B's Color", function(Set) Set.B.Color = Color3.new(1, 0, 0) end, 103 },
+            { "B's Material", function(Set) Set.B.Material = Enum.Material.Ice end, 103 },
+            { "C0", function(Set) Set.Weld.C0 = CFrame.new(0, 0, 5) end, 105 },
+            { "B's Position", function(Set) Set.B.Position += Vector3.zAxis * 2 end, 105 },
+        } do
+            local Set = Pair()
+            Ray()
+            Case[2](Set)
+            Set.A.CFrame += Far
+            Set.Weld.Enabled = false
+            Is(Set.B.Position.Z, Case[3], `B, {Case[1]} written before the move`)
+        end
+        "#,
+    );
+}
+
+/// What takes a server's assembly apart, so that a part goes back once its joint does, and what mends it (Roblox 0.751, a server, two
+/// sessions).
+#[test]
+fn a_changed_assemblys_parts_go_back_until_all_are_read() {
+    let (lua, engine) = start_server();
+    let source = r#"
+        local function Another(Set)
+            local D, Weld = Part("D", false), Instance.new("Weld")
+            D.Size, D.Position = Vector3.one, Vector3.new(0, 50, 60)
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Set.A, D, CFrame.new(0, 5, 0), Set.A
+            return Weld
+        end
+        local function Ray() workspace:Raycast(Vector3.yAxis * 900, Vector3.yAxis) end
+        for _, Case in {
+            { "nothing", function() end, 103 },
+            { "the joint off and on", function(Set) Set.Weld.Enabled = false Set.Weld.Enabled = true end, 3 },
+            { "another part joined", function(Set) Another(Set) end, 3 },
+            { "another part joined and freed", function(Set) Another(Set):Destroy() end, 3 },
+            { "another part joined, B read", function(Set) Another(Set) return Set.B.CFrame end, 3 },
+            { "another part joined, a ray", function(Set) Another(Set) Ray() end, 103 },
+            { "A anchored", function(Set) Set.A.Anchored = true end, 3 },
+            { "A's Size", function(Set) Set.A.Size = Vector3.one * 5 end, 3 },
+            { "B's Massless", function(Set) Set.B.Massless = true end, 3 },
+            { "B's Massless as it is", function(Set) Set.B.Massless = false end, 103 },
+            { "A's RootPriority", function(Set) Set.A.RootPriority = 5 end, 3 },
+        } do
+            local A, B = Part("A", false), Part("B", false)
+            A.Size, B.Size = Vector3.one * 4, Vector3.one * 2
+            A.Position, B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = A, B, CFrame.new(0, 0, 3), A
+            Ray()
+            local Set = { A = A, B = B, Weld = Weld }
+            Case[2](Set)
+            A.CFrame += Vector3.new(0, 0, 100)
+            Weld.Enabled = false
+            Is(A.Position.Z, 100, `A, {Case[1]}`)
+            Is(B.Position.Z, Case[3], `B, {Case[1]}`)
+        end
+        "#;
+    run(&lua, &engine, &format!("{HELPERS}\n{source}"));
 }
 
 /// A write while a joint holds an unread part: B's own CFrame write moves the root along and leaves B where the joint held it, a

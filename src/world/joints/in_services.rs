@@ -1,6 +1,7 @@
 //! What the crate `services` has of `world::joints`, which itself is in `physics`
 
 use super::*;
+use crate::world::joints::in_world::ShapesInWorld as _;
 use rustc_hash::FxHashSet;
 use std::rc::Rc;
 

@@ -317,6 +317,8 @@ pub struct Joints {
 impl Joints {
     fn link_event(&mut self, joint: InstanceId, a: InstanceId, b: InstanceId, enabled: bool) {
         self.grid_links.push((joint, a, b, enabled));
+        self.unread.assembly_changed(a);
+        self.unread.assembly_changed(b);
         if let Some(parts) = &mut self.physics_links { parts.extend([a, b]); }
     }
 
@@ -1699,6 +1701,9 @@ pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setu
             state.joints.add_listed(joint, parts, made, order);
             if parts[0] != parts[1] && matches!(kind, Kind::Solver(_) | Kind::Attached) {
                 state.joints.pair_constraints.insert(joint);
+                for part in parts {
+                    state.joints.unread.assembly_changed(part);
+                }
             }
         }
     }
@@ -2361,6 +2366,9 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
     if what == watch::C01 {
         joints.c01_version = joints.c01_version.wrapping_add(1);
         return;
+    }
+    if what == watch::ROOTS || what == watch::ANCHORED {
+        joints.unread.assembly_changed(id);
     }
     // (a part's mass or rank changes its assembly's centre or root: its motion is read again, gravity::assemblies_changed)
     if joints.regroups() && (what == watch::MASS || what == watch::ROOTS) {

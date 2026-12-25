@@ -14,9 +14,14 @@
 //! A client places a part at once when it has drawn it, so what is above holds there for the parts that came into the Workspace since the
 //! last frame it drew ([`note`], [`moved`]).
 //!
+//! What an assembly's move does to the parts below its root turns on whether the assembly is built. Whatever reads every part at once
+//! builds them all; a joint or a constraint to another part that comes or goes, or a write to a part's Anchored, Size, Massless,
+//! RootPriority or Name, takes that assembly apart until then, which reading one part does not mend. In a built assembly the parts go
+//! along for good, read or not, and stay there when their joints go. In one that changed they are unread as after any joint's move:
+//!
 //! A CFrame write of a part that a joint holds moves its assembly's root along, which stands where that puts it; the part itself, once its
-//! joint goes, stands where the joint held it before the write. BulkMoveTo leaves the root unread too, and a model's PivotTo, which writes
-//! every part, keeps where each stood before its joint moved it.
+//! joint goes, stands where the joint held it before the write. BulkMoveTo leaves the root unread too, in a built assembly as well, and a
+//! model's PivotTo, which writes every part, keeps where each stood before its joint moved it.
 //!
 //! Measured in Roblox 0.751, a client and a server: tools/parity/probes/weld_places_late.luau, weld_places_late_after.luau,
 //! weld_places_late_moves.luau and weld_places_drawn.luau.
@@ -28,8 +33,12 @@ use crate::{Engine, value::Value};
 pub use r_engine_engine::world::joints::unread::in_engine;
 pub(crate) use in_engine::{Unread, read_within};
 
-/// A joint moves `part` from `before` ([`Unread::keep`]). A client that has drawn the part places it at once.
+/// A joint moves `part` from `before` ([`Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client
+/// that has drawn the part places it at once.
 pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
+    if state.joints.unread.carrying > 0 {
+        return;
+    }
     if !state.joints.unread.client || !marked(state, part).unwrap_or(state.joints.unread.frame > 0) {
         state.joints.unread.keep(part, before);
     }
@@ -68,10 +77,11 @@ fn marked(state: &State, from: InstanceId) -> Option<bool> {
     None
 }
 
-/// A client has drawn a frame.
+/// A client has drawn a frame, and with it placed every part.
 #[doc(hidden)]
 pub fn frame_drawn(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
+    state.joints.unread.clear();
     state.joints.unread.frame = state.joints.unread.frame.wrapping_add(2);
 }
 
@@ -145,7 +155,11 @@ pub(crate) fn point_opens(engine: &Engine) {
 #[inline]
 #[doc(hidden)]
 pub fn all_read(engine: &Engine) {
-    if !engine.state.borrow().joints.unread.is_empty() {
+    let nothing = {
+        let unread = &engine.state.borrow().joints.unread;
+        unread.is_empty() && !unread.any_changed
+    };
+    if !nothing {
         engine.state.borrow_mut().joints.unread.clear();
     }
 }

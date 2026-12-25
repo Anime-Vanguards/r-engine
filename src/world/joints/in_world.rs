@@ -437,31 +437,15 @@ impl Surfaces {
     }
 }
 
-/// The classes and names a part's shape is read from ([`Shapes::body`]).
+/// Methods of `Shapes` that need what only this crate and those above it have
 #[doc(hidden)]
-pub struct Shapes {
-    terrain: Option<ClassId>,
-    wedge: Option<ClassId>,
-    corner_wedge: Option<ClassId>,
-    part: Option<ClassId>,
-    shape: Option<NameId>,
+pub trait ShapesInWorld: ::core::marker::Sized {
+    /// A part's frame, half size and shape as JoinToOutsiders reads them (world/faces.rs Body).
+    fn body(&self, state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> super::super::faces::Body;
 }
 
-impl Shapes {
-    #[doc(hidden)]
-    pub fn new(reflection: &Reflection) -> Self {
-        Shapes {
-            terrain: reflection.class_id("Terrain"),
-            wedge: reflection.class_id("WedgePart"),
-            corner_wedge: reflection.class_id("CornerWedgePart"),
-            part: reflection.class_id("Part"),
-            shape: reflection.name_id("Shape"),
-        }
-    }
-
-    /// A part's frame, half size and shape as JoinToOutsiders reads them (world/faces.rs Body).
-    #[doc(hidden)]
-    pub fn body(&self, state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> super::super::faces::Body {
+impl ShapesInWorld for Shapes {
+    fn body(&self, state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> super::super::faces::Body {
         use super::super::faces::Shape;
         use rbx_dom_weak::types::Variant;
         let (pos, rot) = match state.dom.raw_get(part, setup.cframe) {

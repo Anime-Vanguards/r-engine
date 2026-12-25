@@ -198,7 +198,11 @@ impl Joints {
         let Some(places) = self.listed_parts.remove(&joint) else { return };
         self.list_changes += 1;
         self.listed_stamps.remove(&joint);
-        self.pair_constraints.remove(&joint);
+        if self.pair_constraints.remove(&joint) {
+            for (part, _) in places {
+                self.unread.assembly_changed(part);
+            }
+        }
         let single = places[0].0 == places[1].0;
         for &(part, slot) in &places[..if single { 1 } else { 2 }] {
             let Some(list) = self.listed.get_mut(&part) else { continue };

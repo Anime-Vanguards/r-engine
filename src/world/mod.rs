@@ -126,7 +126,7 @@ pub mod joints {
     }
     pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, Shapes, aim};
+    pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, aim};
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, tree_links};
     #[allow(unused_imports)]
