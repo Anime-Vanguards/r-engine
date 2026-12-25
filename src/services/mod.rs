@@ -392,13 +392,15 @@ pub fn subtree_moved(state: &mut State, root: InstanceId, entered: bool) {
     nodes.extend(state.dom.descendants(root));
     let mut first: Vec<Str> = Vec::new();
     if let Some(signal) = event {
+        let mut seen: FxHashSet<&[u8]> = FxHashSet::default();
         for &node in &nodes {
             for tag in &state.dom.at(node).cold().tags {
-                if !first.contains(tag) && !held_elsewhere(state, tag, |holder| holder != root && !state.dom.is_descendant_of(holder, root)) {
+                if seen.insert(tag.as_bytes()) && !held_elsewhere(state, tag, |holder| holder != root && !state.dom.is_descendant_of(holder, root)) {
                     first.push(tag.clone());
                 }
             }
         }
+        drop(seen);
         if entered {
             for tag in &first {
                 core::fire(state, signal, vec![Value::String(tag.clone())]);
@@ -433,11 +435,19 @@ fn tag_event(state: &State, added: bool) -> Option<SignalId> {
     state.signals.has_handlers(signal).then_some(signal)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times `held_elsewhere` checked a tag on this thread (tests)
+    pub(crate) static HELD_ELSEWHERE_CALLS: Cell<u64> = const { Cell::new(0) };
+}
+
 /// Whether an instance in the DataModel that `counts` holds `tag`
 fn held_elsewhere(state: &State, tag: &Str, counts: impl Fn(InstanceId) -> bool) -> bool {
+    #[cfg(test)]
+    HELD_ELSEWHERE_CALLS.with(|calls| calls.set(calls.get() + 1));
     state.collection.holders.get(tag).is_some_and(|holders| {
         holders.iter().any(|&holder| {
-            counts(holder) && state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && in_data_model(state, holder)
+            state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && counts(holder) && in_data_model(state, holder)
         })
     })
 }
