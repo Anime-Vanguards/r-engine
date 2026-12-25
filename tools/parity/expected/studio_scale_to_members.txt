@@ -1,0 +1,224 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording scale-to-members-2026-12-25 (captured by hand)
+# captured: 2026-12-25
+AlignPosition MaxForce 3 | 24 | 0.375 | 3
+AlignPosition MaxVelocity 3 | 6 | 1.5 | 3
+AlignPosition MaxAxesForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+AlignPosition Responsiveness kept
+AlignOrientation MaxTorque 3 | 24 | 0.375 | 3
+AlignOrientation MaxAngularVelocity kept
+AlignOrientation Responsiveness kept
+LinearVelocity MaxForce 3 | 24 | 0.375 | 3
+LinearVelocity VectorVelocity 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+LinearVelocity LineVelocity 3 | 6 | 1.5 | 3
+LinearVelocity PlaneVelocity 2,3 | 4,6 | 1,1.5 | 2,3
+LinearVelocity MaxAxesForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+LinearVelocity MaxPlanarAxesForce 2,3 | 16,24 | 0.25,0.375 | 2,3
+AngularVelocity AngularVelocity kept
+AngularVelocity MaxTorque 3 | 24 | 0.375 | 3
+VectorForce Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+Torque Torque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+LineForce Magnitude 3 | 6 | 1.5 | 3
+LineForce MaxForce 3 | 24 | 0.375 | 3
+SpringConstraint FreeLength 3 | 6 | 1.5 | 3
+SpringConstraint MinLength 1 | 2 | 0.5 | 1
+SpringConstraint MaxLength 5 | 10 | 2.5 | 5
+SpringConstraint Radius 0.5 | 1 | 0.25 | 0.5
+SpringConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+SpringConstraint Stiffness 100 | 400 | 25 | 100
+SpringConstraint Damping 10 | 56.569 | 1.7678 | 10
+SpringConstraint MaxForce 1000 | 8000 | 125 | 1000
+SpringConstraint Coils kept
+TorsionSpringConstraint Radius 0.5 | 1 | 0.25 | 0.5
+TorsionSpringConstraint Stiffness 100 | 400 | 25 | 100
+TorsionSpringConstraint Damping 10 | 56.569 | 1.7678 | 10
+TorsionSpringConstraint MaxTorque 1000 | 8000 | 125 | 1000
+RopeConstraint Length 5 | 10 | 2.5 | 5
+RopeConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+RopeConstraint WinchForce 100 | 800 | 12.5 | 100
+RopeConstraint WinchSpeed 2 | 4 | 1 | 2
+RopeConstraint WinchTarget 5 | 10 | 2.5 | 5
+RopeConstraint Restitution kept
+RodConstraint Length 5 | 10 | 2.5 | 5
+RodConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+BallSocketConstraint Radius 0.5 | 1 | 0.25 | 0.5
+BallSocketConstraint MaxFrictionTorque 10 | 80 | 1.25 | 10
+BallSocketConstraint UpperAngle kept
+HingeConstraint Radius 0.5 | 1 | 0.25 | 0.5
+HingeConstraint MotorMaxTorque 10 | 80 | 1.25 | 10
+HingeConstraint ServoMaxTorque 10 | 80 | 1.25 | 10
+HingeConstraint AngularVelocity kept
+HingeConstraint AngularSpeed kept
+UniversalConstraint Radius 0.5 | 1 | 0.25 | 0.5
+PrismaticConstraint LowerLimit 1 | 2 | 0.5 | 1
+PrismaticConstraint UpperLimit 6 | 12 | 3 | 6
+PrismaticConstraint Size 0.5 | 1 | 0.25 | 0.5
+PrismaticConstraint Speed 2 | 4 | 1 | 2
+PrismaticConstraint Velocity 2 | 4 | 1 | 2
+PrismaticConstraint TargetPosition 3 | 6 | 1.5 | 3
+PrismaticConstraint MotorMaxForce 10 | 80 | 1.25 | 10
+PrismaticConstraint ServoMaxForce 10 | 80 | 1.25 | 10
+PrismaticConstraint MotorMaxAcceleration kept
+CylindricalConstraint LowerLimit 1 | 2 | 0.5 | 1
+CylindricalConstraint UpperLimit 6 | 12 | 3 | 6
+CylindricalConstraint Size 0.5 | 1 | 0.25 | 0.5
+CylindricalConstraint Speed 2 | 4 | 1 | 2
+CylindricalConstraint Velocity 2 | 4 | 1 | 2
+CylindricalConstraint TargetPosition 3 | 6 | 1.5 | 3
+CylindricalConstraint MotorMaxForce 10 | 80 | 1.25 | 10
+CylindricalConstraint ServoMaxForce 10 | 80 | 1.25 | 10
+CylindricalConstraint MotorMaxTorque 10 | 80 | 1.25 | 10
+CylindricalConstraint ServoMaxTorque 10 | 80 | 1.25 | 10
+AnimationConstraint MaxForce 10 | 80 | 1.25 | 10
+AnimationConstraint MaxTorque 10 | 80 | 1.25 | 10
+AnimationConstraint Transform 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D C0 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D C1 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D Transform kept
+BodyVelocity Velocity 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+BodyVelocity MaxForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyVelocity P 100 | 400 | 25 | 100
+BodyPosition Position kept
+BodyPosition MaxForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyPosition P 100 | 400 | 25 | 100
+BodyPosition D 10 | 56.569 | 1.7678 | 10
+BodyGyro MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyGyro P 100 | 400 | 25 | 100
+BodyGyro D 10 | 56.569 | 1.7678 | 10
+BodyAngularVelocity AngularVelocity kept
+BodyAngularVelocity MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyAngularVelocity P 100 | 400 | 25 | 100
+BodyForce Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyThrust Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyThrust Location 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+RocketPropulsion MaxSpeed 30 | 60 | 15 | 30
+RocketPropulsion MaxThrust 40 | 320 | 5 | 40
+RocketPropulsion MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+RocketPropulsion ThrustP 5 | 20 | 1.25 | 5
+RocketPropulsion ThrustD 10 | 56.569 | 1.7678 | 10
+RocketPropulsion TurnP 30 | 120 | 7.5 | 30
+RocketPropulsion TurnD 50 | 282.84 | 8.8388 | 50
+RocketPropulsion CartoonFactor kept
+ClickDetector MaxActivationDistance 32 | 64 | 16 | 32
+ProximityPrompt MaxActivationDistance 10 | 20 | 5 | 10
+ProximityPrompt HoldDuration kept
+DragDetector MaxActivationDistance 32 | 64 | 16 | 32
+DragDetector MaxDragTranslation 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DragDetector MinDragTranslation -1,-1,-1 | -2,-2,-2 | -0.5,-0.5,-0.5 | -1,-1,-1
+DragDetector DragFrame 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DragDetector MaxForce kept
+BillboardGui MaxDistance 100 | 200 | 50 | 100
+BillboardGui DistanceLowerLimit 3 | 6 | 1.5 | 3
+BillboardGui DistanceUpperLimit 50 | 100 | 25 | 50
+BillboardGui DistanceStep 2 | 4 | 1 | 2
+BillboardGui StudsOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+BillboardGui ExtentsOffset kept
+BillboardGui SizeOffset kept
+SurfaceGui PixelsPerStud 50 | 25 | 100 | 50
+SurfaceGui ZOffset kept
+SurfaceGui PixelsPerStud 1.5 | 1 | 3 | 1.5
+Sound RollOffMinDistance 10 | 20 | 5 | 10
+Sound RollOffMaxDistance 100 | 200 | 50 | 100
+Sound Volume kept
+Dialog TriggerOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Dialog ConversationDistance kept
+Fire Size 20 | 40 | 10 | 20
+Fire Heat -20 | -40 | -10 | -20
+Smoke Size 60 | 120 | 30 | 60
+Smoke RiseVelocity 20 | 40 | 10 | 20
+Smoke Size 0.125 | 0.25 | 0.0625 | 0.125
+Explosion BlastRadius 80 | 100 | 40 | 80
+Explosion BlastPressure 1000 | 4000 | 250 | 1000
+PointLight Range kept
+FileMesh Scale 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+FileMesh Offset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Humanoid WalkSpeed 16 | 32 | 8 | 16
+Humanoid HipHeight 2 | 4 | 1 | 2
+Humanoid JumpHeight 8 | 16 | 4 | 8
+Humanoid JumpPower 50 | 70.711 | 35.355 | 50
+Humanoid CameraOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Humanoid NameDisplayDistance 100 | 200 | 50 | 100
+Humanoid HealthDisplayDistance 100 | 200 | 50 | 100
+Humanoid MaxHealth kept
+Tool Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Flag Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Accessory AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Accoutrement AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Hat AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+ControllerManager BaseMoveSpeed 16 | 32 | 8 | 16
+ControllerManager BaseTurnSpeed kept
+GroundController GroundOffset 2 | 4 | 1 | 2
+GroundController StandForce 100 | 800 | 12.5 | 100
+GroundController StandSpeed 10 | 20 | 5 | 10
+GroundController BalanceMaxTorque 10 | 80 | 1.25 | 10
+GroundController Friction kept
+AirController LinearImpulse 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+AirController MoveMaxForce 10 | 80 | 1.25 | 10
+AirController TurnMaxTorque 10 | 80 | 1.25 | 10
+AirController BalanceMaxTorque 10 | 80 | 1.25 | 10
+ClimbController MoveMaxForce 10 | 80 | 1.25 | 10
+ClimbController BalanceMaxTorque 10 | 80 | 1.25 | 10
+SwimController PitchMaxTorque 10 | 80 | 1.25 | 10
+SwimController RollMaxTorque 10 | 80 | 1.25 | 10
+ControllerPartSensor SearchDistance 2 | 4 | 1 | 2
+IKControl Offset 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+IKControl EndEffectorOffset 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+IKControl Weight kept
+VehicleSeat MaxSpeed 25 | 50 | 12.5 | 25
+VehicleSeat Torque 10 | 80 | 1.25 | 10
+VehicleSeat TurnSpeed kept
+ProceduralModel Size 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription IndexRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Index1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Index2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Index3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription MiddleRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Middle1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Middle2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Middle3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription PinkyRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Pinky1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Pinky2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Pinky3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription RingRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Ring1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Ring2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Ring3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription ThumbRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Thumb1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Thumb2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Thumb3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription ChestTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription HeadBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription NeckTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RootTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription SpineTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription WaistTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftAnkleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightAnkleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftClavicleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightClavicleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftElbowTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightElbowTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftHipTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightHipTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftKneeTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightKneeTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftShoulderTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightShoulderTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftToeBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightToeBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftWristTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightWristTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+value BodyWidthScale 1.5
+value BodyHeightScale 1.5
+value BodyDepthScale 1.5
+value HeadScale 1.5
+value BodyTypeScale 0.75
+value BodyProportionScale 0.75
+value Other 0.75
+value beside the Humanoid 0.75
+scale 0.10000000149011612
+scale 1e-46 error Only positive non-zero scale values are allowed. 0.10000000149011612
+scale 1e-50 error Only positive non-zero scale values are allowed. 0.10000000149011612
+scale 1e+39 ok  0.10000000149011612
+scale 1e+300 ok  0.10000000149011612
