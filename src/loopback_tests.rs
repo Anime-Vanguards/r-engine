@@ -1212,6 +1212,115 @@ return {
     assert!(has(&lines, "client print: client got nil [1 nil 3] [nil 2] 3"), "{lines:?}");
 }
 
+/// Colliding numeric/string dictionary keys with nested datatypes, non-sendable userdata (`SharedTable`,
+/// `RaycastParams`), and fast-path tables are sent as separate arguments so each table is captured
+/// independently, keeping sibling and tail objects aligned, avoiding shadowing sendable entries in either
+/// key order (matching `wire.rs`, not yet measured in Studio), pruning unsupported values before
+/// `UnreliableRemoteEvent`'s 1000-byte check, and invoking key `__tostring` once, each way.
+#[test]
+fn remote_tables_preserve_object_alignment_and_prune_unsupported_values_each_way() {
+    let summary = run_pair(
+        "remote-copier-fallback",
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local function Send(Reliable, Unreliable, Player)
+	local Hits = 0
+	local Key1 = setmetatable({}, { __tostring = function() Hits += 1 return "k1" end })
+	local Key2 = setmetatable({}, { __tostring = function() Hits += 1 return "k2" end })
+	local A1 = { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, Enum.Material.Wood }
+	local A2 = { { [2] = Color3.new(0, 0, 1), ["2"] = CFrame.new(1, 2, 3) }, CFrame.new(3, 4, 5) }
+	local A3 = { { [1.2] = { Color3.new(1, 0, 0) }, [1.8] = 42 }, BrickColor.new("Really red") }
+	local A4 = { { [1.8] = { Color3.new(0, 1, 0) }, [1.2] = 99 }, BrickColor.new("Really red") }
+	-- Keeping "keepA"/"keepB" when a colliding key holds a non-sendable value follows wire.rs (not yet measured in Studio).
+	local A5 = { { [1.2] = "keepA", [1.8] = SharedTable.new({ x = 1 }) }, Enum.Material.Wood }
+	local A6 = { { [1.8] = "keepB", [1.2] = SharedTable.new({ x = 2 }) }, Enum.Material.Wood }
+	local A7 = { { [1.2] = Color3.new(1, 0, 0), [1.8] = RaycastParams.new() }, CFrame.new(3, 4, 5) }
+	local A8 = { { [1.8] = Color3.new(0, 1, 0), [1.2] = RaycastParams.new() }, CFrame.new(3, 4, 5) }
+	local A9 = { Color3.new(1, 0, 0), SharedTable.new(), RaycastParams.new(), Enum.Material.Wood }
+	local A10 = { { [42] = CFrame.new(7, 8, 9) }, { [1.2] = "a", [1.8] = "b" }, { [1.2] = Color3.new(1, 0, 0), [1.8] = print }, Enum.Material.Wood }
+	local Single1 = { { SharedTable.new() }, { [Key1] = 1 }, Enum.Material.Wood }
+	local Single2 = { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [Key2] = 1 }, Enum.Material.Wood }
+	local EmptyDict = { [string.rep("x", 995)] = SharedTable.new({ a = 1 }) }
+	local EmptyArray = table.create(1000, SharedTable.new({ b = 2 }))
+	if Player then
+		Reliable:FireClient(Player, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") }, Single1, Single2)
+		Unreliable:FireClient(Player, "dict", EmptyDict)
+		Unreliable:FireClient(Player, "array", EmptyArray)
+	else
+		Reliable:FireServer(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") }, Single1, Single2)
+		Unreliable:FireServer("dict", EmptyDict)
+		Unreliable:FireServer("array", EmptyArray)
+	end
+	print("tostring", Hits)
+end
+local function Check(Side, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Wood, Cf, Brick, Single1, Single2)
+	assert(typeof(A1[1]["1"]) == "Color3" and A1[2] == Enum.Material.Wood)
+	assert((A2[1]["2"] == Color3.new(0, 0, 1) or A2[1]["2"] == CFrame.new(1, 2, 3)) and A2[2] == CFrame.new(3, 4, 5))
+	assert((A3[1]["1"] == 42 or (type(A3[1]["1"]) == "table" and A3[1]["1"][1] == Color3.new(1, 0, 0))) and A3[2] == BrickColor.new("Really red"))
+	assert((A4[1]["1"] == 99 or (type(A4[1]["1"]) == "table" and A4[1]["1"][1] == Color3.new(0, 1, 0))) and A4[2] == BrickColor.new("Really red"))
+	assert(A5[1]["1"] == "keepA" and A5[2] == Enum.Material.Wood)
+	assert(A6[1]["1"] == "keepB" and A6[2] == Enum.Material.Wood)
+	assert(A7[1]["1"] == Color3.new(1, 0, 0) and A7[2] == CFrame.new(3, 4, 5))
+	assert(A8[1]["1"] == Color3.new(0, 1, 0) and A8[2] == CFrame.new(3, 4, 5))
+	assert(A9[1] == Color3.new(1, 0, 0) and A9[2] == nil and A9[3] == nil and A9[4] == Enum.Material.Wood)
+	assert(A10[1]["42"] == CFrame.new(7, 8, 9) and (A10[2]["1"] == "a" or A10[2]["1"] == "b") and A10[3]["1"] == Color3.new(1, 0, 0) and A10[4] == Enum.Material.Wood)
+	assert(Wood == Enum.Material.Wood and Cf == CFrame.new(3, 4, 5) and Brick[1] == BrickColor.new("Really red"))
+	assert(next(Single1[1]) == nil and Single1[2]["<Table> (k1)"] == 1 and Single1[3] == Enum.Material.Wood)
+	assert(typeof(Single2[1]["1"]) == "Color3" and Single2[2]["<Table> (k2)"] == 1 and Single2[3] == Enum.Material.Wood)
+	print(Side .. " reliable ok")
+end
+return {
+	Server = function()
+		local Reliable = Instance.new("RemoteEvent")
+		Reliable.Name, Reliable.Parent = "Reliable", Storage
+		local Unreliable = Instance.new("UnreliableRemoteEvent")
+		Unreliable.Name, Unreliable.Parent = "Unreliable", Storage
+		Reliable.OnServerEvent:Connect(function(Player, ...)
+			Check("server", ...)
+			Send(Reliable, Unreliable, Player)
+		end)
+		Unreliable.OnServerEvent:Connect(function(_, Tag, Value)
+			print("server unreliable", Tag, next(Value) == nil)
+		end)
+	end,
+	Client = function()
+		local Reliable = Storage:WaitForChild("Reliable")
+		local Unreliable = Storage:WaitForChild("Unreliable")
+		Reliable.OnClientEvent:Connect(function(...)
+			Check("client", ...)
+		end)
+		Unreliable.OnClientEvent:Connect(function(Tag, Value)
+			print("client unreliable", Tag, next(Value) == nil)
+		end)
+		Send(Reliable, Unreliable)
+		for _ = 1, 10 do
+			RunService.Heartbeat:Wait()
+		end
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &["--physics", "off"],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    for wanted in [
+        "client print: tostring 2",
+        "server print: server reliable ok",
+        "server print: server unreliable dict true",
+        "server print: server unreliable array true",
+        "server print: tostring 2",
+        "client print: client reliable ok",
+        "client print: client unreliable dict true",
+        "client print: client unreliable array true",
+    ] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+    assert!(!lines.iter().any(|line| line.contains("warn:") || line.contains("error:")), "{lines:?}");
+}
+
 /// Over remotes, each way: Axes, Faces, PathWaypoint, SecurityCapabilities and the sequence keypoints arrive with the same text,
 /// alone and in a table, a key with a client's own type name arrives so named, and a key whose `__tostring` fails raises from
 /// the sending call and sends nothing; an error a RemoteFunction's callback raises before it first yields is logged on the
