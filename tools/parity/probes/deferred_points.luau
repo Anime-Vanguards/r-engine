@@ -49,10 +49,10 @@ end
 for _, Name in { "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat", "Stepped", "RenderStepped" } do
 	P.sync()
 	table.clear(Log)
-	RunService[Name]:Once(function()
-		Chain("c")
-	end)
-	Show("from-" .. Name)
+	-- (a server refuses RenderStepped: its line says so, and the next starts still run. The lines below keep their numbers, which
+	-- the client's recording names)
+	local Ok, Refusal = pcall(function() return RunService[Name]:Once(function() Chain("c") end) end)
+	if Ok then Show("from-" .. Name) else print("from-" .. Name .. " error " .. P.err(Refusal)) end
 end
 P.sync()
 table.clear(Log)
@@ -82,11 +82,11 @@ end)
 Show("from-legacy-spawn")
 P.sync()
 table.clear(Log)
-RunService:BindToRenderStep("parity-chain", 100, function()
+local Bound, Unbound = pcall(RunService.BindToRenderStep, RunService, "parity-chain", 100, function()
 	RunService:UnbindFromRenderStep("parity-chain")
 	Chain("c")
 end)
-Show("from-bindtorenderstep")
+if Bound then Show("from-bindtorenderstep") else print("from-bindtorenderstep error " .. P.err(Unbound)) end
 for _, Connection in Marks do
 	Connection:Disconnect()
 end
@@ -124,7 +124,7 @@ P.sync()
 local Messages = {}
 local Listener = LogService.MessageOut:Connect(function(Message, Kind)
 	if string.find(Message, "e%-entrancy") or string.find(Message, "depth") then
-		table.insert(Messages, tostring(Kind) .. " " .. Message)
+		table.insert(Messages, tostring(Kind) .. " " .. (string.split(Message, "\n"))[1])
 	end
 end)
 local Event = Instance.new("BindableEvent")

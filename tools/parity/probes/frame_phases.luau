@@ -1,4 +1,5 @@
--- The order of a client frame's events and where queued work (deferred threads, waits, delays) runs between them.
+-- The order of a client frame's events and where queued work (deferred threads, waits, delays) runs between them. On a server,
+-- which refuses RenderStepped, the same for the events it has.
 local RunService = game:GetService("RunService")
 P.sync()
 
@@ -10,16 +11,23 @@ local Connections = {}
 local Events = { "PreRender", "RenderStepped", "PreAnimation", "Stepped", "PreSimulation", "PostSimulation", "Heartbeat" }
 local Recording = false
 for _, Name in Events do
-	table.insert(Connections, RunService[Name]:Connect(function()
-		if not Recording then
-			return
-		end
-		Note(Name)
-		-- where a deferred thread queued by this handler runs
-		task.defer(function()
-			Note("d<" .. Name)
+	local Ok, Connection = pcall(function()
+		return RunService[Name]:Connect(function()
+			if not Recording then
+				return
+			end
+			Note(Name)
+			-- where a deferred thread queued by this handler runs
+			task.defer(function()
+				Note("d<" .. Name)
+			end)
 		end)
-	end))
+	end)
+	if Ok then
+		table.insert(Connections, Connection)
+	else
+		print("connect " .. Name .. " error " .. P.err(Connection))
+	end
 end
 RunService:BindToRenderStep("parity-first", Enum.RenderPriority.First.Value, function()
 	if Recording then
@@ -178,8 +186,10 @@ local Two = RunService.Stepped:Once(function(...)
 	local A, B = ...
 	table.insert(Args, "Stepped " .. select("#", ...) .. " " .. type(A) .. " " .. type(B) .. " " .. tostring(B > 0 and B < 0.1))
 end)
-local Three = RunService.RenderStepped:Once(function(...)
-	table.insert(Args, "RenderStepped " .. select("#", ...) .. " " .. type((...)))
+local HasThree, Three = pcall(function()
+	return RunService.RenderStepped:Once(function(...)
+		table.insert(Args, "RenderStepped " .. select("#", ...) .. " " .. type((...)))
+	end)
 end)
 local Four = RunService.PreSimulation:Once(function(...)
 	table.insert(Args, "PreSimulation " .. select("#", ...))
@@ -197,6 +207,6 @@ task.wait()
 task.wait()
 table.sort(Args)
 print("args " .. table.concat(Args, ","))
-print("once-connected " .. tostring(One.Connected) .. tostring(Two.Connected) .. tostring(Three.Connected))
+print("once-connected " .. tostring(One.Connected) .. tostring(Two.Connected) .. (if HasThree then tostring(Three.Connected) else " RenderStepped error " .. P.err(Three)))
 print("render-step errors " .. P.try(RunService.BindToRenderStep, RunService, "x", "high", function() end))
 print("unbind-missing " .. P.try(RunService.UnbindFromRenderStep, RunService, "never-bound"))
