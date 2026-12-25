@@ -941,6 +941,14 @@ impl ModelPlan {
                     }
                 }
             }
+            // (a SpecialMesh's TextureId comes after its MeshType in a file: derived::copied_file_mesh)
+            let texture = K::TextureId as NameId;
+            if own.iter().any(|(name, value)| *name == texture && matches!(value, Converted::Value(PlanVal::Text(id)) if id.len > 0))
+                && let Some(Value::EnumItem(file_mesh)) = crate::derived::file_mesh(reflection, class, texture)
+            {
+                own.retain(|(name, _)| *name != K::MeshType as NameId);
+                own.push((K::MeshType as NameId, Converted::Value(PlanVal::EnumItem(file_mesh))));
+            }
             // (sorted by name, as storing them one by one leaves them)
             crate::sort::by_key(&mut own, |(name, _)| *name);
             // (a file that names a constrained value's Value and `value`)
@@ -1457,6 +1465,8 @@ impl ModelPlan {
             let (name, value) = crate::services::clock::mounted(reflection, class, name, value);
             core::raw_set_silent(state, reflection, target, name, value);
         }
+        // (the file `rojo build` writes holds the merged values)
+        crate::derived::copied_file_mesh(state, reflection, target, &[K::TextureId]);
         let attributes: Vec<(Str, Value)> = self.attributes[extra.attributes.range()]
             .iter()
             .filter_map(|attribute| match attribute.get() {
