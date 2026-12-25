@@ -347,19 +347,39 @@ impl Cx<'_> {
         parsed
     }
 
-    /// A rule's selector composed with its ancestor rules' (a rule's list base is its parent rule, past Folders)
+    /// The rule whose list `rule` is in (past Folders), if it is a rule's and not a sheet's
+    fn parent_rule(&self, state: &State, rule: InstanceId) -> Option<InstanceId> {
+        super::lists::base_of(state, &self.names, state.dom.at(rule).parent).filter(|&base| state.dom.at(base).class == self.names.rule)
+    }
+
+    /// A rule's selector composed with its ancestor rules'
     fn selector(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, rule: InstanceId) -> Rc<Selector> {
         if let Some(found) = self.composed.get(&rule) {
             return found.clone();
         }
-        let own = self.own_selector(state, rules, rule);
-        let base = super::lists::base_of(state, &self.names, state.dom.at(rule).parent);
-        let composed = match base {
-            Some(parent) if state.dom.at(parent).class == self.names.rule => {
-                let parent = self.selector(state, rules, parent);
-                Rc::new(selector::compose(self.reflection, &parent, &own))
+        // up to the nearest ancestor whose selector is known, then down again
+        let (mut above, mut waiting) = (None, Vec::new());
+        let mut at = self.parent_rule(state, rule);
+        while let Some(ancestor) = at {
+            above = self.composed.get(&ancestor).cloned();
+            if above.is_some() {
+                break;
             }
-            _ => own,
+            waiting.push(ancestor);
+            at = self.parent_rule(state, ancestor);
+        }
+        while let Some(ancestor) = waiting.pop() {
+            above = Some(self.compose(state, rules, ancestor, above));
+        }
+        self.compose(state, rules, rule, above)
+    }
+
+    /// Composes and keeps a rule's selector, `above` its parent rule's
+    fn compose(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, rule: InstanceId, above: Option<Rc<Selector>>) -> Rc<Selector> {
+        let own = self.own_selector(state, rules, rule);
+        let composed = match above {
+            Some(above) => Rc::new(selector::compose(self.reflection, &above, &own)),
+            None => own,
         };
         self.composed.insert(rule, composed.clone());
         composed
@@ -434,16 +454,15 @@ impl Cx<'_> {
     }
 
     /// The token scope of a sheet's rules: the sheet, then the sheets it derives from (a later derive first), each once
-    fn sheet_scope(&self, state: &State, sheet: InstanceId, out: &mut Vec<InstanceId>) {
-        if out.contains(&sheet) {
-            return;
-        }
-        out.push(sheet);
-        for derive in derives_of(state, sheet).into_iter().rev() {
-            if let Some(derived) = self.derived(state, derive) {
-                self.sheet_scope(state, derived, out);
+    fn sheet_scope(&self, state: &State, sheet: InstanceId) -> Vec<InstanceId> {
+        let (mut scope, mut seen, mut waiting) = (Vec::new(), FxHashSet::default(), vec![sheet]);
+        while let Some(at) = waiting.pop() {
+            if seen.insert(at) {
+                scope.push(at);
+                waiting.extend(derives_of(state, at).into_iter().filter_map(|derive| self.derived(state, derive)));
             }
         }
+        scope
     }
 
     /// A derive's sheet, if it is a sheet in the DataModel
@@ -479,47 +498,70 @@ impl Cx<'_> {
             return found.clone();
         }
         let mut cascade = Cascade::default();
-        let mut seen = FxHashSet::default();
-        self.flatten(state, &mut pass.rules, sheet, &mut seen, &mut cascade);
+        self.flatten(state, &mut pass.rules, sheet, &mut cascade);
         cascade.index();
         let cascade = Rc::new(cascade);
         pass.cascades.insert(sheet, cascade.clone());
         cascade
     }
 
-    fn flatten(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, sheet: InstanceId, seen: &mut FxHashSet<InstanceId>, out: &mut Cascade) {
-        if !seen.insert(sheet) {
-            return;
+    /// The rules of a sheet's cascade: those of the sheets it derives from in derive order, each sheet's after the ones below it, then its
+    /// own. A sheet reached twice counts the first time.
+    fn flatten(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, sheet: InstanceId, out: &mut Cascade) {
+        enum Step {
+            Sheet(InstanceId),
+            Away(InstanceId),
+            Rules(InstanceId),
         }
-        out.members.push((sheet, true));
-        for derive in derives_of(state, sheet) {
-            match self.derived(state, derive) {
-                Some(derived) => self.flatten(state, rules, derived, seen, out),
-                // (a sheet outside the DataModel: kept as a member, so its coming in makes the cascade again)
-                None => {
-                    if let Some(away) = state.dom.raw_get(derive, self.names.style_sheet).and_then(Value::as_instance)
-                        && state.dom.get(away).is_some_and(|instance| instance.class == self.names.sheet)
-                    {
-                        out.members.push((away, false));
+        let mut seen = FxHashSet::default();
+        // the next step last
+        let mut steps = vec![Step::Sheet(sheet)];
+        while let Some(step) = steps.pop() {
+            match step {
+                Step::Sheet(sheet) => {
+                    if !seen.insert(sheet) {
+                        continue;
+                    }
+                    out.members.push((sheet, true));
+                    steps.push(Step::Rules(sheet));
+                    for derive in derives_of(state, sheet).into_iter().rev() {
+                        if let Some(derived) = self.derived(state, derive) {
+                            steps.push(Step::Sheet(derived));
+                        } else if let Some(away) = state.dom.raw_get(derive, self.names.style_sheet).and_then(Value::as_instance)
+                            && state.dom.get(away).is_some_and(|instance| instance.class == self.names.sheet)
+                        {
+                            steps.push(Step::Away(away));
+                        }
                     }
                 }
+                // (a sheet outside the DataModel: kept as a member, so its coming in makes the cascade again)
+                Step::Away(sheet) => out.members.push((sheet, false)),
+                Step::Rules(sheet) => self.compile_sheet(state, rules, sheet, out),
             }
-        }
-        let mut scope = Vec::new();
-        self.sheet_scope(state, sheet, &mut scope);
-        for rule in rules_of(state, sheet) {
-            self.compile(state, rules, rule, &scope, &mut Vec::new(), out);
         }
     }
 
-    /// A rule (then its nested rules) into the cascade; `ancestors` its ancestor rules, nearest last
-    fn compile(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, rule: InstanceId, sheet_scope: &[InstanceId], ancestors: &mut Vec<InstanceId>, out: &mut Cascade) {
+    /// A sheet's rules into the cascade, each before its nested rules
+    fn compile_sheet(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, sheet: InstanceId, out: &mut Cascade) {
+        // the rules still to come, the next one last, each with how many ancestor rules it has
+        let mut waiting: Vec<(InstanceId, usize)> = rules_of(state, sheet).into_iter().rev().map(|rule| (rule, 0)).collect();
+        if waiting.is_empty() {
+            return;
+        }
+        let sheet_scope = self.sheet_scope(state, sheet);
+        let mut ancestors = Vec::new();
+        while let Some((rule, depth)) = waiting.pop() {
+            ancestors.truncate(depth);
+            self.compile(state, rules, rule, &sheet_scope, &ancestors, out);
+            ancestors.push(rule);
+            waiting.extend(rules_of(state, rule).into_iter().rev().map(|nested| (nested, depth + 1)));
+        }
+    }
+
+    /// A rule into the cascade; `ancestors` its ancestor rules, nearest last
+    fn compile(&mut self, state: &State, rules: &mut FxHashMap<InstanceId, RuleCache>, rule: InstanceId, sheet_scope: &[InstanceId], ancestors: &[InstanceId], out: &mut Cascade) {
         let selector = self.selector(state, rules, rule);
         let props = self.props(state, rules, rule);
-        let mut scope: Vec<InstanceId> = Vec::with_capacity(1 + ancestors.len() + sheet_scope.len());
-        scope.push(rule);
-        scope.extend(ancestors.iter().rev().copied());
-        scope.extend_from_slice(sheet_scope);
         let (mut groups, mut pseudo): (Vec<Group>, Vec<PseudoGroup>) = (Vec::new(), Vec::new());
         if selector.valid {
             for group in &selector.groups {
@@ -556,6 +598,10 @@ impl Cx<'_> {
             }
         }
         if !groups.is_empty() || !pseudo.is_empty() {
+            let mut scope: Vec<InstanceId> = Vec::with_capacity(1 + ancestors.len() + sheet_scope.len());
+            scope.push(rule);
+            scope.extend(ancestors.iter().rev().copied());
+            scope.extend_from_slice(sheet_scope);
             let props = props
                 .iter()
                 .map(|(written, value)| Prop {
@@ -574,11 +620,6 @@ impl Cx<'_> {
                 applied: std::cell::RefCell::new(Vec::new()),
             });
         }
-        ancestors.push(rule);
-        for nested in rules_of(state, rule) {
-            self.compile(state, rules, nested, sheet_scope, ancestors, out);
-        }
-        ancestors.pop();
     }
 
     /// Computes and caches the cast property values and failed-cast reasons for `(rule, class)`.

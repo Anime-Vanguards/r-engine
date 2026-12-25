@@ -50,24 +50,26 @@ pub(crate) fn base_of(state: &State, names: &Names, mut parent: Option<InstanceI
 /// The instances of `class` (rules or derives) in `base`'s list, in the tree's order, each with when it entered the list: the latest
 /// move of it and of the Folders between it and the base (a rule's list reaches through Folders, a sheet's derives do not)
 fn listed(state: &State, class: ClassId, base: InstanceId) -> Vec<(InstanceId, u64)> {
-    fn walk(state: &State, names: &Names, class: ClassId, at: InstanceId, entered: u64, out: &mut Vec<(InstanceId, u64)>) {
-        let styles = &state.styles;
-        for &child in state.dom.at(at).children.iter() {
-            let kind = state.dom.at(child).class;
-            if kind != class && (kind != names.folder || class == names.derive) {
-                continue;
-            }
-            let entry = styles.entered.get(&child).map_or(entered, |&moved| moved.max(entered));
-            if kind == names.folder {
-                walk(state, names, class, child, entry, out);
-            } else if !styles.stray.contains(&child) {
-                out.push((child, entry));
-            }
-        }
-    }
     let mut out = Vec::new();
-    if let Some(names) = state.styles.names {
-        walk(state, &names, class, base, 0, &mut out);
+    let Some(names) = state.styles.names else { return out };
+    let styles = &state.styles;
+    // the children still to come of the base and of each Folder down to the one being read, with when that Folder entered the list
+    let mut open = vec![(state.dom.at(base).children.iter(), 0)];
+    while let Some((children, entered)) = open.last_mut() {
+        let Some(&child) = children.next() else {
+            open.pop();
+            continue;
+        };
+        let kind = state.dom.at(child).class;
+        if kind != class && (kind != names.folder || class == names.derive) {
+            continue;
+        }
+        let entry = styles.entered.get(&child).map_or(*entered, |&moved| moved.max(*entered));
+        if kind == names.folder {
+            open.push((state.dom.at(child).children.iter(), entry));
+        } else if !styles.stray.contains(&child) {
+            out.push((child, entry));
+        }
     }
     out
 }

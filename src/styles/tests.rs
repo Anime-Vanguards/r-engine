@@ -1705,3 +1705,70 @@ fn a_gradient_sits_under_a_stroke_pseudo_instance() {
         assert!(super::pseudo(&state, id).iter().all(|p| p.class != gradient), "{name}: the gradient is the stroke's, not the frame's");
     }
 }
+
+/// A rule under thousands of Folders, rules nested thousands deep and a sheet at the end of thousands of derives are found as short
+/// chains are, on a test thread's stack: the walks over nested style instances keep a list of their own and call themselves no deeper.
+/// A nested rule past a selector's 256 segments has an error, and so have the rules below it; those above it match.
+#[test]
+fn long_chains_of_style_instances_resolve() {
+    let (lua, engine) = start_play();
+    let output = run_in(
+        &lua,
+        &engine,
+        r##"
+        local Storage = game:GetService("ReplicatedStorage")
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Storage
+        local function rule(Selector, Shown, Parent)
+            local Rule = Instance.new("StyleRule")
+            Rule.Selector = Selector
+            Rule:SetProperty("BackgroundTransparency", Shown)
+            Rule.Parent = Parent
+            return Rule
+        end
+        local Folder = Sheet
+        for _ = 1, 8000 do
+            local Inner = Instance.new("Folder")
+            Inner.Parent = Folder
+            Folder = Inner
+        end
+        rule("#Foldered", 0.25, Folder)
+        local First = rule("#Nested", 0.5, Sheet)
+        local Second = rule("> #Inside", 0.125, First)
+        local Last = Second
+        for _ = 1, 5000 do
+            Last = rule("> Frame", 1, Last)
+        end
+        local Derived = Sheet
+        for _ = 1, 5000 do
+            local Below = Instance.new("StyleSheet")
+            Below.Parent = Storage
+            local Derive = Instance.new("StyleDerive")
+            Derive.StyleSheet = Below
+            Derive.Parent = Derived
+            Derived = Below
+        end
+        rule("#Derived", 0.75, Derived)
+        local Gui = Instance.new("ScreenGui")
+        local Shown = {}
+        for Index, Name in { "Foldered", "Nested", "Inside", "Derived" } do
+            local Frame = Instance.new("Frame")
+            Frame.Name = Name
+            Frame.Parent = if Name == "Inside" then Shown[2] else Gui
+            Shown[Index] = Frame
+        end
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        for Index, Frame in Shown do
+            Shown[Index] = Frame:GetStyled("BackgroundTransparency")
+        end
+        print(table.concat(Shown, " "), First.SelectorError == "" and Second.SelectorError == "", Last.SelectorError)
+        "##,
+        0.2,
+    );
+    assert_eq!(output, ["print: 0.25 0.5 0.125 0.75 true Ancestor StyleRule has invalid selector."]);
+}
