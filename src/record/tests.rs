@@ -1691,6 +1691,102 @@ fn what_a_viewport_frames_camera_holds_is_recorded_in_the_frame() {
     assert_eq!(motion.len(), 1, "the spinning icon's motion: {}", playback["motion"]);
 }
 
+/// A ViewportFrame's recorded camera is its CurrentCamera's at every frame: before the camera first moves (the frame's own
+/// CameraCFrame and CameraFieldOfView, which no script can read, were recorded as the identity and 0 there), when the frame comes
+/// back, moved meanwhile or not, and once it is given another camera, whatever the first one does then.
+#[test]
+fn a_viewport_frames_recorded_camera_is_its_current_cameras() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local Portal = Instance.new("Part")
+        Portal.Name = "Portal"
+        Portal.Anchored = true
+        Portal.Parent = workspace
+        local function Window(Name: string)
+            local Gui = Instance.new("SurfaceGui")
+            Gui.Name = Name
+            Gui.Parent = Portal
+            local Camera = Instance.new("Camera")
+            Camera.CFrame = CFrame.new(5, 6, 7)
+            Camera.FieldOfView = 40
+            Camera.Parent = Gui
+            local Frame = Instance.new("ViewportFrame")
+            Frame.CurrentCamera = Camera
+            Frame.Parent = Gui
+            return Gui, Camera, Frame
+        end
+        local _, Moved = Window("Moves")
+        local Still = Window("Still")
+        local Away, AwayCamera = Window("Away")
+        local _, Old, Given = Window("Given")
+        task.spawn(function()
+            for _ = 1, 3 do task.wait() end
+            Still.Parent = nil
+            Away.Parent = nil
+            local New = Instance.new("Camera")
+            New.CFrame = CFrame.new(1, 2, 3)
+            New.FieldOfView = 50
+            New.Parent = Given
+            Given.CurrentCamera = New
+            task.wait()
+            AwayCamera.CFrame = CFrame.new(8, 6, 7)
+            AwayCamera.FieldOfView = 30
+            Old.CFrame = CFrame.new(-9, -9, -9)
+            task.wait()
+            Still.Parent = Portal
+            Away.Parent = Portal
+            for Step = 1, 3 do
+                Moved.CFrame = CFrame.new(5 + Step, 6, 7)
+                task.wait()
+            end
+        end)
+        "#,
+        12,
+    );
+    // the values a frame's camera takes over the recording, first the one it appears with in the scene file
+    let poses = |window: &str| -> Vec<([f64; 3], f64)> {
+        let frame = instance(&scene, &["Portal", window, "ViewportFrame"]);
+        let Some(Variant::CFrame(cframe)) = frame.properties.get(&rbx_dom_weak::ustr("CameraCFrame")) else { panic!("no CameraCFrame") };
+        let Some(Variant::Float32(fov)) = frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")) else { panic!("no CameraFieldOfView") };
+        let mut place = [cframe.position.x as f64, cframe.position.y as f64, cframe.position.z as f64];
+        let mut fov = *fov as f64;
+        let target = format!("Portal.{window}.ViewportFrame");
+        let mut changes: Vec<(f64, &str, Json)> = Vec::new();
+        for tween in find(&playback["tweens"], |t| t["target"] == target.as_str()) {
+            let property = tween["property"].as_str().unwrap();
+            changes.extend(tween["keys"].as_array().unwrap().iter().map(|key| (key["at"].as_f64().unwrap(), property, key["value"].clone())));
+        }
+        for action in find(&playback["actions"], |a| a["target"] == target.as_str() && a["set"].is_object()) {
+            changes.extend(action["set"].as_object().unwrap().iter().map(|(property, value)| (action["at"].as_f64().unwrap(), property.as_str(), value.clone())));
+        }
+        changes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut poses = vec![(place, fov)];
+        let mut at = f64::MIN;
+        for (time, property, value) in &changes {
+            match *property {
+                "CameraCFrame" => place = [0usize, 1, 2].map(|axis| value[axis].as_f64().unwrap()),
+                "CameraFieldOfView" => fov = value.as_f64().unwrap(),
+                _ => continue,
+            }
+            // (a frame's changes together are one pose)
+            if *time == at {
+                poses.pop();
+            }
+            at = *time;
+            poses.push((place, fov));
+        }
+        poses.dedup();
+        poses
+    };
+    let start = ([5.0, 6.0, 7.0], 40.0);
+    let moves = poses("Moves");
+    assert_eq!((moves[0], *moves.last().unwrap()), (start, ([8.0, 6.0, 7.0], 40.0)), "{playback}");
+    assert!(moves.iter().all(|(place, fov)| (5.0..=8.0).contains(&place[0]) && place[1..] == [6.0, 7.0] && *fov == 40.0), "{moves:?}");
+    assert_eq!(poses("Still"), [start], "{playback}");
+    assert_eq!(poses("Away"), [start, ([8.0, 6.0, 7.0], 30.0)], "{playback}");
+    assert_eq!(poses("Given"), [start, ([1.0, 2.0, 3.0], 50.0)], "{playback}");
+}
+
 /// BillboardGuis in the PlayerGui draw on whatever they are adorned to in the world, as Roblox draws
 /// them: an invisible HumanoidRootPart (an emote can hang its portrait on one), an attachment, a
 /// part in the CurrentCamera, a part that enters the world after the GUI. The Adornee may be written

@@ -732,7 +732,7 @@ struct GraphOpen {
     epoch: u32,
     last: GraphLast,
     /// Where its last row put the playhead, and when (a closing row carries where it played to)
-    position: f64,
+    pub position: f64,
     time: f64,
     /// Where it ends unless looped ([`crate::services::audio::GraphVoice::until`]): an `end` row's playhead
     until: f64,
@@ -753,7 +753,7 @@ pub struct SoundRowSer<'a>(#[doc(hidden)] pub &'a SoundRow, #[doc(hidden)] pub &
 struct EmitterSer<'a> {
     kind: &'static str,
     pub path: &'a str,
-    position: [f64; 3],
+    pub position: [f64; 3],
 }
 
 impl Serialize for EmitterSer<'_> {
@@ -847,7 +847,7 @@ fn advanced(row: &SoundRow, regions: &[[f64; 2]], now: f64, length: Option<f64>)
 struct Spot {
     kind: EmitterKind,
     parent: InstanceId,
-    position: [f64; 3],
+    pub position: [f64; 3],
     mode: &'static str,
     min: f64,
     max: f64,
@@ -1035,7 +1035,8 @@ impl Records {
         self.len() == 0
     }
 
-    fn push(&mut self, record: Record) {
+    #[doc(hidden)]
+    pub fn push(&mut self, record: Record) {
         match self.blocks.last_mut() {
             Some(last) if last.len() < Self::BLOCK => last.push(record),
             _ => {
@@ -1270,8 +1271,8 @@ pub struct Inner {
     screens: FxHashMap<InstanceId, InstanceId>,
     /// Per class: how the walk takes it (SKIPPED, CLOSED)
     walks_by_class: Vec<Option<Walk>>,
-    /// The ViewportFrame records each camera is the CurrentCamera of (their CameraCFrame and
-    /// CameraFieldOfView follow it; a window's is skewed every frame to look through its face)
+    /// The ViewportFrame records each camera is, or was, the CurrentCamera of (their CameraCFrame and CameraFieldOfView
+    /// follow the one they have: [`follow_camera`]; a window's is skewed every frame to look through its face)
     viewports: FxHashMap<InstanceId, Vec<usize>>,
     /// Whether the run is a client's (it has a local player): only a client's recording keeps players, teams and switches
     client: bool,
@@ -3121,7 +3122,9 @@ fn every_gui_property() -> bool {
 /// player's name tag that turns its frames' AutomaticSize off once its layout is measured kept auto-sizing in r-object, its
 /// name drawn 118 GUI pixels right of the head). An enum is stepped (no value lies between two of its items), and so is a
 /// font (a FontFace: `encode::to_json`); a value playback cannot set is left out where it is read ([`current`]); a
-/// reference is a reference's, and a Content is its string sibling's view, which the list names where it is drawn.
+/// reference is a reference's, and a Content is its string sibling's view, which the list names where it is drawn. One no
+/// script can read or write (a ViewportFrame's CameraCFrame and CameraFieldOfView: [`follow_camera`]) is left out too: the
+/// instance never holds it, so reading it gives its type's zero.
 fn gui_properties(inner: &mut Inner, engine: &Engine, class: ClassId, list: &mut Vec<(NameId, Track, Option<NameId>)>) {
     let reserved = |property: &str| matches!(property, "Parent" | "Name" | "ClassName" | "Tags" | "Attributes" | "Source");
     for (property, data_type) in encode::serialized_properties(class_name(engine, class)) {
@@ -3136,7 +3139,7 @@ fn gui_properties(inner: &mut Inner, engine: &Engine, class: ClassId, list: &mut
             continue;
         }
         let Some(name) = engine.reflection.name_id(property) else { continue };
-        if list.iter().any(|(listed, _, _)| *listed == name) || engine.reflection.class_property(class, name).is_none() {
+        if list.iter().any(|(listed, _, _)| *listed == name) || engine.reflection.class_property(class, name).is_none_or(|property| !property.scriptable) {
             continue;
         }
         inner.property_names.insert(name, property.to_string());
@@ -3309,6 +3312,27 @@ fn camera_values(state: &State, engine: &Engine, camera: InstanceId) -> Vec<(Nam
     values
 }
 
+/// A recorded ViewportFrame's camera values as its CurrentCamera has them now: when that camera moves, when the frame is given
+/// another and when the frame comes back (nothing was followed while it was away). A camera it no longer looks through moves
+/// nothing.
+fn follow_camera(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
+    let Some(camera) = viewport_camera(state, engine, inner.records[index].id) else { return };
+    let frames = inner.viewports.entry(camera).or_default();
+    if !frames.contains(&index) {
+        frames.push(index);
+    }
+    let frame = inner.frame;
+    for (property, _, json) in camera_values(state, engine, camera) {
+        let changed = {
+            let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+            change_with_cursor(&mut inner.records[index], property, Track::Plain, json, frame, cursor)
+        };
+        if changed {
+            inner.mark_touched(index);
+        }
+    }
+}
+
 /// A Camera in the world, outside any GUI (`id` is in the Workspace): not recorded itself, but what is parented to it is drawn
 /// in the world as Roblox draws it (local-only content, such as a game's client-only world folders), recorded as roots. Measured
 /// on a rendered 0.747 client (Roblox): the children of a Camera in the Workspace draw whether it is the CurrentCamera or
@@ -3392,7 +3416,8 @@ impl TerrainClouds {
     }
 
     /// Every Clouds in the Workspace's Terrain, in order
-    fn all(self, state: &State) -> impl Iterator<Item = InstanceId> + '_ {
+    #[doc(hidden)]
+    pub fn all(self, state: &State) -> impl Iterator<Item = InstanceId> + '_ {
         let terrain = state.dom.children_of(self.workspace).iter().copied().find(|&child| state.dom.at(child).class == self.terrain);
         terrain.into_iter().flat_map(|terrain| state.dom.children_of(terrain).iter().copied()).filter(move |&child| state.dom.at(child).class == self.clouds)
     }
@@ -4640,6 +4665,9 @@ fn resample(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
             }
         }
     }
+    if class_name(engine, class) == "ViewportFrame" {
+        follow_camera(inner, state, engine, index);
+    }
 }
 
 fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
@@ -5644,35 +5672,13 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         if has_viewports && (Some(name) == camera_names.0 || Some(name) == camera_names.1) && let Some(frames) = inner.viewports.get(&id).cloned() {
             for index in frames {
                 if inner.present.get(index).copied().unwrap_or(false) {
-                    for (property, _, json) in camera_values(state, engine, id) {
-                        let changed = {
-                            let cursor = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
-                            change_with_cursor(&mut inner.records[index], property, Track::Plain, json, frame, cursor)
-                        };
-                        if changed {
-                            inner.mark_touched(index);
-                        }
-                    }
+                    follow_camera(inner, state, engine, index);
                 }
             }
             continue;
         }
         if Some(name) == camera_names.2 && let Some(&index) = inner.by_id.get(&id) {
-            if let Some(camera) = viewport_camera(state, engine, id) {
-                let entry = inner.viewports.entry(camera).or_default();
-                if !entry.contains(&index) {
-                    entry.push(index);
-                }
-                for (property, _, json) in camera_values(state, engine, camera) {
-                    let changed = {
-                        let cursor = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
-                        change_with_cursor(&mut inner.records[index], property, Track::Plain, json, frame, cursor)
-                    };
-                    if changed {
-                        inner.mark_touched(index);
-                    }
-                }
-            }
+            follow_camera(inner, state, engine, index);
             continue;
         }
         let clouds = inner.terrain_clouds.is_some_and(|found| found.holds(state, id));

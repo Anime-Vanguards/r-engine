@@ -117,6 +117,7 @@ pub mod animation {
 }
 pub mod record {
     pub use ::serde_json::json;
+    pub use ::rbx_dom_weak::ustr;
     pub use r_engine::record::*;
     pub use r_engine::record::encode::to_json;
     pub use r_engine::world::frame;
