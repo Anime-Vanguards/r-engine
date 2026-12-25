@@ -404,10 +404,12 @@ enum Visibility {
 #[doc(hidden)]
 pub struct Record {
     id: InstanceId,
-    class: ClassId,
+    #[doc(hidden)]
+    pub class: ClassId,
     class_name: String,
     /// The copy's name in the scene (unique among its siblings)
-    name: String,
+    #[doc(hidden)]
+    pub name: String,
     #[doc(hidden)]
     pub path: String,
     parent: Option<usize>,
@@ -971,14 +973,14 @@ struct SerializedProp {
 struct ExtraProp {
     kept: KeptDefault<Variant>,
     dom_name: Ustr,
-    name: NameId,
+    pub name: NameId,
     sibling: Option<NameId>,
     engine_type: crate::reflection::EngineType,
 }
 
 struct TrackedProp {
     kept: KeptDefault<[u64; 2]>,
-    name: NameId,
+    pub name: NameId,
     track: Track,
     sibling: Option<NameId>,
     is_content_id: bool,
@@ -6659,7 +6661,7 @@ pub fn motion_allowance(component: usize, value: f64) -> f64 {
 #[derive(Serialize)]
 struct EnabledAction<'a> {
     at: f64,
-    class: &'a str,
+    pub class: &'a str,
     enabled: bool,
     target: &'a str,
 }
@@ -6667,7 +6669,7 @@ struct EnabledAction<'a> {
 #[derive(Serialize)]
 struct TimeScaleAction<'a> {
     at: f64,
-    class: &'a str,
+    pub class: &'a str,
     target: &'a str,
     #[serde(rename = "timeScale")]
     time_scale: &'a Json,
@@ -6696,7 +6698,7 @@ struct EmitAction<'a> {
     at: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     cframe: Option<[f64; 12]>,
-    class: &'a str,
+    pub class: &'a str,
     emit: u64,
     #[serde(rename = "partSize", skip_serializing_if = "Option::is_none")]
     part_size: Option<[f64; 3]>,
@@ -6706,7 +6708,7 @@ struct EmitAction<'a> {
 #[derive(Serialize)]
 struct ClearAction<'a> {
     at: f64,
-    class: &'a str,
+    pub class: &'a str,
     clear: bool,
     target: &'a str,
 }
@@ -6721,7 +6723,7 @@ struct ParentAction<'a> {
 #[derive(Serialize)]
 struct StageAction<'a> {
     at: f64,
-    class: &'a str,
+    pub class: &'a str,
     parent: &'a str,
     target: &'a str,
 }
