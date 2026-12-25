@@ -1121,3 +1121,97 @@ Frames(1)
     near(ears[0].as_f64().unwrap(), ears[1].as_f64().unwrap(), "in front: centred");
     assert!(rows.iter().all(|row| row.get("effects").is_none()), "{rows:?}");
 }
+
+/// Depth-layered routing handles 26-stage 0.6/0.4 reconvergent chains (`2^26` paths) both flat and
+/// through an `AudioEmitter -> AudioListener` pair with live gain mutations, and keeps dead-end
+/// effect discovery bounded at depth 64 vs 65.
+#[test]
+fn layered_routing_handles_26_stage_flat_and_emitter_chains_and_depth_64_effects() {
+    let events = record_graph(
+        "graph-layered-stereo",
+        r#"
+local function Chain(Start, Prefix, Stages)
+	local Prev, First = Start, nil
+	for I = 1, Stages do
+		local Bus = Node("AudioFader", Prefix .. "B" .. I)
+		local Dry = Node("AudioFader", Prefix .. "A" .. I, workspace, { Volume = 0.6 })
+		local Wet = Node("AudioFader", Prefix .. "W" .. I, workspace, { Volume = 0.4 })
+		if I == 1 then First = Dry end
+		Wire(Prev, Dry) Wire(Dry, Bus)
+		Wire(Prev, Wet) Wire(Wet, Bus)
+		Prev = Bus
+	end
+	return Prev, First
+end
+local Out = Node("AudioDeviceOutput", "Out", game:GetService("SoundService"))
+local LP = Node("Part", "LP", workspace, { Anchored = true, CFrame = CFrame.new() })
+local EP = Node("Part", "EP", workspace, { Anchored = true, CFrame = CFrame.new(6, 0, -8) })
+local L = Node("AudioListener", "L", LP)
+Wire(L, Out)
+
+-- 1. 26-stage flat chain + dead-end effects at depth 64 (included) vs 65 (excluded)
+local FlatIn = Node("AudioFader", "FlatIn")
+local FlatTail, FlatDry = Chain(FlatIn, "F", 26)
+Wire(FlatTail, Out)
+local Flat = Player(TWO, "Flat")
+Wire(Flat, FlatIn)
+local Dead = Flat
+for I = 1, 63 do
+	local F = Node("AudioFader", "DStem" .. I)
+	Wire(Dead, F)
+	Dead = F
+end
+local Eff64 = Node("AudioReverb", "Eff64")
+Wire(Dead, Eff64)
+Wire(Eff64, Node("AudioChorus", "Eff65"))
+
+-- 2. 26-stage chain through an AudioEmitter -> AudioListener pair
+local EmitIn = Node("AudioFader", "EmitIn")
+local EmitTail, EmitDry = Chain(EmitIn, "E", 26)
+local Emitter = Node("AudioEmitter", "E", EP)
+Wire(EmitTail, Emitter)
+local Spatial = Player(TWO, "Spatial")
+Wire(Spatial, EmitIn)
+
+Flat:Play() Spatial:Play()
+Frames(3)
+FlatDry.Volume = 0.1
+EmitDry.Volume = 0.1
+Frames(3)
+FlatDry.Volume = 0.6
+EmitDry.Volume = 0.6
+Frames(3)
+Eff64.Bypass = true
+Frames(3)
+Flat:Stop() Spatial:Stop()
+Frames(2)
+"#,
+        0.5,
+    );
+    let rows = rows(&events);
+    assert_eq!(
+        brief(&rows),
+        [
+            "play 1 Flat", "play 2 Spatial",
+            "set 1 Flat", "set 2 Spatial",
+            "set 1 Flat", "set 2 Spatial",
+            "set 1 Flat",
+            "stop 1 Flat", "stop 2 Spatial",
+        ]
+    );
+    let gains: Vec<f64> = rows.iter().map(|row| number(row, "groupVolume")).collect();
+    assert_eq!(gains, [1.0, 0.0, 0.5, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]);
+    for idx in [0, 2, 4] {
+        assert_eq!(rows[idx]["effects"], serde_json::json!(["AudioReverb"]), "{}", rows[idx]);
+    }
+    for idx in [1, 3, 5, 6, 7, 8] {
+        assert!(rows[idx].get("effects").is_none(), "{}", rows[idx]);
+    }
+    for idx in [0, 2, 4, 6, 7] {
+        assert!(rows[idx].get("ears").is_none(), "{}", rows[idx]);
+    }
+    for idx in [1, 5, 8] {
+        assert_eq!(rows[idx]["ears"], serde_json::json!([0.17889, 0.35777]), "{}", rows[idx]);
+    }
+    assert_eq!(rows[3]["ears"], serde_json::json!([0.08944, 0.17889]), "{}", rows[3]);
+}

@@ -1400,65 +1400,123 @@ fn outgoing(state: &State, audio: &Audio) -> Outgoing {
     outgoing
 }
 
+const MAX_ROUTE_DEPTH: usize = 64;
+
+#[derive(Clone, Copy)]
+enum RouteNode { Output, Sink, Pass, Fader(f64), Emitter }
+
+/// Per-node gains at one depth: flat paths and paths past an emitter-listener pair (combined fader gain for any later emitter,
+/// plus each ear's share). None: absent; Some(0): silent.
+#[derive(Clone, Copy, Default)]
+struct Signal { flat: Option<f64>, spatial: Option<(f64, [f64; 2])> }
+
+impl Signal {
+    fn add(&mut self, other: Self) {
+        if let Some(g) = other.flat { *self.flat.get_or_insert(0.0) += g; }
+        if let Some((g, [l, r])) = other.spatial {
+            let (sg, se) = self.spatial.get_or_insert((0.0, [0.0; 2]));
+            *sg += g; se[0] += l; se[1] += r;
+        }
+    }
+}
+
+/// Depth-layered walk over depths `0..=MAX_ROUTE_DEPTH` in deterministic first-encounter order;
+/// layers narrower than 16 scan linearly without a hash table, wider layers index slots in O(1).
+fn route_layers<'a, N: Copy + Eq + std::hash::Hash + 'static>(
+    root: N,
+    mut classify: impl FnMut(N) -> RouteNode,
+    mut emit: impl FnMut(N, &mut dyn FnMut(N, [f64; 2])),
+    mut next_of: impl FnMut(N) -> &'a [N],
+) -> (Option<f64>, Option<[f64; 2]>) {
+    use std::collections::hash_map::Entry;
+    let mut total = Signal::default();
+    let (mut cur, mut next) = (vec![(root, Signal { flat: Some(1.0), spatial: None })], Vec::new());
+    let mut index: FxHashMap<N, usize> = FxHashMap::default();
+    let push = |layer: &mut Vec<(N, Signal)>, index: &mut FxHashMap<N, usize>, node: N, signal: Signal| {
+        if !index.is_empty() {
+            match index.entry(node) {
+                Entry::Occupied(slot) => layer[*slot.get()].1.add(signal),
+                Entry::Vacant(slot) => { slot.insert(layer.len()); layer.push((node, signal)); }
+            }
+        } else if let Some(entry) = layer.iter_mut().find(|entry| entry.0 == node) {
+            entry.1.add(signal);
+        } else {
+            if layer.len() >= 16 {
+                index.extend(layer.iter().enumerate().map(|(i, entry)| (entry.0, i)));
+                index.insert(node, layer.len());
+            }
+            layer.push((node, signal));
+        }
+    };
+    for depth in 0..=MAX_ROUTE_DEPTH {
+        if cur.is_empty() { break; }
+        for &(node, signal) in &cur {
+            let mut signal = signal;
+            match classify(node) {
+                RouteNode::Output => { total.add(signal); continue; }
+                RouteNode::Sink => continue,
+                RouteNode::Emitter => {
+                    if depth < MAX_ROUTE_DEPTH {
+                        let gain = signal.flat.unwrap_or(0.0) + signal.spatial.map_or(0.0, |(g, _)| g);
+                        emit(node, &mut |listener, [l, r]| push(&mut next, &mut index, listener, Signal { flat: None, spatial: Some((gain, [gain * l, gain * r])) }));
+                    }
+                    continue;
+                }
+                RouteNode::Fader(vol) => {
+                    if let Some(g) = &mut signal.flat { *g *= vol; }
+                    if let Some((g, [l, r])) = &mut signal.spatial { *g *= vol; *l *= vol; *r *= vol; }
+                }
+                RouteNode::Pass => {}
+            }
+            if depth < MAX_ROUTE_DEPTH {
+                for &to in next_of(node) { push(&mut next, &mut index, to, signal); }
+            }
+        }
+        cur.clear();
+        index.clear();
+        std::mem::swap(&mut cur, &mut next);
+    }
+    (total.flat, total.spatial.map(|(_, ears)| ears))
+}
+
 fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, listeners: &[InstanceId], player: InstanceId) -> Option<Route> {
     let names = &audio.names;
-    let (mut flat, mut ears, mut effects) = (None::<f64>, None::<[f64; 2]>, Vec::new());
-    // (node, the path's gain, the emitter-listener pair's shares when it went through one, depth)
-    let mut stack = vec![(player, 1.0_f64, None::<[f64; 2]>, 0u32)];
-    while let Some((node, gain, heard, depth)) = stack.pop() {
-        if depth > 64 {
-            continue;
-        }
-        let class = state.dom.at(node).class;
-        let mut gain = gain;
-        if class == audio.output {
-            // (an output out of the DataModel plays nothing)
-            if !in_data_model(state, node) {
-                continue;
-            }
-            match heard {
-                None => *flat.get_or_insert(0.0) += gain,
-                Some([left, right]) => {
-                    let sum = ears.get_or_insert([0.0; 2]);
-                    sum[0] += gain * left;
-                    sum[1] += gain * right;
+    let mut effects = Vec::new();
+    let (flat, ears) = route_layers(
+        player,
+        |node| {
+            let class = state.dom.at(node).class;
+            if class == audio.output {
+                if in_data_model(state, node) { RouteNode::Output } else { RouteNode::Sink }
+            } else if class == names.emitter {
+                RouteNode::Emitter
+            } else if node != player && class != names.listener {
+                let bypassed = audio.bypass.is_some_and(|bypass| state.dom.boolean(node, bypass) == Some(true));
+                if class == audio.fader {
+                    if bypassed { RouteNode::Pass } else { RouteNode::Fader(number_of(state, node, names.volume, 1.0)) }
+                } else if is_effect(audio, class) {
+                    if !bypassed && !effects.contains(&class) { effects.push(class); }
+                    RouteNode::Pass
+                } else {
+                    // (an analyzer, a recorder, a stream reader, ...: no output)
+                    RouteNode::Sink
                 }
+            } else {
+                RouteNode::Pass
             }
-            continue;
-        }
-        if class == names.emitter {
+        },
+        |node, send: &mut dyn FnMut(InstanceId, [f64; 2])| {
+            if listeners.is_empty() { return; }
             let group = string_of(state, node, names.group);
             for &listener in listeners {
                 if string_of(state, listener, names.group) == group {
-                    stack.push((listener, gain, Some(shares_of(state, engine, audio, node, listener)), depth + 1));
+                    send(listener, shares_of(state, engine, audio, node, listener));
                 }
             }
-            continue;
-        }
-        if node != player && class != names.listener {
-            let bypassed = audio.bypass.is_some_and(|bypass| state.dom.boolean(node, bypass) == Some(true));
-            if class == audio.fader {
-                if !bypassed {
-                    gain *= number_of(state, node, names.volume, 1.0);
-                }
-            } else if is_effect(audio, class) {
-                if !bypassed && !effects.contains(&class) {
-                    effects.push(class);
-                }
-            } else {
-                // (an analyzer, a recorder, a stream reader, ...: no output)
-                continue;
-            }
-        }
-        if let Some(next) = outgoing.get(&node) {
-            for &to in next.iter().rev() {
-                stack.push((to, gain, heard, depth + 1));
-            }
-        }
-    }
-    if flat.is_none() && ears.is_none() {
-        return None;
-    }
+        },
+        |node| outgoing.get(&node).map_or(&[], Vec::as_slice),
+    );
+    if flat.is_none() && ears.is_none() { return None; }
     effects.sort_unstable();
     Some((flat, ears, effects))
 }

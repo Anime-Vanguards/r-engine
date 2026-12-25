@@ -433,3 +433,218 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
         ["GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel", "2204 4408 true true true", "12 1 2 0 0 8192 0", "0 1 1 2 3 4", "8 true"]
     );
 }
+
+/// Verifies `route_layers` against a plain depth-64 DFS walk across 400 randomized graphs
+/// (including emitters, repeated emitter-listener pairs, duplicate wires, and depth > 64
+/// truncation), plus single-path bit-identicality, silent vs absent, repeated emitters,
+/// depth 64 vs 65, cycles, wide layers (> 16), and 26-stage flat/spatial chains.
+#[test]
+fn route_layers_matches_dfs_with_emitters_and_edges() {
+    use super::{MAX_ROUTE_DEPTH, RouteNode, route_layers};
+    use crate::record::encode::round;
+
+    type RouteOut = (Option<f64>, Option<[f64; 2]>);
+    type EmitEdge = (usize, [f64; 2]);
+
+    fn dfs_route(kinds: &[RouteNode], adj: &[Vec<usize>], emit_to: &[Vec<EmitEdge>]) -> RouteOut {
+        let (mut flat, mut ears) = (None::<f64>, None::<[f64; 2]>);
+        let mut stack = vec![(0usize, 1.0_f64, None::<[f64; 2]>, 0usize)];
+        while let Some((u, mut gain, heard, depth)) = stack.pop() {
+            if depth > MAX_ROUTE_DEPTH { continue; }
+            match kinds[u] {
+                RouteNode::Output => {
+                    match heard {
+                        None => *flat.get_or_insert(0.0) += gain,
+                        Some([l, r]) => { let s = ears.get_or_insert([0.0; 2]); s[0] += gain * l; s[1] += gain * r; }
+                    }
+                    continue;
+                }
+                RouteNode::Sink => continue,
+                RouteNode::Emitter => {
+                    for &(listener, shares) in &emit_to[u] { stack.push((listener, gain, Some(shares), depth + 1)); }
+                    continue;
+                }
+                RouteNode::Fader(vol) => gain *= vol,
+                RouteNode::Pass => {}
+            }
+            for &v in adj[u].iter().rev() { stack.push((v, gain, heard, depth + 1)); }
+        }
+        (flat, ears)
+    }
+
+    fn run_layers(kinds: &[RouteNode], adj: &[Vec<usize>], emit_to: &[Vec<EmitEdge>]) -> RouteOut {
+        route_layers(0usize, |u| kinds[u], |u, send: &mut dyn FnMut(usize, [f64; 2])| {
+            for &(listener, shares) in &emit_to[u] { send(listener, shares); }
+        }, |u| adj[u].as_slice())
+    }
+
+    fn assert_match(label: &str, want: RouteOut, got: RouteOut) {
+        assert_eq!(want.0.is_some(), got.0.is_some(), "{label}: flat presence");
+        if let (Some(w), Some(g)) = (want.0, got.0) {
+            assert_eq!(round(w).to_bits(), round(g).to_bits(), "{label}: flat want={w:.17e} got={g:.17e}");
+        }
+        assert_eq!(want.1.is_some(), got.1.is_some(), "{label}: ears presence");
+        if let (Some(w), Some(g)) = (want.1, got.1) {
+            for (ear, (wv, gv)) in w.into_iter().zip(g).enumerate() {
+                assert_eq!(round(wv).to_bits(), round(gv).to_bits(), "{label}: ear[{ear}] want={wv:.17e} got={gv:.17e}");
+            }
+        }
+    }
+
+    // 1. Randomized comparison with plain DFS at 5 decimals (emitters, repeated pairs, duplicate edges, depth > 64)
+    let mut rng = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next_u64 = || {
+        rng = rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = (rng ^ (rng >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    };
+    let vols: &[f64] = &[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, f64::from(0.1_f32), f64::from(0.4_f32), f64::from(0.6_f32), 1.0 / 3.0, 2.0 / 3.0];
+    let stereo = [f64::from(0.4_f32) * 0.2_f64.sqrt(), f64::from(0.4_f32) * 0.8_f64.sqrt()];
+    let shares: &[[f64; 2]] = &[[0.0, 0.0], [0.0, 0.4], [0.4, 0.0], [0.25, 0.75], stereo, [0.5, 0.5]];
+    let (mut saw_spatial, mut saw_both) = (0usize, 0usize);
+    for case in 0..400usize {
+        let deep = case >= 320;
+        let mid = if deep { 62 + (next_u64() as usize % 10) } else { 5 + (next_u64() as usize % 9) };
+        let mut kinds = vec![RouteNode::Pass];
+        for _ in 0..mid {
+            let pick = next_u64() as usize % 10;
+            kinds.push(if deep {
+                if pick < 8 { RouteNode::Fader(vols[next_u64() as usize % vols.len()]) } else { RouteNode::Emitter }
+            } else if pick < 5 { RouteNode::Fader(vols[next_u64() as usize % vols.len()]) }
+            else if pick < 8 { RouteNode::Emitter }
+            else if pick < 9 { RouteNode::Pass } else { RouteNode::Sink });
+        }
+        let (out_start, num_out) = (kinds.len(), 1 + (next_u64() as usize % 2));
+        for _ in 0..num_out { kinds.push(if next_u64().is_multiple_of(5) { RouteNode::Sink } else { RouteNode::Output }); }
+        let (mut adj, mut emit_to) = (vec![Vec::new(); kinds.len()], vec![Vec::new(); kinds.len()]);
+        if deep {
+            adj[0].push(1);
+            for i in 1..mid {
+                if matches!(kinds[i], RouteNode::Emitter) {
+                    emit_to[i].push((i + 1, shares[next_u64() as usize % shares.len()]));
+                    if i % 16 == 4 && i + 2 <= mid { emit_to[i].push((i + 2, shares[next_u64() as usize % shares.len()])); }
+                } else {
+                    adj[i].push(i + 1);
+                    if i % 16 == 4 && i + 2 <= mid { adj[i].push(i + 2); }
+                }
+            }
+            if matches!(kinds[mid], RouteNode::Emitter) { emit_to[mid].push((out_start, shares[next_u64() as usize % shares.len()])); }
+            else { adj[mid].push(out_start); }
+            if next_u64().is_multiple_of(2) && !matches!(kinds[58.min(mid)], RouteNode::Emitter) { adj[58.min(mid)].push(out_start); }
+        } else {
+            for _ in 0..=next_u64() as usize % 3 { adj[0].push(1 + (next_u64() as usize % (kinds.len() - 1))); }
+            for i in 1..=mid {
+                if matches!(kinds[i], RouteNode::Sink) { continue; }
+                let (rem, deg) = (mid - i, 1 + (next_u64() as usize % 2));
+                if matches!(kinds[i], RouteNode::Emitter) {
+                    for _ in 0..deg { if rem > 0 { emit_to[i].push((i + 1 + (next_u64() as usize % rem), shares[next_u64() as usize % shares.len()])); } }
+                } else {
+                    for _ in 0..deg {
+                        let to = if rem == 0 || next_u64().is_multiple_of(3) { out_start + (next_u64() as usize % num_out) } else { i + 1 + (next_u64() as usize % rem) };
+                        adj[i].push(to);
+                    }
+                }
+            }
+            if mid >= 2 && !matches!(kinds[1], RouteNode::Emitter | RouteNode::Sink) && next_u64().is_multiple_of(5) { adj[1].extend([2, 2]); }
+        }
+        let (want, got) = (dfs_route(&kinds, &adj, &emit_to), run_layers(&kinds, &adj, &emit_to));
+        assert_match(&format!("random {case}"), want, got);
+        if want.1.is_some() { saw_spatial += 1; }
+        if want.0.is_some() && want.1.is_some() { saw_both += 1; }
+    }
+    assert!(saw_spatial > 80 && saw_both > 30, "expected spatial ({saw_spatial}) and mixed ({saw_both}) coverage");
+
+    // 2. One flat path is bit-identical; silent Some(0) stays distinct from absent None
+    let (kinds, adj) = ([RouteNode::Pass, RouteNode::Fader(0.3), RouteNode::Fader(0.7), RouteNode::Fader(1.0 / 3.0), RouteNode::Output], [vec![1], vec![2], vec![3], vec![4], vec![]]);
+    let no_emit = vec![Vec::new(); kinds.len()];
+    assert_eq!(run_layers(&kinds, &adj, &no_emit).0.unwrap().to_bits(), dfs_route(&kinds, &adj, &no_emit).0.unwrap().to_bits());
+    assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Fader(0.0), RouteNode::Output], &[vec![1], vec![2], vec![]], &[vec![], vec![], vec![]]), (Some(0.0), None));
+    assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Fader(0.0), RouteNode::Emitter, RouteNode::Pass, RouteNode::Output], &[vec![1], vec![2], vec![], vec![4], vec![]], &[vec![], vec![], vec![(3, [0.3, 0.7])], vec![], vec![]]), (None, Some([0.0, 0.0])));
+    assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Output], &[vec![1], vec![], vec![3], vec![]], &[vec![], vec![(2, [0.0, 0.0])], vec![], vec![]]), (None, Some([0.0, 0.0])));
+    assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Emitter], &[vec![1], vec![]], &[vec![], vec![]]), (None, None));
+
+    // 3. Repeated emitter-listener (silent first pair, and mixed flat+spatial entering second emitter)
+    let kinds = [RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(0.4), RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(2.0), RouteNode::Output];
+    let adj = [vec![1], vec![2], vec![], vec![4], vec![5], vec![], vec![7], vec![8], vec![]];
+    let emit_to = [vec![], vec![], vec![(3, [0.0, 0.0])], vec![], vec![], vec![(6, [0.3, 0.7])], vec![], vec![], vec![]];
+    let want = dfs_route(&kinds, &adj, &emit_to);
+    assert_match("repeated-silent-first", want, run_layers(&kinds, &adj, &emit_to));
+    assert_eq!(want.1.map(|e| e.map(round)), Some([0.12, 0.28]));
+
+    let kinds = [RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Output];
+    let adj = [vec![1, 3], vec![2], vec![5], vec![], vec![5, 7], vec![], vec![7], vec![]];
+    let emit_to = [vec![], vec![], vec![], vec![(4, [0.1, 0.9])], vec![], vec![(6, [0.4, 0.6])], vec![], vec![]];
+    assert_match("mixed-into-second-emitter", dfs_route(&kinds, &adj, &emit_to), run_layers(&kinds, &adj, &emit_to));
+
+    // 4. Depth 64 vs 65 (flat output, emitter at depth 64 not invoked, emitter->listener cycle) and wide layer (> 16)
+    for hops in [64usize, 65] {
+        let mut kinds = vec![RouteNode::Pass; hops];
+        kinds.push(RouteNode::Output);
+        let mut adj: Vec<Vec<usize>> = (0..hops).map(|i| vec![i + 1]).collect();
+        adj.push(vec![]);
+        let no_emit = vec![Vec::new(); hops + 1];
+        assert_eq!(run_layers(&kinds, &adj, &no_emit).0, (hops == 64).then_some(1.0));
+    }
+    let mut kinds = vec![RouteNode::Pass; 64];
+    kinds.push(RouteNode::Emitter);
+    let mut adj: Vec<Vec<usize>> = (0..64).map(|i| vec![i + 1]).collect();
+    adj.push(vec![]);
+    let mut emitted_at_64 = false;
+    assert_eq!(route_layers(0usize, |u| kinds[u], |_, _: &mut dyn FnMut(usize, [f64; 2])| { emitted_at_64 = true; }, |u| adj[u].as_slice()), (None, None));
+    assert!(!emitted_at_64);
+
+    let (kinds, adj, emit_to) = ([RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Output], [vec![1], vec![], vec![3, 4], vec![1], vec![]], [vec![], vec![(2, [0.2, 0.8])], vec![], vec![], vec![]]);
+    assert_match("emitter-cycle", dfs_route(&kinds, &adj, &emit_to), run_layers(&kinds, &adj, &emit_to));
+
+    let width = 24usize;
+    let mut kinds = vec![RouteNode::Pass];
+    let mut adj = vec![(1..=width).chain([1]).collect::<Vec<_>>()];
+    for i in 1..=width {
+        kinds.push(RouteNode::Fader(if i.is_multiple_of(2) { 0.25 } else { 0.5 }));
+        adj.push(vec![width + 1]);
+    }
+    kinds.extend([RouteNode::Pass, RouteNode::Output]);
+    adj.extend([vec![width + 2], vec![]]);
+    let no_emit = vec![Vec::new(); kinds.len()];
+    assert_match("wide-layer", dfs_route(&kinds, &adj, &no_emit), run_layers(&kinds, &adj, &no_emit));
+
+    // 5. 26-stage 0.6/0.4 reconvergent chains (2^26 paths): flat, emitter-after, emitter-before, and late mixed
+    let build_chain = |stages: usize| {
+        let (mut kinds, mut adj, mut prev) = (vec![RouteNode::Pass], vec![Vec::new()], 0usize);
+        for _ in 0..stages {
+            let base = kinds.len();
+            kinds.extend([RouteNode::Fader(f64::from(0.6_f32)), RouteNode::Fader(f64::from(0.4_f32)), RouteNode::Pass]);
+            adj.extend([vec![base + 2], vec![base + 2], Vec::new()]);
+            adj[prev].extend([base, base + 1]);
+            prev = base + 2;
+        }
+        (kinds, adj, prev)
+    };
+    let (mut kinds, mut adj, tail) = build_chain(26);
+    let out = kinds.len();
+    kinds.push(RouteNode::Output); adj.push(vec![]); adj[tail].push(out);
+    let no_emit = vec![Vec::new(); kinds.len()];
+    assert_eq!(round(run_layers(&kinds, &adj, &no_emit).0.unwrap()), 1.0);
+    kinds[1] = RouteNode::Fader(f64::from(0.1_f32));
+    assert_eq!(round(run_layers(&kinds, &adj, &no_emit).0.unwrap()), 0.5);
+
+    let (mut kinds, mut adj, tail) = build_chain(26);
+    let (em, li, out) = (kinds.len(), kinds.len() + 1, kinds.len() + 2);
+    kinds.extend([RouteNode::Emitter, RouteNode::Pass, RouteNode::Output]);
+    adj.extend([vec![], vec![out], vec![]]); adj[tail].push(em);
+    let mut emit_to = vec![Vec::new(); kinds.len()]; emit_to[em].push((li, stereo));
+    assert_eq!(run_layers(&kinds, &adj, &emit_to).1.unwrap().map(round), [0.17889, 0.35777]);
+    kinds[1] = RouteNode::Fader(f64::from(0.1_f32));
+    assert_eq!(run_layers(&kinds, &adj, &emit_to).1.unwrap().map(round), [0.08944, 0.17889]);
+
+    let (mut kinds, mut adj, tail) = build_chain(26);
+    let (em, li, out) = (kinds.len(), kinds.len() + 1, kinds.len() + 2);
+    kinds.extend([RouteNode::Emitter, RouteNode::Pass, RouteNode::Output]);
+    adj.extend([vec![], adj[0].clone(), vec![]]); adj[0] = vec![em]; adj[tail].push(out);
+    let mut emit_to = vec![Vec::new(); kinds.len()]; emit_to[em].push((li, stereo));
+    assert_eq!(run_layers(&kinds, &adj, &emit_to).1.unwrap().map(round), [0.17889, 0.35777]);
+    adj[0] = vec![1, 2, em];
+    let mixed = run_layers(&kinds, &adj, &emit_to);
+    assert_eq!((round(mixed.0.unwrap()), mixed.1.unwrap().map(round)), (1.0, [0.17889, 0.35777]));
+}
