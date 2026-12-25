@@ -15,7 +15,7 @@
 //! raised them; method yields are `lua_yield` from the C function (it has a continuation, so the
 //! Luau stub methods it calls may yield too).
 //!
-//! Lifetime: a weak-valued table by slot reuses each live userdata. A subtree entering the
+//! Lifetime: weak-valued pages indexed by slot reuse each live userdata. A subtree entering the
 //! DataModel keeps its wrappers through the current batch of hierarchy changes, until
 //! [`collect`]. Later lookups can make a new wrapper for the same instance. A userdata's
 //! destructor counts it out; [`collect`] (run from the frame loop) frees a parentless subtree
@@ -381,8 +381,8 @@ struct Moved {
 /// Registry references (for C) of the Luau tables and functions the fast path uses.
 #[derive(Default, Clone, Copy)]
 struct Refs {
-    instances: c_int,
     anchors: c_int,
+    weak_values: c_int,
     values: c_int,
     enums: c_int,
     enum_ids: c_int,
@@ -397,6 +397,18 @@ struct Refs {
 
 const MEMBER_IC_SIZE: usize = 512;
 const MEMBER_IC_MASK: usize = MEMBER_IC_SIZE - 1;
+
+/// A hole left by collection or detachment can make Luau grow a sparse table by just one
+/// slot on every insert. Pre-size each page so every write stays in its array part.
+const SLOT_PAGE_SHIFT: u32 = 10;
+const SLOT_PAGE_SIZE: c_int = 1 << SLOT_PAGE_SHIFT;
+const SLOT_PAGE_MASK: u32 = (SLOT_PAGE_SIZE as u32) - 1;
+
+#[inline]
+fn slot_page_and_offset(index: u32) -> (usize, c_int) {
+    ((index >> SLOT_PAGE_SHIFT) as usize, (index & SLOT_PAGE_MASK) as c_int + 1)
+}
+
 const EMPTY_MEMBER: Member = Member {
     read: Read::Child,
     write: Write::Slow,
@@ -521,7 +533,8 @@ pub struct Api {
     refs: Refs,
     /// The registry slot of the metatable of an Object that is no Instance ([`set_object_metatable`]; 0 until it is set)
     object_metatable: Cell<c_int>,
-    instances: LuaTable,
+    /// Weak-valued instance userdata pages (`0..`): direct registry ref (`0` if sparse/absent) and lazily cached `LuaTable`.
+    instance_pages: RefCell<Vec<(c_int, Option<LuaTable>)>>,
     anchors: LuaTable,
     values_table: LuaTable,
     enums: LuaTable,
@@ -564,8 +577,16 @@ impl Drop for Api {
     fn drop(&mut self) {
         if self.lua.try_upgrade().is_some() {
             // SAFETY: the VM upgrades, so it has not begun to close and `main` is its main thread. A tag's destructor is a field
-            // of the VM's global state. No mlua call: one locks, and an Api dropped inside a collection step would panic there.
-            unsafe { ffi::lua_setuserdatadtor(self.main, INSTANCE_TAG, None) };
+            // of the VM's global state, and `lua_unref` only updates the registry freelist without touching the stack, allocating,
+            // or locking mlua (safe even if `Api` drops inside a collection step).
+            unsafe {
+                ffi::lua_setuserdatadtor(self.main, INSTANCE_TAG, None);
+                for (page_ref, _) in self.instance_pages.get_mut() {
+                    if *page_ref > 0 {
+                        ffi::lua_unref(self.main, *page_ref);
+                    }
+                }
+            }
         }
     }
 }
@@ -579,6 +600,80 @@ impl Api {
     #[inline]
     pub(crate) fn engine_ref(&self) -> &Engine {
         self.engine()
+    }
+
+    #[inline]
+    fn instance_page_ref(&self, page_idx: usize) -> c_int {
+        self.instance_pages.borrow().get(page_idx).map_or(0, |page| page.0)
+    }
+
+    /// Pushes instance userdata page `page_idx` onto `state`, creating and pinning it in the registry if absent (+1).
+    #[inline]
+    unsafe fn push_instance_page(&self, state: *mut ffi::lua_State, page_idx: usize) {
+        let page_ref = self.instance_page_ref(page_idx);
+        if page_ref > 0 {
+            unsafe { ffi::lua_rawgeti_(state, REGISTRY, page_ref); }
+        } else {
+            unsafe { self.create_instance_page(state, page_idx); }
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    unsafe fn create_instance_page(&self, state: *mut ffi::lua_State, page_idx: usize) {
+        unsafe {
+            ffi::lua_rawcheckstack(state, 2);
+            // (page allocation and registry growth are the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
+            let page_ref = crate::profiler::memory::bookkeeping(|| {
+                ffi::lua_createtable(state, SLOT_PAGE_SIZE, 0);
+                ffi::lua_rawgeti_(state, REGISTRY, self.refs.weak_values);
+                ffi::lua_setmetatable(state, -2);
+                ffi::lua_ref(state, -1)
+            });
+            let mut pages = self.instance_pages.borrow_mut();
+            if pages.len() <= page_idx {
+                pages.resize(page_idx + 1, (0, None));
+            }
+            debug_assert_eq!(pages[page_idx].0, 0, "instance page {page_idx} registry ref overwritten");
+            pages[page_idx].0 = page_ref;
+        }
+    }
+
+    fn lookup_instance(&self, lua: &Lua, page_idx: usize, slot: c_int, id: InstanceId) -> LuaResult<Option<LuaAnyUserData>> {
+        let read_slot = |table: &LuaTable| -> LuaResult<Option<LuaAnyUserData>> {
+            match table.raw_get::<LuaValue>(slot)? {
+                LuaValue::UserData(ud) if instance_of_ud(&ud) == Some(id) => Ok(Some(ud)),
+                _ => Ok(None),
+            }
+        };
+        let page_ref = {
+            let pages = self.instance_pages.borrow();
+            match pages.get(page_idx) {
+                Some((_, Some(table))) => return read_slot(table),
+                Some((page_ref, None)) if *page_ref > 0 => *page_ref,
+                _ => return Ok(None),
+            }
+        };
+        // The first lookup from Rust must not charge the script a C call for fetching a page.
+        // SAFETY: the registry reference and bridge belong to this VM. Reserve space for
+        // the page and the bridge, and restore the stack even if the bridge fails.
+        let table = unsafe {
+            let state = lua.state();
+            if ffi::lua_checkstack(state, 2) == 0 {
+                return Err(LuaError::StackError);
+            }
+            let top = ffi::lua_gettop(state);
+            ffi::lua_rawgeti_(state, REGISTRY, page_ref);
+            let value = self.bridge.pop(state);
+            ffi::lua_settop(state, top);
+            let LuaValue::Table(page) = value? else {
+                return Err(LuaError::runtime("instance cache page is not a table"));
+            };
+            page
+        };
+        let hit = read_slot(&table)?;
+        self.instance_pages.borrow_mut()[page_idx].1 = Some(table);
+        Ok(hit)
     }
 
     /// Pushes an mlua value onto `state` through the bridge table (zero Luau heap allocations, zero pcall).
@@ -802,9 +897,9 @@ pub fn requeue_orphans(engine: &Engine) -> usize {
 pub fn registry_names(engine: &Engine) -> Vec<(c_int, &'static str)> {
     let Some(api) = api(engine) else { return Vec::new() };
     let refs = &api.refs;
-    vec![
-        (refs.instances, "r-engine instance userdata cache"),
+    let mut names = vec![
         (refs.anchors, "r-engine anchors of instances in the DataModel"),
+        (refs.weak_values, "r-engine weak-value metatable"),
         (refs.values, "r-engine children list cache"),
         (refs.enums, "r-engine enums"),
         (refs.enum_ids, "r-engine enum ids"),
@@ -815,7 +910,11 @@ pub fn registry_names(engine: &Engine) -> Vec<(c_int, &'static str)> {
         (refs.resolve_call, "r-engine resolve call"),
         (refs.bridge, "r-engine bridge"),
         (refs.replacements, "r-engine replaced methods"),
-    ]
+    ];
+    names.extend(
+        api.instance_pages.borrow().iter().filter(|page| page.0 > 0).map(|page| (page.0, "r-engine instance userdata cache")),
+    );
+    names
 }
 
 fn registry_table(lua: &Lua, keys: &mut Vec<LuaRegistryKey>, mode: Option<&str>) -> LuaResult<(LuaTable, c_int)> {
@@ -844,7 +943,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (a first touch is priced by the instance's class: cost.rs COLD_TOUCH_GUI)
     engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
     let mut keys = Vec::new();
-    let (instances, instances_ref) = registry_table(lua, &mut keys, Some("v"))?;
+    let (weak_values, weak_values_ref) = registry_table(lua, &mut keys, None)?;
+    weak_values.raw_set("__mode", "v")?;
     let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
     // A cached list holds all its children. Only a list handed to a script should keep them alive.
     let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
@@ -902,8 +1002,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(function.map_or(LuaValue::Nil, LuaValue::Function))
     })?;
     let refs = Refs {
-        instances: instances_ref,
         anchors: anchors_ref,
+        weak_values: weak_values_ref,
         values: values_ref,
         enums: enums_ref,
         enum_ids: enum_ids_ref,
@@ -927,7 +1027,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         atoms,
         refs,
         object_metatable: Cell::new(0),
-        instances,
+        instance_pages: RefCell::new(Vec::new()),
         anchors,
         values_table,
         enums,
@@ -1054,7 +1154,7 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
 
 /// The metatable of the Objects that are no Instances (an EditableImage, an EditableMesh): the Instance one `metatable` with
 /// `typeof`'s name "Object", as a client names them (Studio 0.747 and 0.751, a client and a server:
-/// tools/parity/probes/argument_checks_emulated.luau). [`push_instance_with`] gives it to each as its userdata is made.
+/// tools/parity/probes/argument_checks_emulated.luau). [`push_instance_miss`] gives it to each as its userdata is made.
 pub fn set_object_metatable(lua: &Lua, engine: &Engine, metatable: &LuaTable) -> LuaResult<()> {
     let own = lua.create_table()?;
     metatable.for_each::<LuaValue, LuaValue>(|key, value| own.raw_set(key, value))?;
@@ -1085,13 +1185,11 @@ pub(crate) fn engine_lua(engine: &Engine) -> Option<Lua> {
 }
 
 pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaValue> {
-    let _ = lua;
     let api = api(engine).expect("raw Instance API not installed");
-    if let LuaValue::UserData(ud) = api.instances.raw_get::<LuaValue>(id.index as i64 + 1)? {
-        if instance_of_ud(&ud) == Some(id) {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
-            return Ok(LuaValue::UserData(ud));
-        }
+    let (page_idx, slot) = slot_page_and_offset(id.index);
+    if let Some(ud) = api.lookup_instance(lua, page_idx, slot, id)? {
+        crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
+        return Ok(LuaValue::UserData(ud));
     }
     crate::profiler::caches::miss(crate::profiler::caches::Cache::Wrappers);
     // (a freed instance never gets a userdata: every use of one would be an engine error)
@@ -1456,28 +1554,50 @@ fn rooted(state: &State, id: InstanceId, game: Option<InstanceId>) -> bool {
     }
 }
 
-/// Pushes the userdata of an instance (the cached one, or a new one).
-unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId) {
+#[cold]
+#[inline(never)]
+unsafe fn create_anchor_page(state: *mut ffi::lua_State, directory: c_int, page: c_int) {
     unsafe {
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.instances);
-        let cache = ffi::lua_gettop(state);
-        push_instance_with(state, api, dom_state, id, cache);
-        ffi::lua_remove(state, cache);
+        ffi::lua_rawcheckstack(state, 2);
+        // (page allocation and directory growth are the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
+        crate::profiler::memory::bookkeeping(|| {
+            ffi::lua_createtable(state, SLOT_PAGE_SIZE, 0);
+            ffi::lua_pushvalue(state, -1);
+            ffi::lua_rawseti_(state, directory, page);
+        });
     }
 }
 
-/// `push_instance` with the userdata cache table at stack index `cache`.
+/// Pushes the userdata of an instance (the cached one, or a new one).
 #[inline]
-unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, cache: c_int) {
+unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId) {
     unsafe {
-        let slot = id.index as c_int + 1;
-        if ffi::lua_rawgeti_(state, cache, slot) == ffi::LUA_TUSERDATA {
+        let (page_idx, slot) = slot_page_and_offset(id.index);
+        api.push_instance_page(state, page_idx);
+        let page = ffi::lua_gettop(state);
+        push_instance_in_page(state, api, dom_state, id, page, slot);
+        ffi::lua_remove(state, page);
+    }
+}
+
+/// Pushes the userdata of an instance using its page table already at stack index `page`.
+#[inline]
+unsafe fn push_instance_in_page(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, page: c_int, slot: c_int) {
+    unsafe {
+        if ffi::lua_rawgeti_(state, page, slot) == ffi::LUA_TUSERDATA {
             let payload = ffi::lua_touserdatatagged(state, -1, INSTANCE_TAG) as *const Payload;
             if !payload.is_null() && (*payload).generation == id.generation {
                 crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
                 return;
             }
         }
+        push_instance_miss(state, api, dom_state, id, page, slot);
+    }
+}
+
+#[inline(never)]
+unsafe fn push_instance_miss(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, page: c_int, slot: c_int) {
+    unsafe {
         crate::profiler::caches::miss(crate::profiler::caches::Cache::Wrappers);
         crate::profiler::caches::instance_touched(id.index, id.generation);
         ffi::lua_pop(state, 1);
@@ -1492,8 +1612,9 @@ unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: O
             ffi::lua_setmetatable(state, -2);
         }
         ffi::lua_pushvalue(state, -1);
-        // (the cache's growth is the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
-        crate::profiler::memory::bookkeeping(|| ffi::lua_rawseti_(state, cache, slot));
+        debug_assert!((1..=SLOT_PAGE_SIZE).contains(&slot));
+        // (every page is pre-sized to SLOT_PAGE_SIZE so this writes in-bounds without rehashing or allocating)
+        ffi::lua_rawseti_(state, page, slot);
         api.note_created(id.index);
     }
 }
@@ -2478,14 +2599,24 @@ unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &
     unsafe {
         api.charge(ids.len() as f64 * crate::cost::LISTED);
         crate::boundary::add_cost(ids.len() as f64 * crate::cost::LISTED);
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.instances);
-        let cache = ffi::lua_gettop(state);
         ffi::lua_createtable(state, ids.len() as c_int, 0);
+        let Some(&first) = ids.first() else { return Out::Ret(1) };
+        ffi::lua_rawcheckstack(state, 5);
+        let list = ffi::lua_gettop(state);
+        let mut active_page_idx = (first.index >> SLOT_PAGE_SHIFT) as usize;
+        api.push_instance_page(state, active_page_idx);
+        let active_page = ffi::lua_gettop(state);
         for (index, &child) in ids.iter().enumerate() {
-            push_instance_with(state, api, Some(dom_state), child, cache);
-            ffi::lua_rawseti_(state, -2, index as c_int + 1);
+            let (page_idx, slot) = slot_page_and_offset(child.index);
+            if page_idx != active_page_idx {
+                api.push_instance_page(state, page_idx);
+                ffi::lua_replace(state, active_page);
+                active_page_idx = page_idx;
+            }
+            push_instance_in_page(state, api, Some(dom_state), child, active_page, slot);
+            ffi::lua_rawseti_(state, list, index as c_int + 1);
         }
-        ffi::lua_remove(state, cache);
+        ffi::lua_pop(state, 1);
         Out::Ret(1)
     }
 }
@@ -3056,21 +3187,37 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                             continue;
                         }
                         drop(gc.take());
-                        let slot = node.index as c_int + 1;
+                        let (page_idx, slot) = slot_page_and_offset(node.index);
+                        let anchor_page = page_idx as c_int + 1;
+                        ffi::lua_rawcheckstack(state, 5);
                         ffi::lua_rawgeti_(state, REGISTRY, api.refs.anchors);
+                        let anchors_dir = ffi::lua_gettop(state);
                         if in_game {
-                            ffi::lua_rawgeti_(state, REGISTRY, api.refs.instances);
-                            ffi::lua_rawgeti_(state, -1, slot);
-                            ffi::lua_remove(state, -2);
-                            if ffi::lua_type(state, -1) != ffi::LUA_TUSERDATA {
-                                ffi::lua_pop(state, 2);
+                            let inst_ref = api.instance_page_ref(page_idx);
+                            if inst_ref <= 0 {
+                                ffi::lua_pop(state, 1);
                                 continue;
                             }
+                            ffi::lua_rawgeti_(state, REGISTRY, inst_ref);
+                            if ffi::lua_rawgeti_(state, -1, slot) != ffi::LUA_TUSERDATA {
+                                ffi::lua_pop(state, 3);
+                                continue;
+                            }
+                            ffi::lua_remove(state, -2);
+                            if ffi::lua_rawgeti_(state, anchors_dir, anchor_page) != ffi::LUA_TTABLE {
+                                ffi::lua_pop(state, 1);
+                                create_anchor_page(state, anchors_dir, anchor_page);
+                            }
+                            ffi::lua_insert(state, -2);
+                            ffi::lua_rawseti_(state, -2, slot);
+                            ffi::lua_pop(state, 2);
                         } else {
-                            ffi::lua_pushnil(state);
+                            if ffi::lua_rawgeti_(state, anchors_dir, anchor_page) == ffi::LUA_TTABLE {
+                                ffi::lua_pushnil(state);
+                                ffi::lua_rawseti_(state, -2, slot);
+                            }
+                            ffi::lua_pop(state, 2);
                         }
-                        ffi::lua_rawseti_(state, -2, slot);
-                        ffi::lua_pop(state, 1);
                         if in_game {
                             api.gc.borrow_mut().anchored.insert(node);
                         } else {
@@ -3180,7 +3327,11 @@ pub fn collect(lua: &Lua, engine: &Engine) -> LuaResult<usize> {
     // The DataModel itself is a root in find_garbage. Drop the temporary strong references
     // even if nothing else died. The weak cache still returns any wrapper a script holds.
     if !api.gc.borrow().anchored.is_empty() {
-        api.anchors.clear()?;
+        for pair in api.anchors.pairs::<LuaValue, LuaValue>() {
+            if let LuaValue::Table(page) = pair?.1 {
+                page.clear()?;
+            }
+        }
         api.gc.borrow_mut().anchored.clear();
     }
     prune_children_lists(&api, engine)?;
@@ -3442,4 +3593,152 @@ pub(crate) unsafe fn stack_checked<R>(state: *mut mlua::ffi::lua_State, pushed: 
         assert_eq!(top, expected, "a Luau C-API helper left the stack at {top} slots, its contract says {expected}");
     }
     result
+}
+
+#[cfg(test)]
+mod instance_cache_tests {
+    use super::*;
+    use crate::{Emulator, Options, lua::globals::CallOutcome, mount::ProjectSpec, profiler};
+
+    const FILL: &str = "local function fill(n, p)\n\tlocal t = table.create(n)\n\
+        \tfor i = 1, n do t[i] = Instance.new('Folder', p) end\n\treturn t\nend\n";
+
+    fn emulator() -> Emulator {
+        let options = Options { mode: "play".into(), physics: false, local_player: false, ..Options::default() };
+        Emulator::start(Engine::new(options).expect("engine"), &ProjectSpec::default()).expect("start")
+    }
+
+    fn run_luau<T: mlua::FromLuaMulti>(emulator: &Emulator, source: &str) -> T {
+        let call = emulator.run("CacheTest", source).expect("run");
+        match call.outcome().expect("outcome") {
+            CallOutcome::Finished(values) => T::from_lua_multi(values, &emulator.lua).expect("unpack"),
+            CallOutcome::Failed(message, trace) => panic!("test script failed: {message}\n{}", trace.unwrap_or_default()),
+            CallOutcome::Pending => panic!("test script yielded"),
+        }
+    }
+
+    fn gc_collect_all(lua: &Lua, engine: &Engine) -> usize {
+        lua.gc_collect().expect("gc pass 1");
+        lua.gc_collect().expect("gc pass 2");
+        collect(lua, engine).expect("engine collect")
+    }
+
+    fn assert_no_rehash_cliff(lua: &Lua, max_events: u64, max_keys: u64, body: impl FnOnce()) {
+        let _lock = crate::luau_profile::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let main = unsafe { ffi::lua_mainthread(lua.state()) };
+        unsafe {
+            assert!(profiler::vm::start(main, false, None, None), "vm profile start");
+            profiler::memory::start(main, u64::MAX, false, None);
+        }
+        let result = catch_unwind(AssertUnwindSafe(body));
+        let rehashes = unsafe { profiler::memory::stop(main) }.expect("allocations").rehashes;
+        unsafe { profiler::vm::free(main) };
+        if let Err(payload) = result {
+            std::panic::resume_unwind(payload);
+        }
+        assert_eq!(rehashes.script_events, 0, "unexpected script rehashes: {rehashes:?}");
+        assert!(rehashes.events <= max_events, "expected <= {max_events} engine rehashes, got {rehashes:?}");
+        assert!(rehashes.keys <= max_keys, "expected <= {max_keys} keys moved, got {rehashes:?}");
+    }
+
+    fn cliff_geometry(boot: usize) -> (usize, usize, usize) {
+        let p = (boot * 8).next_power_of_two().max(4096);
+        let n_keep = p / 2 + 64;
+        (n_keep, p - boot - n_keep - 16, p / 4)
+    }
+
+    #[test]
+    fn instance_cache_does_not_rehash_per_slot_across_weak_hole() {
+        let emulator = emulator();
+        let (n_keep, n_drop, n_tail) = cliff_geometry(emulator.engine.state.borrow().dom.slot_count() + 1);
+        let (clear_lo, make_hole, make_tail): (LuaFunction, LuaFunction, LuaFunction) = run_luau(&emulator, &format!(
+            "{FILL}local keep, drop_lo, bridge = fill({n_keep}), fill({n_drop}), nil\n\
+             return function() drop_lo = nil end,\n\
+             function() bridge = fill(64) bridge[32] = nil end,\n\
+             function() assert(#fill({n_tail}) == {n_tail} and #keep == {n_keep} and bridge[1] ~= nil) end"
+        ));
+        clear_lo.call::<()>(()).expect("clear_lo");
+        emulator.lua.gc_collect().expect("gc drop_lo");
+        make_hole.call::<()>(()).expect("make_hole");
+        emulator.lua.gc_collect().expect("gc bridge hole");
+        assert_no_rehash_cliff(&emulator.lua, 8, 64, || make_tail.call::<()>(()).expect("tail"));
+    }
+
+    #[test]
+    fn anchor_table_does_not_rehash_per_slot_across_detached_hole() {
+        let emulator = emulator();
+        let (n_keep, n_drop, n_tail) = cliff_geometry(emulator.engine.state.borrow().dom.slot_count() + 2);
+        // Strong Luau references keep the weak cache dense while detaching leaves holes only in the anchors.
+        let make_tail: LuaFunction = run_luau(&emulator, &format!(
+            "{FILL}local root = Instance.new('Folder', workspace)\n\
+             local keep, drop_lo = fill({n_keep}, root), fill({n_drop}, root)\n\
+             for i = 1, {n_drop} do drop_lo[i].Parent = nil end\n\
+             local bridge = fill(64, root)\n\
+             bridge[32].Parent = nil\n\
+             return function() assert(#fill({n_tail}, root) == {n_tail} and #keep == {n_keep} and #drop_lo == {n_drop} and bridge[32] ~= nil) end"
+        ));
+        assert_no_rehash_cliff(&emulator.lua, 16, 128, || make_tail.call::<()>(()).expect("tail"));
+    }
+
+    #[test]
+    fn instance_cache_preserves_identity_collection_reuse_and_anchors() {
+        const COUNT: usize = 2560; // spans 3 pages (0..1023, 1024..2047, 2048..3071)
+        let emulator = emulator();
+        let (lua, engine) = (&*emulator.lua, &emulator.engine);
+        let live = || engine.state.borrow().dom.live_count();
+        gc_collect_all(lua, engine);
+        let base_live = live();
+        let check_identity = |table: &LuaTable, label: &str| {
+            let mut bumped = 0usize;
+            for i in 1..=(COUNT as i64) {
+                let ud: LuaAnyUserData = table.raw_get(i).expect("userdata");
+                let id = instance_of_ud(&ud).expect("instance id");
+                bumped += usize::from(id.generation > 0);
+                match instance_value(lua, engine, id).expect("instance_value") {
+                    LuaValue::UserData(via_rust) => assert_eq!(via_rust.to_pointer(), ud.to_pointer(), "{label}: identity at {i}"),
+                    other => panic!("{label}: expected UserData at {i}, got {other:?}"),
+                }
+            }
+            bumped
+        };
+
+        let make_batch = format!("{FILL}return fill({COUNT})");
+        let batch: LuaTable = run_luau(&emulator, &make_batch);
+        check_identity(&batch, "initial");
+        let stale_id = instance_of_ud(&batch.raw_get::<LuaAnyUserData>(1025).expect("page 2 ud")).expect("stale id");
+        drop(batch);
+        assert!(gc_collect_all(lua, engine) >= COUNT, "all unparented instances collected across pages");
+        assert_eq!(live(), base_live);
+        assert!(instance_value(lua, engine, stale_id).is_err(), "freed instance id must error");
+
+        let reused: LuaTable = run_luau(&emulator, &make_batch);
+        assert!(check_identity(&reused, "reused") >= 2000, "expected widespread slot reuse with bumped generations");
+        drop(reused);
+        gc_collect_all(lua, engine);
+        assert_eq!(live(), base_live);
+
+        let verify_and_destroy: LuaFunction = run_luau(&emulator, &format!(
+            "local root = Instance.new('Folder', workspace)\n\
+             for i = 1, {COUNT} do Instance.new('Folder', root) end\n\
+             return function()\n\
+                 local a, b = root:GetChildren(), root:GetChildren()\n\
+                 assert(#a == {COUNT} and rawequal(a[1], b[1]) and rawequal(a[1025], b[1025]) and rawequal(a[{COUNT}], b[{COUNT}]))\n\
+                 root:Destroy()\n\
+             end"
+        ));
+        lua.gc_collect().expect("gc while anchored");
+        let (live_while_anchored, anchored_count, _) = stats(engine);
+        assert!(anchored_count >= COUNT && live_while_anchored >= COUNT, "anchored={anchored_count}, live={live_while_anchored}");
+        collect(lua, engine).expect("collect clears anchor pages");
+        assert_eq!(stats(engine).1, 0, "collect must clear all anchor pages");
+        lua.gc_collect().expect("gc after anchor clear");
+        let (live_after_clear, _, _) = stats(engine);
+        assert!(live_after_clear + 2000 <= live_while_anchored, "before={live_while_anchored}, after={live_after_clear}");
+        verify_and_destroy.call::<()>(()).expect("rematerialize and destroy");
+        drop(verify_and_destroy);
+        // The direct Lua call leaves Destroy's deferred disconnects holding the instances until the scheduler drains them.
+        crate::scheduler::flush_deferred(lua, engine).expect("finish Destroy");
+        gc_collect_all(lua, engine);
+        assert_eq!(live(), base_live, "destroyed anchored subtree must free completely");
+    }
 }
