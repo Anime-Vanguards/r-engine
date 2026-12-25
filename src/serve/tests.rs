@@ -164,6 +164,7 @@ fn a_warm_up_reads_ahead_and_changes_no_recording() {
 /// or after a yield.
 #[test]
 fn a_prepared_recording_records_what_one_records() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-prepared");
     let storage = root.join("game").join("ReplicatedStorage");
@@ -259,6 +260,7 @@ fn a_prepared_recording_records_what_one_records() {
 /// profile file changed since it was prepared starts over (the file is noted as read): each job reads its own profile.
 #[test]
 fn a_prepared_run_serves_only_its_client_profile() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-profile");
     std::fs::create_dir_all(root.join("empty")).unwrap();
@@ -297,6 +299,7 @@ fn a_prepared_run_serves_only_its_client_profile() {
 /// takes a run prepared at a plugin's 5, and each reads the services of its own identity
 #[test]
 fn a_prepared_run_serves_only_its_identity() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-identity");
     std::fs::create_dir_all(root.join("empty")).unwrap();
@@ -327,12 +330,48 @@ fn a_prepared_run_serves_only_its_identity() {
     assert_eq!(used(&counts), 2);
 }
 
+/// Keeps this test's thread in the hour the test began in. A prepared run is stale once the wall clock's hour turns, so a test
+/// that prepares a run and has a job take it otherwise fails when the hour turns between the two.
+fn one_hour() -> crate::scheduler::HourPin {
+    crate::scheduler::pin_hour(crate::scheduler::wall_hour_millis())
+}
+
+/// A prepared run serves a job that comes in the hour it was prepared in; a job that comes in the next one runs from the start,
+/// and says why
+#[test]
+fn a_prepared_run_is_stale_once_the_hour_turns() {
+    modules::reuse_compiled_modules();
+    let root = std::env::temp_dir().join(format!("r-engine-serve-hour-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir_all(root.join("empty")).unwrap();
+    let harness = root.join("Hour.luau");
+    std::fs::write(&harness, "return function(Context) Context.Checkpoint() print(os.time() // 3600) end").unwrap();
+    let arguments: Vec<String> =
+        ["--harness", &harness.to_string_lossy(), "--roots", &root.join("empty").to_string_lossy(), "--mode", "play", "--seconds", "0.1"].iter().map(|s| s.to_string()).collect();
+    let hour = crate::scheduler::wall_hour_millis();
+    for (later, used, stale) in [(0.0, 1, 0), (1.0, 0, 1)] {
+        let counts = PreparedCounts::default();
+        let prepared_in = crate::scheduler::pin_hour(hour);
+        let mut parked = Some(prepare::prepare(&arguments, &launch::Host::default(), false).unwrap());
+        drop(prepared_in);
+        let _taken_in = crate::scheduler::pin_hour(hour + later * 3_600_000.0);
+        let (reply, emulator, _) = run_job("run", &arguments, &mut parked, &counts);
+        drop(emulator);
+        assert_eq!(reply["code"], 0, "{reply}");
+        assert_eq!((counts.used.load(Ordering::SeqCst), counts.stale.load(Ordering::SeqCst)), (used, stale), "a job {later} hours later: {reply}");
+        assert_eq!(reply["stderr"].as_str().unwrap_or_default().contains("the wall clock's hour changed"), stale == 1, "{reply}");
+        let summary: serde_json::Value = serde_json::from_str(reply["stdout"].as_str().unwrap().trim()).unwrap();
+        assert_eq!(summary["output"][0]["message"], format!("{}", hour / 3_600_000.0 + later), "{summary}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A harness with Prepare: its Prepare gets a Context without the command's fields, Seconds and Fps,
 /// its Run gets them, and a run prepared up to Prepare's end serves jobs with other `--context`,
 /// `--seconds` and `--fps` (what each mounts with Context.Mount too), recording what each records
 /// alone. Other engine options are another key; a Prepare that yields parks nothing.
 #[test]
 fn a_prepared_harness_with_prepare_serves_every_context() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-split");
     let storage = root.join("game").join("ReplicatedStorage");
@@ -437,6 +476,7 @@ fn a_prepared_harness_with_prepare_serves_every_context() {
 /// run from the start prints, with the frames it ran.
 #[test]
 fn a_prepared_server_run_ends_at_done_as_one_from_the_start() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-done");
     std::fs::create_dir_all(root.join("game")).unwrap();
@@ -547,6 +587,7 @@ fn a_loopback_job_runs_cold_as_a_direct_run_does() {
 /// restarts the Randoms the Prepare made from the job's seed.
 #[test]
 fn a_prepare_that_runs_frames_parks_between_frames() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-frames");
     std::fs::create_dir_all(root.join("game")).unwrap();
@@ -630,6 +671,7 @@ fn a_prepare_that_runs_frames_parks_between_frames() {
 /// when the run was prepared ahead), while a job that genuinely runs past the cap still exits 124.
 #[test]
 fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-framed-cap");
     std::fs::create_dir_all(root.join("game")).unwrap();
@@ -1005,6 +1047,7 @@ fn a_run_that_read_an_image_before_its_checkpoint_is_not_prepared() {
 #[cfg(feature = "meshes")]
 #[test]
 fn a_run_that_reads_a_mesh_before_its_checkpoint_is_prepared_and_invalidates_on_edit() {
+    let _hour = one_hour();
     modules::reuse_compiled_modules();
     let root = crate::test_temp::Temp::new("serve-mesh-prep");
     std::fs::create_dir_all(root.join("game")).unwrap();

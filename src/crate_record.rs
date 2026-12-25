@@ -518,7 +518,6 @@ pub use r_engine_base::reflection;
 pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_anim::scheduler::in_anim;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::wall_hour_millis;
     pub use r_engine_engine::scheduler::*;
     pub use r_engine_gui::scheduler::in_gui;
     pub use r_engine_gui::scheduler::in_gui::frame_idle;

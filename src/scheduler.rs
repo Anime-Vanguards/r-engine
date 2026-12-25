@@ -38,9 +38,7 @@ pub use r_engine_base::scheduler::in_base;
 pub use r_engine_luacore::scheduler::in_luacore;
 #[doc(hidden)]
 pub use r_engine_kinds::scheduler::in_kinds;
-pub(crate) use in_base::{
-    DispatchPrice, Ran, Report, SignalMode, pack_outcome_for,
-};
+pub(crate) use in_base::{DispatchPrice, Ran, Report, SignalMode, end_handler_sample, pack_outcome_for, pinned_hour};
 use in_base::{
     ANCESTRY_EVENTS, BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
     InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP,
@@ -49,7 +47,7 @@ use in_base::{
 };
 pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, ReplayStatus, Timer, TimerKind, f32r, standard_offset_min_seconds, standard_offset_seconds};
 #[doc(hidden)]
-pub use in_base::{HourPin, pin_hour};
+pub use in_base::{HourPin, pin_hour, wall_hour_millis};
 pub use in_luacore::error_message;
 pub(crate) use in_kinds::ThreadEnd;
 use in_kinds::QueuedJob;
