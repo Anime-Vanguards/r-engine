@@ -198,6 +198,18 @@ pub mod lua {
         pub use r_engine::lua::users::*;
         pub(crate) mod tests;
     }
+    pub mod builtins {
+        pub use ::mlua::ffi;
+        pub use ::mlua::prelude::LuaError;
+        pub use ::mlua::prelude::LuaFunction;
+        pub use ::mlua::prelude::LuaMultiValue;
+        pub use ::mlua::prelude::LuaResult;
+        pub use ::mlua::prelude::LuaString;
+        pub use ::mlua::prelude::LuaValue;
+        pub use ::std::ffi::c_int;
+        pub use r_engine::lua::builtins::*;
+        mod tests;
+    }
 }
 pub mod lune_run {
     pub use ::mlua::prelude::Lua;

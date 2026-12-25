@@ -296,6 +296,10 @@ const PHASE: c_int = 2;
 // (phases are the VM's integer, which is i32 on wasm32: the browser build matches them against lua_tointegerx)
 /// Waiting on a module's load: ask again when resumed
 const WAITING: ffi::lua_Integer = 1;
+/// Cached `ModuleScript` strings of at least this length reuse the interned `TString` through `api.push_bridged`.
+/// Below about 200 bytes the bridge costs more than hashing the string again (measured crossover on one PC).
+#[doc(hidden)]
+pub const BRIDGED_STRING_MIN: usize = 256;
 
 #[doc(hidden)]
 pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
@@ -348,7 +352,7 @@ pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
                         ffi::lua_pushvector(state, v.x(), v.y(), v.z());
                         true
                     }
-                    Some(LuaValue::String(s)) => {
+                    Some(LuaValue::String(s)) if s.as_bytes().len() < BRIDGED_STRING_MIN => {
                         let bytes = s.as_bytes();
                         ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
                         true
