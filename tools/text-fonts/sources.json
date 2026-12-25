@@ -292,10 +292,10 @@
 			"family": "IndieFlower",
 			"files": [
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/indieflower/IndieFlower-Regular.ttf",
-					"sha256": "ccc94b22b156e9c5dfe50fd051f01b097600b252c24473e624bb43a143140a94",
+					"url": "https://raw.githubusercontent.com/google/fonts/8ccda7bf739842777d42661d1b384b926194e24b/ofl/indieflower/IndieFlower.ttf",
+					"sha256": "36c373b22ba6d9e000855ca46d82bc63ff259e3408d93ae6635b1c4e7764e831",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@214da10a99e5 ofl/indieflower",
+					"source": "google/fonts@8ccda7bf7398 ofl/indieflower",
 					"faces": [
 						"Regular Normal"
 					]
@@ -713,10 +713,10 @@
 			"family": "Oswald",
 			"files": [
 				{
-					"url": "https://raw.githubusercontent.com/google/fonts/7737b61706f8b5de7e6d883f99cb99000ab6cce8/ofl/oswald/Oswald%5Bwght%5D.ttf",
-					"sha256": "08f3f1296114563252ae4fc3ca38dcd432cb461aa32b119a4f49aba7ea8f37cc",
+					"url": "https://raw.githubusercontent.com/google/fonts/9253a5145f754df1d2eb110c3cf17d3161093e1d/ofl/oswald/Oswald%5Bwght%5D.ttf",
+					"sha256": "9616932976b742860a964609d7cdd39dd1cb9b0abfd5da5a656a1069517a94f2",
 					"licence": "OFL-1.1",
-					"source": "google/fonts@7737b61706f8 ofl/oswald",
+					"source": "google/fonts@9253a5145f75 ofl/oswald",
 					"variable": [
 						"wght"
 					],

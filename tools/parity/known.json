@@ -747,34 +747,6 @@
 			"why": "r-engine prints \"HighwayGothic Heavy Italic 20: 208 20 | 48: 488 48\": only on a machine with no Roblox Studio install. No font file of HighwayGothic is under an open licence, so r-engine reads the install's own at run time, which gives this line, and without one measures the family as Source Sans and reports it missing (docs/engine.md; recording 2026-12-18)"
 		},
 		{
-			"line": "Oswald SemiBold Italic 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald SemiBold Italic 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald Bold Normal 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald Bold Normal 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald Bold Italic 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald Bold Italic 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald ExtraBold Normal 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald ExtraBold Normal 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald ExtraBold Italic 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald ExtraBold Italic 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald Heavy Normal 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald Heavy Normal 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
-			"line": "Oswald Heavy Italic 20: 170 20 | 48: 400 48",
-			"why": "r-engine prints \"Oswald Heavy Italic 20: 170 20 | 48: 401 48\": only on a machine with no Roblox Studio install, where Oswald's Bold is the open release, one pixel wide of Roblox's (no release tried matches both SemiBold and Bold). With an install r-engine reads its Oswald-Bold.ttf at run time, which gives this line (docs/engine.md; recording 2026-12-18)"
-		},
-		{
 			"line": "RomanAntique Thin Normal 20: 167 20 | 48: 394 48",
 			"why": "r-engine prints \"RomanAntique Thin Normal 20: 208 20 | 48: 488 48\": only on a machine with no Roblox Studio install. No font file of RomanAntique is under an open licence, so r-engine reads the install's own at run time, which gives this line, and without one measures the family as Source Sans and reports it missing (docs/engine.md; recording 2026-12-18)"
 		},

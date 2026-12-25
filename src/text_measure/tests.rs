@@ -207,47 +207,67 @@ fn family_files_measure_with_the_faces_they_have() {
     }
 }
 
+/// Checks every line `text_family_faces` recorded of `families` on each side, a client at a device scale of 1.5 and a server
+/// ("Guru Thin Normal 20: <width> <height> | 48: <width> <height>"): the face it loads, which `load` gives by family, weight and
+/// style, and its width at both sizes.
+fn measures_as_recorded(families: &[&str], load: impl Fn(&str, &str, &str) -> &'static str) {
+    for (recording, dpi) in [
+        (include_str!("../../tools/parity/expected/text_family_faces.txt"), 1.5),
+        (include_str!("../../tools/parity/expected/server/text_family_faces.txt"), 1.0),
+    ] {
+        let mut checked = 0;
+        for line in recording.lines() {
+            let words: Vec<&str> = line.split([' ', ':', '|']).filter(|word| !word.is_empty()).collect();
+            let [name, weight, style, _, narrow, _, _, wide, _] = words[..] else { continue };
+            if !families.contains(&name) {
+                continue;
+            }
+            let face = face_named(&family(name), weight, style);
+            assert!(face.exact, "{name}");
+            assert_eq!(face.load, format!("{} {}", family(name), load(name, weight, style)));
+            let table = face.sized.expect("a table");
+            for (size, width) in [(20.0, narrow), (48.0, wide)] {
+                let (measured, _) = text_size(table, "Hamburgevons 0123, AW To.ji!", size, 0.0, dpi);
+                assert_eq!(measured.to_string(), width, "{name} {weight} {style} {size} at a device scale of {dpi}");
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, families.len() * 18);
+    }
+}
+
+/// Oswald and Indie Flower measure in every weight and style as Studio 0.751 measures them: Oswald's version 4.100 has the pair
+/// adjustments Studio's widths show and later ones do not, and Indie Flower's version 1.001 is up to a pixel narrower than 2.000.
+/// Neither has an Italic: one measures as the family's Regular, or its Bold from SemiBold up.
+#[test]
+fn oswald_and_indie_flower_measure_with_the_releases_roblox_uses() {
+    measures_as_recorded(&["Oswald", "IndieFlower"], |name, weight, style| match (name, weight, style) {
+        ("Oswald", "ExtraLight", "Normal") => "ExtraLight Normal",
+        ("Oswald", "Light", "Normal") => "Light Normal",
+        ("Oswald", "Medium", "Normal") => "Medium Normal",
+        ("Oswald", "SemiBold", "Normal") => "SemiBold Normal",
+        ("Oswald", "SemiBold" | "Bold" | "ExtraBold" | "Heavy", _) => "Bold Normal",
+        _ => "Regular Normal",
+    });
+}
+
 /// The families only a Studio install has font files of, read from this machine's install: the four with one old font file each
-/// measure as the recordings have them, on a client at a device scale of 1.5 and on a server, and Builder Extended and Oswald's
-/// Bold measure with their files. Without an install there is nothing to read, and the test says so.
+/// measure as the recordings have them, on a client at a device scale of 1.5 and on a server, and Builder Extended measures with
+/// its files. Without an install there is nothing to read, and the test says so.
 #[test]
 fn a_studio_installs_own_files_measure_its_families() {
     let Some(root) = crate::player_scripts::install_with(&|name| std::env::var_os(name), std::env::consts::OS) else {
         eprintln!("skipped: no Roblox Studio install to read font files from");
         return;
     };
-    let open = sized("Oswald", "Bold", "Normal");
     crate::player_scripts::tests::with_install(Some(root), || {
-        for (recording, dpi) in [
-            (include_str!("../../tools/parity/expected/text_family_faces.txt"), 1.5),
-            (include_str!("../../tools/parity/expected/server/text_family_faces.txt"), 1.0),
-        ] {
-            let mut checked = 0;
-            for line in recording.lines() {
-                // ("Guru Thin Normal 20: <width> <height> | 48: <width> <height>")
-                let words: Vec<&str> = line.split([' ', ':', '|']).filter(|word| !word.is_empty()).collect();
-                let [name @ ("Guru" | "HighwayGothic" | "RomanAntique" | "Zekton"), weight, style, _, narrow, _, _, wide, _] = words[..] else { continue };
-                let face = face_named(&family(name), weight, style);
-                assert!(face.exact, "{name}");
-                assert_eq!(face.load, format!("{} Regular Normal", family(name)));
-                let table = face.sized.expect("a table");
-                for (size, width) in [(20.0, narrow), (48.0, wide)] {
-                    let (measured, _) = text_size(table, "Hamburgevons 0123, AW To.ji!", size, 0.0, dpi);
-                    assert_eq!(measured.to_string(), width, "{name} {size} at a device scale of {dpi}");
-                }
-                checked += 1;
-            }
-            assert_eq!(checked, 4 * 18);
-        }
+        measures_as_recorded(&["Guru", "HighwayGothic", "RomanAntique", "Zekton"], |_, _, _| "Regular Normal");
         for (weight, style, load) in [("Medium", "Normal", "Regular Normal"), ("SemiBold", "Normal", "SemiBold Normal"), ("Heavy", "Italic", "Bold Normal")] {
             let face = face_named(&family("BuilderExtended"), weight, style);
             assert!(face.exact, "{weight} {style}");
             assert_eq!(face.load, format!("{} {load}", family("BuilderExtended")));
         }
-        assert_ne!(sized("Oswald", "Bold", "Normal"), open);
-        assert_eq!(sized("Oswald", "Regular", "Normal"), face_named(&family("Oswald"), "Thin", "Normal").sized.unwrap());
     });
-    assert_eq!(sized("Oswald", "Bold", "Normal"), open);
 }
 
 /// What an install does not hold measures as without one: a font file that is not there or is no font, one outside the `content`
@@ -267,12 +287,9 @@ fn a_font_file_an_install_lacks_measures_as_without_an_install() {
         ("Guru", "rbxasset://fonts/Guru-Regular.otf"),
         ("RomanAntique", "rbxasset://../fonts/RomanAntique.otf"),
         ("BuilderExtended", "rbxassetid://16658206024"),
-        ("Oswald", "rbxasset://fonts/Oswald-Bold.ttf"),
     ] {
-        let weight = if name == "Oswald" { 700 } else { 400 };
-        std::fs::write(families.join(format!("{name}.json")), format!(r#"{{"name":"{name}","faces":[{{"name":"A","weight":{weight},"style":"normal","assetId":"{asset}"}}]}}"#)).unwrap();
+        std::fs::write(families.join(format!("{name}.json")), format!(r#"{{"name":"{name}","faces":[{{"name":"A","weight":400,"style":"normal","assetId":"{asset}"}}]}}"#)).unwrap();
     }
-    let open = sized("Oswald", "Bold", "Normal");
     crate::player_scripts::tests::with_install(Some(root.clone()), || {
         assert!(matches!(face(&family("Zekton"), "Bold", "Italic"), Some(("Regular Normal", Source::File(..)))));
         assert!(matches!(face(&family("Guru"), "Regular", "Normal"), Some(("Regular Normal", Source::File(..)))));
@@ -285,7 +302,6 @@ fn a_font_file_an_install_lacks_measures_as_without_an_install() {
             assert!(!face.exact, "{name}");
             assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
         }
-        assert_eq!(sized("Oswald", "Bold", "Normal"), open);
     });
     std::fs::remove_dir_all(&root).unwrap();
 }

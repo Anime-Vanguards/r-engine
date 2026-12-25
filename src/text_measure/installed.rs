@@ -1,13 +1,13 @@
 //! Font families whose font files only a Roblox Studio install holds, measured with those files: Builder Extended, Guru, Highway
-//! Gothic, Roman Antique and Zekton, which have no font file under an open licence, and Oswald's Bold, whose open releases all
-//! measure one pixel off Roblox's. r-engine holds none of it: the family file and the font file of the face a weight and style
-//! pick are read at run time from the user's own install (crate::player_scripts::install), as the cloud families' downloaded
-//! ones are ([`super::cloud::read_font`]), and nothing read is written anywhere. A face the family file names by an asset id
-//! (Builder Extended's Light and ExtraBold) downloads as a cloud family's face does ([`super::cloud::prepare_face`]).
+//! Gothic, Roman Antique and Zekton, which have no font file under an open licence. r-engine holds none of it: the family file
+//! and the font file of the face a weight and style pick are read at run time from the user's own install
+//! (crate::player_scripts::install), as the cloud families' downloaded ones are ([`super::cloud::read_font`]), and nothing read
+//! is written anywhere. A face the family file names by an asset id (Builder Extended's Light and ExtraBold) downloads as a cloud
+//! family's face does ([`super::cloud::prepare_face`]).
 //!
-//! With no install, or none of its files, these families measure as SourceSans and are reported missing, and Oswald's Bold
-//! measures with its open release. Read this way, the faces an install holds measure as Studio 0.751 measures them, on a client
-//! and on a server (recordings parity/text_family_faces and parity-server/text_family_faces).
+//! With no install, or none of its files, these families measure as SourceSans and are reported missing. Read this way, the faces
+//! an install holds measure as Studio 0.751 measures them, on a client and on a server (recordings parity/text_family_faces and
+//! parity-server/text_family_faces).
 
 use std::{
     collections::HashMap,
@@ -17,9 +17,8 @@ use std::{
 
 use super::{Sized, cloud, picked};
 
-/// The families an install's files measure, by their family file's name, and for one with open font files the only face that is
-/// read from the install
-const FAMILIES: [(&str, Option<&str>); 6] = [("BuilderExtended", None), ("Guru", None), ("HighwayGothic", None), ("RomanAntique", None), ("Zekton", None), ("Oswald", Some("Bold Normal"))];
+/// The families an install's files measure, by their family file's name
+const FAMILIES: [&str; 5] = ["BuilderExtended", "Guru", "HighwayGothic", "RomanAntique", "Zekton"];
 
 /// Where a face's font file is
 #[doc(hidden)]
@@ -49,12 +48,9 @@ struct Install {
 #[doc(hidden)]
 pub fn face(path: &str, weight: &str, style: &str) -> Option<(&'static str, &'static Source)> {
     let name = path.strip_prefix("rbxasset://fonts/families/")?.strip_suffix(".json")?;
-    let index = FAMILIES.iter().position(|(family, _)| *family == name)?;
+    let index = FAMILIES.iter().position(|family| *family == name)?;
     let family = install()?.family(index)?;
     let picked = picked(&family.faces, weight, style)?;
-    if FAMILIES[index].1.is_some_and(|only| only != picked) {
-        return None;
-    }
     let source = family.faces.iter().position(|face| face == picked)?;
     Some((picked, &family.sources[source]))
 }
@@ -79,7 +75,7 @@ impl Source {
 impl Install {
     /// The family file of the [`FAMILIES`] entry at `index`, read at the first call
     fn family(&self, index: usize) -> Option<&Family> {
-        let file = || self.content.join("fonts").join("families").join(format!("{}.json", FAMILIES[index].0));
+        let file = || self.content.join("fonts").join("families").join(format!("{}.json", FAMILIES[index]));
         if crate::files::is_noting() {
             crate::files::note(&file());
         }
