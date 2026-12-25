@@ -13219,6 +13219,87 @@ fn filter_walks_cost_what_a_client_spends_on_them() {
     }
 }
 
+/// A part's top level with the ground gives way to it from wherever the ray starts, and one a little higher is hit
+#[test]
+fn a_ray_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, 2, 0), V(800, 4, 800), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(800, 2, 800), workspace
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                for _, length in { 300, 10000 } do
+                    local lids = 0
+                    for i = 1, 300 do
+                        if workspace:Raycast(V(1.3, 7 + i * 0.637, 1.7), along.Unit * length).Instance == lid then lids += 1 end
+                    end
+                    assert(lids == if rise == 0 then 0 else 300, `{rise} over the ground, {length} studs along {along}: the part {lids} times`)
+                end
+            end
+        end
+        "##,
+    );
+}
+
+/// A ray that ends on the Terrain pays what one that ends on a part as far away does, and for nothing beyond the ground
+#[test]
+fn a_ray_that_hits_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
+        local From, Down = V(0.3, 12, 0.3), V(0, -10000, 0)
+        local Pile = Instance.new("Folder")
+        local Params = RaycastParams.new()
+        Params.FilterDescendantsInstances = { Pile }
+        local function Cost(From, Direction, Params)
+            workspace:Raycast(From, Direction, Params)
+            local Start = os.clock()
+            workspace:Raycast(From, Direction, Params)
+            return os.clock() - Start
+        end
+        local Slab = Instance.new("Part")
+        Slab.Anchored, Slab.Size, Slab.Position, Slab.Parent = true, V(8, 2, 8), V(500, 1, 0), workspace
+        shared.Hit = Cost(From, Down) - Cost(V(500.3, 12, 0.3), Down)
+        local Alone, Filtered = Cost(From, Down), Cost(From, Down, Params)
+        for I = 1, 20 do
+            local Part = Instance.new("Part")
+            Part.Anchored, Part.Position, Part.Parent = true, V(0, -100 - 5 * I, 0), Pile
+        end
+        Pile.Parent = workspace
+        assert(workspace:Raycast(V(0.3, -50, 0.3), Down).Instance.Parent == Pile, "the parts are there")
+        shared.Behind, shared.Excluded = Cost(From, Down) - Alone, Cost(From, Down, Params) - Filtered
+        Pile:Destroy()
+        -- a filter is asked about the ground as about a part, and what it leaves out is crossed as one is
+        Slab.Size, Slab.Position = V(8, 0.2, 8), V(500, 1.9, 0)
+        local Beside, Short = V(500.3, 12, 0.3), V(0, -11, 0)
+        local Elsewhere, Left = RaycastParams.new(), RaycastParams.new()
+        Elsewhere.FilterDescendantsInstances = { game.Lighting, game.ReplicatedStorage, game.ServerStorage }
+        Left.FilterDescendantsInstances = { workspace.Terrain, Slab }
+        assert(workspace:Raycast(From, Short, Elsewhere) and not workspace:Raycast(From, Short, Left), "the filters")
+        shared.Asked = Cost(From, Short, Elsewhere) - Cost(Beside, Short, Elsewhere)
+        shared.Crossed = Cost(From, Short, Left) - Cost(Beside, Short, Left)
+        shared.Paid = Cost(From, Short, Left) - Cost(V(900, 12, 0), Short, Left)
+        -- a part level with the ground, and two level with each other
+        local Tied, Other = Slab:Clone(), Slab:Clone()
+        Tied.Parent, Other.Position, Other.Parent = workspace, V(0, 1.9, 0), workspace
+        shared.Tie = Cost(From, Short) - Cost(Beside, Short)
+        shared.TieAsked = Cost(From, Short, Elsewhere) - Cost(Beside, Short, Elsewhere)
+        assert(shared.Paid > 1e-9, "a crossing costs nothing")
+        "##,
+    );
+    for name in ["Hit", "Behind", "Excluded", "Asked", "Crossed", "Tie", "TieAsked"] {
+        run(&lua, &engine, &format!("assert(math.abs(shared.{name}) < 1e-9, `{name}: {{shared.{name}}} s more`)"));
+    }
+}
+
 /// A query's params lists cost the work clock what a client spends reading them at every query (cost.rs PARAMS_LIST,
 /// PARAMS_LISTED; Studio 0.747: 7.8 ns an entry and 0.1 us a list that holds any): FilterDescendantsInstances, ExcludeInstances
 /// and IncludeInstances of 10,000 parts away from a box query and a Raycast, against the same queries with lists of one. Each

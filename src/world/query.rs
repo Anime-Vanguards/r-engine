@@ -102,6 +102,8 @@ pub struct Hit {
     pub position: Vec3,
     pub normal: Vec3,
     pub distance: f32,
+    /// A Terrain cell's material; None: the part's own
+    pub material: Option<EnumItemId>,
 }
 
 /// A mesh ray can meet an edge slightly off its line. For such hits the client reports
@@ -140,6 +142,8 @@ pub struct Filter {
     /// IncludeInstances
     pub include_instances: Listed,
     pub respect_can_collide: bool,
+    /// Terrain's Water is not seen
+    pub ignore_water: bool,
     pub max_parts: usize,
     /// Parts with CanQuery and CanCollide both off are seen too: the PlayerMouse's view of the Workspace (world/mouse.rs), and a query
     /// whose params set BruteForceAllSlow
@@ -294,6 +298,7 @@ impl Filter {
         let excluded = self.exclude_instances.read(&get("ExcludeInstances"));
         let included = self.include_instances.read(&get("IncludeInstances"));
         self.respect_can_collide = matches!(get("RespectCanCollide"), LuaValue::Boolean(true));
+        self.ignore_water = matches!(get("IgnoreWater"), LuaValue::Boolean(true));
         // (the group the params name, Default when none are given, in the queried world's groups)
         let (group_mask, named) = match get("CollisionGroup") {
             LuaValue::String(name) => super::super::services::physics::query_mask(engine, world, &name.as_bytes()),
@@ -1024,7 +1029,7 @@ fn cast_ray_by<'a>(
         } else {
             origin + direction * t - normal * grow
         };
-        best = Some(Hit { part, position, normal, distance });
+        best = Some(Hit { part, position, normal, distance, material: None });
     }
     best
 }
@@ -1189,7 +1194,7 @@ pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) 
                 continue;
             }
             let position = convex::contact(&shape.moved(direction.as_dvec3() * t), normal, &other);
-            best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance });
+            best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
             continue;
         }
         let other = Oriented::of(&entry.solid.frame, entry.solid.half_extents());
@@ -1200,7 +1205,7 @@ pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) 
         }
         let position = box_cast::witness(&moving.cast(), direction.as_dvec3(), &other.cast())
             .map_or(moving.center + direction * t - normal * moving.radius(normal), |at| at.as_vec3());
-        best = Some(Hit { part: *part, position, normal, distance });
+        best = Some(Hit { part: *part, position, normal, distance, material: None });
     }
     best
 }
@@ -1221,7 +1226,7 @@ pub(crate) fn cast_polytope(near: &[(InstanceId, Entry)], sees: impl Fn(Instance
             continue;
         }
         let position = convex::contact(&moving.moved(direction.as_dvec3() * t), normal, &other);
-        best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance });
+        best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
     }
     best
 }
@@ -1305,7 +1310,7 @@ fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Gr
             let Some((t, normal, position)) = found else { continue };
             let distance = direction.length() * t;
             if best.is_some_and(|hit| hit.distance <= distance) || !filter.sees(&state, *part, entry) { continue; }
-            best = Some(Hit { part: *part, position, normal, distance });
+            best = Some(Hit { part: *part, position, normal, distance, material: None });
         }
         best
     });
@@ -1489,12 +1494,15 @@ fn optional_object(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
     }
 }
 
-/// A bool argument (FindPartOnRay's terrainCellsAreCubes and ignoreWater, which r-engine's world has no use for): nil, a boolean, a
+/// A bool argument (FindPartOnRay's terrainCellsAreCubes, which r-engine's world has no use for, and ignoreWater): nil, a boolean, a
 /// number, or the string "true" or "false" (measured: "1" raises "Unable to cast string to bool").
-fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<(), Flow> {
+fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
     match args.get(at) {
-        LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => Ok(()),
-        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(()),
+        LuaValue::Nil => Ok(false),
+        LuaValue::Boolean(value) => Ok(*value),
+        LuaValue::Number(value) => Ok(*value != 0.0),
+        LuaValue::Integer(value) => Ok(*value != 0),
+        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(text.as_bytes().as_ref() == b"true"),
         value => raise(format!("Unable to cast {} to bool", super::camera::cast_name(engine, value))),
     }
 }
@@ -1567,7 +1575,7 @@ fn result_value(lua: &Lua, engine: &Rc<Engine>, hit: &Hit) -> LuaResult<LuaValue
     data.set("Position", vector_lua(hit.position))?;
     data.set("Normal", vector_lua(hit.normal))?;
     data.set("Distance", hit.distance as f64)?;
-    if let Some(material) = material_of(engine, hit.part) {
+    if let Some(material) = hit.material.or_else(|| material_of(engine, hit.part)) {
         data.set("Material", enum_item_value(lua, engine, material)?)?;
     }
     make.call(data)
@@ -1612,8 +1620,9 @@ pub(super) fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterat
 /// objects_arg takes one (nil holes skipped, a table in it "Unable to cast value to Object": measured).
 fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Args, listed: bool, include: bool) -> Result<LuaMultiValue, Flow> {
     let bools = if include { 3 } else { 4 };
-    for at in (3..=bools).rev() {
-        bool_argument(engine, args, at)?;
+    let ignore_water = bool_argument(engine, args, bools)?;
+    if bools > 3 {
+        bool_argument(engine, args, 3)?;
     }
     let mut entries = None;
     let list = if listed {
@@ -1633,6 +1642,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     let (origin, direction) = ray_argument(engine, args, 1)?;
     let mut filter = query_cache(engine).spare.take();
     filter.read_list(engine, world, &list, include);
+    filter.ignore_water = ignore_water;
     // (its call and its list cost a client more than a Raycast's; its walk, the parts it meets and its filter's checks as a
     // Raycast's: cost.rs FIND_PART_ON_RAY)
     charge_query(engine, crate::cost::FIND_PART_ON_RAY + entries.map_or(0.0, |entries| crate::cost::FIND_PART_ON_RAY_LIST + entries as f64 * crate::cost::FIND_PART_ON_RAY_LISTED));
@@ -1647,7 +1657,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     let air = engine.reflection.enum_item("Material", "Air");
     Ok(match hit {
         Some(hit) => {
-            let material = match material_of(engine, hit.part) {
+            let material = match hit.material.or_else(|| material_of(engine, hit.part)) {
                 Some(item) => enum_item_value(lua, engine, item)?,
                 None => LuaValue::Nil,
             };
@@ -1854,8 +1864,10 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// ([`cast_counts`], [`charge_cast`]) plus what a client's walk spends on the way ([`charge_ray_walk`]). It takes in `world`'s
 /// parts ([`take_in_of`]).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
-    let index = take_in_of(engine, world)?;
     let reach = cut(direction);
+    let index = take_in_of(engine, world)?;
+    let ground_met = on_terrain(engine, world, filter, origin, reach);
+    let ground = ground_met.filter(|ground| ground.admitted).map(|ground| ground.hit);
     let (hit, counts, walk) = walk_ray(engine, index, origin, reach, |near, passed| {
         let state = engine.state.borrow();
         let parts = || near.iter().map(|(part, entry, _)| (*part, entry));
@@ -1878,16 +1890,55 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             None => surface(solid),
         };
         let hit = cast_ray_by(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, intersect);
+        // (in Studio a part's top level with the ground gives way to it)
+        let hit = match (hit, ground) {
+            (Some(hit), Some(ground)) => Some(if hit.distance < ground.distance { hit } else { ground }),
+            (hit, ground) => hit.or(ground),
+        };
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
         let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
+        let (met, admitted, walks) = count_ground(ground_met, hit.map(|hit| hit.distance), (met, admitted, walks));
         (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
     });
     charge_query(engine, counts.2);
     charge_cast(engine, (counts.0, counts.1), crate::cost::RAY_MET, crate::cost::RAY_CROSSED, 0);
     charge_ray_walk(engine, walk);
     hit
+}
+
+/// The Terrain's surface where a cast meets it, whether its filter admits the Terrain, and what the filter's check costs
+#[derive(Clone, Copy)]
+struct Ground {
+    hit: Hit,
+    admitted: bool,
+    walk: f64,
+}
+
+/// [`cast_counts`]' counts with the ground's: it is met as a part whose face lies there is, admitted or not, and the filter asked about
+/// it once (own: no client's cast on terrain was timed)
+fn count_ground(ground: Option<Ground>, hit: Option<f32>, (met, admitted, walks): (usize, usize, f64)) -> (usize, usize, f64) {
+    let Some(ground) = ground.filter(|ground| hit.is_none_or(|hit| ground.hit.distance - FILTER_MARGIN <= hit)) else { return (met, admitted, walks) };
+    let crossed = hit.is_none_or(|hit| ground.hit.distance <= hit);
+    (met + usize::from(crossed), admitted + usize::from(crossed && hit.is_some() && ground.admitted), walks + ground.walk)
+}
+
+/// The Terrain's surface where a ray meets it, one its filter leaves out too (measured: tools/parity/probes/studio_terrain_surface.luau,
+/// and that the Terrain's CanQuery and CanCollide keep no ray off it)
+fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Ground> {
+    if world != engine.world().workspace || engine.state.borrow().terrain.is_empty() {
+        return None;
+    }
+    let part = super::terrain(engine, world)?;
+    let state = engine.state.borrow();
+    let (time, normal, material) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water)?;
+    // (rounded as a part's is, so that one level with the ground is as far away to the bit)
+    let distance = direction.length() * time as f32;
+    let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
+    let hit = Hit { part, position, normal: normal.as_vec3(), distance, material: engine.reflection.enum_item("Material", material) };
+    let (admitted, walk) = if filter.groups_pass(&state, part) { filter.check(&state, part, true) } else { (false, 0.0) };
+    Some(Ground { hit, admitted, walk })
 }
 
 /// The place in `near` of the entry whose solid `solid` is (that one, not an equal copy)

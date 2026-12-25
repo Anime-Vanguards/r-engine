@@ -70,7 +70,7 @@ impl Body {
             let rotation = target.pose.rot.as_dmat3();
             let origin = rotation.transpose() * (self.pose.pos.as_dvec3() - target.pose.pos.as_dvec3());
             if let Some(hit) = parallel_sheet_cast(pieces, *scale, origin, rotation.transpose() * path) {
-                return hit.map(|(t, n, p)| Hit { part, distance: (length * t) as f32,
+                return hit.map(|(t, n, p)| Hit { part, material: None, distance: (length * t) as f32,
                     normal: (rotation * n).as_vec3(), position: (target.pose.pos.as_dvec3() + rotation * p).as_vec3() });
             }
         }
@@ -89,7 +89,7 @@ impl Body {
                 && best.as_ref().is_none_or(|(before,_)| t < *before) {
                 let normal = normal.as_vec3();
                 let position = self.rectangular_contact(a, target, b, path * t, normal).unwrap_or_else(|| position.as_vec3());
-                best = Some((t, Hit { part, position, normal, distance: (length * t) as f32 }));
+                best = Some((t, Hit { part, position, normal, distance: (length * t) as f32, material: None }));
             }
             false
         }));
