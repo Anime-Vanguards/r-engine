@@ -2904,6 +2904,59 @@ fn a_scene_of_clones_is_the_same_bytes_each_time() {
     assert_eq!(ids.len(), 3, "each copy has its own UniqueId: {ids:?}");
 }
 
+/// A rotation comes back from scene.rbxm as a script reads it, to the bit. rbx_types 3.1 wrote one within a float's epsilon of
+/// a quarter turn as the exact quarter turn: the cosine of a float32 quarter turn is -4.37e-8, not 0, and which way round
+/// `CFrame:Lerp` or a Beam goes between two rotations half a turn apart hangs on such bits.
+#[test]
+fn a_rotation_near_a_quarter_turn_is_recorded_to_the_bit() {
+    // (each part and attachment is named after the nine numbers its CFrame reads)
+    let (_, _, scene, _) = record(
+        r#"
+        local function Place(Object, Turn)
+            Object.CFrame = Turn
+            local Numbers = { select(4, Object.CFrame:GetComponents()) }
+            for Index, Number in Numbers do
+                Numbers[Index] = string.format("%.9g", Number)
+            end
+            Object.Name = table.concat(Numbers, " ")
+        end
+        local Quarter = math.rad(90)
+        for _, Turn in {
+            CFrame.Angles(0, 0, Quarter),
+            CFrame.Angles(0, 0, -Quarter),
+            CFrame.Angles(0, 0, 2 * Quarter),
+            CFrame.Angles(Quarter, 0, 0),
+            CFrame.Angles(0, Quarter, 0),
+            CFrame.Angles(Quarter, Quarter, 0),
+            CFrame.Angles(0, -Quarter, Quarter),
+            CFrame.Angles(Quarter, 2 * Quarter, -Quarter),
+        } do
+            local Part = Instance.new("Part")
+            Part.Anchored = true
+            Place(Part, Turn)
+            local Attachment = Instance.new("Attachment")
+            Place(Attachment, Turn)
+            Attachment.Parent = Part
+            Part.Parent = workspace
+        end
+        "#,
+        2,
+    );
+    let mut turned = std::collections::BTreeSet::new();
+    for class in ["Part", "Attachment"] {
+        for object in scene.descendants().filter(|object| object.class.as_str() == class) {
+            let set: Vec<f32> = object.name.split(' ').map(|number| number.parse().unwrap()).collect();
+            assert!(set.iter().any(|number| *number != 0.0 && number.abs() <= f32::EPSILON), "not off a quarter turn: {}", object.name);
+            let Some(Variant::CFrame(cframe)) = object.properties.get(&"CFrame".into()) else { panic!("{class} without a CFrame") };
+            let m = cframe.orientation;
+            let read = [m.x.x, m.x.y, m.x.z, m.y.x, m.y.y, m.y.z, m.z.x, m.z.y, m.z.z];
+            assert_eq!(read.map(f32::to_bits).as_slice(), set.iter().map(|number| number.to_bits()).collect::<Vec<_>>(), "{class} of {}, recorded as {read:?}", object.name);
+            turned.insert((class, object.name.clone()));
+        }
+    }
+    assert_eq!(turned.len(), 16);
+}
+
 /// The recorder walks the world only after something was parented (the dom's structure version): a
 /// run that moves, adds, reparents, destroys and brings back instances among frames where nothing is
 /// parented records what walking every frame records.
