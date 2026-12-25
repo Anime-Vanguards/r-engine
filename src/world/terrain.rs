@@ -130,6 +130,8 @@ pub struct Voxels {
     filled: u64,
     /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves
     version: u64,
+    /// Version after the last FillBlock, and the exact block and material it applied
+    last_block: Option<(u64, Affine3A, Vec3, u8)>,
     /// The chunks that were emptied, each with the version it was emptied at ([`Voxels::encode_since`]); one filled again leaves
     gone: FxHashMap<IVec3, u64>,
     /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
@@ -583,10 +585,16 @@ impl Voxels {
     }
 
     pub fn fill_block(&mut self, frame: &Affine3A, size: Vec3, material: u8) {
+        // Each merge is idempotent: another identical fill can neither add more material nor cut deeper.
+        // Any intervening cell change (including a client's receive) advances the version.
+        if self.last_block == Some((self.version, *frame, size, material)) {
+            return;
+        }
         let (lo, hi) = oriented_cells(frame, size * 0.5);
         let axes = axes(frame);
         let position = Vec3::from(frame.translation);
         self.fill(lo, hi, Fill::of(material), |c| block_occupancy(local(c, position, &axes), size));
+        self.last_block = Some((self.version, *frame, size, material));
     }
 
     pub fn fill_ball(&mut self, centre: Vec3, radius: f32, material: u8) {
@@ -1550,6 +1558,63 @@ mod tests {
     }
 
     const ROCK: u8 = 8;
+
+    #[test]
+    fn repeated_fill_block_follows_edits_across_chunk_seams() {
+        let mut server = Voxels::default();
+        let mut client = Voxels::default();
+        let frame = Affine3A::IDENTITY;
+        let size = Vec3::splat(8.0);
+        let outside = at(-2, 0, 0);
+        let inside = at(-1, 0, 0);
+        let grass = Cell::of(GRASS, 256);
+        server.replicate();
+        server.set(outside, grass);
+        server.fill_block(&frame, size, ROCK);
+        assert!(hears(&mut server, &mut client));
+        let before = server.version();
+        server.fill_block(&frame, size, ROCK);
+        assert_eq!(server.version(), before);
+        assert!(!hears(&mut server, &mut client));
+
+        client.fill_block(&frame, size, ROCK);
+        server.set(inside, Cell::EMPTY);
+        assert!(hears(&mut server, &mut client));
+        assert_eq!(client.get(inside), Cell::EMPTY);
+        client.fill_block(&frame, size, ROCK);
+        assert_eq!(client.get(inside), Cell::of(ROCK, 256));
+        server.fill_block(&frame, size, ROCK);
+        assert_eq!(server.version(), before + 2);
+        assert!(hears(&mut server, &mut client));
+        assert_eq!(server.filled, 9);
+        assert_eq!(client.get(outside), grass);
+        assert_eq!(client.encode(), server.encode());
+        server.clear();
+        server.fill_block(&frame, size, ROCK);
+        assert_eq!(server.filled, 8);
+    }
+
+    #[test]
+    fn repeated_fill_block_distinguishes_material_size_and_position() {
+        let mut voxels = Voxels::default();
+        let frame = Affine3A::IDENTITY;
+        let size = Vec3::splat(8.0);
+        voxels.fill_block(&frame, size, WATER);
+        voxels.fill_block(&frame, size, ROCK);
+        voxels.fill_block(&frame, size, WATER);
+        voxels.fill_block(&frame, size, WATER);
+        assert_eq!(voxels.get(IVec3::ZERO), Cell::of(ROCK, 256));
+        voxels.fill_block(&frame, size * 0.5, AIR);
+        let before = voxels.version();
+        voxels.fill_block(&frame, size * 0.5, AIR);
+        assert_eq!(voxels.version(), before);
+        assert_eq!(voxels.get(IVec3::ZERO), Cell::of(ROCK, 128));
+        voxels.fill_block(&frame, size, AIR);
+        assert!(voxels.is_empty());
+        voxels.fill_block(&frame, size, ROCK);
+        voxels.fill_block(&Affine3A::from_translation(Vec3::X * 8.0), size, ROCK);
+        assert_eq!(voxels.filled, 16);
+    }
 
     /// studio_terrain_voxels_fillblock: an aligned 24-stud block fills 216 whole cells; one moved by (1, 0.5, 2) fills partial
     /// cells to the least of its three overlaps (0.75 and 0.5 read 0.75 and 129/256), and a 2-stud block on a corner fills 8
