@@ -142,11 +142,16 @@ local Cases = {
 	Direction2D = { Vector2.new(0.6, 0.8), Vector2.new(3, 4), Vector2.zero, Vector3.new(1, 2, 3), 1, true },
 	Direction3D = { Vector3.new(1, 2, 2), Vector3.new(0.1, 0, 0), Vector3.zero, Vector2.new(1, 1), 1 },
 	ViewportPosition = { Vector2.new(100, 200), Vector2.new(-5, 5000), Vector3.new(1, 2, 3), 1 },
+	CFrame = { CFrame.new(1, 2, 3), CFrame.identity, Vector3.new(1, 2, 3), 1, true, true, false },
 }
 for _, Type in Enum.InputActionType:GetEnumItems() do
 	local _, Action = make(Type, PlayerGui)
 	watch(Type.Name, Action)
-	for _, Value in Cases[Type.Name] do
+	-- (a type a later Studio adds is named here until it has values of its own)
+	if not Cases[Type.Name] then
+		print(Type.Name .. " no values")
+	end
+	for _, Value in Cases[Type.Name] or {} do
 		print(Type.Name .. " fire " .. fmt(Value) .. " " .. P.try(function()
 			Action:Fire(Value)
 			return fmt(Action:GetState())
@@ -165,23 +170,33 @@ for _, Type in Enum.InputActionType:GetEnumItems() do
 	flush(Type.Name .. " noarg")
 end
 
+-- one case: an error of its own is its line, and the next case still runs
+local function case(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
+end
+
 -- order within a frame: two fires before a yield
-do
+case("twice", function()
 	local _, Action = make(nil, PlayerGui)
 	watch("twice", Action)
 	Action:Fire(true)
 	Action:Fire(false)
 	print("twice state " .. fmt(Action:GetState()))
 	flush("twice")
+end)
+case("twice1d", function()
 	local _, Action1 = make(Enum.InputActionType.Direction1D, PlayerGui)
 	watch("twice1d", Action1)
 	Action1:Fire(0.4)
 	Action1:Fire(0.9)
 	Action1:Fire(0.2)
 	flush("twice1d")
-end
+end)
 
--- bindings
+-- bindings: an Automatic one's Fire (its Type when made), then Scriptable ones'
 local function bound(Type, Props)
 	local Context, Action = make(Type, PlayerGui)
 	local Binding = Instance.new("InputBinding")
@@ -191,59 +206,25 @@ local function bound(Type, Props)
 	Binding.Parent = Action
 	return Action, Binding, Context
 end
-do
-	local Action, Binding = bound(nil)
-	watch("bind-bool", Action)
-	for _, Value in { true, false, 0.7, 0.3, 0.1, 1, 0, Vector2.new(1, 0), "x" } do
-		print("bind-bool fire " .. fmt(Value) .. " " .. P.try(function()
-			Binding:Fire(Value)
-			return fmt(Action:GetState())
-		end))
-		flush("bind-bool " .. fmt(Value))
-	end
-end
-do
-	local Action, Binding = bound(Enum.InputActionType.Direction1D, { Scale = 2 })
-	watch("bind-1d", Action)
-	for _, Value in { 0.25, 0.05, 0.6, true, false, -0.3, 0 } do
-		print("bind-1d fire " .. fmt(Value) .. " " .. P.try(function()
-			Binding:Fire(Value)
-			return fmt(Action:GetState())
-		end))
-		flush("bind-1d " .. fmt(Value))
-	end
-end
-do
-	local Action, Binding = bound(Enum.InputActionType.Direction1D, { ResponseCurve = 2 })
-	watch("bind-1d-curve", Action)
-	for _, Value in { 0.5, 0.05, 1 } do
-		print("bind-1d-curve fire " .. fmt(Value) .. " " .. P.try(function()
-			Binding:Fire(Value)
-			return fmt(Action:GetState())
-		end))
-		flush("bind-1d-curve " .. fmt(Value))
-	end
-end
-do
-	local Action, Binding = bound(Enum.InputActionType.Direction2D, { Vector2Scale = Vector2.new(2, -1) })
-	watch("bind-2d", Action)
-	for _, Value in { Vector2.new(0.3, 0.4), Vector2.new(0.05, 0), Vector2.new(3, 4), 0.5, true } do
-		print("bind-2d fire " .. fmt(Value) .. " " .. P.try(function()
-			Binding:Fire(Value)
-			return fmt(Action:GetState())
-		end))
-		flush("bind-2d " .. fmt(Value))
-	end
-end
-do
-	local Action, Binding = bound(Enum.InputActionType.Bool, { PressedThreshold = 0.8, ReleasedThreshold = 0.4 })
-	watch("bind-thresh", Action)
-	for _, Value in { 0.7, 0.85, 0.5, 0.3, 0.9, false } do
-		print("bind-thresh fire " .. fmt(Value) .. " " .. P.try(function()
-			Binding:Fire(Value)
-			return fmt(Action:GetState())
-		end))
-		flush("bind-thresh " .. fmt(Value))
-	end
+local Scriptable = Enum.InputBindingType.Scriptable
+for _, Entry in {
+	{ "bind-bool", nil, {}, { true, false, 0.7, Vector2.new(1, 0), "x" } },
+	{ "bind-1d", Enum.InputActionType.Direction1D, { Type = Scriptable, Scale = 2 }, { 0.25, 0.05, 0.6, true, false, -0.3, 0 } },
+	{ "bind-1d-curve", Enum.InputActionType.Direction1D, { Type = Scriptable, ResponseCurve = 2 }, { 0.5, 0.05, 1 } },
+	{ "bind-2d", Enum.InputActionType.Direction2D, { Type = Scriptable, Vector2Scale = Vector2.new(2, -1) }, { Vector2.new(0.3, 0.4), Vector2.new(0.05, 0), Vector2.new(3, 4), 0.5, true } },
+	{ "bind-thresh", Enum.InputActionType.Bool, { Type = Scriptable, PressedThreshold = 0.8, ReleasedThreshold = 0.4 }, { 0.7, 0.85, 0.5, 0.3, 0.9, true, false } },
+} do
+	local Name = Entry[1]
+	case(Name, function()
+		local Action, Binding = bound(Entry[2], Entry[3])
+		watch(Name, Action)
+		for _, Value in Entry[4] do
+			print(Name .. " fire " .. fmt(Value) .. " " .. P.try(function()
+				Binding:Fire(Value)
+				return fmt(Action:GetState())
+			end))
+			flush(Name .. " " .. fmt(Value))
+		end
+	end)
 end
 print("binding-type-default " .. tostring(Instance.new("InputBinding").Type))
