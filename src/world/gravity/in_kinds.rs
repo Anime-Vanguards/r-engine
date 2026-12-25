@@ -168,6 +168,9 @@ pub struct Gravity {
     /// Whether the parts already in the Workspace at the first step have been listed
     #[doc(hidden)]
     pub scanned: bool,
+    /// Whether the last simulation step found nothing to drop or fly ([`idle`])
+    #[doc(hidden)]
+    pub still: bool,
     /// Unanchored parts that entered the Workspace, in order (checked each step)
     #[doc(hidden)]
     pub loose: Vec<InstanceId>,
