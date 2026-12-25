@@ -301,8 +301,8 @@ impl Query {
     fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
         let selectors = parse_list(text).map_err(|message| QueryError { message })?;
         let has = has_filter(&selectors);
-        let (_, properties, attributes) = compared(&selectors);
-        Ok(Query { selectors, has, has_properties: !properties.is_empty() || !attributes.is_empty() })
+        let has_properties = has_property_filter(&selectors);
+        Ok(Query { selectors, has, has_properties })
     }
 
     /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance
@@ -328,6 +328,17 @@ impl Query {
 fn has_filter(list: &[Selector]) -> bool {
     list.iter().any(|selector| {
         selector.steps.iter().any(|step| !step.compound.has.is_empty() || step.compound.not.iter().any(|inner| has_filter(inner)))
+    })
+}
+
+/// Whether a selector of `list` compares a property or an attribute, in a :not() or :has() list too: a getter may run a script,
+/// so the first walk's count no longer holds.
+fn has_property_filter(list: &[Selector]) -> bool {
+    list.iter().any(|selector| {
+        selector.steps.iter().any(|step| {
+            let compound = &step.compound;
+            !compound.properties.is_empty() || compound.not.iter().chain(&compound.has).any(|inner| has_property_filter(inner))
+        })
     })
 }
 
