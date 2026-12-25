@@ -65,6 +65,37 @@ assert(seen == 4096)
 }
 
 #[test]
+fn lune_timer_queue_preserves_slot_order_across_drains() {
+    let lua = Lua::new();
+    let thread = lua.create_thread(lua.load("return").into_function().unwrap()).unwrap();
+    let now = Instant::now();
+    let mut timers = TimerQueue::default();
+    let mut pending = Vec::new();
+    // The old scan chose the first minimum and swapped the last timer into its slot.
+    // Exercise ties, pushes during a drain, and reuse after the index empties.
+    for buckets in [1, 7, 257] {
+        for i in 0..768 {
+            let started = now + Duration::from_micros(i);
+            let deadline = now + Duration::from_secs(1 + i * 37 % buckets);
+            pending.push((deadline, started));
+            timers.push(TimerEntry { deadline, started, thread: thread.clone(), args: Vec::new(), is_wait: false });
+            if i % 3 != 0 {
+                continue;
+            }
+            let slot = pending.iter().enumerate().min_by_key(|(_, t)| t.0).unwrap().0;
+            let timer = timers.pop().unwrap();
+            assert_eq!((timer.deadline, timer.started), pending.swap_remove(slot));
+        }
+        assert_eq!(timers.by_deadline.len(), pending.len());
+        while let Some((slot, _)) = pending.iter().enumerate().min_by_key(|(_, t)| t.0) {
+            let timer = timers.pop().unwrap();
+            assert_eq!((timer.deadline, timer.started), pending.swap_remove(slot));
+        }
+        assert!(timers.pop().is_none());
+    }
+}
+
+#[test]
 fn lune_testing_project_and_clock() {
     let dir = crate::test_temp::Temp::new("lune-testing");
     let script = dir.join("testing_test.luau");

@@ -9,7 +9,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::VecDeque,
+    collections::{BTreeSet, VecDeque},
     ffi::{c_int, c_void},
     fs,
     hash::{Hash, Hasher},
@@ -785,17 +785,64 @@ impl OutputSink {
     }
 }
 
-struct TimerEntry {
-    deadline: Instant,
-    started: Instant,
-    thread: LuaThread,
-    args: Vec<LuaValue>,
-    is_wait: bool,
+#[doc(hidden)]
+pub struct TimerEntry {
+    #[doc(hidden)]
+    pub deadline: Instant,
+    #[doc(hidden)]
+    pub started: Instant,
+    #[doc(hidden)]
+    pub thread: LuaThread,
+    #[doc(hidden)]
+    pub args: Vec<LuaValue>,
+    #[doc(hidden)]
+    pub is_wait: bool,
+}
+
+#[derive(Default)]
+#[doc(hidden)]
+pub struct TimerQueue {
+    entries: Vec<TimerEntry>,
+    #[doc(hidden)]
+    pub by_deadline: BTreeSet<(Instant, usize)>,
+}
+
+impl TimerQueue {
+    #[doc(hidden)]
+    pub fn push(&mut self, timer: TimerEntry) {
+        if !self.by_deadline.is_empty() {
+            self.by_deadline.insert((timer.deadline, self.entries.len()));
+        }
+        self.entries.push(timer);
+    }
+
+    #[doc(hidden)]
+    pub fn pop(&mut self) -> Option<TimerEntry> {
+        // Small queues are cheaper to scan. Build the index on the first large drain
+        // and maintain it until empty, even if callbacks schedule more timers.
+        if self.by_deadline.is_empty() {
+            if self.entries.len() < 128 {
+                let (slot, _) = self.entries.iter().enumerate().min_by_key(|(_, timer)| timer.deadline)?;
+                return Some(self.entries.swap_remove(slot));
+            }
+            self.by_deadline.extend(self.entries.iter().enumerate().map(|(i, timer)| (timer.deadline, i)));
+        }
+
+        // The scan breaks ties by current slot, not insertion order. Keep the key
+        // of the timer moved from the end in sync with swap_remove.
+        let (_, slot) = self.by_deadline.pop_first()?;
+        let timer = self.entries.swap_remove(slot);
+        if let Some(moved) = self.entries.get(slot) {
+            self.by_deadline.remove(&(moved.deadline, self.entries.len()));
+            self.by_deadline.insert((moved.deadline, slot));
+        }
+        Some(timer)
+    }
 }
 
 struct TaskQueue {
     deferred: VecDeque<(LuaThread, Vec<LuaValue>)>,
-    timers: Vec<TimerEntry>,
+    timers: TimerQueue,
     cancelled: FxHashSet<*const c_void>,
 }
 
@@ -803,7 +850,7 @@ impl TaskQueue {
     fn new() -> Self {
         Self {
             deferred: VecDeque::new(),
-            timers: Vec::new(),
+            timers: TimerQueue::default(),
             cancelled: FxHashSet::default(),
         }
     }
@@ -821,7 +868,7 @@ struct LuneRuntime {
     fs_cache: Option<Arc<BatchFsCache>>,
     jit_loads_remaining: Cell<usize>,
     bytecode_loads: RefCell<FxHashMap<u64, u32>>,
-    args: Vec<String>,
+    pub args: Vec<String>,
     cwd: String,
 }
 
@@ -2413,20 +2460,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
             }
             continue;
         }
-        let next_timer = {
-            let mut q = rt.tasks.borrow_mut();
-            if q.timers.is_empty() {
-                None
-            } else {
-                let mut best = 0usize;
-                for i in 1..q.timers.len() {
-                    if q.timers[i].deadline < q.timers[best].deadline {
-                        best = i;
-                    }
-                }
-                Some(q.timers.swap_remove(best))
-            }
-        };
+        let next_timer = rt.tasks.borrow_mut().timers.pop();
         let Some(timer) = next_timer else {
             break;
         };
@@ -2866,7 +2900,7 @@ struct LuneBatchJob {
     id: String,
     script: String,
     #[serde(default)]
-    args: Vec<String>,
+    pub args: Vec<String>,
     #[serde(default)]
     trace: bool,
 }

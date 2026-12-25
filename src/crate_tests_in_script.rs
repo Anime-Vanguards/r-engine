@@ -208,6 +208,8 @@ pub mod lune_run {
     pub use ::std::fs;
     pub use ::std::rc::Rc;
     pub use ::std::sync::atomic::Ordering;
+    pub use ::std::time::Duration;
+    pub use ::std::time::Instant;
     pub use r_engine::lune_run::*;
     pub(crate) mod tests;
 }
