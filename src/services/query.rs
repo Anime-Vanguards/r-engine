@@ -21,23 +21,52 @@
 //! # Ok::<(), String>(())
 //! ```
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
-use std::cell::RefCell;
 
 use super::{Behaviors, method, values};
 use crate::{
-    Engine, InstanceId,
+    ClassId, Engine, InstanceId, Reflection,
     lua::{Flow, instance::get, instance_value, raise_plain, typeof_value},
     project,
 };
 
+#[cfg(test)]
+thread_local! {
+    static CLASS_LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[derive(Debug)]
+struct ClassFilter {
+    name: String,
+    /// First resolved `(reflection.unique(), class_id)`, misses included; other reflections fall back to `class_id`.
+    resolved: OnceLock<(u64, Option<ClassId>)>,
+}
+
+impl ClassFilter {
+    #[cold]
+    #[inline(never)]
+    fn lookup(&self, reflection: &Reflection) -> Option<ClassId> {
+        #[cfg(test)]
+        CLASS_LOOKUPS.with(|n| n.set(n.get() + 1));
+        reflection.class_id(&self.name)
+    }
+
+    #[inline]
+    fn matches(&self, reflection: &Reflection, class: ClassId) -> bool {
+        let unique = reflection.unique();
+        let &(cached, id) = self.resolved.get_or_init(|| (unique, self.lookup(reflection)));
+        let id = if cached == unique { id } else { self.lookup(reflection) };
+        id.is_some_and(|ancestor| reflection.class(class).is_a(ancestor))
+    }
+}
+
 #[derive(Debug, Default)]
 struct Compound {
     /// Every class filter must hold (a space between filters does not start a new step: "Part Part" is one)
-    classes: Vec<String>,
+    classes: Vec<ClassFilter>,
     names: Vec<String>,
     tags: Vec<String>,
     properties: Vec<(String, bool, Option<String>)>,
@@ -227,7 +256,7 @@ impl Parser<'_> {
             }
             _ => {
                 let class = self.run(is_word);
-                compound.classes.push(string(class));
+                compound.classes.push(ClassFilter { name: string(class), resolved: OnceLock::new() });
             }
         }
         Ok(())
@@ -254,7 +283,14 @@ pub struct Query {
     selectors: Vec<Selector>,
     /// (whether a selector tests descendants (`:has(...)`): matching one instance then needs its subtree made)
     has: bool,
+    /// (whether any compound, nested `:not(...)` / `:has(...)` included, filters a property or attribute, which can mutate the tree)
+    has_properties: bool,
 }
+
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>(_: &[T]) {}
+    assert_send_sync::<Query>(&[]);
+};
 
 /// A query QueryDescendants refuses: the message is the text it raises (`pcall` gives it with no position), for a malformed
 /// query ("Expected at least one filter") or a comparison Studio does not support ("Property Size of type Vector3 is not
@@ -294,7 +330,8 @@ impl Query {
     fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
         let selectors = parse_list(text).map_err(|message| QueryError { message })?;
         let has = has_filter(&selectors);
-        Ok(Query { selectors, has })
+        let (_, properties, attributes) = compared(&selectors);
+        Ok(Query { selectors, has, has_properties: !properties.is_empty() || !attributes.is_empty() })
     }
 
     /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance
@@ -302,7 +339,7 @@ impl Query {
     /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
     pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
         project::materialize_deep(engine, root);
-        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?)
+        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?.0)
     }
 
     /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
@@ -324,13 +361,15 @@ fn has_filter(list: &[Selector]) -> bool {
 }
 
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
-/// order, an instance two of them match listed twice.
-fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<Vec<InstanceId>> {
+/// order, an instance two of them match listed twice, with the first selector's walk count (`None` when `list` is empty).
+fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
     let mut result = Vec::new();
+    let mut visited = None;
     for selector in list {
-        matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+        let count = matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+        visited.get_or_insert(count);
     }
-    Ok(result)
+    Ok((result, visited))
 }
 
 struct Matcher<'a> {
@@ -373,7 +412,7 @@ impl Matcher<'_> {
         let (class, name_ok, tags_ok) = {
             let state = self.engine.state.borrow();
             let instance = state.dom.at(id);
-            let class_ok = compound.classes.iter().all(|c| self.engine.reflection.is_a(instance.class, c));
+            let class_ok = compound.classes.iter().all(|c| c.matches(&self.engine.reflection, instance.class));
             let name_ok = compound.names.iter().all(|n| instance.name.as_bytes() == n.as_bytes());
             let tags_ok = compound.tags.iter().all(|t| instance.cold().tags.iter().any(|x| x.as_bytes() == t.as_bytes()));
             (class_ok, name_ok, tags_ok)
@@ -473,14 +512,17 @@ impl Matcher<'_> {
         Ok(found)
     }
 
-    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`
-    fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<()> {
+    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`, returning how many were visited.
+    fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<usize> {
+        let mut visited = 0;
         self.walk(node, |child| {
+            visited += 1;
             if self.matches_list(child, list, Some(scope))? {
                 result.push(child);
             }
             Ok(true)
-        })
+        })?;
+        Ok(visited)
     }
 
     /// Calls `visit` on each descendant of `node` in tree order (GetDescendants'), until it returns false or fails. A stack in
@@ -516,7 +558,7 @@ pub(super) fn may_match(state: &crate::State, reflection: &crate::reflection::Re
     list.iter().any(|selector| {
         selector.steps.last().is_some_and(|step| {
             let compound = &step.compound;
-            compound.classes.iter().all(|class| reflection.is_a(instance.class, class))
+            compound.classes.iter().all(|class| class.matches(reflection, instance.class))
                 && compound.names.iter().all(|name| instance.name.as_bytes() == name.as_bytes())
                 && compound.tags.iter().all(|tag| instance.cold().tags.iter().any(|held| held.as_bytes() == tag.as_bytes()))
         })
@@ -538,7 +580,7 @@ pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Se
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
     let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
-        Ok(result) => result,
+        Ok((result, _)) => result,
         Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
         Err(error) => return Err(error.into()),
     };
@@ -578,7 +620,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let cache: Rc<RefCell<FxHashMap<Vec<u8>, Rc<Query>>>> = Rc::default();
     let query = {
         let cache = cache.clone();
-        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<Vec<InstanceId>, Flow> {
+        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
             project::materialize_deep(engine, id);
             let cached = cache.borrow().get(text).cloned();
             let query = match cached {
@@ -593,7 +635,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 }
             };
             match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
-                Ok(result) => Ok(result),
+                Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
                 // (a comparison Studio does not support raises its own text, with no position)
                 Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
                 Err(error) => Err(error.into()),
@@ -607,12 +649,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let text = selector(lua, engine, args)?;
             // (the call's own touch of the root says whether it was cold)
             let cold = engine.state.borrow().sched.touched.borrow_mut().take_last_cold();
-            let found = query(lua, engine, id, &text)?;
+            let (found, visited) = query(lua, engine, id, &text)?;
             // (Studio: about 10 ns a descendant looked at and 15 a match, cost.rs; the frame's first query runs its code cold, and a
             // node the frame had not touched is read cold: Path::Query, QUERY_COLD_NODE)
             {
                 let state = engine.state.borrow();
-                let mut seconds = state.dom.descendants(id).len() as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
+                let queried = visited.unwrap_or_else(|| state.dom.descendants(id).len());
+                let mut seconds = queried as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
                 let mut touched = state.sched.touched.borrow_mut();
                 touched.count(|ops| ops.queries += 1);
                 seconds += touched.first_path(crate::cost::Path::Query)
@@ -678,7 +721,7 @@ mod tests {
         let list = parse("Frame#Main>.Tagged[Visible = true], TextLabel:not(#Skip)");
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].steps.len(), 2);
-        assert_eq!(list[0].steps[0].compound.classes, ["Frame"]);
+        assert_eq!(list[0].steps[0].compound.classes.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Frame"]);
         assert_eq!(list[0].steps[0].compound.names, ["Main"]);
         assert!(list[0].steps[1].child_only);
         assert_eq!(list[0].steps[1].compound.tags, ["Tagged"]);
@@ -712,5 +755,138 @@ mod tests {
         ] {
             assert_eq!(error(text), message, "{text}");
         }
+    }
+
+    fn add(engine: &Engine, class: &str, parent: Option<InstanceId>) -> InstanceId {
+        let (hooks, mut state) = (engine.hooks.borrow(), engine.state.borrow_mut());
+        let id = crate::instance::create_named(&mut state, &engine.reflection, engine.reflection.class_id(class).unwrap(), class);
+        if parent.is_some() {
+            crate::instance::set_parent(&mut state, &engine.reflection, &hooks, id, parent).unwrap();
+        }
+        id
+    }
+
+    fn take_lookups() -> u64 {
+        CLASS_LOOKUPS.with(|n| n.replace(0))
+    }
+
+    /// Class filters cache once per reflection (including misses) across queries, `may_match`, `matches`, and reentrancy,
+    /// while the work clock reuses selector 0's walk count unless a property/attribute filter can mutate the tree.
+    #[test]
+    fn caches_class_lookups_reentrancy_and_work_clock() {
+        let lua = Lua::new();
+        let engine = Engine::new(crate::Options { mode: "play".into(), ..crate::Options::default() }).expect("engine");
+        crate::lua::start(&lua, &engine).expect("start");
+        crate::lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+
+        let root_id = add(&engine, "Folder", None);
+        let (mut part, mut decal) = (root_id, root_id);
+        for _ in 0..10 {
+            let model = add(&engine, "Model", Some(root_id));
+            part = add(&engine, "Part", Some(model));
+            add(&engine, "Folder", Some(model));
+            decal = add(&engine, "Decal", Some(model));
+        }
+        let root = instance_value(&lua, &engine, root_id).unwrap();
+        let run_q: LuaFunction = lua.load("return function(r, s) return #r:QueryDescendants(s) end").eval().unwrap();
+        let count = |s: &str| run_q.call::<usize>((root.clone(), s)).unwrap();
+
+        take_lookups();
+        assert_eq!((count("Part, Model"), take_lookups()), (20, 2));
+        assert_eq!((count("Part, Model"), take_lookups()), (20, 0));
+        assert_eq!((count("NotAClass"), take_lookups()), (0, 1));
+        assert_eq!((count("NotAClass"), take_lookups()), (0, 0));
+
+        let list = parse_collection(b"Part, NotAClass").unwrap();
+        assert_eq!((may_match(&engine.state.borrow(), &engine.reflection, decal, &list), take_lookups()), (false, 2));
+        assert!(may_match(&engine.state.borrow(), &engine.reflection, part, &list));
+        assert!(matches(&lua, &engine, part, &list, root_id).unwrap());
+        assert!(!matches(&lua, &engine, decal, &list, root_id).unwrap());
+        assert_eq!(take_lookups(), 0);
+
+        let clock_root = add(&engine, "Folder", None);
+        let before = add(&engine, "Part", Some(clock_root));
+        let outer = add(&engine, "Model", Some(clock_root));
+        let host = add(&engine, "Folder", Some(outer));
+        let reentered = Rc::new(std::cell::Cell::new(false));
+        let mutate = Rc::new(std::cell::Cell::new(false));
+        let (re_cb, mut_cb, root_cb, run_cb) = (reentered.clone(), mutate.clone(), root.clone(), run_q.clone());
+        let folder = engine.reflection.class_id("Folder").unwrap();
+        engine.behaviors.borrow_mut().add_getter(folder, crate::K::Archivable as crate::NameId, crate::services::getter(move |_, engine, id| {
+            if id == host {
+                if mut_cb.replace(false) {
+                    let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+                    for _ in 0..50 {
+                        add(engine, "Part", Some(before));
+                    }
+                }
+            } else if !re_cb.replace(true) {
+                assert_eq!(run_cb.call::<usize>((root_cb.clone(), "Folder[Archivable = true]")).unwrap(), 10);
+            }
+            Ok(LuaValue::Boolean(true))
+        }));
+        engine.clear_member_cache();
+        assert_eq!((count("Folder[Archivable = true]"), reentered.get(), take_lookups()), (10, true, 1));
+
+        let _keep = (lua.create_string("Archivable").unwrap(), instance_value(&lua, &engine, outer).unwrap());
+        let clock = instance_value(&lua, &engine, clock_root).unwrap();
+        let measure = |sel: &LuaString, expected: usize| -> f64 {
+            let t0 = engine.state.borrow().sched.work_total();
+            assert_eq!(run_q.call::<usize>((clock.clone(), sel.clone())).unwrap(), expected);
+            engine.state.borrow().sched.work_total() - t0
+        };
+        assert!(Query::parse("[$Flag]").unwrap().has_properties && !Query::parse("Part").unwrap().has_properties);
+        let sel = lua.create_string("Model:not(:has(> Folder[Archivable = false]))").unwrap();
+        measure(&sel, 1);
+        let work_before = measure(&sel, 1);
+        mutate.set(true);
+        let work_lazy = measure(&sel, 1);
+        let work_after = measure(&sel, 1);
+        assert!(!mutate.get() && engine.state.borrow().dom.at(before).children.len() == 50);
+        assert!(((work_lazy - work_before) - 50.0 * crate::cost::QUERIED).abs() < 1e-9);
+        assert!((work_lazy - work_after).abs() < 1e-9);
+
+        let (empty, unknown) = (lua.create_string("").unwrap(), lua.create_string("NotAClass").unwrap());
+        measure(&empty, 0);
+        measure(&unknown, 0);
+        let (c_empty, c_unknown) = (measure(&empty, 0), measure(&unknown, 0));
+        assert!(c_unknown >= 53.0 * crate::cost::QUERIED && (c_unknown - c_empty).abs() < 1e-9);
+    }
+
+    /// Reusing one `Query` across distinct `Reflection`s pins the first reflection and falls back cleanly for others.
+    #[test]
+    fn reusing_query_across_reflections_preserves_custom_and_shifted_classes() {
+        let dump = br#"{"version":"custom","enums":[],"classes":[
+            {"name":"CustomWidget","superclass":"Instance","serialized":true,"properties":[]},
+            {"name":"CustomChild","superclass":"CustomWidget","serialized":true,"properties":[]},
+            {"name":"BasePart","superclass":"Instance","serialized":false,"properties":[]},
+            {"name":"Part","superclass":"BasePart","serialized":true,"properties":[]}
+        ]}"#;
+        let stock = Engine::new(crate::Options::default()).unwrap();
+        let mut custom = Engine::new(crate::Options::default()).unwrap();
+        Rc::get_mut(&mut custom).unwrap().reflection = std::sync::Arc::new(Reflection::from_dump(dump, None).unwrap());
+        assert_ne!(stock.reflection.class_id("BasePart"), custom.reflection.class_id("BasePart"));
+
+        let (sr, cr) = (add(&stock, "Folder", None), add(&custom, "Folder", None));
+        let (sp, cp) = (add(&stock, "Part", Some(sr)), add(&custom, "Part", Some(cr)));
+        let widget = add(&custom, "CustomWidget", Some(cr));
+        let child = add(&custom, "CustomChild", Some(widget));
+
+        let lua = Lua::new();
+        let find = |q: &Query, e: &Rc<Engine>, r: InstanceId| q.descendants(&lua, e, r).unwrap();
+        let (widget_q, base_q) = (Query::parse("CustomWidget").unwrap(), Query::parse("BasePart").unwrap());
+        take_lookups();
+        assert!(find(&widget_q, &stock, sr).is_empty() && find(&base_q, &stock, sr) == [sp]);
+        assert_eq!(take_lookups(), 2);
+        // Second reflection misses the pinned first-reflection OnceLock and falls back cleanly.
+        assert_eq!(find(&widget_q, &custom, cr), [widget, child]);
+        assert!(widget_q.matches(&lua, &custom, cr, child).unwrap());
+        assert_eq!(take_lookups(), 4);
+        assert_eq!(find(&base_q, &custom, cr), [cp]);
+        assert_eq!(take_lookups(), 3);
+        // Returning to the first reflection still hits the pinned OnceLock with zero lookups.
+        assert!(find(&widget_q, &stock, sr).is_empty() && find(&base_q, &stock, sr) == [sp]);
+        assert_eq!(take_lookups(), 0);
     }
 }
