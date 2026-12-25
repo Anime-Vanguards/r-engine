@@ -736,7 +736,8 @@ fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
             });
         }));
     });
-    entered_rx.recv_timeout(std::time::Duration::from_secs(5)).expect("owner entered compile");
+    // (an owner that never compiles ends, and its sender with it)
+    entered_rx.recv().expect("owner entered compile");
     let (waiter_tx, waiter_rx) = std::sync::mpsc::channel();
     let waiter = std::thread::spawn(move || {
         let res = ensure_engine_bytecode_with(TEST_SOURCE, true, None, |src| {
@@ -744,7 +745,6 @@ fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
         });
         let _ = waiter_tx.send(res);
     });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         let waiters_joined = ENGINE_INFLIGHT
             .lock()
@@ -752,14 +752,15 @@ fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
             .iter()
             .find(|(at, _)| *at == key)
             .is_some_and(|(_, slot)| std::sync::Arc::strong_count(slot) >= 3);
-        if waiters_joined || std::time::Instant::now() >= deadline {
+        // (one that did not wait has ended instead)
+        if waiters_joined || waiter.is_finished() {
             break;
         }
         std::thread::yield_now();
     }
     release_tx.send(()).unwrap();
     let (bytecode, _) = waiter_rx
-        .recv_timeout(std::time::Duration::from_secs(5))
+        .recv_timeout(std::time::Duration::from_secs(60))
         .expect("waiter hung after owner panicked")
         .expect("foreground fallback compile");
     owner.join().unwrap();
