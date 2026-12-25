@@ -2249,3 +2249,59 @@ end)
     assert!(takes.iter().all(|take| take.terrain.is_none()));
     assert!([0, 1, 3, 5].iter().all(|&frame: &usize| root_terrain(&mut takes[frame]).is_none() && terrain_sets(&takes[frame]).is_empty()));
 }
+
+/// Unresolved scene references skip `retain` on takes where `inner.by_id.len()` is unchanged,
+/// while a late-arriving target still resolves on the exact take it enters the world.
+#[test]
+fn pending_references_skip_unchanged_takes() {
+    const PENDING_SCRIPT: &str = r#"
+local rs = game:GetService("ReplicatedStorage")
+local anchor = Instance.new("Part")
+anchor.Name, anchor.Anchored, anchor.Parent = "Anchor", true, workspace
+local a0 = Instance.new("Attachment")
+a0.Name, a0.Parent = "A0", anchor
+local function beamTo(name, partName, attName)
+    local part = Instance.new("Part")
+    part.Name, part.Anchored, part.Parent = partName, true, rs
+    local att = Instance.new("Attachment")
+    att.Name, att.Parent = attName, part
+    local beam = Instance.new("Beam")
+    beam.Name, beam.Attachment0, beam.Attachment1, beam.Parent = name, a0, att, anchor
+    return part
+end
+local late = beamTo("BeamLate", "Late", "LateAtt")
+beamTo("BeamNever", "Never", "NeverAtt")
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 3 then
+        late.Parent = workspace
+    end
+end)
+"#;
+    fn check_refs(takes: &[Vec<(&str, &str, &str)>]) {
+        assert_eq!(takes.len(), 6);
+        for (frame, refs) in takes.iter().enumerate() {
+            let expected: &[(&str, &str, &str)] = if frame == 3 { &[("Anchor.BeamLate", "Attachment1", "Late.LateAtt")] } else { &[] };
+            assert_eq!(refs.as_slice(), expected, "frame {frame}");
+        }
+    }
+
+    super::stream::PENDING_SCANS.with(|count| count.set(0));
+    let (ser_takes, ..) = run_script_serialized(PENDING_SCRIPT, 5, StreamOptions::default());
+    let ser_scans = super::stream::PENDING_SCANS.with(std::cell::Cell::get);
+    let ser_refs: Vec<Vec<(&str, &str, &str)>> = ser_takes.iter().map(|take| take.refs.iter().map(|(s, p, t)| (s.as_str(), p.as_str(), t.as_str())).collect()).collect();
+    check_refs(&ser_refs);
+    assert_eq!(ser_scans, 4, "take() should scan pending only when by_id grows (frames 0 and 3)");
+
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    super::stream::PENDING_SCANS.with(|count| count.set(0));
+    let (typed_takes, ..) = run_script_typed(PENDING_SCRIPT, 5, StreamOptions::default());
+    let typed_scans = super::stream::PENDING_SCANS.with(std::cell::Cell::get);
+    let paths: std::collections::HashMap<u32, &str> = typed_takes.iter().flat_map(|take| take.instances.iter().map(|inst| (inst.record_id, inst.path.as_str()))).collect();
+    let typed_refs: Vec<Vec<(&str, &str, &str)>> = typed_takes.iter().map(|take| take.refs.iter().map(|r| (paths[&r.source_record], r.property.as_str(), paths[&r.target_record])).collect()).collect();
+    check_refs(&typed_refs);
+    assert_eq!(typed_scans, 4, "take_typed() should scan pending only when by_id grows (frames 0 and 3)");
+}

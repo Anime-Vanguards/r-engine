@@ -320,6 +320,12 @@ impl Default for ActionLog {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: `Stream::pending` entries checked by `retain`, so tests can assert unchanged takes skip scanning.
+    pub(super) static PENDING_SCANS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// A streaming recorder's state ([`Recorder::stream`]).
 #[derive(Default)]
 pub(super) struct Stream {
@@ -349,6 +355,8 @@ pub(super) struct Stream {
     folders: [bool; 4],
     /// References the scene file holds to instances not in the scene yet: (record, property, the instance it names)
     pending: Vec<(usize, Ustr, crate::InstanceId)>,
+    /// `inner.by_id.len()` when `pending` was last checked (`by_id` only adds keys, never removes them)
+    pending_by_id_len: usize,
     /// The records whose keys were handed over, in the order of their first ones: the written playback's motion order
     pub(super) motion_order: Vec<usize>,
     in_motion: FxHashSet<usize>,
@@ -729,13 +737,22 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
     stream.records = to;
     grow_cursors(&mut stream.cursors, to);
     // references to instances that came in since they were asked for
-    stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
-        Some(&found) if found < to => {
-            refs.push((inner.records[index].path.clone(), property.to_string(), inner.records[found].path.clone()));
-            false
-        }
-        _ => true,
-    });
+    if inner.by_id.len() != stream.pending_by_id_len {
+        stream.pending_by_id_len = inner.by_id.len();
+        stream.pending.retain(|&(index, property, target)| {
+            #[cfg(test)]
+            PENDING_SCANS.with(|count| count.set(count.get() + 1));
+            match inner.by_id.get(&target) {
+                Some(&found) if found < to => {
+                    refs.push((inner.records[index].path.clone(), property.to_string(), inner.records[found].path.clone()));
+                    false
+                }
+                _ => true,
+            }
+        });
+    } else {
+        debug_assert!(stream.pending.iter().all(|&(_, _, target)| inner.by_id.get(&target).is_none_or(|&found| found >= to)));
+    }
     let grown = collect_grown(inner, stream, from, to, touched);
     if inner.keep_none {
         stream.grown.clone_from(&grown);
@@ -802,13 +819,22 @@ fn take_typed(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> LiveDe
     stream.first_take.get_or_insert(to);
     stream.records = to;
     grow_cursors(&mut stream.cursors, to);
-    stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
-        Some(&found) if found < to => {
-            delta.refs.push(DeltaRef { source_record: index as u32, property, target_record: found as u32 });
-            false
-        }
-        _ => true,
-    });
+    if inner.by_id.len() != stream.pending_by_id_len {
+        stream.pending_by_id_len = inner.by_id.len();
+        stream.pending.retain(|&(index, property, target)| {
+            #[cfg(test)]
+            PENDING_SCANS.with(|count| count.set(count.get() + 1));
+            match inner.by_id.get(&target) {
+                Some(&found) if found < to => {
+                    delta.refs.push(DeltaRef { source_record: index as u32, property, target_record: found as u32 });
+                    false
+                }
+                _ => true,
+            }
+        });
+    } else {
+        debug_assert!(stream.pending.iter().all(|&(_, _, target)| inner.by_id.get(&target).is_none_or(|&found| found >= to)));
+    }
     let grown = collect_grown(inner, stream, from, to, touched);
     if inner.keep_none {
         stream.grown.clone_from(&grown);
