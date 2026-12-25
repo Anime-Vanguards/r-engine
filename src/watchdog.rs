@@ -549,22 +549,45 @@ pub fn arm(watch: &Watch, epoch: u64) {
     }
 }
 
-/// The watchdog thread: arms the interrupt of a VM whose resumption has run a whole tick of its own ([`tick_of`]).
+/// The watchdog thread: at each [`Rounds::look`] arms the interrupt of a VM whose resumption has run a whole tick of its own
+/// ([`tick_of`]). Time-critical (Windows): it sleeps nearly always, and while other processes hold every CPU a thread of the
+/// usual priority came so late that a script past its limit went on for twice its work, or to its end.
 #[doc(hidden)]
 pub fn watchdog() {
-    // each watch's serial, the epoch it was at and when the thread first saw it there; the same for its resumption points
-    let mut seen: Vec<(u64, u64, Instant)> = Vec::new();
-    let mut seen_points: Vec<(u64, u64, Instant)> = Vec::new();
+    crate::profiler::cpu::time_critical();
+    let mut rounds = Rounds::default();
     loop {
         let watches: Vec<Arc<Watch>> = {
             let mut registry = REGISTRY.lock().unwrap_or_else(|poison| poison.into_inner());
             registry.watches.retain(|weak| weak.strong_count() > 0);
             registry.watches.iter().filter_map(Weak::upgrade).collect()
         };
-        let now = Instant::now();
+        let sleep = rounds.look(&watches, Instant::now());
+        drop(watches);
+        // (a new VM unparks it early, so a shorter limit's tick applies at once)
+        std::thread::park_timeout(sleep);
+    }
+}
+
+/// What the watchdog thread saw in its last round
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Rounds {
+    /// Each watch's serial, the epoch it was at and when the thread first saw it there
+    seen: Vec<(u64, u64, Instant)>,
+    /// The same for its resumption points
+    seen_points: Vec<(u64, u64, Instant)>,
+}
+
+impl Rounds {
+    /// One round over `watches` at `now`: arms each whose resumption, or its point, was seen a tick or more ago and still runs;
+    /// how long the thread sleeps until the next
+    #[doc(hidden)]
+    pub fn look(&mut self, watches: &[Arc<Watch>], now: Instant) -> Duration {
+        let Rounds { seen, seen_points } = self;
         let mut next = Vec::with_capacity(watches.len());
         let mut next_points = Vec::new();
-        for watch in &watches {
+        for watch in watches {
             let key = watch.serial;
             let epoch = watch.epoch.load(Ordering::Acquire);
             // Independent per-run wall-clock deadline: trips even when limit == 0 or stop_after == 0.
@@ -601,10 +624,9 @@ pub fn watchdog() {
             }
             next.push((key, epoch, since));
         }
-        seen = next;
-        seen_points = next_points;
-        // (a new VM unparks it early, so a shorter limit's tick applies at once)
-        let sleep = watches
+        *seen = next;
+        *seen_points = next_points;
+        watches
             .iter()
             .map(|watch| {
                 let mut d = if watch.limit > 0.0 { Duration::from_secs_f64(tick_of(watch.limit)) } else { Duration::from_secs_f64(TICK) };
@@ -614,8 +636,7 @@ pub fn watchdog() {
                 }
                 d
             })
-            .fold(Duration::from_secs_f64(TICK), Duration::min);
-        std::thread::park_timeout(sleep);
+            .fold(Duration::from_secs_f64(TICK), Duration::min)
     }
 }
 

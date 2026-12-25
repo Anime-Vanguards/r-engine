@@ -2,7 +2,10 @@
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
-use std::rc::Rc;
+use std::{
+    rc::Rc,
+    sync::{Arc, atomic::Ordering},
+};
 
 use mlua::prelude::*;
 
@@ -173,6 +176,59 @@ fn check_every_safepoint(lua: &Lua) {
     }
 }
 
+/// Leaves the watchdog's part to the script: the watchdog thread no longer looks at this VM, and each write to
+/// `shared.Watchdog` arms the timeout for the running resumption, as that thread does. A write is no safepoint, so one right
+/// after a call is the thread coming during the call. The thread itself comes by host time, which on a busy machine can be
+/// after a short script has ended: what it does by the clock is [`a_resumption_is_armed_a_tick_after_a_round_first_saw_it`].
+fn script_says_when_the_watchdog_comes(lua: &Lua, engine: &Rc<Engine>, timeout: &ScriptTimeout) {
+    let watch = unwatched(timeout);
+    let comes = lua.create_function(move |_, _: LuaMultiValue| {
+        super::arm(&watch, watch.epoch.load(Ordering::Acquire));
+        Ok(())
+    });
+    let (watchdog, meta) = (lua.create_table().expect("table"), lua.create_table().expect("table"));
+    meta.set("__newindex", comes.expect("function")).expect("__newindex");
+    watchdog.set_metatable(Some(meta)).expect("metatable");
+    shared(engine).set("Watchdog", watchdog).expect("shared.Watchdog");
+}
+
+/// The timeout's watch, which the watchdog thread no longer looks at
+fn unwatched(timeout: &ScriptTimeout) -> Arc<super::Watch> {
+    let mut registry = super::REGISTRY.lock().unwrap_or_else(|poison| poison.into_inner());
+    registry.watches.retain(|watch| !std::ptr::eq(watch.as_ptr(), Arc::as_ptr(&timeout.0)));
+    timeout.0.clone()
+}
+
+/// The watchdog's rounds on a given clock: a resumption that has run a tick since a round first saw it is armed, never sooner, a
+/// later one starts over, and the thread sleeps no longer than that tick between two rounds. So one that keeps running is
+/// armed within a quarter of the limit. (Under a shorter limit than this one each is armed as it begins.)
+#[test]
+fn a_resumption_is_armed_a_tick_after_a_round_first_saw_it() {
+    let (_lua, _engine, timeout) = start_exact(super::SHORT_LIMIT);
+    let watches = [unwatched(&timeout)];
+    let due = || watches[0].due.load(Ordering::Acquire);
+    let (base, ms) = (std::time::Instant::now(), std::time::Duration::from_millis);
+    let mut rounds = super::Rounds::default();
+    assert_eq!(rounds.look(&watches, base), ms(100));
+    let first = super::enter(Some(&timeout));
+    let epoch = watches[0].epoch.load(Ordering::Acquire);
+    for at in [10, 40, 109] {
+        assert_eq!(rounds.look(&watches, base + ms(at)), ms(100));
+        assert_eq!(due(), 0, "armed {} ms after the round that first saw it", at - 10);
+    }
+    rounds.look(&watches, base + ms(110));
+    assert_eq!(due(), epoch, "a tick after the round that first saw it");
+    drop(first);
+    assert_eq!(due(), 0, "disarmed as it ends");
+    let _second = super::enter(Some(&timeout));
+    rounds.look(&watches, base + ms(200));
+    rounds.look(&watches, base + ms(299));
+    assert_eq!(due(), 0, "the next resumption's time is its own");
+    rounds.look(&watches, base + ms(300));
+    assert_eq!(due(), epoch + 2);
+    timeout.detach();
+}
+
 /// `shared.Make(N)`: a table of N numbers, 1,003 values over and over (a sort of it charges the same in every run), made with
 /// a few library calls
 const MAKE: &str = "shared.Make = function(N)
@@ -206,11 +262,12 @@ fn a_long_call_is_followed_by_the_timeout_at_the_next_safepoint() {
     let (sort, made) = sort_charge();
     assert!(made < 0.3 * sort, "making the table charges {made} s, its sort {sort} s");
     for (frames, source) in [
-        (false, "local Sum = 0 for I = 1, 1e4 do Sum += I end shared.Stage = 1 table.sort(shared.Data) shared.Stage = 2 print('after') shared.Stage = 3"),
-        (true, "table.sort(shared.Data) shared.Stage = 2 print('after') shared.Stage = 3"),
+        (false, "local Sum = 0 for I = 1, 1e4 do Sum += I end shared.Stage = 1 table.sort(shared.Data) shared.Watchdog.Came = true shared.Stage = 2 print('after') shared.Stage = 3"),
+        (true, "table.sort(shared.Data) shared.Watchdog.Came = true shared.Stage = 2 print('after') shared.Stage = 3"),
     ] {
         for profile in [false, true] {
             let (lua, engine, timeout) = start_exact(0.8 * sort);
+            script_says_when_the_watchdog_comes(&lua, &engine, &timeout);
             if profile {
                 check_every_safepoint(&lua);
             }
@@ -244,14 +301,15 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
     };
     for profile in [false, true] {
         let (lua, engine, timeout) = start_exact(limit);
+        script_says_when_the_watchdog_comes(&lua, &engine, &timeout);
         if profile {
             check_every_safepoint(&lua);
         }
         assert_eq!(call(&lua, &engine, MAKE), "finished");
         assert_eq!(call(&lua, &engine, "shared.Data = shared.Make(1e6)"), "finished");
-        assert_eq!(call(&lua, &engine, "table.sort(shared.Data)"), "finished", "profile {profile}: the sort alone");
+        assert_eq!(call(&lua, &engine, "table.sort(shared.Data) shared.Watchdog.Came = true print('alone')"), "finished", "profile {profile}: the sort alone");
         assert_eq!(call(&lua, &engine, "shared.Data = shared.Make(1e6)"), "finished");
-        let source = format!("local X = 1 for I = 1, {turns} do X = (X * 7 + 3) % 1000003 end shared.Stage = 1 table.sort(shared.Data) shared.Stage = 2 print('after') shared.Stage = 3");
+        let source = format!("local X = 1 for I = 1, {turns} do X = (X * 7 + 3) % 1000003 end shared.Stage = 1 table.sort(shared.Data) shared.Watchdog.Came = true shared.Stage = 2 print('after') shared.Stage = 3");
         let outcome = call(&lua, &engine, &source);
         let stage: i64 = shared(&engine).get("Stage").unwrap();
         assert!(timed_out(&outcome) && stage == 2, "profile {profile}: {outcome}, stage {stage}");
@@ -261,24 +319,24 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
 }
 
 /// A timeout falls on the same safepoint in every run and with a profile's interrupt: the check looks at safepoints the VM
-/// counts alike (here a busy loop's turns when it stopped). Where it fell depended on when the watchdog's thread came and
-/// on how many safepoints the check had seen (a profile's interrupt calls it at every one).
+/// counts alike (here a busy loop's turns when it stopped), whenever in the loop the watchdog comes. Where it fell depended on
+/// when the watchdog's thread came and on how many safepoints the check had seen (a profile's interrupt calls it at every one).
 #[test]
 fn a_timeout_falls_on_the_same_safepoint_in_every_run_and_with_a_profiles_interrupt() {
-    // (a few milliseconds of host time, less than a tick of the watchdog thread: a limit this short does not wait for it)
-    let limit = 0.01;
     let mut counts = Vec::new();
-    for profile in [false, false, false, true, true] {
-        let (lua, engine, timeout) = start_exact(limit);
+    for (profile, comes) in [(false, 1), (false, 1), (false, 777), (false, 100_003), (true, 1), (true, 100_003)] {
+        let (lua, engine, timeout) = start_exact(0.05);
+        script_says_when_the_watchdog_comes(&lua, &engine, &timeout);
         if profile {
             check_every_safepoint(&lua);
         }
-        let outcome = call(&lua, &engine, "shared.Count = 0 local X = 1 while true do shared.Count += 1 X = (X * 7 + 3) % 1000003 end");
+        let source = format!("shared.Count = 0 local X = 1 while true do shared.Count += 1 if shared.Count == {comes} then shared.Watchdog.Came = true end X = (X * 7 + 3) % 1000003 end");
+        let outcome = call(&lua, &engine, &source);
         assert!(timed_out(&outcome), "{outcome}");
         counts.push(shared(&engine).get::<i64>("Count").unwrap());
         timeout.detach();
     }
-    assert!(counts.iter().all(|&count| count == counts[0]), "turns before the timeout, plain then with a profile's interrupt: {counts:?}");
+    assert!(counts[0] > 200_000 && counts.iter().all(|&count| count == counts[0]), "turns before the timeout, plain then with a profile's interrupt: {counts:?}");
 }
 
 /// A limit of [`super::SHORT_LIMIT`] or more is timed by the watchdog thread, which finds the resumption running
@@ -385,8 +443,9 @@ fn a_busy_wait_on_a_frozen_clock_ends_by_the_timeout() {
 #[test]
 fn scripts_that_yield_are_not_timed_out_and_the_interrupt_goes_with_the_long_resumption() {
     let (lua, engine, timeout) = start(10.0, 0);
-    // ~0.3 s of host time in one resumption (the watchdog arms the interrupt) but ~0.1 s of the work clock
-    let outcome = call(&lua, &engine, "local n = 0 for i = 1, 3e7 do n += i end print(n)");
+    sleeper(&lua, &engine, &timeout);
+    // a resumption long enough for the watchdog to arm the interrupt, with hardly any of the work clock
+    let outcome = call(&lua, &engine, "shared.WaitArmed() local n = 0 for i = 1, 5000 do n += i end print(n)");
     assert_eq!(outcome, "finished");
     let outcome = call(&lua, &engine, "local n = 0 for i = 1, 5000 do n += i end");
     assert_eq!(outcome, "finished");
@@ -397,7 +456,7 @@ fn scripts_that_yield_are_not_timed_out_and_the_interrupt_goes_with_the_long_res
 
 /// A script that waits in `shared.Sleep(seconds)` (its thread runs nothing for that long, as a thread on a busy
 /// machine that waits for a CPU while other processes run) and `shared.WaitArmed()` (blocks until the watchdog
-/// thread has armed `due` for this resumption, avoiding flakiness when OS timer quanta exceed a fixed sleep).
+/// thread has armed `due` for this resumption, however late it comes; an error when it never does).
 fn sleeper(lua: &Lua, engine: &Rc<Engine>, timeout: &super::ScriptTimeout) {
     let sleep = lua.create_function(|_, seconds: f64| {
         std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
@@ -406,8 +465,11 @@ fn sleeper(lua: &Lua, engine: &Rc<Engine>, timeout: &super::ScriptTimeout) {
     shared(engine).set("Sleep", sleep.expect("function")).expect("shared.Sleep");
     let watch = timeout.0.clone();
     let wait_armed = lua.create_function(move |_, ()| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while watch.due.load(std::sync::atomic::Ordering::Acquire) == 0 && std::time::Instant::now() < deadline {
+        let started = std::time::Instant::now();
+        while watch.due.load(Ordering::Acquire) == 0 {
+            if started.elapsed() > std::time::Duration::from_secs(60) {
+                return Err(LuaError::runtime("the watchdog thread never armed the timeout"));
+            }
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         Ok(())
@@ -451,10 +513,11 @@ fn a_wall_clock_cap_fires_the_timeout_on_wall_time() {
 /// A service worker runs VM after VM on one thread, and the allocator often gives a later VM an earlier one's callbacks
 #[test]
 fn a_later_vm_on_the_thread_is_timed_from_its_own_resumption() {
-    let long = "local n = 0 for i = 1, 1.5e8 do n += i end print(n)";
+    let long = "shared.WaitArmed() local n = 0 for i = 1, 5000 do n += i end print(n)";
     let mut earlier = None;
     for _ in 0..6 {
         let (lua, engine, timeout) = start(10.0, 0);
+        sleeper(&lua, &engine, &timeout);
         let mut callbacks = 0usize;
         unsafe {
             let _ = lua.exec_raw::<()>((), |state| callbacks = mlua::ffi::lua_callbacks(state) as usize);
@@ -499,7 +562,7 @@ fn script_timeouts_stop_the_run_after_the_limit() {
 /// must not clear the first VM's eager flag.
 #[test]
 fn disarming_one_vm_leaves_another_vms_eager_flag_intact() {
-    use std::{cell::Cell, sync::atomic::Ordering};
+    use std::cell::Cell;
     let (lua_a, engine_a, timeout_a) = start(0.02, 1);
     let outcome = call(&lua_a, &engine_a, "while true do end");
     assert!(timed_out(&outcome), "{outcome}");

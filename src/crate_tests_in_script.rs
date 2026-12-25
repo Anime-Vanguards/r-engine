@@ -278,6 +278,9 @@ pub mod signal {
     pub(crate) mod tests;
 }
 pub mod watchdog {
+    pub use ::std::cell::Cell;
+    pub use ::std::time::Duration;
+    pub use ::std::time::Instant;
     pub use r_engine::watchdog::*;
     pub(crate) mod api_tests;
     pub(crate) mod tests;
