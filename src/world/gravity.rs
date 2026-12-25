@@ -207,6 +207,8 @@ pub struct Gravity {
     frame_spare: Option<Rc<Variant>>,
     /// Whether the parts already in the Workspace at the first step have been listed
     pub(super) scanned: bool,
+    /// Whether the last simulation step found nothing to drop or fly ([`idle`])
+    still: bool,
     /// Unanchored parts that entered the Workspace, in order (checked each step)
     loose: Vec<InstanceId>,
     listed: FxHashSet<InstanceId>,
@@ -608,64 +610,12 @@ pub(super) fn within_reach(state: &mut State, setup: &Setup, component: &[Instan
     true
 }
 
-/// Fast O(1) gate for `services::simulation_idle` (scheduler.rs `frame_idle` / `skip_idle`):
-/// whether the simulation step has no setup, no un-scanned Workspace, no pending impulses, and
-/// either no loose parts or no indexed joints and no unheld active flight part.
+/// Whether the simulation step has no part to list, drop or move (scheduler.rs skip_idle). `still` records the last step's result;
+/// `record::run` only asks after a quiet frame, so the next step would find what the last one found (and hold anchored assemblies
+/// where their roots are, unchanged).
 pub(crate) fn idle(state: &State) -> bool {
     let gravity = &state.gravity;
-    let Some(setup) = gravity.setup.as_deref() else { return true };
-    if !gravity.scanned || !gravity.impulses.is_empty() {
-        return false;
-    }
-    if gravity.loose.is_empty() {
-        return true;
-    }
-    state.joints.created == 0
-        && gravity.flight.keys().take(4).all(|&part| {
-            state.dom.get(part).is_some()
-                && state.dom.boolean(part, setup.anchored) == Some(false)
-                && (state.dom.boolean(part, setup.can_collide) != Some(false) || !state.dom.children_of(part).is_empty())
-        })
-}
-
-/// Whether every loose part in `Workspace` is provably inert for a server `--physics off` step
-/// (scheduler.rs `frame_idle` / `skip_idle`), leaving `gravity::step` a no-op with no new
-/// persistent state. Proves the `CanCollide != false` and mover/constraint cases (`humanoid::idle`
-/// already rejects any `Workspace` `Humanoid`), leaving `held()` unmodified.
-pub(crate) fn loose_inert(state: &State, engine: &Engine) -> bool {
-    let gravity = &state.gravity;
-    let Some(setup) = gravity.setup.as_deref() else { return true };
-    if !gravity.scanned || !gravity.impulses.is_empty() {
-        return false;
-    }
-    if gravity.loose.is_empty() {
-        return true;
-    }
-    // With zero indexed joints created, `hold_anchored` is a no-op (`assembly_parts` returns `[root]`),
-    // `joints::ready` is skipped, and every loose part is `Linked::Alone(part)`.
-    if state.joints.created != 0 {
-        return false;
-    }
-    let reflection = &engine.reflection;
-    let workspace = engine.world().workspace;
-    let mover = |id: InstanceId| {
-        let class = reflection.class(state.dom.at(id).class);
-        setup.movers.iter().any(|&kind| class.is_a(kind))
-    };
-    let inert = |part: InstanceId| {
-        state.dom.get(part).is_some()
-            && (state.dom.home(part) == Some(workspace) || in_workspace(state, reflection, setup, part))
-            && state.dom.boolean(part, setup.anchored) == Some(false)
-            && (state.dom.boolean(part, setup.can_collide) != Some(false)
-                || state.dom.children_of(part).iter().any(|&child| {
-                    mover(child)
-                        || setup.attachment.is_some_and(|attachment| reflection.class(state.dom.at(child).class).is_a(attachment))
-                            && state.dom.children_of(child).iter().any(|&inner| mover(inner))
-                }))
-    };
-    // Check `flight` first so an active falling part late in `loose` or awaiting `left_flight`
-    // cleanup rejects before scanning all of `loose`.
-    gravity.flight.keys().all(|&part| inert(part)) && gravity.loose.iter().all(|&part| inert(part))
+    gravity.setup.is_none() || (gravity.scanned && gravity.impulses.is_empty() && gravity.still)
 }
 
 /// The simulation step: every free assembly falls for `delta` seconds.
@@ -687,6 +637,7 @@ pub fn step(engine: &Engine, delta: f64) {
         hold_anchored(&mut state, reflection, &setup);
     }
     if state.gravity.loose.is_empty() || delta <= 0.0 {
+        state.gravity.still = state.gravity.loose.is_empty();
         return;
     }
     let g = Vec3::new(0.0, -(state.dom.number(workspace, setup.gravity).unwrap_or(196.2) as f32), 0.0);
@@ -715,6 +666,7 @@ pub fn step(engine: &Engine, delta: f64) {
     if state.joints.created > 0 {
         joints::ready(&mut state, reflection);
     }
+    let mut flew = false;
     for &part in &candidates {
         if visited.get(part.index as usize).copied() == Some((epoch, part.generation)) {
             continue;
@@ -750,8 +702,10 @@ pub fn step(engine: &Engine, delta: f64) {
         if !within_reach(&mut state, &setup, component, part, reach_radius, &foci, &mut spheres) {
             continue;
         }
+        flew = true;
         fly(&mut state, reflection, &hooks, &setup, component, part, g, dt);
     }
+    state.gravity.still = gone.is_empty() && !flew;
     if !gone.is_empty() {
         let gravity = &mut state.gravity;
         for &part in &gone {

@@ -4463,29 +4463,15 @@ thread_local! {
 /// counts. A frame does nothing when [`frame_idle`] says so and no timer is due by its resumptions (a task.wait, task.delay, legacy
 /// wait / delay / spawn thread, Debris item, or WaitForChild timeout, Context.Advance's own wait among them).
 pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item = f64>) -> u32 {
-    if !engine.options.server() || engine.options.physics {
-        return 0;
-    }
-    let mut deltas = deltas.into_iter();
-    let Some(first) = deltas.next() else { return 0 };
-    let due = {
-        let state = engine.state.borrow();
-        let sched = &state.sched;
-        let Some((_, ends)) = sched.advance else { return 0 };
-        let tops = [sched.timers.peek().map(|timer| timer.due), sched.legacy_timers.peek().map(|timer| timer.due), sched.engine_timers.peek().map(|timer| timer.due)];
-        let due = tops.into_iter().flatten().fold(ends, f64::min);
-        // Check the next frame's timer deadline before hooks or `loose_inert`, so dense timers do no O(parts) scan.
-        if due <= sched.now + first + sched.stretch + 1e-9 {
-            return 0;
-        }
-        due
-    };
     let Some(most) = frame_idle(engine) else { return 0 };
     let (skipped, cold, hooks) = {
         let mut state = engine.state.borrow_mut();
         let sched = &mut state.sched;
-        let (mut began, mut now, mut skipped) = (sched.now, sched.now + first, 1u32);
-        for delta in deltas.take((most - 1) as usize) {
+        let Some((_, ends)) = sched.advance else { return 0 };
+        let tops = [sched.timers.peek().map(|timer| timer.due), sched.legacy_timers.peek().map(|timer| timer.due), sched.engine_timers.peek().map(|timer| timer.due)];
+        let due = tops.into_iter().flatten().fold(ends, f64::min);
+        let (mut now, mut began, mut skipped) = (sched.now, sched.now, 0u32);
+        for delta in deltas.into_iter().take(most as usize) {
             // (as step_frame and heartbeat_timers move `now`, and a timer runs where it is due by the phase's time: run_timers_in)
             let at = now + delta;
             if due <= at + sched.stretch + 1e-9 {
@@ -4493,6 +4479,9 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
             }
             (began, now) = (now, at);
             skipped += 1;
+        }
+        if skipped == 0 {
+            return 0;
         }
         #[cfg(test)]
         SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
@@ -4579,11 +4568,7 @@ pub(crate) fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
     if super::lua::actors::parallel_waiting(engine) || !hooks.iter().all(|hook| (hook.idle)(engine)) {
         return None;
     }
-    let most = super::lua::raw::frames_before_collect(engine);
-    if most == 0 || !crate::world::gravity::loose_inert(&engine.state.borrow(), engine) {
-        return None;
-    }
-    Some(most)
+    Some(super::lua::raw::frames_before_collect(engine))
 }
 
 // Instance references held by queued work: lua::raw::collect keeps these instances alive.
