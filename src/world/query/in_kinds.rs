@@ -50,8 +50,8 @@ impl Solid {
         }
     }
 
-    /// The convex shape a box query, a Blockcast or a Shapecast meets: a wedge's hull, else its box (a ball's and a cylinder's
-    /// too, as a Blockcast meets them)
+    /// The convex shape a box query, a growing cast or a level outline meets: a wedge's hull, else its box (a ball's and a
+    /// cylinder's too)
     #[doc(hidden)]
     pub fn polytope(&self) -> convex::Polytope {
         match self.hull() {

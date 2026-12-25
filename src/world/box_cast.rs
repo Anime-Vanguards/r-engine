@@ -1,81 +1,25 @@
-//! Where a Blockcast's (or a block Shapecast's) box touches a box it hits, as a playing client reports the hit Position: the
-//! witness of a GJK ray cast in the shape of Bullet's btSubsimplexConvexCast. Measured (Studio 0.747, client and server:
-//! tools/parity/probes/query_edges.luau, 30 Blockcasts onto and beside a box's faces, axis-aligned, turned 15, 30 and 45 degrees,
-//! onto a turned box, with negative sides down and sideways): this cast reproduces all 30 Positions to four decimals, where the
-//! ratio of the centres (each centre divided by its projected half extents) matches only the axis-aligned ones.
+//! Where a cast box or wedge touches a triangle of the Terrain that it meets along more than a corner, as Studio reports the hit
+//! Position (query.rs shape_on_terrain; tools/parity/probes/studio_terrain_casts.luau): the witness of a GJK ray cast in the shape
+//! of Bullet's btSubsimplexConvexCast. A cast at a part has its own (query/convex_cast.rs), in float32 with each shape's corners in
+//! the order recorded for it, which was fitted to no cast at a triangle.
 //!
-//! The cast box A moves along r against the still box B. The first v is A's support against r less B's along r; each step takes
+//! The cast shape A moves along r against the still shape B. The first v is A's support against r less B's along r; each step takes
 //! w = A's support against v less B's along v, moved with A to the cast so far (lambda r), advances lambda by -v.w / v.r when
 //! v.w > 0, adds w's start to the simplex and reduces the simplex to the subset whose hull holds the point closest to the origin
 //! (Johnson's sub-algorithm). It stops at |v|^2 <= 1e-4. The Position is that subset's B supports weighted by its barycentric
-//! weights. A box's support takes its + half extent on an axis square to the direction (a - tie misses 5 of the 30).
+//! weights. Of corners equally far a shape's support takes the last (a box's on the + side of each axis square to the direction).
 //!
-//! The cast only places the Position: the hit, its Distance and its Normal stay with the separating-axis sweep (query.rs
-//! sweep_boxes), which reports the exact contact and the rule that a part touched only at the start or the end is missed.
-//!
-//! A box or a wedge cast onto a wedge or a corner wedge, and a wedge onto a box, go through the same cast, each shape by its corners
-//! (convex.rs Polytope). Measured (Studio 0.751, tools/parity/probes/query_wedges.luau, 66 such casts): with the corners tried in
-//! `Polytope`'s cast order, the first of those equally far taken, it gives 57 of the 66 Positions to three decimals; the order was
-//! fitted to these casts. In the other nine the point lies elsewhere on the same line or face of contact: which corner a client takes
-//! there follows the rounding of its own steps.
+//! The cast only places the Position: the hit, its Distance and its Normal come from the separating-axis sweep (convex.rs
+//! sweep_growing).
 
 use glam::DVec3;
 
 use super::convex::Polytope;
 
-/// A convex shape as the cast sees it
+/// The hit Position for `a` cast along `motion` onto `b` (see the module); None when the cast leaves no simplex (it starts within
+/// the stop distance) or turns away from `b`.
 #[doc(hidden)]
-pub trait Support {
-    /// Its corner furthest along `d`
-    fn support(&self, d: DVec3) -> DVec3;
-}
-
-/// A shape taken by its furthest corner alone, whatever else its casts would say about it
-pub(super) struct LastCorner<'a>(pub(super) &'a Polytope);
-
-impl Support for LastCorner<'_> {
-    fn support(&self, d: DVec3) -> DVec3 {
-        self.0.support(d)
-    }
-}
-
-impl Support for Polytope {
-    /// Of corners equally far (1e-7 studs), the first in the shape's cast order
-    fn support(&self, d: DVec3) -> DVec3 {
-        let near = 1e-7 * d.length();
-        let mut corners = self.cast_corners();
-        let first = corners.next().unwrap_or(self.center);
-        corners.fold((first, first.dot(d)), |best, corner| { let along = corner.dot(d); if along > best.1 + near { (corner, along) } else { best } }).0
-    }
-}
-
-/// A box: its centre, unit axes and half extents (0 along a flat side)
-#[doc(hidden)]
-pub struct CastBox {
-    #[doc(hidden)]
-    pub centre: DVec3,
-    #[doc(hidden)]
-    pub axes: [DVec3; 3],
-    #[doc(hidden)]
-    pub half: DVec3,
-}
-
-impl Support for CastBox {
-    /// Its corner furthest along `d`, + on an axis square to it
-    fn support(&self, d: DVec3) -> DVec3 {
-        let mut corner = DVec3::ZERO;
-        for (i, axis) in self.axes.iter().enumerate() {
-            let sign = if axis.dot(d) < 0.0 { -1.0 } else { 1.0 };
-            corner += *axis * (sign * self.half[i]);
-        }
-        self.centre + corner
-    }
-}
-
-/// The client's hit Position for `a` cast along `motion` onto `b` (see the module); None when the cast leaves no simplex (it
-/// starts within the stop distance) or turns away from `b`.
-#[doc(hidden)]
-pub fn witness(a: &impl Support, motion: DVec3, b: &impl Support) -> Option<DVec3> {
+pub fn witness(a: &Polytope, motion: DVec3, b: &Polytope) -> Option<DVec3> {
     const STOP: f64 = 1e-4;
     let r = motion;
     let mut lambda = 0.0;

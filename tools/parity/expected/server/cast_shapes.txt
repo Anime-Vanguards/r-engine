@@ -1,0 +1,179 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/cast_shapes/20261225T005216Z-a2ad
+# captured: 2026-12-25
+sphere 1 at the box 1: at 301.195 90.500 298.760 normal 0.000 1.000 0.000 distance 11.740
+sphere 1 at the box 2: at 304.743 90.500 303.412 normal 0.000 1.000 0.000 distance 8.065
+sphere 1 at the box 3: at 297.161 89.500 297.254 normal 0.000 -1.000 0.000 distance 10.455
+sphere 0.5 at the box 4: at 295.607 90.500 300.528 normal 0.000 1.000 0.000 distance 9.770
+sphere 1 at the box 5: at 298.219 89.500 300.567 normal 0.000 -1.000 0.000 distance 12.015
+sphere 0.5 at the box 6: at 295.000 90.500 300.277 normal -0.608 0.794 0.000 distance 8.740
+sphere 0.5 at the box 7: at 298.794 90.500 298.420 normal 0.000 1.000 0.000 distance 12.336
+sphere 0.5 at the box 8: at 295.000 90.111 295.305 normal -1.000 0.000 0.000 distance 7.079
+sphere 0.5 at the box 9: at 301.967 89.500 298.736 normal 0.000 -1.000 0.000 distance 11.738
+sphere 1 at the box 10: nil
+sphere 2 at the box 11: at 302.254 90.500 300.338 normal 0.000 1.000 0.000 distance 14.592
+sphere 2 at the box 12: at 299.704 90.500 295.000 normal 0.000 1.000 -0.022 distance 9.272
+sphere 2 at the turned box 1: at 403.088 86.695 301.983 normal 0.479 -0.259 0.838 distance 7.516
+sphere 1 at the turned box 2: at 402.221 86.001 302.264 normal 0.479 -0.259 0.838 distance 8.714
+sphere 0.5 at the turned box 3: nil
+sphere 2 at the turned box 4: at 403.618 89.958 302.486 normal 0.671 0.724 -0.160 distance 9.437
+sphere 0.5 at the turned box 5: at 402.605 87.521 300.111 normal 0.565 -0.639 -0.521 distance 11.828
+sphere 0.5 at the turned box 6: at 398.627 92.767 300.872 normal -0.565 0.639 0.521 distance 11.088
+sphere 0.5 at the turned box 7: at 398.422 93.325 297.160 normal -0.479 0.259 -0.838 distance 9.286
+sphere 0.5 at the turned box 8: at 398.090 92.208 300.975 normal -0.565 0.639 0.521 distance 10.898
+sphere 2 at the turned box 9: at 401.261 90.546 295.256 normal 0.671 0.724 -0.160 distance 8.295
+sphere 0.5 at the turned box 10: at 397.602 89.283 299.196 normal -0.671 -0.724 0.160 distance 11.926
+sphere 1 at the turned box 11: at 401.217 86.167 300.266 normal 0.003 -0.955 -0.297 distance 9.099
+sphere 1 at the turned box 12: at 401.983 90.561 298.354 normal 0.671 0.724 -0.160 distance 10.916
+sphere 2 at the truss 1: at 359.000 89.000 297.143 normal -0.240 -0.971 0.000 distance 9.997
+sphere 0.5 at the truss 2: at 359.000 91.000 303.821 normal -0.190 0.982 0.000 distance 9.816
+sphere 2 at the truss 3: at 359.000 91.000 304.000 normal -0.515 0.644 0.565 distance 8.474
+sphere 2 at the truss 4: at 360.867 91.000 297.960 normal 0.000 1.000 0.000 distance 12.076
+sphere 1 at the truss 5: at 361.000 91.000 300.990 normal 0.983 0.186 0.000 distance 12.146
+sphere 0.5 at the truss 6: at 361.000 89.031 300.054 normal 1.000 0.000 0.000 distance 12.811
+sphere 0.5 at the truss 7: at 361.000 89.527 296.606 normal 1.000 0.000 0.000 distance 10.539
+sphere 2 at the truss 8: at 359.000 91.000 300.512 normal -0.103 0.995 0.000 distance 11.640
+sphere 0.5 at the truss 9: nil
+sphere 2 at the truss 10: at 359.000 89.000 299.236 normal -0.990 -0.141 0.000 distance 10.804
+sphere 2 at the truss 11: at 361.000 91.000 298.692 normal 0.820 0.572 0.000 distance 11.261
+sphere 0.5 at the truss 12: nil
+sphere 0.5 at the wedge 1: at 318.702 87.000 300.047 normal 0.000 -1.000 0.000 distance 11.602
+sphere 1 at the wedge 2: at 322.000 90.386 300.515 normal 0.998 0.052 -0.039 distance 12.190
+sphere 0.5 at the wedge 3: at 318.000 87.390 303.331 normal -1.000 0.000 0.000 distance 9.954
+sphere 0.5 at the wedge 4: at 318.685 90.182 300.242 normal 0.000 0.800 -0.600 distance 12.821
+sphere 0.5 at the wedge 5: at 318.000 88.470 304.000 normal -0.915 0.000 0.404 distance 9.231
+sphere 1 at the wedge 6: at 322.000 88.505 302.606 normal 1.000 0.000 0.000 distance 10.546
+sphere 1 at the wedge 7: at 322.000 91.091 301.455 normal 0.976 0.175 -0.131 distance 11.122
+sphere 0.5 at the wedge 8: nil
+sphere 2 at the wedge 9: at 319.834 93.000 304.000 normal 0.000 0.115 0.993 distance 7.295
+sphere 2 at the wedge 10: nil
+sphere 1 at the wedge 11: nil
+sphere 0.5 at the wedge 12: at 322.000 90.135 301.868 normal 1.000 0.000 0.000 distance 14.800
+sphere 2 at the turned wedge 1: at 379.385 89.498 301.395 normal -0.740 0.667 -0.086 distance 13.672
+sphere 0.5 at the turned wedge 2: at 378.814 88.413 297.899 normal -0.740 0.667 -0.086 distance 14.862
+sphere 1 at the turned wedge 3: at 380.439 91.115 304.865 normal -0.622 0.667 0.409 distance 9.455
+sphere 0.5 at the turned wedge 4: at 381.380 91.088 298.212 normal 0.671 0.724 -0.160 distance 11.108
+sphere 2 at the turned wedge 5: at 380.433 86.591 298.896 normal 0.431 -0.762 -0.482 distance 8.569
+sphere 1 at the turned wedge 6: at 383.001 88.158 299.760 normal 0.565 -0.639 -0.521 distance 10.033
+sphere 0.5 at the turned wedge 7: nil
+sphere 2 at the turned wedge 8: at 380.927 90.495 295.871 normal -0.740 0.667 -0.086 distance 9.996
+sphere 1 at the turned wedge 9: at 383.307 90.104 302.913 normal 0.479 -0.259 0.838 distance 9.426
+sphere 1 at the turned wedge 10: at 380.566 90.209 296.755 normal -0.740 0.667 -0.086 distance 14.492
+sphere 0.5 at the turned wedge 11: at 380.849 91.104 301.253 normal -0.740 0.667 -0.086 distance 14.007
+sphere 1 at the turned wedge 12: at 378.631 88.447 299.729 normal -0.818 -0.558 0.137 distance 11.087
+sphere 2 at the corner wedge 1: at 339.949 89.924 296.000 normal -0.704 0.470 -0.532 distance 8.714
+sphere 2 at the corner wedge 2: at 342.000 90.832 297.580 normal 1.000 0.000 0.000 distance 9.900
+sphere 0.5 at the corner wedge 3: at 340.698 91.047 298.604 normal -0.701 0.693 0.169 distance 12.460
+sphere 2 at the corner wedge 4: at 340.080 89.038 301.283 normal 0.000 0.800 0.600 distance 11.936
+sphere 2 at the corner wedge 5: at 339.545 89.318 297.101 normal -0.832 0.555 0.000 distance 12.488
+sphere 0.5 at the corner wedge 6: at 342.000 91.286 298.285 normal 0.999 0.032 0.024 distance 11.715
+sphere 0.5 at the corner wedge 7: at 342.000 88.001 299.423 normal 1.000 0.000 0.000 distance 10.977
+sphere 0.5 at the corner wedge 8: nil
+sphere 2 at the corner wedge 9: at 340.580 87.000 296.000 normal 0.000 -0.986 -0.164 distance 7.653
+sphere 0.5 at the corner wedge 10: nil
+sphere 1 at the corner wedge 11: at 341.472 91.553 297.929 normal 0.000 0.800 0.600 distance 12.219
+sphere 0.5 at the corner wedge 12: at 341.650 88.300 302.267 normal 0.000 0.800 0.600 distance 11.596
+block at the box, down -0.75: at 300.091 90.500 296.591 normal 0.000 1.000 0.000 distance 5.500
+block at the box, down 0.25: at 300.091 90.500 301.136 normal 0.000 1.000 0.000 distance 5.500
+block at the box, front 0: at 300.091 90.500 295.000 normal 0.000 0.000 -1.000 distance 5.500
+block at the box, left 0: at 295.000 90.500 298.636 normal -1.000 0.000 0.000 distance 5.500
+block at the box, front 0.5: at 300.091 90.125 295.000 normal 0.000 0.000 -1.000 distance 5.500
+block at the box, left 0.5: at 295.000 90.125 298.636 normal -1.000 0.000 0.000 distance 5.500
+block at the box, turned 0.2: at 300.399 90.500 301.547 normal 0.000 1.000 0.000 distance 6.377
+block at the box, turned 2: at 300.668 90.500 301.436 normal 0.000 1.000 0.000 distance 6.279
+wedge at the box, down -0.75: at 300.091 90.500 296.875 normal 0.000 1.000 0.000 distance 5.000
+wedge at the box, down 0.25: at 300.091 90.500 301.042 normal 0.000 1.000 0.000 distance 5.000
+wedge at the box, front 0: at 300.091 90.000 295.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the box, left 0: at 295.000 90.000 298.750 normal -1.000 0.000 0.000 distance 5.500
+wedge at the box, front 0.5: at 300.091 90.083 295.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the box, left 0.5: at 295.000 90.083 298.750 normal -1.000 0.000 0.000 distance 5.500
+wedge at the box, turned 0.2: at 300.611 90.500 301.823 normal 0.000 1.000 0.000 distance 5.798
+wedge at the box, turned 2: at 300.441 90.500 301.354 normal 0.000 1.000 0.000 distance 5.595
+block at the turned box, down -0.75: at 399.600 92.582 297.500 normal 0.671 0.724 -0.160 distance 5.918
+block at the turned box, down 0.25: at 399.600 93.391 301.162 normal 0.476 0.880 0.000 distance 5.109
+block at the turned box, front 0: at 400.600 90.005 294.887 normal -0.232 0.000 -0.973 distance 4.387
+block at the turned box, left 0: at 396.076 90.500 298.300 normal -0.671 -0.724 0.160 distance 3.576
+block at the turned box, front 0.5: at 400.600 91.000 295.195 normal -0.479 0.259 -0.838 distance 4.695
+block at the turned box, left 0.5: at 395.044 91.508 298.530 normal -1.000 0.000 0.000 distance 2.544
+block at the turned box, turned 0.2: at 400.413 92.728 301.574 normal 0.671 0.724 -0.160 distance 6.650
+block at the turned box, turned 2: at 400.192 92.724 300.627 normal 0.671 0.724 -0.160 distance 6.717
+wedge at the turned box, down -0.75: at 399.600 92.692 298.000 normal 0.671 0.724 -0.160 distance 5.308
+wedge at the turned box, down 0.25: at 399.600 93.391 301.162 normal 0.476 0.880 0.000 distance 4.609
+wedge at the turned box, front 0: at 400.600 90.005 294.887 normal -0.232 0.000 -0.973 distance 3.887
+wedge at the turned box, left 0: at 395.894 91.000 299.800 normal -0.671 -0.724 0.160 distance 3.394
+wedge at the turned box, front 0.5: at 400.600 90.500 295.040 normal -0.479 0.259 -0.838 distance 4.041
+wedge at the turned box, left 0.5: at 395.165 91.442 298.742 normal -0.851 -0.372 0.372 distance 2.665
+wedge at the turned box, turned 0.2: at 400.632 92.589 301.864 normal 0.671 0.724 -0.160 distance 6.211
+wedge at the turned box, turned 2: at 399.955 92.920 300.525 normal 0.671 0.724 -0.160 distance 5.835
+block at the truss, down -0.75: at 360.067 91.000 297.333 normal 0.000 1.000 0.000 distance 5.500
+block at the truss, down 0.25: at 360.067 91.000 300.889 normal 0.000 1.000 0.000 distance 5.500
+block at the truss, front 0: at 360.067 90.000 296.000 normal 0.000 0.000 -1.000 distance 5.500
+block at the truss, left 0: at 359.000 90.000 298.933 normal -1.000 0.000 0.000 distance 5.500
+block at the truss, front 0.5: at 360.067 91.000 296.000 normal 0.000 0.000 -1.000 distance 5.500
+block at the truss, left 0.5: at 359.000 91.000 298.933 normal -1.000 0.000 0.000 distance 5.500
+block at the truss, turned 0.2: at 360.399 91.000 301.547 normal 0.000 1.000 0.000 distance 6.377
+block at the truss, turned 2: at 360.668 91.000 301.436 normal 0.000 1.000 0.000 distance 6.279
+wedge at the truss, down -0.75: at 360.067 91.000 297.600 normal 0.000 1.000 0.000 distance 5.000
+wedge at the truss, down 0.25: at 360.067 91.000 300.800 normal 0.000 1.000 0.000 distance 5.000
+wedge at the truss, front 0: at 360.067 91.000 296.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the truss, left 0: at 359.000 90.000 299.040 normal -1.000 0.000 0.000 distance 5.500
+wedge at the truss, front 0.5: at 360.067 90.250 296.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the truss, left 0.5: at 359.000 90.250 299.040 normal -1.000 0.000 0.000 distance 5.500
+wedge at the truss, turned 0.2: at 360.611 91.000 301.823 normal 0.000 1.000 0.000 distance 5.798
+wedge at the truss, turned 2: at 360.441 91.000 301.354 normal 0.000 1.000 0.000 distance 5.595
+block at the wedge, down -0.75: at 320.230 88.125 297.500 normal 0.000 0.800 -0.600 distance 10.375
+block at the wedge, down 0.25: at 320.080 91.125 301.500 normal 0.000 0.800 -0.600 distance 7.375
+block at the wedge, front 0: at 320.413 89.500 299.333 normal 0.000 0.800 -0.600 distance 8.833
+block at the wedge, left 0: nil
+block at the wedge, front 0.5: at 320.080 91.000 301.333 normal 0.000 0.800 -0.600 distance 10.833
+block at the wedge, left 0.5: nil
+block at the wedge, turned 0.2: at 320.485 91.289 301.718 normal 0.000 0.800 -0.600 distance 8.099
+block at the wedge, turned 2: at 320.757 91.211 301.615 normal 0.000 0.800 -0.600 distance 8.079
+wedge at the wedge, down -0.75: at 320.280 88.500 298.000 normal 0.000 0.800 -0.600 distance 9.500
+wedge at the wedge, down 0.25: at 320.080 91.500 302.000 normal 0.000 0.800 -0.600 distance 6.500
+wedge at the wedge, front 0: at 320.347 89.000 298.667 normal 0.000 0.800 -0.600 distance 7.667
+wedge at the wedge, left 0: at 318.000 89.280 299.040 normal -1.000 0.000 0.000 distance 5.500
+wedge at the wedge, front 0.5: at 320.547 90.500 300.667 normal 0.000 0.800 -0.600 distance 9.667
+wedge at the wedge, left 0.5: nil
+wedge at the wedge, turned 0.2: at 320.687 91.481 301.975 normal 0.000 0.800 -0.600 distance 7.326
+wedge at the wedge, turned 2: at 320.534 91.154 301.539 normal 0.000 0.800 -0.600 distance 7.452
+block at the turned wedge, down -0.75: at 380.600 90.343 297.500 normal -0.740 0.667 -0.086 distance 8.157
+block at the turned wedge, down 0.25: at 380.600 90.859 301.500 normal -0.740 0.667 -0.086 distance 7.641
+block at the turned wedge, front 0: at 380.600 90.005 294.887 normal -0.232 0.000 -0.973 distance 4.387
+block at the turned wedge, left 0: at 379.631 89.500 299.300 normal -0.740 0.667 -0.086 distance 7.131
+block at the turned wedge, front 0.5: at 380.600 91.000 302.590 normal -0.740 0.667 -0.086 distance 12.090
+block at the turned wedge, left 0.5: at 380.983 91.000 299.300 normal -0.740 0.667 -0.086 distance 8.483
+block at the turned wedge, turned 0.2: at 381.389 91.713 301.333 normal -0.740 0.667 -0.086 distance 7.848
+block at the turned wedge, turned 2: at 381.416 91.738 301.304 normal -0.591 0.798 -0.116 distance 7.998
+wedge at the turned wedge, down -0.75: at 380.600 90.407 298.000 normal -0.740 0.667 -0.086 distance 7.593
+wedge at the turned wedge, down 0.25: at 380.600 90.924 302.000 normal -0.740 0.667 -0.086 distance 7.076
+wedge at the turned wedge, front 0: at 380.600 90.005 294.887 normal -0.232 0.000 -0.973 distance 3.887
+wedge at the turned wedge, left 0: at 379.122 89.000 299.800 normal -0.740 0.667 -0.086 distance 6.622
+wedge at the turned wedge, front 0.5: at 380.600 90.500 298.718 normal -0.740 0.667 -0.086 distance 7.718
+wedge at the turned wedge, left 0.5: at 380.474 90.500 299.800 normal -0.740 0.667 -0.086 distance 7.974
+wedge at the turned wedge, turned 0.2: at 381.432 91.803 301.661 normal -0.245 0.956 -0.160 distance 7.148
+wedge at the turned wedge, turned 2: at 381.408 91.710 301.142 normal -0.591 0.798 -0.116 distance 7.486
+block at the corner wedge, down -0.75: at 340.600 90.900 296.756 normal -0.832 0.555 0.000 distance 7.600
+block at the corner wedge, down 0.25: at 340.080 89.625 300.500 normal 0.000 0.800 0.600 distance 8.875
+block at the corner wedge, front 0: at 340.480 90.000 296.000 normal 0.000 0.000 -1.000 distance 5.500
+block at the corner wedge, left 0: at 339.667 89.500 298.933 normal -0.832 0.555 0.000 distance 7.167
+block at the corner wedge, front 0.5: nil
+block at the corner wedge, left 0.5: at 340.667 91.000 298.667 normal -0.832 0.555 0.000 distance 8.167
+block at the corner wedge, turned 0.2: at 341.119 89.497 300.671 normal 0.000 0.800 0.600 distance 10.262
+block at the corner wedge, turned 2: at 340.365 89.271 300.972 normal 0.000 0.800 0.600 distance 10.192
+wedge at the corner wedge, down -0.75: at 340.600 90.900 296.560 normal -0.832 0.555 0.000 distance 7.100
+wedge at the corner wedge, down 0.25: at 340.080 90.000 300.000 normal 0.000 0.800 0.600 distance 8.000
+wedge at the corner wedge, front 0: at 340.480 90.000 296.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the corner wedge, left 0: at 339.333 89.000 298.507 normal -0.832 0.555 0.000 distance 6.833
+wedge at the corner wedge, front 0.5: at 340.600 90.900 296.000 normal 0.000 0.000 -1.000 distance 5.000
+wedge at the corner wedge, left 0.5: at 340.333 90.500 298.107 normal -0.832 0.555 0.000 distance 7.833
+wedge at the corner wedge, turned 0.2: at 340.926 89.990 300.013 normal 0.000 0.800 0.600 distance 9.371
+wedge at the corner wedge, turned 2: at 340.135 89.337 300.883 normal 0.000 0.800 0.600 distance 9.440
+tie of 2, sphere: 1221111111111121111111111221121211211211111111111111221112221111111111
+tie of 2, sphere, distances: 0.99999994 1.49999988
+tie of 2, block: 1111111111111111121111111111121111111211211111111111222111111111121112
+tie of 2, block, distances: 0.50000006 1.49999988 2.49999976 7.49999952 8.99999905 9.99999905 11.499999 13.499999 14.999999 18.4999981 18.9999981 20.4999981 27.4999981 29.4999981 29.9999981 32.9999962 33.4999962
+tie of 3, sphere: 1221111111111121111111111221121211211211111111111111221112221111111111
+tie of 3, sphere, distances: 0.99999994 1.49999988
+tie of 3, block: 1111111111111111121111111111121111111211211111111111322111111111121113
+tie of 3, block, distances: 0.50000006 1.49999988 2.49999976 7.49999952 8.99999905 9.99999905 11.499999 13.499999 14.999999 18.4999981 18.9999981 20.4999981 26.4999981 27.4999981 29.4999981 29.9999981 32.9999962 33.4999962 34.9999962

@@ -16,11 +16,9 @@
 //!   crossed at once (measured: a ray down onto a corner wedge's ridge takes the left slope); a ray lying in a face's plane misses
 //!   (along a wedge's side or back face, down a corner wedge's right face), as does one that only touches an edge (up a wedge's
 //!   bottom front edge). Not matched: a ray that only touches a corner wedge's apex from the side hits it on a client.
-//! - A sphere meets the shape grown by its radius with rounded edges and corners, in doubles (as query.rs sweep_sphere_box does for
-//!   a box). A client's own contacts carry iteration errors of up to 2e-5 studs in the distance and 3e-4 in an edge's normal.
-//! - A box meets it by separating axes (both shapes' face normals and their edges' cross products): the distance and normal are
-//!   exact; the position is the witness of a client's own cast (box_cast.rs), which along a contact edge or face follows its
-//!   iterations. A shape that grows on the way has it from the two shapes' touching features ([`contact`]).
+//! - A cast ball, box or wedge meets it by a client's own cast (query/convex_cast.rs). A shape that grows on the way meets it by
+//!   separating axes (both shapes' face normals and their edges' cross products), its Position from the two shapes' touching
+//!   features ([`contact`]).
 
 use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
 
@@ -202,74 +200,6 @@ impl Hull {
             (q - p.as_dvec3()).length() as f32
         }
     }
-
-    /// A sphere of `radius` swept from `o` along `d` against it: the hull grown by the radius with rounded edges and corners, in
-    /// doubles. The first contact's fraction and normal (from the hull to the sphere's centre); None when it starts touching or
-    /// overlapping, or touches only at the end.
-    pub fn sweep_sphere(&self, o: Vec3, d: Vec3, radius: f32) -> Option<(f32, Vec3)> {
-        let (o, d, r) = (o.as_dvec3(), d.as_dvec3(), f64::from(radius));
-        let (near, inside) = self.closest(o);
-        if inside || (near - o).length_squared() <= r * r {
-            return None;
-        }
-        let (all, count) = self.dvertices();
-        let vertices = &all[..count];
-        let mut best: Option<f64> = None;
-        let mut keep = |t: f64| {
-            if t > 0.0 && t < 1.0 && best.is_none_or(|b| t < b) {
-                best = Some(t);
-            }
-        };
-        // the faces, moved out by the radius
-        for face in &self.faces {
-            let n = face.normal.as_dvec3();
-            let speed = n.dot(d);
-            if speed >= 0.0 {
-                continue;
-            }
-            let t = (f64::from(face.offset) + r - n.dot(o)) / speed;
-            let touch = o + d * t - n * r;
-            if inside_face(vertices, face.corners(), n, touch) {
-                keep(t);
-            }
-        }
-        // the edges (a cylinder of the radius about each)
-        for &(a, b) in self.edges() {
-            let (a, b) = (vertices[a as usize], vertices[b as usize]);
-            let axis = (b - a).normalize();
-            let (from, along) = (o - a, d);
-            let (from_across, along_across) = (from - axis * from.dot(axis), along - axis * along.dot(axis));
-            let qa = along_across.length_squared();
-            if qa <= 0.0 {
-                continue;
-            }
-            let qb = from_across.dot(along_across);
-            let qc = from_across.length_squared() - r * r;
-            let discriminant = qb * qb - qa * qc;
-            if discriminant < 0.0 {
-                continue;
-            }
-            let t = (-qb - discriminant.sqrt()) / qa;
-            let s = (from + along * t).dot(axis);
-            if (0.0..=(b - a).length()).contains(&s) {
-                keep(t);
-            }
-        }
-        // the corners (a sphere of the radius about each)
-        let qa = d.length_squared();
-        for &v in vertices {
-            let from = o - v;
-            let qb = from.dot(d);
-            let discriminant = qb * qb - qa * (from.length_squared() - r * r);
-            if qa > 0.0 && discriminant >= 0.0 {
-                keep((-qb - discriminant.sqrt()) / qa);
-            }
-        }
-        let t = best?;
-        let center = o + d * t;
-        let (touch, _) = self.closest(center);
-        Some((t as f32, (center - touch).normalize_or(DVec3::Y).as_vec3()))
-    }
 }
 
 /// Whether `q` (on the plane of the face with normal `n` and these corners) is inside the face or on its edges
@@ -308,9 +238,6 @@ pub struct Polytope {
     normal_count: u8,
     edges: [DVec3; 6],
     edge_count: u8,
-    /// The order box_cast.rs tries its corners in: a box's + sides first, a wedge's and a corner wedge's as fitted there; none for a
-    /// flat outline, which has no recorded cast
-    cast_order: &'static [u8],
 }
 
 impl Polytope {
@@ -328,7 +255,7 @@ impl Polytope {
         normals[..3].copy_from_slice(&axes);
         let mut edges = [DVec3::ZERO; 6];
         edges[..3].copy_from_slice(&axes);
-        Polytope { center, axes, half, pivot: center, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3, cast_order: &[7, 6, 5, 4, 3, 2, 1, 0] }
+        Polytope { center, axes, half, pivot: center, vertices, vertex_count: 8, normals, normal_count: 3, edges, edge_count: 3 }
     }
 
     /// `hull` in `frame` (unit axes)
@@ -363,11 +290,7 @@ impl Polytope {
                 edge_count += 1;
             }
         }
-        let cast_order: &[u8] = match hull.kind {
-            Kind::Wedge => &[5, 1, 3, 4, 2, 0],
-            Kind::CornerWedge => &[2, 4, 3, 1, 0],
-        };
-        Polytope { cast_order, center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
+        Polytope { center, axes, half: hull.half.as_dvec3(), pivot: center, vertices, vertex_count: hull.vertices().len() as u8, normals, normal_count: normal_count as u8, edges, edge_count: edge_count as u8 }
     }
 
     /// A flat convex outline in `frame`'s X and Z (unit axes), from its corners in order around it, two of its sides parallel
@@ -387,13 +310,13 @@ impl Polytope {
             }
         }
         let half = corners.iter().fold(Vec2::ZERO, |half, corner| half.max(corner.abs())).as_dvec2();
-        Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8, cast_order: &[] }
+        Polytope { center, axes, half: DVec3::new(half.x, 0.0, half.y), pivot: center, vertices, vertex_count: 5, normals, normal_count: sides as u8 + 1, edges, edge_count: sides as u8 }
     }
 
     /// A flat triangle, facing along the normal its corners go counter-clockwise about
     pub fn of_triangle([a, b, c]: [DVec3; 3]) -> Polytope {
         let center = (a + b + c) / 3.0;
-        let mut shape = Polytope { center, axes: [DVec3::ZERO; 3], half: DVec3::ZERO, pivot: center, vertices: [DVec3::ZERO; 8], vertex_count: 3, normals: [DVec3::ZERO; 5], normal_count: 1, edges: [DVec3::ZERO; 6], edge_count: 3, cast_order: &[] };
+        let mut shape = Polytope { center, axes: [DVec3::ZERO; 3], half: DVec3::ZERO, pivot: center, vertices: [DVec3::ZERO; 8], vertex_count: 3, normals: [DVec3::ZERO; 5], normal_count: 1, edges: [DVec3::ZERO; 6], edge_count: 3 };
         shape.vertices[..3].copy_from_slice(&[a, b, c]);
         shape.normals[0] = (b - a).cross(c - a).normalize_or_zero();
         shape.edges[..3].copy_from_slice(&[b - a, c - b, a - c].map(DVec3::normalize_or_zero));
@@ -414,11 +337,6 @@ impl Polytope {
 
     pub fn vertices(&self) -> &[DVec3] {
         &self.vertices[..self.vertex_count as usize]
-    }
-
-    /// Its corners in the order a client's cast tries them (box_cast.rs); none for a flat outline
-    pub fn cast_corners(&self) -> impl Iterator<Item = DVec3> + '_ {
-        self.cast_order.iter().map(|&corner| self.vertices[corner as usize])
     }
 
     /// Its extent along `axis`: the least and most of its corners' projections

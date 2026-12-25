@@ -523,6 +523,17 @@ pub use r_engine_test_help::world::tests::*;
         pub use r_engine::world::lift::*;
         mod tests;
     }
+    pub mod query {
+        pub use r_engine::world::query::*;
+        pub mod convex_cast {
+            pub use ::glam::Affine3A;
+            pub use ::glam::Vec3;
+            pub use r_engine::world::convex::Hull;
+            pub use r_engine::world::convex::Kind;
+            pub use r_engine::world::query::convex_cast::*;
+            mod tests;
+        }
+    }
     pub mod round {
         pub use r_engine::world::convex::Polytope;
         pub use r_engine::world::round::*;

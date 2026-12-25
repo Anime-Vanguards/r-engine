@@ -36,13 +36,3 @@ fn rays_meet_a_wedges_slope_and_miss_along_its_faces() {
     let (_, n) = corner.ray(Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, -20.0, 0.0)).unwrap();
     assert!(n.x < -0.8 && n.z == 0.0);
 }
-
-#[test]
-fn a_sphere_meets_a_wedges_edge_rounded() {
-    // a unit sphere along +x at y = 0, z = -1.2 past a 4 x 6 x 8 wedge's left slope edge: Distance 5.30601 and the edge's
-    // normal (-0.694, 0.576, -0.432) (a client: 5.30603, its iteration's error)
-    let hull = Hull::new(Kind::Wedge, Vec3::new(2.0, 3.0, 4.0));
-    let (t, n) = hull.sweep_sphere(Vec3::new(-8.0, 0.0, -1.2), Vec3::new(20.0, 0.0, 0.0), 1.0).unwrap();
-    assert!((20.0 * t - 5.30601).abs() < 2e-5, "{}", 20.0 * t);
-    assert!((n - Vec3::new(-0.69399, 0.57599, -0.43199)).length() < 1e-4, "{n}");
-}

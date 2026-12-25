@@ -761,11 +761,12 @@ fn casts_meet_a_parts_edges_as_a_client_does() {
         assert(workspace:Spherecast(Vector3.new(300, 91, 300), 0.5, Vector3.new(0, -5, 0)) == nil, "a sphere starting touching")
         assert(workspace:Blockcast(CFrame.new(V), Vector3.one, Vector3.new(0, -9, 0)) == nil, "a box ending touching")
         assert(workspace:Shapecast(Caster, Vector3.new(0, -9, 0)) == nil, "a shape ending touching")
-        -- a sphere past a top edge: where it touches the edge, its normal from the edge to its centre
+        -- a sphere past a top edge: where it touches the edge, its normal as recorded (query_edges.luau), a little off the line from
+        -- the edge to its centre
         local Hit = workspace:Spherecast(Vector3.new(290, 91, 300), 1, Vector3.new(20, 0, 0))
-        assert(math.abs(Hit.Distance - (5 - math.sqrt(0.75))) < 1e-4 and R(Hit.Position) == "295.0000 90.5000 300.0000" and R(Hit.Normal) == "-0.8660 0.5000 0.0000", R(Hit.Normal))
+        assert(math.abs(Hit.Distance - (5 - math.sqrt(0.75))) < 1e-4 and R(Hit.Position) == "295.0000 90.5000 300.0000" and R(Hit.Normal) == "-0.8663 0.4996 0.0000", R(Hit.Normal))
         Hit = workspace:Spherecast(Vector3.new(290, 91, 300), 0.5, Vector3.new(20, 0, 0))
-        assert(math.abs(Hit.Distance - 5) < 1e-4 and R(Hit.Normal) == "0.0000 1.0000 0.0000", "grazing the top: " .. Hit.Distance)
+        assert(math.abs(Hit.Distance - 5) < 1e-4 and R(Hit.Normal) == "-0.0003 1.0000 0.0000", "grazing the top: " .. Hit.Distance .. " " .. R(Hit.Normal))
         -- Blockcast positions
         local function Block(X, Z, Size)
             return R(workspace:Blockcast(CFrame.new(X, 100, Z), Size, Vector3.new(0, -20, 0)).Position)
@@ -781,6 +782,36 @@ fn casts_meet_a_parts_edges_as_a_client_does() {
         assert(workspace:Blockcast(CFrame.new(300, 100, 300), Vector3.new(-600, 1, 1), Vector3.new(0, -20, 0)) == nil, "a negative side past 512")
         local Side = workspace:Blockcast(CFrame.new(290, 90.3, 300), Vector3.one, Vector3.new(10, 0, 0))
         assert(R(Side.Position) == "295.0000 90.1500 300.0000" and R(Side.Normal) == "-1.0000 0.0000 0.0000", R(Side.Position))
+        "#,
+    );
+}
+
+/// Two cubes with one top: a Blockcast and a Spherecast go on past their first hit along the path it cut, so the second cube is hit
+/// where its own cast there stops a rounding earlier (Studio 0.751, client and server: tools/parity/probes/cast_shapes.luau "tie").
+#[test]
+fn a_shape_cast_picks_among_parts_with_one_top_as_a_client_does() {
+    check(
+        r#"
+        for _, Name in { "p1", "p2" } do
+            local Cube = Instance.new("Part")
+            Cube.Name, Cube.Anchored, Cube.Size, Cube.Position = Name, true, Vector3.one * 4, Vector3.new(100, 50, 100)
+            Cube.Parent = workspace
+        end
+        local Down = Vector3.new(0, -50, 0)
+        local function Show(Hit)
+            return string.format("%s %.9g", Hit.Instance.Name, Hit.Distance)
+        end
+        local function Block(Above)
+            return Show(workspace:Blockcast(CFrame.new(100.3, 52.5 + Above, 100.2), Vector3.one, Down))
+        end
+        local function Sphere(Above)
+            return Show(workspace:Spherecast(Vector3.new(100.3, 52.5 + Above, 100.2), 0.5, Down))
+        end
+        assert(Block(8.5) == "p1 8.5", Block(8.5))
+        assert(Block(9) == "p2 8.99999905", Block(9))
+        assert(Sphere(3) == "p1 3", Sphere(3))
+        assert(Sphere(1) == "p2 0.99999994", Sphere(1))
+        assert(workspace:Raycast(Vector3.new(100.3, 61, 100.2), Down).Instance.Name == "p1", "a ray takes the first")
         "#,
     );
 }

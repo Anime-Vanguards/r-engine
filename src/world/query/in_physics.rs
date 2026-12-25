@@ -2,6 +2,28 @@
 
 use super::*;
 
+/// Methods of `Solid` that need what only this crate and those above it have
+pub(crate) trait SolidInPhysics: ::core::marker::Sized {
+    /// The corners a cast ball, box or wedge meets; none for a ball and a cylinder
+    fn corners(&self) -> Option<Corners>;
+    /// Its corners, or its box's for a ball and a cylinder, as a Blockcast meets them
+    fn cast_corners(&self) -> Corners;
+}
+
+impl SolidInPhysics for Solid {
+    fn corners(&self) -> Option<Corners> {
+        match self.shape {
+            Shape::Box(half) | Shape::Truss(half) => Some(Corners::of_box(half)),
+            Shape::Wedge(_) | Shape::CornerWedge(_) => self.hull().map(|hull| Corners::of_hull(&hull)),
+            Shape::Ball(_) | Shape::Cylinder(..) => None,
+        }
+    }
+
+    fn cast_corners(&self) -> Corners {
+        self.corners().unwrap_or_else(|| Corners::of_box(self.half_extents()))
+    }
+}
+
 /// Methods of `Filter` that need what only this crate and those above it have
 pub(crate) trait FilterInPhysics: ::core::marker::Sized {
     /// RaycastParams / OverlapParams (a prelude proxy of the type `kind`; nil for the default params) read into this filter, its

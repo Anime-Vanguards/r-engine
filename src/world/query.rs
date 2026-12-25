@@ -10,10 +10,10 @@
 //! or a shape starts overlapping is hit, parts with CanQuery and CanCollide both off are skipped (CanQuery off alone hides
 //! nothing: measured), RespectCanCollide skips parts with CanCollide off, and a part whose collision group does not collide with
 //! the params' CollisionGroup is skipped ([`Filter::groups_pass`]). A
-//! Blockcast against a ball or cylinder uses its bounding box; a Spherecast against a box meets the box grown by the radius
-//! with rounded edges and corners ([`sweep_sphere_box`]); a cast touching a part only at its start or its end misses it; a
-//! Blockcast's box with a negative side is flat at that side ([`cast_shape`]), and its hit Position on a box is where a client puts
-//! it (the witness of its GJK cast: box_cast.rs). GetPartBoundsInBox
+//! Blockcast against a ball or cylinder uses its bounding box; a Spherecast, a Blockcast and a Shapecast meet boxes, trusses and
+//! wedges by a client's own cast ([`cast_shapes`], convex_cast.rs), whose Distance, Normal and Position they report; a cast touching
+//! a part only at its start or its end misses it; a Blockcast's box with a negative side is flat at that side ([`block`]).
+//! GetPartBoundsInBox
 //! and GetPartBoundsInRadius test each part's oriented bounding box against the query box or sphere. A cast's shape is grown by
 //! RaycastParams.Margin, and BruteForceAllSlow looks past the parts' collision properties (Roblox's reference).
 //!
@@ -37,6 +37,7 @@ use crate::meshes_collision::query::Sweep;
 use super::grid::{self, Passed, Walked};
 use super::round::{self, Rounded};
 use super::{cframe_arg, cframe_name, frame, vector_arg};
+use convex_cast::{Caster, Corners, Path, Touch};
 use crate::{
     Engine, InstanceId, K, NameId, Reflection, State,
     lua::{Args, Flow, enum_item_value, instance_id, instance_value, raise, values}, reflection::EnumItemId,
@@ -52,6 +53,10 @@ pub(crate) use in_kinds::ShapeNames;
 pub use in_kinds::{Shape, Solid};
 pub use in_engine::{Filter, Listed};
 use crate::world::query::in_physics::FilterInPhysics as _;
+use crate::world::query::in_physics::SolidInPhysics as _;
+
+#[doc(hidden)]
+pub mod convex_cast;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
@@ -446,8 +451,8 @@ pub fn touch_reach(state: &State, solid: &Solid) -> (Vec3, Vec3) {
 
 /// Where a ray from `origin` along `direction` (its length the reach) first enters `solid`, or a sphere of radius `grow` swept along
 /// it first touches it: (fraction of the direction, local normal), or None (a ray starting inside or on its surface does not hit,
-/// nor one only reaching it at its end). A swept sphere meets a box as the box grown by its radius with rounded edges and corners
-/// ([`sweep_sphere_box`]), a ball or cylinder grown by it.
+/// nor one only reaching it at its end). A swept sphere meets a box, a truss or a wedge by a client's own cast (convex_cast.rs), a
+/// ball or cylinder grown by its radius.
 #[doc(hidden)]
 #[inline]
 pub fn ray_solid(solid: &Solid, origin: Vec3, direction: Vec3, grow: f32) -> Option<(f32, Vec3)> {
@@ -460,18 +465,18 @@ pub fn ray_solid(solid: &Solid, origin: Vec3, direction: Vec3, grow: f32) -> Opt
         return None;
     }
     let inverse = solid.frame.inverse();
+    if grow > 0.0 && let Some(corners) = solid.corners() {
+        let touch = Caster::ball(origin, grow).meets(&solid.frame, &corners, &Path::of(direction))?;
+        return Some((touch.time, inverse.transform_vector3(touch.normal)));
+    }
     let o = inverse.transform_point3(origin);
     let d = inverse.transform_vector3(direction);
     match solid.shape {
-        Shape::Box(half) | Shape::Truss(half) if grow > 0.0 => sweep_sphere_box(o, d, half, grow),
-        Shape::Box(half) => ray_box(o, d, half + Vec3::splat(grow)),
+        Shape::Box(half) => ray_box(o, d, half),
         Shape::Truss(half) => ray_truss(o, d, half),
         Shape::Ball(radius) => ray_sphere(o, d, radius + grow),
         Shape::Cylinder(half_length, radius) => ray_cylinder(o, d, half_length + grow, radius + grow),
-        Shape::Wedge(_) | Shape::CornerWedge(_) => {
-            let hull = solid.hull()?;
-            if grow > 0.0 { hull.sweep_sphere(o, d, grow) } else { hull.ray(o, d) }
-        }
+        Shape::Wedge(_) | Shape::CornerWedge(_) => solid.hull()?.ray(o, d),
     }
 }
 
@@ -552,73 +557,6 @@ fn within<T: PartialOrd + From<u8>>(t: T) -> bool {
     t > T::from(0) && t < T::from(1)
 }
 
-/// A sphere of `radius` swept from `o` along `d` against a box centred at the origin with half extents `half`: the box grown by the
-/// radius with its edges and corners rounded (its sum with the sphere), as a playing client's Spherecast meets a box (measured,
-/// Studio 0.747, client and server, query_edges.luau: a sphere passing a top edge hits where it touches the edge, its Normal from
-/// the edge to its centre, its Position the edge's point). The first contact's fraction and normal; none when the sphere starts
-/// touching or overlapping the box.
-pub fn sweep_sphere_box(o: Vec3, d: Vec3, half: Vec3, radius: f32) -> Option<(f32, Vec3)> {
-    // (in doubles: a contact found by a quadratic loses digits in floats that a client's does not)
-    let (o, d, half, radius) = (o.as_dvec3(), d.as_dvec3(), half.as_dvec3(), f64::from(radius));
-    if (o - o.clamp(-half, half)).length_squared() <= radius * radius {
-        return None;
-    }
-    let mut best: Option<f64> = None;
-    let mut keep = |t: f64| {
-        if within(t) && best.is_none_or(|b| t < b) {
-            best = Some(t);
-        }
-    };
-    // the faces, grown by the radius
-    for axis in 0..3 {
-        if d[axis] == 0.0 {
-            continue;
-        }
-        let sign = if d[axis] < 0.0 { 1.0 } else { -1.0 };
-        let t = (sign * (half[axis] + radius) - o[axis]) / d[axis];
-        let p = o + d * t;
-        let (i, j) = ((axis + 1) % 3, (axis + 2) % 3);
-        if p[i].abs() <= half[i] && p[j].abs() <= half[j] {
-            keep(t);
-        }
-    }
-    // the edges (a cylinder of the radius about each)
-    for axis in 0..3 {
-        let (i, j) = ((axis + 1) % 3, (axis + 2) % 3);
-        let a = d[i] * d[i] + d[j] * d[j];
-        if a <= 0.0 {
-            continue;
-        }
-        for (si, sj) in [(-1.0f64, -1.0f64), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
-            let (ci, cj) = (o[i] - si * half[i], o[j] - sj * half[j]);
-            let b = ci * d[i] + cj * d[j];
-            let c = ci * ci + cj * cj - radius * radius;
-            let discriminant = b * b - a * c;
-            if discriminant < 0.0 {
-                continue;
-            }
-            let t = (-b - discriminant.sqrt()) / a;
-            if (o[axis] + d[axis] * t).abs() <= half[axis] {
-                keep(t);
-            }
-        }
-    }
-    // the corners (a sphere of the radius about each)
-    let a = d.length_squared();
-    for corner in 0..8 {
-        let at = glam::DVec3::new(if corner & 1 == 0 { -half.x } else { half.x }, if corner & 2 == 0 { -half.y } else { half.y }, if corner & 4 == 0 { -half.z } else { half.z });
-        let from = o - at;
-        let b = from.dot(d);
-        let discriminant = b * b - a * (from.length_squared() - radius * radius);
-        if a > 0.0 && discriminant >= 0.0 {
-            keep((-b - discriminant.sqrt()) / a);
-        }
-    }
-    let t = best?;
-    let center = o + d * t;
-    Some((t as f32, (center - center.clamp(-half, half)).normalize_or(glam::DVec3::Y).as_vec3()))
-}
-
 pub fn ray_sphere(o: Vec3, d: Vec3, radius: f32) -> Option<(f32, Vec3)> {
     let a = d.length_squared();
     if a < 1e-24 {
@@ -676,39 +614,60 @@ pub fn ray_cylinder(o: Vec3, d: Vec3, half_length: f32, radius: f32) -> Option<(
     best
 }
 
-/// The closest hit of a ray (or a sphere of radius `grow` swept along it) among the parts of `near` that `sees` lets through, but
-/// `except`'s: the parts it enters in the order its walk of the grid gave them, the nearest kept, the first of equals (a client's
-/// cast takes the first of exact ties in its walk: measured, tools/parity/probes/grid_order.luau "ties").
-pub fn cast_ray<'a>(near: impl IntoIterator<Item = (InstanceId, &'a Entry)>, sees: impl Fn(InstanceId, &Entry) -> bool, origin: Vec3, direction: Vec3, grow: f32, except: Option<InstanceId>) -> Option<Hit> {
-    cast_ray_by(near, sees, origin, direction, grow, except, |solid| ray_solid(solid, origin, direction, grow).map(RaySurface::from))
-}
-
-fn cast_ray_by<'a>(
+/// The closest hit of a ray among the parts of `near` that `sees` lets through: the parts it enters in the order its walk of the
+/// grid gave them, the nearest kept, the first of equals (a client's cast takes the first of exact ties in its walk: measured,
+/// tools/parity/probes/grid_order.luau "ties").
+fn cast_ray<'a>(
     near: impl IntoIterator<Item = (InstanceId, &'a Entry)>, sees: impl Fn(InstanceId, &Entry) -> bool,
-    origin: Vec3, direction: Vec3, grow: f32, except: Option<InstanceId>, intersect: impl Fn(&Solid) -> Option<RaySurface>,
+    origin: Vec3, direction: Vec3, intersect: impl Fn(&Solid) -> Option<RaySurface>,
 ) -> Option<Hit> {
     let mut best: Option<Hit> = None;
     for (part, entry) in near {
-        if except == Some(part) {
-            continue;
-        }
         let Some(RaySurface { time: t, local_normal, position: witness }) = intersect(&entry.solid) else { continue };
-        let hull = entry.solid.hull().is_some();
         // (a client reads a wedge's Distance off the hit's float position: 10.79999 for a hit at z 296.79999 from 286)
         let distance = if let Some(position) = witness { origin.distance(position) }
-            else if hull && grow == 0.0 { (origin + direction * t - origin).length() } else { direction.length() * t };
+            else if entry.solid.hull().is_some() { (origin + direction * t - origin).length() } else { direction.length() * t };
         if best.is_some_and(|hit| hit.distance <= distance) || !sees(part, entry) {
             continue;
         }
         let normal = entry.solid.frame.transform_vector3(local_normal).normalize_or(Vec3::Y);
-        // a swept sphere touches the surface one radius short of its centre (worked in doubles against a wedge's shape, whose
-        // contact a client puts at the float nearest its own)
-        let position = if let Some(position) = witness { position } else if hull && grow > 0.0 {
-            (origin.as_dvec3() + direction.as_dvec3() * f64::from(t) - normal.as_dvec3() * f64::from(grow)).as_vec3()
-        } else {
-            origin + direction * t - normal * grow
+        best = Some(Hit { part, position: witness.unwrap_or(origin + direction * t), normal, distance, material: None });
+    }
+    best
+}
+
+/// The hit of a ball, a box or a wedge cast along `direction` among the parts of `near` that `sees` lets through, `except` aside:
+/// the parts in the order its walk of the grid gave them, each cast at along a path as long as the Distance of the hit before it,
+/// so a part counts only where it stops the cast earlier still. Measured (tools/parity/probes/cast_shapes.luau "tie", Studio
+/// 0.751): of two parts with the same top the second is hit now and then, with the Distance that casting along the first one's
+/// gives (8.99999905 where the first alone reads 9). A ball meets a ball and a cylinder by [`ray_solid`], along the whole path
+/// (inferred); a box and a wedge meet them as their boxes.
+fn cast_shapes(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) -> bool, caster: &Caster, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
+    let (mut best, mut path): (Option<Hit>, Path) = (None, Path::of(direction));
+    for (part, entry) in near {
+        let solid = &entry.solid;
+        if except == Some(*part) || caster.clears(frame::translation(&solid.frame), solid.half_extents().length(), &path) {
+            continue;
+        }
+        let touch = match caster.as_ball().filter(|_| solid.corners().is_none()) {
+            Some((centre, radius)) => {
+                let Some((time, local)) = ray_solid(solid, centre, direction, radius) else { continue };
+                let distance = direction.length() * time;
+                if best.is_some_and(|hit| hit.distance <= distance) {
+                    continue;
+                }
+                let normal = solid.frame.transform_vector3(local).normalize_or(Vec3::Y);
+                Touch { time, distance, normal, position: centre + direction * time - normal * radius }
+            }
+            None => {
+                let Some(touch) = caster.meets(&solid.frame, &solid.cast_corners(), &path) else { continue };
+                touch
+            }
         };
-        best = Some(Hit { part, position, normal, distance, material: None });
+        if sees(*part, entry) {
+            best = Some(Hit { part: *part, position: touch.position, normal: touch.normal, distance: touch.distance, material: None });
+            path.length = touch.distance;
+        }
     }
     best
 }
@@ -764,63 +723,26 @@ fn boxes_overlap(a: &Oriented, b: &Oriented) -> bool {
     sat_axes(a, b).into_iter().all(|axis| offset.dot(axis).abs() <= a.radius(axis) + b.radius(axis))
 }
 
-/// Box `a` moving along `direction` against box `b`: the fraction of the direction at first
-/// contact and the contact normal (from `b` towards `a`); None when it never touches or already
-/// overlaps at the start.
-fn sweep_boxes(a: &Oriented, direction: Vec3, b: &Oriented) -> Option<(f32, Vec3)> {
-    let (mut enter, mut exit) = (f32::NEG_INFINITY, f32::INFINITY);
-    let mut normal = Vec3::ZERO;
-    for axis in sat_axes(a, b) {
-        let reach = a.radius(axis) + b.radius(axis);
-        let start = (a.center - b.center).dot(axis);
-        let speed = direction.dot(axis);
-        if speed.abs() < 1e-12 {
-            if start.abs() > reach {
-                return None;
-            }
-            continue;
-        }
-        let (t0, t1) = ((-reach - start) / speed, (reach - start) / speed);
-        let (near, far) = if t0 < t1 { (t0, t1) } else { (t1, t0) };
-        if near > enter {
-            enter = near;
-            // (+ 0: no negative zero in a component, which a client's normal does not hold)
-            normal = if speed > 0.0 { -axis } else { axis } + Vec3::ZERO;
-        }
-        exit = exit.min(far);
-        if enter > exit {
-            return None;
-        }
-    }
-    within(enter).then_some((enter, normal))
-}
-
 /// A Blockcast's (or a block Shapecast's) box as a client sweeps it: a negative side makes it flat at its centre plus that side's
 /// half, along that side's axis (measured, Studio 0.747, client and server: query_edges.luau, 14 casts with negative sides: a
 /// (-1, 1, 1) box cast sideways meets a wall 0.5 later than a 1-stud one, a (1, -2, 1) box passing a wall's top edge sideways
 /// misses it from 1 stud below its centre, and one cast down with (1, -2, 1) still meets it as a 2-stud box would).
-fn cast_shape(frame: &Affine3A, size: Vec3) -> Oriented {
-    let mut shape = Oriented::of(&unit_frame(frame), size.max(Vec3::ZERO) * 0.5);
-    for i in 0..3 {
+fn block(frame: &Affine3A, size: Vec3) -> Caster {
+    let mut unit = unit_frame(frame);
+    for (i, axis) in [unit.matrix3.x_axis, unit.matrix3.y_axis, unit.matrix3.z_axis].into_iter().enumerate() {
         if size[i] < 0.0 {
-            shape.center += shape.axes[i] * (size[i] * 0.5);
+            unit.translation += axis * (size[i] * 0.5);
         }
     }
-    shape
-}
-
-impl Oriented {
-    fn cast(&self) -> box_cast::CastBox {
-        box_cast::CastBox { centre: self.center.as_dvec3(), axes: self.axes.map(|axis| axis.as_dvec3()), half: self.half.as_dvec3() }
-    }
+    Caster::shape(&unit, &Corners::of_box(size.max(Vec3::ZERO) * 0.5))
 }
 
 /// Where a box (`moving` at its contact, `signed` its half extents as given) touches the rectangular face of `other` across
 /// `normal` when a cast meets a mesh's flat face ([`box_hit_position`]): along each of that face's axes at the point that
 /// divides the two centres as the boxes' half extents do (`a + ha (b - a) / (ha + hb)`), at the face's edge when both boxes' far
-/// edges coincide there, and at the box's centre plus its negative half where a side is negative. For two parts this is what
-/// the GJK witness ([`box_cast::witness`]) gives when the box is aligned with the face (query_edges.luau, Studio 0.747); a
-/// Blockcast against a part uses that witness, which also matches turned boxes. None when the normal is no face axis of `other`.
+/// edges coincide there, and at the box's centre plus its negative half where a side is negative. For two parts this is what a
+/// client's cast (convex_cast.rs) gives when the box is aligned with the face (query_edges.luau, Studio 0.747). None when the normal
+/// is no face axis of `other`.
 fn box_contact(moving: &Oriented, signed: Vec3, normal: Vec3, other: &Oriented) -> Option<Vec3> {
     let face = (0..3).find(|&k| other.axes[k].dot(normal).abs() > 1.0 - 1e-5)?;
     let offset = moving.center - other.center;
@@ -862,69 +784,19 @@ pub(crate) fn box_hit_position(moving: &Affine3A, signed: Vec3, normal: Vec3, ta
     box_contact(&Oriented::of(moving, signed.abs()), signed, normal, &Oriented::of(target, half))
 }
 
-/// The closest part of `near` that `sees` lets through a box (`frame`, `size`) swept along `direction` touches, `except` aside:
-/// the parts it touches in the order its walk of the grid gave them, the nearest kept, the first of equals.
-pub fn cast_box(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) -> bool, frame: &Affine3A, size: Vec3, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
-    let moving = cast_shape(frame, size);
-    // (a wedge's or corner wedge's own shape is met by separating axes: world/convex.rs)
-    let shape = convex::Polytope::of_box(&unit_frame(frame), size * 0.5);
+/// The closest part of `near` that `sees` lets through a flat level outline `moving` swept along `direction` touches: each part's
+/// convex shape ([`Solid::polytope`]: a box for anything but a wedge) met by separating axes, the nearest kept, the first of equals.
+fn cast_outline(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) -> bool, moving: &convex::Polytope, direction: Vec3) -> Option<Hit> {
     let mut best: Option<Hit> = None;
+    let way = direction.as_dvec3();
     for (part, entry) in near {
-        if except == Some(*part) {
-            continue;
-        }
-        if entry.solid.hull().is_some() {
-            let other = entry.solid.polytope();
-            let Some((t, normal)) = convex::sweep(&shape, direction, &other) else { continue };
-            let distance = (direction.as_dvec3().length() * t) as f32;
-            if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
-                continue;
-            }
-            let position = hull_hit_position(&shape, direction, t, normal, &other);
-            best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
-            continue;
-        }
-        let other = Oriented::of(&entry.solid.frame, entry.solid.half_extents());
-        let Some((t, normal)) = sweep_boxes(&moving, direction, &other) else { continue };
-        let distance = direction.length() * t;
-        if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
-            continue;
-        }
-        let position = box_cast::witness(&moving.cast(), direction.as_dvec3(), &other.cast())
-            .map_or(moving.center + direction * t - normal * moving.radius(normal), |at| at.as_vec3());
-        best = Some(Hit { part: *part, position, normal, distance, material: None });
-    }
-    best
-}
-
-/// Where `moving`, swept along `direction`, touches `other` a part `t` of the way, across `normal`, when either is a wedge or a
-/// corner wedge: a client's own cast's point ([`box_cast::witness`]), or the touching features' ([`convex::contact`]) for a flat
-/// outline and where that cast ends off the contact's plane.
-fn hull_hit_position(moving: &convex::Polytope, direction: Vec3, t: f64, normal: glam::DVec3, other: &convex::Polytope) -> Vec3 {
-    let travelled = direction.as_dvec3();
-    let witness = moving.cast_corners().next().and_then(|_| box_cast::witness(moving, travelled, other));
-    match witness.filter(|at| (other.interval(normal).1 - at.dot(normal)).abs() < 0.02) {
-        Some(at) => at.as_vec3(),
-        None => convex::contact(&moving.moved(travelled * t), normal, other),
-    }
-}
-
-/// The closest part of `near` that `sees` lets through a wedge's or corner wedge's shape `moving` swept along `direction` touches,
-/// `except` aside (a Shapecast of such a part): each part's convex shape ([`Solid::polytope`]: a box for anything but a wedge) met
-/// by separating axes, the nearest kept, the first of equals.
-pub(crate) fn cast_polytope(near: &[(InstanceId, Entry)], sees: impl Fn(InstanceId, &Entry) -> bool, moving: &convex::Polytope, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
-    let mut best: Option<Hit> = None;
-    for (part, entry) in near {
-        if except == Some(*part) {
-            continue;
-        }
         let other = entry.solid.polytope();
         let Some((t, normal)) = convex::sweep(moving, direction, &other) else { continue };
-        let distance = (direction.as_dvec3().length() * t) as f32;
+        let distance = (way.length() * t) as f32;
         if best.is_some_and(|hit| hit.distance <= distance) || !sees(*part, entry) {
             continue;
         }
-        let position = hull_hit_position(moving, direction, t, normal, &other);
+        let position = convex::contact(&moving.moved(way * t), normal, &other);
         best = Some(Hit { part: *part, position, normal: normal.as_vec3(), distance, material: None });
     }
     best
@@ -1513,7 +1385,7 @@ pub fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Ve
     walk_ray(engine, index, origin, reach, |near, _| {
         let state = engine.state.borrow();
         let meshes = crate::meshes_collision::has_indexed_meshes(&state);
-        cast_ray_by(near.iter().map(|(part, entry, _)| (*part, entry)), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, |solid| {
+        cast_ray(near.iter().map(|(part, entry, _)| (*part, entry)), |part, entry| filter.sees(&state, part, entry), origin, reach, |solid| {
             if meshes {
                 crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
             } else {
@@ -1535,7 +1407,7 @@ pub fn probe_box(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Af
     walk_box(engine, index, lo, hi, grid::ANCHORED, |near, _| {
         let state = engine.state.borrow();
         Sweep::Block(frame, size).cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry),
-            |parts| cast_box(parts, |part, entry| filter.sees(&state, part, entry), frame, size, direction, None))
+            |parts| cast_shapes(parts, |part, entry| filter.sees(&state, part, entry), &block(frame, size), direction, None))
             .map(|hit| Hit { position: near.iter().find(|(part, _)| *part == hit.part).and_then(|(_, entry)| nearest_on_face(&entry.solid, hit.normal, centre)).unwrap_or(hit.position), ..hit })
     })
 }
@@ -1555,7 +1427,7 @@ pub fn probe_level(engine: &Engine, world: InstanceId, filter: &Filter, frame: &
     walk_box(engine, index, lo.min(lo + direction), hi.max(hi + direction), grid::ANCHORED, |near, _| {
         let state = engine.state.borrow();
         Sweep::Level(frame, corners).cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry),
-            |parts| cast_polytope(parts, |part, entry| filter.sees(&state, part, entry), &shape, direction, None))
+            |parts| cast_outline(parts, |part, entry| filter.sees(&state, part, entry), &shape, direction))
             .map(|hit| Hit { position: near.iter().find(|(part, _)| *part == hit.part).and_then(|(_, entry)| nearest_on_face(&entry.solid, hit.normal, centre)).unwrap_or(hit.position), ..hit })
     })
 }
@@ -1585,7 +1457,9 @@ fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction
         let state = engine.state.borrow();
         let hit = moving.cast(&state, near, direction, |part, entry| filter.sees(&state, part, entry), |parts| cast(&state, parts));
         let hit = nearer(hit, ground);
-        let (met, admitted, walks) = cast_counts(&state, near.iter().map(|(part, entry)| (*part, entry)), filter, hit.map(|hit| hit.distance), direction.length(), &enter, |_, _| 1);
+        // (a part tied with the hit is a rounding or two off the Distance the hit was given along its cut path: [`cast_shapes`])
+        let until = hit.map(|hit| hit.distance * (1.0 + 1e-6));
+        let (met, admitted, walks) = cast_counts(&state, near.iter().map(|(part, entry)| (*part, entry)), filter, until, direction.length(), &enter, |_, _| 1);
         let (met, admitted, walks) = count_ground(ground, hit.map(|hit| hit.distance), (met, admitted, walks));
         drop(state);
         charge_query(engine, walks);
@@ -1608,7 +1482,7 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
     let swept = (center.min(center + direction) - Vec3::splat(radius), center.max(center + direction) + Vec3::splat(radius));
     let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
     let ground = shape_on_terrain(engine, world, filter, &Growing::Sphere(center, radius), direction);
-    let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), ground, |state, near| cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, None));
+    let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &Caster::ball(center, radius), direction, None));
     charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
     hit
 }
@@ -1643,7 +1517,7 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             }
             None => surface(solid),
         };
-        let hit = cast_ray_by(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, 0.0, None, intersect);
+        let hit = cast_ray(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, intersect);
         let hit = nearer(hit, ground);
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
@@ -1685,10 +1559,11 @@ fn met_ground(engine: &Engine, world: InstanceId, filter: &Filter, find: impl Fn
 }
 
 /// The first of a cast's hits on a part and on the Terrain, if its filter admits that (in Studio a part's top level with the ground
-/// gives way to it for a ray, a sphere and most boxes)
+/// gives way to it for a ray, a sphere and most boxes, a turned one too, whose float32 steps to the part can end a last bit short of
+/// the ground: so a part counts as nearer by more than such roundings)
 fn nearer(part: Option<Hit>, ground: Option<Ground>) -> Option<Hit> {
     match (part, ground.filter(|ground| ground.admitted).map(|ground| ground.hit)) {
-        (Some(part), Some(ground)) => Some(if part.distance < ground.distance { part } else { ground }),
+        (Some(part), Some(ground)) => Some(if part.distance * (1.0 + 1e-6) < ground.distance { part } else { ground }),
         (part, ground) => part.or(ground),
     }
 }
@@ -1713,8 +1588,8 @@ fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3,
 }
 
 /// The Terrain's surface where a cast shape meets it (measured: tools/parity/probes/studio_terrain_casts.luau).
-/// A box or a wedge touches a triangle where the GJK witness says, as it does a part's box; a cylinder is cast as its box, as
-/// against parts.
+/// A box or a wedge touches a triangle where a GJK ray cast's witness lies (box_cast.rs); a cylinder is cast as its box, as against
+/// parts.
 fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3) -> Option<Ground> {
     met_ground(engine, world, filter, |state, part| {
         let (gradient, along) = (f64::from(filter.gradient), direction.as_dvec3());
@@ -1737,7 +1612,7 @@ fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving:
                 let (time, normal) = convex::sweep_growing(shape, own, gradient, direction, &triangle).filter(|(time, _)| *time < before)?;
                 let grown = shape.grown(own, gradient * time, glam::DVec3::ZERO);
                 let met = grown.moved(along * time);
-                let point = met.corner_against(normal).or_else(|| box_cast::witness(&box_cast::LastCorner(&grown), along, &box_cast::LastCorner(&triangle)));
+                let point = met.corner_against(normal).or_else(|| box_cast::witness(&grown, along, &triangle));
                 Some((time, normal, point.unwrap_or_else(|| convex::contact(&met, normal, &triangle).as_dvec3())))
             }
         });
@@ -1987,7 +1862,7 @@ pub fn install(engine: &Rc<Engine>) {
         if !finite_path(frame::translation(&frame), direction) || size.min_element() < -SHAPECAST_SIDE {
             return missed(lua, engine, world, filter);
         }
-        // (a negative side makes the box flat and moves it by that side's half, as [`cast_shape`] does, and the move grows with
+        // (a negative side makes the box flat and moves it by that side's half, as [`block`] does, and the move grows with
         // the box: a (1, -2, 1) one cast down with a SizeGradient of 1 meets a slab 9 studs below at 8.5714; Studio 0.751,
         // tools/parity/probes/block_negative_growing.luau)
         let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5).shifted(size.min(Vec3::ZERO).as_dvec3() * 0.5);
@@ -1997,15 +1872,15 @@ pub fn install(engine: &Rc<Engine>) {
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
-        // (what a box's path meets counted by its own sweep, as cast_box finds its hit; the walk over its swept box, every part when
+        // (what a box's path meets counted by its own cast at each part's box; the walk over its swept box, every part when
         // that is not finite)
         let center = frame::translation(&frame);
         let swept = box_extent(&frame, size).map(|extent| (center.min(center + direction) - extent, center.max(center + direction) + extent));
-        let moving = cast_shape(&frame, size);
-        let flat = || { let solid = convex::Polytope::of_box(&Affine3A { translation: moving.center.into(), ..unit_frame(&frame) }, moving.half); Growing::Shape(Box::new([solid; 2])) };
-        let enter = |entry: &Entry, extra: f32| sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t);
-        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &flat(), direction)).flatten();
-        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_box(near, |part, entry| filter.sees(state, part, entry), &frame, size, direction, None));
+        let moving = block(&frame, size);
+        let path = Path::of(direction);
+        let enter = |entry: &Entry, extra: f32| moving.meets(&entry.solid.frame, &Corners::of_box(entry.solid.half_extents() + Vec3::splat(extra)), &path).map(|touch| touch.time);
+        let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
+        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &moving, direction, None));
         charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
@@ -2076,17 +1951,17 @@ pub fn install(engine: &Rc<Engine>) {
         // path meets counted by its own sweep, a ball's or a box's, as its hit is found; the walk over its swept box)
         let (middle, reach) = mesh_bounds.unwrap_or_else(|| world_reach(&cast));
         let swept = (middle + reach).is_finite().then(|| (middle.min(middle + direction) - reach, middle.max(middle + direction) + reach));
-        let moving = Oriented::of(&cast.frame, cast.half_extents());
+        let (bounds, path) = (Caster::shape(&cast.frame, &Corners::of_box(cast.half_extents())), Path::of(direction));
         let enter = |entry: &Entry, extra: f32| match cast.shape {
             Shape::Ball(radius) => ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t),
-            _ => sweep_boxes(&moving, direction, &Oriented::of(&entry.solid.frame, entry.solid.half_extents() + Vec3::splat(extra))).map(|(t, _)| t),
+            _ => bounds.meets(&entry.solid.frame, &Corners::of_box(entry.solid.half_extents() + Vec3::splat(extra)), &path).map(|touch| touch.time),
         };
         let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
-        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), ground, |state, near| match cast.shape {
-            Shape::Ball(radius) => cast_ray(near.iter().map(|(part, entry)| (*part, entry)), |part, entry| filter.sees(state, part, entry), center, direction, radius, Some(part)),
-            Shape::Wedge(_) | Shape::CornerWedge(_) => cast_polytope(near, |part, entry| filter.sees(state, part, entry), &cast.polytope(), direction, Some(part)),
-            _ => cast_box(near, |part, entry| filter.sees(state, part, entry), &cast.frame, cast.half_extents() * 2.0, direction, Some(part)),
-        });
+        let moving = match cast.shape {
+            Shape::Ball(radius) => Caster::ball(center, radius),
+            _ => Caster::shape(&cast.frame, &cast.cast_corners()),
+        };
+        let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &moving, direction, Some(part)));
         let first = if matches!(cast.shape, Shape::Ball(_)) { crate::cost::SPHERE_MET } else { crate::cost::BLOCK_MET };
         charge_query(engine, crate::cost::SHAPECAST_CALL);
         charge_cast(engine, counts, first, crate::cost::BLOCK_CROSSED, crate::cost::kind::DEFAULTED);

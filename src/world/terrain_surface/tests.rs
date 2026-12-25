@@ -235,6 +235,7 @@ fn cast_shapes_stop_on_the_ground() {
             assert(workspace:Spherecast(over, 1.5, down).Instance == lid, "the part above")
             lid.Position = V(33, 5, 32)
             met(workspace:Spherecast(over, 1.5, down), 32.5, up)
+            met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
             met(workspace:Raycast(over, down), 34, up)
             terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
             assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
