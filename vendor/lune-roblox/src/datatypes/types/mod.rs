@@ -421,7 +421,8 @@ pub mod float32 {
     type Quat = [f32; 4];
 
     /// A rotation's quaternion (x, y, z, w): the trace branch, else the largest diagonal term's, subtracting the other
-    /// two diagonal terms in index order
+    /// two diagonal terms in index order and negated. The sign changes no matrix, but CFrame:Lerp turns by it where two
+    /// rotations' dot is exactly 0 (tools/parity/probes/cframe_lerp_half_turn.luau)
     fn quat_from_rot(r: &Rot) -> Quat {
         let trace = (r[0][0] + r[1][1]) + r[2][2];
         if trace > 0.0 {
@@ -437,8 +438,8 @@ pub mod float32 {
         let (first, second) = (j.min(k3), j.max(k3));
         let s = (((1.0 + r[i][i]) - r[first][first]) - r[second][second]).sqrt();
         let mut q = [0.0f32; 4];
-        q[i] = s * 0.5;
-        let k = 0.5 / s;
+        q[i] = s * -0.5;
+        let k = -0.5 / s;
         q[3] = (r[k3][j] - r[j][k3]) * k;
         q[j] = (r[j][i] + r[i][j]) * k;
         q[k3] = (r[k3][i] + r[i][k3]) * k;
