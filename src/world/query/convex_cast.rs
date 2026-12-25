@@ -184,16 +184,16 @@ impl Caster {
     }
 }
 
-fn axes(frame: &Affine3A) -> [Vec3; 3] {
+pub(super) fn axes(frame: &Affine3A) -> [Vec3; 3] {
     [frame.matrix3.x_axis, frame.matrix3.y_axis, frame.matrix3.z_axis].map(Vec3::from)
 }
 
 /// `v` along each of the axes
-fn into(axes: &[Vec3; 3], v: Vec3) -> Vec3 {
+pub(super) fn into(axes: &[Vec3; 3], v: Vec3) -> Vec3 {
     Vec3::new(axes[0].dot(v), axes[1].dot(v), axes[2].dot(v))
 }
 
-fn out_of(axes: &[Vec3; 3], v: Vec3) -> Vec3 {
+pub(super) fn out_of(axes: &[Vec3; 3], v: Vec3) -> Vec3 {
     axes[0] * v.x + axes[1] * v.y + axes[2] * v.z
 }
 

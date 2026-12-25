@@ -101,10 +101,11 @@ pub fn intersect(state: &State, solid: &Solid, origin: Vec3, direction: Vec3) ->
         let physical = super::box_half(state, solid.part, half);
         if physical != half {
             let inverse = solid.frame.inverse();
-            return query::ray_box(inverse.transform_point3(origin), inverse.transform_vector3(direction), physical).map(RaySurface::from);
+            let (time, local_normal) = query::ray_box(inverse.transform_point3(origin), inverse.transform_vector3(direction), physical)?;
+            return Some(RaySurface { time, local_normal, position: Some(query::box_entry(&solid.frame, physical, origin, direction, local_normal)) });
         }
     }
-    query::ray_solid(solid, origin, direction, 0.0).map(RaySurface::from)
+    query::ray_surface(solid, origin, direction)
 }
 
 /// The pieces' nearest hit on a ray: `start` + `path` in the part's scaled space, `o` + `d` the same ray in the pieces'

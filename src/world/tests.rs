@@ -816,6 +816,35 @@ fn a_shape_cast_picks_among_parts_with_one_top_as_a_client_does() {
     );
 }
 
+/// Rays at two cubes in one place, on a slant: Position and Distance have the digits a client writes, the Distance read off the
+/// float Position (Studio 0.751, two takes of a client and a server alike), and the first cube is hit
+#[test]
+fn a_ray_at_a_box_writes_a_clients_last_digits() {
+    check(
+        r#"
+        for _, Name in { "p1", "p2" } do
+            local Cube = Instance.new("Part")
+            Cube.Name, Cube.Anchored, Cube.Size, Cube.Position = Name, true, Vector3.one * 4, Vector3.new(100, 50, 100)
+            Cube.Parent = workspace
+        end
+        local V = Vector3.new
+        for _, Row in {
+            { V(102.695526, 41.9095459, 91.5573273), V(-3.71508789, 15.3042603, 15.8496399), "101.185394 48.1305275 98 9.08235359" },
+            { V(102.853874, 60.4215012, 105.219933), V(-5.23600769, -22.1208954, -8.84849548), "100.860512 52 101.85128 9.28671074" },
+            { V(93.5874863, 40.3709679, 96.8123016), V(13.8530426, 20.0443192, 7.92453003), "98.8600693 48 99.8284454 9.75189114" },
+            { V(92.8201752, 51.4268303, 90.4913635), V(14.1026917, -2.86251068, 20.7341919), "98 50.3754501 98.1068954 9.26996803" },
+            { V(94.5564957, 59.1209335, 94.4163742), V(12.0773773, -19.0618134, 9.94490051), "99.0682526 52 98.1315002 9.21226406" },
+            { V(104.815834, 56.5227356, 91.1534424), V(-8.74848938, -14.0993652, 19.3561401), "101.721359 51.5355759 98 9.01792049" },
+        } do
+            local Hit = workspace:Raycast(Row[1], Row[2])
+            local At = Hit.Position
+            local Text = string.format("%.9g %.9g %.9g %.9g", At.X, At.Y, At.Z, Hit.Distance)
+            assert(Text == Row[3] and Hit.Instance.Name == "p1", `{Text} for {Row[3]}`)
+        end
+        "#,
+    );
+}
+
 /// RaycastParams / OverlapParams ExcludeInstances and IncludeInstances (`{Instance}?`, nil until
 /// assigned; Roblox's spatial query filters of April 2026, devforum.roblox.com/t/4563575 and the
 /// reference): the part, then each ancestor in turn, and the first either list names decides,

@@ -68,8 +68,9 @@ pub struct Hit {
     pub material: Option<EnumItemId>,
 }
 
-/// A mesh ray can meet an edge slightly off its line. For such hits the client reports
-/// the convex target witness and measures distance from the origin to that point.
+/// Where a ray meets a part: how far along the ray (0 to 1), the side's normal in the part's frame, and the Position a client writes
+/// where that isn't the ray's point to the last digit: a box's ([`box_entry`]), and a mesh's, whose edge a ray can meet slightly
+/// off its line (the convex target's witness).
 #[derive(Clone, Copy)]
 #[doc(hidden)]
 pub struct RaySurface {
@@ -79,12 +80,6 @@ pub struct RaySurface {
     pub local_normal: Vec3,
     #[doc(hidden)]
     pub position: Option<Vec3>,
-}
-
-impl From<(f32, Vec3)> for RaySurface {
-    fn from((time, local_normal): (f32, Vec3)) -> Self {
-        Self { time, local_normal, position: None }
-    }
 }
 
 /// What a query pays for reading its params' lists (FilterDescendantsInstances, ExcludeInstances, IncludeInstances), as a client
@@ -480,6 +475,28 @@ pub fn ray_solid(solid: &Solid, origin: Vec3, direction: Vec3, grow: f32) -> Opt
     }
 }
 
+/// Where a ray from `origin` along `direction` meets `solid` ([`ray_solid`]), with the Position a client writes for a box
+pub(crate) fn ray_surface(solid: &Solid, origin: Vec3, direction: Vec3) -> Option<RaySurface> {
+    let (time, local_normal) = ray_solid(solid, origin, direction, 0.0)?;
+    let position = match solid.shape {
+        Shape::Box(half) => Some(box_entry(&solid.frame, half, origin, direction, local_normal)),
+        _ => None,
+    };
+    Some(RaySurface { time, local_normal, position })
+}
+
+/// The point of a box's side (its normal `side`, in the box's frame) a ray from `origin` along `direction` enters it by, as a client
+/// writes it: in float32 in the box's frame, as far along the ray's unit direction as the side is, times 1 / that direction's
+/// part across it (measured, Studio 0.751, client and server: 280 of 280 rays at boxes straight up, two takes; a turned box's
+/// frame inferred from the balls cast at one, whose way is turned so: convex_cast.rs).
+pub(crate) fn box_entry(frame: &Affine3A, half: Vec3, origin: Vec3, direction: Vec3, side: Vec3) -> Vec3 {
+    let (axes, centre) = (convex_cast::axes(frame), frame::translation(frame));
+    let (from, way) = (convex_cast::into(&axes, origin - centre), convex_cast::into(&axes, direction.normalize_or_zero()));
+    let axis = side.abs().max_position();
+    let along = (side[axis] * half[axis] - from[axis]) * (1.0 / way[axis]);
+    centre + convex_cast::out_of(&axes, from + way * along)
+}
+
 /// Slab test against a box centred at the origin; the entry must be past the start and short of the end: a ray starting on a face
 /// does not hit it, nor does one whose end is on it (measured, Studio 0.747, client and server: tools/parity/probes/query_edges.luau).
 /// A ray along a face's plane or an edge hits the face it reaches.
@@ -616,22 +633,23 @@ pub fn ray_cylinder(o: Vec3, d: Vec3, half_length: f32, radius: f32) -> Option<(
 
 /// The closest hit of a ray among the parts of `near` that `sees` lets through: the parts it enters in the order its walk of the
 /// grid gave them, the nearest kept, the first of equals (a client's cast takes the first of exact ties in its walk: measured,
-/// tools/parity/probes/grid_order.luau "ties").
+/// tools/parity/probes/grid_order.luau "ties"). With the hit, its share of the way in studs, by which hits are told apart and
+/// paid for: the Distance itself is read off the hit's float Position, as a client reads it (measured of boxes, wedges and
+/// meshes, inferred of the others: 10.79999 for a wedge hit at z 296.79999 from 286).
 fn cast_ray<'a>(
     near: impl IntoIterator<Item = (InstanceId, &'a Entry)>, sees: impl Fn(InstanceId, &Entry) -> bool,
     origin: Vec3, direction: Vec3, intersect: impl Fn(&Solid) -> Option<RaySurface>,
-) -> Option<Hit> {
-    let mut best: Option<Hit> = None;
+) -> Option<(Hit, f32)> {
+    let mut best: Option<(Hit, f32)> = None;
     for (part, entry) in near {
-        let Some(RaySurface { time: t, local_normal, position: witness }) = intersect(&entry.solid) else { continue };
-        // (a client reads a wedge's Distance off the hit's float position: 10.79999 for a hit at z 296.79999 from 286)
-        let distance = if let Some(position) = witness { origin.distance(position) }
-            else if entry.solid.hull().is_some() { (origin + direction * t - origin).length() } else { direction.length() * t };
-        if best.is_some_and(|hit| hit.distance <= distance) || !sees(part, entry) {
+        let Some(RaySurface { time, local_normal, position }) = intersect(&entry.solid) else { continue };
+        let along = direction.length() * time;
+        if best.is_some_and(|(_, nearest)| nearest <= along) || !sees(part, entry) {
             continue;
         }
         let normal = entry.solid.frame.transform_vector3(local_normal).normalize_or(Vec3::Y);
-        best = Some(Hit { part, position: witness.unwrap_or(origin + direction * t), normal, distance, material: None });
+        let position = position.unwrap_or(origin + direction * time);
+        best = Some((Hit { part, position, normal, distance: origin.distance(position), material: None }, along));
     }
     best
 }
@@ -1389,10 +1407,11 @@ pub fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Ve
             if meshes {
                 crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
             } else {
-                ray_solid(solid, origin, reach, 0.0).map(RaySurface::from)
+                ray_surface(solid, origin, reach)
             }
         })
     })
+    .map(|(hit, _)| hit)
 }
 
 /// The first part a box meets in `world`, for the engine's own sensing: a Blockcast that costs the work clock nothing.
@@ -1504,7 +1523,7 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             if meshes {
                 crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
             } else {
-                ray_solid(solid, origin, reach, 0.0).map(RaySurface::from)
+                ray_surface(solid, origin, reach)
             }
         };
         // (each part's surface on the ray is found once, the hit's search asking for every part's: the counts and the walk ask
@@ -1518,13 +1537,19 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
             None => surface(solid),
         };
         let hit = cast_ray(parts(), |part, entry| filter.sees(&state, part, entry), origin, reach, intersect);
-        let hit = nearer(hit, ground);
+        // (by how far along the ray each is, not by the Distance answered: in Studio a part's top level with the ground gives way to it)
+        let ground_met = ground.filter(|ground| ground.admitted).map(|ground| (ground.hit, ground.hit.distance));
+        let hit = match (hit, ground_met) {
+            (Some(hit), Some(ground)) => Some(if hit.1 < ground.1 { hit } else { ground }),
+            (hit, ground) => hit.or(ground),
+        };
+        let along = hit.map(|(_, along)| along);
         let enter = |entry: &Entry, grow| {
             if grow == 0.0 { intersect(&entry.solid).map(|h| h.time) } else { ray_solid(&entry.solid, origin, reach, grow).map(|(t, _)| t) }
         };
-        let (met, admitted, walks) = cast_counts(&state, parts(), filter, hit.map(|hit| hit.distance), reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
-        let (met, admitted, walks) = count_ground(ground, hit.map(|hit| hit.distance), (met, admitted, walks));
-        (hit, (met, admitted, walks), ray_walk(near, passed, hit, reach, intersect))
+        let (met, admitted, walks) = cast_counts(&state, parts(), filter, along, reach.length(), enter, |entry, until| ray_checks(entry, origin, reach, until));
+        let (met, admitted, walks) = count_ground(ground, along, (met, admitted, walks));
+        (hit.map(|(hit, _)| hit), (met, admitted, walks), ray_walk(near, passed, along, reach, intersect))
     });
     charge_query(engine, counts.2);
     charge_cast(engine, (counts.0, counts.1), crate::cost::RAY_MET, crate::cost::RAY_CROSSED, 0);
@@ -1647,11 +1672,11 @@ pub(crate) struct RayWalk {
     pub missed: usize,
 }
 
-/// [`RayWalk`] for a ray walk's parts and cells ([`walk_ray`]) and its hit: a part counts when the ray enters the cell that first
-/// holds it before the hit
-fn ray_walk(near: &[(InstanceId, Entry, u32)], passed: &[Passed], hit: Option<Hit>, direction: Vec3, intersect: impl Fn(&Solid) -> Option<RaySurface>) -> RayWalk {
+/// [`RayWalk`] for a ray walk's parts and cells ([`walk_ray`]) and how far along it its hit is: a part counts when the ray enters
+/// the cell that first holds it before the hit
+fn ray_walk(near: &[(InstanceId, Entry, u32)], passed: &[Passed], hit: Option<f32>, direction: Vec3, intersect: impl Fn(&Solid) -> Option<RaySurface>) -> RayWalk {
     let length = direction.length();
-    let reach = hit.map_or(1.0, |hit| if length > 0.0 { f64::from(hit.distance / length) } else { 0.0 });
+    let reach = hit.map_or(1.0, |along| if length > 0.0 { f64::from(along / length) } else { 0.0 });
     let before = |cell: u32| passed.get(cell as usize).is_some_and(|cell| cell.enter <= reach);
     let (mut missed, mut met_cells, mut missed_cells) = (0usize, rustc_hash::FxHashSet::default(), rustc_hash::FxHashSet::default());
     for (_, entry, cell) in near {
@@ -1666,7 +1691,7 @@ fn ray_walk(near: &[(InstanceId, Entry, u32)], passed: &[Passed], hit: Option<Hi
         }
     }
     let cells = missed_cells.difference(&met_cells).count();
-    RayWalk { length: hit.map_or(length, |hit| hit.distance), cells, missed }
+    RayWalk { length: hit.unwrap_or(length), cells, missed }
 }
 
 /// What a client's ray walk costs on its way (cost.rs RAY_LENGTH, RAY_CELL, RAY_TESTED; Studio 0.747, a headless client): its

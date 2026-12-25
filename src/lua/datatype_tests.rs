@@ -1459,7 +1459,13 @@ fn raycast_results_and_dock_widget_infos_print_and_compare_as_a_client_does() {
         end
         local Hit = Cast(1 / 3)
         assert(tostring(Hit) == "RaycastResult{Probe Box @ 0.333333343, 900.5, -2.25; normal = 0, 1, 0; material = Plastic}", tostring(Hit))
-        assert(tostring(Cast(0.1)) == "RaycastResult{Probe Box @ 0.100000001, 900.5, -2.25; normal = 0, 1, 0; material = Plastic}", tostring(Cast(0.1)))
+        local Second = Box:Clone()
+        Second.Name = "Part"
+        Second.Position = Vector3.new(0, 900, 100)
+        Second.Parent = workspace
+        Params.FilterDescendantsInstances = { Box, Second }
+        local Aside = tostring(workspace:Raycast(Vector3.new(0.1, 950, 100.7), Vector3.new(0, -100, 0), Params))
+        assert(Aside == "RaycastResult{Part @ 0.100000001, 900.5, 100.699997; normal = 0, 1, 0; material = Plastic}", Aside)
         assert(Hit == Cast(1 / 3) and Hit ~= Cast(1) and Hit ~= Params)
         local S = Enum.InitialDockState
         local function Dock(...)
