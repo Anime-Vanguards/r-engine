@@ -5,6 +5,13 @@
 -- TextChannel.MessageReceived and TextChatService.MessageReceived
 -- members: TextChatMessage.Text, TextChatMessage.PrefixText, TextChatMessage.TextSource, TextChatMessage.Status
 -- members: TextChatMessage.Translation, TextChannel.MessageReceived, TextChatService.MessageReceived
+-- a step a server may refuse: its error is a line of its own, and the next steps still run
+local function Step(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
+end
 local TextChatService = game:GetService("TextChatService")
 local Channel = Instance.new("TextChannel")
 Channel.Name = "ProbeChannel"
@@ -12,14 +19,18 @@ Channel.Parent = TextChatService
 P.sync()
 local Events = {}
 local Received
-TextChatService.OnIncomingMessage = function()
-	table.insert(Events, "service-callback")
-	return nil
-end
-Channel.OnIncomingMessage = function()
-	table.insert(Events, "channel-callback")
-	return nil
-end
+Step("service-callback", function()
+	TextChatService.OnIncomingMessage = function()
+		table.insert(Events, "service-callback")
+		return nil
+	end
+end)
+Step("channel-callback", function()
+	Channel.OnIncomingMessage = function()
+		table.insert(Events, "channel-callback")
+		return nil
+	end
+end)
 Channel.MessageReceived:Connect(function(Message)
 	table.insert(Events, "channel-received")
 	Received = Message
@@ -27,7 +38,10 @@ end)
 TextChatService.MessageReceived:Connect(function()
 	table.insert(Events, "service-received")
 end)
-local Message = Channel:DisplaySystemMessage("System hello", "Probe.Info")
+local Message
+Step("display", function()
+	Message = Channel:DisplaySystemMessage("System hello", "Probe.Info")
+end)
 local function Describe(Label, M)
 	if typeof(M) ~= "Instance" then
 		print(Label .. " " .. typeof(M))
@@ -42,5 +56,7 @@ P.sync()
 print("events " .. table.concat(Events, " "))
 Describe("received", Received)
 print("received-is-returned " .. tostring(Received == Message))
-TextChatService.OnIncomingMessage = nil
+Step("service-callback-cleared", function()
+	TextChatService.OnIncomingMessage = nil
+end)
 Channel:Destroy()

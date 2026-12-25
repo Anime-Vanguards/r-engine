@@ -16,6 +16,13 @@ end
 local function Pins(List)
 	return "[" .. table.concat(List, ",") .. "]"
 end
+-- a step a server may refuse: its error is a line of its own, and the next steps still run
+local function Step(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
+end
 local SoundService = game:GetService("SoundService")
 local Folder = Instance.new("Folder")
 Folder.Parent = workspace
@@ -73,15 +80,22 @@ print("stop-return " .. tostring(Stopped) .. " isplaying " .. tostring(Player.Is
 -- Cancel: "true if the pending action was found and successfully cancelled", false if it "was never scheduled, or the
 -- supplied actionId does not correspond to a pending action"
 local Later = SoundService:GetMixerTime() + 1000
-local PlayId = Player:Play(Later)
-print("play-at-return " .. typeof(PlayId))
-print("cancel-play " .. tostring(Player:Cancel(PlayId)))
-print("cancel-play-again " .. tostring(Player:Cancel(PlayId)))
-local StopId = Player:Stop(Later)
-print("stop-at-return " .. typeof(StopId))
-print("ids-differ " .. tostring(StopId ~= PlayId))
-print("cancel-stop " .. tostring(Player:Cancel(StopId)))
-print("cancel-unknown " .. tostring(Player:Cancel(-1)))
+local PlayId
+Step("play-at", function()
+	PlayId = Player:Play(Later)
+	print("play-at-return " .. typeof(PlayId))
+	print("cancel-play " .. tostring(Player:Cancel(PlayId)))
+	print("cancel-play-again " .. tostring(Player:Cancel(PlayId)))
+end)
+Step("stop-at", function()
+	local StopId = Player:Stop(Later)
+	print("stop-at-return " .. typeof(StopId))
+	print("ids-differ " .. tostring(StopId ~= PlayId))
+	print("cancel-stop " .. tostring(Player:Cancel(StopId)))
+end)
+Step("cancel-unknown", function()
+	print("cancel-unknown " .. tostring(Player:Cancel(-1)))
+end)
 Player:Stop()
 
 -- wiring: WiringChanged(connected, pin "on the AudioPlayer that the Wire targets", wire, the other instance)

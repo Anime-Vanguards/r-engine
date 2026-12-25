@@ -12,6 +12,13 @@
 local function F(X)
 	return string.format("%.5f", X)
 end
+-- a step a server may refuse: its error is a line of its own, and the next steps still run
+local function Step(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
+end
 local SoundService = game:GetService("SoundService")
 print("classname " .. SoundService.ClassName)
 -- tagged NotCreatable, Service
@@ -65,7 +72,9 @@ print("mixertime-monotonic " .. tostring(Second >= First))
 -- "Plays a copy of a Sound locally"
 local Sound = Instance.new("Sound")
 Sound.Parent = workspace
-SoundService:PlayLocalSound(Sound)
+Step("playlocal", function()
+	SoundService:PlayLocalSound(Sound)
+end)
 print("playlocal-original-playing " .. tostring(Sound.Playing))
 Sound:Destroy()
 

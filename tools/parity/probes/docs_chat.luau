@@ -9,6 +9,13 @@ local Chat = game:GetService("Chat")
 local function Ok(F)
 	return tostring((pcall(F)))
 end
+-- a step a server may refuse: its error is a line of its own, and the next steps still run
+local function Step(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
+end
 
 -- "This property defaults to true. It is not writable by scripts at runtime."
 print("load-default-chat " .. tostring(Chat.LoadDefaultChat))
@@ -41,8 +48,10 @@ end
 Head:Destroy()
 
 -- "It will return the result of the registered function, or raise an error if no function has been registered"
-Chat:RegisterChatCallback(Enum.ChatCallbackType.OnClientFormattingMessage, function(...)
-	return select("#", ...), ...
+Step("register-client-only", function()
+	Chat:RegisterChatCallback(Enum.ChatCallbackType.OnClientFormattingMessage, function(...)
+		return select("#", ...), ...
+	end)
 end)
 print("invoke-registered " .. P.try(function()
 	return Chat:InvokeChatCallback(Enum.ChatCallbackType.OnClientFormattingMessage, "message", 2)
