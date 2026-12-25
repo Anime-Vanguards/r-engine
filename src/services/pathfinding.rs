@@ -257,7 +257,7 @@ fn cast_int(engine: &Engine, value: &LuaValue) -> Result<i64, Flow> {
     match value {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
         LuaValue::Number(number) => Ok(*number as i64),
-        LuaValue::Integer(number) => Ok(*number),
+        LuaValue::Integer(number) => Ok(i64::from(*number)),
         LuaValue::Boolean(on) => Ok(i64::from(*on)),
         LuaValue::String(text) if text.to_str().is_ok_and(|text| whole(&text).is_some()) => Ok(text.to_str().ok().and_then(|text| whole(&text)).map_or(0, i64::from)),
         other => raise(format!("Unable to cast {} to int", cast_name(engine, other))),
