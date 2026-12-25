@@ -46,6 +46,10 @@ struct Walk<'a> {
 fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, tally: &mut Tally) -> Result<Wire, Refused> {
     // (a walk that falls back to the typed copier counts its table again from here)
     let counted = (tally.values, tally.bytes);
+    let fallback = |target: &mut Tally| {
+        (target.values, target.bytes) = counted;
+        super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, target)
+    };
     let mut walk = Walk { error: None, objects: 0, tally };
     let mut tree: Option<Wire> = None;
     // (the side table: the objects' values in the order the walk met them, finished by mlua below)
@@ -67,9 +71,7 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
     .map_err(|error| error.to_string())?;
     if let Some(message) = walk.error {
         if message == FALLBACK {
-            drop(objects);
-            (walk.tally.values, walk.tally.bytes) = counted;
-            return super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, walk.tally);
+            return fallback(walk.tally);
         }
         return Err(Refused::Message(message));
     }
@@ -81,13 +83,9 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
             // (an object, counted by the walk: no table)
             let captured = super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?;
             if matches!(captured, Wire::Nil) {
-                // (non-sendable userdata such as SharedTable or RaycastParams are omitted from arrays/dicts
-                // and must not shadow colliding keys: reuse the typed copier from the saved tally)
-                drop(tree);
-                drop(finished);
-                drop(objects);
-                (walk.tally.values, walk.tally.bytes) = counted;
-                return super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, walk.tally);
+                // (non-sendable userdata such as SharedTable or RaycastParams are omitted from arrays and dicts
+                // and follow wire.rs on colliding keys, though that collision case is not yet measured in Studio)
+                return fallback(walk.tally);
             }
             finished.push(captured);
         }
@@ -429,12 +427,13 @@ mod tests {
         assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}: tally mismatch");
     }
 
-    /// Colliding numeric/string dicts with side objects and post-resolve non-sendable userdata match `wire::capture`
-    /// without placeholder drift, stray `Wire::Nil` entries, or metamethod side effects.
+    /// Colliding numeric/string dicts with side objects, post-resolve non-sendable userdata, and fast-path
+    /// tables each match `wire::capture` independently without placeholder drift, stray `Wire::Nil` entries,
+    /// or metamethod side effects.
     #[test]
     fn colliding_dicts_and_unsupported_values_match_typed_copier() {
         let (emu, env) = harness();
-        let (table, proxy_hits): (LuaTable, LuaFunction) = emu.lua.load(r#"
+        let (cases, proxy_hits): (LuaTable, LuaFunction) = emu.lua.load(r#"
             local hits = 0
             local proxy = newproxy(true)
             local mt = getmetatable(proxy)
@@ -443,31 +442,64 @@ mod tests {
             local users, folder = {}, Instance.new("Folder")
             for i = 1, 16 do users[1000000 + i] = CFrame.new(i, i * 2, i * 3) end
             return {
-                { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) },
-                { [2] = Color3.new(0, 0, 1), ["2"] = CFrame.new(1, 2, 3) },
-                { [math.huge] = Color3.new(1, 0, 0), [-2 ^ 63] = CFrame.new(4, 5, 6), ["-9223372036854775808"] = UDim2.new(0, 1, 0, 2) },
-                { [1.2] = { Color3.new(1, 0, 0) }, [1.8] = 42 }, { [1.8] = { Color3.new(0, 1, 0) }, [1.2] = 99 },
-                { [1.2] = "keepA", [1.8] = SharedTable.new({ x = 1 }) }, { [1.8] = "keepB", [1.2] = SharedTable.new({ x = 2 }) },
-                { [1.2] = Color3.new(1, 0, 0), [1.8] = RaycastParams.new() }, { [1.8] = Color3.new(0, 1, 0), [1.2] = RaycastParams.new() },
-                { [1.2] = SharedTable.new(), [1.8] = OverlapParams.new() }, { [1.2] = "keepF", [1.5] = Enum.Material, [1.8] = proxy },
-                { [1.2] = "old", [1.8] = { SharedTable.new() } }, { [1.8] = "old", [1.2] = { SharedTable.new() } },
-                { Color3.new(1, 0, 0), SharedTable.new(), RaycastParams.new(), Enum.Material.Wood },
-                users, { [42] = CFrame.new(7, 8, 9) }, { [1.2] = "a", [1.8] = "b" },
-                { [1.2] = Color3.new(1, 0, 0), [1.8] = print }, { [1.8] = Color3.new(0, 1, 0), [1.2] = print },
-                { a = Color3.new(1, 0, 0), b = folder }, { [1] = Color3.new(1, 0, 0), [2] = print, [3] = Enum.Material.Wood },
-                Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") },
+                { "float collision datatypes", { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) } },
+                { "int and string collision", { [2] = Color3.new(0, 0, 1), ["2"] = CFrame.new(1, 2, 3) } },
+                { "overflow and min i64 collision", { [math.huge] = Color3.new(1, 0, 0), [-2 ^ 63] = CFrame.new(4, 5, 6), ["-9223372036854775808"] = UDim2.new(0, 1, 0, 2) } },
+                { "nested datatype collision a", { { [1.2] = { Color3.new(1, 0, 0) }, [1.8] = 42 }, CFrame.new(3, 4, 5) } },
+                { "nested datatype collision b", { { [1.8] = { Color3.new(0, 1, 0) }, [1.2] = 99 }, CFrame.new(3, 4, 5) } },
+                -- Keeping "keepA"/"keepB" when a colliding key holds a non-sendable value follows wire.rs (not yet measured in Studio).
+                { "collision string vs sharedtable a", { { [1.2] = "keepA", [1.8] = SharedTable.new({ x = 1 }) }, CFrame.new(3, 4, 5) } },
+                { "collision string vs sharedtable b", { { [1.8] = "keepB", [1.2] = SharedTable.new({ x = 2 }) }, CFrame.new(3, 4, 5) } },
+                { "collision color3 vs raycastparams a", { { [1.2] = Color3.new(1, 0, 0), [1.8] = RaycastParams.new() }, CFrame.new(3, 4, 5) } },
+                { "collision color3 vs raycastparams b", { { [1.8] = Color3.new(0, 1, 0), [1.2] = RaycastParams.new() }, CFrame.new(3, 4, 5) } },
+                { "collision non-sendable userdata", { [1.2] = SharedTable.new(), [1.8] = OverlapParams.new() } },
+                { "collision string enum and newproxy", { { [1.2] = "keepF", [1.5] = Enum.Material, [1.8] = proxy }, CFrame.new(3, 4, 5) } },
+                { "collision string vs nested sharedtable a", { { [1.2] = "old", [1.8] = { SharedTable.new() } }, CFrame.new(3, 4, 5) } },
+                { "collision string vs nested sharedtable b", { { [1.8] = "old", [1.2] = { SharedTable.new() } }, CFrame.new(3, 4, 5) } },
+                { "array with non-sendable userdata", { Color3.new(1, 0, 0), SharedTable.new(), RaycastParams.new(), Enum.Material.Wood } },
+                { "fast numeric map users", { users, Enum.Material.Wood } },
+                { "fast single numeric cframe", { { [42] = CFrame.new(7, 8, 9) }, Enum.Material.Wood } },
+                { "fast colliding strings", { { [1.2] = "a", [1.8] = "b" }, CFrame.new(3, 4, 5) } },
+                { "fast collision color3 vs print a", { { [1.2] = Color3.new(1, 0, 0), [1.8] = print }, CFrame.new(3, 4, 5) } },
+                { "fast collision color3 vs print b", { { [1.8] = Color3.new(0, 1, 0), [1.2] = print }, CFrame.new(3, 4, 5) } },
+                { "fast string dict datatype and instance", { { a = Color3.new(1, 0, 0), b = folder }, Enum.Material.Wood } },
+                { "fast array with print hole", { { [1] = Color3.new(1, 0, 0), [2] = print, [3] = Enum.Material.Wood }, CFrame.new(3, 4, 5) } },
+                { "wrapped bare enumitem", { Enum.Material.Wood } },
+                { "wrapped bare cframe", { CFrame.new(3, 4, 5) } },
+                { "single brickcolor array", { BrickColor.new("Really red") } },
             }, function() return hits end
-        "#).set_environment(env.clone()).eval().expect("table");
-        let wire = assert_matches_typed(&emu, &table, "collisions and unsupported values");
+        "#).set_environment(env.clone()).eval().expect("cases");
+        let rebuilt_cases = emu.lua.create_table().expect("rebuilt");
+        for (index, entry) in cases.sequence_values::<LuaTable>().enumerate() {
+            let entry = entry.expect("entry");
+            let label: String = entry.raw_get(1).expect("label");
+            let table: LuaTable = entry.raw_get(2).expect("case table");
+            let wire = assert_matches_typed(&emu, &table, &label);
+            let rebuilt = rebuild_table(&emu.lua, &emu.engine, &wire, &|id| Some(id))
+                .unwrap_or_else(|e| panic!("{label}: rebuild failed: {e:?}"));
+            rebuilt_cases.raw_set(index + 1, rebuilt).expect("set rebuilt");
+        }
+        assert_eq!(rebuilt_cases.raw_len(), 24);
         assert_eq!(proxy_hits.call::<i64>(()).expect("hits"), 0, "newproxy metamethods must not run");
-        let rebuilt = rebuild_table(&emu.lua, &emu.engine, &wire, &|id| Some(id)).expect("rebuild");
         let check: LuaFunction = emu.lua.load(r#"return function(v)
-            assert(v[6]["1"] == "keepA" and v[7]["1"] == "keepB" and v[8]["1"] == Color3.new(1, 0, 0) and v[9]["1"] == Color3.new(0, 1, 0))
-            assert(next(v[10]) == nil and v[11]["1"] == "keepF" and v[15]["1000016"] == CFrame.new(16, 32, 48))
-            assert(v[18]["1"] == Color3.new(1, 0, 0) and v[19]["1"] == Color3.new(0, 1, 0))
-            assert(v[22] == Enum.Material.Wood and v[23] == CFrame.new(3, 4, 5) and v[24][1] == BrickColor.new("Really red"))
+            assert(typeof(v[1]["1"]) == "Color3", "case 1")
+            assert(v[2]["2"] == Color3.new(0, 0, 1) or v[2]["2"] == CFrame.new(1, 2, 3), "case 2")
+            assert(v[3]["-9223372036854775808"] ~= nil, "case 3")
+            assert(v[4][2] == CFrame.new(3, 4, 5) and v[5][2] == CFrame.new(3, 4, 5), "cases 4-5")
+            assert(v[6][1]["1"] == "keepA" and v[6][2] == CFrame.new(3, 4, 5) and v[7][1]["1"] == "keepB" and v[7][2] == CFrame.new(3, 4, 5), "cases 6-7")
+            assert(v[8][1]["1"] == Color3.new(1, 0, 0) and v[8][2] == CFrame.new(3, 4, 5) and v[9][1]["1"] == Color3.new(0, 1, 0) and v[9][2] == CFrame.new(3, 4, 5), "cases 8-9")
+            assert(next(v[10]) == nil and v[11][1]["1"] == "keepF" and v[11][2] == CFrame.new(3, 4, 5), "cases 10-11")
+            assert(v[12][2] == CFrame.new(3, 4, 5) and v[13][2] == CFrame.new(3, 4, 5), "cases 12-13")
+            assert(v[14][1] == Color3.new(1, 0, 0) and v[14][2] == nil and v[14][3] == nil and v[14][4] == Enum.Material.Wood, "case 14")
+            assert(v[15][1]["1000016"] == CFrame.new(16, 32, 48) and v[15][2] == Enum.Material.Wood, "case 15")
+            assert(v[16][1]["42"] == CFrame.new(7, 8, 9) and v[16][2] == Enum.Material.Wood, "case 16")
+            assert((v[17][1]["1"] == "a" or v[17][1]["1"] == "b") and v[17][2] == CFrame.new(3, 4, 5), "case 17")
+            assert(v[18][1]["1"] == Color3.new(1, 0, 0) and v[18][2] == CFrame.new(3, 4, 5) and v[19][1]["1"] == Color3.new(0, 1, 0) and v[19][2] == CFrame.new(3, 4, 5), "cases 18-19")
+            assert(v[20][1].a == Color3.new(1, 0, 0) and typeof(v[20][1].b) == "Instance" and v[20][2] == Enum.Material.Wood, "case 20")
+            assert(v[21][1][1] == Color3.new(1, 0, 0) and v[21][1][2] == nil and v[21][1][3] == Enum.Material.Wood and v[21][2] == CFrame.new(3, 4, 5), "case 21")
+            assert(v[22][1] == Enum.Material.Wood and v[23][1] == CFrame.new(3, 4, 5) and v[24][1] == BrickColor.new("Really red"), "cases 22-24")
         end"#).set_environment(env.clone()).eval().expect("check");
-        check.call::<()>(rebuilt).expect("rebuilt");
+        check.call::<()>(rebuilt_cases).expect("rebuilt");
 
         for (label, source) in [
             ("dict nil ud", r#"return { [string.rep("x", 995)] = SharedTable.new({ a = 1 }) }"#),
