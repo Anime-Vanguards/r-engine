@@ -900,7 +900,7 @@ pub fn materialize(state: &mut State, reflection: &Reflection, id: InstanceId) {
     if state.dom.at(id).has(flags::MATERIALIZED) {
         return;
     }
-    state.dom.set_flag_quiet(id, flags::MATERIALIZED, true);
+    state.dom.at_mut(id).set_flag(flags::MATERIALIZED, true);
     let Some((game, index, joined)) = state.project.studio.as_ref().map(|s| (s.game, s.index.clone(), s.joined)) else { return };
     if id == game {
         return;
@@ -1004,6 +1004,12 @@ impl ProjectState {
     /// Whether the run has a place's hierarchy snapshot
     pub fn has_studio(&self) -> bool {
         self.studio.is_some()
+    }
+
+    /// Identity of the mounted Studio hierarchy snapshot (`0` when none), read by `Dom`'s recursive find index
+    #[inline]
+    pub(crate) fn studio_stamp(&self) -> usize {
+        self.studio.as_ref().map_or(0, |studio| std::sync::Arc::as_ptr(&studio.index) as usize)
     }
 }
 

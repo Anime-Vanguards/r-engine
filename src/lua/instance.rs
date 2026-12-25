@@ -1853,10 +1853,11 @@ fn recursive_stamp(state: &State) -> crate::dom::RecursiveStamp {
     #[cfg(not(feature = "bundles"))]
     let bundles_registered = 0;
     crate::dom::RecursiveStamp {
-        has_studio: state.project.has_studio(),
+        studio: state.project.studio_stamp(),
         starting_noted: state.starting.noted(),
         bundles_registered,
         lazy_registered: state.project.lazy_registered,
+        unready_flags: state.dom.unready_flags(),
     }
 }
 
@@ -1914,26 +1915,31 @@ pub fn find_first_child_counting(engine: &Engine, id: InstanceId, name: Option<&
     let found = find_first_child_plain(engine, id, name, recursive, looked, hidden);
     if recursive && hidden.is_none() {
         let state = engine.state.borrow();
-        let stamp = recursive_stamp(&state);
-        let has_studio = stamp.has_studio;
-        let has_lazy = !state.project.lazy.is_empty();
-        #[cfg(feature = "bundles")]
-        let bundles_busy = !state.project.model_assets.is_idle();
-        #[cfg(not(feature = "bundles"))]
-        let bundles_busy = false;
-        state.dom.note_recursive_search(id, *looked - before, stamp, |_, node| {
-            node_ready_for_recursive(&state, node, has_studio, has_lazy, bundles_busy)
-        });
+        // Direct-child hits on `id` never descended into its subtree and are already accelerated by
+        // `Dom::find_child_counting` (`ChildNames`), so avoid charging recursive subtree build debt.
+        let direct_hit = found.is_some_and(|child| state.dom.get(child).and_then(|instance| instance.parent) == Some(id));
+        if !direct_hit {
+            let stamp = recursive_stamp(&state);
+            let has_studio = stamp.studio != 0;
+            let has_lazy = !state.project.lazy.is_empty();
+            #[cfg(feature = "bundles")]
+            let bundles_busy = !state.project.model_assets.is_idle();
+            #[cfg(not(feature = "bundles"))]
+            let bundles_busy = false;
+            state.dom.note_recursive_search(id, *looked - before, stamp, |_, node| {
+                node_ready_for_recursive(&state, node, has_studio, has_lazy, bundles_busy)
+            });
+        }
     }
     found
 }
 
 /// One node step on the slow path when a node may have unmade lazy children, pending bundles,
 /// unmaterialized Studio snapshot children, or waiting starting children.
-fn find_first_child_step_unready(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, stack: &mut Vec<InstanceId>) -> Option<Option<InstanceId>> {
+fn find_first_child_step_unready(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, stack: &mut Vec<InstanceId>) -> Option<InstanceId> {
     let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |child, _| Some(child) == name);
     if let Some(found) = unmade {
-        return found.map(|child| Some(reached(engine, child)));
+        return found.map(|child| reached(engine, child));
     }
     materialize(engine, id);
     let found = {
@@ -1948,7 +1954,7 @@ fn find_first_child_step_unready(engine: &Engine, id: InstanceId, name: Option<&
         }
         found
     };
-    found.map(|child| Some(reached(engine, child)))
+    found.map(|child| reached(engine, child))
 }
 
 /// Plain tree walk for [`find_first_child_counting`], preserving exact visitation order,
@@ -2009,8 +2015,8 @@ pub(crate) fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Opti
             loop {
                 if !node_ready_for_recursive(&state, current, has_studio, has_lazy, bundles_busy) {
                     drop(state);
-                    if let Some(result) = find_first_child_step_unready(engine, current, name, looked, stack) {
-                        return result;
+                    if let Some(found) = find_first_child_step_unready(engine, current, name, looked, stack) {
+                        return Some(found);
                     }
                     break;
                 }
@@ -2065,16 +2071,10 @@ pub(crate) fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Opti
     None
 }
 
-/// Work-clock seconds charged for a FindFirstChild search that compared `looked` instances.
-#[inline]
-pub(crate) fn find_charge_seconds(looked: usize, recursive: bool) -> f64 {
-    if recursive { looked as f64 * crate::cost::FIND_NODE } else { looked.saturating_sub(1) as f64 * crate::cost::FIND_CHILD }
-}
-
 /// What a script's FindFirstChild pays for the instances it looked at beyond the call's price (cost.rs FIND_CHILD past the first
 /// child, FIND_NODE for each node of a recursive find)
 pub fn charge_find(engine: &Engine, looked: usize, recursive: bool) {
-    let seconds = find_charge_seconds(looked, recursive);
+    let seconds = if recursive { looked as f64 * crate::cost::FIND_NODE } else { looked.saturating_sub(1) as f64 * crate::cost::FIND_CHILD };
     if seconds > 0.0 {
         engine.state.borrow().sched.charge(seconds);
         crate::boundary::add_cost(seconds);
