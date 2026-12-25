@@ -524,7 +524,8 @@ impl Default for SoundStrings {
 
 impl SoundStrings {
     #[inline]
-    fn get(&self, id: u32) -> &str {
+    #[doc(hidden)]
+    pub fn get(&self, id: u32) -> &str {
         &self.list[id as usize]
     }
 
