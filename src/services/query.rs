@@ -24,16 +24,14 @@
 use std::rc::Rc;
 
 use mlua::prelude::*;
-use rustc_hash::FxHashMap;
-use std::cell::RefCell;
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::cell::{Cell, RefCell};
 
 use super::{Behaviors, method, values};
 use crate::{
     Engine, InstanceId,
-    dom::{Dom, Instance},
     lua::{Flow, instance::get, instance_value, raise_plain, typeof_value},
     project,
-    reflection::{ClassId, Reflection},
 };
 
 #[derive(Debug, Default)]
@@ -56,11 +54,6 @@ struct Step {
 #[derive(Debug)]
 pub(super) struct Selector {
     steps: Vec<Step>,
-    /// Whether this selector (or any nested `:not`) contains a `:has(...)` filter.
-    has: bool,
-    /// Whether this selector uses only pure, non-throwing class/name/tag/combinator/`:not`/`:has`
-    /// filters (no property/attribute reads, and no `:has(...)` on ancestor steps of a multi-step `:not(...)`).
-    pure: bool,
 }
 
 fn is_word(byte: u8) -> bool {
@@ -141,9 +134,7 @@ impl Parser<'_> {
                 if steps.is_empty() {
                     return Err(if self.peek().is_none() { "Expected at least one combinator or a filter" } else { "Expected at least one filter" }.into());
                 }
-                let has = selector_has_filter(&steps);
-                let pure = selector_is_pure(&steps, true);
-                return Ok(Selector { steps, has, pure });
+                return Ok(Selector { steps });
             }
             if pending.is_some() || steps.is_empty() {
                 steps.push(Step { child_only: pending.take().unwrap_or(false), compound: Compound::default() });
@@ -302,7 +293,7 @@ impl Query {
 
     fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
         let selectors = parse_list(text).map_err(|message| QueryError { message })?;
-        let has = selectors.iter().any(|selector| selector.has);
+        let has = has_filter(&selectors);
         Ok(Query { selectors, has })
     }
 
@@ -311,7 +302,7 @@ impl Query {
     /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
     pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
         project::materialize_deep(engine, root);
-        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?.0)
+        Ok(query_descendants(lua, engine, root, &self.selectors)?)
     }
 
     /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
@@ -321,625 +312,110 @@ impl Query {
         if self.has {
             project::materialize_deep(engine, id);
         }
-        Ok(Matcher { lua, engine }.matches_list(id, &self.selectors, Some(root))?)
+        Ok(Matcher { lua, engine, marks: None }.matches_list(id, &self.selectors, Some(root))?)
     }
 }
 
-fn compound_has_filter(compound: &Compound) -> bool {
-    !compound.has.is_empty() || compound.not.iter().any(|inner| inner.iter().any(|selector| selector.has))
+/// Whether a selector of `list`, or one in its :not() lists, has a :has() filter.
+fn has_filter(list: &[Selector]) -> bool {
+    list.iter().any(|selector| {
+        selector.steps.iter().any(|step| !step.compound.has.is_empty() || step.compound.not.iter().any(|inner| has_filter(inner)))
+    })
 }
 
-fn selector_has_filter(steps: &[Step]) -> bool {
-    steps.iter().any(|step| compound_has_filter(&step.compound))
+/// Whether a selector of `list`, or one in its :not() / :has() lists, has a property or attribute filter.
+fn has_property_filter(list: &[Selector]) -> bool {
+    list.iter().any(|s| s.steps.iter().any(|step| {
+        !step.compound.properties.is_empty() || step.compound.not.iter().chain(&step.compound.has).any(|inner| has_property_filter(inner))
+    }))
 }
 
-fn compound_is_pure(compound: &Compound, allow_has: bool) -> bool {
-    compound.properties.is_empty()
-        && (allow_has || compound.has.is_empty())
-        && compound.has.iter().all(|list| list.iter().all(|selector| selector.pure))
-        && compound.not.iter().all(|list| list.iter().all(|selector| not_selector_is_pure(selector, allow_has)))
+/// Initial direct `:has()` walk credit per outer selector (+3 per outer node while active; 0 = promoted).
+const HAS_WALK_CREDIT: usize = 128;
+/// Bounded cold BFS probe on first credit exhaustion to estimate a lower bound on `root`'s descendant count.
+const HAS_PROBE_NODES: usize = 512;
+const HAS_PROBE_FANOUT: usize = 32;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Match { Yes, No, Dead }
+
+/// Accumulator for sparse `:has(list)` host marks (`direct` isolates `>` marks from `>>` climbs on mixed arms;
+/// `visited` deduplicates `(ancestor, prev_step)` `>>` climbs during one mark build and is dropped with the sink).
+struct MarkSink {
+    marks: FxHashSet<InstanceId>,
+    direct: Option<FxHashSet<InstanceId>>,
+    visited: FxHashSet<(InstanceId, *const Step)>,
 }
 
-fn not_selector_is_pure(selector: &Selector, allow_has_on_last: bool) -> bool {
-    let Some((last, prefix)) = selector.steps.split_last() else { return false };
-    prefix.iter().all(|step| compound_is_pure(&step.compound, false)) && compound_is_pure(&last.compound, allow_has_on_last)
-}
-
-fn selector_is_pure(steps: &[Step], allow_has: bool) -> bool {
-    !steps.is_empty() && steps.iter().all(|step| compound_is_pure(&step.compound, allow_has))
-}
-
-fn is_local_pure_compound(compound: &Compound) -> bool {
-    compound.properties.is_empty()
-        && compound.has.is_empty()
-        && compound.not.iter().all(|list| list.iter().all(|selector| selector.steps.len() == 1 && is_local_pure_compound(&selector.steps[0].compound)))
-}
-
-#[cfg(test)]
-thread_local! {
-    static TEST_NODE_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    static FORCE_REFERENCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-#[cfg(test)]
-#[inline]
-fn count_visits(n: u64) {
-    TEST_NODE_VISITS.with(|visits| visits.set(visits.get() + n));
-}
-
-#[cfg(test)]
-#[inline]
-fn force_reference() -> bool {
-    FORCE_REFERENCE.with(|flag| flag.get())
-}
-
-const ROOT: u32 = u32::MAX;
-
-#[derive(Clone, Copy)]
-struct FlatNode {
-    id: InstanceId,
-    /// Preorder index of this node's parent inside `FlatTree::nodes`, or `ROOT` for direct children of the query root.
-    parent: u32,
-}
-
-/// Pre-resolved atomic check (class ids, exact name, tags) for one pure compound.
-struct Atomic<'a> {
-    impossible: bool,
-    classes: Vec<ClassId>,
-    name: Option<&'a [u8]>,
-    tags: &'a [String],
-}
-
-impl<'a> Atomic<'a> {
-    fn compile(reflection: &Reflection, compound: &'a Compound) -> Self {
-        let mut classes = Vec::with_capacity(compound.classes.len());
-        for class in &compound.classes {
-            match reflection.class_id(class) {
-                Some(id) => classes.push(id),
-                None => return Self { impossible: true, classes: Vec::new(), name: None, tags: &[] },
-            }
-        }
-        let mut name: Option<&[u8]> = None;
-        for expected in &compound.names {
-            let bytes = expected.as_bytes();
-            if let Some(prev) = name && prev != bytes {
-                return Self { impossible: true, classes: Vec::new(), name: None, tags: &[] };
-            }
-            name = Some(bytes);
-        }
-        Self { impossible: false, classes, name, tags: &compound.tags }
-    }
-
-    #[inline]
-    fn is_trivial(&self) -> bool {
-        !self.impossible && self.classes.is_empty() && self.name.is_none() && self.tags.is_empty()
-    }
-
-    #[inline]
-    fn matches(&self, reflection: &Reflection, instance: &Instance) -> bool {
-        if self.impossible {
-            return false;
-        }
-        if let Some(name) = self.name && instance.name.as_bytes() != name {
-            return false;
-        }
-        for &cid in &self.classes {
-            if !reflection.class(instance.class).is_a(cid) {
-                return false;
-            }
-        }
-        if !self.tags.is_empty() {
-            let held = &instance.cold().tags;
-            if held.is_empty() || !self.tags.iter().all(|tag| held.iter().any(|x| x.as_bytes() == tag.as_bytes())) {
-                return false;
-            }
-        }
-        true
-    }
-}
-
-/// Pre-resolved local compound (no `:has`, no properties, only single-step local `:not`) for single-node `has_match`.
-struct LocalCompound<'a> {
-    atomic: Atomic<'a>,
-    not: Vec<Vec<LocalCompound<'a>>>,
-}
-
-impl<'a> LocalCompound<'a> {
-    fn compile(reflection: &Reflection, compound: &'a Compound) -> Self {
-        let atomic = Atomic::compile(reflection, compound);
-        let not = compound
-            .not
-            .iter()
-            .map(|list| list.iter().filter_map(|selector| selector.steps.first().map(|step| Self::compile(reflection, &step.compound))).collect())
-            .collect();
-        Self { atomic, not }
-    }
-
-    fn matches(&self, reflection: &Reflection, instance: &Instance) -> bool {
-        if !self.atomic.matches(reflection, instance) {
-            return false;
-        }
-        for list in &self.not {
-            if list.iter().any(|compound| compound.matches(reflection, instance)) {
-                return false;
-            }
-        }
-        true
-    }
-}
-
-/// Per-query preorder snapshot of a root's strict descendants for iterative bottom-up `:has(...)` and top-down combinator
-/// evaluation. Every parent sits strictly before its children (`parent < index`), so forward scans are top-down (and in
-/// `QueryDescendants` output order) and reverse scans are bottom-up without recursion or cross-call state.
-struct FlatTree {
+/// Sparse per-query `:has(list)` host marks within `root` (including `root`; ancestors above it fall back to walking).
+/// `credit` stores `remaining + 1` while direct walking (`1` = exhausted, `0` = promoted) so the hot path checks one cell.
+struct HasMarks {
     root: InstanceId,
-    nodes: Vec<FlatNode>,
-    /// Ancestors of `root` top-down ending with `root`; built lazily only for multi-step `:not(...)` (`scope = None`).
-    root_ancestors: Vec<InstanceId>,
-    spare: Vec<Vec<bool>>,
+    credit: Cell<usize>,
+    extended: Cell<bool>,
+    lists: RefCell<FxHashMap<usize, FxHashSet<InstanceId>>>,
 }
 
-impl FlatTree {
-    fn build(dom: &Dom, root: InstanceId) -> Self {
-        let children = &dom.at(root).children;
-        if children.is_empty() {
-            return Self { root, nodes: Vec::new(), root_ancestors: Vec::new(), spare: Vec::new() };
-        }
-        let mut nodes = Vec::with_capacity(children.len());
-        let mut stack: Vec<(InstanceId, u32)> = children.iter().rev().map(|&child| (child, ROOT)).collect();
-        while let Some((id, parent)) = stack.pop() {
-            #[cfg(test)]
-            count_visits(1);
-            let index = nodes.len() as u32;
-            nodes.push(FlatNode { id, parent });
-            let sub = &dom.at(id).children;
-            if !sub.is_empty() {
-                stack.extend(sub.iter().rev().map(|&child| (child, index)));
-            }
-        }
-        Self { root, nodes, root_ancestors: Vec::new(), spare: Vec::new() }
+impl HasMarks {
+    #[inline]
+    fn spend(&self, engine: &Engine) -> bool {
+        let left = self.credit.get();
+        if left > 1 { self.credit.set(left - 1); return true; }
+        self.extend(engine, left)
     }
 
-    fn take_buf(&mut self) -> Vec<bool> {
-        match self.spare.pop() {
-            Some(mut buf) => {
-                buf.fill(false);
-                buf
-            }
-            None => vec![false; self.nodes.len()],
-        }
-    }
-
-    fn put_buf(&mut self, buf: Vec<bool>) {
-        self.spare.push(buf);
-    }
-
-    fn ensure_root_ancestors(&mut self, dom: &Dom) {
-        if !self.root_ancestors.is_empty() {
-            return;
-        }
-        let mut current = Some(self.root);
-        while let Some(id) = current {
-            self.root_ancestors.push(id);
-            current = dom.at(id).parent;
-        }
-        self.root_ancestors.reverse();
-    }
-
-    /// Evaluates a pure compound with no `:has(...)` anywhere inside it along an ancestor chain `[a_0, ..., a_{m-1}]`.
-    fn eval_compound_on_chain(dom: &Dom, reflection: &Reflection, chain: &[InstanceId], compound: &Compound) -> Vec<bool> {
-        debug_assert!(compound.has.is_empty());
-        let m = chain.len();
-        let atomic = Atomic::compile(reflection, compound);
-        let mut out = vec![false; m];
-        if atomic.impossible {
-            return out;
-        }
-        let mut any = false;
-        if atomic.is_trivial() {
-            out.fill(true);
-            any = m > 0;
-        } else {
-            for (r, &id) in chain.iter().enumerate() {
-                if atomic.matches(reflection, dom.at(id)) {
-                    out[r] = true;
-                    any = true;
+    /// Cold one-time budget extension using a bounded BFS lower bound on `self.root`'s descendants (DOM child counts only).
+    #[cold]
+    fn extend(&self, engine: &Engine, left: usize) -> bool {
+        if left == 0 || self.extended.replace(true) { self.credit.set(0); return false; }
+        let state = engine.state.borrow();
+        let dom = &state.dom;
+        let (mut queue, mut head, mut count) = (Vec::with_capacity(HAS_PROBE_FANOUT), 0, 0usize);
+        queue.push(self.root);
+        while head < queue.len() {
+            let children = dom.at(queue[head]).children.slice();
+            head += 1;
+            let len = children.len();
+            count = count.saturating_add(len);
+            let take = len.min(HAS_PROBE_FANOUT).min(HAS_PROBE_NODES.saturating_sub(queue.len()));
+            match take {
+                0 => {}
+                t if t == len => queue.extend_from_slice(children),
+                1 => queue.push(children[len - 1]),
+                t => {
+                    for i in 0..t { queue.push(children[(i as u64 * (len - 1) as u64 / (t - 1) as u64) as usize]); }
                 }
             }
         }
-        #[cfg(test)]
-        count_visits(m as u64);
-        if !any {
-            return out;
-        }
-        for list in &compound.not {
-            for selector in list {
-                let Some((first, rest)) = selector.steps.split_first() else { continue };
-                let mut reach = Self::eval_compound_on_chain(dom, reflection, chain, &first.compound);
-                for step in rest {
-                    let c = Self::eval_compound_on_chain(dom, reflection, chain, &step.compound);
-                    reach = Self::step_chain(step.child_only, &reach, &c).0;
-                }
-                for r in 0..m {
-                    if reach[r] {
-                        out[r] = false;
-                    }
-                }
-            }
-        }
-        out
-    }
-
-    fn step_chain(child_only: bool, prev: &[bool], curr: &[bool]) -> (Vec<bool>, bool) {
-        let m = curr.len();
-        let mut next = vec![false; m];
-        let mut any = false;
-        if child_only {
-            for r in 1..m {
-                let v = curr[r] && prev[r - 1];
-                next[r] = v;
-                any |= v;
-            }
-        } else {
-            let mut seen = false;
-            for r in 0..m {
-                let v = curr[r] && seen;
-                next[r] = v;
-                any |= v;
-                seen |= prev[r];
-            }
-        }
-        (next, any)
-    }
-
-    /// Forward combinator step (`>` or `>>`) over `self.nodes` in preorder.
-    /// Pass `(false, false)` for `scope = Some(self.root)` and `(root_prev, any_anc_prev)` for `scope = None`.
-    fn step_forward(&mut self, child_only: bool, root_prev: bool, any_anc_prev: bool, prev: &[bool], curr: &[bool]) -> (Vec<bool>, bool) {
-        let n = self.nodes.len();
-        let mut next = self.take_buf();
-        let mut any = false;
-        if child_only {
-            for i in 0..n {
-                let p = self.nodes[i].parent;
-                let ok = curr[i] && if p == ROOT { root_prev } else { prev[p as usize] };
-                next[i] = ok;
-                any |= ok;
-            }
-        } else {
-            let mut anc_has = self.take_buf();
-            for i in 0..n {
-                let p = self.nodes[i].parent;
-                let has = if p == ROOT { any_anc_prev } else { prev[p as usize] || anc_has[p as usize] };
-                anc_has[i] = has;
-                let ok = curr[i] && has;
-                next[i] = ok;
-                any |= ok;
-            }
-            self.put_buf(anc_has);
-        }
-        #[cfg(test)]
-        count_visits(n as u64);
-        (next, any)
-    }
-
-    /// Bottom-up propagation from matched nodes `from` up to direct parents (`child_only`) or all strict ancestors
-    /// (`!child_only`), ORed into `into`. Uses an isolated buffer for `!child_only` so earlier `child_only` selectors in a
-    /// `:has(s1, s2)` list cannot leak upward. Returns `(any_node_set, root_set)`.
-    fn propagate_up(&mut self, child_only: bool, from: &[bool], into: &mut [bool], need_root: bool) -> (bool, bool) {
-        let n = self.nodes.len();
-        let (mut any, mut root_ok) = (false, false);
-        if child_only {
-            for i in 0..n {
-                if from[i] {
-                    let p = self.nodes[i].parent;
-                    if p != ROOT {
-                        into[p as usize] = true;
-                        any = true;
-                    } else if need_root {
-                        root_ok = true;
-                    }
-                }
-            }
-        } else {
-            let mut below = self.take_buf();
-            for i in (0..n).rev() {
-                if from[i] || below[i] {
-                    let p = self.nodes[i].parent;
-                    if p != ROOT {
-                        below[p as usize] = true;
-                        into[p as usize] = true;
-                        any = true;
-                    } else if need_root {
-                        root_ok = true;
-                    }
-                }
-            }
-            self.put_buf(below);
-        }
-        #[cfg(test)]
-        count_visits(n as u64);
-        (any, root_ok)
-    }
-
-    fn eval_compound(&mut self, dom: &Dom, reflection: &Reflection, compound: &Compound) -> (Vec<bool>, bool) {
-        let n = self.nodes.len();
-        let mut out = self.take_buf();
-        if n == 0 {
-            return (out, false);
-        }
-        let atomic = Atomic::compile(reflection, compound);
-        if atomic.impossible {
-            return (out, false);
-        }
-        let need_children = !compound.has.is_empty();
-        let mut any = false;
-        let mut any_with_children = false;
-        if atomic.is_trivial() {
-            out.fill(true);
-            any = true;
-            if need_children {
-                any_with_children = self.nodes.iter().any(|node| !dom.at(node.id).children.is_empty());
-            }
-        } else {
-            for (i, node) in self.nodes.iter().enumerate() {
-                let instance = dom.at(node.id);
-                if atomic.matches(reflection, instance) {
-                    out[i] = true;
-                    any = true;
-                    if need_children && !instance.children.is_empty() {
-                        any_with_children = true;
-                    }
-                }
-            }
-        }
-        #[cfg(test)]
-        count_visits(n as u64);
-
-        if !any || (need_children && !any_with_children) {
-            if any {
-                out.fill(false);
-            }
-            return (out, false);
-        }
-
-        for list in &compound.not {
-            let (matched, any_not) = self.eval_not_list(dom, reflection, list);
-            if any_not {
-                any = false;
-                for i in 0..n {
-                    let keep = out[i] && !matched[i];
-                    out[i] = keep;
-                    any |= keep;
-                }
-                #[cfg(test)]
-                count_visits(n as u64);
-            }
-            self.put_buf(matched);
-            if !any {
-                return (out, false);
-            }
-        }
-
-        for list in &compound.has {
-            let (has_ok, _, any_has) = self.eval_has_list(dom, reflection, list, false);
-            if !any_has {
-                out.fill(false);
-                self.put_buf(has_ok);
-                return (out, false);
-            }
-            any = false;
-            for i in 0..n {
-                let keep = out[i] && has_ok[i];
-                out[i] = keep;
-                any |= keep;
-            }
-            #[cfg(test)]
-            count_visits(n as u64);
-            self.put_buf(has_ok);
-            if !any {
-                return (out, false);
-            }
-        }
-
-        (out, any)
-    }
-
-    /// Evaluates `:not(list)` (`scope = None`) for all nodes in `0..n`.
-    fn eval_not_list(&mut self, dom: &Dom, reflection: &Reflection, list: &[Selector]) -> (Vec<bool>, bool) {
-        let n = self.nodes.len();
-        let mut out = self.take_buf();
-        let mut any_out = false;
-        for selector in list {
-            let Some((first, rest)) = selector.steps.split_first() else { continue };
-            if rest.is_empty() {
-                // `scope = None` ignores `steps[0].child_only`.
-                let (c0, any_c) = self.eval_compound(dom, reflection, &first.compound);
-                if any_c {
-                    for i in 0..n {
-                        out[i] |= c0[i];
-                    }
-                    #[cfg(test)]
-                    count_visits(n as u64);
-                    any_out = true;
-                }
-                self.put_buf(c0);
-                continue;
-            }
-            self.ensure_root_ancestors(dom);
-            let mut anc_reach = Self::eval_compound_on_chain(dom, reflection, &self.root_ancestors, &first.compound);
-            let mut any_anc = anc_reach.iter().any(|&v| v);
-            let (mut reach, mut any_reach) = self.eval_compound(dom, reflection, &first.compound);
-            for (offset, step) in rest.iter().enumerate() {
-                if !any_reach && !any_anc {
-                    break;
-                }
-                let root_prev = *anc_reach.last().unwrap_or(&false);
-                let any_anc_prev = any_anc;
-                if offset + 1 < rest.len() {
-                    let anc_c = Self::eval_compound_on_chain(dom, reflection, &self.root_ancestors, &step.compound);
-                    (anc_reach, any_anc) = Self::step_chain(step.child_only, &anc_reach, &anc_c);
-                }
-                let (c, any_c) = self.eval_compound(dom, reflection, &step.compound);
-                let (next_reach, next_any) = if any_c {
-                    self.step_forward(step.child_only, root_prev, any_anc_prev, &reach, &c)
-                } else {
-                    (self.take_buf(), false)
-                };
-                self.put_buf(c);
-                self.put_buf(reach);
-                reach = next_reach;
-                any_reach = next_any;
-            }
-            if any_reach {
-                for i in 0..n {
-                    out[i] |= reach[i];
-                }
-                #[cfg(test)]
-                count_visits(n as u64);
-                any_out = true;
-            }
-            self.put_buf(reach);
-        }
-        (out, any_out)
-    }
-
-    /// Computes for every node in `0..n` (and `self.root` when `need_root` is true) whether `has_match(node, list)` holds.
-    /// Steps are resolved right-to-left via reverse-preorder bottom-up propagation so each step costs O(n).
-    fn eval_has_list(&mut self, dom: &Dom, reflection: &Reflection, list: &[Selector], need_root: bool) -> (Vec<bool>, bool, bool) {
-        let n = self.nodes.len();
-        let mut has_ok = self.take_buf();
-        let (mut root_ok, mut any_ok) = (false, false);
-        for selector in list {
-            let Some((last, prefix)) = selector.steps.split_last() else { continue };
-            let (mut dp, mut any_dp) = self.eval_compound(dom, reflection, &last.compound);
-            if !any_dp {
-                self.put_buf(dp);
-                continue;
-            }
-            let mut next_child_only = last.child_only;
-            for step in prefix.iter().rev() {
-                let mut has_next = self.take_buf();
-                let (any_next, _) = self.propagate_up(next_child_only, &dp, &mut has_next, false);
-                self.put_buf(dp);
-                if !any_next {
-                    self.put_buf(has_next);
-                    dp = self.take_buf();
-                    any_dp = false;
-                    break;
-                }
-                let (c, any_c) = self.eval_compound(dom, reflection, &step.compound);
-                if !any_c {
-                    self.put_buf(has_next);
-                    self.put_buf(c);
-                    dp = self.take_buf();
-                    any_dp = false;
-                    break;
-                }
-                any_dp = false;
-                for i in 0..n {
-                    let keep = c[i] && has_next[i];
-                    has_next[i] = keep;
-                    any_dp |= keep;
-                }
-                #[cfg(test)]
-                count_visits(n as u64);
-                self.put_buf(c);
-                dp = has_next;
-                next_child_only = step.child_only;
-                if !any_dp {
-                    break;
-                }
-            }
-            if any_dp {
-                let (any_s, root_s) = self.propagate_up(next_child_only, &dp, &mut has_ok, need_root);
-                any_ok |= any_s;
-                root_ok |= root_s;
-            }
-            self.put_buf(dp);
-        }
-        (has_ok, root_ok, any_ok)
-    }
-
-    /// Evaluates one top-level selector (`scope = Some(self.root)`) and appends matches in exact preorder.
-    fn eval_top_selector(&mut self, dom: &Dom, reflection: &Reflection, selector: &Selector, result: &mut Vec<InstanceId>) {
-        let n = self.nodes.len();
-        let Some((first, rest)) = selector.steps.split_first() else { return };
-        if n == 0 {
-            return;
-        }
-        let (mut reach, mut any) = self.eval_compound(dom, reflection, &first.compound);
-        if any && first.child_only {
-            any = false;
-            for i in 0..n {
-                if reach[i] {
-                    if self.nodes[i].parent == ROOT {
-                        any = true;
-                    } else {
-                        reach[i] = false;
-                    }
-                }
-            }
-            #[cfg(test)]
-            count_visits(n as u64);
-        }
-        for step in rest {
-            if !any {
-                break;
-            }
-            let (c, any_c) = self.eval_compound(dom, reflection, &step.compound);
-            if !any_c {
-                self.put_buf(c);
-                any = false;
-                break;
-            }
-            let (next, next_any) = self.step_forward(step.child_only, false, false, &reach, &c);
-            self.put_buf(c);
-            self.put_buf(reach);
-            reach = next;
-            any = next_any;
-        }
-        if any {
-            for i in 0..n {
-                if reach[i] {
-                    result.push(self.nodes[i].id);
-                }
-            }
-        }
-        self.put_buf(reach);
+        // Consume 1 for this step while keeping the +1 sentinel above 0 (promoted).
+        self.credit.set(count);
+        count > 0
     }
 }
 
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
-/// order, an instance two of them match listed twice. Also returns `Some(descendant_count)` when a pure per-query pass
-/// already enumerated `root`'s strict descendants and no impure selector ran afterward.
-fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
+/// order, an instance two of them match listed twice.
+fn query_descendants(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, list: &[Selector]) -> LuaResult<Vec<InstanceId>> {
+    let allow_marks = has_filter(list) && !has_property_filter(list);
     let mut result = Vec::new();
-    let mut tree: Option<FlatTree> = None;
-    let mut descendants: Option<usize> = None;
-    #[cfg(test)]
-    let reference = force_reference();
-    #[cfg(not(test))]
-    let reference = false;
     for selector in list {
-        if !reference && selector.pure && (selector.has || tree.is_some()) {
-            let state = matcher.engine.state.borrow();
-            let flat = tree.get_or_insert_with(|| FlatTree::build(&state.dom, root));
-            descendants = Some(flat.nodes.len());
-            flat.eval_top_selector(&state.dom, &matcher.engine.reflection, selector, &mut result);
-        } else {
-            if !selector.pure {
-                tree = None;
-                descendants = None;
-            }
-            matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
-        }
+        let slice = std::slice::from_ref(selector);
+        let marks = (allow_marks && (list.len() == 1 || has_filter(slice)))
+            .then(|| HasMarks { root, credit: Cell::new(HAS_WALK_CREDIT + 1), extended: Cell::new(false), lists: RefCell::default() });
+        #[cfg(test)]
+        let marks = marks.and_then(tests::configure_marks);
+        Matcher { lua, engine, marks: marks.as_ref() }.collect(root, slice, root, &mut result)?;
+        #[cfg(test)]
+        if let Some(marks) = &marks { tests::record_marks(&marks.lists.borrow()); }
     }
-    Ok((result, descendants))
+    Ok(result)
 }
 
+#[derive(Clone, Copy)]
 struct Matcher<'a> {
     lua: &'a Lua,
     engine: &'a Rc<Engine>,
+    marks: Option<&'a HasMarks>,
 }
 
 impl Matcher<'_> {
@@ -1019,52 +495,87 @@ impl Matcher<'_> {
         self.engine.state.borrow().dom.at(id).parent
     }
 
-    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>) -> LuaResult<bool> {
+    #[cold]
+    fn record_mark(&self, sink: &mut MarkSink, parent: Option<InstanceId>, child_only: bool, scope: Option<InstanceId>) -> Match {
+        let Some(mut p) = parent else { return Match::No };
+        if child_only {
+            sink.direct.as_mut().unwrap_or(&mut sink.marks).insert(p);
+            return Match::No;
+        }
+        while sink.marks.insert(p) && Some(p) != scope {
+            #[cfg(test)]
+            tests::count_visit();
+            let Some(next) = self.parent(p) else { break };
+            p = next;
+        }
+        Match::Dead
+    }
+
+    /// Climbs `steps[..=index]` from `node` within `scope`. With `sink: Some`, records `:has()` hosts instead of
+    /// matching. Returns `Match::Dead` once no higher ancestor of `node` can add a new match or mark.
+    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>, mut sink: Option<&mut MarkSink>) -> LuaResult<Match> {
         let step = &steps[index];
         if !self.compound_matches(node, &step.compound)? {
-            return Ok(false);
+            return Ok(Match::No);
         }
         let parent = self.parent(node);
         if index == 0 {
-            let Some(scope) = scope else { return Ok(true) };
+            if let Some(sink) = sink { return Ok(self.record_mark(sink, parent, step.child_only, scope)); }
+            let Some(scope) = scope else { return Ok(Match::Yes) };
             if step.child_only {
-                return Ok(parent == Some(scope));
+                return Ok(if parent == Some(scope) { Match::Yes } else { Match::No });
+            }
+            // With marks, every `Some(scope)` call comes from `walk(scope)`, so `node` is already a strict descendant of `scope`.
+            if self.marks.is_some() {
+                return Ok(Match::Yes);
             }
             let mut current = parent;
             while let Some(c) = current {
-                #[cfg(test)]
-                count_visits(1);
                 if c == scope {
-                    return Ok(true);
+                    return Ok(Match::Yes);
                 }
                 current = self.parent(c);
             }
-            return Ok(false);
+            return Ok(Match::No);
         }
+        // Marks cover `root` and its descendants; drop them before climbing above `root` (e.g. `:not(A >> B)`).
+        let mut next = if self.marks.is_some_and(|m| node == m.root) { Self { marks: None, ..*self } } else { *self };
         if step.child_only {
             return match parent {
-                Some(p) if Some(p) != scope => self.match_from(p, steps, index - 1, scope),
-                _ => Ok(false),
+                Some(p) if Some(p) != scope => next.match_from(p, steps, index - 1, scope, sink),
+                _ => Ok(Match::No),
             };
         }
         let mut current = parent;
         while let Some(c) = current {
             #[cfg(test)]
-            count_visits(1);
+            tests::count_visit();
             if Some(c) == scope {
                 break;
             }
-            if self.match_from(c, steps, index - 1, scope)? {
-                return Ok(true);
+            match sink.as_deref_mut() {
+                Some(s) => { if !s.visited.insert((c, std::ptr::from_ref(&steps[index - 1]))) { break; } }
+                None => {
+                    if let Some(marks) = self.marks && scope.is_some_and(|s| s != marks.root) && marks.credit.get() > 1 {
+                        marks.credit.set(marks.credit.get() - 1);
+                    }
+                }
             }
+            match next.match_from(c, steps, index - 1, scope, sink.as_deref_mut())? {
+                Match::Yes => return Ok(Match::Yes),
+                Match::Dead => break,
+                Match::No => {}
+            }
+            if next.marks.is_some_and(|m| c == m.root) { next = Self { marks: None, ..next }; }
             current = self.parent(c);
         }
-        Ok(false)
+        // Without property filters (`marks.is_some()`), exhausting all ancestors of `node` exhausts every higher ancestor's too.
+        Ok(if self.marks.is_some() { Match::Dead } else { Match::No })
     }
 
     fn matches_list(&self, id: InstanceId, list: &[Selector], scope: Option<InstanceId>) -> LuaResult<bool> {
         for selector in list {
-            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope)? {
+            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope, None)? == Match::Yes {
                 return Ok(true);
             }
         }
@@ -1073,68 +584,46 @@ impl Matcher<'_> {
 
     /// Whether a descendant of `id` matches `list` within it (in tree order, the first match ending the walk)
     fn has_match(&self, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
-        #[cfg(test)]
-        if force_reference() {
-            return self.has_match_walk(id, list);
-        }
-        if list.iter().all(|selector| selector.pure) {
-            let state = self.engine.state.borrow();
-            let dom = &state.dom;
-            let children = &dom.at(id).children;
-            if children.is_empty() {
-                return Ok(false);
-            }
-            let reflection = &self.engine.reflection;
-            if list.iter().all(|selector| selector.steps.len() == 1 && is_local_pure_compound(&selector.steps[0].compound)) {
-                let compiled: Vec<(bool, LocalCompound<'_>)> = list
-                    .iter()
-                    .map(|selector| (selector.steps[0].child_only, LocalCompound::compile(reflection, &selector.steps[0].compound)))
-                    .collect();
-                if compiled.iter().all(|(child_only, _)| *child_only) {
-                    for &child in children.iter() {
-                        #[cfg(test)]
-                        count_visits(1);
-                        let instance = dom.at(child);
-                        if compiled.iter().any(|(_, compound)| compound.matches(reflection, instance)) {
-                            return Ok(true);
-                        }
-                    }
-                    return Ok(false);
-                }
-                let mut stack: Vec<(InstanceId, bool)> = children.iter().rev().map(|&child| (child, true)).collect();
-                while let Some((node, direct)) = stack.pop() {
-                    #[cfg(test)]
-                    count_visits(1);
-                    let instance = dom.at(node);
-                    if compiled.iter().any(|(child_only, compound)| (!*child_only || direct) && compound.matches(reflection, instance)) {
-                        return Ok(true);
-                    }
-                    if !instance.children.is_empty() {
-                        stack.extend(instance.children.iter().rev().map(|&child| (child, false)));
-                    }
-                }
-                return Ok(false);
-            }
-            let mut tree = FlatTree::build(dom, id);
-            let (has_ok, root_ok, _) = tree.eval_has_list(dom, reflection, list, true);
-            tree.put_buf(has_ok);
-            return Ok(root_ok);
-        }
-        self.has_match_walk(id, list)
-    }
-
-    fn has_match_walk(&self, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
-        let mut found = false;
+        if let Some(marks) = self.marks && marks.credit.get() == 0 { return self.has_marked(marks, id, list); }
+        let (mut found, mut aborted) = (false, false);
         self.walk(id, |child| {
+            if let Some(marks) = self.marks && !marks.spend(self.engine) { aborted = true; return Ok(false); }
             found = self.matches_list(child, list, Some(id))?;
             Ok(!found)
         })?;
+        if aborted && let Some(marks) = self.marks { return self.has_marked(marks, id, list); }
         Ok(found)
+    }
+
+    /// Looks up or builds sparse host marks for `:has(list)` across `marks.root` in one pass.
+    #[cold]
+    fn has_marked(&self, marks: &HasMarks, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
+        if self.engine.state.borrow().dom.at(id).children.is_empty() { return Ok(false); }
+        let key = list.as_ptr() as usize;
+        if let Some(marked) = marks.lists.borrow().get(&key) { return Ok(marked.contains(&id)); }
+        let mixed = list.iter().any(|s| s.steps.first().is_some_and(|st| st.child_only))
+            && list.iter().any(|s| s.steps.first().is_some_and(|st| !st.child_only));
+        let mut sink = MarkSink { marks: FxHashSet::default(), direct: mixed.then(FxHashSet::default), visited: FxHashSet::default() };
+        self.walk(marks.root, |node| {
+            for selector in list {
+                if let Some(last) = selector.steps.len().checked_sub(1) {
+                    self.match_from(node, &selector.steps, last, Some(marks.root), Some(&mut sink))?;
+                }
+            }
+            Ok(true)
+        })?;
+        if let Some(direct) = sink.direct { sink.marks.extend(direct); }
+        let matched = sink.marks.contains(&id);
+        marks.lists.borrow_mut().insert(key, sink.marks);
+        Ok(matched)
     }
 
     /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`
     fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<()> {
         self.walk(node, |child| {
+            if let Some(marks) = self.marks && marks.credit.get() > 0 {
+                marks.credit.set(marks.credit.get().saturating_add(3));
+            }
             if self.matches_list(child, list, Some(scope))? {
                 result.push(child);
             }
@@ -1148,7 +637,7 @@ impl Matcher<'_> {
         let mut stack: Vec<InstanceId> = self.engine.state.borrow().dom.at(node).children.iter().rev().copied().collect();
         while let Some(child) = stack.pop() {
             #[cfg(test)]
-            count_visits(1);
+            tests::count_visit();
             if !visit(child)? {
                 break;
             }
@@ -1192,14 +681,14 @@ pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]
 
 /// Whether `id` is one of the instances `scope:QueryDescendants` of `list` answers.
 pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
-    Matcher { lua, engine }.matches_list(id, list, Some(scope))
+    Matcher { lua, engine, marks: None }.matches_list(id, list, Some(scope))
 }
 
 /// What `scope:QueryDescendants` of `list` answers, each instance once (in the order it first comes), raising as it raises.
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
-    let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
-        Ok((result, _)) => result,
+    let mut result = match query_descendants(lua, engine, scope, list) {
+        Ok(result) => result,
         Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
         Err(error) => return Err(error.into()),
     };
@@ -1239,7 +728,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let cache: Rc<RefCell<FxHashMap<Vec<u8>, Rc<Query>>>> = Rc::default();
     let query = {
         let cache = cache.clone();
-        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
+        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<Vec<InstanceId>, Flow> {
             project::materialize_deep(engine, id);
             let cached = cache.borrow().get(text).cloned();
             let query = match cached {
@@ -1253,7 +742,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     query
                 }
             };
-            match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
+            match query_descendants(lua, engine, id, &query.selectors) {
                 Ok(result) => Ok(result),
                 // (a comparison Studio does not support raises its own text, with no position)
                 Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
@@ -1268,13 +757,12 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let text = selector(lua, engine, args)?;
             // (the call's own touch of the root says whether it was cold)
             let cold = engine.state.borrow().sched.touched.borrow_mut().take_last_cold();
-            let (found, descendants) = query(lua, engine, id, &text)?;
+            let found = query(lua, engine, id, &text)?;
             // (Studio: about 10 ns a descendant looked at and 15 a match, cost.rs; the frame's first query runs its code cold, and a
             // node the frame had not touched is read cold: Path::Query, QUERY_COLD_NODE)
             {
                 let state = engine.state.borrow();
-                let descendant_count = descendants.unwrap_or_else(|| state.dom.descendants(id).len());
-                let mut seconds = descendant_count as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
+                let mut seconds = state.dom.descendants(id).len() as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
                 let mut touched = state.sched.touched.borrow_mut();
                 touched.count(|ops| ops.queries += 1);
                 seconds += touched.first_path(crate::cost::Path::Query)
@@ -1376,491 +864,311 @@ mod tests {
         }
     }
 
-    fn start_test_engine() -> (Lua, Rc<Engine>) {
-        let engine = Engine::new(crate::Options { mode: "play".into(), ..crate::Options::default() }).expect("engine");
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).expect("start");
-        (lua, engine)
+    // Mode: 0 = adaptive credit, 1 = stock reference walk, 2 = forced sparse marks (credit = 0).
+    thread_local! { static TEST_COUNTS: Cell<(u64, usize, usize, u8)> = const { Cell::new((0, 0, 0, 0)) }; }
+    pub(super) fn count_visit() { TEST_COUNTS.with(|c| { let (v, m, l, k) = c.get(); c.set((v + 1, m, l, k)); }); }
+    pub(super) fn configure_marks(marks: HasMarks) -> Option<HasMarks> {
+        match TEST_COUNTS.with(|c| c.get().3) { 1 => None, 2 => { marks.credit.set(0); Some(marks) } _ => Some(marks) }
     }
-
-    fn run_luau(lua: &Lua, engine: &Rc<Engine>, source: &str) -> LuaTable {
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "QueryTest")
-        };
-        let env = crate::lua::modules::environment(lua, engine, script).expect("env");
-        let g: LuaTable = env.get("_G").expect("_G");
-        let chunk = lua.load(source).set_name("=query_test").set_environment(env).into_function().expect("compile");
-        let call = crate::lua::globals::call(lua, engine, chunk, LuaMultiValue::new()).expect("call");
-        if let Err(message) = call.finish(lua, engine) {
-            panic!("test script failed: {message}");
-        }
-        g
+    pub(super) fn record_marks(ls: &FxHashMap<usize, FxHashSet<InstanceId>>) {
+        TEST_COUNTS.with(|c| { let (v, m, l, k) = c.get(); c.set((v, m + ls.values().map(FxHashSet::len).sum::<usize>(), l + ls.len(), k)); });
     }
-
-    fn with_visits<T>(reference: bool, f: impl FnOnce() -> T) -> (T, u64) {
-        TEST_NODE_VISITS.with(|v| v.set(0));
-        let prev = FORCE_REFERENCE.with(|flag| flag.replace(reference));
-        let out = f();
-        FORCE_REFERENCE.with(|flag| flag.set(prev));
-        let visits = TEST_NODE_VISITS.with(|v| v.get());
-        (out, visits)
+    fn emulator() -> crate::Emulator { crate::Emulator::start(Engine::new(crate::Options { mode: "play".into(), ..Default::default() }).unwrap(), &crate::mount::ProjectSpec::default()).unwrap() }
+    fn counts<T>(mode: u8, f: impl FnOnce() -> T) -> (T, u64, usize, usize) {
+        let prev = TEST_COUNTS.with(|c| c.replace((0, 0, 0, mode)));
+        let (out, (v, m, l, _)) = (f(), TEST_COUNTS.with(|c| c.replace(prev)));
+        (out, v, m, l)
     }
-
-    fn make_child(engine: &Engine, class: &str, name: &str, parent: InstanceId) -> InstanceId {
-        let mut state = engine.state.borrow_mut();
-        let cid = engine.reflection.class_id(class).unwrap_or_else(|| panic!("unknown class {class}"));
-        let id = crate::instance::create(&mut state, &engine.reflection, cid);
-        state.dom.at_mut(id).name = crate::value::Str::from(name);
-        state.dom.attach(id, parent);
+    fn child(e: &Engine, class: &str, name: &str, parent: InstanceId) -> InstanceId {
+        let mut s = e.state.borrow_mut();
+        let id = crate::instance::create_named(&mut s, &e.reflection, e.reflection.class_id(class).unwrap(), name);
+        s.dom.attach(id, parent);
         id
     }
-
-    /// Deterministic work-count regression: without the iterative bottom-up `:has()` pass, deep and nested `:has()`
-    /// queries re-walk subtrees quadratically/cubically/quartically and `:has(> Child)` walks entire subtrees.
-    #[test]
-    fn has_queries_do_not_rewalk_subtrees_deterministically() {
-        let (lua, engine) = start_test_engine();
-        let ws = engine.world().workspace;
-
-        // 1. Deep 2,000-node chain (miss and hit at bottom)
-        let root_miss = make_child(&engine, "Folder", "DeepMiss", ws);
-        let mut cur = root_miss;
-        for i in 0..2000 {
-            cur = make_child(&engine, "Folder", &format!("F{i}"), cur);
+    fn chain(e: &Engine, parent: InstanceId, depth: usize) -> InstanceId { (0..depth).fold(parent, |p, i| child(e, "Folder", &format!("F{i}"), p)) }
+    fn check_diff(emu: &crate::Emulator, root: InstanceId, nodes: &[InstanceId], text: &str, label: &str) {
+        let q = Query::parse(text).unwrap_or_else(|e| panic!("bad {text:?}: {e}"));
+        let run = |mode| counts(mode, || q.descendants(&emu.lua, &emu.engine, root)).0;
+        let (adaptive, reference) = (run(0), run(1));
+        assert!(adaptive == reference && run(2) == reference, "{label}: adaptive/forced mismatch");
+        if let Ok(found) = &adaptive {
+            assert!(!found.contains(&root) && !q.matches(&emu.lua, &emu.engine, root, root).unwrap(), "{label}: root");
+            for &id in nodes { assert_eq!(q.matches(&emu.lua, &emu.engine, root, id).unwrap(), found.contains(&id), "{label}: matches"); }
         }
-        let q_single = Query::parse("Folder:has(Part)").unwrap();
-        let (fast_miss, fast_miss_visits) = with_visits(false, || q_single.descendants(&lua, &engine, root_miss).unwrap());
-        assert!(fast_miss.is_empty());
-        assert!(fast_miss_visits <= 12_000, "deep single miss visited {fast_miss_visits} nodes (expected O(N))");
-
-        let q_not_has = Query::parse("Folder:not(:has(Part))").unwrap();
-        let (fast_not, fast_not_visits) = with_visits(false, || q_not_has.descendants(&lua, &engine, root_miss).unwrap());
-        assert_eq!(fast_not.len(), 2000);
-        assert!(fast_not_visits <= 16_000, "deep :not(:has) visited {fast_not_visits} nodes (expected O(N))");
-
-        // Attach one Part at the bottom -> all 2,000 Folders match in O(N)
-        let leaf = make_child(&engine, "Part", "Bottom", cur);
-        let (fast_hit, fast_hit_visits) = with_visits(false, || q_single.descendants(&lua, &engine, root_miss).unwrap());
-        assert_eq!(fast_hit.len(), 2000);
-        assert!(fast_hit_visits <= 16_000, "deep single hit visited {fast_hit_visits} nodes (expected O(N))");
-        engine.state.borrow_mut().dom.detach(leaf);
-
-        // 2. Nested-2 :has() on a 250-node chain (naive is O(N^3) > 2.5M visits)
-        let root_n2 = make_child(&engine, "Folder", "Nested2", ws);
-        let mut cur2 = root_n2;
-        let mut first_n2 = root_n2;
-        for i in 0..250 {
-            cur2 = make_child(&engine, "Folder", &format!("N{i}"), cur2);
-            if i == 0 {
-                first_n2 = cur2;
-            }
-        }
-        let q_n2 = Query::parse("Folder:has(Folder:has(Part))").unwrap();
-        let (fast_n2, fast_n2_visits) = with_visits(false, || q_n2.descendants(&lua, &engine, root_n2).unwrap());
-        assert!(fast_n2.is_empty());
-        assert!(fast_n2_visits <= 3_000, "nested-2 miss visited {fast_n2_visits} nodes (expected O(N))");
-
-        // Single-node Query::matches on nested-2 :has() must also stay O(N)
-        let (m_miss, m_miss_visits) = with_visits(false, || q_n2.matches(&lua, &engine, root_n2, first_n2).unwrap());
-        assert!(!m_miss);
-        assert!(m_miss_visits <= 3_000, "Query::matches nested-2 miss visited {m_miss_visits} nodes");
-        let leaf2 = make_child(&engine, "Part", "Leaf2", cur2);
-        let (m_hit, m_hit_visits) = with_visits(false, || q_n2.matches(&lua, &engine, root_n2, first_n2).unwrap());
-        assert!(m_hit);
-        assert!(m_hit_visits <= 4_000, "Query::matches nested-2 hit visited {m_hit_visits} nodes");
-        engine.state.borrow_mut().dom.detach(leaf2);
-
-        // 3. Nested-3 :has() on an 80-node chain (naive is O(N^4) > 1.6M visits)
-        let root_n3 = make_child(&engine, "Folder", "Nested3", ws);
-        let mut cur3 = root_n3;
-        for i in 0..80 {
-            cur3 = make_child(&engine, "Folder", &format!("T{i}"), cur3);
-        }
-        let q_n3 = Query::parse("Folder:has(Folder:has(Folder:has(Part)))").unwrap();
-        let (fast_n3, fast_n3_visits) = with_visits(false, || q_n3.descendants(&lua, &engine, root_n3).unwrap());
-        let (ref_n3, ref_n3_visits) = with_visits(true, || q_n3.descendants(&lua, &engine, root_n3).unwrap());
-        assert_eq!(fast_n3, ref_n3);
-        assert!(fast_n3_visits <= 1_500, "nested-3 fast visited {fast_n3_visits} nodes");
-        assert!(ref_n3_visits > 100_000, "expected naive nested-3 to blow up, got {ref_n3_visits}");
-
-        // 4. Direct-child :has(> Part) in Query::matches must only inspect direct children, never grandchildren
-        let direct_root = make_child(&engine, "Folder", "DirectRoot", ws);
-        let model = make_child(&engine, "Model", "HostModel", direct_root);
-        let sub = make_child(&engine, "Folder", "DeepSub", model);
-        for i in 0..500 {
-            make_child(&engine, "Part", &format!("Grandchild{i}"), sub);
-        }
-        let q_direct = Query::parse("Model:has(> Part)").unwrap();
-        let (direct_match, direct_visits) = with_visits(false, || q_direct.matches(&lua, &engine, direct_root, model).unwrap());
-        assert!(!direct_match);
-        assert!(direct_visits <= 2, "Model:has(> Part) Query::matches should only check direct children, visited {direct_visits}");
     }
 
-    /// Differential check: fast bottom-up pass matches the exact reference traversal (order, selector-list duplicates,
-    /// direct-child vs descendant scope, root exclusion, multi-step :not straddling root, errors, work clock, and
-    /// mutations between repeated calls) across Query::descendants, Query::matches, and Luau Instance:QueryDescendants.
+    /// Deep/nested `:has()` promotes organically to O(N) sparse marks; ordinary wide, mixed, and early-exit walks stay direct.
     #[test]
-    fn has_queries_match_reference_traversal_differentially() {
-        let (lua, engine) = start_test_engine();
-        run_luau(
-            &lua,
-            &engine,
-            r##"
+    fn has_credit_promotes_deep_nested_and_keeps_ordinary_direct() {
+        let emu = emulator();
+        let (lua, eng, ws) = (&*emu.lua, &emu.engine, emu.engine.world().workspace);
+        let run = |s: &str, root, mode| counts(mode, || Query::parse(s).unwrap().descendants(lua, eng, root).unwrap());
+        // Deep 2,000-node chain: organic promotion on miss/hit, direct-child climb, and 5-step `>>` backtrack.
+        let deep = child(eng, "Folder", "Deep", ws);
+        let tip = chain(eng, deep, 2000);
+        let (miss, mv, mm, ml) = run("Folder:has(Part)", deep, 0);
+        child(eng, "Part", "Bottom", tip);
+        let (hit, hv, hm, hl) = run("Folder:has(Part)", deep, 0);
+        let (dh, dv, _, dl) = run("Folder:has(> Folder >> Part)", deep, 0);
+        let (bt, bt_v, bt_m, bt_l) = run("Folder:has(TextLabel >> Folder >> Folder >> Folder >> Folder >> Part)", deep, 0);
+        assert!(miss.is_empty() && ml == 1 && mm == 0 && mv <= 6_000 && hit.len() == 2000 && hl == 1 && hm == 2001 && hv <= 10_000);
+        assert!(dh.len() == 1999 && dl == 1 && dv <= 10_000 && bt.is_empty() && bt_m == 0 && bt_l == 1 && bt_v <= 8_000);
+        // Nested-3 organic promotion + sparse mark count (40x25 Folders + 5-deep branch + 1 Part -> 6 + 5 + 4 = 15 marks).
+        let sparse = child(eng, "Folder", "Sparse", ws);
+        for _ in 0..40 { chain(eng, sparse, 25); }
+        let b1 = child(eng, "Folder", "B1", sparse);
+        let b2 = child(eng, "Folder", "B2", b1);
+        let b3 = child(eng, "Folder", "B3", b2);
+        let q3 = "Folder:has(Folder:has(Folder:has(Part)))";
+        let (em, ev, em_m, em_l) = run(q3, sparse, 0);
+        child(eng, "Part", "Leaf", chain(eng, b3, 2));
+        let ((sp, sp_v, sp_m, sp_l), (sp_r, sp_rv, _, _)) = (run(q3, sparse, 0), run(q3, sparse, 1));
+        assert!(em.is_empty() && em_l == 3 && em_m == 0 && ev <= 6_000 && sp == [b1, b2, b3] && sp == sp_r && sp_l == 3 && sp_m == 15 && sp_v <= 6_000 && sp_rv > 100_000);
+        // Ordinary wide early-hit stays direct with zero marks and exact stock visit count.
+        let wide = child(eng, "Folder", "Wide", ws);
+        for i in 0..40 {
+            let m = child(eng, "Model", &format!("M{i}"), wide);
+            child(eng, "Part", "First", m);
+            for j in 0..30 { child(eng, "Frame", &format!("F{j}"), m); }
+        }
+        let ((wf, wv, wm, wl), (wr, wrv, _, _)) = (run("Model:has(Part)", wide, 0), run("Model:has(Part)", wide, 1));
+        assert!(wf.len() == 40 && wf == wr && wm == 0 && wl == 0 && wv == wrv);
+        // Mixed `>`/`>>` arm isolation (direct walk + forced marks): `> Part` never cuts off `Folder > TextLabel`.
+        let arm = child(eng, "Folder", "Arm", ws);
+        let (g1, g2) = (child(eng, "Folder", "G1", arm), child(eng, "Folder", "G2", arm));
+        let (m1, m2) = (child(eng, "Folder", "M1", g1), child(eng, "Folder", "M2", g2));
+        for (p, n) in [(m1, "P1"), (m2, "P2")] { child(eng, "Part", n, p); }
+        child(eng, "TextLabel", "L1", child(eng, "Folder", "Sub", m1));
+        for text in ["Folder:has(> Part, Folder > TextLabel)", "Folder:has(Folder > TextLabel, > Part)"] {
+            for mode in [0, 1, 2] { assert_eq!(run(text, arm, mode).0, [g1, m1, m2], "{text} mode={mode}"); }
+        }
+        // Pure and property early exits + single-node `Query::matches` keep the short-circuit walk.
+        let prop = child(eng, "Folder", "PropEarly", ws);
+        let first = child(eng, "Folder", "PF0", prop);
+        child(eng, "Part", "PP0", first);
+        (1..2500).fold(first, |p, i| { let f = child(eng, "Folder", &format!("PF{i}"), p); child(eng, "Part", &format!("PP{i}"), f); f });
+        let ((pf, pv, pm, pl), (pr, prv, _, _)) = (run("Folder[Archivable = true]:has(Folder > Part)", prop, 0), run("Folder[Archivable = true]:has(Folder > Part)", prop, 1));
+        let (pure, pure_v, pure_m, pure_l) = run("Folder:has(Folder > Part)", prop, 0);
+        let m = |s| counts(0, || Query::parse(s).unwrap().matches(lua, eng, prop, first).unwrap());
+        let ((m_ok, m_v, m_m, _), (d_ok, d_v, _, _)) = (m("Folder:has(Folder > Part)"), m("Folder:has(> Part)"));
+        assert!(pf.len() == 2499 && pf == pr && pm == 0 && pl == 0 && pv == prv && pv <= 15_000 && pure == pr && pure_m == 0 && pure_l == 0 && pure_v == prv && m_ok && m_m == 0 && m_v <= 5 && d_ok && d_v <= 2);
+    }
+
+    /// Differential parity for above-root `:not` (including organic promotion), properties/errors, mutations, and collections.
+    #[test]
+    fn has_queries_match_reference_on_edge_cases_and_collections() {
+        let emu = emulator();
+        emu.run("Setup", r##"
             local CS = game:GetService("CollectionService")
-            local function Make(Class, Name, Parent, Tags)
-                local Inst = Instance.new(Class)
-                Inst.Name = Name
-                Inst.Parent = Parent
-                if Tags then
-                    for _, Tag in Tags do CS:AddTag(Inst, Tag) end
-                end
-                return Inst
-            end
-            -- Ancestors above Root test multi-step :not(...) with scope = None
-            local Outer = Make("Model", "OuterModel", workspace, { "Outer" })
-            local Mid = Make("Folder", "MidFolder", Outer, { "Mid" })
-            local Root = Make("Model", "Root", Mid, { "T1" })
-            -- Sibling outside Root under OuterModel (tests ambiguous :not(Model:has(Part) >> Frame) fallback)
-            Make("Part", "OutsidePart", Outer)
-
-            -- Branch 1: deep nested folders/models
-            local F1 = Make("Folder", "F1", Root, { "T1" })
-            local M1 = Make("Model", "M1", F1, { "T1", "T2" })
-            local F2 = Make("Folder", "F2", M1)
-            local P1 = Make("Part", "Target", F2, { "T1" })
-            P1.Anchored = true
-            P1:SetAttribute("Flag", 2)
-            local SkipP = Make("Part", "Skip", M1, { "T2" })
-            SkipP:SetAttribute("Flag", true)
-            Make("Frame", "Card", M1)
-
-            -- Branch 2: wide direct children and MeshPart inheritance
-            local M2 = Make("Model", "M2", Root)
-            Make("MeshPart", "Mesh", M2, { "T1" })
-            local F3 = Make("Folder", "F3", M2, { "T3" })
-            Make("WedgePart", "Wedge", F3)
-            Make("Frame", "DirectFrame", Root)
-
-            -- Branch 3: empty & leaf-only containers
-            local M3 = Make("Model", "EmptyModel", Root, { "T1" })
-            Make("Folder", "EmptyFolder", M3)
-            local F4 = Make("Folder", "ChainA", Root)
-            local F5 = Make("Folder", "ChainB", F4)
-            local F6 = Make("Folder", "ChainC", F5)
-            Make("TextLabel", "Label", F6, { "T2" })
-            Make("Part", "RootDirectPart", Root)
-
-            _G.DiffRoot = Root
-            _G.DiffM3 = M3
-            _G.DiffF2 = F2
-            _G.DiffM2 = M2
-            _G.DiffP1 = P1
-            "##,
-        );
-
-        let root = {
-            let state = engine.state.borrow();
-            let outer = state.dom.find_child(engine.world().workspace, b"OuterModel").unwrap();
-            let mid = state.dom.find_child(outer, b"MidFolder").unwrap();
-            state.dom.find_child(mid, b"Root").unwrap()
-        };
-
-        let selectors = [
-            "Folder:has(Part)",
-            "Model:has(Part)",
-            "Model:has(> Part)",
-            "Model:has(>> Part)",
-            "Model:has(BasePart)",
-            "Model:has(> BasePart)",
-            "Model:has(#Target)",
-            "Model:has(.T1)",
-            "Model:has(Part#Target.T1)",
-            ":has(Part)",
-            ":has(> Part)",
-            ":not(:has(Part))",
-            "Model:has(Folder > Part)",
-            "Model:has(> Folder > Part)",
-            "Model:has(Folder >> Part)",
-            "Model:has(> Folder >> BasePart)",
-            "Folder:has(Model > Folder > Part)",
-            "Folder:has(Folder:has(Part))",
-            "Folder:has(Model:has(> Part))",
-            "Folder:has(Model:has(> BasePart))",
-            "Folder:has(Folder:has(Folder:has(TextLabel)))",
-            "Folder:has(Folder:has(Folder:has(Part)))",
-            "Model:not(:has(Part))",
-            "Model:not(:has(> Part))",
-            "Folder:has(Model:not(:has(Part)))",
-            "Folder:not(:has(Model:not(:has(Part))))",
-            "Model:has(Part:not(#Skip))",
-            "Model:has(Part:not(> Part))",
-            "Model:has(Part:not(Model > Part))",
-            "Model:has(Part:not(Workspace >> Part))",
-            "Folder:has(Part:not(Folder > Model > Part))",
-            "Model:has(Folder:not(OuterModel >> Folder))",
-            "Model:has(Folder:not(MidFolder > Model > Folder))",
-            "Frame:not(Model > Frame:has(Part))",
-            "Frame:not(Model:has(Part) >> Frame)",
-            "Model:has(Part):has(.T1):not(#EmptyModel):not(:has(.T3))",
-            "Model:has(BasePart):has(.T1):not(:has(.T2))",
-            "Model:has(Part), Folder:has(Part), Model:has(Part)",
-            "Part, Model:has(Part), Part",
-            "Model:has(Part), Part",
-            "Model:has(> Part, Folder > WedgePart, .T2)",
-            "Model:has(> MeshPart, > Folder > WedgePart)",
-            "Model:not(:has(> Part), .T2)",
-            "> Model:has(Part)",
-            ">> Model:has(Part)",
-            "> Model:has(> Part)",
-            "> Folder:has(Model > Folder > Part)",
-            "Folder > Model:has(Part)",
-            "Folder >> Model:has(> Part)",
-            "Folder:has(Part) > Model:has(Part)",
-            "Folder:has(Part) >> Part",
-            "NoSuchClass:has(Part)",
-            "Model:has(NoSuchClass)",
-            "Model:not(:has(NoSuchClass))",
-            "#A#B:has(Part)",
-            "Model:has(#A#B)",
-            "Model[Archivable = true]:has(Part)",
-            "Model[Archivable = false]:has(Part)",
-            "Part[Size = 1]:has(Attachment)",
-            "Model:has(Part[Size = 1])",
-            "Model:has(Part[Anchored = true])",
-            "Model:has(Part[$Flag])",
-            "Model:has(Part[$Flag = 2])",
-            "Model:has(Part[$Flag = true])",
-            "Model:has(Part), Part[Size = 1]",
-            "Part[Size = 1], Model:has(Part)",
-            "Folder[NoSuchProp = 1]:has(Part)",
-        ];
-
-        let parsed: Vec<(&str, Query)> = selectors.iter().map(|&s| (s, Query::parse(s).unwrap())).collect();
-
-        let check_all = |phase: &str| {
-            let descendants = engine.state.borrow().dom.descendants(root);
-            for (text, query) in &parsed {
-                let (fast, _) = with_visits(false, || query.descendants(&lua, &engine, root));
-                let (reference, _) = with_visits(true, || query.descendants(&lua, &engine, root));
-                assert_eq!(fast, reference, "{phase}: Query::descendants mismatch for {text:?}");
-                if let Ok(found) = &fast {
-                    assert!(!found.contains(&root), "{phase}: root included for {text:?}");
-                    for &id in &descendants {
-                        let (m_fast, _) = with_visits(false, || query.matches(&lua, &engine, root, id));
-                        let (m_ref, _) = with_visits(true, || query.matches(&lua, &engine, root, id));
-                        assert_eq!(m_fast, m_ref, "{phase}: Query::matches mismatch for {text:?}");
-                        assert_eq!(m_fast.unwrap(), found.contains(&id), "{phase}: matches vs descendants for {text:?}");
-                    }
-                    assert!(!query.matches(&lua, &engine, root, root).unwrap(), "{phase}: matches(root, root) must be false for {text:?}");
-                }
-            }
-            // Verify Luau Instance:QueryDescendants exact output and work-clock parity on pure + fallback selectors
-            let luau_check = |selector: &str| -> (String, f64) {
-                let code = format!(
-                    r#"local t0 = os.clock()
-                    local ok, res = pcall(function() return _G.DiffRoot:QueryDescendants([==[{selector}]==]) end)
-                    local dt = os.clock() - t0
-                    if not ok then _G.Out = "ERR:" .. tostring(res) else
-                        local names = {{}}
-                        for i = 1, #res do names[i] = res[i].Name end
-                        _G.Out = table.concat(names, ",")
-                    end
-                    _G.Dt = dt"#
-                );
-                let g = run_luau(&lua, &engine, &code);
-                let out: String = g.get("Out").unwrap();
-                let dt: f64 = g.get("Dt").unwrap();
-                (out, dt)
-            };
-            // Warm up Path::Query + cold-node touch once so paired fast vs reference calls see identical frame state.
-            let _ = luau_check("Part");
-            for selector in ["Model:has(Part), Folder:has(Part), Model:has(Part)", "Folder:has(Model:has(> Folder > Part))", "Folder[NoSuchProp = 1]:has(Part)", "Part[Size = 1]:has(Attachment)"] {
-                let (fast_luau, _) = with_visits(false, || luau_check(selector));
-                let (ref_luau, _) = with_visits(true, || luau_check(selector));
-                assert_eq!(fast_luau.0, ref_luau.0, "{phase}: Luau result mismatch for {selector:?}");
-                assert_eq!(fast_luau.1.to_bits(), ref_luau.1.to_bits(), "{phase}: Luau work clock mismatch for {selector:?}");
-            }
-        };
-
-        check_all("initial");
-
-        // Mutate between queries on the same cached Query objects and Luau selector cache (no stale cross-call state)
-        run_luau(&lua, &engine, r#"local p = Instance.new("Part"); p.Name = "Added"; p.Parent = _G.DiffM3"#);
-        check_all("after_add");
-        run_luau(&lua, &engine, r#"game:GetService("CollectionService"):AddTag(_G.DiffM3, "T2")"#);
-        check_all("after_add_tag");
-        run_luau(&lua, &engine, r#"game:GetService("CollectionService"):RemoveTag(_G.DiffP1, "T1"); _G.DiffP1.Name = "Renamed""#);
-        check_all("after_rename_untag");
-        run_luau(&lua, &engine, r#"_G.DiffF2.Parent = _G.DiffM2"#);
-        check_all("after_reparent");
-        run_luau(&lua, &engine, r#"_G.DiffP1:Destroy()"#);
-        check_all("after_destroy");
-
-        // Unparented root, empty root, and outside-root Query::matches edge cases
-        let empty_root = make_child(&engine, "Model", "EmptyUnparented", engine.world().workspace);
-        engine.state.borrow_mut().dom.detach(empty_root);
-        let q_unp = Query::parse("Part:not(Model > Part), Model:has(Part)").unwrap();
-        assert!(q_unp.descendants(&lua, &engine, empty_root).unwrap().is_empty());
-        let child_part = make_child(&engine, "Part", "OnlyChild", empty_root);
-        let (fast_unp, _) = with_visits(false, || q_unp.descendants(&lua, &engine, empty_root).unwrap());
-        let (ref_unp, _) = with_visits(true, || q_unp.descendants(&lua, &engine, empty_root).unwrap());
-        assert_eq!(fast_unp, ref_unp);
-        assert!(fast_unp.is_empty()); // excluded because parent is Model (unparented root)
-        let q_has_part = Query::parse("Model:has(Part)").unwrap();
-        assert!(!q_has_part.matches(&lua, &engine, root, empty_root).unwrap());
-        assert!(!q_has_part.matches(&lua, &engine, root, child_part).unwrap());
-        let outer = engine.state.borrow().dom.find_child(engine.world().workspace, b"OuterModel").unwrap();
-        assert!(!q_has_part.matches(&lua, &engine, root, outer).unwrap());
+            local function M(C, N, P, T) local I = Instance.new(C); I.Name, I.Parent = N, P; if T then for _, x in T do CS:AddTag(I, x) end end; return I end
+            local Outer = M("Model", "Outer", workspace, { "Outer" }); local Root = M("Model", "Root", M("Folder", "Mid", Outer, { "Mid" }), { "T1" })
+            M("Part", "OutsidePart", Outer); M("Attachment", "OutsideAtt", M("Folder", "OutsideFolder", Outer))
+            local M1 = M("Model", "M1", M("Folder", "F1", Root, { "T1" }), { "T1", "T2" }); local F2 = M("Folder", "F2", M1)
+            local P1 = M("Part", "Target", F2, { "T1" }); P1.Anchored = true; P1:SetAttribute("Flag", 2); M("Part", "Skip", M1, { "T2" }):SetAttribute("Flag", true); M("Frame", "Card", M1)
+            local M2 = M("Model", "M2", Root); M("MeshPart", "Mesh", M2, { "T1" }); M("WedgePart", "Wedge", M("Folder", "F3", M2, { "T3" })); M("Part", "RootPart", Root)
+            _G.Root, _G.M2, _G.F2, _G.P1, _G.Col = Root, M2, F2, P1, CS:CreateCollection("Model:has(> Part)", Root); assert(_G.Col:GetCount() == 1)
+        "##).unwrap().finish(&emu.lua, &emu.engine).unwrap();
+        let root = { let s = emu.engine.state.borrow(); let o = s.dom.find_child(emu.engine.world().workspace, b"Outer").unwrap(); s.dom.find_child(s.dom.find_child(o, b"Mid").unwrap(), b"Root").unwrap() };
+        let queries = ["Model:has(> BasePart)", "Folder:has(Model:has(> Frame) > Folder > Part)", "Folder:has(Model:has(Part) >> Folder > Part)",
+            "Model:not(:not(:has(Part)))", "Part:not(:not(Model:has(Frame) >> Part))", "Part:not(Model:has(Part) > Part)", "Part:not(Model:has(> Part) > Part)",
+            "Part:not(Model:has(Folder:has(Attachment)) >> Part)", "Part:not(Model:not(#Outer:has(#OutsidePart) > #Mid > Model) >> Part)",
+            "Part:not(Folder:not(Model > Folder) > Model > Part)", "Folder:not(Folder:not(Model >> Folder) >> Folder):has(Part)", "Folder:has(Folder:not(Folder:not(Model >> Folder) >> Folder))",
+            "Model:has(> Part, Folder > WedgePart, .T2)", "Model:has(Part), Folder:has(Part), Model:has(Part)",
+            "Model:has(Part[Anchored = true])", "Model:has(Part[$Flag = 2])", "Model:has(Part[Size = 1])", "Model:has(Part), Part[Size = 1]"];
+        for (phase, script) in [("init", ""), ("mutate", r#"local M4 = Instance.new("Model"); M4.Name = "M4"; Instance.new("Part").Parent = M4; M4.Parent = _G.Root; _G.F2.Parent = _G.M2; _G.P1:Destroy()"#)] {
+            if !script.is_empty() { emu.run(phase, script).unwrap().finish(&emu.lua, &emu.engine).unwrap(); emu.step(1.0 / 60.0).unwrap(); }
+            let desc = emu.engine.state.borrow().dom.descendants(root);
+            for text in queries { check_diff(&emu, root, &desc, text, &format!("{phase} {text:?}")); }
+        }
+        emu.run("ColCheck", r#"assert(_G.Col:GetCount() == 2 and #_G.Root:QueryDescendants("Model:has(> Part)") == 2)"#).unwrap().finish(&emu.lua, &emu.engine).unwrap();
+        // Organic promotion inside `root` still falls back to walking ancestors above `root`.
+        child(&emu.engine, "Part", "Leaf", chain(&emu.engine, root, 200));
+        let (res, _, _, lists) = counts(0, || Query::parse("Folder:not(#Outer:has(#OutsidePart) >> Folder) >> Folder:has(Part)").unwrap().descendants(&emu.lua, &emu.engine, root).unwrap());
+        assert!(res.is_empty() && lists == 1);
+        let unp = child(&emu.engine, "Model", "Unp", emu.engine.world().workspace);
+        emu.engine.state.borrow_mut().dom.detach(unp);
+        check_diff(&emu, unp, &[child(&emu.engine, "Part", "Only", unp)], "Part:not(Model:has(Part) > Part)", "unparented");
     }
 
-    /// Seeded differential fuzzing over random tree shapes, classes, names, and tags.
+    /// Generated selectors and random trees using high LCG bits (`seed >> 33`) across adaptive and forced-mark modes.
     #[test]
-    fn has_queries_match_reference_on_random_trees() {
-        let (lua, engine) = start_test_engine();
-        let ws = engine.world().workspace;
-        let classes = ["Folder", "Model", "Part", "MeshPart", "Frame", "TextLabel"];
-        let names = ["Alpha", "Beta", "Gamma", "Target", "Skip"];
-        let tags = ["T1", "T2", "T3"];
-        let selectors: Vec<(&str, Query)> = [
-            "Folder:has(Part)",
-            "Model:has(> BasePart)",
-            "Folder:has(Model > BasePart)",
-            "Folder:has(> Model > Part)",
-            "Folder:has(Model >> TextLabel)",
-            "Folder:has(Folder:has(Part))",
-            "Folder:has(Model:has(> Frame))",
-            "Model:not(:has(Part))",
-            "Model:has(Part:not(#Skip))",
-            "Folder:has(Model:not(:has(.T2)))",
-            "Model:has(> Part, Folder > MeshPart, .T3)",
-            "Model:has(Part):has(.T1):not(:has(.T2))",
-            "Model:has(Part), Folder:has(.T1), Model:has(Part)",
-            "> Folder:has(Part)",
-            "Folder > Model:has(> Part)",
-            "Folder >> Model:has(Part)",
-            "Model:has(Part:not(Model > Part))",
-            "Folder:has(Part:not(Workspace >> Part))",
-            "Frame:has(TextLabel:not(#Alpha))",
-            ":has(> .T1)",
-        ]
-        .into_iter()
-        .map(|s| (s, Query::parse(s).unwrap()))
-        .collect();
-
-        let mut seed: u64 = 0x5EED_CAFE_1234_5678;
-        let mut next_u64 = || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            seed
+    fn has_queries_match_reference_on_generated_selectors_and_trees() {
+        const CLASSES: [&str; 7] = ["Folder", "Model", "Part", "MeshPart", "Frame", "TextLabel", "BasePart"];
+        const NAMES: [&str; 5] = ["Alpha", "Beta", "Gamma", "Target", "Skip"];
+        const TAGS: [&str; 3] = ["T1", "T2", "T3"];
+        struct Gen { seed: u64, saw: [bool; 4] }
+        impl Gen {
+            fn next(&mut self) -> usize { self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (self.seed >> 33) as usize }
+            fn compound(&mut self, d: usize, force_has: bool, has_earlier: bool, not_earlier: bool) -> String {
+                let mut out = String::new();
+                if !self.next().is_multiple_of(4) { out.push_str(CLASSES[self.next() % 7]); }
+                if self.next().is_multiple_of(5) { out.push_str(&format!("#{}", NAMES[self.next() % 5])); }
+                if self.next().is_multiple_of(4) { out.push_str(&format!(".{}", TAGS[self.next() % 3])); }
+                if d > 0 && self.next().is_multiple_of(3) {
+                    if d >= 2 && self.next().is_multiple_of(4) {
+                        self.saw[0] = true;
+                        out.push_str(&format!(":not(:not({}))", self.list(d - 2, false, false, true, false).0));
+                    } else {
+                        let fm = not_earlier && self.next().is_multiple_of(2);
+                        let (s, multi) = self.list(d - 1, false, false, true, fm);
+                        self.saw[2] |= not_earlier && multi;
+                        out.push_str(&format!(":not({s})"));
+                    }
+                }
+                if d > 0 && (force_has || self.next().is_multiple_of(3)) {
+                    self.saw[1] |= has_earlier;
+                    out.push_str(&format!(":has({})", self.list(d - 1, false, true, false, false).0));
+                }
+                if out.is_empty() { CLASSES[self.next() % 7].into() } else { out }
+            }
+            fn list(&mut self, d: usize, force_has: bool, in_has: bool, in_not: bool, force_multi: bool) -> (String, bool) {
+                let arms = if self.next().is_multiple_of(3) { 2 } else { 1 };
+                let (mut parts, mut child_arm, mut desc_arm, mut any_multi) = (Vec::with_capacity(arms), false, false, false);
+                for arm in 0..arms {
+                    let steps = if force_multi { 2 + (self.next() % 2) } else { 1 + (self.next() % 3) };
+                    any_multi |= steps >= 2;
+                    let mut s = match self.next() % 3 { 1 => { child_arm = true; "> " } 2 => { desc_arm = true; ">> " } _ => { desc_arm = true; "" } }.to_string();
+                    for i in 0..steps {
+                        if i > 0 { s.push_str(if self.next().is_multiple_of(2) { " > " } else { " >> " }); }
+                        let earlier = i + 1 < steps;
+                        s.push_str(&self.compound(d, force_has && arm == 0 && !earlier, in_has && earlier, in_not && earlier));
+                    }
+                    parts.push(s);
+                }
+                self.saw[3] |= in_has && child_arm && desc_arm;
+                (parts.join(", "), any_multi)
+            }
+        }
+        let emu = emulator();
+        let mut rng = Gen { seed: 0x5EED_CAFE_1234_5678, saw: [false; 4] };
+        let spawn = |g: &mut Gen, parent: InstanceId| {
+            let id = child(&emu.engine, CLASSES[g.next() % 6], NAMES[g.next() % 5], parent);
+            if g.next().is_multiple_of(3) { crate::instance::add_tag(&mut emu.engine.state.borrow_mut(), id, crate::value::Str::from(TAGS[g.next() % 3])); }
+            id
         };
-
-        for trial in 0..16 {
-            let root = make_child(&engine, classes[(next_u64() as usize) % classes.len()], &format!("RandRoot{trial}"), ws);
+        for trial in 0usize..10 {
+            let outer = spawn(&mut rng, emu.engine.world().workspace);
+            let mid = spawn(&mut rng, outer);
+            let mut sibs = vec![spawn(&mut rng, outer)];
+            for _ in 0..6 { let p = sibs[rng.next() % sibs.len()]; sibs.push(spawn(&mut rng, p)); }
+            let root = spawn(&mut rng, mid);
             let mut nodes = vec![root];
-            let count = 20 + ((next_u64() as usize) % 50);
-            for i in 0..count {
-                // Mix deep chains and wide fanouts across trials
-                let parent = if trial % 3 == 0 && nodes.len() > 1 && (next_u64() % 4 != 0) {
-                    *nodes.last().unwrap()
-                } else {
-                    nodes[(next_u64() as usize) % nodes.len()]
-                };
-                let class = classes[(next_u64() as usize) % classes.len()];
-                let name = names[(next_u64() as usize) % names.len()];
-                let id = make_child(&engine, class, name, parent);
-                if next_u64() % 3 == 0 {
-                    let tag = tags[(next_u64() as usize) % tags.len()];
-                    let mut state = engine.state.borrow_mut();
-                    state.dom.at_mut(id).cold_mut().tags.push(crate::value::Str::from(tag));
-                }
-                if i % 5 == 0 && next_u64() % 2 == 0 {
-                    let tag = tags[(next_u64() as usize) % tags.len()];
-                    let mut state = engine.state.borrow_mut();
-                    let held = &mut state.dom.at_mut(id).cold_mut().tags;
-                    if !held.iter().any(|t| t.as_bytes() == tag.as_bytes()) {
-                        held.push(crate::value::Str::from(tag));
-                    }
-                }
-                nodes.push(id);
+            for _ in 0..(16 + (rng.next() % 24)) {
+                let p = if trial.is_multiple_of(3) && nodes.len() > 1 && !rng.next().is_multiple_of(4) { *nodes.last().unwrap() } else { nodes[rng.next() % nodes.len()] };
+                nodes.push(spawn(&mut rng, p));
             }
+            for _ in 0..25 { let text = rng.list(2, true, false, false, false).0; check_diff(&emu, root, &nodes[1..], &text, &format!("t{trial} {text:?}")); }
+            emu.engine.state.borrow_mut().dom.detach(outer);
+        }
+        assert_eq!(rng.saw, [true; 4], "missing generated shapes");
+    }
 
-            for (text, query) in &selectors {
-                let (fast, _) = with_visits(false, || query.descendants(&lua, &engine, root).unwrap());
-                let (reference, _) = with_visits(true, || query.descendants(&lua, &engine, root).unwrap());
-                assert_eq!(fast, reference, "trial {trial} descendants mismatch for {text:?}");
-                for &id in &nodes[1..] {
-                    let (m_fast, _) = with_visits(false, || query.matches(&lua, &engine, root, id).unwrap());
-                    let (m_ref, _) = with_visits(true, || query.matches(&lua, &engine, root, id).unwrap());
-                    assert_eq!(m_fast, m_ref, "trial {trial} matches mismatch for {text:?}");
-                }
+    /// Multi-tail `>>` climbs (including failing ancestors), isolated early hosts in an unrelated sea, and single-arm
+    /// branching `:has(> .A > .B >> Part)` stay linear and exact across adaptive, reference, and forced-mark modes.
+    #[test]
+    fn has_climb_stop_and_isolated_host_bound_visits_and_match_reference() {
+        let emu = emulator();
+        let (lua, eng, ws) = (&*emu.lua, &emu.engine, emu.engine.world().workspace);
+        let run = |s: &str, root, mode| counts(mode, || Query::parse(s).unwrap().descendants(lua, eng, root).unwrap());
+
+        // 1. Multi-tail `>` + `>>` climbs and pure failing ancestors promote organically and stay O(D) (not O(D^2)).
+        let multi = child(eng, "Folder", "MultiTail", ws);
+        chain(eng, multi, 1000);
+        for (text, want_len) in [
+            ("Folder:has(> Folder >> Folder >> Folder >> Folder >> Folder)", 995),
+            ("Folder:has(> Folder > Folder > Folder > Folder >> Folder)", 995),
+            ("Folder:has(Model >> Folder)", 0),
+        ] {
+            let ((a, av, _, al), (f, fv, _, fl)) = (run(text, multi, 0), run(text, multi, 2));
+            assert!(a.len() == want_len && a == f && al == 1 && fl == 1 && av <= 15_000 && fv <= 15_000, "{text}: av={av} fv={fv} al={al}");
+        }
+        // Failing spine ancestors alongside early `Model > Folder` side branches stay O(D) under forced marks too.
+        let spine = child(eng, "Folder", "FailingSpine", ws);
+        let mut cur = spine;
+        for i in 0..1000 {
+            let f = child(eng, "Folder", &format!("S{i}"), cur);
+            let m = child(eng, "Model", &format!("M{i}"), f);
+            child(eng, "Folder", &format!("L{i}"), m);
+            cur = f;
+        }
+        let ((sa, sav, _, _), (sf, sfv, _, sfl)) = (run("Folder:has(Model >> Folder)", spine, 0), run("Folder:has(Model >> Folder)", spine, 2));
+        assert!(sa.len() == 1000 && sa == sf && sfl == 1 && sav <= 20_000 && sfv <= 20_000, "spine: sav={sav} sfv={sfv}");
+
+        // 2. Isolated first Model (200 Frames) before an unrelated 1,000-Folder sea stays direct (0 marks, stock visits).
+        let sea_root = child(eng, "Folder", "SeaRoot", ws);
+        let host = child(eng, "Model", "Host1", sea_root);
+        for i in 0..200 { child(eng, "Frame", &format!("HF{i}"), host); }
+        chain(eng, child(eng, "Folder", "Sea", sea_root), 1000);
+        for text in ["Model:has(Part)", "Model:has(Folder:has(Part))", "Model:has(> Folder >> Folder)"] {
+            let ((out, v, m, l), (r_out, r_v, _, _)) = (run(text, sea_root, 0), run(text, sea_root, 1));
+            assert!(out.is_empty() && out == r_out && m == 0 && l == 0 && v == r_v && v <= 1_500, "{text}: v={v} r_v={r_v} l={l}");
+        }
+        // Nested `:has` and `>>` climbs inside an isolated Model still consume credit and promote in O(D).
+        let deep_m = child(eng, "Folder", "DeepModelRoot", ws);
+        chain(eng, child(eng, "Model", "DeepModel", deep_m), 500);
+        for text in ["Model:has(Folder:has(Part))", "Model:has(TextLabel >> Folder >> Folder)"] {
+            let (out, v, m, l) = run(text, deep_m, 0);
+            assert!(out.is_empty() && m == 0 && l >= 1 && v <= 6_000, "{text}: v={v} l={l}");
+        }
+
+        // 3. Single-arm branching `:has(> .A > .B >> Part)` across two sibling branches: P1 marks `mid`,
+        // P2 hits `mid` again at `b2` and must keep climbing to `a2` (which also has `.B`) to mark `outer`.
+        let br = child(eng, "Folder", "BranchRoot", ws);
+        let outer = child(eng, "Folder", "Outer", br);
+        let mid = child(eng, "Folder", "Mid", outer);
+        child(eng, "Frame", "EarlyDirect", mid);
+        let a1 = child(eng, "Folder", "A1", mid);
+        let b1 = child(eng, "Folder", "B1", a1);
+        child(eng, "Part", "P1", b1);
+        let a2 = child(eng, "Folder", "A2", mid);
+        let b2 = child(eng, "Folder", "B2", a2);
+        child(eng, "Part", "P2", b2);
+        for (id, tag) in [(mid, "A"), (a1, "A"), (b1, "B"), (a2, "A"), (a2, "B"), (b2, "B")] {
+            crate::instance::add_tag(&mut eng.state.borrow_mut(), id, crate::value::Str::from(tag));
+        }
+        for text in ["Folder:has(> .A > .B >> Part)", "Folder:has(> Frame, > .A > .B >> Part)", "Folder:has(> .A > .B >> Part, > Frame)"] {
+            for mode in [0, 1, 2] {
+                assert_eq!(run(text, br, mode).0, [outer, mid], "{text} mode={mode}");
             }
-            engine.state.borrow_mut().dom.detach(root);
         }
     }
 
-    /// Deep trees must never overflow the call stack during bottom-up :has(), multi-step :not(), or Query::matches.
+    /// Early nested host groups (4 nested Models with variable Frame leaf counts) before an unrelated sea stay direct
+    /// via the deferred tree-size lower bound, while dominant host nesting with no unrelated sea promotes in O(N).
     #[test]
-    fn has_queries_are_stack_safe_on_deep_chains() {
-        let (lua, engine) = start_test_engine();
-        let ws = engine.world().workspace;
-        let root = make_child(&engine, "Folder", "StackSafeRoot", ws);
-        let mut cur = root;
-        let mut first = root;
-        for i in 0..6000 {
-            cur = make_child(&engine, "Folder", &format!("D{i}"), cur);
-            if i == 0 {
-                first = cur;
-            }
+    fn has_deferred_budget_keeps_early_nested_hosts_direct_and_promotes_dominant_nesting() {
+        let emu = emulator();
+        let (lua, eng, ws) = (&*emu.lua, &emu.engine, emu.engine.world().workspace);
+        let run = |s: &str, root, mode| counts(mode, || Query::parse(s).unwrap().descendants(lua, eng, root).unwrap());
+        let q = "Model:has(Folder:has(Part))";
+
+        // 4 nested early Models with variable Frame counts before a 2k unrelated sea (500 Folders x 3 Parts): stays direct.
+        let root = child(eng, "Folder", "Nested4Sea", ws);
+        let host_leaf = (0..4).fold(root, |p, i| child(eng, "Model", &format!("Host{i}"), p));
+        let sea = child(eng, "Folder", "UnrelatedSea", root);
+        for g in 0..500 {
+            let sub = child(eng, "Folder", &format!("Sub{g}"), sea);
+            for p in ["A", "B", "C"] { child(eng, "Part", p, sub); }
         }
-        make_child(&engine, "Part", "BottomPart", cur);
+        let mut frames = 0usize;
+        for (target, max_v) in [(50, 2_500), (100, 2_800), (200, 3_300)] {
+            while frames < target { child(eng, "Frame", &format!("HF{frames}"), host_leaf); frames += 1; }
+            let ((out, v, m, l), (r_out, r_v, _, _)) = (run(q, root, 0), run(q, root, 1));
+            assert!(out.is_empty() && out == r_out && m == 0 && l == 0 && v == r_v && v <= max_v, "frames={target}: v={v} r_v={r_v} l={l}");
+        }
+        assert!(run(q, root, 2).0.is_empty());
 
-        let q3 = Query::parse("Folder:has(Folder:has(Folder:has(Part)))").unwrap();
-        let found3 = q3.descendants(&lua, &engine, root).unwrap();
-        assert_eq!(found3.len(), 5998);
-        assert!(q3.matches(&lua, &engine, root, first).unwrap());
+        // Scaling past any fixed small constant threshold: 500 Frames (2,006 direct visits) before a larger sea stays direct.
+        for g in 0..2000 { child(eng, "Folder", &format!("Extra{g}"), sea); }
+        while frames < 500 { child(eng, "Frame", &format!("HF{frames}"), host_leaf); frames += 1; }
+        let ((out, v, m, l), (r_out, r_v, _, _)) = (run(q, root, 0), run(q, root, 1));
+        assert!(out.is_empty() && out == r_out && m == 0 && l == 0 && v == r_v && v <= 7_000, "frames=500: v={v} r_v={r_v} l={l}");
 
-        let q_not_has = Query::parse("Folder:not(:has(Part))").unwrap();
-        assert!(q_not_has.descendants(&lua, &engine, root).unwrap().is_empty());
-
-        let q_not_ws = Query::parse("Folder:has(Part:not(Workspace >> Part))").unwrap();
-        assert!(q_not_ws.descendants(&lua, &engine, root).unwrap().is_empty());
-    }
-
-    /// CollectionService:CreateCollection uses query::collect_once and query::matches with :has() selectors.
-    #[test]
-    fn collection_service_works_with_has_selectors() {
-        let (lua, engine) = start_test_engine();
-        run_luau(
-            &lua,
-            &engine,
-            r#"
-            local CS = game:GetService("CollectionService")
-            local Root = Instance.new("Folder")
-            Root.Parent = workspace
-            local M1 = Instance.new("Model"); M1.Name = "M1"; M1.Parent = Root
-            local M2 = Instance.new("Model"); M2.Name = "M2"; M2.Parent = Root
-            local Sub = Instance.new("Folder"); Sub.Parent = M2
-            Instance.new("Part").Parent = M1
-            Instance.new("Part").Parent = Sub
-
-            local Col = CS:CreateCollection("Model:has(> Part)", Root)
-            assert(Col:GetCount() == 1, "expected 1 direct-child match, got " .. tostring(Col:GetCount()))
-            local M3 = Instance.new("Model"); M3.Name = "M3"
-            Instance.new("Part").Parent = M3
-            M3.Parent = Root
-            _G.Col = Col
-            _G.Root = Root
-            "#,
-        );
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-        run_luau(
-            &lua,
-            &engine,
-            r#"
-            assert(_G.Col:GetCount() == 2, "expected 2 after M3 attached, got " .. tostring(_G.Col:GetCount()))
-            assert(#_G.Root:QueryDescendants("Model:has(> Part)") == 2)
-            "#,
-        );
+        // Dominant nesting without an unrelated sea (60 nested Models + 50 Frames) still promotes cleanly in O(N).
+        let dom_root = child(eng, "Folder", "DominantModels", ws);
+        let deep_host = (0..60).fold(dom_root, |p, i| child(eng, "Model", &format!("DM{i}"), p));
+        for i in 0..50 { child(eng, "Frame", &format!("DF{i}"), deep_host); }
+        let ((out, v, m, l), (r_out, r_v, _, _)) = (run(q, dom_root, 0), run(q, dom_root, 1));
+        assert!(out.is_empty() && out == r_out && m == 0 && l >= 1 && v <= 1_000 && r_v > 4_000, "dominant: v={v} r_v={r_v} l={l}");
     }
 }
