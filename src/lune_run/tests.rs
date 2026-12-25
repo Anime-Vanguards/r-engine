@@ -374,6 +374,47 @@ print(back.Name, back.Transparency, (pcall(function() return back.ColorMap end))
     assert_eq!(out.output.trim(), "D\t0.5\tfalse");
 }
 
+/// The codes and the order of what prints are Lune 0.10.2's, its release run on the same scripts
+#[test]
+fn lune_an_error_nothing_caught_exits_1() {
+    let dir = std::env::temp_dir().join(format!("r-engine-lune-uncaught-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let cases: &[(&str, i32, &[&str])] = &[
+        ("error('boom')", 1, &["boom"]),
+        ("task.wait(0.01) error('boom')", 1, &["boom"]),
+        ("task.spawn(function() error('boom') end) print('after')", 1, &["boom", "after"]),
+        ("task.defer(function() error('boom') end) print('after')", 1, &["after", "boom"]),
+        ("task.delay(0.01, function() error('boom') end) print('after')", 1, &["after", "boom"]),
+        ("task.spawn(function() task.wait(0.01) error('boom') end) task.wait(0.05) print('end')", 1, &["boom", "end"]),
+        ("coroutine.resume(coroutine.create(function() task.wait(0.01) error('boom') end)) print('after')", 1, &["after", "boom"]),
+        // (the error is the task's: a pcall around the spawn catches nothing)
+        ("print(pcall(function() task.spawn(function() error('boom') end) return 'fine' end))", 1, &["boom", "true\tfine"]),
+        // what the script catches or cancels, and a task given an ended thread, is no failure
+        ("task.spawn(function() task.wait(0.01) print((pcall(error, 'boom'))) end)", 0, &["false"]),
+        ("print((coroutine.resume(coroutine.create(function() error('boom') end))))", 0, &["false"]),
+        ("task.cancel(task.delay(0.01, function() error('boom') end)) print('end')", 0, &["end"]),
+        ("local Ended = coroutine.create(function() end) coroutine.resume(Ended) task.spawn(Ended) task.defer(Ended) print('end')", 0, &["end"]),
+        // process.exit's code stands whatever was raised before it, and nothing runs after it
+        ("task.spawn(function() error('boom') end) task.wait(0.01) process.exit(0)", 0, &["boom"]),
+        ("task.spawn(function() error('boom') end) task.wait(0.01) process.exit(3)", 3, &["boom"]),
+        ("task.defer(function() error('boom') end) process.exit(0)", 0, &[]),
+        ("task.spawn(function() process.exit(5) end) task.wait(0.01) error('boom')", 5, &[]),
+    ];
+    for (index, (source, code, printed)) in cases.iter().enumerate() {
+        let script = dir.join(format!("case-{index}.luau"));
+        fs::write(&script, format!("local task, process = require('@lune/task'), require('@lune/process')\n{source}\n")).unwrap();
+        let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
+        assert_eq!(out.code, *code, "{source}: {:?}", out.output);
+        assert_eq!(out.output.contains("boom"), printed.contains(&"boom"), "{source}: {:?}", out.output);
+        let mut rest = out.output.as_str();
+        for text in *printed {
+            let at = rest.find(text).unwrap_or_else(|| panic!("{source}: no {text:?} in its place in {:?}", out.output));
+            rest = &rest[at + text.len()..];
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn lune_runner_roblox_datatypes_instance_identity_and_env_isolation() {
     let dir = crate::test_temp::Temp::new("lune-compat");

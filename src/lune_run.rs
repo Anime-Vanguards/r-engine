@@ -273,7 +273,7 @@ static BYTECODE_CACHE: OnceLock<RwLock<FxHashMap<u64, Vec<CachedBytecode>>>> = O
 #[derive(Clone)]
 struct CachedProcessOutput {
     ok: bool,
-    code: i32,
+    pub code: i32,
     stdout: Arc<[u8]>,
     stderr: Arc<[u8]>,
 }
@@ -294,7 +294,8 @@ enum CachedStat {
 }
 
 impl CachedStat {
-    fn as_str(self) -> &'static str {
+    #[doc(hidden)]
+    pub fn as_str(self) -> &'static str {
         match self {
             CachedStat::File => "file",
             CachedStat::Dir => "dir",
@@ -728,7 +729,8 @@ pub fn parse_immutable_git_show(program: &str, args: &[String]) -> Option<String
 // Output sink & per-VM runtime state
 // ---------------------------------------------------------------------------
 
-struct OutputSink {
+#[doc(hidden)]
+pub struct OutputSink {
     capture: bool,
     buf: RefCell<String>,
 }
@@ -858,8 +860,10 @@ impl TaskQueue {
 
 struct LuneRuntime {
     trace: RefCell<TraceState>,
-    output: OutputSink,
+    pub output: OutputSink,
     exit_code: Cell<Option<i32>>,
+    /// A thread raised an error nothing caught: the run exits 1 unless the script names a code ([`LuneRuntime::code`])
+    errored: Cell<bool>,
     tasks: RefCell<TaskQueue>,
     module_cache: RefCell<FxHashMap<String, LuaRegistryKey>>,
     loading: RefCell<FxHashSet<String>>,
@@ -898,6 +902,32 @@ impl LuneRuntime {
             None => Arc::from(os_read_dir(raw_path)?.into_boxed_slice()),
         };
         Ok((norm, entries))
+    }
+
+    /// Runs a thread of the task library until it yields or ends. Every task is resumed here, so an error nothing caught is always
+    /// printed and counted, and the other tasks go on; a thread that runs or has ended is passed over. Lune 0.10.2 does the same
+    /// (lune-org/lune v0.10.2: the error callback of crates/lune/src/rt/runtime.rs).
+    /// Err only for `process.exit`, which ends the threads waiting for this one too.
+    fn run_thread(&self, thread: &LuaThread, args: LuaMultiValue) -> LuaResult<()> {
+        if matches!(thread.status(), LuaThreadStatus::Running | LuaThreadStatus::Finished | LuaThreadStatus::Error) {
+            return Ok(());
+        }
+        let Err(err) = thread.resume::<LuaMultiValue>(args) else { return Ok(()) };
+        if self.exit_code.get().is_some() {
+            return Err(err);
+        }
+        self.uncaught(&err);
+        Ok(())
+    }
+
+    fn uncaught(&self, err: &LuaError) {
+        self.output.write_stderr(&format!("{err}\n"));
+        self.errored.set(true);
+    }
+
+    /// The run's exit code: the one `process.exit` was given, else 1 after an error nothing caught, else 0.
+    fn code(&self) -> i32 {
+        self.exit_code.get().unwrap_or(i32::from(self.errored.get()))
     }
 }
 
@@ -2354,12 +2384,7 @@ fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
                 return Err(LuaError::runtime("missing argument #1 to 'task.spawn'"));
             };
             let thread = to_thread(lua, target, "spawn")?;
-            if let Err(err) = thread.resume::<LuaMultiValue>(args) {
-                if r.exit_code.get().is_some() {
-                    return Err(err);
-                }
-                r.output.write_stderr(&format!("{err}\n"));
-            }
+            r.run_thread(&thread, args)?;
             Ok(thread)
         })?,
     )?;
@@ -2452,14 +2477,8 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         let next_deferred = rt.tasks.borrow_mut().deferred.pop_front();
         if let Some((thread, args)) = next_deferred {
             let cancelled = rt.tasks.borrow_mut().cancelled.remove(&thread.to_pointer());
-            if !cancelled && thread.status() == LuaThreadStatus::Resumable {
-                let mv = LuaMultiValue::from_vec(args);
-                if let Err(err) = thread.resume::<LuaMultiValue>(mv) {
-                    if rt.exit_code.get().is_some() {
-                        return Ok(());
-                    }
-                    rt.output.write_stderr(&format!("{err}\n"));
-                }
+            if !cancelled {
+                rt.run_thread(&thread, LuaMultiValue::from_vec(args))?;
             }
             continue;
         }
@@ -2482,12 +2501,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         } else {
             LuaMultiValue::from_vec(timer.args)
         };
-        if let Err(err) = timer.thread.resume::<LuaMultiValue>(mv) {
-            if rt.exit_code.get().is_some() {
-                return Ok(());
-            }
-            rt.output.write_stderr(&format!("{err}\n"));
-        }
+        rt.run_thread(&timer.thread, mv)?;
     }
     Ok(())
 }
@@ -2759,6 +2773,7 @@ pub fn run_one(
         trace: RefCell::new(TraceState::new(trace_enabled)),
         output: OutputSink::new(capture_output),
         exit_code: Cell::new(None),
+        errored: Cell::new(false),
         tasks: RefCell::new(TaskQueue::new()),
         module_cache: RefCell::new(FxHashMap::default()),
         loading: RefCell::new(FxHashSet::default()),
@@ -2861,17 +2876,12 @@ pub fn run_one(
                 drain_tasks(&rt)?;
                 Ok(())
             })();
-            match run_res {
-                Ok(()) => rt.exit_code.get().unwrap_or(0),
-                Err(err) => {
-                    if let Some(code) = rt.exit_code.get() {
-                        code
-                    } else {
-                        rt.output.write_stderr(&format!("{err}\n"));
-                        1
-                    }
-                }
+            if let Err(err) = run_res
+                && rt.exit_code.get().is_none()
+            {
+                rt.uncaught(&err);
             }
+            rt.code()
         }
     };
 
