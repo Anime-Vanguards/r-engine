@@ -1771,7 +1771,13 @@ impl Joints {
         self.unsettled = None;
         let mut joined = None;
         let found = match kept {
-            [Some(first), Some(second)] if Rc::ptr_eq(&first, &second) => first,
+            [Some(first), Some(second)] if Rc::ptr_eq(&first, &second) => {
+                // (a link closing a cycle can change paths or claims, and an un-derived WeldConstraint has not taken its parts'
+                // relative CFrame yet: the component is neither settled nor known to be derived)
+                first.derived.set(false);
+                first.settled.set(false);
+                first
+            }
             [first, second] => {
                 let size = |kept: &Option<Rc<Component>>| kept.as_ref().map_or(1, |found| found.size());
                 let (into, from, from_part) = if size(&first) >= size(&second) { (first, second, parts[1]) } else { (second, first, parts[0]) };
