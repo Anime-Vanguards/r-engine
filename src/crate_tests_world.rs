@@ -19,6 +19,11 @@ pub use r_engine::*;
 pub use r_engine_test_help::test_temp;
 pub mod world {
     pub use ::mlua::prelude::Lua;
+    pub use ::rbx_dom_weak::types::Variant;
+    pub use r_engine::InstanceId;
+    pub use r_engine::State;
+    pub use r_engine::derived;
+    pub use r_engine::value::Value;
     pub use r_engine::world::*;
     pub(crate) mod model_bounds_tests;
     pub(crate) mod tests;
