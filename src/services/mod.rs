@@ -886,6 +886,10 @@ const SERVICE_VALUES: &[(&str, &str, f64)] = &[
 /// and fires Changed and its signal only when it changes it (tools/parity/probes/gui_screen.luau).
 const SERVICE_FLAGS: &[(&str, &str, bool)] = &[
     ("GuiService", "TouchControlsEnabled", true),
+    // Studio 0.747, keyboard-and-mouse and gamepad clients and server (engine_data_methods). Store these so the
+    // selection setter and property change comparisons see the same initial values as scripts.
+    ("GuiService", "GuiNavigationEnabled", true),
+    ("GuiService", "AutoSelectGuiEnabled", true),
     // (the one service that is not Archivable: starting.rs's measurements)
     ("JointsService", "Archivable", false),
 ];
@@ -2307,18 +2311,41 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
             let value = settings.preferred_transparency.unwrap_or(1.0);
             behaviors.add_getter(gui, n, getter(move |_, _, _| Ok(LuaValue::Number(value))));
         }
-        // (true until a script writes them: a 0.747 playing client, on keyboard-and-mouse and gamepad devices, and its server read
-        // both true, where the dump's defaults are false; measured, tools/parity/probes/engine_data_methods.luau)
-        for member in ["GuiNavigationEnabled", "AutoSelectGuiEnabled"] {
-            if let Some(n) = name(reflection, member) {
-                behaviors.add_getter(gui, n, getter(move |_, engine, id| {
-                    let written = match engine.state.borrow().dom.at(id).stored(n) {
-                        Some(Value::Bool(flag)) => Some(*flag),
-                        _ => None,
-                    };
-                    Ok(LuaValue::Boolean(written.unwrap_or(true)))
-                }));
-            }
+        // A playing client's direct selection writes. A host doing its own navigation can replace this setter.
+        // Creator Hub GuiObject.SelectionGained / SelectionLost and GuiNavigationDirection.None (a script's change).
+        if !options.server() && !options.edit_mode()
+            && let (Some(selected), Some(navigation), Some(gained), Some(lost), Some(direction)) = (
+                name(reflection, "SelectedObject"), name(reflection, "GuiNavigationEnabled"), name(reflection, "SelectionGained"),
+                name(reflection, "SelectionLost"), reflection.enum_item("GuiNavigationDirection", "None"),
+            )
+        {
+            behaviors.add_setter(gui, selected, Rc::new(move |lua, engine, id, value| {
+                // Instance writes have already passed the reflected GuiObject cast (lua::instance).
+                let next = crate::lua::instance_id(&value);
+                let mut state = engine.state.borrow_mut();
+                let previous = state.dom.at(id).stored(selected).cloned();
+                if !core::raw_set_silent(&mut state, &engine.reflection, id, selected, next.map_or(Value::Nil, Value::Instance)) {
+                    return Ok(());
+                }
+                let old = previous.as_ref().and_then(Value::as_instance)
+                    .filter(|&object| state.dom.get(object).is_some_and(|node| !node.has(flags::DESTROYED)));
+                if old.is_none() && next.is_some() && matches!(state.dom.raw_get(id, navigation), Some(Value::Bool(true))) {
+                    // U-CAS-NAV-CANCEL (context_actions): handlers read the new selection before the write's events.
+                    drop(state);
+                    context_actions::selection_started(lua, engine)?;
+                    state = engine.state.borrow_mut();
+                    if state.dom.at(id).stored(selected).and_then(Value::as_instance) != next {
+                        return Ok(()); // a handler selected something else
+                    }
+                }
+                core::notify_changed(&mut state, &engine.reflection, &engine.hooks.borrow(), id, selected, previous);
+                for (object, event) in [(old, lost), (next, gained)] {
+                    if let Some(object) = object && core::has_event_handlers(&state, object, event) {
+                        core::fire_event(&mut state, object, event, vec![Value::EnumItem(direction)]);
+                    }
+                }
+                Ok(())
+            }));
         }
         // (UserInputService.ModalEnabled written sets TouchControlsEnabled to its opposite at once, with Changed and the property
         // signal: a 0.747 playing client and its server, two sessions, tools/parity/probes/gui_screen.luau `modal`)
@@ -2366,7 +2393,7 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 Ok(none())
             }));
         }
-        // (not kept: SelectedObject unset)
+        // (no automatic selection search or group registry)
         for (member, params) in [("Select", NONE), ("AddSelectionParent", FIRST)] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(gui, n, strings(params, unemulated("GuiService", member)));

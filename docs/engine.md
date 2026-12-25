@@ -585,6 +585,12 @@ Calibrated against Studio 0.747 (`src/animation/curve_golden/`):
 
 ## Input actions (`src/services/input_actions.rs`)
 
+On a playing client, assigning `GuiService.SelectedObject` changes focus.
+The previous live object receives `SelectionLost` and the new object receives
+`SelectionGained`, with `Enum.GuiNavigationDirection.None` for a scripted
+change. Repeating the same assignment sends neither event. This does not
+implement directional search or `GuiService:Select`.
+
 Matches playing-client behavior (`input_actions.luau`, `input_action_resets.luau`):
 - `InputAction:GetState()` returns type defaults (`Bool`: `false`, `Direction1D`: `0`, `Direction2D`: `(0, 0)`, `Direction3D`: `(0, 0, 0)`, `ViewportPosition`: `(-1, -1)`; Studio 0.751's `CFrame`, which the reference does not list, acts as a `Bool`: `false`, set by `Fire(true)`, and a CFrame, Vector3 or number fails with a Bool's error, recording parity/input_actions, 2026-12-17; what a device binding does with one is not recorded, so none drives it). State changes update immediately and queue deferred `Pressed`/`Released` (for `Bool`) followed by `StateChanged(state)`.
 - **Device input beyond keys:** a host hands over a pressed GuiButton (`deliver_button`: `InputBinding.UIButton` holds a `Bool` action, `UIModifier` gates its binding), a thumbstick (`deliver_stick`: `Direction2D`, times `Vector2Scale` and `Scale`) and a pointer (`deliver_position`: `ViewportPosition` by `MousePosition` or `TouchPosition`), as the reference describes them. `InputAction.PreferredBinding` is the first binding of the device `UserInputService.PreferredInput` names; a binding with a `UIButton` or a touch `KeyCode` counts as the touch screen's, r-engine's own reading.

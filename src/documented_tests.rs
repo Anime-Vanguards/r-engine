@@ -1377,6 +1377,62 @@ fn orientation_and_sensor_getters_answer_as_recorded() {
     assert_eq!(missing, NOTHING);
 }
 
+/// GuiNavigationDirection.None applies to selection "modified by a script". The navigation cancellations follow the
+/// client measurements in context_actions_tests (U-CAS-NAV-CANCEL), here through the actual property write.
+#[test]
+fn scripted_selection_notifies_buttons_and_cancels_on_navigation_start() {
+    let missing = run(
+        client(),
+        r##"
+        local Gui = game:GetService("GuiService")
+        local Actions = game:GetService("ContextActionService")
+        local Screen = Instance.new("ScreenGui", game:GetService("Players").LocalPlayer.PlayerGui)
+        local A, B = Instance.new("TextButton", Screen), Instance.new("TextButton", Screen)
+        B.Position = UDim2.fromOffset(150, 0)
+        local Events, Cancels, Changes = {}, {}, 0
+        for Name, Button in { A = A, B = B } do
+            Button.SelectionGained:Connect(function(Direction)
+                assert(Direction == Enum.GuiNavigationDirection.None)
+                table.insert(Events, Name .. "+")
+            end)
+            Button.SelectionLost:Connect(function(Direction)
+                assert(Direction == Enum.GuiNavigationDirection.None)
+                table.insert(Events, Name .. "-")
+            end)
+        end
+        Gui:GetPropertyChangedSignal("SelectedObject"):Connect(function() Changes += 1 end)
+        Actions:BindAction("Jump", function(_, State)
+            if State == Enum.UserInputState.Cancel then table.insert(Cancels, Gui.SelectedObject) end
+        end, false, Enum.KeyCode.ButtonA)
+        assert(not pcall(function() Gui.SelectedObject = Screen end))
+        Gui.SelectedObject = A
+        assert(#Cancels == 1 and Cancels[1] == A)
+        Gui.SelectedObject = A
+        Gui.SelectedObject = B
+        Gui.SelectedObject = nil
+        Gui.SelectedObject = nil
+        task.wait()
+        assert(Changes == 3 and #Cancels == 1 and Gui.SelectedObject == nil)
+        assert(table.concat(Events, " ") == "A+ A- B+ B-", table.concat(Events, " "))
+        local NavigationChanges = 0
+        Gui:GetPropertyChangedSignal("GuiNavigationEnabled"):Connect(function() NavigationChanges += 1 end)
+        Gui.GuiNavigationEnabled = true
+        Gui.GuiNavigationEnabled = false
+        Gui.SelectedObject = A
+        Gui.GuiNavigationEnabled = true
+        Gui.SelectedObject = B
+        assert(#Cancels == 1)
+        Gui.SelectedObject = nil
+        Gui.SelectedObject = B
+        assert(#Cancels == 2 and Cancels[2] == B)
+        task.wait()
+        assert(NavigationChanges == 2)
+        "##,
+        0.2,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
 /// UserInputService:GetStringForKeyCode is empty for the micro gamepad's and the TV remote's buttons and for a thumbstick's directions, with
 /// a gamepad connected or not, where the other gamepad KeyCodes have a name (recordings parity/glyphs_all_keys/2026-12-20-075513-f6001c, an
 /// unmodified Studio 0.752.400 play test, and automation/client/glyphs_all_keys_pad/20261220T063602)
