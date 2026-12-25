@@ -92,9 +92,6 @@ fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain:
 }
 
 pub fn install(engine: &Rc<Engine>) {
-    if !voxels_on() {
-        return;
-    }
     let (Some(terrain), Some(materials)) = (engine.reflection.class_id("Terrain"), Materials::of(engine)) else { return };
     let materials = Rc::new(materials);
     // (a TerrainRegion's cells go with its instance: they can be 8 MB a copy)

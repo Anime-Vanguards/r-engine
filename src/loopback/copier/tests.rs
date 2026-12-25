@@ -6,7 +6,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use mlua::prelude::*;
 
-use super::{Key, Wire, capture_all, capture_table, rebuild_table};
+use super::{Key, Wire, capture_iter, capture_table, rebuild_table};
 use crate::{Emulator, Engine, Options, lua::bindable::{self, Refused, Tally}, mount::ProjectSpec};
 
 fn harness() -> (Emulator, LuaTable) {
@@ -132,7 +132,7 @@ fn colliding_dicts_and_unsupported_values_match_typed_copier() {
     let args: Vec<LuaValue> = emu.lua
         .load(r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, Enum.Material.Wood }, CFrame.new(9, 8, 7), { s = SharedTable.new(), keep = BrickColor.new("Really red") }"#)
         .set_environment(env).eval::<LuaMultiValue>().expect("args").into_iter().collect();
-    let fast_all = capture_all(&emu.lua, &emu.engine, &args, 4).expect("capture_all");
+    let fast_all = capture_iter(&emu.lua, &emu.engine, args.iter(), 4).expect("capture_iter");
     let mut typed_t = Tally::default();
     let typed_all: Vec<Wire> = args.iter().map(|v| {
         typed_t.add(super::super::wire::bytes_of(v)).expect("tally");

@@ -855,10 +855,8 @@ pub fn fire_descendant_events(state: &mut State, ancestors: &[InstanceId], root:
     }
     let kind = if event == K::DescendantAdded as NameId {
         SignalKind::DescendantAdded
-    } else if event == K::DescendantRemoving as NameId {
-        SignalKind::DescendantRemoving
     } else {
-        SignalKind::Unmeasured
+        SignalKind::DescendantRemoving
     };
     if state.dom.at(root).children.is_empty() {
         for &signal in &listeners {
@@ -876,10 +874,9 @@ pub fn fire_descendant_events(state: &mut State, ancestors: &[InstanceId], root:
 }
 
 /// AncestryChanged of every instance of the moved subtree, children before the instance (post-order, measured in Studio
-/// with the others above: A1, A2, A, B1, B, C, U for U(A(A1, A2), B(B1), C)).
-/// The subtree's AncestryChanged events, in its post-order; a script among them that came to run starts or one that left stops
-/// right after its own (a 0.747 client and server queue a start there: scripts.rs). `old_chain` and `new_chain` are the old and
-/// current parent chains of `root`.
+/// with the others above: A1, A2, A, B1, B, C, U for U(A(A1, A2), B(B1), C)); a script among them that came to run starts or one
+/// that left stops right after its own (a 0.747 client and server queue a start there: scripts.rs). `old_chain` and `new_chain`
+/// are the old and current parent chains of `root`.
 #[doc(hidden)]
 pub fn fire_ancestry_changed(
     state: &mut State,
@@ -1110,9 +1107,7 @@ fn copy_tree(
                         None => root = Some(copy),
                     }
                     let children = &state.dom.at(original).children;
-                    if !children.is_empty() {
-                        steps.extend(children.iter().rev().map(|&child| CopyStep::Copy(child, Some(copy))));
-                    }
+                    steps.extend(children.iter().rev().map(|&child| CopyStep::Copy(child, Some(copy))));
                 }
             }
         }

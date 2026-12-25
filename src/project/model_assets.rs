@@ -25,6 +25,7 @@ use std::{
     collections::VecDeque, ffi::OsString, io::{BufRead, BufReader, Write},
     process::{Child, ChildStdin, Command, Stdio}, sync::{Arc, Condvar, Mutex, mpsc::RecvTimeoutError}, time::Duration,
 };
+use crate::files::stamp as file_stamp;
 use crate::sort::channel::{Receiver, channel};
 
 
@@ -343,23 +344,13 @@ pub fn ahead<'a>(recent: &'a Option<(PathBuf, Vec<String>)>, scene: &'a Option<(
 /// ([`ModelAssetsOverride::scene`]) `recent-<digest of those and the scene>.txt`
 #[doc(hidden)]
 pub fn recent_file(repo: &Path, project: &Path, mount: &str, prefixes: &[String], scene: Option<&str>) -> Option<PathBuf> {
-    use sha2::{Digest, Sha256};
     let directory = crate::state_dir(repo).join("model-bundles");
     std::fs::create_dir_all(&directory).ok()?;
     let name = match scene {
         Some(scene) => serde_json::to_string(&json!([project, mount, prefixes, scene])).ok()?,
         None => serde_json::to_string(&json!([project, mount, prefixes])).ok()?,
     };
-    let digest: String = Sha256::digest(name.as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect();
-    Some(directory.join(format!("recent-{digest}.txt")))
-}
-
-#[doc(hidden)]
-pub type Stamp = crate::files::Stamp;
-
-#[doc(hidden)]
-pub fn file_stamp(path: &Path) -> Option<Stamp> {
-    crate::files::stamp(path)
+    Some(directory.join(format!("recent-{}.txt", short_digest(&name))))
 }
 
 /// Where bundle file `path`'s plan converted for `key` ([`converted_key`]) is kept: `<file>.<digest of the key>.plan`, a file
@@ -370,14 +361,6 @@ pub fn converted_path(path: &Path, key: &[u8]) -> PathBuf {
     let digest: String = crate::lua::modules::store::sha256(key)[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let mut name = path.as_os_str().to_owned();
     name.push(format!(".{digest}.plan"));
-    PathBuf::from(name)
-}
-
-/// Where a bundle file's plan was kept when it had one for every conversion
-#[doc(hidden)]
-pub fn shared_converted_path(path: &Path) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(".plan");
     PathBuf::from(name)
 }
 
@@ -457,10 +440,7 @@ pub fn sweep_plans(folder: &Path, now: std::time::SystemTime) {
 /// [`BundleShape::Uploaded`]; its `bundle` command writes only the children of the bundle's
 /// instance), at `<state dir>/model-bundles/asset-<AssetId>-v<Version>.rbxm`: named by what it holds,
 /// so a file that exists is current and one file serves every project folder that pins the version.
-/// The files the `bundle` command wrote here before (`<sha256 of [project folder, key]>-<manifest line
-/// digest>.rbxm`, the name r-interface's asset helper gives its own, and their plans) are never
-/// read; each goes when its bundle is next used. Started on first use: the catalog and the bundle
-/// files are reused while the manifest pins the same versions.
+/// Started on first use: the catalog and the bundle files are reused while the manifest pins the same versions.
 pub struct AssetWorker {
     repo: PathBuf,
     offline: bool,
@@ -592,28 +572,20 @@ fn windows_directory(get_directory: unsafe extern "system" fn(*mut u16, u32) -> 
 /// Windows always forwards an absolute path or a failure; Unix keeps bare names and uses the client's absolute PATH.
 /// A host keeps its own worker lookup.
 pub(crate) fn worker_variables() -> Vec<(&'static str, OsString)> {
-    // each worker variable with the one that carries its lookup failure
-    let workers = [
-        ("R_ENGINE_ASSET_WORKER", "R_ENGINE_ASSET_WORKER_ERROR"),
-    ];
-    let mut variables = Vec::new();
-    for (name, error_name) in workers {
-        let is_named = std::env::var_os(name).is_some_and(|value| !value.is_empty());
-        if !is_named {
-            continue;
-        }
-        // a failure already in the environment is passed on as it is
-        if let Some(error) = std::env::var_os(error_name) {
-            variables.push((error_name, error));
-            continue;
-        }
-        // R_ENGINE_ASSET_WORKER is the only worker, and standalone_worker is its lookup
-        match standalone_worker() {
-            Ok(executable) => variables.push((name, executable.into_os_string())),
-            Err(error) => variables.push((error_name, error.into())),
-        }
+    // the worker's variable, and the one that carries its lookup failure
+    let (name, error_name) = ("R_ENGINE_ASSET_WORKER", "R_ENGINE_ASSET_WORKER_ERROR");
+    let is_named = std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    if !is_named {
+        return Vec::new();
     }
-    variables
+    // a failure already in the environment is passed on as it is
+    if let Some(error) = std::env::var_os(error_name) {
+        return vec![(error_name, error)];
+    }
+    vec![match standalone_worker() {
+        Ok(executable) => (name, executable.into_os_string()),
+        Err(error) => (error_name, error.into()),
+    }]
 }
 
 /// What a run reports when no worker is named and there is no checkout to look beside (a standalone run, or the public
@@ -753,7 +725,6 @@ impl AssetWorker {
         if crate::is_standalone(_repo) {
             return standalone_worker();
         }
-        // host mode keeps the lookup it had before standalone binaries
         std::env::var_os("R_ENGINE_ASSET_WORKER")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
@@ -846,8 +817,7 @@ impl AssetWorker {
 
     /// The file a worker's `asset` reply names, or `missing` when the reply has none. Only a standalone worker has a
     /// working directory (the state dir), and a relative file in its reply is a path inside it. Joining an absolute file
-    /// leaves it as it is. A host's worker has no such directory, so its reply is returned unchanged, as before
-    /// standalone binaries.
+    /// leaves it as it is. A host's worker has no such directory, so its reply is returned unchanged.
     fn reply_file(&self, reply: &serde_json::Value, missing: &str) -> Result<PathBuf, String> {
         let file = reply["file"].as_str().map(PathBuf::from).ok_or_else(|| missing.to_string())?;
         let working_directory = self.worker.as_ref().and_then(|worker| worker.working_directory.as_ref());
@@ -882,7 +852,6 @@ impl BundleSource for AssetWorker {
     fn bundle(&mut self, project: &Path, key: &str) -> Result<PathBuf, String> {
         let file = self.bundle_file(project, key)?;
         let out = self.worker_path(&file)?;
-        self.forget_members_file(project, key);
         if crate::files::is_file(&out) {
             return Ok(out);
         }
@@ -890,7 +859,7 @@ impl BundleSource for AssetWorker {
         let reply = self.request(json!({ "command": "asset", "uri": uri, "out": out }))?;
         let reported = self.reply_file(&reply, WORKER_NO_MODEL)?;
         if !crate::is_standalone(&self.repo) {
-            // a host's worker names the file it wants imported, as before standalone binaries
+            // a host's worker names the file it wants imported
             return Ok(reported);
         }
         // Converting a bundle writes its plan beside the model it imports. A worker may report a cache file of its
@@ -986,16 +955,6 @@ impl AssetWorker {
     pub fn bundle_file(&mut self, project: &Path, key: &str) -> Result<PathBuf, String> {
         let name = self.manifest(project)?.file_name(key).ok_or_else(|| format!("{NOT_IN_MANIFEST} {key}'s AssetId"))?;
         Ok(self.directory()?.join(name))
-    }
-
-    /// Removes the file the worker's `bundle` command wrote for `key` (`<sha256 of [project folder, key]>-<manifest
-    /// line digest>.rbxm`: the children of the bundle's instance) and its plan, which nothing reads now.
-    fn forget_members_file(&mut self, project: &Path, key: &str) {
-        let Ok(entry) = self.manifest(project).map(|manifest| manifest.entry(key).to_string()) else { return };
-        let Ok(directory) = self.directory() else { return };
-        let file = directory.join(format!("{}-{entry}.rbxm", bundle_digest(project, key)));
-        let _ = std::fs::remove_file(shared_converted_path(&file));
-        let _ = std::fs::remove_file(file);
     }
 
     fn manifest(&mut self, project: &Path) -> Result<&Manifest, String> {
@@ -1115,12 +1074,6 @@ impl Manifest {
             .into_iter()
     }
 
-    /// An entry's digest; the whole manifest's for an entry not on a line of its own.
-    #[doc(hidden)]
-    pub fn entry(&self, key: &str) -> &str {
-        self.entries.get(key).map_or(&self.digest, |line| &line.digest)
-    }
-
     /// The asset version an entry on a line of its own pins, as the asset worker names it (what
     /// `InsertService:LoadAssetVersion` loads):
     /// `rbxassetid://<AssetId>?version=<Version>`, or the asset's current version for a line without one.
@@ -1219,14 +1172,6 @@ pub fn aliases_in(project: &Path) -> FxHashMap<String, String> {
 pub fn short_digest(text: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(text.as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
-}
-
-/// sha256 of JSON [project folder, key]: the names r-interface's asset helper gives bundle files
-#[doc(hidden)]
-pub fn bundle_digest(project: &Path, key: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let name = serde_json::to_string(&json!([project, key])).unwrap_or_default();
-    Sha256::digest(name.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[doc(hidden)]

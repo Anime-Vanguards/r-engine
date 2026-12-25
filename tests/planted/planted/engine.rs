@@ -45,9 +45,8 @@ fn run_engine(harness: &std::path::Path, out: &std::path::Path) -> i32 {
 /// [`run_engine`] with more of `r-engine run`'s arguments (`--context`).
 ///
 /// The run's host is r-engine's own with the harness's folder, the test's, as its checkout. A run keeps its state in its checkout's
-/// `.cache` (`record/<key>.txt`, the module files a later run of the same harness reads ahead), and r-engine's default checkout is the
-/// one above the test binary, or the folder cargo runs the tests in (profile-view/) when the target directory lies outside the
-/// source tree: the test's folder keeps that state out of the source tree and goes with the test (planted.rs runs alike).
+/// `.cache` (`record/<key>.txt`, the module files a later run of the same harness reads ahead), so it goes with the test (planted.rs
+/// runs alike).
 fn run_engine_with(harness: &std::path::Path, out: &std::path::Path, more: &[&str]) -> i32 {
     let mut args: Vec<String> = ["--harness", harness.to_str().unwrap(), "--seconds", "1", "--profile", "all", "--profile-out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
     args.extend(more.iter().map(|s| s.to_string()));
@@ -221,8 +220,7 @@ fn a_handler_that_clones_a_larger_model_is_not_priced_differently() {
 }
 
 /// A run in a test keeps its state (`record/<key>.txt`, the module files a later run of the same harness reads ahead) in the
-/// test's own folder, which goes with the test: not in the folder cargo runs the tests in (profile-view/), where it landed when
-/// the target directory lay outside the source tree, nor in the checkout.
+/// test's own folder, which goes with the test.
 #[test]
 fn a_run_keeps_its_state_in_the_tests_folder() {
     let temp = Temp::new("state");
@@ -256,8 +254,7 @@ fn packs_under(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
 
 /// A later run of the same harness reads its module files ahead, from the list its first run kept, and what the reading
 /// ahead compiles is the run's own state too: it is kept in the test's folder, where the run's requires look, and none of
-/// it in the module store of r-engine's default checkout (the folder cargo runs the tests in when the target directory lies
-/// outside the source tree, where two such runs side by side left a pack).
+/// it in the module store of r-engine's default checkout.
 #[test]
 fn a_run_that_reads_ahead_keeps_its_bytecode_in_the_tests_folder() {
     let temp = Temp::new("read-ahead");

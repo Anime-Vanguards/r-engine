@@ -148,7 +148,7 @@ pub(in crate::world::physics) fn start(scene: &mut Physics, state: &State, frame
     }
     mixed.block(b, frame, 0..mixed.obstacles.len());
     for (index, r) in batch.results.iter().enumerate() {
-        if scene.placed.iter().any(|&p| r.region.meets(p)) { mixed.blocked[index] = true; }
+        if scene.placed.iter().any(|&p| r.region.overlaps(p)) { mixed.blocked[index] = true; }
     }
     let mut held = 0;
     for (index, r) in batch.results.iter().enumerate() {

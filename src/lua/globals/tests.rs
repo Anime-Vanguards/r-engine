@@ -40,6 +40,20 @@ fn engine_boot_locks_string_metatable_and_runs_client_server_and_native() {
     }
 }
 
+/// The instructions counted so far: the engine's Luau and the scripts'
+#[cfg(feature = "jit")]
+fn read_counts(lua: &mlua::Lua) -> (u64, u64) {
+    let mut out = (0u64, 0u64);
+    unsafe {
+        lua.exec_raw::<()>((), |state| {
+            let c = &*crate::cost::lua_workcounters(state);
+            out = (crate::cost::host_instructions(c), c.ops.iter().sum::<u64>());
+        })
+        .unwrap();
+    }
+    out
+}
+
 #[cfg(feature = "jit")]
 #[test]
 fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_interpreted_user_modules() {
@@ -79,20 +93,7 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
         // Enable VM instruction counters even in --native mode so interpreted engine Luau is
         // observable (otherwise --native turns work counting off and host_instructions is always 0).
         crate::cost::set_work_counting(&emulator.lua, true);
-        let read_counts = || -> (u64, u64) {
-            unsafe {
-                let mut out = (0u64, 0u64);
-                emulator
-                    .lua
-                    .exec_raw::<()>((), |state| {
-                        let c = &*crate::cost::lua_workcounters(state);
-                        out = (crate::cost::host_instructions(c), c.ops.iter().sum::<u64>());
-                    })
-                    .unwrap();
-                out
-            }
-        };
-        let before = read_counts();
+        let before = read_counts(&emulator.lua);
         if via_module {
             let script = {
                 let mut state = emulator.engine.state.borrow_mut();
@@ -101,7 +102,7 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
                 state.dom.at_mut(id).set_source(Some(std::rc::Rc::from(workload.as_bytes())));
                 id
             };
-            let func = crate::lua::modules::compile(&emulator.lua, &emulator.engine, script, workload.as_bytes()).unwrap();
+            let func = crate::lua::modules::compile_in(&emulator.lua, &emulator.engine, script, workload.as_bytes(), crate::lua::vms::Vm::Game).unwrap();
             crate::lua::globals::call(&emulator.lua, &emulator.engine, func, mlua::MultiValue::new()).unwrap();
         } else {
             emulator.run("LongEngineCheck", workload).unwrap();
@@ -109,7 +110,7 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
         emulator.run_until(0.05).unwrap();
         let errors: Vec<_> = emulator.output().into_iter().filter(|l| l.kind == "error").collect();
         assert!(errors.is_empty(), "errors for native={native} interp_mod={interpret_modules} interp_all={interpret_all}: {errors:?}");
-        let after = read_counts();
+        let after = read_counts(&emulator.lua);
         (after.0.saturating_sub(before.0), after.1.saturating_sub(before.1))
     };
 
@@ -164,19 +165,7 @@ fn late_engine_chunks_arm_for_tiered_jit_without_eager_codegen_and_restore_post_
     let engine = Engine::new(options).unwrap();
     let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
     crate::cost::set_work_counting(&emulator.lua, true);
-    let read_host = || -> u64 {
-        unsafe {
-            let mut out = 0u64;
-            emulator
-                .lua
-                .exec_raw::<()>((), |state| {
-                    let c = &*crate::cost::lua_workcounters(state);
-                    out = crate::cost::host_instructions(c);
-                })
-                .unwrap();
-            out
-        }
-    };
+    let read_host = || read_counts(&emulator.lua).0;
     let chunk = crate::lua::modules::load_tiny_engine_luau(&emulator.lua, &emulator.engine, LATE_PROBE, "=r-engine.lateprobe", None).unwrap();
     let func: mlua::Function = crate::cost::engine_luau(&emulator.lua, chunk).unwrap().call(()).unwrap();
     // First call must run interpreted (not eagerly JIT-compiled), counting host instructions
@@ -194,19 +183,7 @@ fn late_engine_chunks_arm_for_tiered_jit_without_eager_codegen_and_restore_post_
     assert_eq!(hot_call, 0, "hot late engine chunk must tier-compile natively (got {hot_call} host instructions)");
     // Post-boot JIT mode must be restored so direct user chunks still compile eagerly
     let direct: mlua::Function = emulator.lua.load("local s = 0 for i = 1, 500 do s += i end return s").into_function().unwrap();
-    let read_user = || -> u64 {
-        unsafe {
-            let mut out = 0u64;
-            emulator
-                .lua
-                .exec_raw::<()>((), |state| {
-                    let c = &*crate::cost::lua_workcounters(state);
-                    out = c.ops.iter().sum::<u64>();
-                })
-                .unwrap();
-            out
-        }
-    };
+    let read_user = || read_counts(&emulator.lua).1;
     let u0 = read_user();
     assert_eq!(direct.call::<i64>(()).unwrap(), 125250);
     assert_eq!(read_user().saturating_sub(u0), 0, "direct chunk after late engine load must still compile eagerly");
@@ -515,7 +492,7 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
             state.dom.at_mut(id).set_source(Some(std::rc::Rc::from(workload.as_bytes())));
             id
         };
-        let func = crate::lua::modules::compile(&emulator.lua, &emulator.engine, script, workload.as_bytes()).unwrap();
+        let func = crate::lua::modules::compile_in(&emulator.lua, &emulator.engine, script, workload.as_bytes(), crate::lua::vms::Vm::Game).unwrap();
         crate::cost::set_work_counting(&emulator.lua, true);
         crate::scheduler::start_cold_tracking(&emulator.lua, &emulator.engine);
         let before = unsafe {

@@ -171,7 +171,6 @@ pub fn replicated(rows: Rot) -> Rot {
     let scale = STEPS * std::f32::consts::SQRT_2;
     let mut out = [0.0f32; 4];
     let mut squares = 0.0f32;
-    let mut first = true;
     for i in 0..4 {
         if i == big {
             continue;
@@ -180,8 +179,7 @@ pub fn replicated(rows: Rot) -> Rot {
         let steps = if steps.is_nan() { 0.0 } else { steps };
         out[i] = (steps / STEPS) * std::f32::consts::FRAC_1_SQRT_2;
         // ((a² + b²) + c², in index order)
-        squares = if first { out[i] * out[i] } else { squares + out[i] * out[i] };
-        first = false;
+        squares += out[i] * out[i];
     }
     out[big] = (1.0 - squares).max(0.0).sqrt();
     rot_from_quat(out)

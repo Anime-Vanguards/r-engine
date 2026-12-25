@@ -167,7 +167,6 @@ pub struct FlameState {
 
 #[derive(Clone, Debug, Default)]
 pub struct CallsState {
-    pub center: Option<u32>,
     pub history: Vec<u32>,
     pub list: List,
     pub by_calls: bool,
@@ -177,7 +176,6 @@ pub struct CallsState {
 pub struct SourceState {
     pub module: Option<String>,
     pub line: i64,
-    pub offset: usize,
     /// Lines by heat instead of in file order
     pub hot: bool,
     pub list: List,
@@ -509,7 +507,6 @@ impl App {
             Target::None => {}
             Target::Func(func) => {
                 self.focus = Some(Focus { func, line: None });
-                self.calls.center = Some(func);
                 self.set_view(View::Calls);
             }
             Target::Line(func, line) => {

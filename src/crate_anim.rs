@@ -74,9 +74,7 @@ pub mod gui {
     pub mod rich_text {
         pub use r_engine_world::gui::rich_text::in_world;
     }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::in_engine;
-    }
+    pub use r_engine_engine::gui::styled;
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
         pub use r_engine_engine::gui::text::in_engine::StudioText;
@@ -145,6 +143,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -315,9 +314,7 @@ pub mod lua {
         pub use r_engine_script::lua::vms::*;
         #[doc(hidden)]
         pub mod in_anim;
-        pub use crate::lua::vms::in_anim::received;
         #[allow(unused_imports)] pub(crate) use crate::lua::vms::in_anim::value_crossed;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
 }
@@ -371,7 +368,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -598,13 +594,12 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::typeof_value;
         pub use r_engine_kinds::services::tween::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise_plain;
+        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
     }
     pub mod video_frame {
         pub use r_engine_kinds::services::video_frame::in_kinds;
     }
     #[allow(unused_imports)] pub(crate) use crate::services::in_anim::FIRST;
-    #[allow(unused_imports)] pub(crate) use crate::services::in_anim::StringParam;
     #[allow(unused_imports)] pub(crate) use crate::services::in_anim::method;
     #[allow(unused_imports)] pub(crate) use crate::services::in_anim::strings;
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
@@ -756,7 +751,6 @@ pub mod world {
     }
     #[doc(hidden)]
     pub mod in_anim;
-    pub use r_engine_sound::world::in_sound;
     pub mod interact {
         pub use r_engine_sound::world::interact::*;
     }
@@ -961,7 +955,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::typed;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::variant_exists;
         pub use r_engine_sound::world::terrain::in_sound::version;
-        pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::writable_slot;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::write_voxel_channels;
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::write_voxels;
@@ -971,8 +964,9 @@ pub mod world {
         pub use r_engine_world::world::terrain_cells::*;
         #[doc(hidden)]
         pub mod in_anim;
+        #[allow(unused_imports)] pub(crate) use crate::world::terrain;
         pub use crate::world::terrain_cells::in_anim::install;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::terrain::CELL;
     }
     pub mod terrain_colors {
         pub use r_engine_world::world::terrain_colors::*;

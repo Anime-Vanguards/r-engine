@@ -92,8 +92,7 @@ pub const STUDIO_NONE: u32 = u32::MAX - 1;
 /// closes the gap, and a longer one moves its last child into the taken one's place. So once a child goes from the middle of a
 /// long list its last child lists in its place (GetChildren, GetDescendants, FindFirstChild among children of one name,
 /// ClearAllChildren's and Destroy's order, a Clone's), and taking out a child costs the same host time wherever it is and
-/// however many children there are, as each child knows its place ([`Instance::place`]). (The dom once looked through the list
-/// for the child and closed the gap: moving a million folders out of one, one by one, took 118 s.)
+/// however many children there are, as each child knows its place ([`Instance::place`]).
 #[derive(Debug, Default)]
 pub struct Children {
     #[doc(hidden)]
@@ -309,11 +308,9 @@ pub struct Defaults {
     /// The thread's table for the shared reflection, once this one is bound to it ([`Defaults::ensure`])
     #[doc(hidden)]
     pub shared: Option<Rc<SharedDefaults>>,
-    /// Set once this table was asked with another reflection than the one it was bound to: its own from then on
+    /// The reflection unique id that populated `per_class` when using private defaults: its own from then on, never bound again.
     #[doc(hidden)]
-    pub own: bool,
-    /// The reflection unique id that populated `per_class` when using private defaults.
-    own_owner: Option<u64>,
+    pub own_owner: Option<u64>,
 }
 
 /// A thread's class defaults for the process's shared reflection: each class's computed once, by the first engine of
@@ -389,14 +386,11 @@ impl Defaults {
     pub fn ensure(&mut self, reflection: &Reflection, class: ClassId) {
         if self.shared.as_ref().is_some_and(|shared| shared.owner != reflection.unique()) {
             self.shared = None;
-            self.own = true;
         }
         if let Some(shared) = &self.shared {
-            if let Some(cell) = shared.per_class.get(class as usize) {
-                cell.get_or_init(|| kept_defaults(reflection, class));
-                return;
-            }
-        } else if self.per_class.is_empty() && !self.own {
+            shared.per_class[class as usize].get_or_init(|| kept_defaults(reflection, class));
+            return;
+        } else if self.own_owner.is_none() {
             // (the first class this table is asked for: bound to the thread's shared table, or its own from here on)
             if let Some(shared) = shared_defaults(reflection).filter(|shared| (class as usize) < shared.per_class.len()) {
                 shared.per_class[class as usize].get_or_init(|| kept_defaults(reflection, class));
@@ -419,9 +413,7 @@ impl Defaults {
     #[inline]
     pub fn get(&self, class: ClassId, name: NameId) -> Option<&Value> {
         if let Some(shared) = &self.shared {
-            if let Some(cell) = shared.per_class.get(class as usize) {
-                return cell.get()?.get(&name);
-            }
+            return shared.per_class[class as usize].get()?.get(&name);
         }
         self.per_class.get(class as usize)?.as_ref()?.get(&name)
     }

@@ -1,7 +1,5 @@
-//! Interned class ids, property names and enum item names the layout reads, resolved once per
-//! engine. Enum comparisons in the Luau reference are by item *name* (`EnumName(Value) == "X"`), so
-//! every enum item gets a small name code (`E::*`) from a table indexed by its id: no string
-//! compares on the hot path, and the same result as the name comparison for any enum type.
+//! Interned class ids, property names and enum item names the layout reads, resolved once per engine. The layout compares enum
+//! items by *name*, of any enum type: each has a small name code (`E::*`) in a table by its id, so the hot path compares no strings.
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -112,11 +110,9 @@ pub mod E {
     pub const BOTTOM_LEFT: u8 = 32;
     pub const BOTTOM_RIGHT: u8 = 33;
     pub const COLUMN_MAJOR: u8 = 34;
-    pub const GLOBAL: u8 = 35;
     pub const ITALIC: u8 = 36;
     pub const AT_END: u8 = 37;
     pub const SPLIT_WORD: u8 = 38;
-    pub const TOP: u8 = 39;
     pub const ALWAYS: u8 = 40;
 
     pub const NAMES: &[(&str, u8)] = &[
@@ -153,16 +149,14 @@ pub mod E {
         ("BottomLeft", BOTTOM_LEFT),
         ("BottomRight", BOTTOM_RIGHT),
         ("ColumnMajor", COLUMN_MAJOR),
-        ("Global", GLOBAL),
         ("Italic", ITALIC),
         ("AtEnd", AT_END),
         ("SplitWord", SPLIT_WORD),
-        ("Top", TOP),
         ("Always", ALWAYS),
     ];
 }
 
-/// Property-name classes for the change hook (install.luau's tables).
+/// Property-name classes for the change hook.
 #[allow(non_snake_case)]
 pub mod P {
     pub const COMPUTED: u8 = 1;
@@ -194,7 +188,6 @@ const APPEARANCE: &[&str] = &[
     "Active",
     "Archivable",
     "AutoButtonColor",
-    "AutoLocalize",
     "BackgroundColor",
     "BackgroundColor3",
     "BackgroundTransparency",
@@ -279,7 +272,7 @@ names!(
     VerticalAlignment, Padding, Wraps, HorizontalFlex, VerticalFlex, ItemLineAlignment, FlexMode,
     GrowRatio, ShrinkRatio, CellSize, CellPadding, FillDirectionMaxCells, StartCorner, CurrentPage,
     MajorAxis, FillEmptySpaceColumns, FillEmptySpaceRows, ScrollBarThickness, CanvasSize,
-    ScrollingDirection, ScrollingEnabled, AutomaticCanvasSize, VerticalScrollBarInset, HorizontalScrollBarInset,
+    ScrollingDirection, AutomaticCanvasSize, VerticalScrollBarInset, HorizontalScrollBarInset,
     VerticalScrollBarPosition, CanvasPosition, ScreenInsets, Enabled, DisplayOrder, ClipsDescendants,
     AbsolutePosition, AbsoluteSize, AbsoluteRotation, TextBounds, TextFits, AbsoluteContentSize,
     AbsoluteCellSize, AbsoluteCellCount, AbsoluteCanvasSize, AbsoluteWindowSize, Circular, ScrollWheelInputEnabled,
@@ -308,8 +301,8 @@ classes!(
     UIScale, UIPadding, UISizeConstraint, UIAspectRatioConstraint, UITextSizeConstraint, UIFlexItem,
     UIComponent, UIBase, CanvasGroup, PlayerGui, CoreGui, StarterGui, PluginGui,
     PluginGuiService,
-    DockWidgetPluginGui, Players, UICorner, UIDragDetector, UIGradient, UIStroke, ImageLabel,
-    ImageButton, ViewportFrame, UIShadow, GuiButton, StyleQuery, Path2D,
+    DockWidgetPluginGui, Players, UICorner, UIDragDetector, UIGradient, UIStroke,
+    UIShadow, StyleQuery, Path2D,
     BillboardGui, BasePart, Frame, LocalizationTable,
 );
 
@@ -355,7 +348,6 @@ pub struct Ids {
     pub pixels_per_stud: Option<EnumItemId>,
     /// NormalId.Left, Right, Top and Bottom (Front and Back are a part's X by its Y)
     pub turned_faces: [Option<EnumItemId>; 4],
-    /// The FrameStyles with a padding on all sides, and how many pixels of it
     /// FrameStyle -> (pixels, side) of its padding ([`FRAME_PADDINGS`])
     pub frame_paddings: Vec<(EnumItemId, (f64, f64))>,
 }
@@ -482,7 +474,7 @@ impl Ids {
     }
 
     /// The [`F`] bit that says whether an object has a child that is a `class` (one of the classes `first_child_of`
-    /// is asked for), 0 for a class without a bit: its children are walked.
+    /// is asked for), 0 for a class without a bit.
     #[inline]
     pub fn child_bit(&self, class: ClassId) -> u32 {
         let c = &self.c;

@@ -74,14 +74,7 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
     // (the interpreter's entries in progress: an error that unwinds some skips their exits, luaD_floatunwound)
     const int floatdepth = L->global->floatdepth;
 
-    int jumped = LUAU_SETJMP(jb.buf);
-#if defined(_WIN64) && defined(_MSC_VER)
-    // Clear Frame so MSVC x64 longjmp restores registers directly like POSIX _longjmp instead of walking SEH tables.
-    if (jumped == 0)
-        reinterpret_cast<_JUMP_BUFFER*>(jb.buf)->Frame = 0;
-#endif
-
-    if (jumped == 0)
+    if (LUAU_SETJMP(jb.buf) == 0)
         f(L, ud);
     else
     {
@@ -920,8 +913,6 @@ static int resume_finish(lua_State* L, int status, int oldnCcalls)
 
     if (status != LUA_OK)
     {
-
-
         L->status = cast_byte(status);
         luaD_seterrorobj(L, status, L->top);
         L->ci->top = L->top;
@@ -943,8 +934,6 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
 {
     if (int starterror = resume_start(L, from, nargs))
         return starterror;
-
-    // (frames that continue when a call returns get their runs for the frame: lgc.h)
 
     // (a profile tells readings a yield came between: lua_profileresumes)
     if (luaP_state)
@@ -974,8 +963,6 @@ int lua_resumeerror(lua_State* L, lua_State* from)
 {
     if (int starterror = resume_start(L, from, 1))
         return starterror;
-
-    // (frames that continue when a call returns get their runs for the frame: lgc.h)
 
     // (a profile tells readings a yield came between: lua_profileresumes)
     if (luaP_state)

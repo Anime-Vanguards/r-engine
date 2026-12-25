@@ -24,23 +24,21 @@ use crate::{
     theme::{Mark, Theme},
 };
 
-/// A function in a ranking: own, total, calls
+/// A function in a ranking and its own figure
 #[derive(Clone, Copy, Debug)]
 pub struct Ranked {
     pub func: u32,
     pub own: f64,
-    pub total: f64,
-    pub calls: u64,
 }
 
 /// Every function ranked by its own figure in the current metric (scripts only when asked)
 pub fn ranked(app: &App) -> Vec<Ranked> {
     let p = &app.profiles[app.shown];
     if app.metric.has_stacks(p) {
-        return app.tree().ranked().into_iter().map(|(func, stat)| Ranked { func, own: stat.own, total: stat.total, calls: stat.calls }).collect();
+        return app.tree().ranked().into_iter().map(|(func, stat)| Ranked { func, own: stat.own }).collect();
     }
     // cache misses: by the sites' sums
-    let mut rows: Vec<Ranked> = p.miss_funcs.iter().filter(|(func, _)| !app.scripts_only || p.funcs[**func].is_script()).map(|(&func, &(missed, _))| Ranked { func: func as u32, own: missed, total: missed, calls: p.funcs[func].calls }).collect();
+    let mut rows: Vec<Ranked> = p.miss_funcs.iter().filter(|(func, _)| !app.scripts_only || p.funcs[**func].is_script()).map(|(&func, &(missed, _))| Ranked { func: func as u32, own: missed }).collect();
     rows.sort_by(|a, b| b.own.total_cmp(&a.own).then(a.func.cmp(&b.func)));
     rows
 }
@@ -108,7 +106,7 @@ pub fn sides(app: &App) -> Sides {
         }
     }
     let side = |map: &FxHashMap<u32, f64>| {
-        let mut rows: Vec<Ranked> = map.iter().filter(|(func, own)| **own > 0.0 && p.funcs[**func as usize].kind != Kind::Engine).map(|(&func, &own)| Ranked { func, own, total: own, calls: 0 }).collect();
+        let mut rows: Vec<Ranked> = map.iter().filter(|(func, own)| **own > 0.0 && p.funcs[**func as usize].kind != Kind::Engine).map(|(&func, &own)| Ranked { func, own }).collect();
         rows.sort_by(|a, b| b.own.total_cmp(&a.own).then(a.func.cmp(&b.func)));
         Side { rows, total: map.values().sum() }
     };
@@ -138,10 +136,7 @@ pub fn work_sides(app: &App) -> Option<(f64, f64, Scope)> {
         return None;
     }
     let scope = p.scope();
-    if let Some(raw) = &p.raw.scope {
-        return Some((raw.game_self_ms, raw.harness_self_ms, scope));
-    }
-    if let Some((game, harness)) = p.side_work(&scope) {
+    if let Some((game, harness)) = p.scope_work() {
         return Some((game, harness, scope));
     }
     let tree = app.tree_of(app.shown, Metric::Work, false);
@@ -286,7 +281,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let unit = app.metric.unit();
     if !apart {
         let legend = kit::heat_legend(theme, &format!("{label}, {}", scope.label), right.width / 4);
-        let block = kit::bottom(kit::panel(theme, "Hottest functions", &format!("own {label} · {}", scope.label), false), legend);
+        let block = kit::panel(theme, "Hottest functions", &format!("own {label} · {}", scope.label), false).title_bottom(legend);
         let scale = Scale { whole: game.total, top: game.rows.first().map_or(0.0, |r| r.own), unit };
         hot_panel(buf, right, block, p, &game, scale, theme);
         return;
@@ -300,10 +295,10 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let legend = kit::heat_legend(theme, &format!("{label}, both sides"), right.width / 4);
     let game_note = format!("{} · {}", scope.label, fmt::short(unit, game.total));
     let block = kit::panel(theme, "The game's code", &game_note, false);
-    let block = if harness_height == 0 { kit::bottom(block, legend.clone()) } else { block };
+    let block = if harness_height == 0 { block.title_bottom(legend.clone()) } else { block };
     hot_panel(buf, upper, block, p, &game, scale, theme);
     if harness_height > 0 {
-        let block = kit::bottom(kit::panel(theme, "The harness's code", &format!("{} · {}", scope.label, fmt::short(unit, harness.total)), false), legend);
+        let block = kit::panel(theme, "The harness's code", &format!("{} · {}", scope.label, fmt::short(unit, harness.total)), false).title_bottom(legend);
         hot_panel(buf, lower, block, p, &harness, scale, theme);
     }
 }
@@ -513,11 +508,6 @@ fn frames(buf: &mut Buffer, area: Rect, app: &App, theme: &Theme) {
             last = Some(phase);
         }
     }
-}
-
-/// Values in at most `width` columns, each the largest of its frames (a spike stays visible)
-pub fn bucket_max(values: &[f64], width: usize) -> Vec<f64> {
-    kit::bucket_max(values, width)
 }
 
 pub fn key(app: &mut App, key: Key) {

@@ -376,7 +376,6 @@ unsafe extern "system" {
     pub fn CloseTrace(handle: u64) -> u32;
     pub fn OpenProcessToken(process: Handle, access: u32, token: *mut Handle) -> i32;
     pub fn GetTokenInformation(token: Handle, class: u32, information: *mut c_void, length: u32, returned: *mut u32) -> i32;
-    pub fn EqualSid(a: *const c_void, b: *const c_void) -> i32;
     pub fn GetLengthSid(sid: *const c_void) -> u32;
     pub fn IsValidSid(sid: *const c_void) -> i32;
     pub fn ConvertSidToStringSidW(sid: *const c_void, text: *mut *mut u16) -> i32;
@@ -515,9 +514,5 @@ impl Sid {
             LocalFree(text as *mut c_void);
             result
         }
-    }
-
-    pub fn equals(&self, other: &Sid) -> bool {
-        unsafe { EqualSid(self.0.as_ptr() as *const c_void, other.0.as_ptr() as *const c_void) != 0 }
     }
 }

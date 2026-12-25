@@ -97,12 +97,6 @@ function attributeDiskBytes(groups) {
 	return diskMaps;
 }
 
-// Every file under `dir` (relative path -> the bytes it takes there); an absent folder is empty.
-export function snapshot(dir) {
-	const group = walkDir(dir);
-	return attributeDiskBytes([group])[0];
-}
-
 // Snapshots every watched folder together so hard links shared across folders are deduplicated over their union,
 // while preserving each path's logical size for change detection.
 function snapshotAll(folders) {
@@ -151,7 +145,6 @@ export function compare(before, after, kind) {
 export function watch(folders) {
 	let before = [];
 	let baseBytes = 0, peakGrowth = 0;
-	const empty = () => ({ logical: new Map(), disk: new Map() });
 	return {
 		start() {
 			before = snapshotAll(folders);
@@ -169,7 +162,7 @@ export function watch(folders) {
 			const totals = { filesCreated: 0, filesDeleted: 0, filesLeft: 0, diskGrowth: 0, peakDiskGrowth: 0 };
 			let endBytes = 0;
 			folders.forEach((folder, index) => {
-				const result = compare(before[index] || empty(), afterAll[index], folder.kind);
+				const result = compare(before[index], afterAll[index], folder.kind);
 				endBytes += result.bytesAfter;
 				perFolder.push({ label: folder.label, kind: folder.kind, ...result });
 				totals.filesCreated += result.created;

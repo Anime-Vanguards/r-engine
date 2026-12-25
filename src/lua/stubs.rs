@@ -437,13 +437,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
-    // Player:Kick on a client (services.luau): whether the player is the client's own, and its connection closing
-    // (loopback/mod.rs kicked_itself)
-    let e = engine.clone();
-    r.set(
-        "IsLocalPlayer",
-        super::lua_fn(lua, move |_, player: LuaValue| Ok(super::instance_id(&player).is_some_and(|id| e.world().local_player == Some(id))))?,
-    )?;
+    // Player:Kick on a client (services.luau): its connection closing (loopback/mod.rs kicked_itself)
     let e = engine.clone();
     r.set(
         "CloseConnection",
@@ -491,7 +485,6 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // R.WaitFrameStart: server.luau's character load waits for the next frame's start (lua/globals.rs wait_frame_start)
     r.set("WaitFrameStart", super::globals::wait_frame_start(lua, engine)?)?;
     // The SpawnLocations under the Workspace, in its preorder (server.luau LoadCharacter picks among them).
-    // Uses the DOM's class index instead of walking every instance in Workspace.
     let spawn_class = engine.reflection.class_id("SpawnLocation");
     let e = engine.clone();
     r.set(
@@ -557,11 +550,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let costs = lua.create_table()?;
     for (name, seconds) in [
         ("ActorInvoke", crate::cost::ACTOR_INVOKE),
-        ("SharedIncrement", crate::cost::SHARED_INCREMENT),
         ("ModelQuery", crate::cost::MODEL_QUERY),
         ("ModelExtentsQuery", crate::cost::MODEL_EXTENTS_QUERY),
         ("LogCall", crate::cost::LOG_CALL),
-        ("Thread", crate::cost::THREAD),
         ("PivotSingle", crate::cost::PIVOT_SINGLE),
         ("PivotPart", crate::cost::PIVOT_PART),
         ("PivotCarried", crate::cost::PIVOT_CARRIED),
@@ -927,7 +918,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let from_key = from.to_pointer() as usize;
         let cached = e.lua.borrow_mut().request_thread.take();
         let reused = match cached {
-            Some((key, thread)) if key == from_key && super::globals::reuse_thread_in(lua, &e, &thread, &body) => Some(thread),
+            Some((key, thread)) if key == from_key && super::globals::reuse_thread(lua, &thread, &body) => Some(thread),
             _ => None,
         };
         let thread = match reused {
@@ -968,7 +959,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 && ffi::lua_type(state, 2) == ffi::LUA_TFUNCTION
             {
                 let api = &*(ffi::lua_touserdata(state, ffi::lua_upvalueindex(1)) as *const super::raw::Api);
-                let engine = api.engine_ref();
+                let engine = api.engine();
                 let from_state = ffi::lua_tothread(state, 1);
                 let from_key = from_state as usize;
                 let cached = {
@@ -1065,16 +1056,13 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             ffi::lua_gettop(state)
         }
     }
-    let api_ptr = engine.lua.borrow().raw.as_deref().map(|api| api as *const super::raw::Api as *mut std::ffi::c_void);
-    let run_as = match api_ptr {
-        Some(ptr) => unsafe {
-            lua.exec_raw::<LuaFunction>(run_as_slow, |state| {
-                mlua::ffi::lua_pushlightuserdata(state, ptr);
-                mlua::ffi::lua_insert(state, 1);
-                mlua::ffi::lua_pushcclosurek(state, run_as_c, c"RunAs".as_ptr(), 2, None);
-            })?
-        },
-        None => run_as_slow,
+    let api_ptr = engine.lua.borrow().raw.as_deref().expect("raw::install ran") as *const super::raw::Api as *mut std::ffi::c_void;
+    let run_as = unsafe {
+        lua.exec_raw::<LuaFunction>(run_as_slow, |state| {
+            mlua::ffi::lua_pushlightuserdata(state, api_ptr);
+            mlua::ffi::lua_insert(state, 1);
+            mlua::ffi::lua_pushcclosurek(state, run_as_c, c"RunAs".as_ptr(), 2, None);
+        })?
     };
     r.set("RunAs", run_as)?;
     // A BindableFunction's callback run on a thread of its own, returning `(true, true, ...)` / `(true, false, err)` / `(false)`
@@ -1091,27 +1079,22 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // BindableFunction:Invoke's copies of its callback's results and of its arguments (lua/bindable.rs), whose tables
     // start above the call's frame: the results alone, `self` below the arguments
     let e = engine.clone();
-    r.set("Copied", super::wrapped(lua, engine, "Copied", move |lua, values| {
+    r.set("Copied", super::wrapped(lua, "Copied", move |lua, values| {
         let height = values.len();
         super::bindable::copied(lua, &e, values, height, false)
     })?)?;
     // (Invoke's copy of its callback's results, charged as a client's: lua/bindable.rs copy_price; named as R.Copied is; crossed
     // when they come from a callback of another VM: lua/vms.rs)
     let e = engine.clone();
-    r.set("InvokeCopied", super::wrapped(lua, engine, "Copied", move |lua, values| {
+    r.set("InvokeCopied", super::wrapped(lua, "Copied", move |lua, values| {
         let height = values.len();
         super::bindable::copied_for(lua, &e, values, height, true, super::vms::take_cross_next())
     })?)?;
-    unsafe extern "C-unwind" fn cross_next_c(_state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-        super::vms::cross_next();
-        0
-    }
-    r.set("CrossNext", unsafe { lua.create_c_function(cross_next_c) }?)?;
     // A remote call's arguments after `Height`, converted as the network takes them, their tables' copy above the call's frame of
     // `Height` values: what cannot be sent raises (`tables cannot be cyclic`), before any other check of the call
     // (loopback/wire.rs; tools/parity/probes/remote_call_order.luau)
     let e = engine.clone();
-    r.set("Sendable", super::wrapped(lua, engine, "Sendable", move |lua, values| {
+    r.set("Sendable", super::wrapped(lua, "Sendable", move |lua, values| {
         let mut values = values.into_iter();
         let height = match values.next() {
             Some(LuaValue::Number(height)) => height as usize,
@@ -1119,15 +1102,15 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             _ => 0,
         };
         let values: Vec<LuaValue> = values.collect();
-        crate::loopback::wire::capture_all(lua, &e, &values, height).map(|_| LuaMultiValue::new()).or_else(super::bindable::Refused::raise)
+        crate::loopback::copier::capture_iter(lua, &e, values.iter(), height).map(|_| LuaMultiValue::new()).or_else(super::bindable::Refused::raise)
     })?)?;
     // An Object parameter's cast, for the Luau remotes that cast their player after their arguments' copy (arguments.rs object_cast)
     let e = engine.clone();
-    r.set("ObjectCast", super::wrapped(lua, engine, "ObjectCast", move |_, values| {
+    r.set("ObjectCast", super::wrapped(lua, "ObjectCast", move |_, values| {
         super::arguments::object_cast(&e, &values.into_iter().next().unwrap_or(LuaValue::Nil)).map(|_| LuaMultiValue::new())
     })?)?;
     let e = engine.clone();
-    r.set("CopiedArguments", super::wrapped(lua, engine, "CopiedArguments", move |lua, values| {
+    r.set("CopiedArguments", super::wrapped(lua, "CopiedArguments", move |lua, values| {
         let height = values.len() + 1;
         super::bindable::copied(lua, &e, values, height, true)
     })?)?;
@@ -1163,7 +1146,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let Some(method) = found else { return Ok(LuaValue::Nil) };
             let engine = e.clone();
             let label = e.reflection.name(name).to_string();
-            Ok(LuaValue::Function(super::wrapped(lua, &e, &label, move |lua, values| {
+            Ok(LuaValue::Function(super::wrapped(lua, &label, move |lua, values| {
                 let args = super::Args::new(values);
                 let Some(this) = args.instance(0) else { return Err(super::Flow::Error(super::ScriptError::plain("Expected ':' not '.' calling member function"))) };
                 method(lua, &engine, this, &args)
@@ -1171,12 +1154,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     // KeyframeSequenceProvider:GetKeyframeSequenceAsync's copy of an animation, else nil and the error; with `kept`, the copy it
-    // gave before or nil (animation::source::kept_copy)
+    // gave before or nil (animation::source::earlier_copy)
     let e = engine.clone();
     r.set(
         "KeyframeSequence",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) => Ok((crate::animation::source::kept_copy(&e, &uri, true).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
+            Some(true) => Ok((crate::animation::source::earlier_copy(&e, &uri, true).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
             _ => match crate::animation::source::sequence(&e, &uri) {
             Ok(sequence) => Ok((instance_value(lua, &e, sequence)?, None)),
             // (an `active://` id's error is Studio's own text, measured, and so are the one for what is no clip and those
@@ -1194,7 +1177,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "AnimationClip",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) => Ok((crate::animation::source::kept_copy(&e, &uri, false).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
+            Some(true) => Ok((crate::animation::source::earlier_copy(&e, &uri, false).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
             _ => match crate::animation::source::animation_clip(&e, &uri) {
                 Ok(clip) => Ok((instance_value(lua, &e, clip)?, None)),
                 Err(error) if error == crate::animation::source::NEVER => Ok((LuaValue::Boolean(false), None)),
@@ -1423,7 +1406,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "JsonDecode",
         super::lua_fn(lua, |lua, text: LuaValue| {
             let LuaValue::String(text) = text else { return Ok((false, LuaValue::Nil)) };
-            // (services port) Lune's serde.decode number semantics (engine::lune_json)
+            // Lune's serde.decode number semantics (engine::lune_json)
             let decoded = std::str::from_utf8(&text.as_bytes()).map_err(|e| e.to_string()).and_then(crate::lune_json::decode);
             match decoded {
                 Ok(value) => Ok((
@@ -1460,8 +1443,6 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     for (side, inset) in ["SafeLeft", "SafeTop", "SafeRight", "SafeBottom"].into_iter().zip(device.safe_insets()) {
         options.set(side, inset)?;
     }
-    options.set("ViewportWidth", device.viewport().0)?;
-    options.set("ViewportHeight", device.viewport().1)?;
     r.set("Options", options)?;
     // R.Profile: the client profile's JSON where it sets a field the service stubs read (client_profile.rs), else nil
     let profile = profile_table(lua, engine, &engine.profile())?;

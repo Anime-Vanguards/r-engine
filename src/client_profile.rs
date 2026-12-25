@@ -37,7 +37,7 @@ pub const SCHEMA: &str = include_str!("../data/client-profile.schema.json");
 pub const ENV: &str = "R_ENGINE_CLIENT_PROFILE";
 
 /// What a client is played on: its inputs' defaults ([`Device`]); every kind uses the work clock's desktop prices
-/// (cost.rs `device_scale`).
+/// (`Scheduler::price_scale`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum DeviceKind {
     #[default]
@@ -418,10 +418,11 @@ fn object<'a>(value: &'a Json, path: &str) -> Result<&'a Map<String, Json>, Stri
     value.as_object().ok_or_else(|| format!("{path}: expected an object, got {}", kind_of(value)))
 }
 
-/// `map`'s keys are all `fields` (else the first other one is named)
+/// `map`'s keys are all `fields` (else the first other one is named), but for the profile's own `$schema`
 fn known(map: &Map<String, Json>, path: &str, fields: &[&str]) -> Result<(), String> {
     for key in map.keys() {
-        if !fields.contains(&key.as_str()) {
+        let schema = path.is_empty() && key == "$schema";
+        if !schema && !fields.contains(&key.as_str()) {
             let at = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
             return Err(format!("{at} is not a client profile field (the fields there: {})", fields.join(", ")));
         }
@@ -532,18 +533,20 @@ fn locale(map: &Map<String, Json>, path: &str, key: &str) -> Result<Option<Strin
     Ok(Some(text))
 }
 
+fn whole_ids(items: &[Json], name: &str, what: &str) -> Result<(), String> {
+    for (index, item) in items.iter().enumerate() {
+        if !item.as_f64().is_some_and(|id| id.fract() == 0.0) {
+            return Err(format!("{name}[{index}]: expected a whole-number {what}, got {}", kind_of(item)));
+        }
+    }
+    Ok(())
+}
+
 /// A list of whole numbers (ids), or "all"
 fn ids_or_all(value: &Json, name: &str) -> Result<(), String> {
     match value {
         Json::String(text) if text == "all" => Ok(()),
-        Json::Array(items) => {
-            for (index, item) in items.iter().enumerate() {
-                if !item.as_f64().is_some_and(|id| id.fract() == 0.0) {
-                    return Err(format!("{name}[{index}]: expected a whole-number id, got {}", kind_of(item)));
-                }
-            }
-            Ok(())
-        }
+        Json::Array(items) => whole_ids(items, name, "id"),
         other => Err(format!("{name}: expected a list of ids or \"all\", got {}", kind_of(other))),
     }
 }
@@ -652,9 +655,7 @@ impl ClientProfile {
     /// A profile from its JSON (the format of `data/client-profile.schema.json`): an error names the field that is wrong.
     pub fn from_json(value: &Json) -> Result<ClientProfile, String> {
         let root = object(value, "the profile")?;
-        let mut sections = root.clone();
-        sections.remove("$schema");
-        known(&sections, "", &SECTIONS)?;
+        known(root, "", &SECTIONS)?;
         let mut profile = ClientProfile::default();
         if let Some(value) = root.get("identity") {
             let map = object(value, "identity")?;
@@ -869,11 +870,7 @@ impl ClientProfile {
             }
             if let Some(blocked) = map.get("blocked") {
                 let Json::Array(items) = blocked else { return Err(format!("social.blocked: expected a list of user ids, got {}", kind_of(blocked))) };
-                for (index, item) in items.iter().enumerate() {
-                    if !item.as_f64().is_some_and(|id| id.fract() == 0.0) {
-                        return Err(format!("social.blocked[{index}]: expected a whole-number user id, got {}", kind_of(item)));
-                    }
-                }
+                whole_ids(items, "social.blocked", "user id")?;
             }
             profile.social = Some(Arc::new(map.clone()));
         }
@@ -1192,11 +1189,6 @@ impl ClientProfile {
             root.insert("playerScripts".into(), Json::Bool(flag));
         }
         Json::Object(root)
-    }
-
-    /// Whether no field is set (the engine's own answers throughout)
-    pub fn is_empty(&self) -> bool {
-        self.to_json().as_object().is_none_or(Map::is_empty)
     }
 
     /// A short digest of the set fields (FNV-1a over their JSON, keys sorted): two profiles with the same digest answer alike

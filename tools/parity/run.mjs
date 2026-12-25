@@ -370,10 +370,6 @@ function studioEditHeader(name) {
 	return readExpected(name)?.header.find(line => line.startsWith("# engine:") && line.includes("a Studio edit session's"));
 }
 
-export function studioEdit(name) {
-	return Boolean(studioEditHeader(name));
-}
-
 function defaultREngine() {
 	const exe = path.join(REPO, "target", "release", process.platform === "win32" ? "r-engine.exe" : "r-engine");
 	return fs.existsSync(exe) ? exe : null;
@@ -471,7 +467,7 @@ export function rEngineRunLoopback(name, scratch) {
 }
 
 // The probes' project: a folder with nothing in it
-function emptyRoot(scratch) {
+export function emptyRoot(scratch) {
 	const empty = path.join(scratch, "empty");
 	fs.mkdirSync(empty, { recursive: true });
 	return empty;

@@ -8,9 +8,9 @@ use std::rc::Rc;
 /// ("Heartbeat · ui/button:42"), cached per function
 pub(crate) fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> &'static str {
     thread_local! {
-        static LABELS: std::cell::RefCell<std::collections::HashMap<(usize, u64), &'static str>> = Default::default();
+        static LABELS: std::cell::RefCell<std::collections::HashMap<(usize, SignalId), &'static str>> = Default::default();
     }
-    let key = (callback.to_pointer() as usize, signal_key(signal));
+    let key = (callback.to_pointer() as usize, signal);
     if let Some(label) = LABELS.with(|labels| labels.borrow().get(&key).copied()) {
         return label;
     }
@@ -35,7 +35,7 @@ pub(crate) fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFun
 fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
     let QueuedJob { job, sender_vm } = queued;
     if job.event_depth > MAX_REENTRANCY && job.signal != NO_SIGNAL {
-        return refuse(lua, engine, job);
+        return refuse(engine, job);
     }
     match job.target {
         // (a ConnectParallel handler of a deferred event waits for the next parallel point: lua/actors.rs)
@@ -125,7 +125,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 let sample = sample_handler(engine, signal, &callback);
                 let _scope = crate::microprofile::enabled()
                     .then(|| crate::microprofile::scope(handler_label(engine, signal, &callback)));
-                let thread = super::super::lua::globals::handler_thread_lazy(lua, kept, connector, maker, callback, || crate::scripts::maker(engine, connection))?;
+                let thread = super::super::lua::globals::handler_thread(lua, kept, connector, maker, callback, || crate::scripts::maker(engine, connection))?;
                 if let Some(site) = census {
                     crate::census::handler_ran(site, &thread);
                 }
@@ -169,7 +169,7 @@ pub fn flush_deferred(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         profile::count("nonemptyDeferredFlushes", 1);
     }
     let mut processed = 0usize;
-    let result = flush_deferred_jobs(lua, engine, &mut processed);
+    let result = flush_deferred_upto(lua, engine, &mut processed, None);
     profile::count("deferredJobs", processed as u64);
     profile::leave();
     result
@@ -193,10 +193,6 @@ fn flush_deferred_first(lua: &Lua, engine: &Rc<Engine>, queued: usize) -> LuaRes
     profile::count("deferredJobs", processed as u64);
     profile::leave();
     result
-}
-
-fn flush_deferred_jobs(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize) -> LuaResult<()> {
-    flush_deferred_upto(lua, engine, processed, None)
 }
 
 fn flush_deferred_upto(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Option<usize>) -> LuaResult<()> {
@@ -265,14 +261,14 @@ fn flush_rounds(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Opt
 /// RunTimers: resumes timers due at this Heartbeat (only those due by `limit`); timers scheduled
 /// while this runs wait for the next Heartbeat.
 #[doc(hidden)]
-pub fn run_timers(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>, flush: TimerFlush) -> LuaResult<()> {
+pub fn run_timers(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>) -> LuaResult<()> {
     profile::enter("timers");
-    let result = run_timers_in(lua, engine, legacy, limit, flush);
+    let result = run_timers_in(lua, engine, legacy, limit);
     profile::leave();
     result
 }
 
-fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>, flush: TimerFlush) -> LuaResult<()> {
+fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>) -> LuaResult<()> {
     let (cutoff, until, phase, has_answers, has_timer, has_engine) = {
         let mut state = engine.state.borrow_mut();
         // The task queue's phase reads its time once, just before its first thread (measured with the task.delay
@@ -373,44 +369,45 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
     if !legacy && (has_engine || ran_timer) {
         engine_timers(lua, engine, limit)?;
     }
-    match flush {
-        TimerFlush::OncePass => {
-            // A server's spatial index takes in what entered the Workspace (since its physics step) right after the task.wait /
-            // task.delay resumptions, before their deferred pass; it steps no physics there (an unanchored part made at the
-            // resumptions has not fallen by the Heartbeat). A client takes them in at its physics step only. Measured in Roblox
-            // (Studio 0.747, a server whose client ran in a process of its own; six sessions): GetLargestCutoffDistance, which takes
-            // nothing in, sees a part made at PostSimulation, at a task.wait or a task.delay resumption from that pass on, one made in
-            // the pass from a later physics step; tools/parity/probes/camera_cutoff.luau.
-            let server = engine.options.server();
-            if server {
-                crate::luau_profile::engine_step("physics", || crate::world::broadphase::index_parts(engine));
-                // A server's style pass: after the task.wait / task.delay resumptions and before the deferred threads they leave (a
-                // thread they deferred reads the new styles), its signals after the Heartbeat handlers (measured in Roblox 0.747, a
-                // server's game script: tools/parity/probes/style_signals.luau; styles/resolve.rs holds them back)
-                crate::styles::pass(engine);
-            }
-            // (the pass, the Heartbeat handlers and the flush after them share the script timeout's timer, while each task.wait /
-            // task.delay resumption before the pass has its own: measured, a 0.747 headless client and a server, a deferred thread
-            // of the pass and a Heartbeat handler of 0.25 s each under a 0.3 s limit; tools/parity/probes/timeout_points.luau.
-            // heartbeat_handlers closes it)
-            let point = resumption_point(engine);
-            engine.state.borrow_mut().sched.heartbeat_point = Some(point);
-            // (Heartbeat's handlers are those it has now: what the pass connects runs from the next frame, services/mod.rs; Studio's
-            // edit session alike, a handler and a Heartbeat:Wait() begun in the pass: tools/parity/probes/edit_points.luau)
-            crate::services::freeze_heartbeat(engine);
-            let flushed = flush_deferred_once(lua, engine);
-            // (the style pass's signals, for after the Heartbeat handlers)
-            if server {
-                let mut state = engine.state.borrow_mut();
-                if !state.sched.held.is_empty() {
-                    let held = std::mem::take(&mut state.sched.held);
-                    state.sched.deferred.extend(held);
-                }
-            }
-            flushed
-        }
-        TimerFlush::AfterAll => flush_deferred(lua, engine),
+    // The deferred work the timers left, every due one resumed first: a full flush at the wait / delay / spawn step, one pass at the
+    // task.wait / task.delay step. A playing client, a server and Studio's edit session alike (edit: Studio 0.748, a plugin's code,
+    // tools/parity/probes/edit_points.luau)
+    if legacy {
+        return flush_deferred(lua, engine);
     }
+    // A server's spatial index takes in what entered the Workspace (since its physics step) right after the task.wait /
+    // task.delay resumptions, before their deferred pass; it steps no physics there (an unanchored part made at the
+    // resumptions has not fallen by the Heartbeat). A client takes them in at its physics step only. Measured in Roblox
+    // (Studio 0.747, a server whose client ran in a process of its own; six sessions): GetLargestCutoffDistance, which takes
+    // nothing in, sees a part made at PostSimulation, at a task.wait or a task.delay resumption from that pass on, one made in
+    // the pass from a later physics step; tools/parity/probes/camera_cutoff.luau.
+    let server = engine.options.server();
+    if server {
+        crate::luau_profile::engine_step("physics", || crate::world::broadphase::index_parts(engine));
+        // A server's style pass: after the task.wait / task.delay resumptions and before the deferred threads they leave (a
+        // thread they deferred reads the new styles), its signals after the Heartbeat handlers (measured in Roblox 0.747, a
+        // server's game script: tools/parity/probes/style_signals.luau; styles/resolve.rs holds them back)
+        crate::styles::pass(engine);
+    }
+    // (the pass, the Heartbeat handlers and the flush after them share the script timeout's timer, while each task.wait /
+    // task.delay resumption before the pass has its own: measured, a 0.747 headless client and a server, a deferred thread
+    // of the pass and a Heartbeat handler of 0.25 s each under a 0.3 s limit; tools/parity/probes/timeout_points.luau.
+    // heartbeat_handlers closes it)
+    let point = resumption_point(engine);
+    engine.state.borrow_mut().sched.heartbeat_point = Some(point);
+    // (Heartbeat's handlers are those it has now: what the pass connects runs from the next frame, services/mod.rs; Studio's
+    // edit session alike, a handler and a Heartbeat:Wait() begun in the pass: tools/parity/probes/edit_points.luau)
+    crate::services::freeze_heartbeat(engine);
+    let flushed = flush_deferred_once(lua, engine);
+    // (the style pass's signals, for after the Heartbeat handlers)
+    if server {
+        let mut state = engine.state.borrow_mut();
+        if !state.sched.held.is_empty() {
+            let held = std::mem::take(&mut state.sched.held);
+            state.sched.deferred.extend(held);
+        }
+    }
+    flushed
 }
 
 /// The engine's timer step: Debris destroys its items and WaitForChild's timeouts end and warn, every one due by then (on the clock
@@ -486,7 +483,6 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
 
 #[doc(hidden)]
 pub fn run_hooks(lua: &Lua, engine: &Rc<Engine>, phase: Phase, delta: f64) -> LuaResult<()> {
-    // HookBuckets
     profile::enter(match phase {
         Phase::Simulation | Phase::Heartbeat => "heartbeat",
         Phase::RenderEvents | Phase::PreRender | Phase::Render => "renderEvents",

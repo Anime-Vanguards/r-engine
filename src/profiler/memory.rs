@@ -215,7 +215,6 @@ pub struct Allocations {
     deferred: Vec<Deferred>,
     pub live: FxHashMap<usize, Live>,
     resolver: Option<Resolver>,
-    instance_tag: i32,
     /// Rehashes by (phase, the stack that made the table rehash, the stack that allocated the table: [`NO_STACK`] when the
     /// profile did not follow it), and their totals
     pub rehash: FxHashMap<(u32, u32, u32), Rehash>,
@@ -262,7 +261,6 @@ impl Allocations {
             deferred: Vec::new(),
             live: FxHashMap::default(),
             resolver,
-            instance_tag: crate::lua::raw::INSTANCE_TAG,
             rehash: FxHashMap::default(),
             rehashes: Rehash::default(),
             slot_bytes: vm::table_bytes().1,
@@ -295,7 +293,7 @@ impl Allocations {
     fn resolve_pending(&mut self) {
         let Some(pending) = self.pending.take() else { return };
         let object = unsafe { vm::object(pending.block as *mut c_void) };
-        let name = object_name(&object, self.instance_tag, self.resolver.as_deref());
+        let name = object_name(&object, self.resolver.as_deref());
         let ty = self.types.id(&name);
         self.book(pending.phase, ty, pending.size, pending.sampled);
         if let (true, Some((stack, weight))) = (self.track_live, pending.sampled) {
@@ -304,10 +302,10 @@ impl Allocations {
         }
         // (the name alone is not enough: any userdata whose metatable's __type is "Instance" gets it too, and only an
         // Instance's own userdata has a slot to read)
-        if name == UNRESOLVED_INSTANCE {
-            if let Some((index, generation)) = instance_slot(&object, self.instance_tag) {
-                self.deferred.push(Deferred { index, generation, block: pending.block, size: pending.size, phase: pending.phase, sampled: pending.sampled });
-            }
+        if name == UNRESOLVED_INSTANCE
+            && let Some((index, generation)) = instance_slot(&object)
+        {
+            self.deferred.push(Deferred { index, generation, block: pending.block, size: pending.size, phase: pending.phase, sampled: pending.sampled });
         }
     }
 
@@ -353,9 +351,9 @@ pub const UNRESOLVED_INSTANCE: &str = "userdata: Instance";
 /// An Instance userdata's slot and generation (lua/raw.rs Payload): None for any other object, a userdata of another
 /// tag (whatever its metatable's __type says) or one without data
 #[doc(hidden)]
-pub fn instance_slot(object: &vm::Object, instance_tag: i32) -> Option<(u32, u32)> {
+pub fn instance_slot(object: &vm::Object) ->Option<(u32, u32)> {
     let data = object.data;
-    if object.tt != vm::T_USERDATA || object.tag != instance_tag || data.is_null() {
+    if object.tt != vm::T_USERDATA || object.tag != crate::lua::raw::INSTANCE_TAG || data.is_null() {
         return None;
     }
     let words = data as *const u32;
@@ -365,11 +363,11 @@ pub fn instance_slot(object: &vm::Object, instance_tag: i32) -> Option<(u32, u32
 
 /// An object's type as the profile names it: `userdata: Instance Part` for an Instance (its class), `userdata: CFrame`
 /// for a datatype (its metatable's __type)
-pub fn object_name(object: &vm::Object, instance_tag: i32, resolver: Option<&dyn Fn(u32, u32) -> Option<String>>) -> String {
+pub fn object_name(object: &vm::Object, resolver: Option<&dyn Fn(u32, u32) -> Option<String>>) -> String {
     if object.tt != vm::T_USERDATA {
         return type_name(object.tt).to_string();
     }
-    if let Some((index, generation)) = instance_slot(object, instance_tag) {
+    if let Some((index, generation)) = instance_slot(object) {
         return match resolver.and_then(|resolve| resolve(index, generation)) {
             Some(class) => format!("userdata: Instance {class}"),
             None => UNRESOLVED_INSTANCE.into(),
@@ -715,8 +713,6 @@ pub struct Held {
 /// `state` is a live thread of a VM, and no other thread runs that VM during the walk.
 pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: f64, resolver: Option<&dyn Fn(u32, u32) -> Option<String>>, top: usize) -> Snapshot {
     let main = unsafe { vm::main_thread(state) } as usize;
-    let instance_tag = crate::lua::raw::INSTANCE_TAG;
-    // (a userdata's pointer is its data: the offset back to its block, from a probe of the layout)
     let mut ptrs: Vec<usize> = Vec::new();
     let mut tts: Vec<u8> = Vec::new();
     let mut sizes: Vec<u64> = Vec::new();
@@ -901,7 +897,7 @@ pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: 
         if tts[node] as i32 == vm::T_USERDATA {
             // (the node's pointer is the userdata's data; its block holds the tag)
             let object = unsafe { vm::object(block_of(node) as *mut c_void) };
-            return object_name(&object, instance_tag, resolver);
+            return object_name(&object, resolver);
         }
         type_name(tts[node] as i32).to_string()
     };

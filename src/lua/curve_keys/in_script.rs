@@ -57,12 +57,6 @@ pub fn optional(value: Option<f32>) -> LuaValue {
 /// A float32 with nine significant digits, as the keys print.
 #[doc(hidden)]
 pub fn digits(value: f32) -> String {
-    if value.is_nan() {
-        return "NAN".into();
-    }
-    if value.is_infinite() {
-        return if value < 0.0 { "-INF".into() } else { "INF".into() };
-    }
     lune_roblox::datatypes::types::format_g(value as f64, 9)
 }
 

@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 pub fn loadmodule(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
     if !engine.options.load_module {
-        return raise_plain("debug.loadmodule is not enabled.");
+        return raise("debug.loadmodule is not enabled.");
     }
     let count = args.len();
     let args = Args::new(args);
@@ -15,7 +15,7 @@ pub fn loadmodule(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
         count == 1 && Some(engine.state.borrow().dom.at(module).class) == engine.class_id("ModuleScript")
     });
     let Some(module) = module else {
-        return raise_plain("Attempted to call loadmodule with invalid argument(s).");
+        return raise("Attempted to call loadmodule with invalid argument(s).");
     };
     let (studio_only, json, path) = {
         let state = engine.state.borrow();
@@ -28,7 +28,7 @@ pub fn loadmodule(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
     // A JSON module (Rojo `.json`, which Studio holds as a ModuleScript returning the table): each call returns a fresh
     // Luau table built from the cached compact binary JSON, as running that module's source would build the table again
     if let (true, Some(path)) = (json, &path) {
-        match modules::load_json_loadmodule(lua, engine, module, path, super::super::vms::running_vm(lua))? {
+        match modules::load_json_loadmodule(lua, engine, module, path, super::super::vms::running_vm_for(engine, lua))? {
             Ok((function, cleanup)) => {
                 return Ok(values([LuaValue::Function(function), LuaValue::Nil, LuaValue::Function(cleanup)]));
             }
@@ -47,7 +47,7 @@ pub fn loadmodule(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
         }
         None => modules::SourceText::Local(Rc::from(&[][..])),
     };
-    match modules::compile_for_loadmodule(lua, engine, module, &source, super::super::vms::running_vm(lua)) {
+    match modules::compile_for_loadmodule(lua, engine, module, &source, super::super::vms::running_vm_for(engine, lua)) {
         Ok(function) => {
             let cleanup = modules::noop_cleanup(lua, engine)?;
             Ok(values([LuaValue::Function(function), LuaValue::Nil, LuaValue::Function(cleanup)]))

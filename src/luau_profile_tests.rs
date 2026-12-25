@@ -175,7 +175,7 @@ fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
     engine_lua::modules::interpret_all(&lua, &engine);
     let temp = crate::test_temp::Temp::new("hook-readings");
     let out = temp.join("out");
-    let session = kinds.map(|kinds| crate::profiler::Session::begin(crate::profiler::Config { print: false, ..crate::profiler::Config::new(kinds, out.clone()) }));
+    let session = kinds.map(|kinds| crate::profiler::Session::begin(crate::profiler::Config::new(kinds, out.clone())));
     luau_profile::install(&lua);
     let run = |source: &str| {
         let script = {

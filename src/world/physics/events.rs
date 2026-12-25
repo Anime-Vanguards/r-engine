@@ -282,7 +282,6 @@ pub(in crate::world) fn parts_overlap(state: &State, a: &crate::world::query::So
             if overlap { return; }
             let pb = b_pose.compose(local_b);
             if collide::collide(&a, &pa, &b, &pb, 0.0, &mut manifold) {
-                // A pair must overlap by more than QUERY_OVERLAP: flush parts are not touching.
                 overlap = manifold.points[..manifold.len as usize].iter().any(|point| point.depth > crate::world::query::QUERY_OVERLAP);
             }
         });
@@ -379,8 +378,9 @@ fn explode(engine: &Engine, names: BlastNames, blast: InstanceId) {
             matches!(state.dom.raw_get(blast, names.kind), Some(Value::EnumItem(item)) if *item == names.craters), setup)
     };
     if radius.is_nan() || radius <= 0.0 { return; }
-    if craters && pressure > 0.0 && let Some(terrain) = crate::world::terrain(engine, workspace) {
-        crate::world::excavate_explosion_crater(engine, terrain, origin, radius);
+    // (the lookup makes a missing Terrain)
+    if craters && pressure > 0.0 && crate::world::terrain(engine, workspace).is_some() {
+        crate::world::terrain::crater(engine, origin, radius);
     }
     let Some(world) = query::take_in_of(engine, workspace) else { return };
     let bounds = Vec3::splat(radius);

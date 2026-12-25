@@ -3,8 +3,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -120,31 +118,6 @@ fn an_installed_binary_and_its_service_use_only_the_redirected_user_cache() {
     assert!(names_a_kept_folder);
 }
 
-#[cfg(feature = "bundles")]
-#[test]
-fn asset_workers_keep_the_clients_paths_through_the_service() {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asset_worker.mjs");
-    let stage = stage();
-    let result = Command::new("node").arg("--test").arg(script)
-        .env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine"))
-        .env("R_ENGINE_TEST_STAGE", stage.0.path())
-        .output().expect("Node.js runs the asset worker tests");
-    assert!(result.status.success(), "{}", describe(&result));
-    report_deferred_cleanup(&result);
-}
-
-#[test]
-fn installed_jobs_keep_standalone_state_with_an_input_repo() {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/service_cache.mjs");
-    let stage = stage();
-    let result = Command::new("node").arg("--test").arg(script)
-        .env("R_ENGINE_TEST_BINARY", env!("CARGO_BIN_EXE_r-engine"))
-        .env("R_ENGINE_TEST_STAGE", stage.0.path())
-        .output().expect("Node.js runs the service cache tests");
-    assert!(result.status.success(), "{}", describe(&result));
-    report_deferred_cleanup(&result);
-}
-
 #[test]
 fn standalone_checks_accept_linked_and_canonical_temporary_folders() {
     // Some systems reach their temporary folder through a link (macOS /var, a Windows junction). The checks build their
@@ -176,37 +149,20 @@ fn standalone_checks_accept_linked_and_canonical_temporary_folders() {
         .collect();
     let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
     let concurrency = if cpus >= 8 { (cpus / 4).min(6) } else { 1 };
-    let results: Vec<(&str, &Path, Output)> = if concurrency <= 1 {
-        runs.into_iter().map(|(script, args, temp)| (script, temp, node(script, args, temp, &stage))).collect()
-    } else {
-        let queue = std::sync::Mutex::new(runs.into_iter().enumerate());
-        let slots: std::sync::Mutex<Vec<Option<(&str, &Path, Output)>>> = std::sync::Mutex::new(Vec::new());
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..concurrency)
-                .map(|_| {
-                    let queue = &queue;
-                    let slots = &slots;
-                    let stage = &stage;
-                    scope.spawn(move || loop {
-                        let next = queue.lock().unwrap().next();
-                        let Some((index, (script, args, temp))) = next else { break };
-                        let output = node(script, args, temp, stage);
-                        let mut guard = slots.lock().unwrap();
-                        if guard.len() <= index {
-                            guard.resize_with(index + 1, || None);
-                        }
-                        guard[index] = Some((script, temp, output));
-                    })
-                })
-                .collect();
-            for handle in handles {
-                handle.join().unwrap();
-            }
-        });
-        slots.into_inner().unwrap().into_iter().map(Option::unwrap).collect()
-    };
+    let queue = Mutex::new(runs.into_iter());
+    let results: Mutex<Vec<(&str, &Path, Output)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..concurrency {
+            scope.spawn(|| loop {
+                let next = queue.lock().unwrap().next();
+                let Some((script, args, temp)) = next else { break };
+                let output = node(script, args, temp, &stage);
+                results.lock().unwrap().push((script, temp, output));
+            });
+        }
+    });
     let mut cleanup_deferred = false;
-    for (script, temp, result) in results {
+    for (script, temp, result) in results.into_inner().unwrap() {
         assert!(result.status.success(), "{script} with {}: {}", temp.display(), describe(&result));
         cleanup_deferred |= report_deferred_cleanup(&result);
     }

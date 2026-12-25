@@ -19,14 +19,12 @@ pub use ::std::cell::RefCell;
 pub use ::std::rc::Rc;
 pub use r_engine::*;
 pub(crate) mod hooks_tests;
-pub use r_engine_test_help::test_temp;
-pub use r_engine_test_help::test_wait;
+pub use r_engine_test_help::{test_harness, test_script, test_temp, test_wait};
 pub mod dom {
     pub use ::rustc_hash::FxHashMap;
     pub use ::std::rc::Rc;
     pub use r_engine::dom::*;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
     pub use r_engine::reflection::ClassId;
     pub use r_engine::reflection::K;
     pub use r_engine::reflection::NameId;
@@ -54,7 +52,7 @@ fn a_defaults_table_is_shared_only_for_the_reflection_it_is_bound_to() {
     let shared_cell_set = |class: ClassId| shared_defaults(&shared).unwrap().per_class[class as usize].get().is_some();
     let before = shared_cell_set(folder);
     defaults.ensure(&own, folder);
-    assert!(defaults.shared.is_none() && defaults.own, "its own from here on");
+    assert!(defaults.shared.is_none() && defaults.own_owner == Some(own.unique()), "its own from here on");
     assert_eq!(shared_cell_set(folder), before, "the shared table's cell of that class id is not written with another reflection's defaults");
     assert!(named(&defaults, folder, "Folder"));
     // and it does not bind again
@@ -118,7 +116,9 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod globals {
+        pub use ::mlua::prelude::Lua;
         pub use r_engine::lua::globals::*;
+        pub use r_engine::lua::modules;
         pub(crate) mod tests;
     }
     pub mod listed_members {

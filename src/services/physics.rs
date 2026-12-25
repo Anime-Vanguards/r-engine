@@ -29,8 +29,8 @@
 //!   is new to it), and a mask alone leaves them, as SetCollidable does on the server. The parts it works out cost what a
 //!   client spends on them (cost.rs CLIENT_GROUP_PART, CLIENT_GROUP_CHANGED: 30 ns a part looked at and 1.86 us more a part
 //!   whose id changes, a 0.747 loopback client timed frame by frame); a snapshot of the groups it holds looks at no part (the
-//!   join's Default alone from a server that never touched its groups). Not matched: a mask alone costs a client about 45 ns
-//!   a part, not charged. A server and Studio's edit DataModel may change it (the edit one by Roblox's documentation of the
+//!   join's Default alone from a server that never touched its groups), and one that changes a mask alone costs 45 ns a part of
+//!   its group (CLIENT_GROUP_MASK_PART). A server and Studio's edit DataModel may change it (the edit one by Roblox's documentation of the
 //!   Collision Groups editor, not measured).
 //! - Arguments are cast from the last to the first, before any other check: a missing one "Argument n missing or nil". A
 //!   name casts any value to text (lua::convert::string_param: 5 is "5", true "true" after the warning a client gives for a

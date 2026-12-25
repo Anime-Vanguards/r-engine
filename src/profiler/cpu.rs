@@ -187,13 +187,10 @@ mod sys {
         // (FILETIMEs as u64, as watchdog.rs declares it)
         pub fn GetProcessTimes(process: *mut c_void, creation: *mut u64, exit: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
         pub fn K32GetProcessMemoryInfo(process: *mut c_void, counters: *mut MemoryCounters, size: u32) -> i32;
-        pub fn CloseHandle(handle: *mut c_void) -> i32;
     }
 
     #[link(name = "advapi32")]
     unsafe extern "system" {
-        pub fn OpenProcessToken(process: *mut c_void, access: u32, token: *mut *mut c_void) -> i32;
-        pub fn GetTokenInformation(token: *mut c_void, class: u32, information: *mut c_void, length: u32, returned: *mut u32) -> i32;
         pub fn TraceQueryInformation(session: u64, class: u32, information: *mut c_void, length: u32, returned: *mut u32) -> u32;
     }
 }
@@ -269,26 +266,6 @@ fn process_times() -> Option<(f64, f64)> {
         }
     }
     None
-}
-
-/// Whether this process runs elevated (an Administrator's full token)
-pub fn elevated() -> bool {
-    #[cfg(windows)]
-    unsafe {
-        const TOKEN_QUERY: u32 = 0x0008;
-        const TOKEN_ELEVATION: u32 = 20;
-        let mut token = std::ptr::null_mut();
-        if sys::OpenProcessToken(sys::GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
-            return false;
-        }
-        let mut elevation = 0u32;
-        let mut returned = 0u32;
-        let ok = sys::GetTokenInformation(token, TOKEN_ELEVATION, &mut elevation as *mut u32 as *mut _, 4, &mut returned) != 0;
-        sys::CloseHandle(token);
-        return ok && elevation != 0;
-    }
-    #[allow(unreachable_code)]
-    false
 }
 
 /// The hardware counters the CPU offers to ETW (any process may list them; sampling them needs elevation)

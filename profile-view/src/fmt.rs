@@ -200,18 +200,6 @@ pub fn fit_label(text: &str, width: usize) -> String {
     format!("{}  {}{end}", fit(name, name_take), fit(module, module_take))
 }
 
-/// Pads or cuts to exactly `width` columns, right-aligned
-pub fn right(text: &str, width: usize) -> String {
-    let text = fit(text, width);
-    format!("{text:>width$}")
-}
-
-/// Pads or cuts to exactly `width` columns, left-aligned
-pub fn left(text: &str, width: usize) -> String {
-    let text = fit(text, width);
-    format!("{text:<width$}")
-}
-
 /// Characters that take more or less than one column (tabs, controls, wide scripts) as one-column stand-ins, so a
 /// source line lines up in the grid
 pub fn cells(text: &str) -> String {

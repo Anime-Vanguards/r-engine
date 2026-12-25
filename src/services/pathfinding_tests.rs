@@ -3,8 +3,6 @@
 //! pathfinding_compute.luau.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
@@ -12,12 +10,9 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
-
 use crate::{
     Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    test_script::{run_script, start},
 };
 
 fn play() -> Options {
@@ -32,25 +27,8 @@ fn server() -> Options {
 /// is not emulated ("member count"). A script error fails the test.
 #[inline(never)]
 fn run(options: Options, source: &str, seconds: f64) -> (Vec<String>, Vec<String>) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + seconds).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
+    let (lua, engine) = start(options);
+    run_script(&lua, &engine, source, seconds);
     outcome(&engine)
 }
 

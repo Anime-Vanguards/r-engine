@@ -173,9 +173,6 @@ pub fn heat_subject(app: &App) -> String {
 
 /// The heat scale's legend for a view's panel (its bottom border)
 pub fn legend(app: &App, theme: &Theme, width: u16) -> Line<'static> {
-    if !app.has_profile() {
-        return Line::default();
-    }
     kit::heat_legend(theme, &heat_subject(app), width / 4)
 }
 
@@ -202,12 +199,11 @@ fn footer(buf: &mut Buffer, area: Rect, app: &App, theme: &Theme) {
     let bar = Style::new().bg(theme.raised).fg(theme.ink2);
     Block::new().style(bar).render(area, buf);
     if app.searching {
-        let line = Line::from(vec![
+        let mut spans = vec![
             Span::styled(" / ", Style::new().fg(theme.accent_ink).bg(theme.accent).add_modifier(Modifier::BOLD)),
             Span::styled(format!(" {}▏", app.query), Style::new().fg(theme.ink).bg(theme.raised)),
             Span::styled("   ", bar),
-        ]);
-        let mut spans = line.spans;
+        ];
         spans.extend(kit::chips(theme, &[("enter", "find"), ("esc", "cancel")], theme.raised));
         Paragraph::new(Line::from(spans)).style(bar).render(area, buf);
         return;

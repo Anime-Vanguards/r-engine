@@ -6,8 +6,6 @@
 //! `r-engine`.
 
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
@@ -17,11 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let root = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
-    root
-}
+use crate::common::{same_recording, scratch};
 
 fn harness(root: &Path, source: &str) -> String {
     let file = root.join("Guard.luau");
@@ -40,7 +34,6 @@ fn r_engine(root: &Path, harness: &str, extra: &[&str]) -> Command {
 
 #[test]
 fn help_after_run_or_record_prints_the_usage() {
-    // help after `run` or `record` prints the usage instead of starting a run that lacks its `--harness`
     for words in [&["run", "--help"][..], &["run", "-h"], &["record", "--help"], &["record", "-h"]] {
         let done = Command::new(env!("CARGO_BIN_EXE_r-engine")).args(words).output().unwrap();
         assert_eq!(done.status.code(), Some(0), "{words:?}: {}", String::from_utf8_lossy(&done.stderr));
@@ -98,8 +91,7 @@ fn repeated_script_timeouts_stop_the_run_with_126_and_its_output() {
 
 /// A call that takes its resumption past the script timeout is followed by the timeout's error at the next safepoint, under
 /// `--profile work` as without a profile (src/watchdog.rs): a sort of 3,000,000 numbers, after some script work in a resumption
-/// after the first frame, past a 0.05 s limit. The plain run went on (the watchdog counted the resumption's work from its first
-/// look, after the sort) while the profiled one timed out after the sort.
+/// after the first frame, past a 0.05 s limit.
 #[test]
 fn a_long_call_is_followed_by_the_script_timeout_with_or_without_a_profile() {
     let root = scratch("long-call");
@@ -138,7 +130,6 @@ end",
 
 #[test]
 fn a_run_whose_harness_fails_exits_1_with_its_whole_summary() {
-    // it exited 0 with status `error` in its summary, which a caller that checks the exit code first read as a pass
     let root = scratch("failed");
     let fails = harness(&root, "return function() print('before') task.wait(0.1) assert(false, 'boom') end");
     let done = r_engine(&root, &fails, &["--seconds", "0.5"]).output().unwrap();
@@ -278,7 +269,6 @@ fn a_deep_instance_tree_does_not_overflow_a_runs_stack() {
 
 #[test]
 fn a_profile_kind_r_engine_does_not_know_stops_a_recording_before_it_starts() {
-    // it used to be taken for `--profile` alone: the recording ran, wrote no profile and exited 0
     let root = scratch("profile-kind");
     let said = harness(&root, "return function() print('ran') end");
     let out = root.join("out");
@@ -319,23 +309,7 @@ fn hardware_counters_leave_a_recording_as_it_was() {
     };
     let profile = root.join("profile");
     let (plain, counted) = (record("plain", None), record("counted", Some(&profile)));
-    let mut files: Vec<String> = std::fs::read_dir(&plain).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    files.sort();
-    assert!(files.iter().any(|file| file == "playback.json") && files.iter().any(|file| file == "scene.rbxm"), "{files:?}");
-    for file in &files {
-        let (a, b) = (std::fs::read(plain.join(file)).unwrap(), std::fs::read(counted.join(file)).unwrap());
-        if file == "summary.json" {
-            // (the summary names the folder it was written to)
-            let strip = |bytes: &[u8]| -> serde_json::Value {
-                let mut summary: serde_json::Value = serde_json::from_slice(bytes).unwrap();
-                summary.as_object_mut().unwrap().remove("out");
-                summary
-            };
-            assert_eq!(strip(&a), strip(&b), "summary.json");
-        } else {
-            assert!(a == b, "{file} differs with --profile hw");
-        }
-    }
+    same_recording(&plain, &counted, "scene.rbxm", "--profile hw");
     let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(profile.join("profile.json")).unwrap()).unwrap();
     let counters = &json["counters"];
     assert_eq!(counters["source"], "mock", "{counters}");

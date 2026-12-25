@@ -14,7 +14,6 @@ pub fn default_mode<R>(f: impl FnOnce() -> R) -> R {
 pub fn in_mode<R>(bits: u32, f: impl FnOnce() -> R) -> R {
     #[cfg(target_arch = "x86_64")]
     {
-        /// MXCSR's flush-to-zero and denormals-are-zero bits
         const FLUSHING: u32 = 0x8040;
         struct Restore(u32);
         impl Drop for Restore {

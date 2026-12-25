@@ -39,7 +39,7 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
                 let meta = match lua.named_registry_value::<Option<LuaTable>>(PRIVATE_ENV_META)? {
                     Some(meta) => meta,
                     None => {
-                        let meta = environment_metatable(lua, &shared_globals, Vm::Game)?;
+                        let meta = environment_metatable(lua, &shared_globals)?;
                         // (the one metatable the harness's own code is known by: lua/vms.rs meta_realm)
                         super::super::vms::register_realm(lua, &meta, (Vm::Game, true))?;
                         lua.set_named_registry_value(PRIVATE_ENV_META, &meta)?;
@@ -63,7 +63,7 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
                 let meta = match meta {
                     Some(meta) => meta,
                     None => {
-                        let meta = environment_metatable(lua, &shared_globals, Vm::Game)?;
+                        let meta = environment_metatable(lua, &shared_globals)?;
                         engine.game_env_meta.set(meta.to_pointer());
                         engine.lua.borrow_mut().env_meta = Some(meta.clone());
                         meta
@@ -77,7 +77,7 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
                     Some(found) => found,
                     None => {
                         let read = if vm == Vm::Studio { super::super::vms::studio_globals(lua, engine, &shared_globals)? } else { shared_globals.clone() };
-                        let made = (lua.create_table()?, lua.create_table()?, environment_metatable(lua, &read, vm)?);
+                        let made = (lua.create_table()?, lua.create_table()?, environment_metatable(lua, &read)?);
                         // (the one metatable whose VM a require, a thread's VM and an Actor's checks believe: lua/vms.rs meta_realm)
                         super::super::vms::register_realm(lua, &made.2, (vm, false))?;
                         engine.lua.borrow_mut().vm_envs.insert(vm, made.clone());
@@ -118,11 +118,6 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
             ffi::lua_pop(state, 3);
         })
     }
-}
-
-/// Modules.Compile: the chunk of a script's source in its own environment, named by its full name.
-pub fn compile(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8]) -> LuaResult<LuaFunction> {
-    compile_in(lua, engine, script, source, Vm::Game)
 }
 
 /// Compiles a ModuleScript for `debug.loadmodule`. Under `--native` it compiles with mutable sandbox globals, marks
@@ -285,7 +280,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
     clone_with_env(lua, &template, &env)
 }
 
-/// [`compile`] for a script of the VM `vm`.
+/// The chunk of a script's source in its own environment, named by its full name, for a script of the VM `vm`.
 pub fn compile_in(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8], vm: Vm) -> LuaResult<LuaFunction> {
     compile_in_with(lua, engine, script, ChunkText::Bytes(source), None, None, vm, false, true)
 }
@@ -407,18 +402,8 @@ pub fn compile_named(
                 } else {
                     let disk = store::for_engine(engine);
                     let disk_key = store::key_for(store::KIND_STD_BYTECODE, &*source);
-                    if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
+                    let made = if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
                         crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                        if patched && keeping_between_runs() {
-                            if let Some(ref path) = source_path {
-                                let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
-                                if let Ok(mut map) = cache.write() {
-                                    let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
-                                    crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, bc.clone())));
-                                }
-                            }
-                        }
-                        engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), bc.clone()));
                         Some(bc)
                     } else {
                         engine.modules.borrow_mut().text_compiles += 1;
@@ -428,22 +413,24 @@ pub fn compile_named(
                                 if let Some(s) = disk.as_deref() {
                                     s.put(disk_key, arc.clone());
                                 }
-                                let stored = StoredBytes::owned(arc);
-                                if patched && keeping_between_runs() {
-                                    if let Some(ref path) = source_path {
-                                        let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
-                                        if let Ok(mut map) = cache.write() {
-                                            let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
-                                            crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, stored.clone())));
-                                        }
-                                    }
-                                }
-                                engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), stored.clone()));
-                                Some(stored)
+                                Some(StoredBytes::owned(arc))
                             }
                             Err(_) => None,
                         }
+                    };
+                    if let Some(bc) = &made {
+                        if patched && keeping_between_runs()
+                            && let Some(ref path) = source_path
+                        {
+                            let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
+                            if let Ok(mut map) = cache.write() {
+                                let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
+                                crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, bc.clone())));
+                            }
+                        }
+                        engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), bc.clone()));
                     }
+                    made
                 }
             }
         }

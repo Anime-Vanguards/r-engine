@@ -3,8 +3,6 @@
 //! tools/parity's style probes' spec calls styles.rbxm).
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -16,45 +14,16 @@ use std::{path::Path, rc::Rc};
 
 use mlua::prelude::*;
 
+use r_engine_test_help::world::tests::start;
+
 use super::codec::{self, Held, Transition};
 use crate::{
     Engine, Options, Reflection,
-    lua::{self as engine_lua, globals::CallOutcome},
+    lua as engine_lua,
     scheduler,
+    test_script::{run_fresh as run, run_until as run_in},
     value::Value,
 };
-
-fn start() -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
-
-/// Runs `source` as a script, then the clock to `until`: the output lines ("kind: message")
-fn run_in(lua: &Lua, engine: &Rc<Engine>, source: &str, until: f64) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    scheduler::run_until(lua, engine, until).unwrap();
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
-    engine.state.borrow().output.entries.iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect()
-}
-
-fn run(source: &str) -> Vec<String> {
-    let (lua, engine) = start();
-    run_in(&lua, &engine, source, 0.2)
-}
 
 fn model_path() -> std::path::PathBuf {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("styles").join("styles.rbxm")
@@ -866,27 +835,7 @@ fn a_devices_queries_hold_its_preferred_input() {
 #[test]
 fn a_layers_input_state_restyles_after_the_prerender_handlers() {
     let (lua, engine) = start_play();
-    {
-        // (a host's input step: stores Hover on the Frame named B once its attribute asks for it)
-        let hook: crate::scheduler::PhaseHook = Rc::new(|_, engine, _| {
-            let reflection = &engine.reflection;
-            let (gui_state, hover) = (reflection.name_id("GuiState").unwrap(), reflection.enum_item("GuiState", "Hover").unwrap());
-            let target = {
-                let state = engine.state.borrow();
-                state.dom.descendants(engine.world().game).into_iter().find(|&node| {
-                    &*state.dom.at(node).name.to_str_lossy() == "B"
-                        && state.dom.at(node).attribute(b"Hover").is_some_and(|value| matches!(value, Value::Bool(true)))
-                        && !matches!(state.dom.raw_get(node, gui_state), Some(Value::EnumItem(item)) if *item == hover)
-                })
-            };
-            if let Some(target) = target {
-                let hooks = engine.hooks.borrow();
-                crate::instance::raw_set(&mut engine.state.borrow_mut(), reflection, &hooks, target, gui_state, Value::EnumItem(hover));
-            }
-            Ok(())
-        });
-        engine.state.borrow_mut().sched.add_hook(scheduler::Phase::Input, hook);
-    }
+    input_wants(&engine);
     let output = run_in(
         &lua,
         &engine,
@@ -929,7 +878,7 @@ fn a_layers_input_state_restyles_after_the_prerender_handlers() {
         task.wait()
         task.wait()
         Watch = true
-        B:SetAttribute("Hover", true)
+        B:SetAttribute("Want", "Hover")
         "#,
         0.2,
     );

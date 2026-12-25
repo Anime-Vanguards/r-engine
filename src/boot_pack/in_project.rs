@@ -9,7 +9,6 @@ use rustc_hash::FxHashSet;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::OnceLock;
 use std::sync::RwLock;
 
 #[doc(hidden)]
@@ -195,26 +194,14 @@ pub struct BootPack {
 }
 
 #[doc(hidden)]
-pub struct ActiveState {
-    #[doc(hidden)]
-    pub pack: Option<Arc<BootPack>>,
-    #[doc(hidden)]
-    pub refs: usize,
-}
-
-static ACTIVE: OnceLock<RwLock<ActiveState>> = OnceLock::new();
-
-#[doc(hidden)]
-pub fn active_lock() -> &'static RwLock<ActiveState> {
-    ACTIVE.get_or_init(|| RwLock::new(ActiveState { pack: None, refs: 0 }))
-}
+pub static ACTIVE: RwLock<Option<Arc<BootPack>>> = RwLock::new(None);
 
 #[doc(hidden)]
 pub fn active_pack() -> Option<Arc<BootPack>> {
     if files::is_noting() {
         return None;
     }
-    ACTIVE.get()?.read().ok()?.pack.clone()
+    ACTIVE.read().ok()?.clone()
 }
 
 /// Returns whether a boot pack is currently active in this process.
@@ -230,13 +217,10 @@ pub struct ActiveGuard {
 
 impl Drop for ActiveGuard {
     fn drop(&mut self) {
-        if let Ok(mut state) = active_lock().write() {
-            let same = state.pack.as_ref().is_some_and(|current| Arc::ptr_eq(current, &self.pack));
+        if let Ok(mut active) = ACTIVE.write() {
+            let same = active.as_ref().is_some_and(|current| Arc::ptr_eq(current, &self.pack));
             if same {
-                state.refs = state.refs.saturating_sub(1);
-                if state.refs == 0 {
-                    state.pack = None;
-                }
+                *active = None;
             }
         }
     }
@@ -337,15 +321,8 @@ pub fn lookup_dir(path: &str) -> Option<Arc<ScanNode>> {
 
 #[doc(hidden)]
 pub fn lookup_layout_root(root: &str, reflection: &Reflection) -> Option<Vec<(String, Arc<ScanNode>)>> {
-    let pack = active_pack()?;
-    let (prefix, rel) = pack.split_rel(root)?;
-    let entries = pack.layout_roots.get(&rel)?;
-    let mut out = Vec::with_capacity(entries.len());
-    for (name, dir_idx) in entries {
-        if !name.starts_with('.') && reflection.class_by_name(name).is_some_and(|c| c.service) {
-            out.push((name.clone(), Arc::new(pack.build_scan_node(*dir_idx, &prefix))));
-        }
-    }
+    let mut out = lookup_layout_root_dirs(root)?;
+    out.retain(|(name, _)| reflection.class_by_name(name).is_some_and(|c| c.service));
     Some(out)
 }
 
@@ -424,8 +401,6 @@ pub fn lookup_engine_bytecode(source: &str) -> Option<StoredBytes> {
     let entry = pack.engine_chunks.iter().find(|c| c.source_len == len && c.source_sha256 == hash)?;
     pack.payload_slice(entry.offset, entry.len, entry.check)
 }
-
-// Binary writer / reader helpers
 
 #[doc(hidden)]
 pub struct Writer {
@@ -573,11 +548,6 @@ pub fn verify_anchor(project_root: &Path, anchor: &Anchor) -> Result<(), String>
             return Ok(());
         }
         // Fallback to exact content digest check in case timestamps shifted (e.g. copy) while bytes are identical
-        let bytes = std::fs::read(&full).map_err(|e| format!("anchor {}: {e}", anchor.rel_path))?;
-        if store::sha256(&bytes) != anchor.sha256 {
-            return Err(format!("anchor {} changed", anchor.rel_path));
-        }
-        return Ok(());
     }
     let bytes = std::fs::read(&full).map_err(|e| format!("anchor {}: {e}", anchor.rel_path))?;
     if store::sha256(&bytes) != anchor.sha256 {
@@ -656,7 +626,7 @@ pub fn flatten_scan_node(
 
 #[doc(hidden)]
 pub enum CookedFile {
-    Luau { rel: String, source_len: u64, sha: [u8; 32], bytecode: Vec<u8>, from_store: bool, also_raw: Option<Vec<u8>> },
+    Luau { rel: String, source_len: u64, sha: [u8; 32], bytecode: Vec<u8>, from_store: bool },
     Bjson { rel: String, bjson: Vec<u8>, from_store: bool },
     BjsonRunsSource { rel: String, raw: Vec<u8> },
     Raw { rel: String, raw: Vec<u8> },

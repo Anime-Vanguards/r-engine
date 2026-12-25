@@ -34,8 +34,8 @@ use crate::{
 pub use r_engine_project::boot_pack::in_project;
 pub(crate) use in_project::BootPack;
 use in_project::{
-    Anchor, CookedFile, DirIdAnchor, HEADER_LEN, MAGIC, PackedBjson, PackedDir, PackedEngineChunk, PackedLuau,
-    PackedRaw, Reader, VERSION, Writer, active_lock, active_pack, anchor_paths, collect_anchor, ends_with_ci,
+    ACTIVE, Anchor, CookedFile, DirIdAnchor, HEADER_LEN, MAGIC, PackedBjson, PackedDir, PackedEngineChunk,
+    PackedLuau, PackedRaw, Reader, VERSION, Writer, active_pack, anchor_paths, collect_anchor, ends_with_ci,
     flatten_scan_node, is_raw_mounted_ext, norm_path, norm_path_buf, verify_anchor,
 };
 pub use in_project::{ActiveGuard, CookOptions, CookStats, OpenStats, disabled, is_active, lookup_raw_bytes};
@@ -125,7 +125,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
             .into_par_iter()
             .map(|name| {
                 let full = format!("{root_norm}/{name}");
-                let node = project::scan_dir_tree(full);
+                let node = project::scan(full);
                 (name, node)
             })
             .collect();
@@ -138,7 +138,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     }
 
     // Discover and scan data roots (e.g. external/<Name>/src/<path>)
-    let data = project::discover_data_roots(&project_norm);
+    let data = project::project_data_roots(&project_norm);
     if let Some(ext) = &data.external_dir {
         let ext_norm = norm_path(ext);
         if let Some(rel_ext) = ext_norm.strip_prefix(&project_norm).map(|s| s.trim_start_matches('/').to_string())
@@ -158,7 +158,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
             }
         }
     }
-    let scanned_data: Vec<ScanNode> = data_subtrees.into_par_iter().map(project::scan_dir_tree).collect();
+    let scanned_data: Vec<ScanNode> = data_subtrees.into_par_iter().map(project::scan).collect();
     for node in scanned_data {
         flatten_scan_node(&node, &project_norm, &mut dirs, &mut dir_index, &mut files_to_cook, &mut seen_files);
     }
@@ -194,17 +194,14 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     }
 
     // 4. Parallel compile/encode all scanned files
-    let manifest_rel = project::model_assets::MANIFEST;
     let cooked: Vec<CookedFile> = files_to_cook
         .into_par_iter()
         .map(|(rel, full)| {
             let file_path = Path::new(&full);
             let is_luau = ends_with_ci(&rel, ".luau") || ends_with_ci(&rel, ".lua");
             if is_luau {
-                let need_raw = rel.eq_ignore_ascii_case(manifest_rel);
-                // Try module-store stamp hit first if we don't also need raw bytes
-                if !need_raw
-                    && let Some(disk) = store.as_deref()
+                // Try module-store stamp hit first
+                if let Some(disk) = store.as_deref()
                     && let Some(stamp) = files::file_stamp(file_path).filter(FileStamp::strict)
                     && let Some(digest) = disk.source_digest(&full, &stamp)
                     && let Some(bc) = disk.get(&store::EntryKey { kind: store::KIND_STD_BYTECODE, hash: digest, source_len: stamp.len })
@@ -215,7 +212,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
                         sha: digest,
                         bytecode: bc.as_slice().to_vec(),
                         from_store: true,
-                        also_raw: None,
                     };
                 }
                 let Ok(bytes) = std::fs::read(file_path) else { return CookedFile::Skip };
@@ -227,7 +223,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
                         sha: key.hash,
                         bytecode: bc.as_slice().to_vec(),
                         from_store: true,
-                        also_raw: need_raw.then_some(bytes),
                     };
                 }
                 match modules::compiler().compile(&bytes) {
@@ -237,7 +232,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
                         sha: key.hash,
                         bytecode: compiled,
                         from_store: false,
-                        also_raw: need_raw.then_some(bytes),
                     },
                     Err(_) => CookedFile::Raw { rel, raw: bytes },
                 }
@@ -310,18 +304,12 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
 
     for item in cooked {
         match item {
-            CookedFile::Luau { rel, source_len, sha, bytecode, from_store, also_raw } => {
+            CookedFile::Luau { rel, source_len, sha, bytecode, from_store } => {
                 if from_store {
                     luau_from_store += 1;
                 }
                 let (offset, len, check) = push_payload(&mut out, &bytecode);
-                luau_entries.push((rel.clone(), PackedLuau { source_len, source_sha256: sha, offset, len, check }));
-                if let Some(raw) = also_raw
-                    && raw_seen.insert(rel.clone())
-                {
-                    let (r_off, r_len, r_chk) = push_payload(&mut out, &raw);
-                    raw_entries.push((rel, PackedRaw { offset: r_off, len: r_len, check: r_chk }));
-                }
+                luau_entries.push((rel, PackedLuau { source_len, source_sha256: sha, offset, len, check }));
             }
             CookedFile::Bjson { rel, bjson, from_store } => {
                 if from_store {
@@ -353,7 +341,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         engine_entries.push(PackedEngineChunk { source_sha256: sha, source_len, offset, len, check });
     }
 
-    // Encode TOC
     let mut toc = Writer::new(2 * 1024 * 1024);
     toc.u32(dir_ids.len() as u32);
     for d in &dir_ids {
@@ -456,7 +443,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     out.extend_from_slice(&toc.buf);
     out.extend_from_slice(TRAILER);
 
-    // Fill 128-byte header
     let luau_abi = store::abi_info().0;
     let engine_digest = *modules::engine_compiler_digest();
     out[0..8].copy_from_slice(MAGIC);
@@ -468,7 +454,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     out[88..96].copy_from_slice(&toc_len.to_le_bytes());
     out[96..128].copy_from_slice(&toc_sha);
 
-    // Atomic write to out_path
     if let Some(parent) = options.out_path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
     }
@@ -479,10 +464,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     );
     let tmp_path = options.out_path.with_file_name(tmp_name);
     std::fs::write(&tmp_path, &out).map_err(|e| format!("write {}: {e}", tmp_path.display()))?;
-    #[cfg(windows)]
-    if options.out_path.exists() {
-        let _ = std::fs::remove_file(&options.out_path);
-    }
     if let Err(e) = std::fs::rename(&tmp_path, &options.out_path) {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(format!("rename {} -> {}: {e}", tmp_path.display(), options.out_path.display()));
@@ -722,11 +703,7 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
         raw: raw_map,
         engine_chunks,
     });
-    {
-        let mut state = active_lock().write().map_err(|_| "boot pack lock poisoned".to_string())?;
-        state.pack = Some(pack.clone());
-        state.refs = 1;
-    }
+    *ACTIVE.write().map_err(|_| "boot pack lock poisoned".to_string())? = Some(pack.clone());
     Ok((ActiveGuard { pack }, stats))
 }
 

@@ -44,6 +44,7 @@ pub type ViewList = Rc<[Rc<DerivedView>]>;
 
 /// Views by the class that declares them, and a per-(class, source) cache of the views an
 /// instance's source change must consider (DerivedFor).
+#[derive(Default)]
 pub struct DerivedViews {
     #[doc(hidden)]
     pub accessories: Option<Rc<AccessoryFields>>,
@@ -82,26 +83,6 @@ pub struct DerivedViews {
     pub attachment: Option<Rc<AttachmentEvents>>,
     #[doc(hidden)]
     pub description: Option<Rc<DescriptionParts>>,
-}
-
-impl Default for DerivedViews {
-    fn default() -> Self {
-        DerivedViews {
-            accessories: None,
-            by_class: FxHashMap::default(),
-            by_name: FxHashMap::default(),
-            computed: FxHashMap::default(),
-            renamed: Vec::new(),
-            cache: RefCell::new(FxHashMap::default()),
-            has_source: Vec::new(),
-            empty: Rc::from([]),
-            part: None,
-            part_companions: FxHashMap::default(),
-            has_companion: Vec::new(),
-            attachment: None,
-            description: None,
-        }
-    }
 }
 
 /// What `map` has of `name` for `class` or the nearest class above it
@@ -177,10 +158,6 @@ impl DerivedViews {
         let found: Rc<[Rc<DerivedView>]> = if found.is_empty() { self.empty.clone() } else { found.into() };
         self.cache.borrow_mut().insert((class, source), found.clone());
         found
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.by_class.is_empty()
     }
 
     /// The events an instance of `class` fires beside a change of `source`, if it is a part with some.
@@ -276,11 +253,9 @@ pub fn copied_file_mesh(state: &mut State, reflection: &Reflection, copy: Instan
 /// when its CustomPhysicalProperties is set with explicit values. A part's own CustomPhysicalProperties comes first (the
 /// reference pages of MaterialVariant.CustomPhysicalProperties and BasePart.CurrentPhysicalProperties). Pending a new
 /// recording of tools/parity/probes/studio_material_variant_physics.luau: CurrentPhysicalProperties follows an edit to the
-/// variant at once. Of two matching variants the one made last counts ([`counting_variant`]). Its takes of 2026-12-18
-/// (automation/server/studio_material_variant_physics/20261218T165540Z-a93a and
-/// automation/client/studio_material_variant_physics/20261218T171416Z-9a0c) came from places that held two probes,
-/// quarantined on 2026-12-19. Unverified in Studio: how a part slides on its variant's friction. r-engine's simulation does
-/// not follow edits to a variant after a part takes it. Kill switch: [`material_variant_physics`].
+/// variant at once. Of two matching variants the one made last counts ([`counting_variant`]). Unverified in Studio: how a
+/// part slides on its variant's friction. r-engine's simulation does not follow edits to a variant after a part takes it.
+/// Kill switch: [`material_variant_physics`].
 #[doc(hidden)]
 pub fn material_variant_properties<'a>(dom: &'a crate::dom::Dom, names: &VariantNames, part: InstanceId) -> Option<&'a Value> {
     if !material_variant_physics() { return None; }
@@ -423,19 +398,6 @@ impl AccessoryFields {
 #[doc(hidden)]
 pub type DeriveFn<'a> = dyn FnMut(&mut DerivedViews, &str, &str, &str, ViewEvents, ReadFn, WriteFn) + 'a;
 
-#[doc(hidden)]
-pub struct DeriveWrapper<'a, 'b> {
-    #[doc(hidden)]
-    pub views: &'a mut DerivedViews,
-    #[doc(hidden)]
-    pub derive: &'a mut DeriveFn<'b>,
-}
-
-#[doc(hidden)]
-pub fn derive_wrapper<'a, 'b>(views: &'a mut DerivedViews, derive: &'a mut DeriveFn<'b>) -> DeriveWrapper<'a, 'b> {
-    DeriveWrapper { views, derive }
-}
-
 /// NotifyChanged's view pass: which views of `source` fire (those someone listens to whose value
 /// changed, or that fire whatever they read), split into those before and after the source's own events. A view a part's companion events list
 /// (`companions`) fires there instead, whatever its value.
@@ -448,7 +410,7 @@ pub fn changed_views(
     old: Option<&Value>,
     companions: Option<&Companions>,
 ) -> (Vec<NameId>, Vec<NameId>) {
-    if hooks.derived.is_empty() || !hooks.derived.has_source(source) {
+    if !hooks.derived.has_source(source) {
         return (Vec::new(), Vec::new());
     }
     let instance = state.dom.at(id);

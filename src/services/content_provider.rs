@@ -244,14 +244,11 @@ pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
         return crate::content_id::asset(uri).is_some();
     }
     let path = &uri.trim()[11..];
-    if kind == Kind::Video {
-        return true;
-    }
     let extension = path.rsplit_once('.').map_or(String::new(), |(_, extension)| extension.to_ascii_lowercase());
     let fits = match kind {
         Kind::Image => matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "tga" | "bmp" | "dds" | "tex"),
         Kind::Mesh => extension == "mesh",
-        Kind::Video => true,
+        Kind::Video => return true,
     };
     fits && content_file(engine, path, kind)
 }

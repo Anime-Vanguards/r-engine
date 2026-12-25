@@ -5,7 +5,7 @@
 // anything else of Pass 1 (its trace, clock or witness), or a replay of the scene failed, Pass 1 runs after all and the
 // row is scored again from it, exactly as before.
 // Kill switch: AV_SKIP_PASS1=0 (AV_BOARD_FAST=0 turns it off with the other board speedups).
-import { phaseGroups } from "./birth-comparison.mjs";
+import { observesSteps, phaseGroups } from "./birth-comparison.mjs";
 
 export function pass1SkipOff(env = process.env) {
 	if (env.AV_BOARD_FAST === "0") return "AV_BOARD_FAST=0";
@@ -18,8 +18,7 @@ export function replaysAlone(s, entry, requested) {
 	if (s.context === "loopback" || !entry?.ok) return false;
 	const clocks = entry.clocks;
 	if (!clocks?.length || !clocks.some(t => Object.values(t).some(v => v.birth))) return false;
-	const observeSteps = clocks.some(t => Object.values(t).some(c => c.physicalSteps || c.birth?.witness?.sceneDgt != null || c.recordedCreationResidue != null));
-	if (!observeSteps) return false;
+	if (!observesSteps(clocks)) return false;
 	try {
 		for (const side of Object.keys(clocks[0])) {
 			const { cohorts } = phaseGroups(clocks.map(t => t[side]));

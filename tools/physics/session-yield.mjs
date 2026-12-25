@@ -23,18 +23,22 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REFRESH_MS = 10_000;
 
-export function sessionQueuePath(env = process.env) {
-	if (env.R_ENGINE_PHYSICS_QUEUE) return env.R_ENGINE_PHYSICS_QUEUE;
+// The first .tools/*/tools/<tool> above this folder, or null.
+export function findTool(tool) {
 	for (let dir = here; ; dir = path.dirname(dir)) {
 		const folder = path.join(dir, ".tools");
 		if (fs.existsSync(folder)) {
 			for (const name of fs.readdirSync(folder)) {
-				const file = path.join(folder, name, "tools", "session-queue.mjs");
+				const file = path.join(folder, name, "tools", tool);
 				if (fs.existsSync(file)) return file;
 			}
 		}
 		if (dir === path.dirname(dir)) return null;
 	}
+}
+
+export function sessionQueuePath(env = process.env) {
+	return env.R_ENGINE_PHYSICS_QUEUE || findTool("session-queue.mjs");
 }
 
 // Why this run does not wait for exclusive sessions, or null when it does.

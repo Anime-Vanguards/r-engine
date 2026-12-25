@@ -1676,7 +1676,6 @@ struct IrWorkBlock
     SmallVector<IrWorkOpPair, 8> pairs;
     uint32_t startPc = 0;
     uint32_t endPc = 0;
-    uint32_t coldBlockIdx = 0;
 };
 
 struct IrFunction

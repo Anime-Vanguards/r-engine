@@ -5,7 +5,7 @@ use mlua::prelude::*;
 use std::rc::Rc;
 
 /// A job's arguments as Luau values for the receiver whose VM `receiver` names (asked only when `sender_vm` marks a
-/// BindableEvent:Fire carrying a function in a split DataModel, or when a caller wrapped a value in `FromVm`: lua/vms.rs)
+/// BindableEvent:Fire carrying a function in a split DataModel: lua/vms.rs)
 #[doc(hidden)]
 pub fn job_args(
     lua: &Lua,
@@ -18,15 +18,11 @@ pub fn job_args(
     if args.is_empty() {
         return Ok(values);
     }
-    if let Some(from) = sender_vm {
-        if receiver() != from {
-            for value in args {
-                values.push_back(super::super::lua::vms::value_crossed(lua, engine, value)?);
-            }
-            return Ok(values);
-        }
+    if let Some(from) = sender_vm
+        && receiver() != from
+    {
         for value in args {
-            values.push_back(super::super::lua::convert::to_lua(lua, engine, value)?);
+            values.push_back(super::super::lua::vms::value_crossed(lua, engine, value)?);
         }
         return Ok(values);
     }

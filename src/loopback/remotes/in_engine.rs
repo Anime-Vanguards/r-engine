@@ -1,6 +1,7 @@
 //! What the crate `engine` has of `loopback::remotes`, which itself is in `sync`
 
 use super::*;
+use crate::reflection::NameId;
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
@@ -51,7 +52,7 @@ pub struct Remotes {
 }
 
 impl Remotes {
-    /// Lets go of every Lua value held (the waiting callers, the queued events), as the side's VM goes or the player leaves
+    /// Lets go of every Lua value held (the waiting callers, the queued events), as the side's VM goes
     pub fn release(&self) {
         self.calls.borrow_mut().clear();
         self.free.borrow_mut().clear();
@@ -81,10 +82,5 @@ impl Remotes {
         let (thread, _, _) = self.calls.borrow_mut().get_mut(call as usize)?.take()?;
         self.free.borrow_mut().push(call);
         Some(thread)
-    }
-
-    /// Callers waiting (tests: none are left when a run ends)
-    pub fn waiting_calls(&self) -> usize {
-        self.calls.borrow().iter().filter(|call| call.is_some()).count()
     }
 }

@@ -2,7 +2,8 @@
 -- simulatedFrames: the scene runs with prelude.luau's onFrame, which counts PH frames in simulated time (a Studio recording).
 -- A frame then spans every PostSimulation step until the steps since PH0 reach frame / 60 s: each reading is replaced until
 -- the frame's last step, and its dt is the sum of the frame's steps. Without it a frame is one step, as r-engine runs.
-local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodies, independentClock, simulatedFrames)
+-- _: unused; callers pass the arguments after it by position.
+local function startBirthWitness(PH, frames, _, replayHeight, writeBodies, independentClock, simulatedFrames)
 	local rs = game:GetService("RunService")
 	local function gameTime()
 		return string.format("%.17g", workspace.DistributedGameTime)
@@ -132,7 +133,6 @@ local function startBirthWitness(PH, frames, birthOnly, replayHeight, writeBodie
 			if controlSamples then controlSamples[frame] = sampleRow(reference, dt) end
 			if frame == 1 then
 				observed.ph1, observed.preGravity, observed.dt = state(), preGravity, dt
-				if birthOnly and ended then close() return end
 			end
 			if frame == frames and ended then
 				observed.samples = table.concat(samples, " ")

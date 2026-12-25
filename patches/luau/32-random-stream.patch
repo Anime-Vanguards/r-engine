@@ -9,7 +9,7 @@
 # random stream; implementing math.random as an external host C function paid extra FFI calls per draw
 # (lua_touserdata on an upvalue, lua_gettop, luaL_checkinteger, lua_pushinteger).
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 1cb379f..8884f69 100644
+index 83b947f..2789787 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -289,6 +289,8 @@ LUA_API int lua_getthreadglobals(lua_State* L, lua_State* thread);
@@ -22,7 +22,7 @@ index 1cb379f..8884f69 100644
  LUA_API int lua_hasfinalizers(lua_State* L);
  LUA_API void lua_pushfinalizerfunction(lua_State* L, lua_State* co, int toclose);
 diff --git a/luau/VM/src/lmathlib.cpp b/luau/VM/src/lmathlib.cpp
-index 6b0d414..57e38a5 100644
+index 6b0d414..525a3a2 100644
 --- a/luau/VM/src/lmathlib.cpp
 +++ b/luau/VM/src/lmathlib.cpp
 @@ -4,6 +4,7 @@
@@ -110,16 +110,17 @@ index 6b0d414..57e38a5 100644
          break;
      }
      default:
-@@ -276,14 +293,57 @@ static int math_random(lua_State* L)
+@@ -276,14 +293,55 @@ static int math_random(lua_State* L)
      return 1;
  }
  
+-static int math_randomseed(lua_State* L)
 +static int math_random(lua_State* L)
 +{
 +    return math_random_with(L, &L->global->rngstate);
 +}
 +
- static int math_randomseed(lua_State* L)
++static int math_randomseed_with(lua_State* L, uint64_t* rngstate)
  {
 -    int seed = luaL_checkinteger(L, 1);
 +    int seed;
@@ -128,10 +129,16 @@ index 6b0d414..57e38a5 100644
 +    else
 +        seed = luaL_checkinteger(L, 1);
  
-     pcg32_seed(&L->global->rngstate, seed);
+-    pcg32_seed(&L->global->rngstate, seed);
++    pcg32_seed(rngstate, seed);
      return 0;
  }
  
++static int math_randomseed(lua_State* L)
++{
++    return math_randomseed_with(L, &L->global->rngstate);
++}
++
 +static LUAU_FORCEINLINE uint64_t* stream_rng(lua_State* L)
 +{
 +    Closure* cl = clvalue(L->ci->func);
@@ -145,14 +152,7 @@ index 6b0d414..57e38a5 100644
 +
 +static int math_stream_randomseed(lua_State* L)
 +{
-+    int seed;
-+    if (L->top > L->base && ttisnumber(L->base))
-+        luai_num2int(seed, nvalue(L->base));
-+    else
-+        seed = luaL_checkinteger(L, 1);
-+
-+    pcg32_seed(stream_rng(L), seed);
-+    return 0;
++    return math_randomseed_with(L, stream_rng(L));
 +}
 +
 +void lua_pushrandomstream(lua_State* L)

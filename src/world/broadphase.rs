@@ -48,7 +48,7 @@ pub use r_engine_kinds::world::broadphase::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::broadphase::in_engine;
 pub(crate) use in_kinds::Pending;
-use in_kinds::{NONE, Names, Place, Split, WATCH_GEOMETRY, WATCH_RANK, WATCH_SIZE};
+use in_kinds::{Change, NONE, Names, Place, Split};
 pub use in_kinds::{Entry, WorldIndex};
 use in_engine::{ReplayLink, Replayed, free_near, ready_unit, refresh_root, unit_place};
 pub use in_engine::{Spatial, stored};
@@ -61,8 +61,6 @@ thread_local! {
     pub static SCAN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// How many parts the queries have taken from an index on this thread (tests)
     pub static TAKEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// How many times [`sort_by_order`] has ordered by the trie with one node for each list ([`Trie::keyed`]) on this thread (tests)
-    pub static KEYED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// How many instances the walks of what moved have looked at, taking the Workspace's log, on this thread (tests)
     pub static SYNC_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many times a WorldModel's index has walked its world on this thread (tests)
@@ -107,25 +105,24 @@ pub fn install(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
     let spatial = &mut state.spatial;
     let watch = [
-        (Some(cframe), WATCH_GEOMETRY),
-        (names.can_collide, WATCH_GEOMETRY),
-        (names.can_touch, WATCH_GEOMETRY),
-        (Some(K::Size as NameId), WATCH_SIZE),
-        (reflection.name_id("Massless"), WATCH_RANK),
-        (reflection.name_id("RootPriority"), WATCH_RANK),
-        (Some(K::Name as NameId), WATCH_RANK),
-        (names.anchored, WATCH_ANCHORED),
+        (Some(cframe), Change::Geometry),
+        (names.can_collide, Change::Geometry),
+        (names.can_touch, Change::Geometry),
+        (Some(K::Size as NameId), Change::Size),
+        (reflection.name_id("Massless"), Change::Rank),
+        (reflection.name_id("RootPriority"), Change::Rank),
+        (Some(K::Name as NameId), Change::Rank),
+        (names.anchored, Change::Anchored),
     ];
-    for (name, kind) in watch {
+    for (name, change) in watch {
         let Some(name) = name else { continue };
         if spatial.watched.len() <= name as usize {
-            spatial.watched.resize(name as usize + 1, 0);
+            spatial.watched.resize(name as usize + 1, None);
         }
-        spatial.watched[name as usize] = kind;
+        spatial.watched[name as usize] = Some(change);
     }
     spatial.names = Some(names);
 }
-const WATCH_ANCHORED: u8 = 4;
 
 fn is_part(engine: &Engine, names: Names, class: ClassId) -> bool {
     let info = engine.reflection.class(class);
@@ -603,8 +600,8 @@ fn join_parts(state: &mut State, reflection: &crate::Reflection, first: Instance
 }
 
 /// Joins two units of `world` ([`settle`]): the one not holding the better root out of its place (the list's last taking it), its
-/// parts into the other; that one at the end of the wait if it was filed (or loose), else where it waits. Its survivor.
-fn join_units(state: &mut State, reflection: &crate::Reflection, world: u32, a: u32, b: u32, frame: u64) -> u32 {
+/// parts into the other; that one at the end of the wait if it was filed (or loose), else where it waits.
+fn join_units(state: &mut State, reflection: &crate::Reflection, world: u32, a: u32, b: u32, frame: u64) {
     let (root_a, root_b) = (root_part(state, reflection, world, a), root_part(state, reflection, world, b));
     let (survivor, absorbed) = if super::joints::root_first(state, reflection, root_b, root_a) { (b, a) } else { (a, b) };
     let index = state.spatial.index_mut(world);
@@ -623,16 +620,13 @@ fn join_units(state: &mut State, reflection: &crate::Reflection, world: u32, a: 
     held.anchored += anchored;
     held.unsorted = true;
     index.requeue(survivor, frame);
-    survivor
 }
 
 /// What [`race`] found: the pieces its searches finished, each with the index of the start it came from (merged searches keep the
-/// lower), the start whose search was still going when all others had finished (its piece is the rest of the unit), and whether a
-/// search met a link to a part outside the unit
+/// lower) and the start whose search was still going when all others had finished (its piece is the rest of the unit)
 struct Raced {
     done: Vec<(usize, Vec<u32>)>,
     open: Option<usize>,
-    outside: bool,
     /// The parts it went through that link to a part outside the unit
     borders: Vec<InstanceId>,
 }
@@ -667,7 +661,6 @@ fn race(state: &State, world: u32, unit: u32, starts: &[InstanceId]) -> Raced {
         }
         at
     }
-    let mut outside = false;
     let mut borders: Vec<InstanceId> = Vec::new();
     loop {
         let going: Vec<usize> = (0..searches.len()).filter(|&at| searches[at].into == usize::MAX && !searches[at].frontier.is_empty()).collect();
@@ -680,10 +673,9 @@ fn race(state: &State, world: u32, unit: u32, starts: &[InstanceId]) -> Raced {
         searches[at].work = searches[at].work.saturating_sub(super::joints::link_count(state, part));
         for (_, other, _) in super::joints::part_links(state, part) {
             let Some(next) = in_unit(other) else {
-                if !outside || borders.last() != Some(&part) {
+                if borders.last() != Some(&part) {
                     borders.push(part);
                 }
-                outside = true;
                 continue;
             };
             match owner.get(&next).copied() {
@@ -730,7 +722,7 @@ fn race(state: &State, world: u32, unit: u32, starts: &[InstanceId]) -> Raced {
     if open.is_none() && done.len() == 1 {
         open = Some(done.pop().expect("one").0);
     }
-    Raced { done, open, outside, borders }
+    Raced { done, open, borders }
 }
 
 /// `unit` of `world` lost parts (`lost`: they left, [`wait_out`]) or links ([`settle`]): it splits by the links left, a race from the
@@ -757,12 +749,12 @@ fn split_leaving(state: &mut State, reflection: &crate::Reflection, world: u32, 
 /// several anchored parts in the component, or a link met to a part outside the unit, the pieces go in units by their roots.
 #[allow(clippy::too_many_arguments)]
 fn apply_split(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, raced: Raced, old_root: InstanceId, starts: &[InstanceId], lost: bool, kept: bool, frame: u64) {
-    let Raced { mut done, open, outside, borders } = raced;
+    let Raced { mut done, open, borders } = raced;
     let names = state.spatial.names.expect("names");
     // (several anchored parts in the component: a change may move parts between their assemblies while they stay linked, at the parts
     // linked to another unit: when the race went through one whose root is another unit's now, the units' parts go in units by their
     // roots; else the pieces that met a link out of the unit do)
-    let claims = outside;
+    let claims = !borders.is_empty();
     let several = {
         let any = state.spatial.index(world).parts[state.spatial.index(world).units[unit as usize].first as usize];
         super::joints::component_anchored(state, any).is_none_or(|count| count > 1)
@@ -812,17 +804,16 @@ fn apply_split(state: &mut State, reflection: &crate::Reflection, world: u32, un
     // the piece that keeps the unit: the root's, else the first start's
     let of_entry = |state: &State, part: InstanceId| state.spatial.holder(part).filter(|&(holder, _)| holder == world).map(|(_, entry)| entry);
     let root_entry = of_entry(state, old_root).filter(|&entry| state.spatial.index(world).unit_of[entry as usize] == unit);
-    let piece_of = |state: &State, done: &[(usize, Vec<u32>)], entry: u32| -> Option<usize> {
-        let _ = state;
+    let piece_of = |done: &[(usize, Vec<u32>)], entry: u32| -> Option<usize> {
         done.iter().position(|(_, found)| found.contains(&entry))
     };
     let kept_done: Option<usize> = match root_entry {
-        Some(entry) => piece_of(state, &done, entry),
+        Some(entry) => piece_of(&done, entry),
         None => {
             // (the root left: the piece through its oldest joint)
             let first_start = starts.iter().enumerate().find_map(|(at, &part)| of_entry(state, part).filter(|&entry| state.spatial.index(world).unit_of[entry as usize] == unit).map(|entry| (at, entry)));
             match first_start {
-                Some((at, entry)) if open != Some(at) => piece_of(state, &done, entry),
+                Some((at, entry)) if open != Some(at) => piece_of(&done, entry),
                 _ => None,
             }
         }
@@ -979,7 +970,7 @@ fn reanchored(state: &mut State, reflection: &crate::Reflection, part: InstanceI
         let leaf = links.len() == 1 && state.spatial.unit_of(links[0].1) == Some((world, unit)) && super::joints::grid_root(state, reflection, links[0].1) == before;
         if leaf {
             let (_, entry) = state.spatial.holder(part).expect("held");
-            let raced = Raced { done: vec![(1, vec![entry])], open: Some(0), outside: false, borders: Vec::new() };
+            let raced = Raced { done: vec![(1, vec![entry])], open: Some(0), borders: Vec::new() };
             apply_split(state, reflection, world, unit, raced, before, &[links[0].1, part], false, true, frame);
             return;
         }
@@ -1879,17 +1870,7 @@ pub fn sort_by_order<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, part_of
             *call = 1;
         }
         let (trie, steps) = Trie::climbed(dom, root, items.iter().map(&part_of), marks, *call);
-        match trie.order() {
-            Some(order) => (order, steps),
-            // (two instances at one place in the trie with the same number: the trie that keeps one node for both)
-            None => {
-                if crate::testing::on() {
-                    KEYED.with(|keyed| keyed.set(keyed.get() + 1));
-                }
-                let (trie, steps) = Trie::keyed(dom, root, items.iter().map(&part_of));
-                (trie.order().expect("one node for each list"), steps)
-            }
-        }
+        (trie.order(), steps)
     });
     let mut taken: Vec<Option<T>> = std::mem::take(items).into_iter().map(Some).collect();
     items.extend(order.into_iter().map(|at| taken[at].take().expect("each once")));
@@ -1941,8 +1922,7 @@ impl Trie {
     /// gets a node and a mark, then all of them walk up a step at a time: a step onto `root` or past the top ends a walk (its node
     /// a child of node 0), one onto a marked instance ends it there (its node that one's child), and one onto any other instance
     /// gives that instance a node and a mark and goes on from it. A single walk left before any has ended has every part below it,
-    /// and what lies above it is the same for all of them, so it ends at once (its node a child of node 0). Two instances with one
-    /// parent and the same number get a node each here ([`Trie::order`] then declines).
+    /// and what lies above it is the same for all of them, so it ends at once (its node a child of node 0).
     fn climbed(dom: &Dom, root: InstanceId, parts: impl Iterator<Item = InstanceId>, marks: &mut Vec<Mark>, call: u32) -> (Trie, usize) {
         let mut trie = Trie::new(parts.size_hint().0);
         let marked = |marks: &Vec<Mark>, id: InstanceId| marks.get(id.index as usize).filter(|mark| mark.call == call && mark.id == id).map(|mark| mark.node);
@@ -2001,51 +1981,9 @@ impl Trie {
         (trie, steps)
     }
 
-    /// The trie of `parts`' lists with one node for each distinct list however many instances share it (a hash of each node's
-    /// children by number, and of the instances reached): a walk from each part up to `root`, the top, or an instance an earlier
-    /// walk reached, then down again. What [`Trie::climbed`]'s trie declines to order; its steps counted the same way.
-    fn keyed(dom: &Dom, root: InstanceId, parts: impl Iterator<Item = InstanceId>) -> (Trie, usize) {
-        let mut trie = Trie::new(parts.size_hint().0);
-        let mut by_instance: FxHashMap<InstanceId, u32> = FxHashMap::default();
-        let mut by_key: FxHashMap<(u32, u64), u32> = FxHashMap::default();
-        let mut chain: Vec<InstanceId> = Vec::new();
-        let mut steps = 0usize;
-        for part in parts {
-            chain.clear();
-            let mut at = 0u32;
-            let mut node = Some(part);
-            while let Some(id) = node {
-                if id == root {
-                    break;
-                }
-                if let Some(&known) = by_instance.get(&id) {
-                    at = known;
-                    break;
-                }
-                chain.push(id);
-                node = dom.get(id).and_then(|instance| instance.parent);
-                steps += usize::from(node.is_some_and(|up| up != root));
-            }
-            for &id in chain.iter().rev() {
-                let key = (at, u64::from(dom.sibling_place(id)));
-                at = match by_key.get(&key) {
-                    Some(&node) => node,
-                    None => {
-                        let node = trie.add(key.0, key.1);
-                        by_key.insert(key, node);
-                        node
-                    }
-                };
-                by_instance.insert(id, at);
-            }
-            trie.node_of.push(at);
-        }
-        (trie, steps)
-    }
-
     /// The items' order, a preorder of the trie with each node's items first (in their own order) and then its children by
-    /// number; none when two children of a node have the same number.
-    fn order(&self) -> Option<Vec<usize>> {
+    /// number.
+    fn order(&self) -> Vec<usize> {
         let nodes = self.parent.len();
         // each node's children (in the order they were made, then by number) and items, as ranges of two lists
         let mut first_child = vec![0u32; nodes + 1];
@@ -2070,9 +2008,6 @@ impl Trie {
             let siblings = &mut children[first_child[at] as usize..first_child[at + 1] as usize];
             if siblings.len() > 1 {
                 siblings.sort_unstable_by_key(|&child| self.number[child as usize]);
-                if siblings.windows(2).any(|pair| self.number[pair[0] as usize] == self.number[pair[1] as usize]) {
-                    return None;
-                }
             }
         }
         let mut item_at = vec![0u32; self.node_of.len()];
@@ -2089,7 +2024,7 @@ impl Trie {
             order.extend(item_at[first_item[node] as usize..first_item[node + 1] as usize].iter().map(|&index| index as usize));
             stack.extend(children[first_child[node] as usize..first_child[node + 1] as usize].iter().rev());
         }
-        Some(order)
+        order
     }
 }
 

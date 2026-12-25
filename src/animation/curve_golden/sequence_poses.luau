@@ -5,14 +5,7 @@
 local out = {}
 local function S(v) if type(v) == "number" then return string.format("%.9g", v) elseif type(v) == "table" then local t = {} for i, x in v do t[#t+1] = S(x) end local n = 0 for _ in v do n += 1 end return "{" .. table.concat(t, ", ") .. "}" .. (n ~= #v and "#" .. n or "") else return tostring(v) end end
 local function P(...) local t = table.pack(...) for i = 1, t.n do t[i] = S(t[i]) end table.insert(out, table.concat(t, " ")) end
-local function try(f, ...) local r = table.pack(pcall(f, ...)) if r[1] then local t = {} for i = 2, r.n do t[#t+1] = S(r[i]) end return "ok(" .. table.concat(t, ", ") .. ")" else return "E(" .. tostring(r[2]) .. ")" end end
-local L, C, K = Enum.KeyInterpolationMode.Linear, Enum.KeyInterpolationMode.Constant, Enum.KeyInterpolationMode.Cubic
-local function FK(t, v, m, lt, rt) local k = FloatCurveKey.new(t, v, m) if lt then k.LeftTangent = lt end if rt then k.RightTangent = rt end return k end
-local function curve(keys) local f = Instance.new("FloatCurve") f:SetKeys(keys) return f end
 local ACP, KSP = game:GetService("AnimationClipProvider"), game:GetService("KeyframeSequenceProvider")
-local function CF(cf) if typeof(cf) ~= "CFrame" then return tostring(cf) end local t = {cf:GetComponents()} for i = 1, 12 do t[i] = S(t[i]) end return "[" .. table.concat(t, ",") .. "]" end
-local function fc(name, keys, parent) local f = Instance.new("FloatCurve") f.Name = name f:SetKeys(keys) f.Parent = parent return f end
-local function folder(name, parent) local f = Instance.new("Folder") f.Name = name f.Parent = parent return f end
 local function rig()
 	local model = Instance.new("Model") model.Name = "CurveProbe_tmp"
 	local root = Instance.new("Part") root.Name = "Root" root.Anchored = true root.Parent = model
@@ -34,9 +27,6 @@ local function load(animator, clip)
 	while track.Length == 0 and waited < 40 do task.wait() waited += 1 end
 	return track, id
 end
-local function posX(parent, keys) local p = Instance.new("Vector3Curve") p.Name = "Position" p.Parent = parent fc("X", keys, p) return p end
-local function eulerX(parent, keys) local r = Instance.new("EulerRotationCurve") r.Name = "Rotation" r.Parent = parent fc("X", keys, r) return r end
-local function angX(cf) local _, _, _, _, _, _, _, m11, m12, _, m21, m22 = cf:GetComponents() return math.atan2(m21, m11) end
 local function scene(label, body)
 	local model, animator, j1, j2, bone = rig()
 	local ok, problem = pcall(function() model.Parent = workspace body(animator, j1, j2, bone) end)
@@ -251,21 +241,6 @@ scene("names", function(animator, j1)
 	for i = 1, 24 do animator:StepAnimations(0.05) task.wait() if #log > 0 then row[#row + 1] = string.format("%.9g:%s", t.TimePosition, table.concat(log, ",")) table.clear(log) end end
 	P("names fired", table.concat(row, " "))
 end)
-end
-do
-local function ks(keys, style, direction)
-	local s = Instance.new("KeyframeSequence") s.Loop = false
-	for _, e in keys do
-		local kf = Instance.new("Keyframe") kf.Time = e[1] if e[3] then kf.Name = e[3] end
-		local root = Instance.new("Pose") root.Name = "Root" root.Weight = 0 root.Parent = kf
-		local a = Instance.new("Pose") a.Name = "Arm" a.CFrame = e[2] a.Parent = root
-		if style then a.EasingStyle = style a.EasingDirection = direction or Enum.PoseEasingDirection.In end
-		if e[4] then local m = Instance.new("KeyframeMarker") m.Name = "M" m.Value = e[4] m.Parent = kf end
-		kf.Parent = s
-	end
-	return s
-end
-local function M(cf) local t = {cf:GetComponents()} local o = {} for i = 1, 12 do o[#o + 1] = string.format("%.9g", t[i]) end return table.concat(o, ",") end
 scene("ks", function(animator, j1)
 	local function try(label, clip, times)
 		local t = load(animator, clip)

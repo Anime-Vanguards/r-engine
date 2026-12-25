@@ -24,7 +24,7 @@ pub struct Output {
     /// A loopback session's server of several clients: its verbose lines say `[server]`, as each client's say `[client <userId>]`
     pub several: bool,
     /// A loopback run's server: its lines go to the client's list, which holds both sides' in the order written
-    pub forward: Option<Forward>,
+    pub forward: Option<std::rc::Weak<crate::Engine>>,
     /// Optional per-run byte cap on collected output (used by `--batch` jobs so a runaway printing probe cannot
     /// exhaust memory or exceed the batch stdout buffer; matches one-shot `maxBuffer = 256 MiB`).
     byte_cap: Option<usize>,
@@ -38,15 +38,6 @@ pub struct Output {
     /// A loopback server on a thread of its own: how many of its lines are its own, written before it was linked, which stay here as an
     /// unlinked server's do ([`Output::take_lines`])
     own_lines: usize,
-}
-
-/// The engine whose list a loopback server's lines go to ([`Output::forward`])
-pub struct Forward(pub std::rc::Weak<crate::Engine>);
-
-impl std::fmt::Debug for Forward {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Forward")
-    }
 }
 
 impl Output {
@@ -72,7 +63,7 @@ impl Output {
 
     /// Keeps a line: in a loopback server's (and a session's other client's), in the first client's list
     fn deliver(&mut self, entry: Entry) {
-        if let Some(client) = self.forward.as_ref().and_then(|forward| forward.0.upgrade()) {
+        if let Some(client) = self.forward.as_ref().and_then(std::rc::Weak::upgrade) {
             // (the client's own list is never borrowed while the server runs: the pair steps one side at a time)
             if let Ok(mut state) = client.state.try_borrow_mut() {
                 state.output.push(entry);

@@ -92,9 +92,8 @@ pub fn install(engine: &Rc<Engine>) {
         names.push(name);
     }
     names.extend(["ClipToDeviceSafeArea", "ScreenInsets"].into_iter().filter_map(|name| engine.reflection.name_id(name)));
-    let names: &'static [NameId] = Box::leak(names.into_boxed_slice());
     let weak = Rc::downgrade(engine);
-    engine.hooks.borrow_mut().watch(crate::Watch::names(names).without_part_motion(), Box::new(move |_, _, _| {
+    engine.hooks.borrow_mut().watch(crate::Watch::names(&names).without_part_motion(), Box::new(move |_, _, _| {
         if let Some(engine) = weak.upgrade() {
             let changes = &engine.gui.hits.changes;
             changes.set(changes.get() + 1);

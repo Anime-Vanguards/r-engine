@@ -17,6 +17,7 @@ use mlua::prelude::*;
 use super::{
     Engine, Options, RunContext,
     lua::{self as engine_lua, globals::CallOutcome},
+    test_script,
 };
 
 /// The rows' helpers: `Row(Name, Call)` prints `price <Name> <ns>`, the price of one of Call's two writes less a quiet write's
@@ -59,13 +60,7 @@ fn start(server: bool) -> (Lua, Rc<Engine>) {
 #[inline(never)]
 fn prices(server: bool, source: &str) -> HashMap<String, f64> {
     let (lua, engine) = start(server);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(format!("task.wait()\n{LIB}\n{source}")).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = test_script::compile(&lua, &format!("task.wait()\n{LIB}\n{source}"), test_script::environment(&lua, &engine));
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     crate::scheduler::run_until(&lua, &engine, 1.0).expect("run");
     match call.outcome().unwrap() {
@@ -139,7 +134,6 @@ fn numeric_strings_cost_their_parse_by_member() {
 /// A Name write that changes it costs by class and by whether the instance is in the DataModel (cost.rs name_write, a 0.747
 /// client): about 0.21 us inside for most classes, 0.10 out of it, dearer for GUI objects and parts; a class not measured keeps
 /// 0.30. A server pays the same, and more in the replicated containers (cost.rs REPLICATED_WRITE; this server has no client).
-/// Each was 0.30 everywhere before.
 #[test]
 fn name_writes_cost_by_class_and_place() {
     let classes = ["Part", "MeshPart", "Model", "Folder", "Frame", "TextButton", "ScreenGui", "NumberValue", "Sound", "Decal", "Humanoid", "Sky"];
@@ -274,8 +268,7 @@ local function Layer(Parent) local G = Instance.new("ScreenGui") G.Parent = Pare
 type Shares = [[f64; 4]; 2];
 
 /// A GUI object's write costs by where it is (cost.rs GUI_PLAIN, GUI_COLOUR, GUI_IMAGE, GUI_NAME): out of the DataModel, in it, and
-/// under a layer collector in or out of it, on a client and a server; a TextStrokeColor3 costs what the plain members do. Each was
-/// [`crate::cost::write`]'s price (a PlayerGui's) everywhere before, and a TextStrokeColor3 a colour's.
+/// under a layer collector in or out of it, on a client and a server; a TextStrokeColor3 costs what the plain members do.
 #[test]
 fn gui_writes_cost_by_place() {
     let places = [("out", "nil"), ("in", "InStore()"), ("outlayer", "Layer(Instance.new(\"Folder\"))"), ("inlayer", "Layer(InStore())")];
@@ -354,8 +347,7 @@ fn writes_cost_more_in_the_data_model() {
 }
 
 /// Some members cost a server more to replicate than [`crate::cost::REPLICATED_WRITE`] (cost.rs REPLICATED_DEARER), and a GUI
-/// object's under a layer collector less (REPLICATED_UNDER_LAYER): ReplicatedStorage against ServerStorage, with no client. Each
-/// cost REPLICATED_WRITE before, the same under a layer collector.
+/// object's under a layer collector less (REPLICATED_UNDER_LAYER): ReplicatedStorage against ServerStorage, with no client.
 #[test]
 fn server_writes_of_some_members_cost_more_to_replicate() {
     let members: [(&str, &str, &str, &str); 10] = [

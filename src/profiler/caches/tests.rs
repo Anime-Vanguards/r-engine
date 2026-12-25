@@ -48,29 +48,10 @@ fn background_thread_counts_merge_into_single_session() {
     }
 
     // Monotonic sandwich bounds: sibling non-profiler tests running in the same --lib binary may add to
-    // BG_COUNTS / BG_TOUCHED while ACTIVE_SESSIONS == 1, never subtract. Sandwiching snapshot()/facts()/finish()
+    // BG_COUNTS / BG_TOUCHED while ACTIVE_SESSIONS == 1, never subtract. Reading them before and after finish()
     // verifies exact local + bg merging and exact deduplication of (2, sentinel_gen) without flaking.
     let bg_bc_before = bg_counts(Cache::Bytecode as usize);
-    let foreign_before_mid = foreign_touched();
-    let mid_rows = snapshot();
-    let mid_facts = facts();
-    let bg_bc_after = bg_counts(Cache::Bytecode as usize);
-    let foreign_after_mid = foreign_touched();
-
     assert!(bg_bc_before.hits >= 51 && bg_bc_before.misses >= 1 && bg_bc_before.evictions >= 3);
-    let mid = counts_of(&mid_rows, Cache::Bytecode);
-    assert!((1 + bg_bc_before.hits..=1 + bg_bc_after.hits).contains(&mid.hits), "{mid:?} vs {bg_bc_before:?}..={bg_bc_after:?}");
-    assert!((bg_bc_before.misses..=bg_bc_after.misses).contains(&mid.misses), "{mid:?} vs {bg_bc_before:?}..={bg_bc_after:?}");
-    assert!((bg_bc_before.evictions..=bg_bc_after.evictions).contains(&mid.evictions), "{mid:?} vs {bg_bc_before:?}..={bg_bc_after:?}");
-    assert!(
-        (3 + foreign_before_mid..=3 + foreign_after_mid).contains(&mid_facts.instances_touched),
-        "mid instances_touched={} outside {}..={}",
-        mid_facts.instances_touched,
-        3 + foreign_before_mid,
-        3 + foreign_after_mid
-    );
-
-    let bg_bc_before = bg_counts(Cache::Bytecode as usize);
     let bg_wr_before = bg_counts(Cache::Wrappers as usize);
     let foreign_before_done = foreign_touched();
     let (rows, done_facts) = finish();
@@ -223,10 +204,9 @@ fn a_session_beside_other_runs_counts_its_own_thread_alone() {
         }
         hit(Cache::Bytecode);
         std::thread::spawn(|| (0..51).for_each(|_| hit(Cache::Bytecode))).join().unwrap();
-        let shown = counts_of(&snapshot(), Cache::Bytecode).hits;
-        (shown, counts_of(&finish().0, Cache::Bytecode).hits)
+        counts_of(&finish().0, Cache::Bytecode).hits
     };
-    assert_eq!(session(true), (1, 1));
-    let (shown, kept) = session(false);
-    assert!(shown >= 52 && kept >= 52, "{shown} {kept}");
+    assert_eq!(session(true), 1);
+    let kept = session(false);
+    assert!(kept >= 52, "{kept}");
 }

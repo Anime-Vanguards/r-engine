@@ -348,6 +348,6 @@ fn load(lua: &Lua, engine: &Rc<Engine>, ends: bool) {
         Ok(())
     });
     if let Ok(thread) = job.and_then(|job| lua.create_thread(job)) {
-        engine.state.borrow_mut().sched.schedule_task(TimerKind::Delay, DELAY, thread, Vec::new());
+        engine.state.borrow_mut().sched.schedule_call(TimerKind::Delay, DELAY, thread, Vec::new());
     }
 }

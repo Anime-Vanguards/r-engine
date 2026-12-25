@@ -12,10 +12,17 @@ pub use r_engine_test_help::meshes_collision::tests::*;
 use super::*;
 use crate::world::physics::collide::Pose;
 use crate::{Options, lua};
+use glam::DVec3;
 use mlua::Lua;
 use rbx_dom_weak::{InstanceBuilder, WeakDom, types as dom};
 
 const UNION_DEFAULT: &str = "Q1NHUEhTCAAAAAYAKLUv/WAEAHUDANQDAgAAABAAAAAYAAAACAAAAAwALsBAwAAAwL9AQAAAwD8p7lMLtxsAAAA/AAAAwD/AQIAAwL8APwA/wL+AvxegcNRGxvoGACsg2g5OXJIjcdApLwDZnLf4ub/vy34Yk9PD6Bx4lrXWCdeZwzBT";
+
+/// The function `source` returns, run in a script environment
+#[track_caller]
+fn script_function(lua: &Lua, engine: &Rc<Engine>, source: &str) -> mlua::Function {
+    lua.load(source).set_environment(crate::test_script::environment(lua, engine)).eval::<mlua::Function>().unwrap()
+}
 
 fn tetra(engine: &Engine, class: &str, with_mass: bool) -> InstanceId {
     tetra_center(engine, class, with_mass, Vec3::splat(0.5))
@@ -114,11 +121,7 @@ fn file_mass_and_collision_are_independent_and_scaled_in_the_original_part_frame
     apply(&mut state, union, mesh);
     assert_eq!(mass(&state, mesh, size, 2.5).unwrap().0, 5.0);
     drop(state);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load("return function(p) p.Size=Vector3.new(3,1,4); return p.MeshSize == Vector3.one * 2 end")
-        .set_environment(env).eval::<mlua::Function>().unwrap();
+    let check = script_function(&lua, &engine, "return function(p) p.Size=Vector3.new(3,1,4); return p.MeshSize == Vector3.one * 2 end");
     assert!(check.call::<bool>(lua::instance_value(&lua, &engine, union).unwrap()).unwrap());
 }
 
@@ -185,10 +188,7 @@ fn a_partial_saved_mass_record_is_nan_before_and_after_parenting() {
     let model = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("MeshPart")
         .with_property("InitialSize", size).with_property("Size", size).with_property("UnscaledVolume", 9.0f32)));
     let part = crate::project::convert_instances(&engine, &model, model.root().children(), None)[0];
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let inspect = lua.load(r#"
+    let inspect = script_function(&lua, &engine, r#"
         return function(p)
             p.Anchored, p.CanCollide = true, false
             assert(p.Mass ~= p.Mass and p.AssemblyMass ~= p.AssemblyMass)
@@ -208,7 +208,7 @@ fn a_partial_saved_mass_record_is_nan_before_and_after_parenting() {
                 assert(torque.X == math.huge and torque.Y == math.huge and torque.Z == math.huge)
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     let after_step = inspect.call::<mlua::Function>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
     crate::world::physics::step(&engine, 1.0 / 60.0);
     after_step.call::<()>(()).unwrap();
@@ -221,10 +221,7 @@ fn a_welded_partial_mass_uses_the_root_centre_and_identity_for_torque_reads() {
     lua::start(&lua, &engine).unwrap();
     let partial = tetra_center(&engine, "MeshPart", true, Vec3::NAN);
     let complete = tetra(&engine, "MeshPart", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(mesh, complete)
             local root = Instance.new("Part")
             local unit = PhysicalProperties.new(1, .5, 0)
@@ -257,7 +254,7 @@ fn a_welded_partial_mass_uses_the_root_centre_and_identity_for_torque_reads() {
             assert(root.AssemblyCenterOfMass == root.Position)
             assert(complete:TorqueToAngularAcceleration(probe, spin) == probe)
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     let instance = |id| lua::instance_value(&lua, &engine, id).unwrap();
     check.call::<()>((instance(partial), instance(complete))).unwrap();
 }
@@ -268,10 +265,7 @@ fn a_rotated_weld_uses_the_stored_joint_frame_for_inertia() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let part = tetra(&engine, "MeshPart", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(mesh)
             local root = Instance.new("Part")
             local unit = PhysicalProperties.new(1, .5, 0)
@@ -295,7 +289,7 @@ fn a_rotated_weld_uses_the_stored_joint_frame_for_inertia() {
                 is(p:TorqueToAngularAcceleration(probe, spin), Vector3.new(-.2656157910823822,.2331739068031311,-.08789476752281189))
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
 }
 
@@ -305,10 +299,7 @@ fn a_welded_tetrahedron_accumulates_child_tensors_in_each_parent_frame() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let part = tetra(&engine, "MeshPart", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(mesh)
             local unit = PhysicalProperties.new(1, .5, 0)
             local first = CFrame.new(2.1875,-.40625,2.6875) * CFrame.Angles(-.17,.23,.34)
@@ -350,7 +341,7 @@ fn a_welded_tetrahedron_accumulates_child_tensors_in_each_parent_frame() {
                 root:Destroy(); middle:Destroy(); leaf:Destroy()
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
 }
 
@@ -373,10 +364,7 @@ fn touching_parts_finds_the_saved_mesh_overhang_in_both_directions() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
-    let probe = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let environment = lua::modules::environment(&lua, &engine, probe).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(mesh)
             mesh.Anchored, mesh.CFrame, mesh.Size = true, CFrame.identity, Vector3.new(128, 2, 2)
             local box = Instance.new("Part")
@@ -391,7 +379,7 @@ fn touching_parts_finds_the_saved_mesh_overhang_in_both_directions() {
                 end
             end
         end
-    "#).set_environment(environment).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
 }
 
@@ -401,10 +389,7 @@ fn a_ball_meets_the_saved_tetrahedron_outside_its_nominal_box() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let scene = lua.load(r#"
+    let scene = script_function(&lua, &engine, r#"
         return function(mesh)
             mesh.Anchored, mesh.Position = true, Vector3.new(0, 64, 0)
             local function ball(x, z)
@@ -419,7 +404,7 @@ fn a_ball_meets_the_saved_tetrahedron_outside_its_nominal_box() {
                 return slope.AssemblyLinearVelocity.X, gap.Position.Y - mesh.Position.Y
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     let observe = scene.call::<mlua::Function>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
     for _ in 0..24 { crate::world::physics::step(&engine, 1.0 / 60.0); }
     let (sideways, gap_y) = observe.call::<(f32, f32)>(()).unwrap();
@@ -433,10 +418,7 @@ fn applying_the_same_size_mesh_refreshes_luau_mass_reads_on_a_welded_member_and_
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let source = tetra(&engine, "MeshPart", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(source)
             local unit = PhysicalProperties.new(1, 0.5, 0)
             source.CustomPhysicalProperties = unit
@@ -465,7 +447,7 @@ fn applying_the_same_size_mesh_refreshes_luau_mass_reads_on_a_welded_member_and_
             assert((copy.CFrame:PointToObjectSpace(copy.AssemblyCenterOfMass) - Vector3.new(0.75, 0.25, 1)).Magnitude < 1e-5)
             assert((copy:AngularAccelerationToTorque(Vector3.xAxis, Vector3.zero) - Vector3.new(1.275, 0.075, 0.3)).Magnitude < 1e-5)
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, source).unwrap()).unwrap();
 }
 
@@ -730,10 +712,7 @@ fn workspace_rays_hit_the_saved_mesh_surface_beyond_the_parts_bounds() {
     let model = WeakDom::new(InstanceBuilder::new("DataModel").with_child(mesh(sheet_bytes)).with_child(mesh(flat_bytes)));
     let ids = crate::project::convert_instances(&engine, &model, model.root().children(), Some(engine.world().workspace));
     let tetra = tetra(&engine, "UnionOperation", true);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(sheet, flat, tetra)
             local p = RaycastParams.new()
             p.FilterType = Enum.RaycastFilterType.Include
@@ -812,7 +791,7 @@ fn workspace_rays_hit_the_saved_mesh_surface_beyond_the_parts_bounds() {
             assert((sample.Normal - Vector3.one.Unit).Magnitude < 0.00001)
             assert(workspace:Raycast(Vector3.new(-0.6, 5, -0.6), -Vector3.yAxis * 10, p) == nil)
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     let instance = |id| lua::instance_value(&lua, &engine, id).unwrap();
     check.call::<()>((instance(ids[0]), instance(ids[1]), instance(tetra))).unwrap();
 }
@@ -823,10 +802,7 @@ fn spatial_queries_meet_the_saved_tetrahedron_beyond_its_part_box() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
-    let probe = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let environment = lua::modules::environment(&lua, &engine, probe).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(mesh)
             mesh.Anchored, mesh.CFrame = true, CFrame.identity
             local part = Instance.new("Part")
@@ -868,7 +844,7 @@ fn spatial_queries_meet_the_saved_tetrahedron_beyond_its_part_box() {
                 assert((workspace:GetPartBoundsInRadius(point, .2, overlap)[1] == mesh) == row[2])
             end
         end
-    "#).set_environment(environment).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
 }
 
@@ -878,10 +854,7 @@ fn reparenting_restores_a_partial_mesh_as_a_query_target() {
     let lua = Lua::new();
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra_center(&engine, "MeshPart", true, Vec3::NAN);
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let start = lua.load(r#"
+    let start = script_function(&lua, &engine, r#"
         return function(mesh)
             workspace.Gravity = 0
             mesh.Anchored, mesh.CanCollide, mesh.CFrame = true, true, CFrame.identity
@@ -910,7 +883,7 @@ fn reparenting_restores_a_partial_mesh_as_a_query_target() {
                 expect(true)
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     let after_step = start.call::<mlua::Function>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
     crate::world::physics::step(&engine, 1.0 / 60.0);
     after_step.call::<()>(()).unwrap();
@@ -927,10 +900,7 @@ fn compound_ray_starts_and_shapecast_overrides_use_the_saved_pieces() {
         .with_property("Size", size).with_property("InitialSize", size);
     let model = WeakDom::new(InstanceBuilder::new("DataModel").with_child(mesh));
     let ids = crate::project::convert_instances(&engine, &model, model.root().children(), Some(engine.world().workspace));
-    let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
-        engine.reflection.class_id("ModuleScript").unwrap(), "Test");
-    let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let check = lua.load(r#"
+    let check = script_function(&lua, &engine, r#"
         return function(union)
             union.Anchored, union.CFrame = true, CFrame.identity
             local only = RaycastParams.new()
@@ -952,8 +922,63 @@ fn compound_ray_starts_and_shapecast_overrides_use_the_saved_pieces() {
                 end
             end
         end
-    "#).set_environment(env).eval::<mlua::Function>().unwrap();
+    "#);
     check.call::<()>(lua::instance_value(&lua, &engine, ids[0]).unwrap()).unwrap();
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn vec(&mut self) -> DVec3 {
+        DVec3::new(self.next(), self.next(), self.next())
+    }
+}
+
+/// A hit's bits, NaNs alike
+fn bits(hit: Option<(f64, DVec3, DVec3)>) -> Option<[u64; 7]> {
+    hit.map(|(t, n, p)| [t, n.x, n.y, n.z, p.x, p.y, p.z].map(f64::to_bits))
+}
+
+/// The start and path of test ray `index` at `pieces`, which lie between `low` and `high`: unscaled, then at `scale`
+fn random_ray(rng: &mut Rng, pieces: &[Piece], (low, high): (Vec3, Vec3), scale: DVec3, index: usize) -> ((DVec3, DVec3), (DVec3, DVec3)) {
+    let (low, high) = (low.as_dvec3() * scale, high.as_dvec3() * scale);
+    let extent = (high - low).max(DVec3::splat(0.01));
+    let within = |rng: &mut Rng, reach: f64| low - extent * reach + extent * (1.0 + 2.0 * reach) * rng.vec();
+    let vertex = {
+        let piece = &pieces[index % pieces.len()];
+        piece.hull.vertices()[index % piece.hull.vertices().len()].as_dvec3() * scale
+    };
+    let (start, end) = match index % 5 {
+        // through the compound's box from around it
+        0 => (within(rng, 1.5), within(rng, 0.1)),
+        // from near a corner of a piece, inside or just outside it
+        1 => (vertex + (rng.vec() - 0.5) * 2e-3, within(rng, 1.0)),
+        // at a corner of a piece from afar
+        2 => (within(rng, 3.0), vertex),
+        // short rays anywhere about it
+        3 => {
+            let start = within(rng, 0.5);
+            (start, start + (rng.vec() - 0.5) * extent * 0.2)
+        }
+        // along an axis, grazing the box's faces
+        _ => {
+            let start = within(rng, 0.2);
+            let mut end = start;
+            let axis = index % 3;
+            end[axis] = if rng.next() < 0.5 { low[axis] - extent[axis] } else { high[axis] + extent[axis] };
+            (start, end)
+        }
+    };
+    let path = end - start;
+    let (o, d) = (start / scale, path / scale);
+    ((o, d), (o * scale, d * scale))
 }
 
 /// A ray leaves out the pieces it cannot reach (ray.rs `pieces_ray`) and answers as it does from every piece: the same hit,
@@ -961,27 +986,12 @@ fn compound_ray_starts_and_shapecast_overrides_use_the_saved_pieces() {
 /// sheet, at several scales.
 #[test]
 fn a_ray_skips_the_pieces_it_cannot_reach_and_answers_as_from_every_piece() {
-    use glam::{DVec3, Vec3};
     let streams = [
         UNION_DEFAULT,
         "Q1NHUEhTCAAAAAIAKLUv/WDIAI0EAHIEDxmwJx0AwIr2tdDqhLLOOqC5CoCCQasgQdimbc1of029MvXvWtoPjKKQ0zyGQgmJtOtvAWmZ+IX/+Is/CCqgwdlMW+8GoCygsg4Xphq51TjHB2z4toNxFsKDkq/RLf240F0uen82nbL/yM4ZOvRTbiBrS0bjZePRie1gwM+jMSMKyFIQECAAwOBg6GVhmGo=",
         "Q1NHUEhTCAAAAAMAKLUv/WAEAC0DAIQDAgAAABAAAAAYAAAACAAAAAwALsCAwAAAwL8AAIBAAADAPwAAgD8q7lMV9ykAAKC/vz+/vz+/vz8VoNDasms3EGeGtgM6GSAHrOF4TK28ZepnAT1bl/LT8DR89bOFv0cGQ5YB",
         SHEET_HULL,
     ];
-    struct Rng(u64);
-    impl Rng {
-        fn next(&mut self) -> f64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            (self.0 >> 11) as f64 / (1u64 << 53) as f64
-        }
-        fn vec(&mut self) -> DVec3 {
-            DVec3::new(self.next(), self.next(), self.next())
-        }
-    }
-    // (a hit's bits, NaNs alike)
-    let bits = |hit: Option<(f64, DVec3, DVec3)>| hit.map(|(t, n, p)| [t, n.x, n.y, n.z, p.x, p.y, p.z].map(f64::to_bits));
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
     let (mut hits, mut suppressed, mut culled) = (0, 0, 0);
     for stream in streams {
@@ -989,38 +999,8 @@ fn a_ray_skips_the_pieces_it_cannot_reach_and_answers_as_from_every_piece() {
         let pieces: Vec<Piece> = saved.iter().map(|vertices| Piece::new(vertices).unwrap()).collect();
         let (low, high) = pieces.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), piece| (low.min(piece.centre - piece.half), high.max(piece.centre + piece.half)));
         for scale in [DVec3::ONE, DVec3::new(2.0, 0.5, 3.0), DVec3::splat(40.0), DVec3::new(0.05, 7.0, 1.0)] {
-            let (low, high) = (low.as_dvec3() * scale, high.as_dvec3() * scale);
-            let extent = (high - low).max(DVec3::splat(0.01));
-            let within = |rng: &mut Rng, reach: f64| low - extent * reach + extent * (1.0 + 2.0 * reach) * rng.vec();
             for index in 0..3000 {
-                let vertex = {
-                    let piece = &pieces[index % pieces.len()];
-                    piece.hull.vertices()[index % piece.hull.vertices().len()].as_dvec3() * scale
-                };
-                let (start, end) = match index % 5 {
-                    // through the compound's box from around it
-                    0 => (within(&mut rng, 1.5), within(&mut rng, 0.1)),
-                    // from near a corner of a piece, inside or just outside it
-                    1 => (vertex + (rng.vec() - 0.5) * 2e-3, within(&mut rng, 1.0)),
-                    // at a corner of a piece from afar
-                    2 => (within(&mut rng, 3.0), vertex),
-                    // short rays anywhere about it
-                    3 => {
-                        let start = within(&mut rng, 0.5);
-                        (start, start + (rng.vec() - 0.5) * extent * 0.2)
-                    }
-                    // along an axis, grazing the box's faces
-                    _ => {
-                        let start = within(&mut rng, 0.2);
-                        let mut end = start;
-                        let axis = index % 3;
-                        end[axis] = if rng.next() < 0.5 { low[axis] - extent[axis] } else { high[axis] + extent[axis] };
-                        (start, end)
-                    }
-                };
-                let path = end - start;
-                let (o, d) = (start / scale, path / scale);
-                let (start, path) = (o * scale, d * scale);
+                let ((o, d), (start, path)) = random_ray(&mut rng, &pieces, (low, high), scale, index);
                 let every = ray::pieces_ray(&pieces, None, scale, (o, d), (start, path), false);
                 let some = ray::pieces_ray(&pieces, None, scale, (o, d), (start, path), true);
                 assert_eq!(bits(some), bits(every), "start {start} path {path} scale {scale}: {some:?} against {every:?}");
@@ -1042,20 +1022,7 @@ fn a_ray_skips_the_pieces_it_cannot_reach_and_answers_as_from_every_piece() {
 
 #[test]
 fn a_ray_through_a_compound_of_many_pieces_tests_the_pieces_its_tree_finds_with_the_same_answer() {
-    use glam::{DVec3, Quat, Vec3};
-    struct Rng(u64);
-    impl Rng {
-        fn next(&mut self) -> f64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            (self.0 >> 11) as f64 / (1u64 << 53) as f64
-        }
-        fn vec(&mut self) -> DVec3 {
-            DVec3::new(self.next(), self.next(), self.next())
-        }
-    }
-    let bits = |hit: Option<(f64, DVec3, DVec3)>| hit.map(|(t, n, p)| [t, n.x, n.y, n.z, p.x, p.y, p.z].map(f64::to_bits));
+    use glam::Quat;
     let mut rng = Rng(0x2545_f491_4f6c_dd1d);
     let (mut hits, mut suppressed, mut looked, mut every_piece, mut rays) = (0, 0, 0usize, 0usize, 0usize);
     for count in [9usize, 40, 160, 400] {
@@ -1072,33 +1039,8 @@ fn a_ray_through_a_compound_of_many_pieces_tests_the_pieces_its_tree_finds_with_
         let tree = ray::PieceTree::new(&pieces).expect("a tree of more than 8 pieces");
         let (low, high) = pieces.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), piece| (low.min(piece.centre - piece.half), high.max(piece.centre + piece.half)));
         for scale in [DVec3::ONE, DVec3::new(2.0, 0.5, 3.0), DVec3::splat(40.0), DVec3::new(0.05, 7.0, 1.0)] {
-            let (low, high) = (low.as_dvec3() * scale, high.as_dvec3() * scale);
-            let extent = (high - low).max(DVec3::splat(0.01));
-            let within = |rng: &mut Rng, reach: f64| low - extent * reach + extent * (1.0 + 2.0 * reach) * rng.vec();
             for index in 0..1500 {
-                let vertex = {
-                    let piece = &pieces[index % pieces.len()];
-                    piece.hull.vertices()[index % piece.hull.vertices().len()].as_dvec3() * scale
-                };
-                let (start, end) = match index % 5 {
-                    0 => (within(&mut rng, 1.5), within(&mut rng, 0.1)),
-                    1 => (vertex + (rng.vec() - 0.5) * 2e-3, within(&mut rng, 1.0)),
-                    2 => (within(&mut rng, 3.0), vertex),
-                    3 => {
-                        let start = within(&mut rng, 0.5);
-                        (start, start + (rng.vec() - 0.5) * extent * 0.2)
-                    }
-                    _ => {
-                        let start = within(&mut rng, 0.2);
-                        let mut end = start;
-                        let axis = index % 3;
-                        end[axis] = if rng.next() < 0.5 { low[axis] - extent[axis] } else { high[axis] + extent[axis] };
-                        (start, end)
-                    }
-                };
-                let path = end - start;
-                let (o, d) = (start / scale, path / scale);
-                let (start, path) = (o * scale, d * scale);
+                let ((o, d), (start, path)) = random_ray(&mut rng, &pieces, (low, high), scale, index);
                 let every = ray::pieces_ray(&pieces, None, scale, (o, d), (start, path), false);
                 let culled = ray::pieces_ray(&pieces, None, scale, (o, d), (start, path), true);
                 let treed = ray::pieces_ray(&pieces, Some(&tree), scale, (o, d), (start, path), true);

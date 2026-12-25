@@ -84,7 +84,6 @@ fn binary_defaults() {
 fn consumer_defaults() {
     let Some(expected) = std::env::var_os("R_ENGINE_TEST_HOST") else { return };
     let expected = PathBuf::from(expected);
-    assert_ne!(env!("CARGO_PKG_NAME"), "r-engine", "the host is not r-engine");
 
     // every default names the host's repo, and its cache is inside it
     assert_eq!(default_repo(), expected);

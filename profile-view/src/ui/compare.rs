@@ -49,21 +49,13 @@ fn size_label(n: f64) -> String {
     format!("n={}", si(n))
 }
 
-/// The ratio of a value to the baseline's, oriented so that above 1 is worse
-fn worse_ratio(m: &MetricInfo, value: f64, base: f64) -> Option<f64> {
-    if base <= 0.0 || value <= 0.0 || !m.ranked() {
-        return None;
-    }
-    Some(if m.lower_is_better() { value / base } else { base / value })
-}
-
 /// A variant's figure over the baseline's: oriented so above 1 is worse when the figure names a better side, else as
 /// it is (above 1 is more)
 fn ratio_of(m: &MetricInfo, value: f64, base: f64) -> Option<f64> {
     if base <= 0.0 || value <= 0.0 {
         return None;
     }
-    if m.ranked() { worse_ratio(m, value, base) } else { Some(value / base) }
+    Some(if m.ranked() && !m.lower_is_better() { base / value } else { value / base })
 }
 
 fn selected(app: &App, compare: &Compare) -> (usize, usize) {
@@ -90,7 +82,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     // the variants: a row each, a column a size
     let what = format!("{}{}{}{}", m.label, if m.per_call { " a call" } else { "" }, if m.exact { " · exact" } else { " · measured" }, if m.ranked() { "" } else { " · names no winner" });
     let legend = Line::from(Span::styled(" ◆ best, clear of noise · ≈ best within noise, or too small to matter · ✗ a different result · ▲▼ only where the gap is clear · underlined: the run below ", Style::new().fg(theme.muted)));
-    let block = kit::bottom(kit::note_right(kit::panel(theme, &compare.title, &compare.about, true), theme, &what), legend);
+    let block = kit::note_right(kit::panel(theme, &compare.title, &compare.about, true), theme, &what).title_bottom(legend);
     let inner = kit::draw_panel(buf, parts[0], block);
     let sizes: Vec<String> = compare.sizes.iter().map(|n| fmt::grouped(*n)).collect();
     let calls = if compare.frames > 1.0 { format!("{} calls each", fmt::grouped(compare.frames)) } else { "one call each".to_string() };
@@ -156,7 +148,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
                 cells.push(Item::Spans(Line::from(vec![Span::styled(shown, Style::new().fg(if failed { theme.critical } else { theme.ink })), Span::styled(mark, Style::new().fg(mark_color))])));
             }
             // (the exponent at large n: a fixed cost a call no longer bends it)
-            let scaling = compare.scaling(&variant.name, &m.key).and_then(|s| s.large_n());
+            let scaling = compare.scaling(&variant.name, &m.key).and_then(|s| s.exponent);
             cells.push(match scaling {
                 Some(e) => Item::text(format!("n^{e:.2}"), Style::new().fg(if e >= 1.3 && m.lower_is_better() { theme.more } else { theme.ink2 })),
                 None => Item::empty(),
@@ -177,7 +169,6 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
         let rect = Rect { y: grid.top + (sel_variant - grid.offset) as u16, height: 1, ..grid.column(1 + sel_size) };
         buf.set_style(rect, Style::new().fg(theme.accent).add_modifier(Modifier::UNDERLINED | Modifier::BOLD));
     }
-    let compare = app.compare.as_ref().unwrap();
     // below: the plot by n, and the selected size's figures
     let below = parts[1];
     if below.height < 8 {
@@ -238,12 +229,6 @@ fn verdict_cell(m: &MetricInfo, verdict: &crate::compare::Verdict, theme: &Theme
         "noise"
     };
     Item::Spans(Line::from(vec![Span::styled(format!("{} ", times_text(times)), Style::new().fg(theme.ink2)), Span::styled(format!("≈ {why}"), Style::new().fg(theme.muted))]))
-}
-
-/// A diverging bar in no colour: the size of a gap that names nothing
-fn quiet_bar(fraction: f64, width: u16, theme: &Theme) -> Line<'static> {
-    let line = kit::diverging(fraction, width, theme);
-    Line::from(line.spans.into_iter().map(|span| if span.content.contains('█') { Span::styled(span.content, Style::new().fg(theme.faint)) } else { span }).collect::<Vec<_>>())
 }
 
 /// A figure that names no winner over the baseline's: more or less, in no colour, `~` before a measured one's (one run
@@ -308,7 +293,7 @@ fn plot(buf: &mut Buffer, area: Rect, compare: &Compare, m: &MetricInfo, sel_siz
         .variants
         .iter()
         .map(|variant| {
-            let exponent = compare.scaling(&variant.name, &m.key).and_then(|s| s.large_n()).map(|e| format!("  n^{e:.2}")).unwrap_or_default();
+            let exponent = compare.scaling(&variant.name, &m.key).and_then(|s| s.exponent).map(|e| format!("  n^{e:.2}")).unwrap_or_default();
             format!("{}{exponent}", variant.name)
         })
         .collect();
@@ -462,18 +447,18 @@ fn draw_detail(buf: &mut Buffer, area: Rect, compare: &Compare, m: &MetricInfo, 
         let inner = kit::draw_panel(buf, parts[1], kit::panel(theme, &title, &format!("each figure at n = {}", fmt::grouped(n)), false));
         let run = compare.run(&other.name, n);
         // (each figure's verdict against the baseline: coloured only where the gap is clear and material)
-        let mut rows: Vec<(String, f64, bool, Option<crate::compare::Verdict>, MetricInfo)> = compare
+        let mut rows: Vec<(String, f64, bool, crate::compare::Verdict, MetricInfo)> = compare
             .measured()
             .into_iter()
             .filter_map(|metric| {
                 let (Some(value), Some(base)) = (run.and_then(|r| r.value(&metric.key)), base.value(&metric.key)) else { return None };
-                let verdict = compare.against_baseline(metric, n, &other.name);
-                let ratio = verdict.as_ref().and_then(|verdict| verdict.ratio).or_else(|| ratio_of(metric, value, base))?;
+                let verdict = compare.against_baseline(metric, n, &other.name)?;
+                let ratio = verdict.ratio.or_else(|| ratio_of(metric, value, base))?;
                 Some((metric.label.clone(), ratio, metric.ranked(), verdict, metric.clone()))
             })
             .collect();
         // (significant gaps first, then the other ranked ones, then those that name no better side; largest first)
-        let rank = |row: &(String, f64, bool, Option<crate::compare::Verdict>, MetricInfo)| (row.2, row.3.as_ref().is_some_and(|verdict| verdict.significant()));
+        let rank = |row: &(String, f64, bool, crate::compare::Verdict, MetricInfo)| (row.2, row.3.significant());
         rows.sort_by(|a, b| rank(b).1.cmp(&rank(a).1).then(rank(b).0.cmp(&rank(a).0)).then(b.1.ln().abs().total_cmp(&a.1.ln().abs())).then(a.0.cmp(&b.0)));
         let cols = [col_fill("figure", 2), col_r("", 20), col_fill("", 3)];
         let bar_width = kit::widths(&cols, inner.width)[2];
@@ -483,17 +468,16 @@ fn draw_detail(buf: &mut Buffer, area: Rect, compare: &Compare, m: &MetricInfo, 
             .iter()
             .take(kit::rows_shown(inner))
             .map(|(label, ratio, ranked, verdict, metric)| {
-                let significant = verdict.as_ref().is_some_and(|verdict| verdict.significant());
-                match (ranked, verdict) {
-                    (true, Some(verdict)) => vec![
+                let significant = verdict.significant();
+                if *ranked {
+                    vec![
                         Item::text(label.clone(), Style::new().fg(if significant { theme.ink2 } else { theme.muted })),
                         verdict_cell(metric, verdict, theme),
-                        Item::Spans(if significant { kit::diverging(ratio.ln() / widest, bar_width, theme) } else { quiet_bar(ratio.ln() / widest, bar_width, theme) }),
-                    ],
-                    // (no verdict to read: its ratio, no colour)
-                    (true, None) => vec![Item::text(label.clone(), Style::new().fg(theme.muted)), neutral_cell(*ratio, metric.exact, theme), Item::Spans(quiet_bar(ratio.ln() / widest, bar_width, theme))],
+                        Item::Spans(if significant { kit::diverging(ratio.ln() / widest, bar_width, theme) } else { kit::quiet_bar(ratio.ln() / widest, bar_width, theme) }),
+                    ]
+                } else {
                     // (no better side: no bar)
-                    (false, _) => vec![Item::text(label.clone(), Style::new().fg(theme.muted)), neutral_cell(*ratio, metric.exact, theme), Item::empty()],
+                    vec![Item::text(label.clone(), Style::new().fg(theme.muted)), neutral_cell(*ratio, metric.exact, theme), Item::empty()]
                 }
             })
             .collect();
@@ -574,7 +558,6 @@ pub fn key(app: &mut App, key: Key) {
         Key::Left => app.compare_view.size = Some(size.saturating_sub(1)),
         Key::Right => app.compare_view.size = Some((size + 1).min(sizes.saturating_sub(1))),
         Key::Enter => {
-            let compare = app.compare.as_ref().unwrap();
             let Some(run) = compare.variants.get(variant).and_then(|v| compare.sizes.get(size).and_then(|n| compare.run(&v.name, *n))) else { return };
             match open_profile(compare, run) {
                 Ok(profile) => {
@@ -587,7 +570,6 @@ pub fn key(app: &mut App, key: Key) {
             }
         }
         Key::Char('D') => {
-            let compare = app.compare.as_ref().unwrap();
             let Some(&n) = compare.sizes.get(size) else { return };
             let Some(info) = compare.variants.get(variant) else { return };
             if info.name == compare.baseline {

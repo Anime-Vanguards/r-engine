@@ -46,9 +46,7 @@ impl LuaExportsTable for Vector2int16 {
 
 impl LuaUserData for Vector2int16 {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Vector2int16"));
-        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
         fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Vector2int16"));
         fields.add_field_method_get("X", |_, this| Ok(this.0.x));
         fields.add_field_method_get("Y", |_, this| Ok(this.0.y));
@@ -151,21 +149,21 @@ impl ops::Mul for Vector2int16 {
 impl ops::Mul<i32> for Vector2int16 {
     type Output = Vector2int16;
     fn mul(self, rhs: i32) -> Self::Output {
-        Self(wrap16(self.0 * rhs))
+        Self(self.0 * rhs)
     }
 }
 
 impl ops::Div for Vector2int16 {
     type Output = Vector2int16;
     fn div(self, rhs: Self) -> Self::Output {
-        Self(wrap16(self.0 / rhs.0))
+        Self(self.0 / rhs.0)
     }
 }
 
 impl ops::Div<i32> for Vector2int16 {
     type Output = Vector2int16;
     fn div(self, rhs: i32) -> Self::Output {
-        Self(wrap16(self.0 / rhs))
+        Self(self.0 / rhs)
     }
 }
 

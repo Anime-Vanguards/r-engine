@@ -1,7 +1,5 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 #[test]

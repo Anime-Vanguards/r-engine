@@ -49,15 +49,8 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     {
         lua.enable_jit(false);
         if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            unsafe extern "C" {
-                fn luau_codegen_set_tiered(state: *mut mlua::ffi::lua_State, threshold: u32);
-            }
             let threshold = if modules::work_jit(engine) { modules::work_jit_threshold() } else { 16 };
-            unsafe {
-                lua.exec_raw::<()>((), |state| {
-                    luau_codegen_set_tiered(state, threshold);
-                })?;
-            }
+            modules::set_tiered_threshold(lua, engine, threshold)?;
         } else if modules::work_jit(engine) {
             // (a VM that interprets everything but its hot script functions, modules::jit_scripts: the engine's own
             // chunks stay interpreted, so load-time tiering is off again at once)
@@ -148,11 +141,6 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
         let player = core::create_named(&mut state, &reflection, class("Player"), options.profile.identity.name());
-        // (Roblox's default source locale, LocalizationService.RobloxLocaleId's documented default, not a recorded account setting: a
-        // player with no account reports the default; a profile's localeId sets another)
-        if let Some(name) = reflection.name_id("LocaleId") {
-            core::raw_set_silent(&mut state, &reflection, player, name, Value::String(Str::from(crate::client_profile::ROBLOX_LOCALE)));
-        }
         set_identity(&mut state, &reflection, player, &options.profile);
         // (Player.Presence: "It changes to Enum.PlayerPresence.Connected once the player's device has finished loading the
         // experience and nothing else is shown in front of it", Roblox's reference; a play test's client reads Connected,
@@ -185,7 +173,6 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         services::get_service(engine, game, name).map_err(flow_error)?;
     }
-    instance::lock(lua, engine, game)?;
 
     timer.stop();
     let timer = crate::timing::start("start: script environment");

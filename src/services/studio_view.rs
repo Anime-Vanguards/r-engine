@@ -164,11 +164,13 @@ unsafe fn hidden_slow(engine: &Engine, state: *mut mlua::ffi::lua_State) -> Opti
 /// Makes the services the DataModel holds from the start for Studio's own code ([`held`]), as the run's harness at `--identity 4` or `5`
 /// starts in a play run (record/run.rs): every route of its finds them before anything asks
 pub fn make_start(engine: &Engine) {
-    let Some(bit) = run_bit(engine) else { return };
+    if run_bit(engine).is_none() {
+        return;
+    }
     let game = engine.world().game;
+    // (each of [`SEEN`]'s bits is set for all three)
     for name in ["CoreGui", "StudioService", "ScriptEditorService"] {
-        let seen = SEEN.iter().any(|&(seen, bits)| seen == name && bits & bit != 0);
-        if held(engine, name) && seen && engine.reflection.class_id(name).is_some() {
+        if held(engine, name) && engine.reflection.class_id(name).is_some() {
             let _ = get(engine, game, name);
         }
     }

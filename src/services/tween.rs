@@ -1,6 +1,5 @@
-//! TweenService (port of services.luau InstallTweens, Ease, Lerpers, SmoothDamp). Every rule is
-//! the Luau runtime's, measured in Studio (tween, easing and lerp probes; the stepper was checked frame by
-//! frame against a model of Studio's tween steps).
+//! TweenService. Every rule was measured in Studio (tween, easing and lerp probes; the stepper was checked
+//! frame by frame against a model of Studio's tween steps).
 //!
 //! Easing (GetValue, bit-exact on a 26k-point Studio grid): alpha is a float32; <= 0 gives 0 and
 //! >= 1 gives 1; Out is 1 - In(1 - t) and InOut the two halves, in float32. The In curves run in
@@ -19,17 +18,17 @@ use super::values;
 use crate::{
     Engine, InstanceId, NameId, instance as core, instance::{Member, WriteGate},
     lua::{
-        Flow, convert, instance::{get, volume_for, write_flags, write_plan}, instance_value, raise_plain,
-        typeof_value, types::LTweenInfo,
+        Flow, convert, instance::{get, volume_for, write_flags, write_plan}, instance_value, raise, typeof_value,
+        types::LTweenInfo,
     },
-    reflection::{EnumItemId, Reflection}, scheduler::f32r, value::Value,
+    reflection::{EnumItemId, Reflection}, scheduler::{JobTarget, f32r}, value::Value,
 };
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::tween::in_kinds;
 #[doc(hidden)]
 pub use r_engine_anim::services::tween::in_anim;
-pub(crate) use in_kinds::{EaseDirection, EaseStyle, Shared, blend_fast, blend_spec};
+pub(crate) use in_kinds::{EaseDirection, EaseStyle, Shared};
 use in_kinds::{StartVal, States, TweenPhase, number_kind};
 pub use in_kinds::ease;
 #[doc(hidden)]
@@ -42,14 +41,6 @@ pub fn lerp_cframe(a: &LuaValue, b: &LuaValue, t: f64) -> LuaResult<Value> {
         LuaValue::UserData(ud) => convert::from_lua(&ud.call_method::<LuaValue>("Lerp", (b.clone(), t))?),
         _ => convert::from_lua(b),
     })
-}
-
-/// A property's value `eased` of the way from `from` to `to`, as TweenService blends it, for a style transition
-/// (styles/transition.rs); None for a type a style transition switches at its midpoint instead (a bool, a string, an enum: measured,
-/// tools/parity/probes/style_motion.luau) and a CFrame (no styled property is one)
-#[allow(dead_code)]
-pub(crate) fn blend(info: &crate::reflection::PropertyInfo, from: &Value, to: &Value, eased: f64) -> Option<Value> {
-    blend_spec(info).map(|spec| blend_fast(spec, from, to, eased))
 }
 
 #[doc(hidden)]
@@ -121,14 +112,14 @@ pub fn unsupported_style(engine: &Engine, style: EnumItemId, function: &str) -> 
 #[doc(hidden)]
 pub fn float_arg(lua: &Lua, engine: &Engine, args: &super::Args, at: usize) -> Result<f64, Flow> {
     match args.get(at) {
-        LuaValue::Nil => raise_plain(format!("Argument {at} missing or nil")),
+        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
         LuaValue::Number(number) => Ok(*number),
         LuaValue::Integer(number) => Ok(*number as f64),
         value @ LuaValue::String(_) => match lua.coerce_number(value.clone())? {
             Some(number) => Ok(number),
-            None => raise_plain("Unable to cast string to float"),
+            None => raise("Unable to cast string to float"),
         },
-        other => raise_plain(format!("Unable to cast {} to float", cast_name(engine, other))),
+        other => raise(format!("Unable to cast {} to float", cast_name(engine, other))),
     }
 }
 
@@ -175,18 +166,18 @@ pub fn text_fields(text: &[u8]) -> (f64, f64, f64, bool) {
 #[doc(hidden)]
 pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Args) -> Result<LuaMultiValue, Flow> {
     let goals = match args.get(3) {
-        LuaValue::Nil => return raise_plain("Argument 3 missing or nil"),
+        LuaValue::Nil => return raise("Argument 3 missing or nil"),
         LuaValue::Table(goals) if goals.raw_len() == 0 => goals.clone(),
-        other => return raise_plain(format!("Unable to cast {} to Dictionary", cast_name(engine, other))),
+        other => return raise(format!("Unable to cast {} to Dictionary", cast_name(engine, other))),
     };
     for pair in goals.pairs::<LuaValue, LuaValue>() {
         let (key, _) = pair?;
         if !matches!(key, LuaValue::String(_) | LuaValue::Number(_) | LuaValue::Integer(_)) {
-            return raise_plain("Invalid table key type used");
+            return raise("Invalid table key type used");
         }
     }
     let info_ud = match args.get(2) {
-        LuaValue::Nil => return raise_plain("Argument 2 missing or nil"),
+        LuaValue::Nil => return raise("Argument 2 missing or nil"),
         LuaValue::UserData(ud) if ud.is::<LTweenInfo>() => ud.clone(),
         LuaValue::String(text) if !text.as_bytes().is_empty() => {
             let (time, delay, repeats, reverses) = text_fields(&text.as_bytes());
@@ -201,19 +192,19 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
             };
             crate::lua::types::tween_info_value(lua, info)?
         }
-        other => return raise_plain(format!("Unable to cast {} to TweenInfo", cast_name(engine, other))),
+        other => return raise(format!("Unable to cast {} to TweenInfo", cast_name(engine, other))),
     };
     let target = match args.get(1) {
         LuaValue::Nil => None,
         LuaValue::UserData(ud) if crate::lua::raw::instance_of_ud(ud).is_some() => crate::lua::raw::instance_of_ud(ud),
-        _ => return raise_plain("Unable to cast value to Object"),
+        _ => return raise("Unable to cast value to Object"),
     };
     let reflection: &Reflection = &engine.reflection;
     let mut properties = Vec::new();
     for pair in goals.pairs::<LuaValue, LuaValue>() {
         let (key, goal) = pair?;
         let Some(target) = target else {
-            return raise_plain("TweenService:Create failed because Instance is null");
+            return raise("TweenService:Create failed because Instance is null");
         };
         let class = engine.state.borrow().dom.at(target).class;
         let object_name = engine.state.borrow().dom.at(target).name.to_string();
@@ -226,19 +217,19 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
             _ => None,
         };
         let Some(info) = info else {
-            return raise_plain(format!("TweenService:Create no property named '{key_text}' for object '{object_name}'"));
+            return raise(format!("TweenService:Create no property named '{key_text}' for object '{object_name}'"));
         };
         if info.read_only {
-            return raise_plain(format!("TweenService:Create property named '{key_text}' on object '{object_name}' is read only"));
+            return raise(format!("TweenService:Create property named '{key_text}' on object '{object_name}' is read only"));
         }
-        let Some(kind) = Kind::of(info.script_type, &info.script_type_name) else {
-            return raise_plain(format!(
+        let Some(kind) = Kind::of(info.script_type) else {
+            return raise(format!(
                 "TweenService:Create property named '{key_text}' on object '{object_name}' is not a data type that can be tweened"
             ));
         };
         let goal_type = typeof_value(engine, &goal);
         if goal_type != &*info.script_type_name {
-            return raise_plain(format!(
+            return raise(format!(
                 "TweenService:Create property named '{key_text}' cannot be tweened due to type mismatch (property is a '{}', but given type is '{}')",
                 info.engine_type_name,
                 cast_name(engine, &goal)
@@ -410,15 +401,6 @@ impl Owned {
             Owned::Mask(mask)
         } else {
             Owned::List((0..len).filter(|&i| owns(shared, tween, data, data.properties[i].name)).collect())
-        }
-    }
-
-    #[inline]
-    #[doc(hidden)]
-    pub fn is_empty(&self) -> bool {
-        match self {
-            Owned::Mask(mask) => *mask == 0,
-            Owned::List(list) => list.is_empty(),
         }
     }
 
@@ -628,7 +610,7 @@ pub(crate) fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: Ins
 pub fn call_back(engine: &Engine, tweens: &Shared, tween: InstanceId, status: &str) {
     let Some(thread) = tweens.borrow_mut().callbacks.remove(&tween) else { return };
     let status = engine.reflection.enum_item("TweenStatus", status).map_or(Value::Nil, Value::EnumItem);
-    crate::lua::instance::defer_thread(engine, thread, vec![status]);
+    engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![status]);
 }
 
 /// TweenService:SmoothDamp's decay (Unity's critically damped smoothing in float32).

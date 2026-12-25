@@ -445,7 +445,7 @@ static void onDestroyFunction(lua_State* L, Proto* proto)
 {
     if ((proto->execflags & PEF_WORK_CLOCKED) != 0)
     {
-        luaC_unregistercoldblocks(L, proto);
+        luaC_unregistercoldblocks(proto);
         proto->execflags &= ~uint8_t(PEF_WORK_CLOCKED);
     }
 

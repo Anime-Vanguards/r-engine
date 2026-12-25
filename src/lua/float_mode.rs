@@ -45,15 +45,13 @@ unsafe extern "C-unwind" {
     fn lua_setfloatmode(state: *mut mlua::ffi::lua_State, mode: c_int) -> c_int;
 }
 
-const THREAD: c_int = 0;
 const FLUSH: c_int = 1;
 const KEEP: c_int = 2;
 
-/// How many [`Keep`] scopes are open on a VM, and whether Engine.Start gave it the flushing mode
+/// How many [`Keep`] scopes are open on a VM
 #[derive(Default)]
 struct Keeping {
     open: std::cell::Cell<u32>,
-    started: std::cell::Cell<bool>,
 }
 
 fn with_keeping<R>(lua: &Lua, f: impl FnOnce(&Keeping) -> R) -> R {
@@ -71,7 +69,8 @@ fn set(lua: &Lua, mode: c_int) -> bool {
 /// Engine.Start: the VM's scripts flush subnormal results from now on.
 pub fn start(lua: &Lua) {
     set(lua, FLUSH);
-    with_keeping(lua, |keeping| keeping.started.set(true));
+    // (the count is made now: a VM takes no new app data while some of it is borrowed)
+    with_keeping(lua, |_| ());
 }
 
 /// Runs `f` in the mode scripts flush in (flush-to-zero on, denormals-are-zero off): engine Rust outside a script's call that a
@@ -83,8 +82,8 @@ pub fn flushing<R>(f: impl FnOnce() -> R) -> R {
 }
 
 /// While it lives, the VM's scripts keep subnormals: a client's or edit mode's render step (scheduler.rs render), a client script's
-/// first run (module notes). Scopes nest (a script that starts in the render step): the last one to end gives the VM its mode
-/// again, the flushing one once Engine.Start ran, also when what ran in it failed.
+/// first run (module notes). Scopes nest (a script that starts in the render step): the last one to end gives the VM its flushing
+/// mode again, also when what ran in it failed.
 pub struct Keep<'a> {
     lua: &'a Lua,
 }
@@ -105,13 +104,13 @@ impl<'a> Keep<'a> {
 
 impl Drop for Keep<'_> {
     fn drop(&mut self) {
-        let (last, started) = with_keeping(self.lua, |keeping| {
+        let last = with_keeping(self.lua, |keeping| {
             let open = keeping.open.get().saturating_sub(1);
             keeping.open.set(open);
-            (open == 0, keeping.started.get())
+            open == 0
         });
         if last {
-            set(self.lua, if started { FLUSH } else { THREAD });
+            set(self.lua, FLUSH);
         }
     }
 }

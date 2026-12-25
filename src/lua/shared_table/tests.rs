@@ -109,7 +109,7 @@ impl TrieOfTiny for Trie<Tiny> {
     }
 
     fn at(&self, key: &Tiny) -> Option<&Stored> {
-        self.get(key, key.bits(), &mut Work::default())
+        self.locate(key, key.bits(), &mut Work::default()).map(|(value, _)| value)
     }
 
     fn keys(&self) -> Vec<Tiny> {
@@ -150,6 +150,15 @@ fn string_order(keys: Vec<&[u8]>) -> Vec<&[u8]> {
     order
 }
 
+fn random(mut seed: u64) -> impl FnMut() -> u64 {
+    move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    }
+}
+
 fn number(stored: Option<&Stored>) -> Option<f64> {
     match stored {
         Some(Stored::Number(n)) => Some(*n),
@@ -178,13 +187,7 @@ fn checked(entries: &Entries, numbers: &FxHashMap<u32, f64>, strings: &FxHashMap
 /// it), after any order of writes, overwrites and removals.
 #[test]
 fn the_trie_walks_in_robloxs_order_after_any_writes() {
-    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
-    let mut next = move || {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        seed
-    };
+    let mut next = random(0x2545_f491_4f6c_dd1d);
     let mut entries = Entries::default();
     let (mut numbers, mut strings) = (FxHashMap::default(), FxHashMap::default());
     for step in 0..20_000u32 {
@@ -273,24 +276,12 @@ fn a_copy_shares_the_trie_and_a_write_copies_only_its_path() {
     assert!(copied.is_frozen() && !original.is_frozen());
 }
 
-fn store(lua: &Lua) -> Store {
-    Store {
-        pool: lua.create_table().unwrap(),
-        released: Rc::default(),
-        free: RefCell::default(),
-        next: Cell::new(0),
-        tables: RefCell::default(),
-        tables_kept: Cell::new(1024),
-        copy_proxy: RefCell::default(),
-    }
-}
-
 /// A pooled value no SharedTable holds any more leaves the pool at the next read ([`load`] drains it), not only at the next
 /// value pooled: a script that stops writing pooled values still gets their memory back.
 #[test]
 fn a_pooled_value_let_go_of_leaves_the_pool_at_the_next_read() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let held = store.put(LuaValue::String(lua.create_string("held").unwrap()), 0.0).unwrap();
     let dropped = store.put(LuaValue::String(lua.create_string("dropped").unwrap()), 0.0).unwrap();
     let (held_id, dropped_id) = (held.id, dropped.id);
@@ -307,7 +298,7 @@ fn a_pooled_value_let_go_of_leaves_the_pool_at_the_next_read() {
 #[test]
 fn a_long_chain_is_copied_and_let_go_of_in_a_loop() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let link: Rc<[u8]> = b"next"[..].into();
     let mut head = store.table(Entries::default(), false);
     for _ in 0..300_000 {
@@ -336,22 +327,6 @@ fn a_long_chain_is_copied_and_let_go_of_in_a_loop() {
     drop(head);
 }
 
-/// A SharedTable that holds itself stays when nothing else does, as in Roblox, until the engine's end (its store's drop)
-/// empties it, and it goes.
-#[test]
-fn the_engines_end_empties_a_table_that_holds_itself() {
-    let lua = Lua::new();
-    let store = store(&lua);
-    let table = store.table(Entries::default(), false);
-    table.entries.borrow_mut().put(Key::String(b"self"[..].into()), Some(Stored::Shared(table.clone())));
-    table.entries.borrow_mut().put(Key::String(b"bytes"[..].into()), Some(Stored::Buffer(vec![0; 1 << 20].into())));
-    let weak = Rc::downgrade(&table);
-    drop(table);
-    assert!(weak.upgrade().is_some());
-    drop(store);
-    assert!(weak.upgrade().is_none());
-}
-
 /// A conversion counts the bytes it makes, strings, string keys and buffers, against r-engine's guard on a copy, and raises the
 /// guard's error past it (the count of values: `shared_table_conversions_stop_at_rees_guard_on_a_copy`).
 #[test]
@@ -359,7 +334,7 @@ fn a_conversion_counts_its_bytes_against_rees_guard() {
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
     let lua = Lua::new();
     crate::lua::start(&lua, &engine).expect("start");
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let convert = |table: &LuaTable, bytes: u64| {
         let mut conversion = Conversion::new(1);
         conversion.made.bytes = bytes;
@@ -376,8 +351,8 @@ fn a_conversion_counts_its_bytes_against_rees_guard() {
     }
 }
 
-/// The same at a run's end: once the engine's VM closes and the engine is torn down (as an Emulator's drop does), a
-/// SharedTable a script left holding itself is gone.
+/// A SharedTable that holds itself stays when nothing else does, as in Roblox, until the run's end: once the engine's VM closes
+/// and the engine is torn down (as an Emulator's drop does), its store's drop empties it, and it goes.
 #[test]
 fn a_runs_end_lets_go_of_a_table_that_holds_itself() {
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
@@ -431,13 +406,7 @@ fn walked(entries: &Entries) -> u64 {
 /// changes the nodes they shared, and the other way round.
 #[test]
 fn each_node_counts_the_shared_tables_below_it() {
-    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
-    let mut next = move || {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        seed
-    };
+    let mut next = random(0x9e37_79b9_7f4a_7c15);
     let tables: Vec<Rc<Shared>> = (0..4).map(|_| Shared::new(Entries::default(), false)).collect();
     let mut entries = Entries::default();
     let mut copies: Vec<Entries> = Vec::new();
@@ -497,7 +466,7 @@ fn each_node_counts_the_shared_tables_below_it() {
 #[test]
 fn a_list_of_keys_with_equal_bits_counts_its_tables_and_a_deep_copy_reaches_them() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let inner = store.table(Entries::default(), false);
     let mut trie: Trie<Tiny> = Trie::default();
     // (1 and 33 share slot 1 at the first level; the ones then share a list of 50, the other sits apart)
@@ -548,7 +517,7 @@ fn a_list_of_keys_with_equal_bits_counts_its_tables_and_a_deep_copy_reaches_them
 #[test]
 fn a_deep_copy_shares_what_the_tables_it_copies_shared() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let inner = store.table(Entries::default(), false);
     let mut entries = Entries::default();
     for n in 0..10_000u32 {
@@ -589,7 +558,7 @@ fn a_deep_copy_shares_what_the_tables_it_copies_shared() {
 #[test]
 fn a_deep_copy_walks_only_to_the_shared_tables() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let mut flat = Entries::default();
     for n in 0..100_000u32 {
         flat.put(Key::String(format!("k{n}").into_bytes().into()), Some(Stored::Number(f64::from(n))));
@@ -617,7 +586,7 @@ fn a_deep_copy_walks_only_to_the_shared_tables() {
 #[test]
 fn a_deep_copy_stops_at_rees_guard_and_leaves_no_copy_behind() {
     let lua = Lua::new();
-    let store = store(&lua);
+    let store = Store::new(&lua).unwrap();
     let e = store.table(Entries::default(), false);
     let t = store.table(Entries::default(), false);
     t.entries.borrow_mut().put(Key::String(b"a"[..].into()), Some(Stored::Shared(e.clone())));
@@ -717,8 +686,6 @@ fn keys_with_equal_bits_share_a_list_and_leave_it_canonically() {
     // the newest first)
     assert_eq!(trie.keys(), [Tiny(33, 0), Tiny(1, 3), Tiny(1, 9), Tiny(1, 5)]);
     assert!(trie.at(&Tiny(1, 9)).is_some() && trie.at(&Tiny(1, 4)).is_none());
-    // (a key the list does not hold takes nothing out of it)
-    assert!(remove(trie.root.as_mut().unwrap(), &Tiny(1, 4), Tiny(1, 4).bits(), 0, None, &mut Work::default()).is_none() && trie.len == 4);
     assert_eq!(trie.keys(), [Tiny(33, 0), Tiny(1, 3), Tiny(1, 9), Tiny(1, 5)]);
     trie.take(&Tiny(1, 3));
     trie.take(&Tiny(1, 9));

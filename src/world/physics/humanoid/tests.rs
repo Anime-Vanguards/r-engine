@@ -6,6 +6,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 use crate::{Engine, Options, RunContext, lua, world::tests::run};
+pub(super) use crate::world::tests::scene;
 
 pub(super) const RIG: &str = r#"
     local function part(parent, name, size, pos, collide)
@@ -38,13 +39,6 @@ pub(super) const RIG: &str = r#"
     local post = game:GetService("RunService").PostSimulation
     local function frames(n) for _ = 1, n do post:Wait() end end
 "#;
-
-fn scene(context: RunContext) -> (Rc<Engine>, mlua::Lua) {
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    (engine, lua)
-}
 
 fn check(context: RunContext, case: &str) {
     let (engine, lua) = scene(context);
@@ -217,10 +211,7 @@ fn walking_batch_dead_heads_still_recover_on_motion_after_detaching() {
         let job = crate::env_track::Job::new([("R_ENGINE_MOTION_HOOKS", Some(mode))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
         for scenario in 1..=5 {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(),
-                run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
+            let (engine, lua) = scene(RunContext::Server);
             run(&lua, &engine, &format!("{RIG}\nlocal scenario = {scenario}\n{case}"));
         }
     }
@@ -352,11 +343,7 @@ fn a_corpse_breaks_its_joints_and_gives_its_current_head_its_collision_back() {
     "#;
     for context in [RunContext::Server, RunContext::Client] {
         for name in ["before death", "joints kept", "no write", "joined", "joints made after", "under the Workspace", "evaluation off", "two heads", "nested", "came back dead", "came back living"] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(),
-                run_context: context, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
-            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
+            check(context, &format!("local case = '{name}'\n{case}"));
         }
     }
 }
@@ -384,11 +371,7 @@ fn a_death_breaks_the_joints_of_a_humanoid_that_had_its_neck() {
     "#;
     for context in [RunContext::Server, RunContext::Client] {
         for name in ["needed", "not needed", "off after", "on after"] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(),
-                run_context: context, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
-            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
+            check(context, &format!("local case = '{name}'\n{case}"));
         }
     }
 }
@@ -452,11 +435,7 @@ fn a_part_that_becomes_a_limb_takes_the_limbs_collision_flag() {
     "#;
     for context in [RunContext::Server, RunContext::Client] {
         for name in ["added", "renamed", "dead", "unevaluated", "rig in", "humanoid in", "elsewhere"] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(),
-                run_context: context, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
-            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
+            check(context, &format!("local case = '{name}'\n{case}"));
         }
     }
 }
@@ -549,11 +528,7 @@ fn a_torso_or_head_without_a_neck_beside_the_first_kills() {
     "#;
     for context in [RunContext::Server, RunContext::Client] {
         for name in ["Torso", "Head"] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(),
-                run_context: context, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
-            run(&lua, &engine, &format!("{RIG}\nframes(75)\nlocal case = '{name}'\n{case}"));
+            check(context, &format!("local case = '{name}'\n{case}"));
         }
     }
 }
@@ -1925,19 +1900,21 @@ fn humanoid_optional_rows_and_steady_motion_match_the_ordinary_solver() {
     }
 }
 
-pub(super) fn walking_scene(context: RunContext) -> (Rc<Engine>, mlua::Lua) {
-    let engine = Engine::new(Options {
-        physics: true, mode: "play".into(), run_context: context, local_player: false,
-        ..Options::default()
-    }).unwrap();
-    let lua = mlua::Lua::new();
-    lua::start(&lua, &engine).unwrap();
-    (engine, lua)
+/// Steps both runs a frame, then holds each body of the second to the first's to the bit (`at` says when) and to `also`.
+fn step_alike(runs: &[(Rc<Engine>, mlua::Lua); 2], at: &str, also: impl Fn(&super::super::Physics, &super::super::Physics, usize)) {
+    use super::steady::BodyState;
+    for (engine, lua) in runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+    let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
+    let [left, right] = states.each_ref().map(|state| state.physics.as_deref().unwrap());
+    for i in 0..left.bodies.pos.len() {
+        assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "{at}, body {i}");
+        also(left, right, i);
+    }
 }
 
 #[test]
 fn walking_batch_matches_ordinary_turns_and_returns_to_contacts() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -1968,18 +1945,13 @@ fn walking_batch_matches_ordinary_turns_and_returns_to_contacts() {
         "#));
     }
     for frame in 1..=195 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        assert_eq!(left.bodies.pos.len(), right.bodies.pos.len());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            let actual = BodyState::read(&right.bodies, i);
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), actual.bits(), "frame {frame}, body {i}");
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| {
+            assert_eq!(left.bodies.pos.len(), right.bodies.pos.len());
             assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support, "support at {frame}");
             assert_eq!(left.sleep.sleeping(i), right.sleep.sleeping(i));
-        }
+        });
+        let a = runs[0].0.state.borrow();
+        let b = runs[1].0.state.borrow();
         let left = a.humanoids.control.as_ref().unwrap().borrow();
         let right = b.humanoids.control.as_ref().unwrap().borrow();
         for (l, r) in left.rigs.iter().zip(&right.rigs) {
@@ -1997,7 +1969,7 @@ fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
     // A lone rig settles, then walks the way it faces, so the ordinary step takes the steady advance after each frame's first tick
     // (every awake rig must be steady for it), which keeps its first tick's floor sample: the rig's recorded floor and feedback
     // must match it, not only the bodies.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2017,13 +1989,8 @@ fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
         "#));
     }
     for frame in 1..=600 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        step_alike(&runs, &format!("frame {frame}"), |_, _, _| {});
         let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let [ordinary, walker] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-        for i in 0..ordinary.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(walker, i).bits(), "frame {frame}, body {i}");
-        }
         let [a, c] = states.each_ref().map(|s| s.humanoids.control.as_ref().unwrap().borrow());
         for (l, r) in a.rigs.iter().zip(&c.rigs) {
             let seen = |r: &super::Rig| [r.floor_offset.x, r.floor_offset.y, r.floor_offset.z, r.relative.x, r.relative.y, r.relative.z,
@@ -2041,7 +2008,7 @@ fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
 #[test]
 fn walking_batch_takes_whole_frames_of_rigs_that_spawned_turned() {
     // The first rig keeps the world's axes, every other one spawns at its own angle.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2062,16 +2029,9 @@ fn walking_batch_takes_whole_frames_of_rigs_that_spawned_turned() {
         "#));
     }
     for frame in 1..=160 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let [ordinary, walker] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-        for i in 0..ordinary.pos.len() {
-            use super::steady::BodyState;
-            let bits = BodyState::read(ordinary, i).bits();
-            assert_eq!(bits, BodyState::read(walker, i).bits(), "frame {frame}, body {i}");
-        }
+        step_alike(&runs, &format!("frame {frame}"), |_, _, _| {});
         if frame == 160 {
-            let frames = states.each_ref().map(|s| s.humanoids.control.as_ref().unwrap().borrow().walkers.frames);
+            let frames = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.frames);
             assert_eq!(frames[0], 0);
             assert!(frames[1] > 140, "{frames:?} whole frames");
         }
@@ -2108,7 +2068,7 @@ fn walking_batch_holds_each_walker_beside_a_ball_a_hinge_a_listener_and_a_jumper
            end"#,
     ];
     for (k, extra) in extras.into_iter().enumerate() {
-        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        let runs = [0, 1].map(|_| scene(RunContext::Server));
         for (i, (engine, lua)) in runs.iter().enumerate() {
             engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
             run(lua, engine, &format!(r#"{RIG}
@@ -2125,13 +2085,7 @@ fn walking_batch_holds_each_walker_beside_a_ball_a_hinge_a_listener_and_a_jumper
             "#));
         }
         for frame in 1..=120 {
-            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-            let [ordinary, each] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-            for i in 0..ordinary.pos.len() {
-                use super::steady::BodyState;
-                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(each, i).bits(), "scene {k}, frame {frame}, body {i}");
-            }
+            step_alike(&runs, &format!("scene {k}, frame {frame}"), |_, _, _| {});
         }
         let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
         assert_eq!(ticks[0], 0);
@@ -2143,7 +2097,7 @@ fn walking_batch_holds_each_walker_beside_a_ball_a_hinge_a_listener_and_a_jumper
 fn walking_batch_lets_rigs_of_a_group_that_passes_through_itself_walk_close() {
     // 2.5 studs apart: near enough for the sensors, and one rig turns into the others. The second crowd collides with itself.
     for collide in [false, true] {
-        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        let runs = [0, 1].map(|_| scene(RunContext::Server));
         for (i, (engine, lua)) in runs.iter().enumerate() {
             engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
             run(lua, engine, &format!(r#"{RIG}
@@ -2170,13 +2124,7 @@ fn walking_batch_lets_rigs_of_a_group_that_passes_through_itself_walk_close() {
             "#));
         }
         for frame in 1..=110 {
-            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-            let [ordinary, near] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-            for i in 0..ordinary.pos.len() {
-                use super::steady::BodyState;
-                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(near, i).bits(), "collide {collide}, frame {frame}, body {i}");
-            }
+            step_alike(&runs, &format!("collide {collide}, frame {frame}"), |_, _, _| {});
         }
         let frames = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.frames);
         assert_eq!(frames[0], 0);
@@ -2187,7 +2135,7 @@ fn walking_batch_lets_rigs_of_a_group_that_passes_through_itself_walk_close() {
 #[test]
 fn walking_batch_keeps_animated_rigs_on_the_frame_path() {
     // Every limb swings each frame (Motor6D.Transform), one rig is moved by script once, and one swing grows wide.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2213,13 +2161,7 @@ fn walking_batch_keeps_animated_rigs_on_the_frame_path() {
         "#));
     }
     for frame in 1..=120 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let [ordinary, posed] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-        for i in 0..ordinary.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(posed, i).bits(), "frame {frame}, body {i}");
-        }
+        step_alike(&runs, &format!("frame {frame}"), |_, _, _| {});
     }
     let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
     assert_eq!(ticks[0], 0);
@@ -2229,7 +2171,7 @@ fn walking_batch_keeps_animated_rigs_on_the_frame_path() {
 #[test]
 fn walking_batch_keeps_walkers_on_the_frame_path_while_others_fall_asleep_and_wake() {
     // Rigs stop long enough to fall asleep and start again, each at its own time, beside rigs that keep walking.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2256,15 +2198,10 @@ fn walking_batch_keeps_walkers_on_the_frame_path_while_others_fall_asleep_and_wa
     }
     let (mut was, mut turns) = (Vec::new(), 0);
     for frame in 1..=700 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let scenes = states.each_ref().map(|s| s.physics.as_ref().unwrap());
-        for i in 0..scenes[0].bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&scenes[0].bodies, i).bits(), BodyState::read(&scenes[1].bodies, i).bits(), "frame {frame}, body {i}");
-            assert_eq!(scenes[0].sleep.sleeping(i), scenes[1].sleep.sleeping(i), "sleep, frame {frame}, body {i}");
-        }
-        let now: Vec<bool> = (0..scenes[1].bodies.pos.len()).map(|i| scenes[1].sleep.sleeping(i)).collect();
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| assert_eq!(left.sleep.sleeping(i), right.sleep.sleeping(i), "sleep, frame {frame}, body {i}"));
+        let state = runs[1].0.state.borrow();
+        let walked = state.physics.as_ref().unwrap();
+        let now: Vec<bool> = (0..walked.bodies.pos.len()).map(|i| walked.sleep.sleeping(i)).collect();
         turns += now.iter().zip(&was).filter(|(a, b)| a != b).count();
         was = now;
     }
@@ -2278,7 +2215,7 @@ fn walking_batch_keeps_walkers_on_the_frame_path_while_others_fall_asleep_and_wa
 fn walking_batch_walks_on_floors_turned_about_the_vertical() {
     // Two floors at different turns, and rigs that walk off the first onto the second.
     for turn in [37.0f32, 90.0] {
-        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        let runs = [0, 1].map(|_| scene(RunContext::Server));
         for (i, (engine, lua)) in runs.iter().enumerate() {
             engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
             run(lua, engine, &format!(r#"{RIG}
@@ -2298,13 +2235,7 @@ fn walking_batch_walks_on_floors_turned_about_the_vertical() {
             "#));
         }
         for frame in 1..=240 {
-            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-            let [ordinary, turned] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-            for i in 0..ordinary.pos.len() {
-                use super::steady::BodyState;
-                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(turned, i).bits(), "turn {turn}, frame {frame}, body {i}");
-            }
+            step_alike(&runs, &format!("turn {turn}, frame {frame}"), |_, _, _| {});
         }
         let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
         assert_eq!(ticks[0], 0);
@@ -2315,7 +2246,7 @@ fn walking_batch_walks_on_floors_turned_about_the_vertical() {
 #[test]
 fn walking_batch_keeps_walkers_on_the_frame_path_beside_parts_a_script_moves() {
     // A part spinning far away, a door that a script slides through the crowd, and a loose crate it teleports.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2342,13 +2273,7 @@ fn walking_batch_keeps_walkers_on_the_frame_path_beside_parts_a_script_moves() {
         "#));
     }
     for frame in 1..=150 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let [ordinary, placed] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-        for i in 0..ordinary.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(placed, i).bits(), "frame {frame}, body {i}");
-        }
+        step_alike(&runs, &format!("frame {frame}"), |_, _, _| {});
     }
     let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
     assert_eq!(ticks[0], 0);
@@ -2360,7 +2285,7 @@ fn walking_batch_lets_walkers_pass_within_each_others_sensor_reach() {
     // Rows 2.8 studs apart side by side: the sensors' reaches overlap, the bodies (2 studs wide once turned) stay clear of
     // them. With and without a rolling ball.
     for ball in [false, true] {
-        let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+        let runs = [0, 1].map(|_| scene(RunContext::Server));
         for (i, (engine, lua)) in runs.iter().enumerate() {
             engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
             run(lua, engine, &format!(r#"{RIG}
@@ -2380,13 +2305,7 @@ fn walking_batch_lets_walkers_pass_within_each_others_sensor_reach() {
             "#));
         }
         for frame in 1..=120 {
-            for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-            let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-            let [ordinary, reach] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-            for i in 0..ordinary.pos.len() {
-                use super::steady::BodyState;
-                assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(reach, i).bits(), "ball {ball}, frame {frame}, body {i}");
-            }
+            step_alike(&runs, &format!("ball {ball}, frame {frame}"), |_, _, _| {});
         }
         let ticks = runs.each_ref().map(|(engine, _)| engine.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.full_ticks);
         assert_eq!(ticks[0], 0);
@@ -2397,7 +2316,7 @@ fn walking_batch_lets_walkers_pass_within_each_others_sensor_reach() {
 #[test]
 fn walking_batch_crosses_tiled_floors_on_the_frame_path() {
     // 16-stud tiles, one a little lower and one turned about the vertical; walkers cross their seams at an angle.
-    let runs = [0, 1].map(|_| walking_scene(RunContext::Server));
+    let runs = [0, 1].map(|_| scene(RunContext::Server));
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2423,13 +2342,8 @@ fn walking_batch_crosses_tiled_floors_on_the_frame_path() {
         "#));
     }
     for frame in 1..=240 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
+        step_alike(&runs, &format!("frame {frame}"), |_, _, _| {});
         let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
-        let [ordinary, tiles] = states.each_ref().map(|s| &s.physics.as_ref().unwrap().bodies);
-        for i in 0..ordinary.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(ordinary, i).bits(), BodyState::read(tiles, i).bits(), "frame {frame}, body {i}");
-        }
         let a = states[0].humanoids.control.as_ref().unwrap().borrow();
         let c = states[1].humanoids.control.as_ref().unwrap().borrow();
         for (l, r) in a.rigs.iter().zip(&c.rigs) { assert_eq!((l.floor_part, l.floor), (r.floor_part, r.floor), "frame {frame}"); }
@@ -2441,7 +2355,7 @@ fn walking_batch_crosses_tiled_floors_on_the_frame_path() {
 
 #[test]
 fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         {
             let state = engine.state.borrow();
@@ -2470,21 +2384,14 @@ fn walking_batch_keeps_coarse_movers_separate_and_publishes_before_queries() {
         "#));
     }
     for tick in 1..=90 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "frame {tick}, body {i}");
-        }
-        if tick == 90 { assert!(b.humanoids.control.as_ref().unwrap().borrow().walkers.frames > 60); }
+        step_alike(&runs, &format!("frame {tick}"), |_, _, _| {});
+        if tick == 90 { assert!(runs[1].0.state.borrow().humanoids.control.as_ref().unwrap().borrow().walkers.frames > 60); }
     }
 }
 
 #[test]
 fn walking_batch_keeps_independent_rigs_beside_jumps_and_contacts() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2508,16 +2415,11 @@ fn walking_batch_keeps_independent_rigs_beside_jumps_and_contacts() {
     }
     let mut direct = 0;
     for frame in 1..=104 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "frame {frame}, body {i}");
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| {
             assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support, "support at {frame}");
             assert_eq!(left.sleep.sleeping(i), right.sleep.sleeping(i));
-        }
+        });
+        let b = runs[1].0.state.borrow();
         let controls = b.humanoids.control.as_ref().unwrap().borrow();
         if frame == 84 {
             assert!(controls.walkers.full_ticks >= 4 * 4 * 55, "{} full ticks", controls.walkers.full_ticks);
@@ -2529,7 +2431,7 @@ fn walking_batch_keeps_independent_rigs_beside_jumps_and_contacts() {
 
 #[test]
 fn walking_batch_keeps_floor_and_contact_results_beside_loose_parts() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2548,16 +2450,11 @@ fn walking_batch_keeps_floor_and_contact_results_beside_loose_parts() {
     }
     let mut previous = 0;
     for frame in 1..=144 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "frame {frame}, body {i}");
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| {
             assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support);
             assert_eq!(left.sleep.sleeping(i), right.sleep.sleeping(i));
-        }
+        });
+        let b = runs[1].0.state.borrow();
         let controls = b.humanoids.control.as_ref().unwrap().borrow();
         if frame == 40 { previous = controls.walkers.slices.count; }
         if frame == 75 { assert!(controls.walkers.slices.count >= previous + 5 * 3 * 30); }
@@ -2566,7 +2463,7 @@ fn walking_batch_keeps_floor_and_contact_results_beside_loose_parts() {
 
 #[test]
 fn walking_batch_delivers_both_rest_and_wake_before_selecting_riders() {
-    let (engine, lua) = walking_scene(RunContext::Server);
+    let (engine, lua) = scene(RunContext::Server);
     run(&lua, &engine, &format!(r#"{RIG}
         h:Move(Vector3.xAxis)
         part(workspace, "Loose", Vector3.one, Vector3.new(0, 240, 40), true)
@@ -2595,7 +2492,7 @@ fn walking_batch_delivers_both_rest_and_wake_before_selecting_riders() {
 
 #[test]
 fn walking_batch_keeps_an_open_lane_when_two_walkers_meet() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2612,15 +2509,8 @@ fn walking_batch_keeps_an_open_lane_when_two_walkers_meet() {
     }
     let mut previous = 0;
     for frame in 1..=144 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support));
         let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "frame {frame}, body {i}");
-            assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support);
-        }
         let controls = b.humanoids.control.as_ref().unwrap().borrow();
         if frame == 85 { previous = controls.walkers.slices.count; }
         if frame == 144 { assert!(controls.walkers.slices.count >= previous + 4 * 3 * 40, "only {} isolated ticks", controls.walkers.slices.count - previous); }
@@ -2629,7 +2519,7 @@ fn walking_batch_keeps_an_open_lane_when_two_walkers_meet() {
 
 #[test]
 fn walking_batch_observes_script_writes_before_batching_later_ticks() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}
@@ -2655,16 +2545,9 @@ fn walking_batch_observes_script_writes_before_batching_later_ticks() {
         "#));
     }
     for frame in 1..=90 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let (left, right) = (a.physics.as_ref().unwrap(), b.physics.as_ref().unwrap());
-        for i in 0..left.bodies.pos.len() {
-            use super::steady::BodyState;
-            assert_eq!(BodyState::read(&left.bodies, i).bits(), BodyState::read(&right.bodies, i).bits(), "frame {frame}, body {i}");
-            assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support);
-        }
+        step_alike(&runs, &format!("frame {frame}"), |left, right, i| assert_eq!(left.bodies.meta[i].support, right.bodies.meta[i].support));
         if frame == 60 {
+            let b = runs[1].0.state.borrow();
             let controls = b.humanoids.control.as_ref().unwrap().borrow();
             assert!(controls.walkers.slices.count > 0);
         }
@@ -2673,7 +2556,7 @@ fn walking_batch_observes_script_writes_before_batching_later_ticks() {
 
 #[test]
 fn walking_batch_cannot_hide_a_free_body_behind_two_welded_rigs() {
-    let (engine, lua) = walking_scene(RunContext::Server);
+    let (engine, lua) = scene(RunContext::Server);
     run(&lua, &engine, &format!(r#"{RIG}
         local partner
         for i = 1, 4 do
@@ -2697,7 +2580,7 @@ fn walking_batch_cannot_hide_a_free_body_behind_two_welded_rigs() {
 
 #[test]
 fn walking_batch_exposes_only_finished_frames_between_ticks() {
-    let (engine, lua) = walking_scene(RunContext::Server);
+    let (engine, lua) = scene(RunContext::Server);
     run(&lua, &engine, &format!(r#"{RIG}
         h:Move(Vector3.xAxis)
         part(workspace, "Crate", Vector3.one * 2, Vector3.new(-20, 1, 0), true)
@@ -2723,7 +2606,7 @@ fn walking_batch_exposes_only_finished_frames_between_ticks() {
 #[test]
 fn walking_batch_publishes_all_parts_on_every_client_frame() {
     use crate::world::frame;
-    let runs = [walking_scene(RunContext::Client), walking_scene(RunContext::Client)];
+    let runs = [scene(RunContext::Client), scene(RunContext::Client)];
     for (i, (engine, lua)) in runs.iter().enumerate() {
         engine.state.borrow().humanoids.control.as_ref().unwrap().borrow_mut().walkers.enabled = i != 0;
         run(lua, engine, &format!(r#"{RIG}

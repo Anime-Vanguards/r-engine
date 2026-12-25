@@ -3,8 +3,6 @@
 //! tools/parity/probes/starting_tree.luau, starting_place.luau, starting_terrain.luau, loopback/starting_replicators.luau.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
@@ -16,9 +14,9 @@ use mlua::prelude::*;
 
 use crate::{
     Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
+    lua as engine_lua,
     loopback_tests::{lines, run_pair},
-    scheduler,
+    test_script::run_script,
 };
 
 fn play() -> Options {
@@ -39,24 +37,7 @@ fn start(options: Options) -> (Lua, Rc<Engine>) {
 /// Runs `source` as a script of the engine to its end: the printed lines so far. A script error fails the test.
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(lua, engine, now + 0.1).unwrap();
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
-    let state = engine.state.borrow();
-    state.output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect()
+    run_script(lua, engine, source, 0.1)
 }
 
 const LIST: &str = r##"
@@ -352,7 +333,6 @@ fn a_loopback_pair_shares_what_the_place_holds() {
     let summary = run_pair(
         "shared",
         r##"
-local Remote = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
 return {
 	Server = function()
 		local Remote = Instance.new("RemoteEvent")

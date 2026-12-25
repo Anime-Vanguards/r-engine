@@ -713,10 +713,7 @@ pub fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -
     crate::profiler::collect(&emulator.lua);
     // (a recording with a host, Context.HostCall's, talks to it once: the check's probes would record it again, each talking to
     // the host as the recording did, so they are skipped, said in the summary's `timing` and the status line)
-    let done = if record && args.timing_check && args.clock_probe.is_none() && crate::hostcall::configured() {
-        // (skipped: record_done said so)
-        done
-    } else if record && args.timing_check && args.clock_probe.is_none() {
+    let done = if record && args.timing_check && args.clock_probe.is_none() && !crate::hostcall::configured() {
         check_timing(args, host, done)
     } else {
         done
@@ -1729,7 +1726,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     // (in the game's VM, the harness's own realm: its module and those of its tree are its alone, lua/modules.rs private_realm)
     let vm = match crate::lua::vms::harness_vm(engine) {
         crate::lua::vms::Vm::Game => crate::lua::modules::private_realm_value(),
-        vm => crate::lua::vms::to_lua(vm),
+        vm => crate::lua::vms::to_lua(lua, vm).map_err(lua_error)?,
     };
     // (the harness's thread is the harness's from its first line: its globals an environment of the mounted harness module in its
     // realm, before anything of the harness's export is looked up, so what a metatable of it runs while the runner selects the entry
@@ -2476,8 +2473,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     context.set(
         "ClientProfile",
         crate::lua::lua_fn(lua, move |lua, ()| {
-            let options = LuaSerializeOptions::new().set_array_metatable(false).serialize_none_to_null(false).serialize_unit_to_null(false);
-            lua.to_value_with(&e.profile().to_json(), options)
+            lua.to_value_with(&e.profile().to_json(), context_options())
         })?,
     )?;
     // (the change in Rust, which answers what went wrong; the engine Luau around it raises that as a plain error)
@@ -2838,11 +2834,10 @@ fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool, mo
 // The work clock owns the measured fidelity band; the probes follow its current calibration.
 use crate::cost::FIDELITY_BAND;
 
-/// The in-frame clock factors a timing check probes, each against the modelled work (the run's own device scale already on
-/// it), with what client each stands for: the fastest and the slowest desktop client the fidelity band allows (a phone run is
-/// priced as a desktop: cost.rs device_scale).
+/// The in-frame clock factors a timing check probes, each against the modelled work, with what client each stands for: the
+/// fastest and the slowest desktop client the fidelity band allows (a phone run is priced as a desktop: Scheduler::price_scale).
 /// `R_ENGINE_TIMING_PROBES=a,b` names factors instead.
-pub(crate) fn timing_probes(device: &str) -> Vec<(f64, String)> {
+pub(crate) fn timing_probes() -> Vec<(f64, String)> {
     if let Some(given) = crate::env_track::var(crate::env_track::Key::R_ENGINE_TIMING_PROBES) {
         let factors: Vec<f64> = given.split(',').filter_map(|word| word.trim().parse::<f64>().ok()).filter(|factor| factor.is_finite() && *factor > 0.0).collect();
         if !factors.is_empty() {
@@ -2850,8 +2845,7 @@ pub(crate) fn timing_probes(device: &str) -> Vec<(f64, String)> {
         }
     }
     let (low, high) = FIDELITY_BAND;
-    let scale = crate::cost::device_scale(device);
-    vec![(1.0 / (scale * high), "the fastest desktop client".into()), (1.0 / (scale * low), "the slowest desktop client".into())]
+    vec![(1.0 / high, "the fastest desktop client".into()), (1.0 / low, "the slowest desktop client".into())]
 }
 
 /// Why a recording with a host has no timing check (record_done)
@@ -2870,7 +2864,7 @@ fn check_timing(args: &RecordArgs, host: &Host, mut done: Done) -> Done {
     // (the device of the run's client profile, as launch.rs resolves it: the run itself read it alike)
     let device = crate::launch::client_profile(&args.engine, &[]).map_or("desktop", |(profile, _)| profile.device.kind().name()).to_string();
     let mut probes = Vec::new();
-    for (index, (factor, client)) in timing_probes(&device).into_iter().enumerate() {
+    for (index, (factor, client)) in timing_probes().into_iter().enumerate() {
         let probe_out = out.join(format!("timing-check-{index}"));
         let mut probe = args.clone();
         probe.out = Some(probe_out.clone());
@@ -3015,8 +3009,6 @@ pub(crate) fn compare_recordings(a: &Path, b: &Path) -> Json {
         text
     };
     let mut differing = serde_json::Map::new();
-    // (the first difference by frame, and within a frame what a client sees or hears before what it prints or works: a
-    // budget's last write lands in the frame its work moved)
     let fps = read(a, "summary.json").and_then(|summary| summary["fps"].as_f64()).filter(|fps| *fps > 0.0).unwrap_or(60.0);
     let rank = |at: f64, list: &str| difference_rank(at, list, fps);
     let mut earliest: Option<(f64, String, String)> = None;

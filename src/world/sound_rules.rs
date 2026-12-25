@@ -33,7 +33,7 @@ impl From<Frame> for glam::Affine3A {
 /// What the engine can tell about instances.
 pub trait Tree {
     type Id: Copy + Eq;
-    fn class_name(&self, id: Self::Id) -> &str;
+    fn is_group(&self, id: Self::Id) -> bool;
     fn parent(&self, id: Self::Id) -> Option<Self::Id>;
     /// The Sound's SoundGroup property.
     fn sound_group(&self, sound: Self::Id) -> Option<Self::Id>;
@@ -66,7 +66,7 @@ pub fn group_gain<T: Tree>(tree: &T, sound: T::Id) -> f64 {
 fn gain_from<T: Tree>(tree: &T, group: Option<T::Id>) -> f64 {
     let mut gain = 1.0;
     let mut next = group;
-    while let Some(group) = next.filter(|&id| tree.class_name(id) == "SoundGroup") {
+    while let Some(group) = next.filter(|&id| tree.is_group(id)) {
         // The upper limit only keeps hundreds of nested groups at Volume 10 from reaching infinity.
         gain = (gain * tree.volume(group).clamp(0.0, 10.0)).min(f64::MAX);
         next = tree.parent(group);

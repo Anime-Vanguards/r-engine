@@ -78,6 +78,25 @@ fn share(from: f32, to: f32, time: f32, style: u32, direction: u32) -> f32 {
     sample(&[first, last], time, false, false).1.x
 }
 
+#[test]
+fn easing_ends_and_legacy_directions() {
+    let ease = |style: u32, direction: u32, alpha: f32| 1.0 - kept(style, direction, 1.0 - alpha);
+    for style in 0..=5 {
+        for direction in 0..=2 {
+            if style == 1 {
+                continue;
+            }
+            assert!(ease(style, direction, 0.0).abs() < 1e-4, "{style} {direction}");
+            assert!((ease(style, direction, 1.0) - 1.0).abs() < 1e-4, "{style} {direction}");
+        }
+    }
+    // Constant holds the later key with In, the earlier with Out and changes half way with InOut; legacy Cubic "In"
+    // eases out, CubicV2 "In" eases in
+    assert_eq!((ease(1, 0, 0.1), ease(1, 1, 0.9), ease(1, 2, 0.4), ease(1, 2, 0.6)), (1.0, 0.0, 0.0, 1.0));
+    assert!(ease(3, 0, 0.25) > 0.25);
+    assert!(ease(5, 0, 0.25) < 0.25);
+}
+
 // Studio 0.751, studio_anim_limits (share), both roles.
 #[test]
 fn short_key_intervals_distinguish_cubic_v2_out_from_cubic_in() {

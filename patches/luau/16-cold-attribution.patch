@@ -38,10 +38,10 @@ index d74328b..baf521a 100644
  // ABC encoding: three 8-bit values, containing registers or small numbers
  #define LUAU_INSN_A(insn) (((insn) >> 8) & 0xff)
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 0c5ce06..bf4204e 100644
+index 97a6fb0..11c0973 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -532,6 +532,15 @@ typedef struct lua_ProfileInline
+@@ -530,6 +530,15 @@ typedef struct lua_ProfileInline
      uint64_t entries;
  } lua_ProfileInline;
  
@@ -57,7 +57,7 @@ index 0c5ce06..bf4204e 100644
  typedef struct lua_ProfileFunction
  {
      const char* source; // the chunk's name as lua_getinfo's short_src gives it
-@@ -551,6 +560,15 @@ typedef struct lua_ProfileFunction
+@@ -549,6 +558,15 @@ typedef struct lua_ProfileFunction
      double nativework; // booked while its native code ran
      int ninlines; // copies of other functions inlined into it (while stepping)
      const lua_ProfileInline* inlines;
@@ -73,7 +73,7 @@ index 0c5ce06..bf4204e 100644
  } lua_ProfileFunction;
  
  typedef struct lua_ProfileNode
-@@ -561,8 +579,60 @@ typedef struct lua_ProfileNode
+@@ -559,8 +577,60 @@ typedef struct lua_ProfileNode
      uint64_t calls;
      uint64_t insns; // instructions this node executed itself
      double work; // booked to this node itself
@@ -135,7 +135,7 @@ index 0c5ce06..bf4204e 100644
  LUA_API int lua_profilestart(lua_State* L, int stepping, const double* prices, int nprices, const double* hostwork, const double* hostdrained);
  // stops stepping (the last instruction's booking is made); the results stay until lua_profilefree
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 6406c59..3398f47 100644
+index d6dd7fd..3ebca94 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -1502,18 +1502,19 @@ const lua_WorkCounters* lua_workcounters(lua_State* L)
@@ -160,7 +160,7 @@ index 6406c59..3398f47 100644
 +    setworkexempt(L, clvalue(o)->l.p);
  }
  
- void lua_workhostcalls(lua_State* L, int calls)
+ void lua_workhostnanos(lua_State* L, int nanos)
 diff --git a/luau/VM/src/ldebug.cpp b/luau/VM/src/ldebug.cpp
 index 6b50bde..0c7e1fd 100644
 --- a/luau/VM/src/ldebug.cpp
@@ -177,33 +177,13 @@ index 6b50bde..0c7e1fd 100644
              LUAU_ASSERT(LUAU_INSN_OP(p->code[i]) == op);
  
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 63573ed..7f34311 100644
+index 63573ed..d15f2db 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
-@@ -716,6 +716,8 @@ static void resume_handle(lua_State* L, void* ud)
-     // restore nCcalls to base for the continuation
-     L->nCcalls = L->baseCcalls;
- 
-+
-+
-     // restore the stack frame to the frame with continuation
-     L->ci = ci;
- 
-@@ -831,6 +833,8 @@ static int resume_finish(lua_State* L, int status, int oldnCcalls)
- 
-     if (status != LUA_OK)
-     {
-+
-+
-         L->status = cast_byte(status);
-         luaD_seterrorobj(L, status, L->top);
-         L->ci->top = L->top;
-@@ -853,6 +857,12 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
+@@ -853,6 +853,10 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
      if (int starterror = resume_start(L, from, nargs))
          return starterror;
  
-+    // (frames that continue when a call returns get their runs for the frame: lgc.h)
-+
 +    // (a profile tells readings a yield came between: lua_profileresumes)
 +    if (luaP_state)
 +        luaP_resumed(L);
@@ -211,12 +191,10 @@ index 63573ed..7f34311 100644
      if (LUAU_UNLIKELY(!!L->global->cb.preresume))
          L->global->cb.preresume(L);
  
-@@ -873,6 +883,12 @@ int lua_resumeerror(lua_State* L, lua_State* from)
+@@ -873,6 +877,10 @@ int lua_resumeerror(lua_State* L, lua_State* from)
      if (int starterror = resume_start(L, from, 1))
          return starterror;
  
-+    // (frames that continue when a call returns get their runs for the frame: lgc.h)
-+
 +    // (a profile tells readings a yield came between: lua_profileresumes)
 +    if (luaP_state)
 +        luaP_resumed(L);
@@ -224,15 +202,6 @@ index 63573ed..7f34311 100644
      if (LUAU_UNLIKELY(!!L->global->cb.preresume))
          L->global->cb.preresume(L);
  
-@@ -995,6 +1011,8 @@ int luaD_pcall(lua_State* L, Pfunc func, void* u, ptrdiff_t old_top, ptrdiff_t e
-         StkId oldtop = restorestack(L, old_top);
-         luaF_close(L, oldtop); // close eventual pending closures
-         luaD_seterrorobj(L, errstatus, oldtop);
-+
-+
-         L->ci = restoreci(L, old_ci);
-         L->base = L->ci->base;
-         restore_stack_limit(L);
 diff --git a/luau/VM/src/lfunc.cpp b/luau/VM/src/lfunc.cpp
 index 3f7ddfe..7fd35cc 100644
 --- a/luau/VM/src/lfunc.cpp
@@ -606,18 +575,10 @@ index a5fa9c3..b73088f 100644
      uint8_t* lineinfo;      // for each instruction, line number as a delta from baseline
      int* abslineinfo;       // baseline line info, one entry for each 1<<linegaplog2 instructions; allocated after lineinfo
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 9b52fff..25adfcb 100644
+index eb335c5..6a29212 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -26,6 +26,7 @@
- #include "ltable.h"
- #include "ltm.h"
- #include "lgc.h"
-+#include "Luau/BytecodeUtils.h"
- #include "ldebug.h"
- #include "lbytecode.h"
- #include "Luau/BytecodeUtils.h"
-@@ -91,6 +92,46 @@ struct ProfFunction
+@@ -91,6 +91,46 @@ struct ProfFunction
      std::vector<int> fallbackof;
      // each site record by (pc, call-tree node, phase): siteof's value for it (siteof holds the record the last step used)
      std::unordered_map<uint64_t, int> sitekeys;
@@ -664,7 +625,7 @@ index 9b52fff..25adfcb 100644
  };
  
  // the functions of one chunk the profile registered, and the innermost of them that carries each line
-@@ -114,6 +155,8 @@ struct ProfNode
+@@ -109,6 +149,8 @@ struct ProfNode
      uint64_t calls;
      uint64_t insns;
      double work;
@@ -673,7 +634,7 @@ index 9b52fff..25adfcb 100644
  };
  
  struct ProfFrame
-@@ -446,7 +489,7 @@ struct lua_ProfileState
+@@ -441,7 +483,7 @@ struct lua_ProfileState
      int hosttarget = -1;
      int hosttargetpc = 0;
      int hosttargetnode = 0;
@@ -682,7 +643,7 @@ index 9b52fff..25adfcb 100644
      int phaseroot = 0;
      // the phase what runs belongs to (lua_profilephase): a cache or builtin site keeps a record for each phase it ran in
      int phase = 0;
-@@ -468,6 +511,8 @@ struct lua_ProfileState
+@@ -463,6 +505,8 @@ struct lua_ProfileState
      std::vector<ProfNode> nodes;
      std::unordered_map<NodeKey, int, NodeKeyHash> children;
      std::unordered_map<lua_State*, std::vector<ProfFrame>> threads;
@@ -691,7 +652,7 @@ index 9b52fff..25adfcb 100644
      // while stepping, every function of a chunk is registered when the first one is seen (by the chunk's source), so a
      // function's copies inlined into another are known by the lines they carry even when it never runs itself
      std::vector<ProfChunk> chunks;
-@@ -494,6 +539,20 @@ struct lua_ProfileState
+@@ -489,6 +533,20 @@ struct lua_ProfileState
      // the interpreter entered and left (lua_setprofilevm)
      void (*vm)(void* ud, lua_State* L, int entered) = NULL;
      void* vmud = NULL;
@@ -712,7 +673,7 @@ index 9b52fff..25adfcb 100644
  };
  
  static lua_ProfileState* stateof(lua_State* L)
-@@ -557,7 +616,10 @@ static int functionof(lua_ProfileState* s, Proto* p)
+@@ -547,7 +605,10 @@ static int functionof(lua_ProfileState* s, Proto* p)
          f.name = getstr(p->debugname);
      f.linedefined = p->linedefined;
      f.flags = ((p->flags & LUAU_PROTO_WORK_EXEMPT) ? LUA_PROFILE_EXEMPT : 0) | (p->execdata ? LUA_PROFILE_NATIVE : 0);
@@ -723,7 +684,7 @@ index 9b52fff..25adfcb 100644
      f.lines.resize(p->sizecode);
      f.lastline = p->linedefined;
      for (int pc = 0; pc < p->sizecode; ++pc)
-@@ -893,7 +955,7 @@ static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo*
+@@ -883,7 +944,7 @@ static int cfunctionof(lua_ProfileState* s, Closure* cl, CallInfo* ci, CallInfo*
      int callpc = 0;
      if (env && !((ci - 1)->flags & LUA_CALLINFO_NATIVE))
      {
@@ -732,7 +693,7 @@ index 9b52fff..25adfcb 100644
          callpc = pcRel((ci - 1)->savedpc, caller);
      }
      int name = cnameof(s, cl, method, env, caller, callpc);
-@@ -923,7 +985,7 @@ static int child(lua_ProfileState* s, int parent, int function, int callpc)
+@@ -913,7 +974,7 @@ static int child(lua_ProfileState* s, int parent, int function, int callpc)
      auto found = s->children.find(key);
      if (found != s->children.end())
          return found->second;
@@ -741,7 +702,7 @@ index 9b52fff..25adfcb 100644
      s->nodes.push_back(node);
      int id = int(s->nodes.size() - 1);
      s->children.emplace(key, id);
-@@ -950,6 +1012,14 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
+@@ -940,6 +1001,14 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
              frames->pop_back();
              continue;
          }
@@ -756,7 +717,7 @@ index 9b52fff..25adfcb 100644
          break;
      }
      int parent = frames->empty() ? s->phaseroot : frames->back().node;
-@@ -959,13 +1029,13 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
+@@ -949,13 +1018,13 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
          if (!ttisfunction(ci->func))
              continue;
          Closure* cl = clvalue(ci->func);
@@ -772,7 +733,7 @@ index 9b52fff..25adfcb 100644
          }
          int node = child(s, parent, function, callpc);
          s->nodes[node].calls++;
-@@ -979,10 +1049,10 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
+@@ -969,10 +1038,10 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
      s->hosttarget = -1;
      for (auto it = frames->rbegin(); it != frames->rend(); ++it)
      {
@@ -786,7 +747,7 @@ index 9b52fff..25adfcb 100644
          s->hosttarget = functionof(s, p);
          s->hosttargetpc = (ci->flags & LUA_CALLINFO_NATIVE) ? -1 : pcRel(ci->savedpc, p);
          s->hosttargetnode = it->node;
-@@ -990,16 +1060,80 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
+@@ -980,16 +1049,80 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
      }
  }
  
@@ -868,7 +829,7 @@ index 9b52fff..25adfcb 100644
      }
      else
      {
-@@ -1043,17 +1177,26 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1033,17 +1166,26 @@ static void book(lua_ProfileState* s, lua_State* L)
          return;
      double dispatch = 0;
      double rest = 0;
@@ -896,7 +857,7 @@ index 9b52fff..25adfcb 100644
          for (int i = 0; i < LOP__COUNT; ++i)
          {
              for (int base : {kOpsSlot, kHostOpsSlot, kNativeOpsSlot})
-@@ -1061,7 +1204,10 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1051,7 +1193,10 @@ static void book(lua_ProfileState* s, lua_State* L)
                  int slot = base + i;
                  if (now[slot] != last[slot])
                  {
@@ -908,7 +869,7 @@ index 9b52fff..25adfcb 100644
                      last[slot] = now[slot];
                  }
              }
-@@ -1072,7 +1218,10 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1062,7 +1207,10 @@ static void book(lua_ProfileState* s, lua_State* L)
          int slot = s->lastbase + s->lastop;
          if (now[slot] != last[slot])
          {
@@ -920,7 +881,7 @@ index 9b52fff..25adfcb 100644
              last[slot] = now[slot];
          }
      }
-@@ -1086,13 +1235,13 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1076,13 +1224,13 @@ static void book(lua_ProfileState* s, lua_State* L)
          {
              double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
              rest += charge;
@@ -936,7 +897,7 @@ index 9b52fff..25adfcb 100644
      if ((dispatch + rest != 0 || fastwork != 0) && s->target >= 0 && s->targetpc >= 0)
      {
          if (lua_ProfileBuiltinSite* site = fallbacksite(s->functions[s->target], s->targetpc, s->targetnode, s->phase))
-@@ -1116,14 +1265,18 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1106,14 +1254,18 @@ static void book(lua_ProfileState* s, lua_State* L)
      if (s->ctarget >= 0)
      {
          if (dispatch != 0)
@@ -958,7 +919,7 @@ index 9b52fff..25adfcb 100644
          if (rest != 0 && s->target >= 0 && s->targetpc >= 0)
          {
              ProfFunction& f = s->functions[s->target];
-@@ -1138,6 +1291,33 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1128,6 +1280,33 @@ static void book(lua_ProfileState* s, lua_State* L)
      s->owntouch = 0;
  }
  
@@ -992,7 +953,7 @@ index 9b52fff..25adfcb 100644
  static bool slothit(LuaNode* n, const TValue* kv)
  {
      return ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n));
-@@ -1248,10 +1428,10 @@ static void addhandler(lua_ProfileCacheSite& site, int type)
+@@ -1238,10 +1417,10 @@ static void addhandler(lua_ProfileCacheSite& site, int type)
  }
  
  // the key an instruction with an inline cache uses (a name id, -1 for none): a table key, a method, a global, an import's path
@@ -1006,7 +967,7 @@ index 9b52fff..25adfcb 100644
      uint32_t aux = pc[1];
      switch (op)
      {
-@@ -1486,10 +1666,10 @@ static void tableop(lua_ProfileState* s, lua_State* L, const Instruction* pc, in
+@@ -1478,10 +1657,10 @@ static void tableop(lua_ProfileState* s, lua_State* L, const Instruction* pc, in
  static void cacheop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruction* pc, int op, ProfFunction& f, int function, int at, int node)
  {
      Instruction insn = *pc;
@@ -1019,7 +980,7 @@ index 9b52fff..25adfcb 100644
      // (the table it reaches first: its first touch in the frame is told apart from what its outcome costs, luaP_coldtouch)
      if (op == LOP_GETGLOBAL || op == LOP_SETGLOBAL || op == LOP_GETIMPORT)
          s->owntable = cl->env;
-@@ -1609,7 +1789,7 @@ static int declinereason(lua_State* L, Closure* cl, const Instruction* pc, int o
+@@ -1601,7 +1780,7 @@ static int declinereason(lua_State* L, Closure* cl, const Instruction* pc, int o
      case LOP_FASTCALL2K:
          nparams = 2;
          fixed[0] = base + LUAU_INSN_B(insn);
@@ -1028,7 +989,7 @@ index 9b52fff..25adfcb 100644
          break;
      case LOP_FASTCALL3:
          nparams = 3;
-@@ -1745,7 +1925,7 @@ static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruc
+@@ -1731,7 +1910,7 @@ static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruc
      if (exempt || !ttisfunction(ra) || !clvalue(ra)->isC)
          return;
      Closure* ccl = clvalue(ra);
@@ -1037,7 +998,7 @@ index 9b52fff..25adfcb 100644
      s->nodes[cnode].calls++;
      if (s->lastframes)
      {
-@@ -1760,7 +1940,7 @@ static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruc
+@@ -1746,7 +1925,7 @@ static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruc
  static void markfresh(lua_ProfileState* s, lua_State* L)
  {
      CallInfo* ci = L->ci;
@@ -1046,7 +1007,7 @@ index 9b52fff..25adfcb 100644
          return;
      std::vector<ProfFrame>* frames = NULL;
      if (L == s->lastL && s->lastframes)
-@@ -1784,7 +1964,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1770,7 +1949,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
      lua_ProfileState* s = luaP_state;
      if (!s->stepping || s->g != L->global)
          return;
@@ -1055,7 +1016,7 @@ index 9b52fff..25adfcb 100644
      int op = LUAU_INSN_OP(*pc);
  
      if (s->pending.kind != PENDING_NONE)
-@@ -1807,11 +1987,15 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1793,11 +1972,15 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
      }
  
      int function = functionof(s, p);
@@ -1072,7 +1033,7 @@ index 9b52fff..25adfcb 100644
      int at = -1;
  
      if (op == LOP_NATIVECALL)
-@@ -1827,6 +2011,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1813,6 +1996,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
          if (unsigned(at) >= unsigned(f.counts.size()))
              return;
          f.counts[at]++;
@@ -1080,7 +1041,7 @@ index 9b52fff..25adfcb 100644
          s->nodes[node].insns++;
          if (!f.inlinesfound)
              findinlines(s, function);
-@@ -1897,7 +2082,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1883,7 +2067,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
          }
      }
  
@@ -1089,7 +1050,7 @@ index 9b52fff..25adfcb 100644
      {
          s->target = s->hosttarget;
          s->targetpc = s->hosttargetpc;
-@@ -1911,6 +2096,57 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1897,6 +2081,57 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
      }
      s->lastop = op;
      s->lastbase = exempt ? kHostOpsSlot : (p->flags & LUAU_PROTO_WORK_NATIVE) ? kNativeOpsSlot : kOpsSlot;
@@ -1147,7 +1108,7 @@ index 9b52fff..25adfcb 100644
  }
  
  void luaP_nativeenter(lua_State* L, Closure* cl)
-@@ -1921,14 +2157,15 @@ void luaP_nativeenter(lua_State* L, Closure* cl)
+@@ -1907,14 +2142,15 @@ void luaP_nativeenter(lua_State* L, Closure* cl)
      book(s, L);
      s->ctarget = -1;
      s->owntable = NULL;
@@ -1165,7 +1126,7 @@ index 9b52fff..25adfcb 100644
      {
          s->target = s->hosttarget;
          s->targetpc = s->hosttargetpc;
-@@ -1942,6 +2179,7 @@ void luaP_nativeenter(lua_State* L, Closure* cl)
+@@ -1928,6 +2164,7 @@ void luaP_nativeenter(lua_State* L, Closure* cl)
      }
      // (native code dispatches no instruction: none is priced at the next booking)
      s->lastop = -1;
@@ -1173,7 +1134,7 @@ index 9b52fff..25adfcb 100644
  }
  
  // The C stack grows down on every target r-engine builds for: a frame called later sits at a lower address
-@@ -2053,6 +2291,23 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
+@@ -2039,6 +2276,23 @@ void luaP_threadgone(lua_State* L, lua_State* L1)
          if (s->namecalls[i].L == L1)
              s->namecalls.erase(s->namecalls.begin() + i);
      s->threads.erase(L1);
@@ -1197,7 +1158,7 @@ index 9b52fff..25adfcb 100644
  }
  
  void luaP_freed(lua_State* L, GCObject* o)
-@@ -2062,6 +2317,209 @@ void luaP_freed(lua_State* L, GCObject* o)
+@@ -2048,6 +2302,209 @@ void luaP_freed(lua_State* L, GCObject* o)
          s->freed(s->freedud, o);
  }
  
@@ -1407,7 +1368,7 @@ index 9b52fff..25adfcb 100644
  int lua_profilestart(lua_State* L, int stepping, const double* prices, int nprices, const double* hostwork, const double* hostdrained)
  {
      if (luaP_state)
-@@ -2089,7 +2547,7 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+@@ -2075,7 +2532,7 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
          s->lasthost = hostwork && hostdrained ? *hostwork + *hostdrained : 0;
      }
      s->last = L->global->work;
@@ -1416,7 +1377,7 @@ index 9b52fff..25adfcb 100644
      s->nodes.push_back(root);
      luaP_allockind = 0;
      luaP_allocblock = NULL;
-@@ -2105,6 +2563,8 @@ void lua_profilestop(lua_State* L)
+@@ -2091,6 +2548,8 @@ void lua_profilestop(lua_State* L)
      // (an outcome the next step would have told is not known)
      s->pending.kind = PENDING_NONE;
      book(s, L);
@@ -1425,7 +1386,7 @@ index 9b52fff..25adfcb 100644
      s->stepping = false;
  }
  
-@@ -2134,6 +2594,18 @@ int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_
+@@ -2120,6 +2579,18 @@ int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_
          out.nativework = f.nativework;
          out.ninlines = int(f.inlines.size());
          out.inlines = f.inlines.empty() ? NULL : f.inlines.data();
@@ -1444,7 +1405,7 @@ index 9b52fff..25adfcb 100644
          each(ud, int(i), &out);
      }
      return int(s->functions.size());
-@@ -2147,7 +2619,9 @@ int lua_profilenodes(lua_State* L, void (*each)(void* ud, int id, const lua_Prof
+@@ -2133,7 +2604,9 @@ int lua_profilenodes(lua_State* L, void (*each)(void* ud, int id, const lua_Prof
      for (size_t i = 0; i < s->nodes.size(); ++i)
      {
          const ProfNode& n = s->nodes[i];
@@ -1455,7 +1416,7 @@ index 9b52fff..25adfcb 100644
          each(ud, int(i), &out);
      }
      return int(s->nodes.size());
-@@ -2228,7 +2702,7 @@ int lua_profilestack(lua_State* L, int* functions, int* lines, int max)
+@@ -2214,7 +2687,7 @@ int lua_profilestack(lua_State* L, int* functions, int* lines, int max)
          }
          else
          {
@@ -1464,7 +1425,7 @@ index 9b52fff..25adfcb 100644
              functions[n] = functionof(s, p);
              lines[n] = (ci->flags & LUA_CALLINFO_NATIVE) ? -1 : luaG_getline(p, pcRel(ci->savedpc, p));
          }
-@@ -2249,7 +2723,7 @@ int lua_profilepc(lua_State* L, int* function)
+@@ -2235,7 +2708,7 @@ int lua_profilepc(lua_State* L, int* function)
              continue;
          if (ci->flags & LUA_CALLINFO_NATIVE)
              return -1;
@@ -1473,7 +1434,7 @@ index 9b52fff..25adfcb 100644
          *function = functionof(s, p);
          return pcRel(ci->savedpc, p);
      }
-@@ -2289,7 +2763,7 @@ int lua_profileop(lua_State* L)
+@@ -2275,7 +2748,7 @@ int lua_profileop(lua_State* L)
      CallInfo* ci = L->ci;
      if (!isLua(ci) || (ci->flags & LUA_CALLINFO_NATIVE) || !ci->savedpc)
          return -1;
@@ -1483,10 +1444,10 @@ index 9b52fff..25adfcb 100644
          return -1;
      return LUAU_INSN_OP(ci->savedpc[-1]);
 diff --git a/luau/VM/src/lprofile.h b/luau/VM/src/lprofile.h
-index 1b7a142..f46678a 100644
+index f74c951..d7f81da 100644
 --- a/luau/VM/src/lprofile.h
 +++ b/luau/VM/src/lprofile.h
-@@ -42,11 +42,22 @@ LUAI_FUNC void luaP_callstorage(lua_State* L, size_t bytes);
+@@ -40,11 +40,22 @@ LUAI_FUNC void luaP_callstorage(lua_State* L, size_t bytes);
  LUAI_FUNC void luaP_coldtouch(lua_State* L, GCObject* o);
  // a thread was freed or reset: its frames go
  LUAI_FUNC void luaP_threadgone(lua_State* L, lua_State* L1);
@@ -1510,10 +1471,10 @@ index 1b7a142..f46678a 100644
  // luau_execute holds one while it runs under a profile (an error that unwinds it may skip its destructor: the catch tells the
  // profile, luaP_unwound)
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index c3514ae..049e2ce 100644
+index 40fce36..01014e2 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -963,6 +963,8 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
+@@ -1066,6 +1066,8 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
      luaC_coldmade(L, obj2gco(t));
@@ -1522,7 +1483,7 @@ index c3514ae..049e2ce 100644
      t->metatable = NULL;
      t->tmcache = cast_byte(~0);
      t->array = NULL;
-@@ -1379,6 +1381,8 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1482,6 +1484,8 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
      luaC_coldmade(L, obj2gco(t));
@@ -1532,7 +1493,7 @@ index c3514ae..049e2ce 100644
      t->tmcache = tt->tmcache;
      t->array = NULL;
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index ebcf967..0bad16c 100644
+index 43bb27c..54b9aa5 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
 @@ -80,7 +80,7 @@ LUAU_FASTFLAG(LuauRuntimeFeedback)
@@ -1660,27 +1621,7 @@ index ebcf967..0bad16c 100644
          VM_COUNT_OP(dispatchOp);
  
      dispatchContinue:
-@@ -1177,7 +1182,9 @@ reentry:
- 
-                     // yield
-                     if (n < 0)
-+                    {
-                         goto exit;
-+                    }
- 
-                     // ci is our callinfo, cip is our parent
-                     CallInfo* ci = L->ci;
-@@ -1307,7 +1314,9 @@ reentry:
- 
-                     // yield
-                     if (n < 0)
-+                    {
-                         goto exit;
-+                    }
- 
-                     // ci is our callinfo, cip is our parent
-                     CallInfo* ci = L->ci;
-@@ -2562,7 +2571,7 @@ reentry:
+@@ -2562,7 +2567,7 @@ reentry:
  
                  // TODO: we really don't need this anymore
                  if (!ttistable(ra))
@@ -1689,17 +1630,7 @@ index ebcf967..0bad16c 100644
  
                  int last = index + c - 1;
                  if (last > h->sizearray)
-@@ -2865,7 +2874,9 @@ reentry:
-                     VM_PROTECT(yielded = luaD_performcally(L, ra + 3, uint8_t(aux)));
- 
-                     if (yielded)
-+                    {
-                         goto exit;
-+                    }
- 
-                     L->top = L->ci->top;
- 
-@@ -3713,7 +3724,7 @@ reentry:
+@@ -3713,7 +3718,7 @@ reentry:
  
                          // yield
                          if (results < 0)
@@ -1708,7 +1639,7 @@ index ebcf967..0bad16c 100644
  
                          // ci is our callinfo, cip is our parent
                          CallInfo* ci = L->ci;
-@@ -4049,15 +4060,34 @@ reentry:
+@@ -4049,15 +4054,34 @@ reentry:
                  VM_NEXT();
              }
  
@@ -1746,7 +1677,7 @@ index ebcf967..0bad16c 100644
  }
  
  void luau_execute(lua_State* L)
-@@ -4067,14 +4097,19 @@ void luau_execute(lua_State* L)
+@@ -4067,14 +4091,19 @@ void luau_execute(lua_State* L)
      {
          luaP_Execute profiled(L);
          if (L->singlestep || luaP_stepping(L))
@@ -1770,7 +1701,7 @@ index ebcf967..0bad16c 100644
      else
      {
  #if defined(_MSC_VER) && _MSC_VER < 1930
-@@ -4088,7 +4123,9 @@ void luau_execute(lua_State* L)
+@@ -4088,7 +4117,9 @@ void luau_execute(lua_State* L)
                  return;
          }
  #endif

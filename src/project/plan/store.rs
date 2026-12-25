@@ -216,19 +216,6 @@ impl<T: Pod> Array<T> {
         Array::Owned(items.into_boxed_slice())
     }
 
-    /// The array in a block of its exact size made now (a mapped one stays mapped).
-    #[doc(hidden)]
-    pub fn compacted(&self) -> Array<T> {
-        match self {
-            Array::Owned(items) => {
-                let mut fresh = Vec::with_capacity(items.len());
-                fresh.extend_from_slice(items);
-                Array::Owned(fresh.into_boxed_slice())
-            }
-            Array::Mapped { file, offset, len } => Array::Mapped { file: file.clone(), offset: *offset, len: *len },
-        }
-    }
-
     /// The items' bytes: their little-endian encoding (see [`Pod`]).
     #[doc(hidden)]
     #[doc(hidden)]
@@ -250,6 +237,7 @@ impl<T: Pod> std::ops::Deref for Array<T> {
     }
 }
 
+/// The array in a block of its exact size made now (a mapped one stays mapped).
 impl<T: Pod> Clone for Array<T> {
     fn clone(&self) -> Self {
         match self {

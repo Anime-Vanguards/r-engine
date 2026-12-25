@@ -9,9 +9,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::path::Path;
-
-use crate::{launch::Host, record::run};
+use crate::test_harness::{cache_tones, run_harness, scratch};
 
 /// The tones a test can name, as `rbxassetid://<id>`: the file, and its id in the cache
 const TONES: [(&str, u64); 8] = [
@@ -75,35 +73,22 @@ fn lines_of(name: &str, context: &str, source: &str) -> Vec<String> {
 /// [`lines_of`] with `files` (name, text) written into the run's folder first and `words` added to the command line (`{dir}` in a
 /// word is that folder): a `--mount` of a model file, say.
 fn lines_with(name: &str, context: &str, source: &str, files: &[(&str, &str)], extra: &[&str]) -> Vec<String> {
-    let dir = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(dir.join("empty")).unwrap();
-    let cache = crate::state_dir(&dir).join("sounds");
-    std::fs::create_dir_all(&cache).unwrap();
-    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sounds");
-    for (file, id) in TONES {
-        std::fs::copy(data.join(file), cache.join(id.to_string())).unwrap();
-    }
-    let harness = dir.join("Sounds.luau");
+    let dir = scratch(&format!("sound-{name}"));
+    cache_tones(&dir, &TONES);
     let body = if context == "loopback" { format!("{PRELUDE}\n{source}") } else { format!("{PRELUDE}\nreturn function(Context)\n{source}\nend\n") };
-    std::fs::write(&harness, body).unwrap();
     for (file, text) in files {
         std::fs::write(dir.join(file), text).unwrap();
     }
     let at = dir.to_string_lossy().to_string();
-    let mut words: Vec<String> = [
-        "--harness", &harness.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline",
-        "--seconds", "6",
-    ]
-    .iter()
-    .map(|text| text.to_string())
-    .collect();
+    let extra: Vec<String> = extra.iter().map(|word| word.replace("{dir}", &at)).collect();
+    let mut words = vec!["--repo", &at, "--offline", "--seconds", "6"];
     // (an edit run is `--mode edit --run-context edit`)
     if context == "edit" {
-        words.extend(["--mode", "edit"].map(String::from));
+        words.extend(["--mode", "edit"]);
     }
-    words.extend(["--run-context".to_string(), context.to_string()]);
-    words.extend(extra.iter().map(|word| word.replace("{dir}", &at)));
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    words.extend(["--run-context", context]);
+    words.extend(extra.iter().map(String::as_str));
+    let summary = run_harness(&dir, "Sounds.luau", &body, &words);
     let lines: Vec<String> = summary["output"]
         .as_array()
         .unwrap()
@@ -760,8 +745,6 @@ Say("region-ended", S.IsPlaying, S.TimePosition)
 /// numeric_string): a TimePosition write a seek whatever it stores, more when it changes and more again for a Sound heard (playing and
 /// loaded); a PlaybackSpeed write quiet unless it changes (held at 20, NaN); a TimePosition of NaN quiet; Volume, Looped and the
 /// regions dearer when heard, the roll-off distances and PlaybackRegionsEnabled not; a numeric string the parse's price more.
-/// TimePosition and PlaybackSpeed were charged twice (the setter's write and assign_member's), 0.60 us for any change, and the rest
-/// 0.30 on either side.
 #[test]
 fn sound_writes_cost_what_a_client_and_a_server_spend_once() {
     use crate::cost::*;
@@ -1191,7 +1174,7 @@ fn a_content_sound_loads_from_the_users_studio_install() {
     let root = crate::test_temp::Temp::new("sound-install");
     let sounds = root.join("content").join("sounds");
     std::fs::create_dir_all(&sounds).unwrap();
-    std::fs::copy(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/sounds/odd_22k_mono.ogg"), sounds.join("ours.ogg")).unwrap();
+    std::fs::copy(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/sounds/odd_22k_mono.ogg"), sounds.join("ours.ogg")).unwrap();
     let harness = r#"
 local S = New("rbxasset://sounds/ours.ogg", "s")
 Frames(2)

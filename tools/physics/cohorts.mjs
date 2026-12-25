@@ -1,23 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
-import { isDeepStrictEqual } from "node:util";
+import { brotliDecompressSync } from "node:zlib";
 import { frameClockPreludeHash, preludeHash, studio } from "./scenario.mjs";
-import { parseTrace } from "./trace.mjs";
-import { expected, writeBudgeted } from "./truth.mjs";
+import { expected } from "./truth.mjs";
 
 const filename = s => path.join(expected, s.name + ".timing.json");
 const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
-
-function packEvidence(data) {
-	const samples = [];
-	const roles = Object.fromEntries(Object.entries(data.roles).map(([role, takes]) => [role, takes.map(t => {
-		const { series, ...identity } = t;
-		return { ...identity, seriesIndex: samples.push(series) - 1 };
-	})]));
-	const timingSeries = brotliCompressSync(Buffer.from(JSON.stringify(samples)), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).toString("base64");
-	return { ...data, format: 2, roles, timingSeries };
-}
 
 function expandEvidence(stored) {
 	if (stored.format !== 2) return stored;
@@ -31,14 +19,6 @@ function expandEvidence(stored) {
 	})]));
 	if (samples.length !== count) throw new Error("unused recorded cohort series");
 	return { ...metadata, format: 1, roles };
-}
-
-export function compactCohorts(s) {
-	const data = cohortEvidence(s);
-	if (!data) return;
-	const encoded = packEvidence(data);
-	if (!isDeepStrictEqual(expandEvidence(encoded), data)) throw new Error("cohort timing conversion changed a take");
-	writeBudgeted(filename(s), JSON.stringify(encoded) + "\n");
 }
 
 export function cohortEvidence(s) {

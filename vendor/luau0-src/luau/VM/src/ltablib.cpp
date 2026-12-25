@@ -601,22 +601,15 @@ static int tsort(lua_State* L)
 
     if (n > 0)
     {
-        if (L->global->workoff)
+        // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
+        uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
+        bool counted = luaE_scriptwork(L);
+        sort_rec(L, t, 0, n - 1, n, pred);
+        if (!counted)
         {
-            sort_rec(L, t, 0, n - 1, n, pred);
-        }
-        else
-        {
-            // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
-            uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
-            bool counted = luaE_scriptwork(L);
-            sort_rec(L, t, 0, n - 1, n, pred);
-            if (!counted)
-            {
-                L->global->work.sortcompares = compares;
-                L->global->work.sortcalls = calls;
-                luaE_workmark(L->global, luaE_workbit(LUA_WBIT_SORTCOMPARES) | luaE_workbit(LUA_WBIT_SORTCALLS));
-            }
+            L->global->work.sortcompares = compares;
+            L->global->work.sortcalls = calls;
+            luaE_workmark(L->global, luaE_workbit(LUA_WBIT_SORTCOMPARES) | luaE_workbit(LUA_WBIT_SORTCALLS));
         }
     }
     return 0;

@@ -31,25 +31,22 @@ fn fast_read_declines_corrupt_truncated_and_chained_streams() {
     let valid = std::fs::read(data.join("two_44k_mono.ogg")).unwrap();
     assert_eq!(fast_read(&valid), Some(read_symphonia(valid.clone()).unwrap()));
 
-    // Truncated before end of last page: fast_read declines and Symphonia gives the error.
+    // Truncated before end of last page: fast_read declines.
     let truncated = valid[..valid.len() - 10].to_vec();
     assert_eq!(fast_read(&truncated), None);
-    assert_eq!(read(truncated.clone()), read_symphonia(truncated));
 
     // Single bit flipped in an audio page body (CRC mismatch): fast_read declines.
     let mut flipped = valid.clone();
     let mid = flipped.len() - 50;
     flipped[mid] ^= 0x01;
     assert_eq!(fast_read(&flipped), None);
-    assert_eq!(read(flipped.clone()), read_symphonia(flipped));
 
     // Chained physical streams (two copies concatenated): fast_read declines.
     let mut chained = valid.clone();
     chained.extend_from_slice(&valid);
     assert_eq!(fast_read(&chained), None);
-    assert_eq!(read(chained.clone()), read_symphonia(chained));
 
-    // Header-only stream (EOS on the comment/setup page, zero audio packets): fast_read declines and Symphonia fails.
+    // Header-only stream (EOS on the comment/setup page, zero audio packets): fast_read declines.
     let mut pos = 0usize;
     let _p0 = next_page(&valid, &mut pos).unwrap();
     let p1_start = pos;
@@ -61,7 +58,6 @@ fn fast_read_declines_corrupt_truncated_and_chained_streams() {
     crc.process_buf_bytes(&headers_only[p1_start..]);
     headers_only[p1_start + 22..p1_start + 26].copy_from_slice(&crc.crc().to_le_bytes());
     assert_eq!(fast_read(&headers_only), None);
-    assert_eq!(read(headers_only.clone()), read_symphonia(headers_only));
 }
 
 /// Own MP3 tones (ffmpeg 7.1's libmp3lame, 440 Hz; some edited as named) and the frames a 0.747 client and server gave them

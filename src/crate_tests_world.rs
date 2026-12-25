@@ -16,7 +16,7 @@ fn the_switch_of_the_tests_is_on() {
 }
 
 pub use r_engine::*;
-pub use r_engine_test_help::test_temp;
+pub use r_engine_test_help::{test_harness, test_script, test_temp};
 pub mod world {
     pub use ::mlua::prelude::Lua;
     pub use ::rbx_dom_weak::types::Variant;
@@ -49,6 +49,7 @@ pub mod world {
             pub(crate) mod tests;
         }
         pub mod constraints {
+            pub use r_engine::world;
             pub use r_engine::world::physics::constraints::*;
             pub(crate) mod distance_tests;
             pub(crate) mod tests;

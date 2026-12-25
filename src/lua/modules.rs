@@ -1,7 +1,6 @@
-//! ModuleScript loading (port of `runtime/engine/modules.luau`): instance requires, Roblox
-//! require-by-string (./, ../, @self, @game, @<Service>), per-script environments, Roblox-style
-//! caching and cyclic-require errors. The chunk itself runs in the prelude's `Require` (so a module
-//! may yield while loading); these are its Rust halves.
+//! ModuleScript loading: instance requires, Roblox require-by-string (./, ../, @self, @game, @<Service>), per-script
+//! environments, Roblox-style caching and cyclic-require errors: the Rust halves of the prelude's `Require`. A module's chunk
+//! runs on a thread of its own ([`require_run`]), so it may yield while loading.
 
 use std::rc::Rc;
 
@@ -17,8 +16,6 @@ pub mod store {
     #[doc(hidden)]
     pub mod in_script;
     pub use crate::lua::modules::store::in_script::{set_deferred_flush, set_suppress_per_run_flush, derived_store, for_engine, flush_all_now, bjson_to_lua, bjson_to_json};
-    #[allow(unused_imports)]
-    pub(crate) use crate::lua::modules::store::in_script::serde_json_to_lua;
 }
 
 #[doc(hidden)]
@@ -268,8 +265,6 @@ static COMPILED: std::sync::OnceLock<CompiledSources> = std::sync::OnceLock::new
 /// Process-wide cache of `--native` `debug.loadmodule` bytecode (compiled with mutable sandbox globals)
 /// so parallel `--batch` or `--service` workers compile each module from text once.
 static LOADMODULE_COMPILED: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, std::sync::Arc<(std::sync::Arc<[u8]>, StoredBytes)>)>>> = std::sync::OnceLock::new();
-/// Process-wide cache of parsed JSON modules shared across `--batch` or `--service` workers.
-static JSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, std::sync::Arc<serde_json::Value>)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of compact binary JSON payloads shared across `--batch` or `--service` workers.
 static BJSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, StoredBytes)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of determinism-patched module bytecode (`.vide.values`), keyed by path and raw source bytes.
@@ -481,7 +476,6 @@ pub fn reuse_compiled_modules() {
 pub fn share_compiled_modules() {
     let _ = COMPILED.set(CompiledSources { entries: std::sync::RwLock::new(Default::default()) });
     let _ = LOADMODULE_COMPILED.set(std::sync::RwLock::new(Default::default()));
-    let _ = JSON_CACHE.set(std::sync::RwLock::new(Default::default()));
     let _ = BJSON_CACHE.set(std::sync::RwLock::new(Default::default()));
 }
 
@@ -552,15 +546,10 @@ pub fn forget_stale_modules() {
             entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
         }
     }
-    if let Some(json) = JSON_CACHE.get() {
-        if let Ok(mut entries) = json.write() {
-            entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
-        }
-    }
-    if let Some(bjson) = BJSON_CACHE.get() {
-        if let Ok(mut entries) = bjson.write() {
-            entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
-        }
+    if let Some(bjson) = BJSON_CACHE.get()
+        && let Ok(mut entries) = bjson.write()
+    {
+        entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
     }
     store::flush_all();
 }
@@ -577,12 +566,6 @@ pub fn clear_standby_caches() {
     }
     if let Some(loadmodule) = LOADMODULE_COMPILED.get()
         && let Ok(mut entries) = loadmodule.write()
-    {
-        entries.clear();
-        entries.shrink_to_fit();
-    }
-    if let Some(json) = JSON_CACHE.get()
-        && let Ok(mut entries) = json.write()
     {
         entries.clear();
         entries.shrink_to_fit();
@@ -676,15 +659,6 @@ pub fn reusing_compiled_modules() -> bool {
     COMPILED.get().is_some()
 }
 
-/// Defers native compilation of module chunks (the native app's engine worker, which compiles
-/// them while it waits for commands): loading a chunk then skips `luau_codegen_compile`, the
-/// largest part of a story's first mount, and its functions run in the interpreter until
-/// [`compile_deferred`] compiles the chunk (native and interpreted execution behave the same;
-/// functions entered later run natively).
-pub fn defer_codegen(engine: &Engine) {
-    engine.modules.borrow_mut().deferred.get_or_insert_with(Default::default);
-}
-
 /// Loads this engine's module chunks without native code generation, for good (`r-engine record` /
 /// `r-engine run`: compiling a game's hundreds of modules to native code cost a recording ~1.2 s of its
 /// ~1.5 s module loading and its frames ran no faster; the interpreter gives the same results).
@@ -697,11 +671,7 @@ pub fn interpret_modules(engine: &Engine) {
 /// those to native code at every VM start was most of the start; the interpreter gives the same
 /// results). Call before the project mounts.
 pub fn interpret_all(lua: &Lua, engine: &Engine) {
-    {
-        let mut modules = engine.modules.borrow_mut();
-        modules.interpreted = true;
-        modules.interpret_all = true;
-    }
+    interpret_all_from_start(engine);
     crate::scheduler::start_cold_tracking(lua, engine);
     #[cfg(feature = "jit")]
     {
@@ -874,21 +844,6 @@ pub fn interprets_all(engine: &Engine) -> bool {
     engine.modules.borrow().interpret_all
 }
 
-/// Compiles the oldest deferred chunk to native code; returns whether more are waiting.
-pub fn compile_deferred(lua: &Lua, engine: &Engine) -> bool {
-    let next = engine.modules.borrow_mut().deferred.as_mut().and_then(|queue| queue.pop_front());
-    // (without feature `jit` there is no Luau native code generation: the VM interprets)
-    #[cfg(not(feature = "jit"))]
-    let _ = (lua, next);
-    #[cfg(feature = "jit")]
-    if let Some(function) = next {
-        if unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            let _ = unsafe { lua.exec_raw::<()>(&function, |state| mlua::ffi::luau_codegen_compile(state, -1)) };
-        }
-    }
-    engine.modules.borrow().deferred.as_ref().is_some_and(|queue| !queue.is_empty())
-}
-
 /// Every source file this engine has read so far (modules required, JSON modules, Source reads, TOML and YAML modules as they
 /// mount).
 pub fn read_files(engine: &Engine) -> rustc_hash::FxHashSet<String> {
@@ -904,8 +859,8 @@ pub fn required_files(engine: &Engine) -> Vec<String> {
     files
 }
 
-/// Buffers small module-store deltas in memory between jobs of a long-lived batch worker until
-/// enough entries or bytes accumulate or [`flush_module_store`] is called before exit.
+/// Between the jobs of a long-lived batch worker, a job's end publishes to the module store only when no other thread or process
+/// is publishing, and leaves the rest to a later job's end or to [`flush_module_store`] before exit.
 pub fn set_deferred_store_flush(defer: bool) {
     store::set_deferred_flush(defer);
 }
@@ -1049,6 +1004,8 @@ pub fn engine_compiles_here() -> usize {
     ENGINE_COMPILES_HERE.with(std::cell::Cell::get)
 }
 
+/// [`ensure_engine_bytecode_with`] and the engine's compiler. `disk` names the module store, and is asked only for a chunk
+/// this process does not keep yet: the store of the engine that first needs the chunk, where its scripts' bytecode is.
 #[doc(hidden)]
 pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>) -> Result<(StoredBytes, bool), String> {
     let key = engine_key(source);
@@ -1235,13 +1192,15 @@ pub fn load_tiny_engine_luau(
             }
         }
     };
-    with_tiered_load(lua, engine, || {
-        let chunk = lua.load(&*bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(name);
-        match env {
-            Some(env) => chunk.set_environment(env).into_function(),
-            None => chunk.into_function(),
-        }
-    })
+    with_tiered_load(lua, engine, || load_engine_bytecode(lua, &bytecode, name, env))
+}
+
+fn load_engine_bytecode(lua: &Lua, bytecode: &[u8], name: &str, env: Option<LuaTable>) -> LuaResult<LuaFunction> {
+    let chunk = lua.load(bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(name);
+    match env {
+        Some(env) => chunk.set_environment(env).into_function(),
+        None => chunk.into_function(),
+    }
 }
 
 #[doc(hidden)]
@@ -1253,20 +1212,13 @@ pub fn load_engine_luau_from(
     env: Option<LuaTable>,
 ) -> LuaResult<LuaFunction> {
     let (bytecode, from_store) = ensure_engine_bytecode(source, true, disk).map_err(LuaError::runtime)?;
-    let load = |bytecode: &[u8], env: Option<LuaTable>| {
-        let chunk = lua.load(bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(name);
-        match env {
-            Some(env) => chunk.set_environment(env).into_function(),
-            None => chunk.into_function(),
-        }
-    };
-    match load(&bytecode, env.clone()) {
+    match load_engine_bytecode(lua, &bytecode, name, env.clone()) {
         Ok(function) => Ok(function),
         // Bytes the module store held that do not load are not the engine's failure: recover with a fresh
         // compile (or reuse the fresh compile another concurrent loader just installed) instead of failing.
         Err(_) if from_store => {
             let compiled = recompile_engine_bytecode(source).map_err(LuaError::runtime)?;
-            load(&compiled, env)
+            load_engine_bytecode(lua, &compiled, name, env)
         }
         Err(error) => Err(error),
     }
@@ -1293,7 +1245,7 @@ pub fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, St
     Ok(bytecode)
 }
 
-/// Determinism patch for vide's `values()` (modules.luau DeterministicSource): its output order
+/// Determinism patch for vide's `values()`: its output order
 /// followed table iteration over address-keyed scopes; scopes are put in creation order.
 pub fn deterministic_source<'a>(chunk_name: &str, source: &'a [u8]) -> std::borrow::Cow<'a, [u8]> {
     if !chunk_name.ends_with(".vide.values") {
@@ -1348,14 +1300,11 @@ pub fn clone_with_env(lua: &Lua, template: &LuaFunction, env: &LuaTable) -> LuaR
 pub const LOCKED_METATABLE: &str = "The metatable is locked";
 
 /// A metatable for the script environments of a VM: `__index` the globals (`shared`: the Studio VM's own, lua/vms.rs
-/// studio_globals), locked, and for another VM than the game's its key ([`super::builtins::VM_FIELD`]: lua/vms.rs to_lua), read only.
-pub fn environment_metatable(lua: &Lua, shared: &LuaTable, vm: Vm) -> LuaResult<LuaTable> {
+/// studio_globals), locked, read only.
+pub fn environment_metatable(lua: &Lua, shared: &LuaTable) -> LuaResult<LuaTable> {
     let meta = lua.create_table_with_capacity(0, 3)?;
     meta.raw_set("__index", shared)?;
     meta.raw_set("__metatable", LOCKED_METATABLE)?;
-    if vm != Vm::Game {
-        meta.raw_set(super::builtins::VM_FIELD.to_str().expect("ascii"), super::vms::to_lua(vm))?;
-    }
     meta.set_readonly(true);
     Ok(meta)
 }
@@ -1535,9 +1484,8 @@ pub fn set_lazy_chunks(engine: &Engine, lazy: bool) {
 /// Whether this engine's modules load their stored bytecode lazily ([`load_lazy`]).
 ///
 /// Only a VM whose chunks stay interpreted or compile to native code function by function (`--native`'s tiered JIT)
-/// can: compiling a whole chunk to native code at once (mlua's own, or the deferred queue's) would compile the stubs
-/// of its unbuilt functions. And never under a profile, which would list none of the functions built later: the
-/// profiling suite's, the time and allocation profiles that came before it (luau_profile.rs), or a boundary profile.
+/// can: compiling a whole chunk to native code at once (mlua's own way) would compile the stubs of its unbuilt functions.
+/// And never under a profile, which would list none of the functions built later: the profiling suite's, the time and allocation profiles that came before it (luau_profile.rs), or a boundary profile.
 ///
 /// Among those, by default only a VM that does not count its scripts' Luau: `--native`. In the default mode the work
 /// clock counts every instruction a script runs, and a lazily built function runs one more at its first call (the
@@ -1545,7 +1493,7 @@ pub fn set_lazy_chunks(engine: &Engine, lazy: bool) {
 /// would move. There lazy loading is on only when asked for ([`set_lazy_chunks`], `R_ENGINE_LAZY_LOAD=1`).
 pub fn lazy_chunks(engine: &Engine) -> bool {
     let modules = engine.modules.borrow();
-    if !(modules.tiered_jit || modules.interpreted) || modules.deferred.is_some() && !modules.interpreted || profiled() {
+    if !(modules.tiered_jit || modules.interpreted) || profiled() {
         return false;
     }
     modules.lazy.or_else(lazy_override).unwrap_or(!modules.interpreted)
@@ -1603,14 +1551,14 @@ pub fn forget_unloadable(engine: &Engine, script: InstanceId) {
     }
 }
 
-/// Loads a script's chunk as this engine's VM runs scripts: interpreted, or compiled to native code now or later
-/// ([`defer_codegen`], [`interpret_modules`]). A module's chunk ([`compile_in`]) and loadstring's (loading.rs).
+/// Loads a script's chunk as this engine's VM runs scripts: interpreted ([`interpret_modules`]) or compiled to native code.
+/// A module's chunk ([`compile_in`]) and loadstring's (loading.rs).
 pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: LuaChunk) -> LuaResult<LuaFunction> {
-    let (deferred, interpreted, interpret_all, tiered_jit) = {
+    let (interpreted, interpret_all, tiered_jit) = {
         let modules = engine.modules.borrow();
-        (modules.deferred.is_some(), modules.interpreted, modules.interpret_all, modules.tiered_jit)
+        (modules.interpreted, modules.interpret_all, modules.tiered_jit)
     };
-    if tiered_jit || (!deferred && !interpreted) {
+    if tiered_jit || !interpreted {
         return crate::timing::time("modules: compile + load", || chunk.into_function());
     }
     #[cfg(feature = "jit")]
@@ -1633,12 +1581,6 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: LuaChunk) -> LuaResult<LuaFun
     }
     #[cfg(not(feature = "jit"))]
     let _ = (lua, interpret_all);
-    if interpreted {
-        return function;
-    }
-    if let (Ok(function), Some(queue)) = (&function, engine.modules.borrow_mut().deferred.as_mut()) {
-        queue.push_back(function.clone());
-    }
     function
 }
 
@@ -1753,16 +1695,6 @@ pub fn source_lost(engine: &Engine, module: InstanceId) -> bool {
 
 /// A script's source text: its file under the mounted roots (read once), else its Source property.
 pub fn source_of(engine: &Engine, module: InstanceId) -> Option<Vec<u8>> {
-    {
-        let state = engine.state.borrow();
-        let instance = state.dom.at(module);
-        if let Some(source) = instance.source() {
-            return Some(source.to_vec());
-        }
-        if let Some(pinned) = instance.pinned_source() {
-            return Some(pinned.to_vec());
-        }
-    }
     source_rc(engine, module).map(|source| source.to_vec())
 }
 
@@ -1788,62 +1720,6 @@ pub fn read_source(engine: &Engine, module: InstanceId) -> Result<Option<SourceT
 /// Lists `path` among the files this run's modules came from ([`required_files`]).
 pub fn note_required(engine: &Engine, path: &str) {
     engine.modules.borrow_mut().files.insert(path.to_string());
-}
-
-/// Parses a JSON module's file once per engine (and across workers when `share_compiled_modules` is active).
-pub fn parse_json(engine: &Engine, path: &str) -> Result<std::sync::Arc<serde_json::Value>, String> {
-    if let Some(cached) = engine.modules.borrow().json_cache.get(path).cloned() {
-        return Ok(cached);
-    }
-    note_read(engine, path);
-    if let Some(global_cache) = JSON_CACHE.get() {
-        if is_batch_frozen() {
-            if let Some(found) = global_cache.read().ok().and_then(|entries| entries.get(path).map(|(_, value)| value.clone())) {
-                crate::files::note(std::path::Path::new(path));
-                engine.modules.borrow_mut().json_cache.insert(path.to_string(), found.clone());
-                return Ok(found);
-            }
-            let value = read_file_opts(engine, path, false)
-                .map(|(bytes, _)| bytes)
-                .map_err(|error| error.to_string())
-                .and_then(|bytes| crate::project::data_files::read_json(&bytes))?;
-            let cached = crate::alloc::long_lived(|| std::sync::Arc::new(value));
-            let stamp = crate::files::Stamp { len: 0, modified: 0, directory: false };
-            if let Ok(mut entries) = global_cache.write() {
-                crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, cached.clone())));
-            }
-            engine.modules.borrow_mut().json_cache.insert(path.to_string(), cached.clone());
-            return Ok(cached);
-        }
-        let file_path = std::path::Path::new(path);
-        let stamp_opt = crate::files::stamp(file_path);
-        if let Some(stamp) = stamp_opt {
-            if let Some(found) = global_cache.read().ok().and_then(|entries| {
-                entries.get(path).and_then(|(known, value)| (*known == stamp).then(|| value.clone()))
-            }) {
-                crate::files::note_stamp(file_path, stamp_opt);
-                engine.modules.borrow_mut().json_cache.insert(path.to_string(), found.clone());
-                return Ok(found);
-            }
-            let value = read_file_opts(engine, path, false)
-                .map(|(bytes, _)| bytes)
-                .map_err(|error| error.to_string())
-                .and_then(|bytes| crate::project::data_files::read_json(&bytes))?;
-            let cached = crate::alloc::long_lived(|| std::sync::Arc::new(value));
-            if let Ok(mut entries) = global_cache.write() {
-                crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, cached.clone())));
-            }
-            engine.modules.borrow_mut().json_cache.insert(path.to_string(), cached.clone());
-            return Ok(cached);
-        }
-    }
-    let value = read_file_opts(engine, path, false)
-        .map(|(bytes, _)| bytes)
-        .map_err(|error| error.to_string())
-        .and_then(|bytes| crate::project::data_files::read_json(&bytes))?;
-    let cached = std::sync::Arc::new(value);
-    engine.modules.borrow_mut().json_cache.insert(path.to_string(), cached.clone());
-    Ok(cached)
 }
 
 /// Parses a JSON module into compact binary JSON once per engine, process, and across processes
@@ -1938,11 +1814,6 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
     let bjson = parse_bjson_cached(disk.as_deref(), &bytes)?;
     engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), bjson.clone());
     Ok(bjson)
-}
-
-/// Converts a parsed JSON value into a fresh Luau value (no shared mutable tables between calls).
-pub fn json_to_lua(lua: &Lua, value: &serde_json::Value) -> Result<LuaValue, String> {
-    store::serde_json_to_lua(lua, value)
 }
 
 /// Loads the tiny precompiled JSON module wrapper with the module's `={name}` chunk name (`debug.info(fn, "s")`) and
@@ -2205,9 +2076,4 @@ pub fn require(lua: &Lua, engine: &Engine, module: InstanceId) -> LuaResult<LuaV
     let prelude = engine.prelude();
     let require: LuaFunction = prelude.exports.get("Require")?;
     require.call((instance_value(lua, engine, module)?, LuaValue::Nil, LuaValue::Nil))
-}
-
-/// Modules.Reset
-pub fn reset(engine: &Engine, module: InstanceId) {
-    engine.modules.borrow_mut().records.retain(|&(_, required, _), _| required != module);
 }

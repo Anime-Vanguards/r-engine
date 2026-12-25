@@ -55,16 +55,3 @@ fn a_message_that_lies_is_refused() {
     assert!(Request::decode(REQUEST_STOP, &[0]).is_err());
     assert!(Reply::decode(99, &[]).is_err());
 }
-
-/// Names: the known ones read their source (old names the same source), any other is a source of its own
-#[test]
-fn counter_names_map_to_sources() {
-    assert_eq!(source_of("instructions"), "InstructionRetired");
-    assert_eq!(source_of("llc-misses"), "REngineLlcMisses");
-    assert_eq!(source_of("demand-fills-beyond-l3"), "REngineLlcMisses");
-    assert_eq!(source_of("load-stall-cycles"), "REngineLoadStallCycles");
-    assert_eq!(source_of("IcacheMisses"), "IcacheMisses");
-    assert_eq!(name_of("REngineL2Misses"), "demand-fills-beyond-l2");
-    assert_eq!(name_of("DcacheMisses"), "DcacheMisses");
-    assert!(DEFAULT_COUNTERS.iter().all(|name| known(name).is_some()));
-}

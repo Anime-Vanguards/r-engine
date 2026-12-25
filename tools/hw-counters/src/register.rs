@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 
-use crate::{etw, ffi, protocol};
+use crate::{counters, etw, ffi};
 
 /// The CPU's vendor and family (CPUID leaves 0 and 1)
 pub fn cpu() -> (String, u32) {
@@ -38,11 +38,11 @@ pub fn custom_counters_fit() -> bool {
 
 /// The registration profile of every custom counter (`r-engine-hw-counters profile`)
 pub fn profile() -> String {
-    profile_of(&protocol::KNOWN.iter().filter(|known| known.custom.is_some()).collect::<Vec<_>>())
+    profile_of(&counters::KNOWN.iter().filter(|known| known.custom.is_some()).collect::<Vec<_>>())
 }
 
 /// The registration profile of `counters` (custom ones), as micro-architectural counters WPR adds (schema: WPR's own)
-pub fn profile_of(counters_wanted: &[&protocol::Known]) -> String {
+pub fn profile_of(counters_wanted: &[&counters::Known]) -> String {
     let mut sources = String::new();
     let mut counters = String::new();
     for known in counters_wanted.iter().filter(|known| known.custom.is_some()) {
@@ -138,12 +138,12 @@ pub fn ensure(wanted: &[String], notes: &mut Vec<String>) -> Result<(), String> 
         return Ok(());
     }
     let names = |list: &[(u32, String, u32, u32)]| list.iter().map(|(_, name, _, _)| name.as_str()).filter(|name| *name != "Timer").collect::<Vec<_>>().join(", ");
-    if let Some(unknown) = missing.iter().find(|name| !protocol::KNOWN.iter().any(|known| known.source == name.as_str() && known.custom.is_some())) {
+    if let Some(unknown) = missing.iter().find(|name| !counters::KNOWN.iter().any(|known| known.source == name.as_str() && known.custom.is_some())) {
         return Err(format!("the CPU offers no counter {unknown} (it offers {})", names(&list)));
     }
     let (vendor, family) = cpu();
     if !custom_counters_fit() {
-        let asked: Vec<&str> = missing.iter().map(|name| protocol::name_of(name)).collect();
+        let asked: Vec<&str> = missing.iter().map(|name| counters::name_of(name)).collect();
         return Err(format!(
             "{} are defined for AMD Family 1Ah processors; this CPU is {vendor} family {family:#x}: ask for the counters it offers with --profile-counters ({})",
             asked.join(", "),
@@ -151,7 +151,7 @@ pub fn ensure(wanted: &[String], notes: &mut Vec<String>) -> Result<(), String> 
         ));
     }
     // (only those missing: a source registered already is not registered again)
-    let unregistered: Vec<&protocol::Known> = protocol::KNOWN.iter().filter(|known| known.custom.is_some() && !offered(&list, known.source)).collect();
+    let unregistered: Vec<&counters::Known> = counters::KNOWN.iter().filter(|known| known.custom.is_some() && !offered(&list, known.source)).collect();
     let path = own_folder()?.join("counters.wprp");
     std::fs::write(&path, profile_of(&unregistered)).map_err(|error| format!("writing {}: {error}", path.display()))?;
     let code = run_wpr(&format!("-profiledetails \"{}!REngineCounters\"", path.display()))?;
@@ -181,7 +181,7 @@ mod tests {
         assert!(text.contains(r#"<ProfileSource Name="REngineMabAllocs" Event="0x41" Unit="0x0F""#), "{text}");
         assert!(text.contains(r#"<Counter Value="REngineLlcMisses"/>"#));
         assert!(text.contains(r#"Architecture="AMD""#));
-        let stall = protocol::known("load-stall-cycles").unwrap();
+        let stall = counters::known("load-stall-cycles").unwrap();
         let some = profile_of(&[stall]);
         assert!(some.contains("REngineLoadStallCycles") && !some.contains("REngineL2Misses"), "{some}");
     }

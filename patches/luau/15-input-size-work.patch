@@ -17,10 +17,10 @@
 # call reads a 100,000-element table.find or a 1 MB gsub as a short one. Roblox's VM runs on the real clock and needs no counts.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 49361d1..0c5ce06 100644
+index d7cc60a..97a6fb0 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -417,6 +417,34 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -415,6 +415,34 @@ LUA_API void lua_coldframe(lua_State* L);
  #define LUA_WORK_COLDHOSTFUNCS 254
  // and of those functions a script's work ran first in a frame (coldprotos), the ones whose code did not run in the frame before
  #define LUA_WORK_RAREPROTOS 253
@@ -56,7 +56,7 @@ index 49361d1..0c5ce06 100644
  // the names a host's typeof gives its own values, for the builtin typeof (a script's fast call) to give them too: the table at
  // `idx` maps a table or a userdata to its name, looked up before the value's own type name, and `vectorname` (NULL: none) names
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index b79b881..6406c59 100644
+index 2b4834d..d6dd7fd 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -2,6 +2,10 @@
@@ -336,10 +336,10 @@ index 7a2a262..28cc63d 100644
      if (LUAU_UNLIKELY(!!g->cb.onallocate))
      {
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 2dde1b6..9b52fff 100644
+index 27c7b65..eb335c5 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -415,6 +415,8 @@ struct lua_ProfileState
+@@ -410,6 +410,8 @@ struct lua_ProfileState
      const double* hostwork = NULL;
      const double* hostdrained = NULL;
      double lasthost = 0;
@@ -348,7 +348,7 @@ index 2dde1b6..9b52fff 100644
      lua_WorkCounters last;
      // the instruction dispatched last, and the counts its dispatch is in: ops for a script's function, nativeops for one a code
      // generator would compile (LUAU_PROTO_WORK_NATIVE), hostops for a host's own
-@@ -432,10 +434,6 @@ struct lua_ProfileState
+@@ -427,10 +429,6 @@ struct lua_ProfileState
      // none), and what its first touch in the frame was charged since the last booking (luaP_coldtouch): its site's firsttouch
      LuaTable* owntable = NULL;
      double owntouch = 0;
@@ -359,7 +359,7 @@ index 2dde1b6..9b52fff 100644
      double enginework = 0;
      // the frame the last step ran in
      lua_State* lastL = NULL;
-@@ -1027,6 +1025,18 @@ static lua_ProfileBuiltinSite* fallbacksite(ProfFunction& f, int at, int node, i
+@@ -1017,6 +1015,18 @@ static lua_ProfileBuiltinSite* fallbacksite(ProfFunction& f, int at, int node, i
  // books what the work counters and the host's charges moved since the last booking: the instruction dispatched since
  // (one count in its function's instruction array) and what it did (allocations, calls, the host's charges); while a C
  // function's node is the target, what it did past the instruction's own dispatch is that function's
@@ -378,7 +378,7 @@ index 2dde1b6..9b52fff 100644
  static void book(lua_ProfileState* s, lua_State* L)
  {
      if (!s->pricing)
-@@ -1066,20 +1076,17 @@ static void book(lua_ProfileState* s, lua_State* L)
+@@ -1056,20 +1066,17 @@ static void book(lua_ProfileState* s, lua_State* L)
              last[slot] = now[slot];
          }
      }
@@ -403,21 +403,21 @@ index 2dde1b6..9b52fff 100644
                  fastwork += charge;
              last[slot] = now[slot];
          }
-@@ -2386,7 +2393,12 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
-         {
-             int nodes = t->node == &luaH_dummynode ? 0 : sizenode(t);
-             double bytes = double(std::max(0, t->sizearray - oldarray)) * sizeof(TValue) + double(std::max(0, nodes - oldnodes)) * sizeof(LuaNode);
--            f.cachesites[slot - 1].presized += bytes * s->prices[kStoredSlot];
-+            // Presizing pays for the final storage once, including allocations outside
-+            // the VM's pages. Repeated growth pays for each intermediate allocation.
-+            int blocks = (t->sizearray * sizeof(TValue) > 1024) - (oldarray * sizeof(TValue) > 1024) +
-+                         (nodes * sizeof(LuaNode) > 1024) - (oldnodes * sizeof(LuaNode) > 1024);
-+            f.cachesites[slot - 1].presized += bytes * (s->prices[kStoredSlot] + s->prices[kHostOpsSlot + LUA_WORK_ALLOCBYTES]) +
-+                                                   blocks * s->prices[kHostOpsSlot + LUA_WORK_LARGEBLOCKS];
-         }
+@@ -2372,7 +2379,12 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
+         ProfFunction& f = s->functions[s->pending.function];
+         int nodes = t->node == &luaH_dummynode ? 0 : sizenode(t);
+         double bytes = double(std::max(0, t->sizearray - oldarray)) * sizeof(TValue) + double(std::max(0, nodes - oldnodes)) * sizeof(LuaNode);
+-        f.cachesites[f.siteof[s->pending.pc] - 1].presized += bytes * s->prices[kStoredSlot];
++        // Presizing pays for the final storage once, including allocations outside
++        // the VM's pages. Repeated growth pays for each intermediate allocation.
++        int blocks = (t->sizearray * sizeof(TValue) > 1024) - (oldarray * sizeof(TValue) > 1024) +
++                     (nodes * sizeof(LuaNode) > 1024) - (oldnodes * sizeof(LuaNode) > 1024);
++        f.cachesites[f.siteof[s->pending.pc] - 1].presized += bytes * (s->prices[kStoredSlot] + s->prices[kHostOpsSlot + LUA_WORK_ALLOCBYTES]) +
++                                                              blocks * s->prices[kHostOpsSlot + LUA_WORK_LARGEBLOCKS];
      }
      if (!s->rehash)
-@@ -2395,14 +2407,11 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
+         return;
+@@ -2380,14 +2392,11 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
      s->rehash(s->rehashud, L, t, oldarray, oldnodes, t->sizearray, nodes, keys, luaE_scriptinsn(L) ? 1 : 0);
  }
  
@@ -437,7 +437,7 @@ index 2dde1b6..9b52fff 100644
  
  void luaP_coldtouch(lua_State* L, GCObject* o)
 diff --git a/luau/VM/src/lprofile.h b/luau/VM/src/lprofile.h
-index 2cb95c1..1b7a142 100644
+index acd058d..f74c951 100644
 --- a/luau/VM/src/lprofile.h
 +++ b/luau/VM/src/lprofile.h
 @@ -3,9 +3,6 @@
@@ -450,7 +450,7 @@ index 2cb95c1..1b7a142 100644
  // touch in a frame while cold touches are tracked (13-cold-touches), at a chunk's load, at an error a protected call catches
  // and where a thread is freed or reset; a storage allocation also stores what it is for (luaP_allockind).
  struct lua_ProfileState;
-@@ -37,10 +34,9 @@ LUAI_FUNC void luaP_leave(lua_State* L, const void* frame);
+@@ -35,10 +32,9 @@ LUAI_FUNC void luaP_leave(lua_State* L, const void* frame);
  LUAI_FUNC void luaP_unwound(lua_State* L, const void* frame);
  // a chunk was loaded (lvmload.cpp): its functions are registered, and the copies its compiler inlined found
  LUAI_FUNC void luaP_loaded(lua_State* L, Proto* main);
@@ -698,10 +698,10 @@ index 6db087d..c882be3 100644
      lua_pushinteger(L, n); // number of substitutions
      return 2;
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index b3b9ee4..c3514ae 100644
+index 7ffc489..40fce36 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -649,7 +649,15 @@ static void countstored(lua_State* L, size_t bytes)
+@@ -752,7 +752,15 @@ static void countstored(lua_State* L, size_t bytes)
      if (luaE_scriptinsn(L))
          L->global->work.stored += bytes;
      else if (luaP_state)
@@ -718,7 +718,7 @@ index b3b9ee4..c3514ae 100644
  }
  
  static void setarrayvector(lua_State* L, LuaTable* t, int size)
-@@ -867,9 +875,10 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -970,9 +978,10 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          int nh = hashslotsused(t) + 1;
          // (the keys this rehash moves: the hash part's and the new one; the array part stays)
          if (luaE_scriptinsn(L))
@@ -731,7 +731,7 @@ index b3b9ee4..c3514ae 100644
          // (the hash part's size before, for a profile's rehash hook)
          int oldnodes = t->node == dummynode ? 0 : sizenode(t);
          resize(L, t, t->sizearray, nh);
-@@ -928,9 +937,11 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -1031,9 +1040,11 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
      }
  
      if (luaE_scriptinsn(L))
@@ -915,7 +915,7 @@ index a45db25..7ce3cf7 100644
          lua_pushinteger(L, code);
          return 2;
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index 5129e3f..ebcf967 100644
+index 0964a77..43bb27c 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
 @@ -1169,6 +1169,8 @@ reentry:

@@ -25,52 +25,37 @@ use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
     profiler::{self, Config, Kinds, vm},
-    scheduler,
+    profiler_tests::{finished, run, run_in},
+    scheduler, test_script,
 };
 
-/// Runs `source` as a script (chunk `=name`) on a scheduler thread
+/// A playing client that runs interpreted, as `r-engine run` and `r-engine record` run modules
 #[inline(never)]
-fn run(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str) {
-    run_with(lua, engine, name, source, |_| {});
+fn start() -> (Lua, Rc<Engine>) {
+    let (lua, engine) = test_script::start(Options { mode: "play".into(), ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    (lua, engine)
 }
 
 /// [`run`] with `prepare` given the script's environment first (a test's own globals)
 fn run_with(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, prepare: impl FnOnce(&LuaTable)) {
-    let mut prepare = Some(prepare);
-    run_with_dyn(lua, engine, name, source, &mut |env| {
-        if let Some(f) = prepare.take() {
-            f(env);
-        }
-    });
+    let env = test_script::environment(lua, engine);
+    prepare(&env);
+    run_in(lua, engine, name, source, env);
 }
 
-#[inline(never)]
-fn run_with_dyn(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, prepare: &mut dyn FnMut(&LuaTable)) {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    prepare(&env);
-    let function = lua.load(source).set_name(format!("={name}")).set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
+/// A test's run of `frames` frames, as its profile is told of it
+fn played(frames: u32) -> profiler::Run {
+    profiler::Run { command: "test".into(), status: "ok".into(), frames: frames as u64, seconds: frames as f64 / 60.0, fps: 60.0, ..Default::default() }
 }
 
 /// A profile of `source` (chunk `=name`, run once in a playing client: one Heartbeat a frame) and `frames` frames after it: the
 /// summary and profile.json
 #[inline(never)]
 fn profile(name: &str, kinds: Kinds, frames: u32, source: &str) -> (String, Json) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    // (interpreted, as `r-engine run` and `r-engine record` run modules)
-    engine_lua::modules::interpret_all(&lua, &engine);
+    let (lua, engine) = start();
     let profile_dir = crate::test_temp::Temp::new(name);
-    let config = Config { print: false, ..Config::new(kinds, profile_dir.join("out")) };
+    let config = Config::new(kinds, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     run(&lua, &engine, name, source);
@@ -78,22 +63,13 @@ fn profile(name: &str, kinds: Kinds, frames: u32, source: &str) -> (String, Json
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     profiler::collect(&lua);
-    let summary = session
-        .finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: frames as u64, seconds: frames as f64 / 60.0, fps: 60.0, ..Default::default() })
-        .unwrap();
-    let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    (summary, json)
+    finished(session, &config, played(frames))
 }
 
 /// The function named `name` in `module` (a table's function by its last part)
 #[inline(never)]
 fn function<'a>(json: &'a Json, module: &str, name: &str) -> &'a Json {
-    json["functions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|f| f["module"] == module && f["name"].as_str().is_some_and(|n| n == name || n.ends_with(&format!(".{name}"))))
-        .unwrap_or_else(|| panic!("no {name} in {module}: {:#}", json["functions"]))
+    function_if(json, module, name).unwrap_or_else(|| panic!("no {name} in {module}: {:#}", json["functions"]))
 }
 
 /// The C function named `name`
@@ -302,7 +278,7 @@ fn boundary_repeats_count_unchanged_values_by_where_a_cache_would_go() {
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("boundary");
-    let config = Config { print: false, ..Config::new(Kinds::BOUNDARY, profile_dir.join("out")) };
+    let config = Config::new(Kinds::BOUNDARY, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
@@ -404,12 +380,9 @@ fn time_profile_with(name: &str, frames: u32, source: &str, manual: bool, mut be
 
 #[inline(never)]
 fn time_profile_dyn(name: &str, frames: u32, source: &str, manual: bool, between: &mut dyn FnMut()) -> (String, Json) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    engine_lua::modules::interpret_all(&lua, &engine);
+    let (lua, engine) = start();
     let profile_dir = crate::test_temp::Temp::new(name);
-    let config = Config { print: false, ..Config::new(Kinds::TIME, profile_dir.join("out")) };
+    let config = Config::new(Kinds::TIME, profile_dir.join("out"));
     crate::luau_profile::manual_ticks(manual);
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
@@ -427,12 +400,9 @@ fn time_profile_dyn(name: &str, frames: u32, source: &str, manual: bool, between
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     profiler::collect(&lua);
-    let summary = session
-        .finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: frames as u64, seconds: frames as f64 / 60.0, fps: 60.0, ..Default::default() })
-        .unwrap();
+    let profile = finished(session, &config, played(frames));
     crate::luau_profile::manual_ticks(false);
-    let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    (summary, json)
+    profile
 }
 
 /// A function row by its exact name (an engine step's frame: `(r-engine engine step: recorder)`)
@@ -445,12 +415,9 @@ fn named<'a>(json: &'a Json, name: &str) -> Option<&'a Json> {
 /// then charges a millisecond of the engine's work) and `pair` (two host functions no global holds) in its environment
 #[inline(never)]
 fn host_function_profile(name: &str, source: &str) -> (String, Json) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    engine_lua::modules::interpret_all(&lua, &engine);
+    let (lua, engine) = start();
     let profile_dir = crate::test_temp::Temp::new(name);
-    let config = Config { print: false, ..Config::new(Kinds::WORK, profile_dir.join("out")) };
+    let config = Config::new(Kinds::WORK, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     let work = engine.state.borrow().sched.work.clone();
@@ -473,9 +440,7 @@ fn host_function_profile(name: &str, source: &str) -> (String, Json) {
         env.raw_set("pair", pair).unwrap();
     });
     profiler::collect(&lua);
-    let summary = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: 0, ..Default::default() }).unwrap();
-    let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
-    (summary, json)
+    finished(session, &config, profiler::Run { command: "test".into(), status: "ok".into(), frames: 0, ..Default::default() })
 }
 
 /// What a C function does after a Luau function it called is unwound by an error (or its thread yielded) is its own: the
@@ -559,20 +524,12 @@ fn frame_charge_profile(name: &str, source: &str, unsafe_env: bool, frames: u32)
 /// [`frame_charge_profile`], with a second measure the script keeps (a global's name) read too
 #[inline(never)]
 fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames: u32, second: Option<&str>) -> (Json, f64, Option<f64>) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    engine_lua::modules::interpret_all(&lua, &engine);
+    let (lua, engine) = start();
     let profile_dir = crate::test_temp::Temp::new(name);
-    let config = Config { print: false, ..Config::new(Kinds::CACHES, profile_dir.join("out")) };
+    let config = Config::new(Kinds::CACHES, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let env = test_script::environment(&lua, &engine);
     let clock_engine = engine.clone();
     env.raw_set("clock", lua.create_function(move |_, ()| Ok(clock_engine.state.borrow().sched.work_total())).unwrap()).unwrap();
     let function = lua.load(source).set_name(format!("={name}")).set_environment(env.clone()).into_function().expect("compile");
@@ -594,9 +551,7 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
         panic!("test script failed: {message}");
     }
     profiler::collect(&lua);
-    let all = frames as u64 + 1;
-    let _ = session.finish(profiler::Run { command: "test".into(), status: "ok".into(), frames: all, seconds: all as f64 / 60.0, fps: 60.0, ..Default::default() });
-    let json: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("profile.json")).unwrap()).unwrap();
+    let (_, json) = finished(session, &config, played(frames + 1));
     assert_eq!(json["luau_caches"]["scope"], serde_json::json!(["steady"]), "the report covers the steady frames");
     let moved: f64 = env.raw_get("moved").expect("the script's measure");
     let second = second.map(|global| env.raw_get::<f64>(global).expect("the script's second measure"));
@@ -753,7 +708,6 @@ fn the_work_clocks_charges_and_the_uncharged_prices_never_overlap() {
     crate::profiler_tests::run_parallel(tasks);
     let pairs: Vec<_> = results.into_iter().map(Option::unwrap).collect();
     for (case, (source_with, (with, moved_with)), (source_without, (without, moved_without))) in pairs {
-        let _ = &source_without;
         // (the steady frames the loop ran in)
         let runs = (FRAMES / case.every) as f64;
         let outcomes = case.n as f64 * runs;
@@ -798,7 +752,6 @@ fn the_work_clocks_charges_and_the_uncharged_prices_never_overlap() {
                 // (the C function's row holds its work at the call and its first call in the frame)
                 let row = with["functions"].as_array().unwrap().iter().find(|f| f["kind"] == "C" && f["name"].as_str().is_some_and(|name| name.contains("ceil")));
                 let row = row.unwrap_or_else(|| panic!("no math.ceil row: {:#}", with["functions"]))["phases"]["steady"]["total_work_ms"].as_f64().unwrap();
-                println!("  the C function's row: {:.3} ns a frame", ns(row, runs));
                 assert!(ns(row, runs) >= crate::cost::LUAU_COLD_CFUNC, "the C function's row holds its cold first call: {} ns a frame", ns(row, runs));
                 assert!(ns(w.declined - h.declined, runs) >= crate::cost::LUAU_COLD_CFUNC, "and the decline's charge holds the row");
             }
@@ -863,15 +816,6 @@ fn a_rehash_sites_presized_figure_is_what_presizing_saves() {
     // (the clock read around each loop, in seconds, as µs)
     let saves = (growing_clock - presized_clock) * 1e6;
     let (outcome, presize) = (us(&grows, "outcome_charged_us"), us(&grows, "presized_us"));
-    println!(
-        "a rehash site, a table: charged {:.3} ns (first touch {:.3}, the outcome's own {:.3}), presized {:.3} ns; outcome - presized {:.3} ns, the clock's saving {:.3} ns",
-        us(&grows, "charged_work_us") * 1e3 / tables,
-        us(&grows, "first_touch_us") * 1e3 / tables,
-        outcome * 1e3 / tables,
-        presize * 1e3 / tables,
-        (outcome - presize) * 1e3 / tables,
-        saves * 1e3 / tables
-    );
     assert!(presize > 0.0 && presize < outcome, "presizing costs something, less than the rehashes: {presize} of {outcome} µs");
     assert!((outcome - presize - saves).abs() < 1e-3, "outcome_charged_us - presized_us is the clock's saving: {outcome} - {presize} µs against {saves} µs");
     // Four more 32-byte slots pay both the storage and allocated-byte prices.
@@ -955,7 +899,7 @@ fn a_declined_builtins_fast_equivalent_is_what_a_fix_still_pays() {
             }
             sums
         };
-        let ((charged, fast, declines), (charged_fixed, fast_fixed, declines_fixed)) = (figures(&declining), figures(&fixed));
+        let ((charged, fast, declines), (charged_fixed, fast_fixed, _)) = (figures(&declining), figures(&fixed));
         // (what the fixed form's instructions charge more: the line before the call, its calls' work with it, and the line that
         // calls the loop, where a function's first run in a frame charges its code's cold first touch, an added instruction's too)
         let line_work = |json: &Json, source: &str| {
@@ -970,18 +914,6 @@ fn a_declined_builtins_fast_equivalent_is_what_a_fix_still_pays() {
         let added = line_work(&fixed, &source(case, 1)) - line_work(&declining, &source(case, 0));
         let moved = (clock_declining - clock_fixed) * 1e3;
         let calls = (case.n * FRAMES) as f64;
-        println!(
-            "{}: {} of {} calls declined; a decline charged {:.3} ns, on the fast path {:.3} ns, so a fix saves {:.3} ns a call; the clock's difference {:.3} ns a call and the fixed form's added line {:.3} ns ({} of the fixed loop's calls declined)",
-            case.name,
-            declines,
-            calls,
-            charged * 1e6 / declines.max(1) as f64,
-            fast * 1e6 / declines.max(1) as f64,
-            (charged - fast) * 1e6 / declines.max(1) as f64,
-            moved * 1e6 / calls,
-            added * 1e6 / calls,
-            declines_fixed
-        );
         assert_eq!(declines as f64, calls, "{}: every call of the declining form declines", case.name);
         // Both paths pay for result allocations. Declining adds fallback instructions
         // and a C call instead of hiding the string's object and byte costs in that call.
@@ -1060,7 +992,6 @@ fn a_comparators_declines_split_between_the_sort_and_the_loop() {
     let in_sort = *split.get(&sort_id).unwrap_or_else(|| panic!("a node under table.sort: {split:?}"));
     let in_loop = *split.get(&loop_id).unwrap_or_else(|| panic!("a node under the loop: {split:?}"));
     let (moved_sort, moved_loop) = ((sort_strings - sort_numbers) * 1e3, (loop_strings - loop_numbers) * 1e3);
-    println!("a comparator's declines: under table.sort {:.3} us (the clock's {:.3} us), from the loop {:.3} us (the clock's {:.3} us)", in_sort * 1e3, moved_sort * 1e3, in_loop * 1e3, moved_loop * 1e3);
     assert!((in_sort - moved_sort).abs() < 1e-6, "the sort's share is the clock's there: {in_sort} ms against {moved_sort} ms");
     assert!((in_loop - moved_loop).abs() < 1e-6, "the loop's share is the clock's there: {in_loop} ms against {moved_loop} ms");
 }
@@ -1089,17 +1020,13 @@ fn function_if<'a>(json: &'a Json, module: &str, name: &str) -> Option<&'a Json>
 }
 
 /// Host time booked at an Instance API call leaves the tick's safepoint work to the next safepoint: the hardware counters'
-/// reading at a safepoint keeps its own tick (it used to share host time's, and skipped a tick an API call had booked). The
-/// call to `stamps` is the safepoint after the Name write
+/// reading at a safepoint keeps its own tick. The call to `stamps` is the safepoint after the Name write
 #[test]
 fn a_booking_at_an_api_call_leaves_the_safepoint_its_tick() {
     let source = "local part = Instance.new(\"Part\")\ntick(1)\npart.Name = \"Moved\"\nseen = {stamps()}\n";
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    engine_lua::modules::interpret_all(&lua, &engine);
+    let (lua, engine) = start();
     let profile_dir = crate::test_temp::Temp::new("stamps");
-    let config = Config { print: false, ..Config::new(Kinds::TIME, profile_dir.join("out")) };
+    let config = Config::new(Kinds::TIME, profile_dir.join("out"));
     crate::luau_profile::manual_ticks(true);
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
@@ -1133,10 +1060,9 @@ fn a_booking_at_an_api_call_leaves_the_safepoint_its_tick() {
 
 /// Host time the engine spends between frames is its own: a step it marks (the recorder's sampling) is booked to the step's
 /// frame, the rest of what runs outside the interpreter to `(r-engine engine: outside scripts)`, and the first handler after them keeps
-/// its own cost (it used to take all of it, on its first loop edge), an error it catches each frame or not (the VM unwinds the
-/// interpreter's frames for it without running their destructors: the catch tells the profile). On the test's own clock: the
-/// recorder's step moves it 6 ticks a frame, the engine 4 more outside any step, the handler 1 (its `tick(1)`), so each booking
-/// is exact
+/// its own cost, an error it catches each frame or not (the VM unwinds the interpreter's frames for it without running their
+/// destructors: the catch tells the profile). On the test's own clock: the recorder's step moves it 6 ticks a frame, the engine 4
+/// more outside any step, the handler 1 (its `tick(1)`), so each booking is exact
 #[test]
 fn host_time_between_frames_is_the_engines() {
     let source = "local RunService = game:GetService(\"RunService\")\nlocal M = {}\nfunction M.fail()\n\terror(\"no\")\nend\nfunction M.handler()\n\tlocal x = 0\n\tfor i = 1, 200 do\n\t\tx += i % 7\n\tend\n\ttick(1)\n\tpcall(M.fail)\n\tfor i = 1, 200 do\n\t\tx += i % 7\n\tend\n\treturn x\nend\nRunService.Heartbeat:Connect(M.handler)\n";
@@ -1204,7 +1130,6 @@ fn host_time_on_an_inlined_functions_lines_is_its() {
     let after_lua = function(&json, "inlined", "afterLua");
     assert!(after_lua["inlined"]["into"].as_array().is_some_and(|into| !into.is_empty()), "afterLua is inlined: {after_lua}");
     assert!(inlined(after_lua) > 0.0, "a leaf right after a call to a Luau function gets its share: {}\n{summary}", inlined(after_lua));
-    println!("inlined host time: leaf {:.3} ms, viaCall {:.3} ms, late (after a C call) {:.3} ms, afterLua (after a Luau call) {:.3} ms", inlined(leaf), inlined(via), inlined(late), inlined(after_lua));
     assert!(summary.contains("inlined functions' host time, an estimate"), "{summary}");
 }
 
@@ -1225,20 +1150,11 @@ fn host_time_after_a_mixed_call_site_follows_each_call() {
     for leaf in [mixed_leaf, c_leaf] {
         assert!(leaf["inlined"]["into"].as_array().is_some_and(|into| !into.is_empty()), "inlined: {leaf}");
     }
-    let own = |name: &str| function(&json, "mixed", name)["self"]["wall_ms"].as_f64().unwrap_or(0.0);
-    println!(
-        "inlined host time: the leaf after a call site that reached math.abs once and a Luau function after {:.3} ms (its loop's self {:.3} ms); after one that always reaches math.abs {:.3} ms (its loop's self {:.3} ms)",
-        inlined(mixed_leaf),
-        own("mixed"),
-        inlined(c_leaf),
-        own("always")
-    );
     assert!(inlined(mixed_leaf) > 0.0, "a leaf after the Luau calls gets its share, though the site once reached a C function\n{summary}");
     assert_eq!(inlined(c_leaf), 0.0, "a leaf after a C call: the samples hold the call's time, not split\n{summary}");
     // (math.abs's calls in the loop take the fast path: whether the call before the loop reached a C function or a Luau one, the
     // samples in the loop are split alike)
     let (after_c, after_lua) = (inlined(function(&json, "mixed", "servedLeafC")), inlined(function(&json, "mixed", "servedLeafLua")));
-    println!("a leaf after builtin calls its fast path served: {after_c:.3} ms when the call before the loop reached math.abs, {after_lua:.3} ms when it reached a Luau function");
     assert!(after_c > 0.0 && (after_c - after_lua).abs() <= 0.25 * after_lua, "served builtin calls are no C calls: {after_c} ms against {after_lua} ms\n{summary}");
 }
 
@@ -1269,7 +1185,6 @@ fn host_time_after_a_c_function_that_interrupts_from_inside_is_its() {
     assert!(leaf["inlined"]["into"].as_array().is_some_and(|into| !into.is_empty()), "inlined: {leaf}");
     let inlined = leaf["inlined"]["estimated_wall_ms"].as_f64().unwrap_or(0.0);
     let own = function(&json, "interrupting", "gsubLoop")["self"]["wall_ms"].as_f64().unwrap_or(0.0);
-    println!("inlined host time after string.gsub with a literal replacement: the leaf {inlined:.3} ms (its loop's self {own:.3} ms)");
     assert!(own > 0.0, "the loop's samples hold gsub's time\n{summary}");
     assert_eq!(inlined, 0.0, "the samples after string.gsub hold its time, though its matcher interrupted from inside it\n{summary}");
 }
@@ -1289,11 +1204,7 @@ fn host_time_after_a_c_function_that_calls_back_into_luau_is_its() {
         leaf["inlined"]["estimated_wall_ms"].as_f64().unwrap_or(0.0)
     };
     let (after_gsub, in_callback) = (inlined("gsubLeaf"), inlined("pcallLeaf"));
-    let own = function(&json, "callingback", "gsubLoop")["self"]["wall_ms"].as_f64().unwrap_or(0.0);
     let replace = function(&json, "callingback", "replace")["self"]["wall_ms"].as_f64().unwrap_or(0.0);
-    println!(
-        "inlined host time after string.gsub with a function for a replacement: the leaf {after_gsub:.3} ms (its loop's self {own:.3} ms, the replacement's own {replace:.3} ms); a leaf in a loop pcall runs {in_callback:.3} ms"
-    );
     assert!(replace > 0.0, "gsub called the replacement back, whose own safepoints were sampled\n{summary}");
     assert_eq!(after_gsub, 0.0, "the samples after string.gsub hold its time, though a Luau function it called back returned into it\n{summary}");
     assert!(in_callback > 0.0, "a callback's own samples are split as any code's\n{summary}");
@@ -1348,7 +1259,7 @@ fn a_tools_harness_is_rees_own_code() {
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("tool");
-    let config = Config { print: false, ..Config::new(Kinds::WORK.with(Kinds::CACHES), profile_dir.join("out")) };
+    let config = Config::new(Kinds::WORK.with(Kinds::CACHES), profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     // (a builtin call with its string an argument, which the compiler cannot fold; `game` an import read each turn)
@@ -1374,15 +1285,4 @@ fn a_tools_harness_is_rees_own_code() {
     let imports = |rows: &Json| rows.as_array().unwrap().iter().find(|row| row["kind"] == "import").map_or(0, |row| row["lookups"].as_u64().unwrap());
     assert_eq!((imports(&json["luau_caches"]["by_kind"]), imports(&json["luau_caches"]["tool"]["by_kind"])), (1000, 2000), "{:#}", json["luau_caches"]["by_kind"]);
     assert!(summary.contains("r-engine's own code's builtin calls: 2,000 calls"), "{summary}");
-}
-
-/// What follows a wait in a test script runs and is checked: the helper steps frames until the script ends (an assert after a
-/// task.wait() used to pass unchecked, the call left waiting).
-#[test]
-#[should_panic(expected = "checked after the wait")]
-fn a_test_script_is_checked_after_it_waits() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    run(&lua, &engine, "Test", "task.wait() assert(false, 'checked after the wait')");
 }

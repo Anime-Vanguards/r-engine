@@ -2413,7 +2413,7 @@ local function token()
 	return string.format("%08x", Serial)
 end
 -- `Count` distinct strings of `Bytes` bytes: a token, then "abcdefgh" repeated (or `Body`)
-local function subjects(Count, Bytes, _, Body)
+local function subjects(Count, Bytes, Body)
 	local Rest = string.rep(Body or "abcdefgh", (Bytes - 8) // 8)
 	local Out = table.create(Count)
 	for I = 1, Count do
@@ -2530,14 +2530,14 @@ sized("string.upper", Bytes, byBytes(5000, 200, 12), function(N, _, List)
 		local _ = string.upper(List[I])
 	end
 end, function(N, Size)
-	return subjects(N, Size, Fresh)
+	return subjects(N, Size)
 end)
 sized("string.lower", Bytes, byBytes(5000, 200, 12), function(N, _, List)
 	for I = 1, N do
 		local _ = string.lower(List[I])
 	end
 end, function(N, Size)
-	return subjects(N, Size, Fresh, "ABCDEFGH")
+	return subjects(N, Size, "ABCDEFGH")
 end)
 -- every 8th byte replaced
 sized("string.gsub", Bytes, byBytes(2000, 40, 3), function(N, _, List)
@@ -2545,7 +2545,7 @@ sized("string.gsub", Bytes, byBytes(2000, 40, 3), function(N, _, List)
 		local _ = string.gsub(List[I], "a", "z")
 	end
 end, function(N, Size)
-	return subjects(N, Size, Fresh)
+	return subjects(N, Size)
 end)
 -- searches that find nothing scan the whole subject
 sized("string.find.plain", Bytes, byBytes(20000, 500, 30), function(N, _, Subject)
@@ -2553,21 +2553,21 @@ sized("string.find.plain", Bytes, byBytes(20000, 500, 30), function(N, _, Subjec
 		local _ = string.find(Subject, "zz", 1, true)
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 sized("string.find.pattern", Bytes, byBytes(5000, 100, 6), function(N, _, Subject)
 	for _ = 1, N do
 		local _ = string.find(Subject, "%d%d%d%d%d%d%d%d%d")
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 sized("string.match", Bytes, byBytes(5000, 100, 6), function(N, _, Subject)
 	for _ = 1, N do
 		local _ = string.match(Subject, "(%d+)$")
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 -- words of 7 digits and a space, all different: each match makes a new string
 sized("string.gmatch", Bytes, byBytes(200, 4, 1), function(N, _, List)
@@ -2597,7 +2597,7 @@ end, function(N, Size, Subject)
 		local _ = select("#", string.byte(Subject, 1, Size))
 	end
 end, function(_, Size)
-	return subjects(1, math.max(Size, 16), 0)[1]
+	return subjects(1, math.max(Size, 16))[1]
 end)
 -- a line of `Size` comma-separated parts split up: one table of Size strings a call (the parts are a string the module holds, so
 -- each one is found rather than made, as for lib's string.split row of five)
@@ -2629,7 +2629,7 @@ sized("string.format.long", Bytes, byBytes(5000, 200, 12), function(N, _, Subjec
 		local _ = string.format("%s|%d", Subject, I + Fresh)
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 -- (buffers at 256 KB and 4 MB too: a large one's memory is fresh, and a large copy streams past a core's nearest caches)
 local BufferBytes = { KB, 64 * KB, 256 * KB, MB, 4 * MB }
@@ -2670,14 +2670,14 @@ sized("buffer.writestring", BufferBytes, byBuffer(20000, 500, 30), function(N, _
 		buffer.writestring(State.B, 0, State.S)
 	end
 end, function(_, Size)
-	return { B = buffer.create(Size), S = subjects(1, Size, 0)[1] }
+	return { B = buffer.create(Size), S = subjects(1, Size)[1] }
 end)
 sized("utf8.len", Bytes, byBytes(20000, 500, 30), function(N, _, Subject)
 	for _ = 1, N do
 		local _ = utf8.len(Subject)
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 sized("utf8.codes", Bytes, byBytes(500, 10, 1), function(N, _, Subject)
 	for _ = 1, N do
@@ -2685,7 +2685,7 @@ sized("utf8.codes", Bytes, byBytes(500, 10, 1), function(N, _, Subject)
 		end
 	end
 end, function(_, Size)
-	return subjects(1, Size, 0)[1]
+	return subjects(1, Size)[1]
 end)
 sized("utf8.char", { 16, 256, 4096 }, function(Size)
 	return math.max(200, 400000 // Size)
@@ -3010,19 +3010,12 @@ memory("Instance.Folder.parented", 2000, function(N)
 	end
 	return { T, Holder }
 end)
-local CloneTemplate
-local function cloneTemplate()
-	if not CloneTemplate then
-		CloneTemplate = Instance.new("Folder")
-		for I = 1, 10 do
-			local C = Instance.new("Folder")
-			C.Name = "C" .. I
-			C.Parent = CloneTemplate
-		end
-	end
-	return CloneTemplate
+local CloneTemplate = Instance.new("Folder")
+for I = 1, 10 do
+	local C = Instance.new("Folder")
+	C.Name = "C" .. I
+	C.Parent = CloneTemplate
 end
-cloneTemplate()
 memory("Instance.Folder.clone11", 500, function(N)
 	local Template = CloneTemplate
 	local T = table.create(N)
@@ -3334,11 +3327,8 @@ function Corpus.Cleanup()
 	end
 	S.Root:Destroy()
 	S.Gui:Destroy()
-	if S.Loose then
-		S.Loose:Destroy()
-	end
+	S.Loose:Destroy()
 	Scene = nil
 end
 
-Corpus.List = List
 return Corpus

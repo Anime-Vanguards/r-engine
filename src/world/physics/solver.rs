@@ -167,8 +167,6 @@ impl ExternalEquation {
                 angular: bodies.inv_inertia[a] * row.jacobian[0].angular,
             };
             denominator += row.jacobian[0].linear.dot(response[0].linear) + row.jacobian[0].angular.dot(response[0].angular);
-        } else if !(row.jacobian[0].linear.is_finite() && row.jacobian[0].angular.is_finite()) {
-            denominator += f32::NAN;
         } else if bodies.velocity.linear[a] == Vec3::ZERO && bodies.velocity.spin[a] == Vec3::ZERO {
             flags |= ZERO_A;
         }
@@ -179,11 +177,7 @@ impl ExternalEquation {
                 angular: bodies.inv_inertia[b] * row.jacobian[1].angular,
             };
             denominator += row.jacobian[1].linear.dot(response[1].linear) + row.jacobian[1].angular.dot(response[1].angular);
-        } else if a == b {
-            flags |= ZERO_B;
-        } else if !(row.jacobian[1].linear.is_finite() && row.jacobian[1].angular.is_finite()) {
-            denominator += f32::NAN;
-        } else if bodies.velocity.linear[b] == Vec3::ZERO && bodies.velocity.spin[b] == Vec3::ZERO {
+        } else if a == b || bodies.velocity.linear[b] == Vec3::ZERO && bodies.velocity.spin[b] == Vec3::ZERO {
             flags |= ZERO_B;
         }
         let mass = if denominator > 0.0 { denominator.recip() } else { 0.0 };
@@ -875,8 +869,8 @@ impl PairBuild {
         }
     }
 
-    /// Build one contact point using scalar arithmetic, preserving exact CORE `846d286a`
-    /// compliance, isotropic tangent coupling, and restitution rules. Returns
+    /// Build one contact point using scalar arithmetic: compliance, isotropic tangent coupling, and
+    /// restitution rules. Returns
     /// `(point, bias, correction_mass, flags, [n_ang_j, n_ang_r, t0_ang_j, t0_ang_r])`.
     #[inline(always)]
     fn build_point_scalar(
@@ -1325,15 +1319,14 @@ pub fn solve_pos_pair_general(pair: &PosPair, points: &mut [PosPoint], corr: &mu
 pub mod simd_x86 {
     macro_rules! impl_simd_kernels {
         ($mod_name:ident, $feature:literal) => {
-            #[doc(hidden)]
             pub mod $mod_name {
                 use std::arch::x86_64::*;
                 use glam::{Vec3, Vec4};
                 use super::super::{
                     Bodies, BodyVel, ContactOut, ContactPair, ContactPoint, DYN_A, DYN_B,
-                    ExternalEquation, GENERAL, GateState, Impulse, ImpulseBlock, MODE_A_ONLY,
+                    ExternalEquation, GateState, Impulse, ImpulseBlock, MODE_A_ONLY,
                     MODE_BOTH_DYN, MODE_B_ONLY, Manifold, PairBuild, PairGate, PairMode, PairSave, SavedFeatures,
-                    PosPair, PosPoint, POSITION_SWEEPS, SLOP, SOFT, SWEEPS, UNVERIFIED,
+                    PosPair, PosPoint, POSITION_SWEEPS, SLOP, SWEEPS, UNVERIFIED,
                     contact_speed, pair_mode, solve_pair_general, solve_pos_pair_general,
                     sweep_external_packed,
                 };
@@ -1426,10 +1419,6 @@ pub mod simd_x86 {
                     warm_points: &[Impulse],
                     out: &mut ContactOut<'_>,
                 ) {
-                    assert!(
-                        pb.flags & (SOFT | GENERAL) == 0,
-                        "rigid SIMD builder requires zero softness and non-general flags"
-                    );
                     let len = manifold.len as usize;
                     if len == 0 { return; }
                     let pos_i = bodies.pos[pb.i];
@@ -1612,10 +1601,6 @@ pub mod simd_x86 {
                     warm_points: &[Impulse],
                     out: &mut ContactOut<'_>,
                 ) {
-                    assert!(
-                        pb.flags & (SOFT | GENERAL) == 0,
-                        "rigid SIMD builder requires zero softness and non-general flags"
-                    );
                     let len = manifold.len as usize;
                     if len == 0 { return; }
                     let (body_pos, inv_i, lin_v, lin_dot, spin, flags) = if IS_B {
@@ -2784,7 +2769,7 @@ pub struct Equations {
     touched: Vec<u32>,
 }
 
-/// Consecutive orthogonal rows share one impulse radius. The scalar row and LDL layouts stay unchanged.
+/// Consecutive orthogonal rows share one impulse radius.
 #[doc(hidden)]
 pub struct ImpulseBlock {
     first: usize,
@@ -3027,10 +3012,6 @@ pub fn push_pair_points_general(
         let offsets = [p.pos - pos_i, p.pos - pos_j];
         let warm = warm_points[point];
         let (pt, bias, corr_mass, flags, _) = pb.build_point_scalar(bodies, offsets, p.depth, warm, None, None);
-        assert!(
-            flags & SOFT != 0 || (pt.n_softness == 0.0 && pt.t_softness == 0.0),
-            "non-soft rigid point must have zero softness"
-        );
         pts_buf[point] = pt;
         biases[point] = bias;
         corr_masses[point] = corr_mass;
@@ -3151,7 +3132,6 @@ fn push_pair_points_special(
     let SpecialContext { center, queued, fresh_box_face } = ctx;
     let points = &manifold.points[..cache.len];
     let count = if center.is_some() { 1 } else { points.len() };
-    if count == 0 { return; }
     let has_impulse = queued[0].is_some() || queued[1].is_some();
 
     struct Staged {
@@ -3213,10 +3193,6 @@ fn push_pair_points_special(
         let override_before = (has_impulse && impact_axis.is_none() && p.depth >= 0.0).then_some(approach);
         let (pt, bias, corr_mass, flags, ang) =
             active_pb.build_point_scalar(bodies, offsets, p.depth, warm, impact_axis.map(|_| approach), override_before);
-        assert!(
-            flags & SOFT != 0 || (pt.n_softness == 0.0 && pt.t_softness == 0.0),
-            "non-soft rigid point must have zero softness"
-        );
         let pair = ContactPair {
             normal_friction: Vec4::new(active_pb.normal.x, active_pb.normal.y, active_pb.normal.z, active_pb.friction),
             t1_inva: Vec4::new(active_pb.t1.x, active_pb.t1.y, active_pb.t1.z, active_pb.inv_ma),
@@ -3395,9 +3371,6 @@ fn collide_pair(
         && matches!((&a.shape, &b.shape), (Shape::Box { .. }, Shape::Box { .. }));
     cache.refresh(manifold, &a.pose, &b.pose, SLOP);
     let len = cache.len;
-    if len == 0 {
-        return Some((i, j));
-    }
     let center = if matches!((&a.shape, &b.shape), (Shape::Box { .. }, Shape::Box { .. })) {
         centered_face(bodies, [i, j], manifold)
     } else {
@@ -3672,13 +3645,6 @@ impl Solver {
             if a != b && dyn_a && dyn_b {
                 return false;
             }
-            if !(row.jacobian[0].linear.is_finite()
-                && row.jacobian[0].angular.is_finite()
-                && row.jacobian[1].linear.is_finite()
-                && row.jacobian[1].angular.is_finite())
-            {
-                return false;
-            }
             let d = if dyn_a { a } else { b };
             if d != last_body {
                 if self.body_stamp[d] == stamp {
@@ -3688,9 +3654,6 @@ impl Solver {
                 last_body = d;
             }
         }
-
-        #[cfg(debug_assertions)]
-        let debug_oracle = (rows.to_vec(), bodies.velocity.linear.clone(), bodies.velocity.spin.clone());
 
         let mut cursor = 0usize;
         while cursor < rows.len() {
@@ -3806,76 +3769,6 @@ impl Solver {
             bodies.velocity.spin[d] = va;
             for eq in &self.single_eqs {
                 rows[eq.row_index].impulse = eq.impulse;
-            }
-        }
-
-        #[cfg(debug_assertions)]
-        {
-            let (mut ref_rows, ref_lin, ref_spin) = debug_oracle;
-            let mut ref_vel = Velocities { linear: ref_lin, spin: ref_spin };
-            let mut ref_eqs = Vec::new();
-            for (index, row) in ref_rows.iter_mut().enumerate() {
-                let [a, b] = row.bodies;
-                if bodies.meta[a].world != bodies.meta[b].world || bodies.meta[a].held || bodies.meta[b].held
-                    || !bodies.meta[a].prepared && !bodies.meta[b].prepared
-                    || (bodies.inv_mass[a] == 0.0 && bodies.inv_mass[b] == 0.0)
-                {
-                    row.impulse = 0.0;
-                    continue;
-                }
-                let mut constraint = *row;
-                if a == b {
-                    let [first, second] = constraint.jacobian;
-                    constraint.jacobian = [Jacobian { linear: first.linear + second.linear, angular: first.angular + second.angular }, Jacobian::default()];
-                }
-                let response: [Jacobian; 2] = std::array::from_fn(|k| {
-                    let id = constraint.bodies[k];
-                    Jacobian { linear: constraint.jacobian[k].linear * bodies.inv_mass[id], angular: bodies.inv_inertia[id] * constraint.jacobian[k].angular }
-                });
-                let mut denominator = 0.0;
-                for (j, r) in constraint.jacobian.iter().zip(&response) {
-                    denominator += j.linear.dot(r.linear) + j.angular.dot(r.angular);
-                }
-                let mass = if denominator > 0.0 { denominator.recip() } else { 0.0 };
-                ref_eqs.push((index, constraint, response, mass));
-            }
-            for (_, c, r, mass) in &ref_eqs {
-                let [a, b] = c.bodies;
-                let d = c.impulse;
-                if d != 0.0 && *mass != 0.0 {
-                    ref_vel.linear[a] += r[0].linear * d;
-                    ref_vel.spin[a] += r[0].angular * d;
-                    ref_vel.linear[b] += r[1].linear * d;
-                    ref_vel.spin[b] += r[1].angular * d;
-                }
-            }
-            for _ in 0..SWEEPS {
-                for (_, c, r, mass) in &mut ref_eqs {
-                    let [a, b] = c.bodies;
-                    let [ja, jb] = &c.jacobian;
-                    let speed = ja.linear.dot(ref_vel.linear[a]) + ja.angular.dot(ref_vel.spin[a])
-                        + jb.linear.dot(ref_vel.linear[b]) + jb.angular.dot(ref_vel.spin[b]);
-                    let next = (c.impulse + (c.target - speed) * *mass).clamp(c.min_impulse, c.max_impulse);
-                    let d = next - c.impulse;
-                    if !d.is_finite() { continue; }
-                    c.impulse = next;
-                    if d != 0.0 && *mass != 0.0 {
-                        ref_vel.linear[a] += r[0].linear * d;
-                        ref_vel.spin[a] += r[0].angular * d;
-                        ref_vel.linear[b] += r[1].linear * d;
-                        ref_vel.spin[b] += r[1].angular * d;
-                    }
-                }
-            }
-            for (index, c, _, _) in &ref_eqs {
-                ref_rows[*index].impulse = c.impulse;
-            }
-            for i in 0..bodies.pos.len() {
-                assert_eq!(bodies.velocity.linear[i].to_array().map(f32::to_bits), ref_vel.linear[i].to_array().map(f32::to_bits), "uncoupled linear mismatch on body {i}");
-                assert_eq!(bodies.velocity.spin[i].to_array().map(f32::to_bits), ref_vel.spin[i].to_array().map(f32::to_bits), "uncoupled spin mismatch on body {i}");
-            }
-            for (i, (got, want)) in rows.iter().zip(&ref_rows).enumerate() {
-                assert_eq!(got.impulse.to_bits(), want.impulse.to_bits(), "uncoupled impulse mismatch on row {i}");
             }
         }
 

@@ -351,21 +351,6 @@ impl Query {
         })
     }
 
-    fn for_sphere(state: &State, center: Vec3, radius: f32) -> Option<Self> {
-        state.mesh_collision.as_ref()?;
-        Some(Self { body: Body::sphere(center, radius), mesh: false })
-    }
-
-    fn for_block(state: &State, frame: &Affine3A, size: Vec3) -> Option<Self> {
-        state.mesh_collision.as_ref()?;
-        Some(Self { body: Body::block(frame, size), mesh: false })
-    }
-
-    fn for_level(state: &State, frame: &Affine3A, corners: &[Vec2; 5]) -> Option<Self> {
-        state.mesh_collision.as_ref()?;
-        Some(Self { body: Body::level(frame, corners), mesh: false })
-    }
-
     fn may_use(&self, state: &State, target: &Solid) -> bool {
         self.mesh || (matches!(target.shape, QueryShape::Box(_))
             && state.mesh_collision.as_ref().is_some_and(|meshes| meshes.is_mesh(state, target.part)))
@@ -426,9 +411,9 @@ impl Sweep<'_> {
         // A detached mesh can be the moving subject even when every indexed part is primitive.
         if !matches!(self, Self::Part(_)) && !super::has_indexed_meshes(state) { return primitive(near); }
         let (moving, except) = match *self {
-            Self::Sphere(center, r) => (Query::for_sphere(state, center, r), None),
-            Self::Block(frame, size) => (Query::for_block(state, frame, size), None),
-            Self::Level(frame, corners) => (Query::for_level(state, frame, corners), None),
+            Self::Sphere(center, r) => (Some(Query { body: Body::sphere(center, r), mesh: false }), None),
+            Self::Block(frame, size) => (Some(Query { body: Body::block(frame, size), mesh: false }), None),
+            Self::Level(frame, corners) => (Some(Query { body: Body::level(frame, corners), mesh: false }), None),
             Self::Part(solid) => (Query::for_part(state, solid), Some(solid.part)),
         };
         match moving {

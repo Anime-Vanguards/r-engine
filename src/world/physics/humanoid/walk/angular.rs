@@ -3,7 +3,8 @@
 use glam::{Mat3, Quat, Vec3, Vec4};
 use super::{H, TRAPEZOID, correct, EQUALITY_SWEEPS};
 
-type Lane = Vec4;
+#[doc(hidden)]
+pub type Lane = Vec4;
 
 #[derive(Clone, Copy)]
 #[doc(hidden)]

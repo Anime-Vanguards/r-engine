@@ -56,7 +56,7 @@ impl Sink {
 fn stream(lines: &[String], workers: usize) -> (i32, BTreeMap<String, (serde_json::Value, String)>, usize) {
     let text = lines.iter().map(|line| format!("{line}\n")).collect::<String>();
     let sink = Sink::default();
-    let code = serve(move || std::io::Cursor::new(text.into_bytes()), Box::new(sink.clone()), workers, &Host::default(), false, crate::record::run::in_top::profiled_job);
+    let code = serve(move || std::io::Cursor::new(text.into_bytes()), Box::new(sink.clone()), workers, &Host::default(), crate::record::run::in_top::profiled_job);
     let written = sink.lines();
     let count = written.len();
     let by_id = written.into_iter().map(|line| {
@@ -150,7 +150,7 @@ fn a_result_is_written_before_the_input_ends() {
     let sink = Sink::default();
     let served = {
         let sink = sink.clone();
-        std::thread::spawn(move || serve(move || std::io::BufReader::new(Fed(receive, Default::default())), Box::new(sink), 1, &Host::default(), false, crate::record::run::in_top::profiled_job))
+        std::thread::spawn(move || serve(move || std::io::BufReader::new(Fed(receive, Default::default())), Box::new(sink), 1, &Host::default(), crate::record::run::in_top::profiled_job))
     };
     send.send(format!("{}\n", job(&dir, "first", PRINTS, 0.05, serde_json::json!({}))).into_bytes()).unwrap();
     let deadline = Instant::now() + std::time::Duration::from_secs(120);
@@ -256,83 +256,5 @@ fn back_to_back_jobs_leave_nothing_behind() {
         for (id, (value, _)) in results.iter().filter(|(id, _)| id.starts_with(kind)) {
             assert_eq!(value["traceSha256"], first["traceSha256"], "{id} differs from its kind's first: {} against {}", value["summary"]["output"], first["summary"]["output"]);
         }
-    }
-}
-
-/// Where a light job's time goes in a stream (not a check: `cargo test --release stream_job_overhead -- --ignored --nocapture`)
-#[test]
-#[ignore]
-fn stream_job_overhead() {
-    let dir = scratch("overhead");
-    let harness = std::env::var("WP3_HARNESS").map(|path| std::fs::read_to_string(path).unwrap()).unwrap_or_else(|_| PRINTS.to_string());
-    let seconds: f64 = std::env::var("WP3_SECONDS").ok().and_then(|text| text.parse().ok()).unwrap_or(0.02);
-    let runs: usize = std::env::var("WP3_RUNS").ok().and_then(|text| text.parse().ok()).unwrap_or(60);
-    modules::reuse_compiled_modules();
-    modules::set_batch_frozen(true);
-    let mut walls = Vec::new();
-    let mut tree = String::new();
-    for index in 0..runs {
-        let line = job(&dir, &format!("j{index}"), &harness, seconds, serde_json::json!({}));
-        let parsed: Job = serde_json::from_str(&line).unwrap();
-        let started = Instant::now();
-        crate::timing::begin(started);
-        let (text, _) = run_job(parsed, &Host::default(), crate::record::run::in_top::profiled_job);
-        walls.push(started.elapsed().as_secs_f64() * 1000.0);
-        if let Some((phases, _)) = crate::timing::finish_tree() {
-            tree = phases;
-        }
-        assert!(text.contains("\"code\":0"), "{text}");
-    }
-    let mut warm = walls[runs / 6..].to_vec();
-    crate::sort::by(&mut warm, f64::total_cmp);
-    eprintln!("stream job wall over {} warm jobs: min {:.2} ms, p50 {:.2} ms, p95 {:.2} ms", warm.len(), warm[0], warm[warm.len() / 2], warm[warm.len() * 95 / 100]);
-    eprintln!("the last job's phases:\n{tree}");
-}
-
-/// What tracking the switch reads costs a job: a read's time through env_track against the plain `OnceLock` read it replaced,
-/// times the reads a light and a heavy job make (not a check: `cargo test --release env_read_cost -- --ignored --nocapture`)
-#[test]
-#[ignore]
-fn env_read_cost() {
-    use crate::env_track::{self, Key};
-    use std::hint::black_box;
-    static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    const ROUNDS: u32 = 20_000_000;
-    let time = |read: &dyn Fn() -> bool| {
-        let started = Instant::now();
-        let mut count = 0u32;
-        for _ in 0..ROUNDS {
-            count += u32::from(black_box(read()));
-        }
-        black_box(count);
-        started.elapsed().as_secs_f64() * 1e9 / f64::from(ROUNDS)
-    };
-    let read = || env_track::cached(Key::R_ENGINE_TURN_MAP, &CELL, |value| value != Some("0"));
-    let plain = time(&|| *CELL.get_or_init(|| std::env::var("R_ENGINE_TURN_MAP").as_deref() != Ok("0")));
-    let outside = time(&read);
-    let inside = {
-        let _env = env_track::enter(Some(env_track::Job::new([]).unwrap()));
-        time(&read)
-    };
-    let other_set = {
-        let _env = env_track::enter(Some(env_track::Job::new([("R_ENGINE_AERO", Some("0"))]).unwrap()));
-        time(&read)
-    };
-    let own = {
-        let _env = env_track::enter(Some(env_track::Job::new([("R_ENGINE_TURN_MAP", Some("0"))]).unwrap()));
-        time(&read)
-    };
-    eprintln!("a read: plain OnceLock {plain:.2} ns; env_track outside a job {outside:.2} ns, in a job {inside:.2} ns, in a job setting another switch {other_set:.2} ns, in a job setting this one {own:.2} ns");
-    let added = (other_set.max(inside) - plain).max(0.0);
-    let dir = scratch("reads");
-    for (name, harness, seconds) in [("prints", PRINTS, 0.02), ("towers", TOWERS, 0.75)] {
-        let parsed: Job = serde_json::from_str(&job(&dir, name, harness, seconds, serde_json::json!({}))).unwrap();
-        let before = env_track::reads_here();
-        let started = Instant::now();
-        let (text, _) = run_job(parsed, &Host::default(), crate::record::run::in_top::profiled_job);
-        let wall = started.elapsed().as_secs_f64();
-        let reads = env_track::reads_here() - before;
-        assert!(text.contains("\"code\":0"), "{text}");
-        eprintln!("{name}: {reads} reads in {:.1} ms: {:.4} % of the job at {added:.2} ns a read", wall * 1000.0, reads as f64 * added * 1e-9 / wall * 100.0);
     }
 }

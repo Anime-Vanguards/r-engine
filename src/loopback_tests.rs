@@ -19,14 +19,11 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     launch::Host,
+    player_scripts_tests::write as write_file,
     record::run::{self, RecordArgs},
 };
 
-/// A scratch folder of its own for a test
-#[inline(never)]
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
+pub(crate) use crate::test_harness::scratch;
 
 /// `r-engine run --run-context loopback` of `harness` (and `extra` arguments) with the project `roots` (none: an empty one), 2 seconds
 /// long unless `extra` says `--seconds`: its summary
@@ -47,6 +44,12 @@ pub(crate) fn run_pair(name: &str, harness: &str, roots: Option<&Path>, extra: &
     run::run_only(&args, &Host::default()).unwrap()
 }
 
+/// The summary of a loopback run of the project at `path` (`flag`: `--roots` or `--rojo`) with no harness, `seconds` long
+fn run_project(flag: &str, path: &Path, seconds: &str) -> serde_json::Value {
+    let words: Vec<String> = [flag, &path.to_string_lossy(), "--seconds", seconds, "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap()
+}
+
 /// The output lines of a summary as `side kind: message`
 #[inline(never)]
 pub(crate) fn lines(summary: &serde_json::Value) -> Vec<String> {
@@ -59,7 +62,7 @@ pub(crate) fn lines(summary: &serde_json::Value) -> Vec<String> {
 }
 
 #[inline(never)]
-fn has(lines: &[String], wanted: &str) -> bool {
+pub(crate) fn has(lines: &[String], wanted: &str) -> bool {
     lines.iter().any(|line| line == wanted)
 }
 
@@ -325,8 +328,7 @@ print("later:", Here(), game:GetService("Players").LocalPlayer.Character)
         );
         let file = root.join("default.project.json");
         std::fs::write(&file, project).unwrap();
-        let words: Vec<String> = ["--rojo", &file.to_string_lossy(), "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-        let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+        let summary = run_project("--rojo", &file, "2");
         let lines = lines(&summary);
         assert!(has(&lines, &format!("client print: at join: {here}")), "streaming {streaming}\n{lines:#?}");
         assert!(has(&lines, &format!("client print: later: {here} nil")), "streaming {streaming}\n{lines:#?}");
@@ -695,11 +697,29 @@ fn a_host_links_its_own_client_and_the_servers_harness_holds_the_join() {
     assert!(begun.is_err_and(|message| message.contains("the server harness failed")));
 }
 
+/// A client of `options` linked to its server of `spec`'s project, the server on a thread of its own (`threaded`) or on this one
+fn linked(threaded: bool, options: &crate::Options, spec: &crate::mount::ProjectSpec) -> crate::Emulator {
+    use crate::{Emulator, Engine, loopback, mount::ProjectSpec};
+    let engine = Engine::new(loopback::side_options(options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    if threaded {
+        let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, options, spec).unwrap();
+        let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+        client
+    } else {
+        let server = loopback::start_server(&Engine::new, options, spec, &|_| {}).unwrap();
+        let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+        client
+    }
+}
+
 /// A host that drops the server's harness entry leaves none of it on a server's own thread, as none is left on the host's: the
 /// entry's values kept there for the run moved where that server's collector stepped. A session keeps it until it finishes.
 #[test]
 fn a_dropped_server_entry_leaves_its_servers_thread() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use crate::{Options, RunContext, mount::ProjectSpec};
     let dir = scratch("entry");
     let harness = dir.join("Entry.luau");
     std::fs::write(&harness, "return { Server = function(Context) print('server entry') end, Client = function() end }").unwrap();
@@ -707,12 +727,7 @@ fn a_dropped_server_entry_leaves_its_servers_thread() {
     let _here = crate::env_track::enter(Some(job));
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
     let pair = || {
-        let spec = ProjectSpec::default();
-        let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-        loopback::ready_client(&engine);
-        let client = Emulator::start(engine, &spec).unwrap();
-        loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+        let client = linked(true, &options, &ProjectSpec::default());
         assert!(client.engine.server_threaded());
         client
     };
@@ -730,17 +745,12 @@ fn a_dropped_server_entry_leaves_its_servers_thread() {
 /// its own gains nothing in), and none of a host's between frames
 #[test]
 fn a_client_counts_the_looks_its_step_waited_for() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use crate::{Options, RunContext, mount::ProjectSpec};
     use mlua::prelude::*;
     let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
-    let spec = ProjectSpec::default();
-    let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-    loopback::ready_client(&engine);
-    let client = Emulator::start(engine, &spec).unwrap();
-    loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    let client = linked(true, &options, &ProjectSpec::default());
     run::begin_server(&client.lua, &client.engine, None, 1.0 / 60.0, 600).unwrap();
     let script = {
         let mut state = client.engine.state.borrow_mut();
@@ -769,7 +779,7 @@ fn a_client_counts_the_looks_its_step_waited_for() {
 /// lanes, and the server's own Luau profile, whose stacks do not carry the time its thread stood idle.
 #[test]
 fn a_capture_holds_the_work_of_a_server_on_its_own_thread() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, luau_profile, microprofile, mount::ProjectSpec, profile};
+    use crate::{Options, RunContext, luau_profile, microprofile, mount::ProjectSpec, profile};
     use mlua::prelude::*;
     let dir = scratch("captured");
     let harness = dir.join("Busy.luau");
@@ -790,20 +800,7 @@ return {
     for threaded in [false, true] {
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let spec = ProjectSpec::default();
-        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-        loopback::ready_client(&engine);
-        let client = if threaded {
-            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        } else {
-            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        };
+        let client = linked(threaded, &options, &ProjectSpec::default());
         let worked = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
         let counted = worked.clone();
         client.engine.with_server(move |lua, server| {
@@ -891,7 +888,7 @@ return {
 /// Lighting out, and the owner's lobby was drawn without its haze, in other colours and shadows.
 #[test]
 fn a_recorder_hands_on_the_lighting_of_a_server_on_its_own_thread() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    use crate::{Options, RunContext, mount::ProjectSpec, record::{Recorder, StreamOptions}};
     let dir = scratch("lighting");
     let harness = dir.join("Lighting.luau");
     let source = r##"
@@ -917,20 +914,7 @@ return {
     let handed = |threaded: bool| -> (Vec<String>, Vec<[Option<u64>; 2]>) {
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let spec = ProjectSpec::default();
-        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-        loopback::ready_client(&engine);
-        let client = if threaded {
-            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        } else {
-            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        };
+        let client = linked(threaded, &options, &ProjectSpec::default());
         assert_eq!(client.engine.server_threaded(), threaded);
         run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
         let recorder = Recorder::install(&client.engine, 60.0);
@@ -971,16 +955,12 @@ return {
 /// A server stepped at its own rate (step_sides) stands in the client's frames between its own, and steps its own duration
 #[test]
 fn a_server_at_its_own_rate_stands_between_its_frames() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use crate::{Engine, Options, RunContext, loopback, mount::ProjectSpec};
     let dir = scratch("sides");
     let harness = dir.join("Sides.luau");
     std::fs::write(&harness, "return { Server = function(Context) end }").unwrap();
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
-    let server = loopback::start_server(&Engine::new, &options, &ProjectSpec::default(), &|_| {}).unwrap();
-    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-    loopback::ready_client(&engine);
-    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
-    loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    let client = linked(false, &options, &ProjectSpec::default());
     run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
     let (_, server) = client.engine.peer_server().unwrap();
     let clock = |engine: &Engine| {
@@ -2061,9 +2041,7 @@ fn a_place_boots_both_sides_from_its_own_scripts() {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
     }
-    let words: Vec<String> = ["--roots", &root.to_string_lossy(), "--seconds", "1", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
-    let summary = run::run_only(&args, &Host::default()).unwrap();
+    let summary = run_project("--roots", &root, "1");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for wanted in ["server print: server main true 1", "server print: workspace script true", "client print: client first true", "client print: client main 1 PlayerScripts"] {
@@ -2085,11 +2063,7 @@ fn a_place_boots_both_sides_from_its_own_scripts() {
 fn a_rojo_place_boots_its_run_context_scripts_where_a_session_does() {
     let root = scratch("boot-run-context");
     let logger = "local Kind = script.ClassName if Kind == 'Script' then Kind ..= '/' .. script.RunContext.Name end print('start', script:GetFullName(), Kind)";
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     let containers = ["ReplicatedStorage", "ReplicatedFirst", "StarterPlayerScripts", "StarterCharacterScripts", "StarterGui", "StarterGui/Gui", "StarterPack", "Workspace", "Workspace/Inner", "ServerScriptService", "ServerStorage", "Lighting"];
     for container in containers {
         write(&format!("c/{container}/L.client.luau"), logger);
@@ -2108,10 +2082,7 @@ fn a_rojo_place_boots_its_run_context_scripts_where_a_session_does() {
             "StarterGui": {"$path": "c/StarterGui"}, "StarterPack": {"$path": "c/StarterPack"}, "Workspace": {"$path": "c/Workspace"},
             "ServerScriptService": {"$path": "c/ServerScriptService"}, "ServerStorage": {"$path": "c/ServerStorage"}, "Lighting": {"$path": "c/Lighting"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "3", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
-    let summary = run::run_only(&args, &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "3");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let started = |side: &str| -> Vec<String> { lines.iter().filter_map(|line| line.strip_prefix(&format!("{side} print: start "))).map(str::to_string).collect() };
@@ -2154,11 +2125,7 @@ fn a_rojo_place_boots_its_run_context_scripts_where_a_session_does() {
 #[test]
 fn a_respawn_stops_the_old_characters_local_scripts() {
     let root = scratch("respawn-scripts");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     write(
         "c/StarterCharacterScripts/L.client.luau",
         r#"local Me = game:GetService("Players").LocalPlayer
@@ -2206,9 +2173,7 @@ print("order", Me:GetAttribute("Seq"))
             "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}, "StarterCharacterScripts": {"$path": "c/StarterCharacterScripts"}},
             "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "2.5", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "2.5");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     for n in 1..=3 {
@@ -2223,16 +2188,12 @@ print("order", Me:GetAttribute("Seq"))
 /// A loopback client's PlayerGui gets StarterGui's guis from its server's spawn only, each once, as a client does: before the
 /// spawn FindFirstChild finds none and WaitForChild waits for the spawn's copy; a respawn copies again only the guis that
 /// reset on spawn, in place of the old ones. Before, a lookup before the spawn copied the gui on the client too (the copy a
-/// story with no server needs, lua/globals.rs missing_child_in), so the spawn's copy made it two (r-interface play's Play scenarios,
+/// story with no server needs, lua/globals.rs missing_child), so the spawn's copy made it two (r-interface play's Play scenarios,
 /// boot/joins: PlayRespawn, PlayHud, PlayHud).
 #[test]
 fn a_loopback_clients_starter_guis_come_once_from_the_spawn() {
     let root = scratch("starter-guis-once");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     write(
         "c/ServerScriptService/Spawn.server.luau",
         r#"local Players = game:GetService("Players")
@@ -2272,9 +2233,7 @@ print("respawn", Names(), Hud.Parent)
             "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}},
             "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "2");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
@@ -2288,11 +2247,7 @@ print("respawn", Names(), Hud.Parent)
 #[test]
 fn a_loopback_clients_character_comes_before_its_reset_guis() {
     let root = scratch("respawn-gui-order");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     write(
         "c/ServerScriptService/Spawn.server.luau",
         r#"local Players = game:GetService("Players")
@@ -2329,9 +2284,7 @@ print(table.concat(Order, ", "))
             "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}},
             "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "2");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
@@ -2343,11 +2296,7 @@ print(table.concat(Order, ", "))
 fn boot_order(name: &str, files: &[&str]) -> Vec<String> {
     let root = scratch(name);
     let logger = "print('start', script:GetFullName())";
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     let mut services: Vec<String> = Vec::new();
     for file in files {
         let (dir, script) = file.rsplit_once('/').unwrap();
@@ -2374,10 +2323,8 @@ fn boot_order(name: &str, files: &[&str]) -> Vec<String> {
         .collect();
     tree.push(r#""StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}, "StarterCharacterScripts": {"$path": "c/StarterCharacterScripts"}}"#.into());
     write("default.project.json", &format!(r#"{{"name": "Order", "tree": {{"$className": "DataModel", {}}}}}"#, tree.join(", ")));
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
     // (the spawn's copies start 0.7 s on)
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "0.3", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "0.3");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let player = lines.iter().find_map(|line| line.strip_prefix("client print: start Players.")).and_then(|rest| rest.split('.').next()).unwrap_or("?").to_string();
@@ -2441,11 +2388,7 @@ fn a_client_starts_a_places_scripts_in_a_sessions_order() {
 #[test]
 fn what_replicated_first_turns_off_does_not_start_at_the_load() {
     let root = scratch("boot-off");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     write("c/ReplicatedFirst/A.client.luau", "task.defer(function()\n\tworkspace.W.Enabled = false\n\tgame:GetService('ReplicatedStorage').Q.Parent = nil\nend)");
     for (dir, name) in [("ReplicatedStorage", "Q"), ("Workspace", "W"), ("Workspace", "Z")] {
         write(&format!("c/{dir}/{name}.server.luau"), "print('start', script.Name)");
@@ -2455,9 +2398,7 @@ fn what_replicated_first_turns_off_does_not_start_at_the_load() {
         "default.project.json",
         r#"{"name": "Off", "tree": {"$className": "DataModel", "ReplicatedFirst": {"$path": "c/ReplicatedFirst"}, "ReplicatedStorage": {"$path": "c/ReplicatedStorage"}, "Workspace": {"$path": "c/Workspace"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "0.2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "0.2");
     let lines = lines(&summary);
     let started: Vec<&String> = lines.iter().filter(|line| line.starts_with("client print: start")).collect();
     assert_eq!(started, ["client print: start Z"], "{lines:?}");
@@ -2470,11 +2411,7 @@ fn what_replicated_first_turns_off_does_not_start_at_the_load() {
 #[test]
 fn a_clients_replicated_first_starts_before_its_game_loads() {
     let root = scratch("boot-loaded");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     let lib = "local function L(Text) print('trace', script:GetFullName(), Text, game:IsLoaded()) end\n";
     let client = r#"{"properties": {"RunContext": "Client"}}"#;
     let a = "L('start')\ngame.Loaded:Connect(function() L('Loaded A1') end)\ngame.Loaded:Connect(function() L('Loaded A2') end)\ntask.defer(function() L('defer A') end)\ntask.wait()\nL('wait')";
@@ -2495,9 +2432,7 @@ fn a_clients_replicated_first_starts_before_its_game_loads() {
             "Workspace": {"$path": "c/Workspace"}, "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}},
             "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "1", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "1");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let player = lines.iter().find_map(|line| line.strip_prefix("client print: trace Players.")).and_then(|rest| rest.split('.').next()).unwrap_or("?").to_string();
@@ -2535,11 +2470,7 @@ fn a_clients_replicated_first_starts_before_its_game_loads() {
 #[test]
 fn replicated_first_starts_in_a_place_that_has_not_arrived() {
     let root = scratch("boot-rf-tree");
-    let write = |path: &str, text: &str| {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |path: &str, text: &str| write_file(&root, path, text);
     let a = r#"local Players = game:GetService("Players")
 local LP = Players.LocalPlayer
 local CS = game:GetService("CollectionService")
@@ -2582,9 +2513,7 @@ task.defer(function() L("defer A") end)
             "StarterPlayer": {"$properties": {"CameraMaxZoomDistance": 50}, "StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}}, "StarterPack": {"$path": "c/StarterPack"},
             "Teams": {"Red": {"$className": "Team", "$properties": {"TeamColor": {"BrickColor": 21}, "AutoAssignable": true}}}}}"#,
     );
-    let project = root.join("default.project.json").to_string_lossy().into_owned();
-    let words: Vec<String> = ["--rojo", &project, "--seconds", "0.2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--rojo", &root.join("default.project.json"), "0.2");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let traced: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: trace ")).collect();
@@ -2633,8 +2562,7 @@ game.Loaded:Wait()
 print("trace", "loaded", Kids(workspace), Kids(Storage), Storage.Remotes.Ping.ClassName)
 "#;
     std::fs::write(root.join("ReplicatedFirst/A.client.luau"), a).unwrap();
-    let words: Vec<String> = ["--roots", &root.to_string_lossy(), "--seconds", "0.2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let summary = run_project("--roots", &root, "0.2");
     let lines = lines(&summary);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let traced: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: trace ")).collect();
@@ -3174,7 +3102,7 @@ impl DrawnMaterials {
 /// looked at again only when they came, left or were renamed: not on a still frame, nor for what else the world gains.
 #[test]
 fn a_clients_recording_follows_its_materials_as_scripts_change_them() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, lua::globals::CallOutcome, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    use crate::{Options, RunContext, lua::globals::CallOutcome, mount::ProjectSpec, record::{Recorder, StreamOptions}};
     use rbx_dom_weak::types::Enum;
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
     const STEPS: &[(&str, &str)] = &[
@@ -3209,11 +3137,7 @@ fn a_clients_recording_follows_its_materials_as_scripts_change_them() {
 
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
     let spec = ProjectSpec { snapshots: vec![place.to_string_lossy().into_owned()], ..ProjectSpec::default() };
-    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-    loopback::ready_client(&engine);
-    let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
-    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
-    loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    let client = linked(false, &options, &spec);
     run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
     let recorder = Recorder::install(&client.engine, 60.0);
     recorder.stream_with(StreamOptions::default());
@@ -3540,8 +3464,10 @@ end
         }
     };
     let added = "BloomEffect:Bloom:true:0:24:0.95 ColorGradingEffect:ColorGrading:true:Retro";
-    check("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, Vec::new())), added, Some("1.98125"));
-    check("no Technology saved", &run_place(&save("none.rbxl", None, false, Vec::new())), added, Some("1.98125"));
+    let compatibility = run_place(&save("compatibility.rbxl", Some(2), false, Vec::new()));
+    check("Compatibility", &compatibility, added, Some("1.98125"));
+    let unsaved = run_place(&save("none.rbxl", None, false, Vec::new()));
+    check("no Technology saved", &unsaved, added, Some("1.98125"));
     let disabled = || InstanceBuilder::new("BloomEffect").with_name("SavedBloom").with_property("Enabled", false).with_property("Intensity", 0.4f32);
     check(
         "Compatibility with a saved disabled Bloom",
@@ -3572,7 +3498,8 @@ end
         let line = read.iter().find(|line| line.starts_with(&format!("{side} print: {side} ["))).expect("Lighting's children");
         assert!(line.contains("ColorGradingEffect:ColorGrading:true:Retro") && line.contains("BloomEffect:Bloom:true:0:24:0.95"), "a ColorCorrection counts for neither: {line}");
     }
-    check("Compatibility with the marker", &run_place(&save("marked.rbxl", Some(2), true, Vec::new())), "", None);
+    let marked = run_place(&save("marked.rbxl", Some(2), true, Vec::new()));
+    check("Compatibility with the marker", &marked, "", None);
     // (the attributes Studio leaves: the marker and the file's Technology everywhere, Legacy as 1 and none as 2; Compatibility's
     // backups of what it had)
     let attributes = |label: &str, read: &[String], wanted: &str| {
@@ -3580,14 +3507,15 @@ end
             assert!(has(read, &format!("{side} print: {side} attributes {wanted}")), "{label}: the {side}'s attributes {wanted}: {read:?}");
         }
     };
-    attributes("Compatibility", &run_place(&save("compatibility.rbxl", Some(2), false, Vec::new())), "true 2 true 1 0");
-    attributes("no Technology saved", &run_place(&save("none.rbxl", None, false, Vec::new())), "true 2 true 1 0");
-    attributes("Legacy", &run_place(&save("legacy.rbxl", Some(0), false, Vec::new())), "true 1 nil nil nil");
-    attributes("Voxel", &run_place(&save("voxel.rbxl", Some(1), false, Vec::new())), "true 1 nil nil nil");
-    attributes("Future", &run_place(&save("future.rbxl", Some(4), false, Vec::new())), "true 4 nil nil nil");
-    attributes("the marker", &run_place(&save("marked.rbxl", Some(2), true, Vec::new())), "true nil nil nil nil");
-    for technology in [0, 1, 3, 4, 5] {
-        check(&format!("Technology {technology}"), &run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, Vec::new())), "", None);
+    attributes("Compatibility", &compatibility, "true 2 true 1 0");
+    attributes("no Technology saved", &unsaved, "true 2 true 1 0");
+    attributes("the marker", &marked, "true nil nil nil nil");
+    for (technology, left) in [(0, Some(("Legacy", "true 1 nil nil nil"))), (1, Some(("Voxel", "true 1 nil nil nil"))), (3, None), (4, Some(("Future", "true 4 nil nil nil"))), (5, None)] {
+        let read = run_place(&save(&format!("technology-{technology}.rbxl"), Some(technology), false, Vec::new()));
+        check(&format!("Technology {technology}"), &read, "", None);
+        if let Some((label, wanted)) = left {
+            attributes(label, &read, wanted);
+        }
     }
 }
 
@@ -4394,15 +4322,8 @@ fn run_bundles_in(name: &str, harness: &str, mount: &str, extra: &[&str], second
     let (dir, root, files) = bundle_project(name);
     let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let host = bundle_host(files, &fetched);
-    let file = dir.join("Harness.luau");
-    std::fs::write(&file, harness).unwrap();
-    let mut words: Vec<String> = ["--harness", &file.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", seconds, "--assets-at", mount, "--assets", "Models"].iter().map(|s| s.to_string()).collect();
-    if loopback {
-        words.extend(["--run-context".to_string(), "loopback".to_string()]);
-    }
-    words.extend(extra.iter().map(|s| s.to_string()));
-    let args = run::parse(&words, false).unwrap();
-    let (done, emulator) = run::execute(&args, &host, false).unwrap();
+    let extra = [&["--seconds", seconds, "--assets-at", mount][..], extra].concat();
+    let (done, emulator) = execute_on(&dir, &root, &host, harness, loopback, &extra);
     let fetched = fetched.borrow().clone();
     (done, emulator, fetched, dir)
 }
@@ -4454,10 +4375,19 @@ fn bundle_host_as(
     }
 }
 
-/// `r-engine run` of the harness `text` (a plain run, or a loopback one) on the project at `root`, with `host`'s bundles mounted at
-/// ReplicatedStorage.Library: its summary's lines, and the emulator
+/// [`execute_on`]: its summary's lines, and the emulator
 #[cfg(feature = "bundles")]
 fn run_on(dir: &Path, root: &Path, host: &Host, text: &str, loopback: bool, extra: &[&str]) -> (Vec<String>, crate::Emulator) {
+    let (done, emulator) = execute_on(dir, root, host, text, loopback, extra);
+    let mut lines = lines(&done.summary);
+    lines.insert(0, format!("status {}", done.summary["status"].as_str().unwrap_or("?")));
+    (lines, emulator)
+}
+
+/// `r-engine run` of the harness `text` (a plain run, or a loopback one) on the project at `root`, with `host`'s bundles mounted at
+/// ReplicatedStorage.Library
+#[cfg(feature = "bundles")]
+fn execute_on(dir: &Path, root: &Path, host: &Host, text: &str, loopback: bool, extra: &[&str]) -> (run::Done, crate::Emulator) {
     // (`--assets-at` and `--seconds` among `extra` take the place of the defaults)
     let harness = dir.join(format!("Harness-{}.luau", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
     std::fs::write(&harness, text).unwrap();
@@ -4470,10 +4400,7 @@ fn run_on(dir: &Path, root: &Path, host: &Host, text: &str, loopback: bool, extr
     }
     words.extend(extra.iter().map(|s| s.to_string()));
     let args = run::parse(&words, false).unwrap();
-    let (done, emulator) = run::execute(&args, host, false).unwrap();
-    let mut lines = lines(&done.summary);
-    lines.insert(0, format!("status {}", done.summary["status"].as_str().unwrap_or("?")));
-    (lines, emulator)
+    run::execute(&args, host, false).unwrap()
 }
 
 /// The manifest of [`bundle_project`]'s project at `root`, rewritten to pin an asset version (ids from `base`) for each of `keys`
@@ -4499,12 +4426,8 @@ fn fresh_asset_ids() -> u64 {
 #[cfg(feature = "bundles")]
 #[test]
 fn bundles_stay_lazy_and_the_server_imports_what_either_side_looks_at() {
-    let (dir, root, files) = bundle_project("bundles");
-    let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let host = bundle_host(files, &fetched);
-    let harness = dir.join("Bundles.luau");
-    std::fs::write(
-        &harness,
+    let (done, emulator, fetched, _dir) = run_bundles(
+        "bundles",
         r##"
 local Storage = game:GetService("ReplicatedStorage")
 return {
@@ -4547,11 +4470,9 @@ return {
 	end,
 }
 "##,
-    )
-    .unwrap();
-    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1", "--run-context", "loopback", "--assets-at", "ReplicatedStorage.Library", "--assets", "Models"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
-    let (done, emulator) = run::execute(&args, &host, false).unwrap();
+        "ReplicatedStorage.Library",
+        &[],
+    );
     let lines = lines(&done.summary);
     assert_eq!(done.summary["status"], "ok", "{lines:?}");
     assert!(has(&lines, "client print: client touched Model true 4, 5, 6 5 true 2 true"), "{lines:?}");
@@ -4560,15 +4481,10 @@ return {
     assert!(has(&lines, "client print: client written 0.5"), "{lines:?}");
     assert!(has(&lines, "client print: client server first Model 0.25 true 5"), "{lines:?}");
     // fetched in the order looked at, each once: nothing at the join, the untouched one never
-    assert_eq!(*fetched.borrow(), ["Models/Machines/Touched", "Models/Items/_Loose", "Models/Machines/ServerFirst"], "fetched");
+    assert_eq!(fetched, ["Models/Machines/Touched", "Models/Items/_Loose", "Models/Machines/ServerFirst"], "fetched");
     let (_, server) = emulator.engine.peer_server().unwrap();
     let client = &emulator.engine;
-    let untouched = |engine: &crate::Engine| {
-        let state = engine.state.borrow();
-        let storage = crate::services::find_service(engine, engine.world().game, "ReplicatedStorage").unwrap();
-        let machines = ["Library", "Models", "Machines"].iter().try_fold(storage, |at, name| state.dom.find_child(at, name.as_bytes())).unwrap();
-        state.dom.find_child(machines, b"Untouched").unwrap()
-    };
+    let untouched = |engine: &crate::Engine| at_path(engine, "ReplicatedStorage", &["Library", "Models", "Machines", "Untouched"]).unwrap();
     let (server_untouched, client_untouched) = (untouched(&server), untouched(client));
     for (side, engine, id) in [("server", &server, server_untouched), ("client", client, client_untouched)] {
         let state = engine.state.borrow();
@@ -4578,7 +4494,7 @@ return {
     }
     assert!(server.state.borrow().project.model_assets.waits_at(server_untouched), "the server's untouched bundle waits no more");
     assert!(client.state.borrow().project.model_assets.waits_remotely(client_untouched), "the client's copy waits no more");
-    assert_eq!(crate::loopback::counterpart(client, client_untouched), Some(server_untouched));
+    assert_eq!(client.loopback().unwrap().bridge.ids.borrow().map(crate::loopback::Side::Server, client_untouched), Some(server_untouched));
     drop(server);
     drop(emulator);
 }
@@ -4588,20 +4504,12 @@ return {
 #[cfg(feature = "bundles")]
 #[test]
 fn a_bundle_waiting_in_a_world_is_imported_at_the_join() {
-    let (dir, root, files) = bundle_project("bundles-world");
-    let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let host = bundle_host(files, &fetched);
-    let harness = dir.join("World.luau");
-    std::fs::write(&harness, "return { Server = function(Context) end, Client = function(Context) print('@done') end }").unwrap();
-    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1", "--run-context", "loopback", "--assets-at", "Workspace.Library", "--assets", "Models"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
-    let (done, emulator) = run::execute(&args, &host, false).unwrap();
+    let (done, emulator, fetched, _dir) = run_bundles("bundles-world", "return { Server = function(Context) end, Client = function(Context) print('@done') end }", "Workspace.Library", &[]);
     assert_eq!(done.summary["status"], "ok", "{:?}", lines(&done.summary));
-    assert_eq!(fetched.borrow().len(), 7, "every bundle in the Workspace was imported at the join: {:?}", fetched.borrow());
+    assert_eq!(fetched.len(), 7, "every bundle in the Workspace was imported at the join: {fetched:?}");
     let client = &emulator.engine;
+    let untouched = at_path(client, "Workspace", &["Library", "Models", "Machines", "Untouched"]).unwrap();
     let state = client.state.borrow();
-    let machines = ["Library", "Models", "Machines"].iter().try_fold(client.world().workspace, |at, name| state.dom.find_child(at, name.as_bytes())).unwrap();
-    let untouched = state.dom.find_child(machines, b"Untouched").unwrap();
     let instance = state.dom.at(untouched);
     assert_eq!(&*client.reflection.class(instance.class).name, "Model", "the client's copy is the bundle's root");
     assert!(!instance.has(crate::dom::flags::BUNDLE_ROOT) && instance.children.len() == 2, "the client's copy is whole");
@@ -4927,7 +4835,7 @@ return {
     assert_eq!(fetched.iter().filter(|key| *key == "Models/Machines/Broken").count(), 1, "{fetched:?}");
     let (_, server) = emulator.engine.peer_server().unwrap();
     let machine = at_path(&server, "ReplicatedStorage", &["Library", "Models", "Machines", "ServerFirst"]).unwrap();
-    let copy = crate::loopback::counterpart(&server, machine);
+    let copy = server.loopback().unwrap().bridge.ids.borrow().map(crate::loopback::Side::Client, machine);
     assert!(copy.is_none_or(|copy| emulator.engine.state.borrow().dom.get(copy).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED) && instance.children.is_empty())), "the destroyed copy took the bundle");
     drop(server);
     drop(emulator);
@@ -5129,9 +5037,10 @@ fn a_loopback_client_asking_for_a_manifest_alias_gets_the_alias() {
     std::fs::write(&manifest, "return {\n\t[\"Models/Racing/Steed\"] = { AliasOf = \"Models/Machines/Touched\" },\n\t[\"Models/Parade/Pony\"] = { AliasOf = \"Models/Machines/Untouched\" },\n}\n").unwrap();
     let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let host = bundle_host(files, &fetched);
-    let harness = dir.join("Alias.luau");
-    std::fs::write(
-        &harness,
+    let (done, emulator) = execute_on(
+        &dir,
+        &root,
+        &host,
         r##"
 local Storage = game:GetService("ReplicatedStorage")
 return {
@@ -5157,11 +5066,9 @@ return {
 	end,
 }
 "##,
-    )
-    .unwrap();
-    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1", "--assets-at", "ReplicatedStorage.Library", "--assets", "Models", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
-    let (done, emulator) = run::execute(&args, &host, false).unwrap();
+        true,
+        &[],
+    );
     let lines = lines(&done.summary);
     assert_eq!(done.summary["status"], "ok", "{lines:?}");
     assert!(has(&lines, "client print: client steed Model Steed Racing 2 Body 5 true"), "{lines:?}");
@@ -5219,12 +5126,8 @@ fn a_bundle_whose_tags_cannot_be_read_is_warned_and_noted() {
     let machine = files.iter().find(|(key, _)| key == "Models/Machines/Touched").map(|(_, file)| file.clone()).unwrap();
     let fetched = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let host = bundle_host(files, &fetched);
-    let harness = dir.join("Harness.luau");
-    std::fs::write(&harness, "return function(Context) print('tagged', #game:GetService('CollectionService'):GetTagged('Machine')) print('@done') end").unwrap();
-    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1", "--assets-at", "ReplicatedStorage.Library", "--assets", "Models"].iter().map(|s| s.to_string()).collect();
-    let args = run::parse(&words, false).unwrap();
     crate::files::start_noting();
-    let (done, emulator) = run::execute(&args, &host, false).unwrap();
+    let (done, emulator) = execute_on(&dir, &root, &host, "return function(Context) print('tagged', #game:GetService('CollectionService'):GetTagged('Machine')) print('@done') end", false, &[]);
     let noted = crate::files::stop_noting();
     let lines = lines(&done.summary);
     assert_eq!(done.summary["status"], "ok", "{lines:?}");
@@ -5645,8 +5548,7 @@ return {{
 
 /// A loopback client leaving (Context.Leave) takes its player's character with it on the server, as a leave does
 /// (services/players.rs): CharacterRemoving there, the character out of the Workspace and Character nil before PlayerRemoving,
-/// the character destroyed a second on; the server's scripts pay nothing for it (it is the engine's own step). The
-/// character used to stay in the server's Workspace with Character still set.
+/// the character destroyed a second on; the server's scripts pay nothing for it (it is the engine's own step).
 #[test]
 fn a_loopback_client_leaving_takes_its_character_with_it() {
     let summary = run_pair(
@@ -5747,8 +5649,7 @@ return {
 
 /// What the other side sent runs at the receiving side's frame start, before PreAnimation, and reads that side's last frame's
 /// time() (the time() of its Heartbeat before), equal to its DistributedGameTime: a RemoteEvent's handlers, a RemoteFunction's
-/// callback and the call's return, on both sides (Studio 0.747, tools/parity/probes/loopback/remote_time.luau); r-engine read the
-/// frame's time() there
+/// callback and the call's return, on both sides (Studio 0.747, tools/parity/probes/loopback/remote_time.luau)
 #[test]
 fn remote_handlers_read_the_last_frames_time() {
     let harness = r##"
@@ -5814,7 +5715,6 @@ return {
 
 /// A loopback client sees another player leave as a real client does: its character's removal first, then CharacterRemoving
 /// and Character's change (from the replicated Character change: services/players.rs set_character), then PlayerRemoving.
-/// It used to fire no CharacterRemoving (the character's removal and Character's change arrived before the player's).
 #[test]
 fn a_loopback_client_sees_another_players_character_leave() {
     let summary = run_pair(
@@ -5858,8 +5758,7 @@ return {
 /// (its character's removal, CharacterRemoving, Character nil, its PlayerGui destroyed, PlayerRemoving of its own player, its
 /// AncestryChanged), and what the server sent in that frame; then it hears nothing more (a later FireClient), and nothing it
 /// sends reaches the server (FireServer; an InvokeServer never returns); it keeps stepping, and the server's InvokeClient waiting
-/// on it raises. Measured in 0.747 sessions of one server and four clients, each leaver's client reporting. The client used to
-/// go on hearing the server, and saw no PlayerRemoving of its own.
+/// on it raises. Measured in 0.747 sessions of one server and four clients, each leaver's client reporting.
 #[test]
 fn a_loopback_client_its_server_took_out_hears_nothing_more() {
     let summary = run_pair(
@@ -6032,8 +5931,7 @@ return {
 
 /// A kicked loopback client hears the server until its connection closes (the first server frame that starts more than a second
 /// after the call), then nothing: never its own leave (no PlayerRemoving, its player still in Players, its character still set),
-/// as a real kicked client heard (services/players.rs kick). It used to see its leave at the next resumption point and go on
-/// hearing the server.
+/// as a real kicked client heard (services/players.rs kick).
 #[test]
 fn a_kicked_loopback_client_hears_nothing_of_its_leave() {
     let summary = run_pair(
@@ -6095,7 +5993,7 @@ return {
 /// the two VMs on one thread interleave their ids, and those orders differ.
 #[test]
 fn a_server_on_its_own_thread_plays_as_on_the_clients() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use crate::{Engine, Options, RunContext, loopback, mount::ProjectSpec};
     let root = project("threaded");
     for (path, text) in [
         (
@@ -6176,12 +6074,7 @@ workspace.ChildAdded:Connect(function(Child) print("client sees", Child.Name, Ch
         let _here = crate::env_track::enter(Some(job));
         assert!(loopback::threads_wanted(&options, 1));
         let client = if threaded {
-            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-            let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-            loopback::ready_client(&engine);
-            let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
-            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
+            linked(true, &options, &spec)
         } else {
             loopback::start(&Engine::new, &options, &spec, loopback::Spec::default(), &|_, _| {}).unwrap()
         };
@@ -6838,7 +6731,7 @@ return {
 /// and one that arrives later
 #[test]
 fn a_recorder_hands_on_the_solids_of_a_server_on_its_own_thread() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec, record::{Recorder, StreamOptions}};
+    use crate::{Options, RunContext, mount::ProjectSpec, record::{Recorder, StreamOptions}};
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{SharedString, Variant, Vector3}};
     let dir = scratch("threaded-solids");
     let harness = dir.join("Solids.luau");
@@ -6863,11 +6756,7 @@ return {
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
     let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
-    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-    loopback::ready_client(&engine);
-    let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
-    loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
+    let client = linked(true, &options, &spec);
     assert!(client.engine.server_threaded());
     run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
     let recorder = Recorder::install(&client.engine, 60.0);
@@ -6944,7 +6833,7 @@ return {
 /// Terrain logs nothing for it.
 #[test]
 fn the_servers_terrain_reaches_its_client() {
-    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
+    use crate::{Options, RunContext, mount::ProjectSpec};
     let dir = scratch("terrain");
     let harness = dir.join("Terrain.luau");
     let source = r##"
@@ -6972,20 +6861,7 @@ return {
     for threaded in [false, true] {
         let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1"))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let spec = ProjectSpec::default();
-        let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
-        loopback::ready_client(&engine);
-        let client = if threaded {
-            let server = loopback::start_threaded(loopback::ThreadedServer { new_engine: std::sync::Arc::new(Engine::new), setup: Box::new(|_| {}) }, &options, &spec).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link_threaded(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        } else {
-            let server = loopback::start_server(&Engine::new, &options, &spec, &|_| {}).unwrap();
-            let client = Emulator::start(engine, &spec).unwrap();
-            loopback::link(server, &client.lua, &client.engine, loopback::Spec::default()).unwrap();
-            client
-        };
+        let client = linked(threaded, &options, &ProjectSpec::default());
         assert_eq!(client.engine.server_threaded(), threaded);
         run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
         let servers = || client.engine.with_server(|_, server| server.state.borrow().terrain.encode()).unwrap();

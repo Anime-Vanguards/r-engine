@@ -453,9 +453,6 @@ inline bool luaE_scriptframe_fast(lua_State* L, CallInfo* ci)
 #define luaE_scriptframe(L, ci) luaE_scriptframe_fast(L, ci)
 #define luaE_scriptwork(L) luaE_scriptframe(L, (L)->ci)
 
-// whether the innermost frame of L is one of the host's own C functions (lua_sethostcfunction)
-LUAI_FUNC bool luaE_hostcall(lua_State* L);
-
 // what a C closure is (kept in its preload byte): LUAE_LIBRARYCFUNCTION, LUAE_HOSTCFUNCTION, or one of a host's engine functions
 // (lua_setenginecfunction), served or not
 #define LUAE_LIBRARYCFUNCTION 1
@@ -474,7 +471,8 @@ inline int luaE_cfunctionkind_fast(Closure* cl)
 // whether frame `ci` is an engine function's that was charged as a script's C call: the host's own Luau it runs is part of that call
 #define luaE_enginecallframe(L, ci) (((ci)->flags & LUA_CALLINFO_WORK_CCALL) && luaE_engineframe(L, ci))
 
-// inline equivalent of `luaE_scriptwork(L) && !luaE_hostcall(L)`: checks Luau frames and already-classified host C frames without walking the stack,
+// whether L does a script's work and its innermost frame is not one of the host's own C functions (lua_sethostcfunction): checks Luau frames and
+// already-classified host C frames without walking the stack,
 // preserving the exact short-circuit classification order when `cl->preload == 0`.
 inline bool luaE_worklib_active(lua_State* L)
 {
@@ -541,7 +539,7 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
 #define luaE_workmarkbit(g, bit) ((g)->workdirty |= luaE_workbit(bit))
 #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
 
-// a script's call of the C closure `ccl` (classified by luaE_hostcall first): a C call (work.ccalls), or for an engine function the
+// a script's call of the C closure `ccl` (classified by luaE_cfunctionkind_fast first): a C call (work.ccalls), or for an engine function the
 // host serves the host call the host's own Luau that stood for it was (work.hostcalls)
 #define luaE_workccall(L, ccl) \
     do \

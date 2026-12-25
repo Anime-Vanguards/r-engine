@@ -8,7 +8,7 @@ use super::*;
 /// enters ([`route`])
 #[doc(hidden)]
 pub fn adopt(server: &Engine, bridge: &Bridge, id: InstanceId, copy: InstanceId) {
-    bridge.ids.borrow_mut().pair_on_server(id, copy);
+    bridge.ids.borrow_mut().pair(id, copy);
     let mut state = server.state.borrow_mut();
     state.dom.at_mut(id).flags |= flags::REPLICATED | flags::SENT;
     if let Some(endpoint) = server.loopback() {

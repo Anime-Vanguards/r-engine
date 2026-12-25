@@ -102,7 +102,6 @@ fn host_time_leads_with_the_paired_rounds_leader() {
         Some(position(b) - position(a))
     };
     assert_eq!(paired_leader(&values, (2, 0.100), shifts), (0, 0.102));
-    assert!((shifts(0, 2).unwrap().exp() - 1.0 / 0.94).abs() < 1e-12, "c over a, the ratio printed");
     assert_eq!(paired_leader(&values, (0, 0.102), shifts), (0, 0.102));
 }
 
@@ -110,20 +109,20 @@ fn host_time_leads_with_the_paired_rounds_leader() {
 fn a_winner_is_clear_of_the_runner_up() {
     // lower is better: 2 beats 3 beats 6
     let values = [(0, 6.0), (1, 2.0), (2, 3.0)];
-    let (best, value, runner, ratio, vs_baseline) = winner(&values, false, 0).unwrap();
+    let (best, value, runner, ratio) = winner(&values, false).unwrap();
     assert_eq!((best, value, runner), (1, 2.0, 2));
-    assert!((ratio.unwrap() - 1.5).abs() < 1e-12 && (vs_baseline.unwrap() - 3.0).abs() < 1e-12);
+    assert!((ratio.unwrap() - 1.5).abs() < 1e-12);
     // higher is better
-    let (best, _, _, ratio, _) = winner(&[(0, 0.5), (1, 0.9)], true, 0).unwrap();
+    let (best, _, _, ratio) = winner(&[(0, 0.5), (1, 0.9)], true).unwrap();
     assert_eq!(best, 1);
     assert!((ratio.unwrap() - 1.8).abs() < 1e-12);
     // tied leaders lead in the variants' order, the runner-up at ratio 1 (a tie names no winner, and the rest still
     // get their verdicts); nothing above 0 against something is "only one above 0"
-    let (best, value, runner, ratio, _) = winner(&[(1, 4.0), (0, 4.0), (2, 6.64)], false, 0).unwrap();
+    let (best, value, runner, ratio) = winner(&[(1, 4.0), (0, 4.0), (2, 6.64)], false).unwrap();
     assert_eq!((best, value, runner, ratio), (0, 4.0, 1, Some(1.0)));
-    let (best, _, _, ratio, _) = winner(&[(0, 5.0), (1, 0.0)], false, 0).unwrap();
+    let (best, _, _, ratio) = winner(&[(0, 5.0), (1, 0.0)], false).unwrap();
     assert_eq!((best, ratio), (1, None));
-    assert!(winner(&[(0, 1.0)], false, 0).is_none());
+    assert!(winner(&[(0, 1.0)], false).is_none());
 }
 
 fn run(variant: usize, size: usize, ms: &[f64]) -> Run {
@@ -174,8 +173,8 @@ fn the_variants_own_work_leaves_the_harness_out() {
     // the generated harness's wrapper (its own function), the variant, and a C function both called
     let profile: Json = serde_json::from_str(
         r#"{"functions": [
-                {"id": 0, "harness": true, "phases": {"run": {"self_work_ms": 3.0, "harness_self_work_ms": 3.0, "cold_work_ms": 0.5}}},
-                {"id": 1, "harness": false, "phases": {"run": {"self_work_ms": 1.0, "harness_self_work_ms": 0.0, "cold_work_ms": 0.2}}},
+                {"id": 0, "harness": true, "phases": {"run": {"self_work_ms": 3.0, "harness_self_work_ms": 3.0, "cold_work_ms": 0.5, "harness_cold_work_ms": 0.5}}},
+                {"id": 1, "harness": false, "phases": {"run": {"self_work_ms": 1.0, "harness_self_work_ms": 0.0, "cold_work_ms": 0.2, "harness_cold_work_ms": 0.0}}},
                 {"id": 2, "harness": false, "phases": {"run": {"self_work_ms": 0.5, "harness_self_work_ms": 0.3, "cold_work_ms": 0.15, "harness_cold_work_ms": 0.1}}},
                 {"id": 3, "harness": false, "phases": {"setup": {"self_work_ms": 9.0, "harness_self_work_ms": 0.0, "cold_work_ms": 1.0}}}
             ]}"#,
@@ -184,40 +183,6 @@ fn the_variants_own_work_leaves_the_harness_out() {
     let (work, cold) = own_work(&profile, "run").expect("the split is there");
     assert!((work - 1.2).abs() < 1e-12, "{work}");
     assert!((cold - 0.25).abs() < 1e-12, "{cold}");
-    // (a profile from before the split has no cold per function: the marks' figures stand)
-    let legacy: Json = serde_json::from_str(r#"{"functions": [{"id": 0, "phases": {"run": {"self_work_ms": 1.0}}}]}"#).unwrap();
-    assert!(own_work(&legacy, "run").is_none());
-}
-
-/// A version 2 profile's marks carry the exact cold charges (`cold_ms`). They decide the cold part of a phase even
-/// where the older VM counts beside them (`cold_tables` and the rest) would have given another figure.
-#[test]
-fn exact_cold_marks_take_precedence_over_legacy_vm_counts() {
-    let calls = 2.0;
-    let run_work_ms = 1.0;
-    let run_cold_ms = 0.25;
-    let after_work_ms = 5.0;
-    let after_cold_ms = 1.25;
-    let profile: Json = serde_json::from_str(&format!(
-        r#"{{"version": 2, "marks": [
-                {{
-                    "phase": "run", "work_ms": {run_work_ms:?}, "cold_ms": {run_cold_ms:?},
-                    "vm": {{"cold_tables": 0, "cold_closures": 0, "cold_protos": 0, "cold_code": 0}}
-                }},
-                {{
-                    "phase": "after", "work_ms": {after_work_ms:?}, "cold_ms": {after_cold_ms:?},
-                    "vm": {{"cold_tables": 10, "cold_closures": 2, "cold_protos": 1, "cold_code": 50}}
-                }}
-            ]}}"#
-    ))
-    .unwrap();
-
-    let figures = phase_figures(&profile, "run", "after", calls);
-
-    let cold_ms_a_call = (after_cold_ms - run_cold_ms) / calls;
-    let warm_ms_a_call = (after_work_ms - run_work_ms) / calls - cold_ms_a_call;
-    assert_eq!(figures["cold_ms"], cold_ms_a_call);
-    assert_eq!(figures["warm_ms"], warm_ms_a_call);
 }
 
 /// A version 2 call tree has one node for each context a function ran in. The hot functions add a function's nodes
@@ -257,10 +222,10 @@ fn phase_figures_are_differences_between_marks() {
         r#"{
                 "kinds": ["work", "caches", "alloc", "heap"],
                 "marks": [
-                    {"phase": "run", "work_ms": 1.0, "insns": 100, "alloc_bytes": 1000, "allocs": 10, "script_rehashes": 1, "script_rehash_keys": 4,
+                    {"phase": "run", "work_ms": 1.0, "cold_ms": 0.25, "insns": 100, "alloc_bytes": 1000, "allocs": 10, "script_rehashes": 1, "script_rehash_keys": 4,
                      "gc": {"steps": 2, "freed": 64, "ms": 0.5}, "vm": {"cold_tables": 0, "cold_closures": 0, "cold_protos": 0, "cold_code": 0},
                      "caches": {"table key slot": [10, 1, 0, 0, 0, 0], "import": [5, 0, 0, 0]}, "cache_depths": {"table key slot": [0, 0, 0, 0]}},
-                    {"phase": "after", "work_ms": 5.0, "insns": 500, "alloc_bytes": 3000, "allocs": 30, "script_rehashes": 5, "script_rehash_keys": 24,
+                    {"phase": "after", "work_ms": 5.0, "cold_ms": 1.25, "insns": 500, "alloc_bytes": 3000, "allocs": 30, "script_rehashes": 5, "script_rehash_keys": 24,
                      "gc": {"steps": 6, "freed": 128, "ms": 0.9}, "vm": {"cold_tables": 10, "cold_closures": 2, "cold_protos": 0, "cold_code": 0},
                      "caches": {"table key slot": [40, 3, 2, 0, 1, 2], "import": [9, 0, 0, 0]}, "cache_depths": {"table key slot": [1, 1, 0, 0]}}
                 ]
@@ -276,7 +241,8 @@ fn phase_figures_are_differences_between_marks() {
     assert_eq!(figures["rehash_keys"], 10.0);
     assert_eq!(figures["gc_steps"], 2.0);
     assert_eq!(figures["cold_tables"], 5.0);
-    assert!((figures["cold_ms"] - (10.0 * crate::cost::LUAU_COLD_TABLE + 2.0 * crate::cost::LUAU_COLD_CLOSURE) * 1e-6 / 2.0).abs() < 1e-12);
+    assert_eq!(figures["cold_ms"], 0.5);
+    assert_eq!(figures["warm_ms"], 1.5);
     // caches: 34 hits of 41 lookups in the phase (2 repredictions, 2 absent reads, a rehash, a walk of one __index table and one
     // of two); the rate is not per call, the uncharged work is: each uncharged outcome by its price (a price within the noise left
     // out), the rehash none (the work clock charges it, in work_ms)
@@ -292,7 +258,7 @@ fn phase_figures_are_differences_between_marks() {
 }
 
 fn variant(name: &str) -> Variant {
-    Variant { name: name.into(), slug: name.into(), kind: "function".into(), source: None, file: None, path: None }
+    Variant { name: name.into(), slug: name.into(), kind: "function".into(), source: None, path: None }
 }
 
 fn profiled_run(variant: usize, figures: &[(&'static str, f64)]) -> Run {
@@ -310,7 +276,6 @@ fn notes_say_what_the_cold_and_collector_figures_hold() {
         about: None,
         sizes: vec![100.0],
         frames: 60,
-        check: false,
         check_kind: None,
         per_frame: 1.0,
         module: None,

@@ -69,8 +69,8 @@ use rustc_hash::FxHashMap;
 
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, instance as core,
-    lua::{Args, Flow, convert, none, raise, values}, services::{getter, method}, value::{ContentValue, Str, Value},
-    world::sound_rules as rules,
+    lua::{Args, Flow, convert, none, raise, values}, services::{getter, in_data_model, method},
+    value::{ContentValue, Str, Value}, world::sound_rules as rules,
 };
 
 #[doc(hidden)]
@@ -82,7 +82,7 @@ pub use r_engine_services::services::audio::in_services;
 pub(crate) use in_kinds::Names;
 use in_kinds::{Action, Curve, Later, Load, Player, Wiring};
 pub(crate) use in_engine::Audio;
-use in_services::{all_of, audio, audio_mut, in_data_model, place_of, read_place, read_places, touched_by};
+use in_services::{all_of, audio, audio_mut, place_of, read_place, read_places, touched_by};
 
 
 const INPUT: &[&str] = &["Input"];
@@ -141,11 +141,6 @@ type AudibilityFn = fn(&State, &Engine, InstanceId, InstanceId) -> f32;
 /// The most values AudioPlayer:GetWaveformAsync gives (measured: 100,000 asked for gives 8,192)
 const WAVEFORM_MOST: usize = 8192;
 
-/// A method's one table result
-fn values_of(table: LuaTable) -> LuaMultiValue {
-    values([LuaValue::Table(table)])
-}
-
 fn alive(state: &State, id: InstanceId) -> bool {
     state.dom.get(id).is_some()
 }
@@ -166,11 +161,6 @@ fn instance_of(state: &State, id: InstanceId, name: NameId) -> Option<InstanceId
 
 fn pins_of(audio: &Audio, state: &State, node: InstanceId) -> Option<(&'static [&'static str], &'static [&'static str])> {
     audio.pins.get(&state.dom.at(node).class).copied()
-}
-
-/// The wires the DOM keeps, oldest first
-fn all_wires(state: &State, names: &Names) -> Vec<InstanceId> {
-    state.dom.tracked_slots(names.wire).map(|slots| slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).collect()).unwrap_or_default()
 }
 
 // Wires
@@ -426,7 +416,7 @@ fn sweep(state: &mut State, reflection: &Reflection) {
     if let Some(audio) = audio_mut(state) {
         audio.swept = true;
     }
-    for wire in all_wires(state, &names) {
+    for wire in all_of(state, names.wire) {
         if audio(state).is_some_and(|audio| audio.wires.contains_key(&wire)) || !in_data_model(state, wire) {
             continue;
         }
@@ -498,7 +488,7 @@ fn moved(state: &mut State, engine: &Engine, id: InstanceId) {
     let under = |state: &State, node: InstanceId| node == id || (!leaf && state.dom.is_descendant_of(node, id));
     let inside = in_data_model(state, id);
     // the wires: their own moves first, then their ends'
-    let wires = all_wires(state, &names);
+    let wires = all_of(state, names.wire);
     let mut moved_wires = Vec::new();
     for &wire in &wires {
         if under(state, wire) {
@@ -1359,17 +1349,9 @@ pub fn graph_voices(state: &State, engine: &Engine) -> Vec<GraphVoice> {
 
 // Install
 
-fn table_of(lua: &Lua, items: impl Iterator<Item = LuaValue>) -> LuaResult<LuaValue> {
-    let table = lua.create_table()?;
-    for (index, item) in items.enumerate() {
-        table.raw_set(index + 1, item)?;
-    }
-    Ok(LuaValue::Table(table))
-}
-
 fn instances(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Result<LuaMultiValue, Flow> {
     let items: Vec<LuaValue> = ids.iter().map(|&id| crate::lua::instance_value(lua, engine, id)).collect::<LuaResult<_>>()?;
-    Ok(values([table_of(lua, items.into_iter())?]))
+    Ok(values([LuaValue::Table(lua.create_sequence_from(items)?)]))
 }
 
 /// The audio graph's behaviours (from world/sound.rs install)
@@ -1417,7 +1399,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
         for (member, list) in [(get_inputs, inputs), (get_outputs, outputs)] {
             if let Some(member) = member {
                 behaviors.add_method(class, member, method(move |lua, _, _, _| {
-                    Ok(values([table_of(lua, list.iter().map(|pin| LuaValue::String(lua.create_string(pin).expect("a pin name"))))?]))
+                    Ok(values([LuaValue::Table(lua.create_sequence_from(list.iter().copied())?)]))
                 }));
             }
         }
@@ -1562,7 +1544,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             let Value::NumberRange(range) = convert::from_lua(args.get(1)) else { return raise("Argument 1 missing or nil") };
             let wanted = args.number(2).unwrap_or(0.0);
             let count = if wanted.is_finite() && wanted >= 0.5 { (wanted.round() as usize).min(WAVEFORM_MOST) } else { 0 };
-            let values = match length {
+            let samples = match length {
                 Some(length) if count > 0 && f64::from(range.min) < length => {
                     let wave = crate::world::sound::asset_file(engine, &asset)
                         .and_then(|file| std::fs::read(file).ok())
@@ -1574,8 +1556,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
                 }
                 _ => Vec::new(),
             };
-            let table = lua.create_sequence_from(values)?;
-            Ok(values_of(table))
+            Ok(values([LuaValue::Table(lua.create_sequence_from(samples)?)]))
         }));
     }
     if let Some(member) = name("Cancel") {
@@ -1660,17 +1641,12 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             set_asset(engine, id, uri);
             Ok(())
         }));
+        let n = names.clone();
+        behaviors.add_getter(player_class, member, getter(move |lua, engine, id| {
+            let uri = asset_of(&engine.state.borrow(), &n, id);
+            Ok(LuaValue::String(lua.create_string(uri.as_bytes())?))
+        }));
     }
-    let n = names.clone();
-    behaviors.add_getter(player_class, names.asset_id, getter(move |lua, engine, id| {
-        let uri = asset_of(&engine.state.borrow(), &n, id);
-        Ok(LuaValue::String(lua.create_string(uri.as_bytes())?))
-    }));
-    let n = names.clone();
-    behaviors.add_getter(player_class, names.asset, getter(move |lua, engine, id| {
-        let uri = asset_of(&engine.state.borrow(), &n, id);
-        Ok(LuaValue::String(lua.create_string(uri.as_bytes())?))
-    }));
     let content_name = names.audio_content;
     behaviors.add_setter(player_class, names.audio_content, Rc::new(move |lua, engine, id, value| {
         // (the property's own cast: a Content and nothing else)
@@ -1696,8 +1672,8 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     let weak: Weak<Engine> = Rc::downgrade(engine);
     let mut hooks = engine.hooks.borrow_mut();
     // (neither looks at a part: a part's motion changes nothing here)
-    hooks.add_non_motion_hook(&[K::Parent as NameId], Box::new(move |state, id, name| {
-        if name != K::Parent as NameId || !relevant(state, id) {
+    hooks.add_non_motion_hook(&[K::Parent as NameId], Box::new(move |state, id, _| {
+        if !relevant(state, id) {
             return;
         }
         if let Some(engine) = weak.upgrade() {
@@ -1712,13 +1688,10 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     let (emitter, listener) = (names.emitter, names.listener);
     let mut own: Vec<NameId> = [emitter, listener].into_iter().flat_map(|class| reflection.class(class).properties.keys().copied()).collect();
     own.retain(|&name| name != K::Parent as NameId);
-    own.sort_unstable();
-    own.dedup();
-    let watched = own.clone();
     let group = names.group;
     hooks.add_non_motion_hook(&own, Box::new(move |state, id, name| {
         let class = state.dom.at(id).class;
-        if (class == emitter || class == listener) && watched.binary_search(&name).is_ok() {
+        if class == emitter || class == listener {
             touched_by(state, id, name == group);
         }
     }));
@@ -1788,7 +1761,7 @@ fn refresh_near(state: &mut State, counts: [usize; 4]) {
 fn listed(state: &State, node: InstanceId, pin: Option<&Str>) -> Vec<InstanceId> {
     let (Some(audio), Some(pin)) = (audio(state), pin) else { return Vec::new() };
     let names = &audio.names;
-    all_wires(state, names)
+    all_of(state, names.wire)
         .into_iter()
         .filter(|wire| {
             let Some(wiring) = audio.wires.get(wire) else { return false };

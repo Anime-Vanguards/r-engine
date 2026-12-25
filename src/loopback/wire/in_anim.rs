@@ -99,11 +99,10 @@ pub fn rebuilt(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId)
 
 /// A Random, TweenInfo, DateTime, User, keypoint or prelude proxy made in the receiver's VM (a value of its own: no handler shares
 /// another's)
-#[doc(hidden)]
-pub fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
+fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
     use crate::lua::types::{LDateTime, LTweenInfo};
     Ok(match wire {
-        Wire::Random(state) => LuaValue::UserData(lua.create_any_userdata(crate::lua::types::random_with_state(engine, *state))?),
+        Wire::Random(state) => LuaValue::UserData(lua.create_any_userdata(crate::lua::types::new_random(engine, *state))?),
         Wire::TweenInfo { time, style, direction, repeats, reverses, delay } => LuaValue::UserData(lua.create_any_userdata(LTweenInfo {
             time: LuaValue::Number(*time),
             easing_style: *style,

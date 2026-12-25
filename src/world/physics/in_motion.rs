@@ -245,14 +245,6 @@ fn rim(shape: &query::Shape, half: Vec3) -> f32 {
     }
 }
 
-/// An anchored assembly is `first` only through the frame it was made in: the frame end clears it as it clears an awake
-/// body's above. An anchored part is never prepared, so it used to stay `first` for good. Unanchoring builds a new
-/// assembly, which is `first` again. `R_ENGINE_ANCHORED_FIRST_FRAME=0` keeps an anchored assembly `first` for good.
-fn anchored_first_frame() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_ANCHORED_FIRST_FRAME, &ON, |value| value != Some("0"))
-}
-
 #[doc(hidden)]
 pub fn angular_stride(m: &mut body::Assembly, spin2: f32, torsion: bool, first: usize) -> usize {
     let rim2 = spin2 * (m.radius * m.radius);
@@ -404,7 +396,7 @@ fn meet_late(scene: &mut Physics, state: &mut State, reflection: &crate::Reflect
     held.dedup();
     let bodies = &scene.bodies;
     let coming: Vec<(InstanceId, broad::Bounds)> = bodies.awake.iter().filter(|&&id| bodies.meta[id].valid && !bodies.meta[id].anchored).filter_map(|&id| {
-        let now = bodies.shapes[bodies.meta[id].shapes.clone()].iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join)?;
+        let now = bodies.shapes[bodies.meta[id].shapes.clone()].iter().map(broad::Bounds::of).reduce(broad::Bounds::join)?;
         let by = bodies.velocity.linear[id] * delta as f32;
         Some((bodies.meta[id].world, now.join(broad::Bounds { lo: now.lo + by, hi: now.hi + by })))
     }).collect();
@@ -468,7 +460,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
             for &id in &scene.reframed {
                 if humanoid::walk::rider_body(&state, id) { continue; }
                 let shapes = &scene.bodies.shapes[scene.bodies.meta[id].shapes.clone()];
-                if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
+                if let Some(bounds) = shapes.iter().map(broad::Bounds::of).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
             }
         }
         scene.edits(engine, &mut state, &setup);
@@ -478,7 +470,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
             for &id in &scene.reframed {
                 if !scene.bodies.live(id) || humanoid::walk::rider_body(&state, id) { continue; }
                 let shapes = &scene.bodies.shapes[scene.bodies.meta[id].shapes.clone()];
-                if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
+                if let Some(bounds) = shapes.iter().map(broad::Bounds::of).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
             }
         }
         let edits = if scene.update_terrain(engine, &state, &setup) { SceneEdits::Other } else { edits };
@@ -566,10 +558,10 @@ impl PhysicsInMotion for Physics {
         let parts = &self.members[..];
         let p = &mut self.pieces;
         p.clear();
-        p.masses.extend(parts.iter().enumerate().map(|(i, &part)| gravity::local_mass(state, setup, i, part)));
+        p.masses.extend(parts.iter().enumerate().map(|(i, &part)| gravity::local_mass::<false>(state, setup, i, part)));
         let mut mass = if carries_visuals {
             // A joint-carried visual can still contribute to its carrier's mass and inertia.
-            gravity::body_with_scratch(state, setup, assembly, &mut self.mass_parts, |i, part| gravity::local_mass(state, setup, i, part))
+            gravity::body_with_scratch(state, setup, assembly, &mut self.mass_parts, |i, part| gravity::local_mass::<false>(state, setup, i, part))
         } else {
             gravity::body_with_scratch(state, setup, parts, &mut self.mass_parts, |i, _| p.masses[i])
         };
@@ -911,7 +903,7 @@ impl PhysicsInMotion for Physics {
             let masses = &b.part_mass[range.clone()];
             let mut body = if b.meta[id].visual_parts != 0 && !b.meta[id].anchored {
                 let assembly = joints::assembly_parts(state, &engine.reflection, b.meta[id].root);
-                gravity::body_with_scratch(state, setup, &assembly, &mut self.mass_parts, |i, part| gravity::local_mass(state, setup, i, part))
+                gravity::body_with_scratch(state, setup, &assembly, &mut self.mass_parts, |i, part| gravity::local_mass::<false>(state, setup, i, part))
             } else {
                 gravity::body_with_scratch(state, setup, parts, &mut self.mass_parts, |i, _| masses[i])
             };
@@ -1579,10 +1571,11 @@ impl PhysicsInMotion for Physics {
             m.first = false;
         }
         if self.sleep_changed { b.compact_awake(&self.sleep); }
-        let clear = anchored_first_frame();
+        // An anchored assembly is `first` only through the frame it was made in. It is never prepared, so the loop above
+        // doesn't clear it. Unanchoring builds a new assembly, which is `first` again.
         for index in 0..b.anchored_born.len() {
             let id = b.anchored_born[index];
-            if clear && b.live(id) && b.meta[id].anchored { b.meta[id].first = false; }
+            if b.live(id) && b.meta[id].anchored { b.meta[id].first = false; }
         }
         b.anchored_born.clear();
     }

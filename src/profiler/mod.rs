@@ -82,7 +82,7 @@ use crate::Engine;
 
 #[doc(hidden)]
 pub use r_engine_base::profiler::in_base;
-use in_base::{FrameTotals, NodeWork, RESUME_CALLBACKS, instructions};
+use in_base::{FrameTotals, NodeWork, instructions};
 pub use in_base::{
     Config, CpuFrame, Kinds, Mark, Row, Run, SiteWork, Source, Totals, active, cpu_pass, phases_requested,
     profile_arguments, profile_value, requested,
@@ -186,6 +186,14 @@ pub struct State {
 }
 
 impl State {
+    /// The engine's frame, its time, its work and what its scripts asked it to do so far (zeros and None without an engine)
+    fn engine_now(&self) -> (u64, f64, f64, Option<crate::cost::EngineOps>) {
+        let Some(engine) = self.installed.as_ref().and_then(|installed| installed.engine.upgrade()) else { return (0, 0.0, 0.0, None) };
+        let engine_state = engine.state.borrow();
+        let ops = engine_state.sched.touched.borrow().ops();
+        (engine_state.sched.frame, engine_state.sched.now, engine_state.sched.work_total(), Some(ops))
+    }
+
     /// The running counts now ([`Totals`]; None before the VM is installed)
     fn totals(&self) -> Option<Totals> {
         let installed = self.installed.as_ref()?;
@@ -300,7 +308,6 @@ pub fn cancel_state(state: State) {
         let _ = crate::timing::finish_tree();
     }
     let _ = attribution::finish(None);
-    let _ = RESUME_CALLBACKS.try_with(|cb| cb.set(None));
 }
 
 /// Hooks the VM of `lua` (its engine from the Lua's app data) for the running profile: the VM's stepping profile, the
@@ -387,7 +394,6 @@ pub fn install(lua: &Lua) {
             unsafe { vm::set_calls(state, Some(call_hook), std::ptr::null_mut()) };
             // (and where a Luau thread holding a sampled call resumes and stops, so what it runs is booked to it)
             let callbacks = unsafe { &mut *mlua::ffi::lua_callbacks(state) };
-            RESUME_CALLBACKS.set(Some((callbacks.preresume, callbacks.postresume)));
             callbacks.preresume = Some(resume_hook);
             callbacks.postresume = Some(suspend_hook);
         }
@@ -438,33 +444,25 @@ pub fn wants_allocations() -> bool {
 
 /// What the profile reads from the VM, taken while it still runs: the VM's stepping profile, the allocation profile, a
 /// last heap snapshot. A host calls it before its VM goes (r-engine's commands do, at the run's end).
-pub fn collect(lua: &Lua) {
+pub fn collect(_lua: &Lua) {
     let Some((state, kinds)) = with_state(|s| (s.installed.as_ref().map(|installed| installed.state), s.config.kinds)) else { return };
     let Some(state) = state else { return };
     if with_state(|s| s.collected).unwrap_or(true) {
         return;
     }
-    let _ = lua;
     // (the run's end, before the last snapshot's walk)
     let (ended, end_cycles) = (Instant::now(), cpu::thread_cycles());
     if kinds.has(Kinds::HEAP) {
         snapshot("end");
     }
     unsafe { vm::stop(state) };
-    if let Some((preresume, postresume)) = RESUME_CALLBACKS.take() {
+    if kinds.has(Kinds::HW) {
         let callbacks = unsafe { &mut *mlua::ffi::lua_callbacks(state) };
-        callbacks.preresume = preresume;
-        callbacks.postresume = postresume;
+        callbacks.preresume = None;
+        callbacks.postresume = None;
     }
     with_state(|s| {
-        let (frame, seconds, work, ops) = match s.installed.as_ref().and_then(|installed| installed.engine.upgrade()) {
-            Some(engine) => {
-                let engine_state = engine.state.borrow();
-                let ops = engine_state.sched.touched.borrow().ops();
-                (engine_state.sched.frame, engine_state.sched.now, engine_state.sched.work_total(), Some(ops))
-            }
-            None => (0, 0.0, 0.0, None),
-        };
+        let (frame, seconds, work, ops) = s.engine_now();
         let host = ended.duration_since(s.started).as_secs_f64();
         s.end = Some(Mark { phase: "end".into(), frame, seconds, work, host, cycles: end_cycles, totals: s.totals(), engine: ops });
     });
@@ -542,18 +540,11 @@ pub fn phase(name: &str) {
         if let Some(hw) = s.hw.as_mut() {
             hw.read(hw::What::Mark, id);
         }
-        let (frame, seconds, work, ops) = match s.installed.as_ref().and_then(|installed| installed.engine.upgrade()) {
-            Some(engine) => {
-                let engine_state = engine.state.borrow();
-                let ops = engine_state.sched.touched.borrow().ops();
-                (engine_state.sched.frame, engine_state.sched.now, engine_state.sched.work_total(), Some(ops))
-            }
-            None => (0, 0.0, 0.0, None),
-        };
+        let (frame, seconds, work, ops) = s.engine_now();
         let host = now.duration_since(s.started).as_secs_f64();
         let totals = s.totals();
         s.marks.push(Mark { phase: name.to_string(), frame, seconds, work, host, cycles, totals, engine: ops });
-        (s.config.kinds.steps(), s.config.kinds.has(Kinds::HEAP) && s.config.snapshots_at_marks && name != "frames", s.installed.as_ref().map(|installed| (installed.state, id)), before)
+        (s.config.kinds.steps(), s.config.kinds.has(Kinds::HEAP) && name != "frames", s.installed.as_ref().map(|installed| (installed.state, id)), before)
     }) else {
         return;
     };
@@ -585,11 +576,6 @@ pub fn phase(name: &str) {
             });
         }
     }
-}
-
-/// The current phase's id (allocation samples are filed under it)
-pub fn current_phase() -> u32 {
-    with_state(|s| s.phase).unwrap_or(0)
 }
 
 /// A frame begins (scheduler::step): its host time, cycles and totals start here (what ran between frames is not the
@@ -802,8 +788,7 @@ unsafe extern "C-unwind" fn call_hook(_ud: *mut std::ffi::c_void, state: *mut lu
     });
 }
 
-/// The VM's `preresume`: a Luau thread is about to run (hw/mod.rs reads there when it holds a sampled call); then the
-/// callback the counters took the place of
+/// The VM's `preresume`: a Luau thread is about to run (hw/mod.rs reads there when it holds a sampled call)
 unsafe extern "C-unwind" fn resume_hook(state: *mut lua_State) {
     with_state(|s| {
         let phase = s.phase;
@@ -811,16 +796,10 @@ unsafe extern "C-unwind" fn resume_hook(state: *mut lua_State) {
             unsafe { hw.resume(state, phase) };
         }
     });
-    if let Some((Some(previous), _)) = RESUME_CALLBACKS.get() {
-        unsafe { previous(state) };
-    }
 }
 
 /// The VM's `postresume`: a Luau thread stopped (it yielded, returned, or an error ended it)
 unsafe extern "C-unwind" fn suspend_hook(state: *mut lua_State) {
-    if let Some((_, Some(previous))) = RESUME_CALLBACKS.get() {
-        unsafe { previous(state) };
-    }
     with_state(|s| {
         let phase = s.phase;
         if let Some(hw) = s.hw.as_mut() {

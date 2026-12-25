@@ -217,7 +217,7 @@ pub fn attributes_of(instance: &crate::dom::Instance) -> Vec<(Str, Value)> {
 }
 
 /// Per-instance visibility masks across all clients of a multi-client session (bit i = bridge with bit `1 << i`):
-/// `(lacks, stale)` where `lacks & stale == 0`, removed when both become 0. Replaces per-bridge maps so visibility lookups
+/// `(lacks, stale)` where `lacks & stale == 0`, removed when both become 0. Visibility lookups
 /// and hides during [`route`] are O(1) in the client count.
 #[derive(Default)]
 #[doc(hidden)]

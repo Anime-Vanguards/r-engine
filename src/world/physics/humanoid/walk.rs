@@ -578,7 +578,7 @@ pub(in crate::world::physics) fn advance(scene: &mut Physics, state: &State, fra
     }
     if !step.predict::<false>(&mut batch.results, rigs, batch.packed, &mut []) { return false; }
     for runner in &batch.results {
-        if !runner.clear(b, &scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.meets(p)) { return false; }
+        if !runner.clear(b, &scene.broad) || listening && runner.touches(b) || scene.placed.iter().any(|&p| runner.region.overlaps(p)) { return false; }
         batch.regions.push((runner.region, runner.reach()));
     }
     if mixed {

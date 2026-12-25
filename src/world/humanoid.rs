@@ -41,14 +41,13 @@
 //!   some direction ends one without an event; death, anchoring and EvaluateStateMachine change nothing about it.
 //! - **Move** sets MoveDirection in the call (and its Changed) for a Humanoid in the DataModel; outside it the call changes nothing.
 //!   The direction with a NaN or an infinite component is none; otherwise each component is held to ±1e6 and the result is its unit
-//!   in float32 (each component times 1 / sqrt of the squared length), none when the squared length is 1e-5 or less. Relative to the
-//!   camera, the Workspace's CurrentCamera's look flattened to the ground and made a unit is forward and (-forward.z, 0, forward.x)
-//!   right: the direction's x goes right and its -z forward, its y is dropped (a camera that looks straight up or down leaves none).
-//!   MoveDirection stays until the next Move, MoveTo or WalkToPoint write, which set it to none after WalkToPoint's Changed (a
-//!   write of the point it holds too, with no WalkToPoint Changed: Studio 0.751, client and server); death, Sit, EvaluateStateMachine and leaving the Workspace leave it, and
-//!   a clone starts without it.
-//!   (tools/parity/probes/humanoid_move.luau; the unit's last bit differs in about 1 direction of 25, and a camera's turn by up to
-//!   1e-6 near a vertical look: docs/engine.md.)
+//!   in float32 (each component times 1 / sqrt of the squared length, made a unit again above length 1), none when the squared length
+//!   is 1e-5 or less. Relative to the camera, the Workspace's CurrentCamera's look flattened to the ground and made a unit is forward
+//!   and (-forward.z, 0, forward.x) right: the direction's x goes right and its -z forward, its y is dropped (a camera that looks
+//!   straight up or down leaves none). MoveDirection stays until the next Move, MoveTo or WalkToPoint write, which set it to none
+//!   after WalkToPoint's Changed (a write of the point it holds too, with no WalkToPoint Changed: Studio 0.751, client and server);
+//!   death, Sit, EvaluateStateMachine and leaving the Workspace leave it, and a clone starts without it.
+//!   (tools/parity/probes/humanoid_move.luau; a camera's turn differs by up to 1e-6 near a vertical look: docs/engine.md.)
 //! - **Jump** is kept as written until the step takes it: every move to another state at the step sets it false first (after Sit and
 //!   PlatformStand go off, before a death's joints and the events), the first step's too. A Humanoid this side moves jumps at its
 //!   step when Jump is set, its root's assembly holds no anchored part now, it stands (Running, Seated or PlatformStanding), Jumping
@@ -265,8 +264,7 @@ fn look_again(state: &mut State, holder: InstanceId) {
 }
 
 fn torso_name(state: &State, names: &Names, id: InstanceId) -> &'static [u8] {
-    let rig = state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum);
-    if rig.is_some() && rig == names.r15 { b"UpperTorso" } else { b"Torso" }
+    if is_r15(state, names, id) { b"UpperTorso" } else { b"Torso" }
 }
 
 /// Whether the Humanoid's torso is in Terrain water.
@@ -881,7 +879,7 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
         if engine.options.physics && from != to && let Some(root) = frame.root {
             let (r15, breaks) = {
                 let state = engine.state.borrow();
-                (state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15, state.dom.boolean(id, names.break_joints) != Some(false))
+                (is_r15(&state, names, id), state.dom.boolean(id, names.break_joints) != Some(false))
             };
             ragdoll::set_collisions(engine, id, r15, to, (to == DEAD && breaks).then_some(root));
         }
@@ -1050,7 +1048,7 @@ pub(super) fn root_part(state: &State, reflection: &Reflection, id: InstanceId) 
 }
 
 fn rig_parts(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> (bool, [Option<InstanceId>; 2]) {
-    let is_r15 = state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum).is_some_and(|rig| Some(rig) == names.r15);
+    let is_r15 = is_r15(state, names, id);
     let legs = if is_r15 { [None; 2] } else {
         [b"Left Leg".as_slice(), b"Right Leg".as_slice()].map(|name| state.dom.at(id).parent.and_then(|m| part_named(state, reflection, names, m, name)))
     };
@@ -1568,8 +1566,7 @@ pub(super) fn install(engine: &Rc<Engine>) {
                 match leg {
                     None => root_of(&state, &engine.reflection, &n, id),
                     Some((r6, r15)) => state.dom.at(id).parent.and_then(|holder| {
-                        let rig = state.dom.raw_get(id, n.rig_type).and_then(Value::as_enum);
-                        part_named(&state, &engine.reflection, &n, holder, if rig.is_some() && rig == n.r15 { r15 } else { r6 })
+                        part_named(&state, &engine.reflection, &n, holder, if is_r15(&state, &n, id) { r15 } else { r6 })
                     }),
                 }
             };
@@ -1657,9 +1654,8 @@ fn property_changed(state: &mut State, reflection: &Reflection, names: &Names, i
         return;
     }
     let health = name == K::Health as NameId;
-    let max = name == K::MaxHealth as NameId;
     let point = name == K::WalkToPoint as NameId;
-    if !(health || max || point) || state.dom.at(id).class != names.humanoid {
+    if state.dom.at(id).class != names.humanoid {
         return;
     }
     if point {

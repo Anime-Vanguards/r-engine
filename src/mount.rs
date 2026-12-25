@@ -1,4 +1,4 @@
-//! Mounting a project (what `runtime/main.luau` mounted before a story): Engine.Start, Studio
+//! Mounting a project: Engine.Start, Studio
 //! snapshots, the Rojo roots (or a Rojo project file's tree), data roots, explicit mounts, package
 //! stand-ins, the local player joining, the place's Studio hierarchy and the manifest bundles.
 //!

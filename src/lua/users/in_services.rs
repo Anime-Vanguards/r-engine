@@ -26,7 +26,7 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }))?;
     let e = engine.clone();
     let dotted = to_string.clone();
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         if let (Some(user), LuaValue::String(key)) = (of(args.get(0)), args.get(1)) {
             match &*key.as_bytes() {
@@ -70,7 +70,7 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromId",
-        wrapped(lua, engine, "fromId", move |lua, args| {
+        wrapped(lua, "fromId", move |lua, args| {
             let args = Args::new(args);
             if !matches!(args.len(), 1 | 3) {
                 return raise("Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).");
@@ -89,7 +89,7 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromString",
-        wrapped(lua, engine, "fromString", move |lua, args| {
+        wrapped(lua, "fromString", move |lua, args| {
             let args = Args::new(args);
             // (no text, nil, reads as an empty one; a number as its text)
             let text = match args.get(0) {

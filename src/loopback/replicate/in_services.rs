@@ -1,6 +1,7 @@
 //! What the crate `services` has of `loopback::replicate`, which itself is in `sync`
 
 use super::*;
+use crate::dom::cframe_bits_eq;
 
 /// A copy's property that holds an instance, as the copy is made: the client's copy of the server's `target`, or nil until that
 /// arrives ([`Unresolved`])
@@ -99,26 +100,6 @@ fn loopback_share_plan_enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
 }
 
-#[inline]
-fn cframe_bits_eq(a: &rbx_dom_weak::types::CFrame, b: &rbx_dom_weak::types::CFrame) -> bool {
-    let ap = a.position;
-    let bp = b.position;
-    let ao = a.orientation;
-    let bo = b.orientation;
-    ap.x.to_bits() == bp.x.to_bits()
-        && ap.y.to_bits() == bp.y.to_bits()
-        && ap.z.to_bits() == bp.z.to_bits()
-        && ao.x.x.to_bits() == bo.x.x.to_bits()
-        && ao.x.y.to_bits() == bo.x.y.to_bits()
-        && ao.x.z.to_bits() == bo.x.z.to_bits()
-        && ao.y.x.to_bits() == bo.y.x.to_bits()
-        && ao.y.y.to_bits() == bo.y.y.to_bits()
-        && ao.y.z.to_bits() == bo.y.z.to_bits()
-        && ao.z.x.to_bits() == bo.z.x.to_bits()
-        && ao.z.y.to_bits() == bo.z.y.to_bits()
-        && ao.z.z.to_bits() == bo.z.z.to_bits()
-}
-
 fn can_share_plan_props(
     state: &State,
     reflection: &Reflection,
@@ -128,7 +109,7 @@ fn can_share_plan_props(
     table: &crate::project::PlanProps,
     node: u32,
 ) -> bool {
-    if crate::world::sound::has_copy_read(state, class, id) {
+    if crate::world::sound::copy_read(state, class, id).is_some() {
         return false;
     }
     for (name, value) in table.iter(node) {

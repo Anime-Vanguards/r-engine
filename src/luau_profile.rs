@@ -360,8 +360,6 @@ struct WorkSource {
     counters: *const crate::cost::VmCounters,
 }
 
-static ALLOC_ENABLED: AtomicUsize = AtomicUsize::new(0);
-
 #[doc(hidden)]
 pub struct Allocations {
     path: PathBuf,
@@ -523,9 +521,7 @@ pub fn begin_allocations(path: PathBuf, step: u64) {
             stacks: FxHashMap::default(),
         })
     });
-    if !LOCAL_ALLOC_ENABLED.with(|enabled| enabled.replace(true)) {
-        ALLOC_ENABLED.fetch_add(1, Ordering::Relaxed);
-    }
+    LOCAL_ALLOC_ENABLED.with(|enabled| enabled.set(true));
 }
 
 /// The phase of this thread's profile ([`set_phase`]), for another engine's thread to take on ([`begin_beside`]); none without one
@@ -743,8 +739,7 @@ pub fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u
     rows
 }
 
-/// Writes `stack weight` lines to `path` as they go (the profile of a long run is tens of MB: it was
-/// built as one string first, at the end of the run).
+/// Writes `stack weight` lines to `path` as they go (the profile of a long run is tens of MB).
 #[doc(hidden)]
 pub fn write_folded<'a>(path: &std::path::Path, rows: impl IntoIterator<Item = (&'a str, u64)>) -> std::io::Result<()> {
     use std::io::Write;
@@ -760,9 +755,7 @@ impl Drop for ProfileGuard {
         if LOCAL_ENABLED.try_with(|enabled| enabled.replace(false)).unwrap_or(false) {
             ENABLED.fetch_sub(1, Ordering::Relaxed);
         }
-        if LOCAL_ALLOC_ENABLED.try_with(|enabled| enabled.replace(false)).unwrap_or(false) {
-            ALLOC_ENABLED.fetch_sub(1, Ordering::Relaxed);
-        }
+        let _ = LOCAL_ALLOC_ENABLED.try_with(|enabled| enabled.set(false));
         let work_clock = LOCAL_WORK_CLOCK.try_with(|clock| clock.replace(false)).unwrap_or(false);
         WORK_SOURCE.with(|source| *source.borrow_mut() = None);
         SERVER_VM.with(|vm| vm.set(std::ptr::null_mut()));

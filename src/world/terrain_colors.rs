@@ -49,13 +49,14 @@ impl Colors {
             None => raise("Invalid terrain material"),
         }
     }
+}
 
-    #[doc(hidden)]
-    pub fn read(&self, engine: &Engine, terrain: InstanceId) -> MaterialColors {
-        match engine.state.borrow().dom.raw_get(terrain, self.property) {
-            Some(Value::String(bytes)) => MaterialColors::decode(bytes.as_bytes()).unwrap_or_default(),
-            _ => MaterialColors::new(),
-        }
+/// `terrain`'s colours, read from the hidden `property`
+#[doc(hidden)]
+pub fn read(engine: &Engine, terrain: InstanceId, property: NameId) -> MaterialColors {
+    match engine.state.borrow().dom.raw_get(terrain, property) {
+        Some(Value::String(bytes)) => MaterialColors::decode(bytes.as_bytes()).unwrap_or_default(),
+        _ => MaterialColors::new(),
     }
 }
 
@@ -89,11 +90,7 @@ pub fn color(args: &Args) -> Result<Color3, Flow> {
 pub fn material_color(engine: &Engine, terrain: InstanceId, name: &str) -> Option<Color3> {
     let material = TerrainMaterials::from_str(name).ok()?;
     let property = engine.reflection.name_id("MaterialColors")?;
-    let colors = match engine.state.borrow().dom.raw_get(terrain, property) {
-        Some(Value::String(bytes)) => MaterialColors::decode(bytes.as_bytes()).unwrap_or_default(),
-        _ => MaterialColors::new(),
-    };
-    Some(Color3::from(colors.get_color(material)))
+    Some(Color3::from(read(engine, terrain, property).get_color(material)))
 }
 
 /// A colour's channel as the byte that is kept: `floor(c * 256)` as a 32-bit integer (i32::MIN where it is none: infinite, NaN,

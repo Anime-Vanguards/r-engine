@@ -45,14 +45,7 @@ fn loads(iterations: u64, line: *const u64) {
     }
 }
 
-/// `steps` dependent loads along a cycle of pointers
-fn chase(start: *const u64, steps: u64) {
-    unsafe {
-        asm!("2:", "mov {p}, qword ptr [{p}]", "dec {n}", "jnz 2b", p = inout(reg) start => _, n = inout(reg) steps => _, options(nostack, readonly));
-    }
-}
-
-/// `steps` dependent loads along a cycle from `start`, as [`chase`]; where it stopped, for the next call to go on from
+/// `steps` dependent loads along a cycle of pointers from `start`; where it stopped, for the next call to go on from
 fn chase_on(start: *const u64, steps: u64) -> *const u64 {
     let mut at = start;
     unsafe {
@@ -176,7 +169,7 @@ fn l3_verdict(attempts: &[(f64, f64)], memory_cycles: f64) -> (Option<bool>, Str
 fn measure(endpoint: client::Endpoint, counters: &[&str], kernels: &[Kernel]) -> Result<Vec<readings::Counts>, String> {
     let reader = client::Reader::new()?;
     let mut service = client::Client::connect(endpoint)?;
-    let sources: Vec<String> = counters.iter().map(|name| protocol::source_of(name).to_string()).collect();
+    let sources: Vec<String> = counters.iter().map(|name| counters::source_of(name).to_string()).collect();
     let started = service.start(&sources, &[client::current_thread_id()])?;
     for note in &started.notes {
         println!("  note: {note}");
@@ -302,7 +295,7 @@ fn report(counters: &[&str], kernels: &[Kernel], counts: &[readings::Counts], ta
     }
 }
 
-/// Calls of a function that waits on memory (`chase`) between calls of one that computes (`arith`), with readings
+/// Calls of a function that waits on memory (`chase_on`) between calls of one that computes (`arith`), with readings
 /// around one call in `every` of each (a random one of each run of `every` calls, as the VM samples Luau calls): what
 /// each function counted while its sampled calls ran, times `every`, and what ran outside them, its estimate (the
 /// counts outside less `every - 1` times the sampled calls'), with the readings' own counts taken out
@@ -316,7 +309,7 @@ struct Attributed {
 fn attribute(endpoint: client::Endpoint, counters: &[&str], chase_call: &dyn Fn(), arith_call: &dyn Fn(), calls: usize, every: usize) -> Result<Attributed, String> {
     let reader = client::Reader::new()?;
     let mut service = client::Client::connect(endpoint)?;
-    let sources: Vec<String> = counters.iter().map(|name| protocol::source_of(name).to_string()).collect();
+    let sources: Vec<String> = counters.iter().map(|name| counters::source_of(name).to_string()).collect();
     let started = service.start(&sources, &[client::current_thread_id()])?;
     let mut at = Vec::with_capacity(4 * calls + 32);
     for _ in 0..16 {
@@ -397,7 +390,7 @@ pub fn run(endpoint: client::Endpoint) -> i32 {
     let in_order: Vec<u32> = (0..stream_lines as u32).collect();
     let chase_kernel = |name: &str, buffer: &Vec<u64>, steps: u64, checks: Vec<Check>| {
         let start = buffer.as_ptr() as usize;
-        Kernel { name: name.to_string(), unit: "step", units: steps, run: Box::new(move || chase(start as *const u64, steps)), checks }
+        Kernel { name: name.to_string(), unit: "step", units: steps, run: Box::new(move || { chase_on(start as *const u64, steps); }), checks }
     };
     let stream_base = stream.as_ptr() as usize;
     fn stream_kernel<'a>(name: &str, base: usize, order: &'a [u32], checks: Vec<Check>) -> Kernel<'a> {

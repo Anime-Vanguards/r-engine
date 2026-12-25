@@ -12,8 +12,7 @@
 //! - One process appends at a time (the lock on `flush.lock`): it reads what the others appended, leaves out what the
 //!   store already holds, appends its payloads to the payload file and then their records to the index. Nothing
 //!   already written is ever rewritten, moved or removed, so a burst of many processes filling an empty store writes
-//!   each entry once and no process waits for, or maps, a merged copy of the store (the packs of format 2 were merged
-//!   into one every 16 packs, which rewrote the whole store each time).
+//!   each entry once and no process waits for, or maps, a merged copy of the store.
 //! - A reader takes an entry only from a whole index record whose tag matches its bytes and whose payload lies inside
 //!   the payload file, and checks each payload against its record's checksum before handing it out: a payload that
 //!   reads otherwise is a miss, and the entry is stored again by whoever compiles it next (the newest record of a key
@@ -71,7 +70,6 @@ pub(crate) const KIND_SOURCE_STAT: u8 = 6;
 #[doc(hidden)]
 pub const KIND_CLIP: u8 = 9;
 
-const PACK_MAGIC: &[u8; 8] = b"REEMPK01";
 const INDEX_MAGIC: &[u8; 8] = b"REEMIX03";
 /// 3: append-only journals (a payload file and its index), and source stat entries
 #[doc(hidden)]
@@ -742,8 +740,6 @@ pub(crate) fn stat_key(path: &str, stamp: &crate::files::FileStamp) -> EntryKey 
 /// Process-wide store registry keyed by resolved state directory.
 #[doc(hidden)]
 pub static STORES: OnceLock<RwLock<FxHashMap<PathBuf, Arc<Store>>>> = OnceLock::new();
-/// Single-entry fast path for the common case where every engine in a process shares one state dir.
-static PRIMARY_STORE: OnceLock<(PathBuf, Arc<Store>)> = OnceLock::new();
 
 #[doc(hidden)]
 pub fn enabled() -> bool {
@@ -765,7 +761,6 @@ pub fn abi_info() -> &'static ([u8; 32], String) {
         // (`workspace.Gravity`: a field global's chain, which the compiler stopped importing: modules::FIELD_GLOBALS)
         const PROBE: &str = "local v = Vector3.new(1, 2, 3)\nlocal t = typeof(v)\nlocal sub = 2 ^ -1074\nlocal n = math.abs(-1) + os.clock()\nlocal s = script\nlocal r = require\nlocal g = workspace.Gravity\nreturn { v, t, sub, n, s, r, g }\n";
         let mut material = Vec::with_capacity(1024);
-        material.extend_from_slice(PACK_MAGIC);
         material.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
         material.extend_from_slice(env!("CARGO_PKG_VERSION").as_bytes());
         material.push(0);
@@ -809,11 +804,6 @@ pub fn for_state_dir(state_dir: &Path) -> Option<Arc<Store>> {
     if !enabled() {
         return None;
     }
-    if let Some((primary_path, primary)) = PRIMARY_STORE.get() {
-        if primary_path == state_dir {
-            return Some(primary.clone());
-        }
-    }
     let map = STORES.get_or_init(|| RwLock::new(FxHashMap::default()));
     if let Some(found) = map.read().ok().and_then(|m| m.get(state_dir).cloned()) {
         return Some(found);
@@ -821,7 +811,6 @@ pub fn for_state_dir(state_dir: &Path) -> Option<Arc<Store>> {
     let (abi, tag) = abi_info();
     let versioned = state_dir.join("module-store").join(tag);
     let created = Store::open_at(versioned, *abi);
-    let _ = PRIMARY_STORE.set((state_dir.to_path_buf(), created.clone()));
     if let Ok(mut guard) = map.write() {
         let entry = guard.entry(state_dir.to_path_buf()).or_insert_with(|| created.clone());
         return Some(entry.clone());
@@ -846,9 +835,6 @@ pub fn for_repo(repo: &Path) -> Option<Arc<Store>> {
 
 #[doc(hidden)]
 pub fn for_each_store(mut f: impl FnMut(&Store)) {
-    if let Some((_, primary)) = PRIMARY_STORE.get() {
-        f(primary);
-    }
     if let Some(map) = STORES.get() {
         let list: Vec<Arc<Store>> = map.read().map(|m| m.values().cloned().collect()).unwrap_or_default();
         for store in list {

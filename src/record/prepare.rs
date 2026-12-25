@@ -200,10 +200,9 @@ impl Prepared {
             // listings check directory entries and non-source files concurrently (avoids Windows
             // NTFS directory-entry timestamp lag on recently written source files without blocking
             // the job on sequential stat calls).
-            let empty = rustc_hash::FxHashSet::default();
             let (noted_changed, listing_changed) = rayon::join(
                 || noted.changed(),
-                || listings.par_iter().find_any(|listing| !listing.unchanged(&empty)).map(|listing| format!("{} changed", listing.path())),
+                || listings.par_iter().find_any(|listing| !listing.unchanged()).map(|listing| format!("{} changed", listing.path())),
             );
             let _ = sender.send(noted_changed.or(listing_changed));
         });

@@ -3,8 +3,6 @@
 //! stores (StyleRule.Properties for PropertiesSerialize) still reach the engine and its scripts as a 0.747 engine has them.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -19,8 +17,8 @@ use rbx_reflection::{DataType, PropertyKind, PropertySerialization, ReflectionDa
 
 use super::{
     Engine, InstanceId, Options,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    lua as engine_lua,
+    test_script::run_script,
     value::{Str, Value},
 };
 
@@ -35,22 +33,7 @@ fn start() -> (Lua, Rc<Engine>) {
 /// Runs `source` as a script to its end: the output lines ("kind: message").
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    scheduler::run_until(lua, engine, 0.1).unwrap();
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
-    engine.state.borrow().output.entries.iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect()
+    run_script(lua, engine, source, 0.1)
 }
 
 /// rbx-dom's database as a file saved before it migrated these properties has them (an older Studio's save, `rojo build`

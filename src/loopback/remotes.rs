@@ -41,11 +41,10 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Bridge, Endpoint, Side, bridge::Msg, replicate::To, wire::{self, Wire}};
+use super::{Bridge, Endpoint, Side, bridge::Msg, copier, replicate::To, wire::{self, Wire}};
 use crate::lua::bindable;
 use crate::{
-    Engine, InstanceId, NameId, lua::{Args, Flow, Ret, instance_value, none, raise, values}, signal::SignalId,
-    value::Value,
+    Engine, InstanceId, lua::{Args, Flow, Ret, instance_value, none, raise, values}, signal::SignalId, value::Value,
 };
 
 #[doc(hidden)]
@@ -60,7 +59,7 @@ pub(crate) use in_kinds::LOOPBACK;
 use in_kinds::HeldCall;
 pub use in_engine::Remotes;
 pub use in_sound::fire_on_copies;
-use in_motion::{cached_callback, callback_name, is_loopback_player, mapper, run_callback, send};
+use in_motion::{callback_name, is_loopback_player, mapper, run_callback, send};
 pub use in_motion::{callback_set, connected, connecting, fire_on_client, setting_callback};
 
 fn parentless(engine: &Engine, id: InstanceId) -> bool {
@@ -72,7 +71,6 @@ fn is_player(engine: &Engine, value: &LuaValue) -> Option<InstanceId> {
     engine.reflection.is_a(engine.state.borrow().dom.at(id).class, "Player").then_some(id)
 }
 
-/// The receiving side's handlers of `remote` get `arguments`: queued on the remote when nothing listens
 fn event_name(side: Side) -> &'static str {
     match side {
         Side::Server => "OnServerEvent",
@@ -148,7 +146,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
     }
     drop(behaviors);
     // RemoteFunction: the Luau wrappers raise a callback's error in the caller
-    let call = crate::lua::wrapped(lua, engine, "Invoke", {
+    let call = crate::lua::wrapped(lua, "Invoke", {
         let engine = engine.clone();
         move |lua, args| invoke(lua, &engine, side, Args::new(args))
     })?;
@@ -183,7 +181,7 @@ fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let send = crate::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
         let channel = args.front().and_then(crate::lua::instance_id).ok_or_else(|| LuaError::runtime("SendChat: no channel"))?;
         let to = args.get(1).and_then(crate::lua::instance_id).map_or(To::All, To::Player);
-        let message = wire::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::runtime(bindable::Refused::text(refused)))?;
+        let message = copier::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::runtime(bindable::Refused::text(refused)))?;
         let _ = send_event(&e, channel, message, false, to);
         Ok(())
     })?;
@@ -216,7 +214,7 @@ fn service_arrived(lua: &Lua, engine: &Rc<Engine>, function: &str, channel: Inst
 /// A call's arguments past the first `skip` (`self`, the player) as the network takes them (wire.rs), its tables' copy starting
 /// above the call's frame (`self`, the player, the arguments); what cannot be sent raises
 fn captured(lua: &Lua, engine: &Engine, args: &Args, skip: usize) -> Result<Box<[Wire]>, Flow> {
-    wire::capture_iter(lua, engine, args.0.iter().skip(skip), args.0.len()).or_else(bindable::Refused::raise)
+    copier::capture_iter(lua, engine, args.0.iter().skip(skip), args.0.len()).or_else(bindable::Refused::raise)
 }
 
 /// FireServer / FireClient / FireAllClients: the arguments as the call left them ([`captured`]), into the side's stream (a
@@ -294,7 +292,7 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     // (the call's frame as Roblox's: `self` and the arguments, the player among them for InvokeClient; wire.rs)
     let skip = 3;
     let height = args.0.len().saturating_sub(skip) + if client_call { 1 } else { 2 };
-    let captured = wire::capture_iter(lua, engine, args.0.iter().skip(skip), height).or_else(bindable::Refused::raise)?;
+    let captured = copier::capture_iter(lua, engine, args.0.iter().skip(skip), height).or_else(bindable::Refused::raise)?;
     let player = if client_call { None } else { is_player(engine, args.get(2)) };
     if !client_call && player.is_none() {
         // (a value no Instance: "Unable to cast value to Object", argument_checks_emulated.luau)
@@ -320,11 +318,6 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     let call = endpoint.remotes.hold(lua.current_thread(), remote, player);
     send(engine, &endpoint, Msg::Invoke { remote, call, args: captured }, player.map_or(To::All, To::Player));
     Err(Flow::Yield)
-}
-
-#[inline]
-fn cached_event(engine: &Engine, endpoint: &Endpoint) -> Option<NameId> {
-    endpoint.remotes.event_id.get().or_else(|| engine.reflection.name_id(event_name(endpoint.side)))
 }
 
 /// An event at the receive point, come on `bridge`: the receiver's handlers get it (deferred), or the remote keeps it until a
@@ -367,7 +360,7 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
 }
 
 fn dispatch_event(engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, remote: InstanceId, values: Vec<Value>) -> LuaResult<()> {
-    let Some(event) = cached_event(engine, endpoint) else { return Ok(()) };
+    let Some(event) = endpoint.remotes.event_id.get() else { return Ok(()) };
     let mut state = engine.state.borrow_mut();
     // (a remote this side destroyed takes nothing and logs nothing: Destroy disconnected its handlers, and an unreliable event
     // fired just before the server destroyed the remote reaches a client after the destroy, which a real client drops without
@@ -458,16 +451,7 @@ pub fn release_held(engine: &Rc<Engine>) {
 
 /// An invoke at the receive point, come on `bridge`: its callback runs now on a thread of its own, or once it is set
 pub fn deliver_invoke(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, call: u32, args: Box<[Wire]>) -> LuaResult<()> {
-    let Some(remote) = mapper(engine, endpoint, bridge)(remote) else { return Ok(()) };
-    if engine.state.borrow().dom.get(remote).is_none() {
-        return Ok(());
-    }
-    let has_callback = cached_callback(engine, endpoint).is_some_and(|name| matches!(engine.state.borrow().dom.at(remote).callback(name), Some(LuaValue::Function(_))));
-    if !has_callback {
-        endpoint.remotes.waiting.borrow_mut().entry(remote).or_default().push((call, args, bridge.clone()));
-        return Ok(());
-    }
-    run_callback(lua, engine, endpoint, bridge, remote, call, &args)
+    deliver_invoke_ref(lua, engine, endpoint, bridge, remote, call, &args)
 }
 
 /// [`deliver_invoke`] from a shared `&[Wire]` (clones only if queued awaiting a callback)
@@ -476,7 +460,7 @@ pub(super) fn deliver_invoke_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<E
     if engine.state.borrow().dom.get(remote).is_none() {
         return Ok(());
     }
-    let has_callback = cached_callback(engine, endpoint).is_some_and(|name| matches!(engine.state.borrow().dom.at(remote).callback(name), Some(LuaValue::Function(_))));
+    let has_callback = endpoint.remotes.callback_id.get().is_some_and(|name| matches!(engine.state.borrow().dom.at(remote).callback(name), Some(LuaValue::Function(_))));
     if !has_callback {
         endpoint.remotes.waiting.borrow_mut().entry(remote).or_default().push((call, args.to_vec().into_boxed_slice(), bridge.clone()));
         return Ok(());

@@ -130,15 +130,13 @@ function readSeries() {
 	});
 }
 
-// The unpatched luau0-src tree of a pin: the crate (its build logic, its Custom/ additions to the C API) and, when the pin
-// names an upstream source archive, that release's library directories in place of the crate's, with the release in
-// the crate version's build metadata (mlua-sys reads it for LUAU_VERSION)
+// The unpatched luau0-src tree of a pin: the crate (its build logic, its Custom/ additions to the C API) and the pin's
+// upstream release's library directories in place of the crate's, with the release in the crate version's build
+// metadata (mlua-sys reads it for LUAU_VERSION)
 async function luauTree(pin, out) {
 	const crate = await archive(pin.crate);
 	fs.mkdirSync(out, { recursive: true });
 	extract(crate, out);
-	if (!pin.source)
-		return;
 	const source = await archive(pin.source);
 	const upstream = fs.mkdtempSync(path.join(path.dirname(out), "upstream-"));
 	try {
@@ -529,7 +527,7 @@ async function bump(spec, options) {
 			throw new Error("a bump is in progress: `bump --continue` or `bump --abort`");
 		const current = readPin();
 		const target = await targetPin(spec, options, current);
-		if (target.source.ref === current.source?.ref)
+		if (target.source.ref === current.source.ref)
 			console.error(`vendor: Luau ${target.luau} is already the pin; rebasing onto it anyway`);
 		console.log(`Rebasing patches/luau/ from Luau ${current.luau} onto ${target.luau}:`);
 		const commits = await prepare(BUMP, current, series, target);

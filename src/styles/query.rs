@@ -178,9 +178,6 @@ impl Queries {
 
     /// Adjusts the StyleQuery descendant count along `start` and its ancestors by `delta`.
     fn adjust_ancestors(&mut self, dom: &Dom, mut at: Option<InstanceId>, delta: i32) {
-        if delta == 0 {
-            return;
-        }
         while let Some(here) = at {
             if delta > 0 {
                 let entry = self.ancestors.entry(here).or_insert(0);

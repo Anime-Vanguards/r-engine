@@ -193,13 +193,6 @@ fn nearest_boundary(solid: poly::Placed<'_>, point: DVec3) -> (f64, DVec3, DVec3
             let n = from_center.normalize_or(DVec3::Y);
             (from_center.length() - f64::from(*r), solid.center + n * f64::from(*r), n)
         }
-        Shape::Box { half } if half.min_element() == 0.0 => {
-            let local = solid.rot.transpose() * (point - solid.center);
-            let half = half.as_dvec3();
-            let nearest = solid.center + solid.rot * local.clamp(-half, half);
-            let separation = point - nearest;
-            (separation.length(), nearest, separation.normalize_or(solid.rot.y_axis))
-        }
         Shape::Cylinder { .. } => {
             let (distance, n, _) = cylinder::signed_distance(solid, point);
             (distance, point - n * distance, n)

@@ -263,10 +263,8 @@ pub fn server_takes(server: &Engine, from: FromClient) {
 #[doc(hidden)]
 pub fn server_gives(server: &Engine) -> FromServer {
     let lines = server.state.borrow_mut().output.take_lines();
-    match server.loopback() {
-        Some(end) => FromServer { departure: end.bridge.depart(Side::Server).sent(), fresh: lazy::take_fresh(&end), lines },
-        None => FromServer { departure: Bridge::new(1).depart(Side::Server).sent(), fresh: Vec::new(), lines },
-    }
+    let end = server.loopback().expect("a linked server has its endpoint until its thread's last call");
+    FromServer { departure: end.bridge.depart(Side::Server).sent(), fresh: lazy::take_fresh(&end), lines }
 }
 
 impl Engine {

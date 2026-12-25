@@ -15,6 +15,9 @@ fn the_switch_of_the_tests_is_on() {
     assert!(r_engine::testing::on(), "checks only tests make are silent in this program");
 }
 
+pub use ::std::path::Path;
+pub use ::std::path::PathBuf;
+pub use ::std::rc::Rc;
 pub use r_engine::*;
 pub(crate) mod tests;
 pub(crate) mod dom_migration_tests;
@@ -32,7 +35,7 @@ pub(crate) mod script_env_tests;
 pub(crate) mod script_start_tests;
 pub use ::std::cell::Cell;
 pub use ::std::sync::Arc;
-pub use r_engine_test_help::test_temp;
+pub use r_engine_test_help::{test_harness, test_script, test_temp};
 pub mod lua {
     pub use r_engine::lua::*;
     pub(crate) mod datatype_tests;

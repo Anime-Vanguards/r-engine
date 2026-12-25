@@ -1,45 +1,22 @@
 //! StarterGui:SetCore (core_settings.rs) in short: tools/parity/probes/set_core.luau and set_core_args.luau have it whole.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
 use mlua::prelude::*;
 
-use crate::{
-    Engine, Options,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
-};
+use crate::{Engine, Options, lua as engine_lua, scheduler, test_script};
 
 /// Runs `source` as a client's script: its output lines and what it used that is not emulated
 #[inline(never)]
 fn run(source: &str) -> (Vec<String>, Vec<String>) {
-    let engine: Rc<Engine> = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let (lua, engine) = test_script::start(Options { mode: "play".into(), ..Options::default() });
+    let env = test_script::environment(&lua, &engine);
     env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    scheduler::run_until(&lua, &engine, 0.5).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
+    test_script::run_script_in(&lua, &engine, source, env, 0.5);
     let state = engine.state.borrow();
     let lines = state.output.entries.iter().filter(|e| e.kind != "missing").map(|e| format!("{}: {}", e.kind, e.message)).collect();
     (lines, state.output.unemulated().into_iter().map(|used| used.member).collect())

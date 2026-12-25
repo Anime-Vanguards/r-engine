@@ -19,17 +19,11 @@ pub const CAPABILITY_ORDER: [&str; 51] = [
 #[doc(hidden)]
 pub type Caps = u64;
 
-/// The set a permit's text names ("Basic | UI"; "" none). A name not in [`CAPABILITY_ORDER`] (the set's other names for two,
-/// and anything newer) is read as its alias or left out.
+/// The set a permit's text names ("Basic | UI"; "" none). A name not in [`CAPABILITY_ORDER`] (a newer one) is left out.
 #[doc(hidden)]
 pub fn caps_of(text: &str) -> Caps {
     let mut caps = 0;
     for name in text.split('|').map(str::trim).filter(|name| !name.is_empty()) {
-        let name = match name {
-            "AssetRequire" => "LoadUnownedAsset",
-            "Avatar" => "AvatarAppearance",
-            other => other,
-        };
         if let Some(at) = CAPABILITY_ORDER.iter().position(|known| *known == name) {
             caps |= 1 << at;
         }

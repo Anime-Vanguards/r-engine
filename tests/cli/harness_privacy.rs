@@ -8,14 +8,9 @@
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
-use std::{
-    path::Path,
-    process::Command,
-};
+use std::{path::Path, process::Command};
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
+use crate::common::{messages, scratch};
 
 fn write(root: &Path, file: &str, text: &str) {
     let path = root.join(file);
@@ -23,17 +18,15 @@ fn write(root: &Path, file: &str, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
+const PROJECT: &str = r#"{"name":"Privacy","tree":{"$className":"DataModel",
+            "ServerStorage":{"$className":"ServerStorage","$path":"server",
+                "ActorBox":{"$className":"Actor","ActorReader":{"$path":"actor/ActorReader.server.luau"}}},
+            "ReplicatedStorage":{"$className":"ReplicatedStorage","Shared":{"$path":"shared"}}}}"#;
+
 /// The place: a game Script and an Actor (with a Script) in ServerStorage, which the harness moves to where they run; a game
 /// ModuleScript that calls the harness's helper; and the harness (`Guard.luau`) with its helper mounted under it (`Guard/Helper`)
 fn place(root: &Path, harness: &str) {
-    write(
-        root,
-        "default.project.json",
-        r#"{"name":"Privacy","tree":{"$className":"DataModel",
-            "ServerStorage":{"$className":"ServerStorage","$path":"server",
-                "ActorBox":{"$className":"Actor","ActorReader":{"$path":"actor/ActorReader.server.luau"}}},
-            "ReplicatedStorage":{"$className":"ReplicatedStorage","Shared":{"$path":"shared"}}}}"#,
-    );
+    write(root, "default.project.json", PROJECT);
     let helper_path = "game:GetService('ReplicatedStorage'):WaitForChild('RInterfaceFixtures'):WaitForChild('Guard'):WaitForChild('Helper')";
     write(
         root,
@@ -77,16 +70,20 @@ fn run(root: &Path, identity: &str) -> Vec<String> {
 }
 
 fn run_for(root: &Path, identity: &str, seconds: &str) -> Vec<String> {
+    messages(&summary_with(root, identity, seconds, &[]))
+}
+
+/// The summary of a run of the place at `root`, its harness `Guard.luau`, with `args` and the variables `env` besides
+fn summary_of(root: &Path, args: &[&str], env: &[(&str, &str)]) -> serde_json::Value {
     let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.args(["run", "--harness", &root.join("Guard.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy()]);
-    command.args(["--run-context", "server", "--seconds", seconds, "--identity", identity]);
+    command.args(["run", "--harness", &root.join("Guard.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy()]).args(args);
     for name in ["R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HOST_CALL", "R_ENGINE_HOST_TOKEN"] {
         command.env_remove(name);
     }
-    let done = command.output().unwrap();
-    let summary: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("identity {identity}: {}", String::from_utf8_lossy(&done.stderr)));
-    assert_eq!(done.status.code(), Some(0), "identity {identity}: {summary}");
-    summary["output"].as_array().unwrap().iter().map(|entry| entry["message"].as_str().unwrap().to_string()).collect()
+    let done = command.envs(env.iter().copied()).output().unwrap();
+    let summary: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("{args:?}:{}", String::from_utf8_lossy(&done.stderr)));
+    assert_eq!(done.status.code(), Some(0), "{args:?}: {summary}");
+    summary
 }
 
 fn sorted(mut lines: Vec<String>) -> Vec<String> {
@@ -98,8 +95,7 @@ fn sorted(mut lines: Vec<String>) -> Vec<String> {
 /// Script and the game's ModuleScript share the game's copy (1, then 2) and never see the harness's export; the Actor counts on
 /// its VM's own (1). At identities 4 and 5 the harness runs in the Studio VM, as before: the game's Script and the Actor have
 /// copies of their own, and the game's module, required by the harness, runs in the Studio VM with the harness's helper (2, then
-/// the harness's 3). Before, at identity 2, the harness read 1, the game's Script 2, its module 3 and the harness 4, and the Script
-/// held the harness's own export.
+/// the harness's 3).
 #[test]
 fn the_harness_modules_are_its_own_and_the_games_get_copies() {
     for (form, harness) in [("plain", plain()), ("split", split())] {
@@ -119,8 +115,7 @@ fn the_harness_modules_are_its_own_and_the_games_get_copies() {
 }
 
 /// A dependency of the harness module yields while it loads, and a game Script, started meanwhile, requires the harness module:
-/// it gets a copy of its own, loaded beside the harness's, not the harness's export once it has loaded (before, it waited for the
-/// harness's load and got its value: measured on the binary before, `true`)
+/// it gets a copy of its own, loaded beside the harness's, not the harness's export once it has loaded
 #[test]
 fn a_game_script_that_requires_the_harness_while_it_loads_gets_its_own_copy() {
     let root = scratch("early");
@@ -145,19 +140,8 @@ return Harness
 
 /// A run of a place made of `files` (relative path, text) with harness `Guard.luau`, as `run` does, at `identity`
 fn run_place(name: &str, files: &[(&str, &str)], identity: &str) -> Vec<String> {
-    run_place_for(name, files, identity, "0.5")
-}
-
-fn run_place_for(name: &str, files: &[(&str, &str)], identity: &str, seconds: &str) -> Vec<String> {
     let root = scratch(name);
-    write(
-        &root,
-        "default.project.json",
-        r#"{"name":"Privacy","tree":{"$className":"DataModel",
-            "ServerStorage":{"$className":"ServerStorage","$path":"server",
-                "ActorBox":{"$className":"Actor","ActorReader":{"$path":"actor/ActorReader.server.luau"}}},
-            "ReplicatedStorage":{"$className":"ReplicatedStorage","Shared":{"$path":"shared"}}}}"#,
-    );
+    write(&root, "default.project.json", PROJECT);
     write(&root, "actor/ActorReader.server.luau", "print('actor ran')");
     // (the folders the project maps, so it mounts without a warning when a case needs none of them)
     for folder in ["server", "shared"] {
@@ -166,7 +150,7 @@ fn run_place_for(name: &str, files: &[(&str, &str)], identity: &str, seconds: &s
     for (file, text) in files {
         write(&root, file, text);
     }
-    run_for(&root, identity, seconds)
+    run(&root, identity)
 }
 
 const COUNTER: &str = "local Count = 0 return { Next = function() Count += 1 return Count end }";
@@ -174,8 +158,7 @@ const COUNTER: &str = "local Count = 0 return { Next = function() Count += 1 ret
 /// Whose a module is goes with the module, not with where it is: a helper the harness mounted stays the harness's when moved out
 /// of its tree (the harness's next require of it reads its own copy, the game's Script, requiring it where it now is, its own), a
 /// game module moved under the harness stays the game's (one copy for both), and a copy the harness clones of its helper is the
-/// harness's wherever it puts it. Before, the parent chain decided: the moved helper's next require gave the harness a fresh copy
-/// the game shared, and the game module under the harness got a copy of the harness's.
+/// harness's wherever it puts it.
 #[test]
 fn a_modules_owner_goes_with_it_wherever_it_is_moved() {
     let lines = run_place(
@@ -226,8 +209,7 @@ end",
 
 /// What an environment's metatable says of its VM is believed only for a metatable the engine made for that VM: a game Script that
 /// sets a function's environment to a table whose metatable names the Studio VM (`r-engine.vm`) requires the game's copies, not the
-/// harness's (a play run at identity 4, with an Actor, so the cached path walks the stack too). Before, the forged name selected
-/// the Studio VM's records and the harness's own values.
+/// harness's (a play run at identity 4, with an Actor, so the cached path walks the stack too).
 #[test]
 fn a_forged_vm_name_in_an_environment_names_nothing() {
     let lines = run_place(
@@ -269,7 +251,6 @@ end",
 
 /// The built-in require scheduled as it is (`task.spawn(require, Module)`, `task.defer(require, Module)`: no Luau function calls it)
 /// requires in its thread's realm, the harness's: each of the harness's modules loads once, then the harness's own requires find it.
-/// Before, the scheduled require took the game's realm and each module loaded twice.
 #[test]
 fn a_scheduled_require_keeps_the_realm_of_the_thread_that_scheduled_it() {
     let loads = "shared.Loads = (shared.Loads or 0) + 1 return {}";
@@ -297,15 +278,7 @@ end",
 
 /// A loopback run of the place `place` wrote (its harness `Guard.luau`), at `identity`: each output line as `<side> <message>`
 fn run_loopback(root: &Path, identity: &str) -> Vec<String> {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.args(["run", "--harness", &root.join("Guard.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy()]);
-    command.args(["--run-context", "loopback", "--seconds", "0.5", "--identity", identity]);
-    for name in ["R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HOST_CALL", "R_ENGINE_HOST_TOKEN"] {
-        command.env_remove(name);
-    }
-    let done = command.output().unwrap();
-    let summary: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("identity {identity}: {}", String::from_utf8_lossy(&done.stderr)));
-    assert_eq!(done.status.code(), Some(0), "identity {identity}: {summary}");
+    let summary = summary_of(root, &["--run-context", "loopback", "--seconds", "0.5", "--identity", identity], &[]);
     summary["output"]
         .as_array()
         .unwrap()
@@ -338,8 +311,7 @@ const SIDE_BODY: &str = "
 /// The counter matrix in a loopback run, both sides' entries as functions and as { Prepare, Run }, at identities 2, 4 and 5: each
 /// side's thread is the harness's whatever the shape its entry has (the runner takes the entry it selected: record/run.rs Adopt),
 /// so the scheduled requires load each module once on each side, the server's own request runs its handler on its own thread, each
-/// side's helper is its own and the game's Script gets a copy of its own. Before, a side's { Prepare, Run } left the harness's
-/// thread the game's: four loads a side, and the own request's handler on another thread.
+/// side's helper is its own and the game's Script gets a copy of its own.
 #[test]
 fn a_loopback_harness_keeps_its_threads_and_modules_on_both_sides_whatever_its_entries_shape() {
     let side = |form: &str, name: &str| match form {
@@ -381,8 +353,7 @@ fn a_loopback_harness_keeps_its_threads_and_modules_on_both_sides_whatever_its_e
 
 /// An Actor's scripts schedule the built-in require as it is (`task.spawn(require, A)`, `task.defer(require, B)`) for a module the
 /// game's VM loaded already (A) and one nobody did (B): both load in the Actor's VM then, once each, as a function's require would
-/// (the cached path and the uncached one read the realm by one rule: lua/builtins.rs push_requiring_env). Before, the cached path
-/// took the game's VM for a require no Luau function made: A's preload returned the game's copy and A loaded at the direct require.
+/// (the cached path and the uncached one read the realm by one rule: lua/builtins.rs push_requiring_env).
 #[test]
 fn an_actors_scheduled_require_loads_in_its_vm_whoever_loaded_the_module_first() {
     let loads = |name: &str| format!("shared.{name} = (shared.{name} or 0) + 1 return {{}}");
@@ -420,21 +391,7 @@ end",
 
 /// A run's summary, as `run_for` runs it, with `extra` arguments
 fn summary_with(root: &Path, identity: &str, seconds: &str, extra: &[&str]) -> serde_json::Value {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.args(["run", "--harness", &root.join("Guard.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy()]);
-    command.args(["--run-context", "server", "--seconds", seconds, "--identity", identity]);
-    command.args(extra);
-    for name in ["R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HOST_CALL", "R_ENGINE_HOST_TOKEN"] {
-        command.env_remove(name);
-    }
-    let done = command.output().unwrap();
-    let summary: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&done.stderr)));
-    assert_eq!(done.status.code(), Some(0), "{summary}");
-    summary
-}
-
-fn messages_of(summary: &serde_json::Value) -> Vec<String> {
-    summary["output"].as_array().unwrap().iter().map(|entry| entry["message"].as_str().unwrap().to_string()).collect()
+    summary_of(root, &[&["--run-context", "server", "--seconds", seconds, "--identity", identity][..], extra].concat(), &[])
 }
 
 /// A requester resumed early, by a game script's task.spawn and coroutine.resume while its handler still decides, fails with the
@@ -473,7 +430,7 @@ task.spawn(shared.Requester)
 task.wait(0.05)
 coroutine.resume(shared.Requester)",
     );
-    let lines = messages_of(&summary_with(&root, "2", "1.5", &[]));
+    let lines = messages(&summary_with(&root, "2", "1.5", &[]));
     assert!(lines.contains(&"the request false denied".to_string()), "{lines:?}");
     assert!(lines.contains(&"the wait after it lasted its time true".to_string()), "{lines:?}");
 }
@@ -483,8 +440,7 @@ coroutine.resume(shared.Requester)",
 /// handlers, two of which return (nothing, and a failure) and two raise; at identity 4 one more waits in task.wait, which the resume
 /// ends early (its timer, due later, finds the run over). (At identity 2 that one is the requesting thread's own task.wait, which a
 /// resume does not end for the task library: the request's next wait refuses the thread.) Each requester goes on with its answer
-/// once, and each raised error is in the Output once. Before, at identity 4 the end reached the request only through the
-/// scheduler's own resumption, so none of these requests was answered (backlog ONREQUEST-STUDIO-NATIVE-RESUME).
+/// once, and each raised error is in the Output once.
 #[test]
 fn a_handler_ended_by_coroutine_resume_answers_its_request() {
     for identity in ["2", "4"] {
@@ -524,7 +480,7 @@ end"
             ),
         );
         let summary = summary_with(&root, identity, "0.7", &[]);
-        let lines = messages_of(&summary);
+        let lines = messages(&summary);
         let waiting = if identity == "4" { "handlers waiting 5" } else { "handlers waiting 4" };
         assert!(lines.contains(&waiting.to_string()), "identity {identity}: {lines:?}");
         let answers = ["answered fine true nil", "answered fails false denied", "answered raises one true nil", "answered raises two true nil", "answered early true nil"];
@@ -540,8 +496,7 @@ end"
 
 /// The harness's export answers the runner's lookups through a metatable (`__index`), which schedules a require of the harness's
 /// helper while the runner selects the entry: that require is the harness's, as the entry's own is, so the helper loads once, at
-/// identity 2 as at 4. Before, the runner's thread was the game's until it adopted the selected entry: the scheduled require loaded
-/// a game copy and the entry's a second.
+/// identity 2 as at 4.
 #[test]
 fn what_the_harnesss_export_runs_while_the_runner_selects_its_entry_is_the_harnesss() {
     for identity in ["2", "4"] {
@@ -592,7 +547,7 @@ end",
 print('the request went on', pcall(Store.GetAsync, Store, 'spin'))",
     );
     let summary = summary_with(&root, "2", "0.8", &["--script-timeout", "0.1"]);
-    let lines = messages_of(&summary);
+    let lines = messages(&summary);
     assert!(lines.contains(&"the request went on true nil".to_string()), "{lines:?}");
     assert_eq!(lines.iter().filter(|line| line.contains("exhausted allowed execution time")).count(), 1, "{lines:?}");
 }
@@ -636,7 +591,7 @@ end",
 task.spawn(function() print('slow', pcall(Store.GetAsync, Store, 'slow')) end)
 print('quick', pcall(Store.GetAsync, Store, 'quick'))",
     );
-    let lines = messages_of(&summary_with(&root, "2", "0.6", &[]));
+    let lines = messages(&summary_with(&root, "2", "0.6", &[]));
     for line in ["quick true nil", "slow false old answer", "the cleared handler state is gone true"] {
         assert!(lines.contains(&line.to_string()), "{line}: {lines:?}");
     }
@@ -691,7 +646,7 @@ for _, Key in { 'immediate', 'timer', 'resumed' } do
 	end)
 end",
     );
-    let lines = messages_of(&summary_with(&root, "2", "1", &[]));
+    let lines = messages(&summary_with(&root, "2", "1", &[]));
     for key in ["immediate", "timer", "resumed"] {
         let answered = lines.iter().filter(|line| line.starts_with(&format!("answered {key} "))).collect::<Vec<_>>();
         assert_eq!(answered, [&format!("answered {key} false denied")], "{key}: {lines:?}");
@@ -767,8 +722,7 @@ end",
 /// A request handler that yields on the game's requesting thread keeps its environment the harness's: game code that holds that
 /// thread finds the handler on its stack (`debug.info(thread, level, "f")`), but getfenv of it answers the caller's own environment
 /// and setfenv of it raises, so a game function cannot take the harness's environment to require the harness's helper as the
-/// harness: the game's copy of the counter and the harness's stay apart (game 1; harness 1, then 2). Before, getfenv gave the
-/// handler's environment, a game function given it required the harness's live helper (game 2) and the harness's next count was 3.
+/// harness: the game's copy of the counter and the harness's stay apart (game 1; harness 1, then 2).
 #[test]
 fn a_yielding_handlers_environment_stays_the_harnesss() {
     let root = scratch("yielding-env");
@@ -971,8 +925,7 @@ print('{who} back', Own())"
 /// harness's environments inside them (patches/luau/34-fenv-guard.patch) never reached: each case, 200 times, through `pcall(f, ...)`
 /// and through a script function that calls it (the message then positioned at its line), charges the work counters exactly what
 /// main charges, and raises main's message. The numbers are main's (1cee0eef), measured with R_ENGINE_WORK_COUNTERS=1: re-measure them
-/// on main if main changes how the VM's library functions are charged. Before, a wrapper raised the argument errors from an engine
-/// function's frame, whose work is not charged: `getfenv(-1)` 200 times charged no string or allocation bytes (main: 24,400 and 86).
+/// on main if main changes how the VM's library functions are charged.
 /// The script keeps the position prefix of its first positioned message (`Where`). The VM makes that string for each positioned
 /// error and finds the last one while it is still in memory, so the first such case pays for it (`getfenv(-1) direct`: 2 strings,
 /// 177 bytes) and the later ones do not. Without the reference a collection between two of those cases freed it, and the next
@@ -1018,17 +971,7 @@ for _, Line in Out do print(Line) end");
 	game:GetService('ServerStorage').Counters.Parent = game:GetService('ServerScriptService')
 	task.wait(0.1)
 end");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.args(["run", "--harness", &root.join("Guard.luau").to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy()]);
-    command.args(["--run-context", "server", "--seconds", "0.2"]);
-    for name in ["R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HOST_CALL", "R_ENGINE_HOST_TOKEN"] {
-        command.env_remove(name);
-    }
-    command.env("R_ENGINE_WORK_COUNTERS", "1");
-    let done = command.output().unwrap();
-    let summary: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&done.stderr)));
-    assert_eq!(done.status.code(), Some(0), "{summary}");
-    let lines = messages_of(&summary);
+    let lines = messages(&summary_of(&root, &["--run-context", "server", "--seconds", "0.2"], &[("R_ENGINE_WORK_COUNTERS", "1")]));
     let expected = [
         "getfenv(-1) pcall ccalls=401 newstrings=43 strbytes=24400 allocbytes=86 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:27: invalid argument #1 to 'getfenv' (level must be non-negative)",
         "getfenv(-1) direct ccalls=401 newstrings=2 strbytes=37600 allocbytes=177 objects=0 libobjects=2 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:19: invalid argument #1 to 'getfenv' (level must be non-negative)",

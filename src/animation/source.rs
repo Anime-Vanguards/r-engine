@@ -167,7 +167,8 @@ fn warm_into(cache: &Kept<Clip>, files: &[PathBuf], store: Option<Arc<crate::lua
 
 /// The clip files of `directories` ([`warm`]): each `<id>.<extension>` whose id is a number, the newest first, up to `budget`
 /// bytes (a file past what is left of it is skipped, and the smaller ones after it still taken while they fit)
-fn warm_files(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
+#[doc(hidden)]
+pub fn warm_files(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for directory in directories {
         let Ok(entries) = std::fs::read_dir(directory) else { continue };
@@ -187,13 +188,6 @@ fn warm_files(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
 /// What was made of model files, per process, by file and stamp.
 type Kept<T> = Mutex<HashMap<PathBuf, (files::Stamp, Result<Arc<T>, String>)>>;
 
-/// `make`'s result for model file `path`, made once per process while the file is unchanged. What reading it noted
-/// (an archive's content that reads as empty: project::decode_model) is warned about in `engine`, and such a file is
-/// read again next time, so every engine that loads it says so. Returns the value and whether it is clean (cacheable).
-fn kept_checked<T>(engine: &Engine, cache: &Kept<T>, path: &Path, make: impl FnOnce(&WeakDom) -> Result<T, String>) -> Result<(Arc<T>, bool), String> {
-    kept_stored(engine, cache, path, None, make)
-}
-
 /// How a value made of a model file is kept across processes ([`kept_stored`]): as bytes in a store, by the file's content
 struct Stored<T> {
     /// The value the bytes hold, None for bytes it cannot read
@@ -203,7 +197,10 @@ struct Stored<T> {
     key: fn(&[u8]) -> crate::lua::modules::store::EntryKey,
 }
 
-/// [`kept_checked`], and with `stored` (how, and the store), the value is also kept in that store by the file's content: a
+/// `make`'s result for model file `path`, made once per process while the file is unchanged. What reading it noted
+/// (an archive's content that reads as empty: project::decode_model) is warned about in `engine`, and such a file is
+/// read again next time, so every engine that loads it says so. Returns the value and whether it is clean (cacheable).
+/// With `stored` (how, and the store), the value is also kept in that store by the file's content: a
 /// process that did not make it yet reads it from there instead of decoding the file again. Only a clean value is stored (one
 /// whose file noted nothing), so one read back is clean too.
 fn kept_stored<T>(
@@ -303,12 +300,7 @@ impl Drop for Decoding {
 }
 
 fn kept<T>(engine: &Engine, cache: &Kept<T>, path: &Path, make: impl FnOnce(&WeakDom) -> Result<T, String>) -> Result<Arc<T>, String> {
-    kept_checked(engine, cache, path, make).map(|(value, _)| value)
-}
-
-/// The clip in model file `path` (decoded once per process while the file is unchanged).
-pub fn clip_from_file(engine: &Engine, path: &Path) -> Result<Arc<Clip>, String> {
-    clip_from_file_checked(engine, path).map(|(clip, _)| clip)
+    kept_stored(engine, cache, path, None, make).map(|(value, _)| value)
 }
 
 fn clip_from_file_checked(engine: &Engine, path: &Path) -> Result<(Arc<Clip>, bool), String> {
@@ -350,17 +342,11 @@ fn clip_store(engine: &Engine) -> Option<Arc<crate::lua::modules::store::Store>>
     crate::lua::modules::store::derived_store(&state, "clip-store", clip_identity::get())
 }
 
-/// [`clip_from_file`] with the clips kept in `store`, decoded by `make` when it does not hold the file's (tests: a process's
+/// [`clip_from_file_checked`] with the clips kept in `store`, decoded by `make` when it does not hold the file's (tests: a process's
 /// first decode, and another process's read of what it stored)
 #[doc(hidden)]
 pub fn clip_from_file_stored(engine: &Engine, path: &Path, store: Arc<crate::lua::modules::store::Store>, make: impl FnOnce(&WeakDom) -> Result<Clip, String>) -> Result<Arc<Clip>, String> {
     kept_stored(engine, &Kept::default(), path, Some((&STORED_CLIPS, store)), make).map(|(clip, _)| clip)
-}
-
-/// [`warm_files`] (tests)
-#[doc(hidden)]
-pub fn files_to_warm(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
-    warm_files(directories, budget)
 }
 
 /// `files` decoded as [`warm`] decodes them, into a cache of their own, and each one's clip there (tests)
@@ -495,7 +481,7 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
         Have::Fetching => {
             // (the wait a client's first fetch takes counts from here: [`arrival`])
             arrival(engine, uri);
-            Found::Fetching(crate::fetches::file_name(&cached))
+            Found::Fetching(crate::fetches::name_of(&cached))
         }
     })
 }
@@ -718,8 +704,7 @@ pub fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String>
     }
 }
 
-#[doc(hidden)]
-pub fn is_curve(engine: &Engine, state: &crate::State, clip: InstanceId) -> bool {
+pub(crate) fn is_curve(engine: &Engine, state: &crate::State, clip: InstanceId) -> bool {
     state.dom.get(clip).is_some_and(|instance| engine.reflection.class(instance.class).name.as_ref() == "CurveAnimation")
 }
 
@@ -737,7 +722,7 @@ pub fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool
 /// The copy one of the two Get...Async members gave of id `uri` before, if it did: each gives the same instance every time, also
 /// after a script renamed, emptied or destroyed it, and the two members' copies are two, for a registered id and for an asset's (a
 /// Studio 0.751 play test's client and server: studio_anim_provider_copies.luau). That an asset's id in any of its forms is one is
-/// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first ([`kept_copy`]): a copy given before comes back without a yield.
+/// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first: a copy given before comes back without a yield.
 #[doc(hidden)]
 pub fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     let key = copy_key(engine, uri)?;
@@ -769,12 +754,6 @@ pub fn loaded_as_registered(engine: &Engine, uri: &str) {
     if slot.registered.contains_key(uri.trim()) && !slot.loaded_as_registered.contains(uri.trim()) {
         slot.loaded_as_registered.insert(uri.trim().to_string());
     }
-}
-
-/// The copy [`earlier_copy`] keeps for `uri`, for the providers' stubs (lua/stubs.rs): the members yield only for an id they
-/// have not given yet.
-pub fn kept_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
-    earlier_copy(engine, uri, sequences)
 }
 
 /// What the copies are kept by: an asset's id (its forms are one asset), or an id this engine gave out as written; none for

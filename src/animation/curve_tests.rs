@@ -11,8 +11,6 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
 use super::tests::{check, run, start};
 use super::{Loading, enable};
 
@@ -687,5 +685,4 @@ fn a_curve_animation_loads_from_a_file() {
         3.0,
     );
     assert!(!lines.iter().any(|line| line.contains("Failed to load")), "{lines:?}");
-    let _: Rc<crate::Engine> = engine;
 }

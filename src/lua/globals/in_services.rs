@@ -28,15 +28,10 @@ pub fn memory_category_from(lua: &Lua, thread: &LuaThread, source: Option<&LuaTh
 /// (signal.rs take_threads, kept by [`handler_ran`]: a client reuses it, its memory category with it), else a new one, which takes
 /// the memory category of the thread that connected it at this time (measured, a 0.747 client and server, deferred events and
 /// RunService's: tools/parity/probes/engine_threads.luau). A connection made before any script set a category takes its handler's
-/// script's (r-engine keeps the connecting thread only once categories are in use).
+/// script's (r-engine keeps the connecting thread only once categories are in use). With no `maker`, `resolve_maker` finds the
+/// connecting script thread, asked only when a fresh handler thread must be created.
 #[doc(hidden)]
-pub fn handler_thread(lua: &Lua, kept: Option<LuaThread>, connector: Option<LuaThread>, maker: Option<LuaThread>, callback: LuaFunction) -> LuaResult<LuaThread> {
-    handler_thread_lazy(lua, kept, connector, maker, callback, || None)
-}
-
-/// [`handler_thread`], resolving the connecting script thread lazily only when a fresh handler thread must be created.
-#[doc(hidden)]
-pub fn handler_thread_lazy(
+pub fn handler_thread(
     lua: &Lua,
     kept: Option<LuaThread>,
     connector: Option<LuaThread>,
@@ -68,13 +63,6 @@ pub fn handler_ran(engine: &Engine, connection: crate::signal::ConnectionId, thr
     }
 }
 
-/// Whether any script in this process has set a thread memory category via `debug.setmemorycategory`.
-#[inline]
-#[doc(hidden)]
-pub fn memory_categories_active() -> bool {
-    MEMORY_CATEGORIES_SET.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// Per-VM shared ownership handle to `raw::install`'s registry-rooted bridge table so [`reuse_thread`]
 /// pushes a function directly onto a finished thread's empty stack without `lua.exec_raw` (zero pcall /
 /// C-closure allocation). Holding `Rc<raw::BridgeSlot>` keeps the underlying `LuaRegistryKey` alive even
@@ -90,79 +78,20 @@ pub fn reuse_thread(lua: &Lua, thread: &LuaThread, function: &LuaFunction) -> bo
         return false;
     }
     let thread_state = thread.state();
-    if let Some(bridge) = lua.app_data_ref::<ReuseBridge>() {
-        // SAFETY: `thread_state` is a live Finished thread of `lua`'s VM; `ReuseBridge` owns an
-        // `Rc<BridgeSlot>` keeping the registry ref rooted for as long as it is used. `lua_gettop == 0`
-        // ensures the stack is empty and `BridgeSlot::push` checks 3 free slots in-code.
-        unsafe {
-            if mlua::ffi::lua_gettop(thread_state) == 0 && bridge.0.push(thread_state, function) {
-                return thread.status() == LuaThreadStatus::Resumable;
-            }
-        }
-    }
-    // SAFETY: the dead thread's stack is empty; the function is copied onto it from the running thread's
-    unsafe {
-        lua.exec_raw::<()>(function, |state| {
-            if mlua::ffi::lua_gettop(thread_state) == 0 && mlua::ffi::lua_checkstack(thread_state, 1) != 0 {
-                mlua::ffi::lua_xmove(state, thread_state, 1);
-            }
-        })
-        .is_ok()
-            && thread.status() == LuaThreadStatus::Resumable
-    }
+    // (every engine VM has its bridge from the start: raw::install)
+    let Some(bridge) = lua.app_data_ref::<ReuseBridge>() else { return false };
+    // SAFETY: `thread_state` is a live Finished thread of `lua`'s VM; `ReuseBridge` owns an
+    // `Rc<BridgeSlot>` keeping the registry ref rooted for as long as it is used. `lua_gettop == 0`
+    // ensures the stack is empty and `BridgeSlot::push` checks 3 free slots in-code.
+    unsafe { mlua::ffi::lua_gettop(thread_state) == 0 && bridge.0.push(thread_state, function) && thread.status() == LuaThreadStatus::Resumable }
 }
 
-/// Hooks.MissingChild (edit mode): the running client's PlayerGui a script waits for or indexes
+/// Asked when a lookup finds no child of that name. In edit mode the running client's PlayerGui a script waits for or indexes
 /// is created on first use, and PlayerScripts children are copied from StarterPlayerScripts as a
 /// starting client's would be. FindFirstChild never asks. Indexing (`__index`) cannot yield, so
-/// the client gui mount (r-interface.json clientGui) waits for a lookup that may: see
-/// [`missing_child_yieldable`].
-pub fn missing_child(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[u8]) -> LuaResult<Option<InstanceId>> {
-    missing_child_in(lua, engine, parent, name, false)
-}
-
-/// init.luau MountClient: Engine.ClientGuiMount once, from a yieldable lookup. It runs as a
-/// plain call here (a Luau yield inside it cannot cross the Rust frame: the mount then fails with
-/// a warning where the Luau runtime would wait).
-fn mount_client(lua: &Lua, engine: &Rc<Engine>, yieldable: bool) -> LuaResult<()> {
-    if !yieldable {
-        return Ok(());
-    }
-    let mount = {
-        let mut state = engine.state.borrow_mut();
-        if !state.project.client_mount_pending {
-            return Ok(());
-        }
-        state.project.client_mount_pending = false;
-        state.project.client_gui_mount.clone()
-    };
-    if let Some(mount) = mount {
-        if let Err(error) = mount.call::<()>(()) {
-            engine.warn(format!("r-interface.json clientGui: {}", scheduler::error_message(&error)));
-        }
-        let _ = lua;
-    }
-    Ok(())
-}
-
-/// StarterGui's child `name` copied into `gui` (FindFirstChild on StarterGui: Studio-only children
-/// materialize first, so a gui that exists only in the place is copied too).
-fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option<InstanceId> {
-    let starter = {
-        let state = engine.state.borrow();
-        state.dom.find_child_of_class(engine.world().game, engine.reflection.class_id("StarterGui").unwrap_or(u32::MAX))
-    };
-    let template = starter.and_then(|s| instance::find_first_child(engine, s, Some(name), false))?;
-    let copy = instance::clone(engine, template)?;
-    // (the copy stands in for the one the player's spawn made before the run: its scripts are the harness's to start, scripts.rs)
-    let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
-    instance::set_parent(engine, copy, Some(gui)).ok();
-    quiet.leave(&mut engine.state.borrow_mut());
-    Some(copy)
-}
-
-#[doc(hidden)]
-pub fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[u8], yieldable: bool) -> LuaResult<Option<InstanceId>> {
+/// the client gui mount (r-interface.json clientGui) waits for a lookup that may (`yieldable`:
+/// WaitForChild's, lua/instance.rs wait_for_child), which runs a pending one first.
+pub fn missing_child(engine: &Rc<Engine>, parent: InstanceId, name: &[u8], yieldable: bool) -> LuaResult<Option<InstanceId>> {
     if !engine.options.edit_mode() {
         // A playing client's PlayerGui holds StarterGui's copies (Roblox copies them when the local
         // player spawns): copied when first looked up, as the edit-mode PlayerGui below. What the
@@ -186,7 +115,7 @@ pub fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name
     if parent == player && name == b"PlayerGui" {
         let existing = engine.state.borrow().project.client_gui;
         if let Some(gui) = existing {
-            mount_client(lua, engine, yieldable)?;
+            mount_client(engine, yieldable);
             return Ok(Some(gui));
         }
         let gui = {
@@ -202,7 +131,7 @@ pub fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name
         engine.warn(
             "edit mode has no PlayerGui; created one as a play test would (in Studio this story previews only while playing)",
         );
-        mount_client(lua, engine, yieldable)?;
+        mount_client(engine, yieldable);
         return Ok(Some(gui));
     }
     let parent_class = engine.state.borrow().dom.at(parent).class;
@@ -227,20 +156,57 @@ pub fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name
     }
     let client_gui = engine.state.borrow().project.client_gui;
     if client_gui == Some(parent) {
-        mount_client(lua, engine, yieldable)?;
+        mount_client(engine, yieldable);
         let built = instance::find_first_child(engine, parent, Some(name), false);
         if let Some(built) = built {
             return Ok(Some(built));
         }
         // StarterGui:FindFirstChild(Name), as the reference does: it materializes StarterGui's
         // Studio-only children first, so a gui that exists only in the place (the game place's
-        // StarterGui.Windows) is copied into PlayerGui. A raw child lookup missed it and
-        // PlayerGui:WaitForChild("Windows") yielded forever.
+        // StarterGui.Windows) is copied into PlayerGui. A raw child lookup misses it, and
+        // PlayerGui:WaitForChild("Windows") would yield forever.
         if let Some(copy) = copy_starter_gui(engine, parent, name) {
             return Ok(Some(copy));
         }
     }
     Ok(None)
+}
+
+/// The client gui mount, once, from a yieldable lookup. It runs as a plain call here (a Luau
+/// yield inside it cannot cross the Rust frame: the mount then fails with a warning).
+fn mount_client(engine: &Rc<Engine>, yieldable: bool) {
+    if !yieldable {
+        return;
+    }
+    let mount = {
+        let mut state = engine.state.borrow_mut();
+        if !state.project.client_mount_pending {
+            return;
+        }
+        state.project.client_mount_pending = false;
+        state.project.client_gui_mount.clone()
+    };
+    if let Some(mount) = mount
+        && let Err(error) = mount.call::<()>(())
+    {
+        engine.warn(format!("r-interface.json clientGui: {}", scheduler::error_message(&error)));
+    }
+}
+
+/// StarterGui's child `name` copied into `gui` (FindFirstChild on StarterGui: Studio-only children
+/// materialize first, so a gui that exists only in the place is copied too).
+fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option<InstanceId> {
+    let starter = {
+        let state = engine.state.borrow();
+        state.dom.find_child_of_class(engine.world().game, engine.reflection.class_id("StarterGui").unwrap_or(u32::MAX))
+    };
+    let template = starter.and_then(|s| instance::find_first_child(engine, s, Some(name), false))?;
+    let copy = instance::clone(engine, template)?;
+    // (the copy stands in for the one the player's spawn made before the run: its scripts are the harness's to start, scripts.rs)
+    let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
+    instance::set_parent(engine, copy, Some(gui)).ok();
+    quiet.leave(&mut engine.state.borrow_mut());
+    Some(copy)
 }
 
 /// What a joining player takes from StarterPlayer, as each property's page states ("set by", "copied from" it), on a client

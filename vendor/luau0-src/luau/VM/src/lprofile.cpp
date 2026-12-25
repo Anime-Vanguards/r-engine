@@ -26,7 +26,6 @@
 #include "ltable.h"
 #include "ltm.h"
 #include "lgc.h"
-#include "Luau/BytecodeUtils.h"
 #include "ldebug.h"
 #include "lbytecode.h"
 #include "Luau/BytecodeUtils.h"
@@ -145,11 +144,6 @@ struct ProfChunk
     std::vector<int> functions;
     std::vector<int> owner;
     bool dirty = true;
-};
-
-struct ProfCFunction
-{
-    int name;
 };
 
 struct ProfNode
@@ -588,8 +582,6 @@ struct lua_ProfileState
     uint64_t calleeMask = 0;
     int bitSlot[64] = {};
     bool bitFastPath[64] = {};
-    // any scalar slot not covered by workdirty (empty for all VM work counters)
-    std::vector<int> untrackedScalars;
     const double* hostwork = NULL;
     const double* hostdrained = NULL;
     double lasthost = 0;
@@ -641,7 +633,7 @@ struct lua_ProfileState
     // tables that rehashed since the profile began (a pending insert's outcome)
     uint64_t rehashes = 0;
     std::vector<ProfFunction> functions;
-    std::vector<ProfCFunction> cfunctions;
+    std::vector<int> cfunctions; // the name id of each
     std::unordered_map<CFunctionKey, int, CFunctionKeyHash> cfunctionids;
     std::vector<ProfNode> nodes;
     std::unordered_map<NodeKey, int, NodeKeyHash> children;
@@ -711,11 +703,6 @@ bool luaP_stepping(lua_State* L)
 {
     lua_ProfileState* s = luaP_state;
     return s && s->stepping && s->g == L->global;
-}
-
-bool luaP_native(lua_State* L)
-{
-    return luaP_stepping(L);
 }
 
 static int nameid(lua_ProfileState* s, const std::string& text)
@@ -1013,7 +1000,7 @@ static int cfunctionid(lua_ProfileState* s, lua_CFunction f, int name)
     auto found = s->cfunctionids.find(key);
     if (found != s->cfunctionids.end())
         return found->second;
-    s->cfunctions.push_back(ProfCFunction{name});
+    s->cfunctions.push_back(name);
     int id = int(s->cfunctions.size() - 1);
     s->cfunctionids.emplace(key, id);
     return id;
@@ -1347,23 +1334,15 @@ static void rebuildMasks(lua_ProfileState* s)
 {
     s->scalarMask = 0;
     s->calleeMask = 0;
-    s->untrackedScalars.clear();
     int prevBit = -1;
     for (int slot : s->scalars)
     {
         int bit = slotToWorkBit(slot);
-        if (bit >= 0)
-        {
-            LUAU_ASSERT(bit > prevBit && bit < LUA_WBIT_COUNT);
-            prevBit = bit;
-            s->scalarMask |= uint64_t(1) << bit;
-            s->bitSlot[bit] = slot;
-            s->bitFastPath[bit] = isFastPathCounter(slot);
-        }
-        else
-        {
-            s->untrackedScalars.push_back(slot);
-        }
+        LUAU_ASSERT(bit > prevBit && bit < LUA_WBIT_COUNT);
+        prevBit = bit;
+        s->scalarMask |= uint64_t(1) << bit;
+        s->bitSlot[bit] = slot;
+        s->bitFastPath[bit] = isFastPathCounter(slot);
     }
     for (int slot : s->calleeslots)
     {
@@ -1448,22 +1427,6 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
             }
         }
     }
-    if (LUAU_UNLIKELY(!s->untrackedScalars.empty()))
-    {
-        for (int slot : s->untrackedScalars)
-        {
-            if (now[slot] != last[slot])
-            {
-                double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
-                rest += charge;
-                if (s->splitting)
-                    addmask(restkinds, s->kinds[slot], charge);
-                if (isFastPathCounter(slot))
-                    fastwork += charge;
-                last[slot] = now[slot];
-            }
-        }
-    }
     if ((dispatch + rest != 0 || fastwork != 0) && s->target >= 0 && s->targetpc >= 0)
     {
         if (lua_ProfileBuiltinSite* site = fallbacksite(s->functions[s->target], s->targetpc, s->targetnode, s->phase))
@@ -1527,7 +1490,7 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
     }
     // Common case: pure-Luau step with no scalar counters, host charges, or C-call target.
     if (LUAU_LIKELY(dirty == 0 && hostdelta == 0.0 && s->callstored == 0 && s->ctarget < 0 && s->lastop >= 0 &&
-                    s->untrackedScalars.empty() && (!s->nativeseen || (L == s->lastL && L->ci == s->lastci))))
+                    (!s->nativeseen || (L == s->lastL && L->ci == s->lastci))))
     {
         bool hostkindsSame = true;
         if (s->splitting && s->hostkinds)
@@ -1665,16 +1628,16 @@ static uint64_t sitekey(int pc, int node, int phase)
 }
 
 // the site of an instruction with an inline cache, made the first time it runs in a call-tree node and phase (a record for each
-// it runs in; phase -1: the record it ran with last)
-static lua_ProfileCacheSite& cachesite(ProfFunction& f, int pc, int op, int key, int phase = -1, int node = 0)
+// it runs in)
+static lua_ProfileCacheSite& cachesite(ProfFunction& f, int pc, int op, int key, int phase, int node)
 {
     if (f.siteof.empty())
         f.siteof.assign(f.code.size(), 0);
     int& slot = f.siteof[pc];
-    bool same = slot > 0 && (phase < 0 || (f.cachesites[slot - 1].phase == phase && f.cachesites[slot - 1].node == node));
+    bool same = slot > 0 && f.cachesites[slot - 1].phase == phase && f.cachesites[slot - 1].node == node;
     if (!same)
     {
-        uint64_t k = sitekey(pc, phase < 0 ? 0 : node, phase < 0 ? 0 : phase);
+        uint64_t k = sitekey(pc, node, phase);
         auto found = f.sitekeys.find(k);
         if (found != f.sitekeys.end() && found->second > 0)
         {
@@ -1686,8 +1649,8 @@ static lua_ProfileCacheSite& cachesite(ProfFunction& f, int pc, int op, int key,
             memset(&site, 0, sizeof(site));
             site.pc = pc;
             site.key = key;
-            site.phase = phase < 0 ? 0 : phase;
-            site.node = phase < 0 ? 0 : node;
+            site.phase = phase;
+            site.node = node;
             for (int i = 0; i < LUA_PROFILE_HANDLERS; ++i)
                 site.handlers[i] = -1;
             f.cachesites.push_back(site);
@@ -1797,7 +1760,9 @@ static int keyof(lua_ProfileState* s, Proto* p, const Instruction* pc, int op)
 
 static void outcome(ProfFunction& f, int pc, int op, int what, int depth = 0, int handler = -1)
 {
-    lua_ProfileCacheSite& site = cachesite(f, pc, op, -1);
+    // (the record cacheop left at siteof[pc])
+    lua_ProfileCacheSite& site = f.cachesites[f.siteof[pc] - 1];
+    site.op = op;
     site.outcomes[what]++;
     // (the __index / __newindex tables a walk consulted)
     if (depth > 0 && what == LUA_PROFILE_METATABLE)
@@ -2169,9 +2134,6 @@ static int declinereason(lua_State* L, Closure* cl, const Instruction* pc, int o
         const TValue* v = arg(i);
         if (v && !argtype(v, i < listed ? shape.types[i] : shape.rest))
             return LUA_PROFILE_DECLINE_TYPES;
-        // (the fixed forms carry at most three: a vararg call is the plain FASTCALL)
-        if (op != LOP_FASTCALL && i >= 2)
-            break;
     }
     if (shape.flags & B_TOSTRING)
     {
@@ -2206,16 +2168,13 @@ static void resolve(lua_ProfileState* s, lua_State* L, const Instruction* pc)
 {
     Pending pending = s->pending;
     s->pending.kind = PENDING_NONE;
-    if (size_t(pending.function) >= s->functions.size())
-        return;
     ProfFunction& f = s->functions[pending.function];
     switch (pending.kind)
     {
     case PENDING_FAST:
     {
         bool fell = L == pending.L && L->ci == pending.ci && pc == pending.next;
-        if (f.siteof.empty() || f.siteof[pending.pc] >= 0)
-            return;
+        LUAU_ASSERT(f.siteof[pending.pc] < 0);
         lua_ProfileBuiltinSite& site = f.builtinsites[-f.siteof[pending.pc] - 1];
         if (fell)
         {
@@ -3025,7 +2984,7 @@ const char* lua_profilecfunction(lua_State* L, int index)
     lua_ProfileState* s = stateof(L);
     if (!s || index < 0 || size_t(index) >= s->cfunctions.size())
         return NULL;
-    return s->names[s->cfunctions[index].name].c_str();
+    return s->names[s->cfunctions[index]].c_str();
 }
 
 const char* lua_profilename(lua_State* L, int id)
@@ -3198,7 +3157,7 @@ int lua_profilestack(lua_State* L, int* functions, int* lines, int max)
             int function = cfunctionof(s, cl, ci, L->base_ci);
             // (one nothing names that the host itself called, nothing below it, as mlua runs the host's own Rust: the engine's,
             // where the stack ends)
-            if (ci - 1 == L->base_ci && s->names[s->cfunctions[function].name] == "?")
+            if (ci - 1 == L->base_ci && s->names[s->cfunctions[function]] == "?")
                 continue;
             functions[n] = -2 - function;
             lines[n] = -1;
@@ -3289,6 +3248,20 @@ void* lua_allocblock(lua_State* L, int* kind)
     return luaP_allocblock;
 }
 
+// a metatable's __type string, NULL when it has none
+static const char* typefield(const LuaTable* h)
+{
+    if (h->node == &luaH_dummynode)
+        return NULL;
+    for (int i = 0; i < sizenode(h); ++i)
+    {
+        const LuaNode& n = h->node[i];
+        if (ttisstring(&n.key) && ttisstring(&n.val) && strcmp(svalue(&n.key), "__type") == 0)
+            return svalue(&n.val);
+    }
+    return NULL;
+}
+
 int lua_profileobject(void* block, int* tag, void** data, const char** type)
 {
     GCObject* o = (GCObject*)block;
@@ -3305,19 +3278,8 @@ int lua_profileobject(void* block, int* tag, void** data, const char** type)
         *tag = u->tag;
     if (data)
         *data = u->data;
-    if (type && u->metatable && u->metatable->node != &luaH_dummynode)
-    {
-        LuaTable* h = u->metatable;
-        for (int i = 0; i < sizenode(h); ++i)
-        {
-            const LuaNode& n = h->node[i];
-            if (ttisstring(&n.key) && ttisstring(&n.val) && strcmp(svalue(&n.key), "__type") == 0)
-            {
-                *type = svalue(&n.val);
-                break;
-            }
-        }
-    }
+    if (type && u->metatable)
+        *type = typefield(u->metatable);
     return LUA_TUSERDATA;
 }
 
@@ -3365,18 +3327,14 @@ void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes, int keys
     if (s->pricing && s->pending.kind == PENDING_INSERT && s->pending.L == L && s->pending.ci == L->ci && luaE_scriptinsn(L))
     {
         ProfFunction& f = s->functions[s->pending.function];
-        int slot = size_t(s->pending.pc) < f.siteof.size() ? f.siteof[s->pending.pc] : 0;
-        if (slot > 0)
-        {
-            int nodes = t->node == &luaH_dummynode ? 0 : sizenode(t);
-            double bytes = double(std::max(0, t->sizearray - oldarray)) * sizeof(TValue) + double(std::max(0, nodes - oldnodes)) * sizeof(LuaNode);
-            // Presizing pays for the final storage once, including allocations outside
-            // the VM's pages. Repeated growth pays for each intermediate allocation.
-            int blocks = (t->sizearray * sizeof(TValue) > 1024) - (oldarray * sizeof(TValue) > 1024) +
-                         (nodes * sizeof(LuaNode) > 1024) - (oldnodes * sizeof(LuaNode) > 1024);
-            f.cachesites[slot - 1].presized += bytes * (s->prices[kStoredSlot] + s->prices[kHostOpsSlot + LUA_WORK_ALLOCBYTES]) +
-                                                   blocks * s->prices[kHostOpsSlot + LUA_WORK_LARGEBLOCKS];
-        }
+        int nodes = t->node == &luaH_dummynode ? 0 : sizenode(t);
+        double bytes = double(std::max(0, t->sizearray - oldarray)) * sizeof(TValue) + double(std::max(0, nodes - oldnodes)) * sizeof(LuaNode);
+        // Presizing pays for the final storage once, including allocations outside
+        // the VM's pages. Repeated growth pays for each intermediate allocation.
+        int blocks = (t->sizearray * sizeof(TValue) > 1024) - (oldarray * sizeof(TValue) > 1024) +
+                     (nodes * sizeof(LuaNode) > 1024) - (oldnodes * sizeof(LuaNode) > 1024);
+        f.cachesites[f.siteof[s->pending.pc] - 1].presized += bytes * (s->prices[kStoredSlot] + s->prices[kHostOpsSlot + LUA_WORK_ALLOCBYTES]) +
+                                                              blocks * s->prices[kHostOpsSlot + LUA_WORK_LARGEBLOCKS];
     }
     if (!s->rehash)
         return;
@@ -3665,23 +3623,7 @@ void walkclosure(HeapWalk* w, Closure* cl)
 
 void walkudata(HeapWalk* w, Udata* u)
 {
-    const char* name = NULL;
-    if (LuaTable* h = u->metatable)
-    {
-        if (h->node != &luaH_dummynode)
-        {
-            for (int i = 0; i < sizenode(h); ++i)
-            {
-                const LuaNode& n = h->node[i];
-                if (ttisstring(&n.key) && ttisstring(&n.val) && strcmp(svalue(&n.key), "__type") == 0)
-                {
-                    name = svalue(&n.val);
-                    break;
-                }
-            }
-        }
-    }
-    walknode(w, obj2gco(u), walksize(obj2gco(u)), name);
+    walknode(w, obj2gco(u), walksize(obj2gco(u)), u->metatable ? typefield(u->metatable) : NULL);
     if (u->metatable)
         walkedge(w, obj2gco(u), obj2gco(u->metatable), "metatable");
 }

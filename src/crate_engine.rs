@@ -58,18 +58,7 @@ pub mod gui {
         pub use r_engine_kinds::gui::path2d_layout::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::gui::path2d_layout::in_kinds::Frames;
     }
-    pub mod styled {
-        #[doc(hidden)]
-        pub mod in_engine;
-        #[allow(unused_imports)] pub(crate) use crate::gui::styled::in_engine::Seen;
-        #[allow(unused_imports)] pub(crate) use crate::gui::styled::in_engine::seen_get;
-        #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
-        #[allow(unused_imports)] pub(crate) use crate::styles;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-    }
+    pub mod styled;
     pub mod text {
         pub use r_engine_kinds::gui::text::*;
         #[doc(hidden)]
@@ -121,7 +110,6 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::bridge::Bridge;
         #[allow(unused_imports)] pub(crate) use crate::loopback::remotes::in_engine::Remotes;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::signal::in_base::SignalId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         pub use r_engine_kinds::loopback::remotes::in_kinds;
@@ -170,8 +158,9 @@ pub mod loopback {
         pub use r_engine_kinds::loopback::sendable::*;
         #[doc(hidden)]
         pub mod in_engine;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::sendable::in_engine::Making;
+        pub use crate::loopback::sendable::in_engine::Making;
         #[allow(unused_imports)] pub(crate) use crate::loopback::sendable::in_engine::SMsg;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::sendable::in_engine::SNode;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Wire;
     }
@@ -246,7 +235,6 @@ pub mod output {
     pub use r_engine_base::output::*;
     #[doc(hidden)]
     pub mod in_engine;
-    pub use crate::output::in_engine::Forward;
     pub use crate::output::in_engine::Output;
 }
 pub mod path2d {
@@ -318,6 +306,7 @@ pub mod project {
         pub use crate::project::model_assets::in_engine::warm;
         #[allow(unused_imports)] pub(crate) use crate::project::plan::ModelPlan;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::files::stamp as file_stamp;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
         #[allow(unused_imports)] pub(crate) use r_engine_project::project::ModelAssetsOverride;
         #[allow(unused_imports)] pub(crate) use r_engine_project::project::decode_model;
@@ -727,9 +716,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Names;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Pending;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Place;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::WATCH_GEOMETRY;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::WATCH_RANK;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::WATCH_SIZE;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::WorldIndex;
         #[allow(unused_imports)] pub(crate) use r_engine_solver::world::grid::Filing;
     }
@@ -911,7 +897,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Pending;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Point;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::REFRESHED_CENTRES;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Refreshed;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::SiblingOrder;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::clean_flip;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::counted;

@@ -33,15 +33,13 @@ pub fn world_cframe(state: &State, engine: &Engine, id: InstanceId) -> Affine3A 
 /// The frame an attachment hangs from, measured in Studio (2026-10-17): its nearest ancestor that is
 /// an attachment, a part or a model, past Folders, Configurations, Accessories and the like; a model's
 /// is its pivot (one without parts or a stored pivot: the identity), a WorldModel's or the
-/// Workspace's the identity, and none at all leaves its own CFrame as its world one. An effect kept its beams' attachments in a Folder
-/// under a ball part: r-engine hung them from the origin, 2,900 studs off Studio's.
+/// Workspace's the identity, and none at all leaves its own CFrame as its world one.
 ///
 /// An attachment hangs from in turn what its own holder hangs from, times its own frame: a bone where its animation puts it
 /// (CFrame * Transform, so a chain carries its parents' animation), any other attachment its CFrame. Measured in Studio: a child
 /// bone's WorldCFrame carries its parent bone's Transform (not its own), and an Attachment under a bone follows the bone's
-/// TransformedWorldCFrame (an animated creature rig: the attachments on its animated bones were 74 studs off Studio's, at their
-/// rest pose). The chain is walked up with each attachment's frame kept and multiplied from the top down, not recursed through:
-/// a script can nest attachments deeper than any thread's stack holds frames for.
+/// TransformedWorldCFrame. The chain is walked up with each attachment's frame kept and multiplied from the top down, not
+/// recursed through: a script can nest attachments deeper than any thread's stack holds frames for.
 #[doc(hidden)]
 pub fn hung_from(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
     // (the frames of the attachments above, nearest first: the first few in place, so a short chain allocates nothing)

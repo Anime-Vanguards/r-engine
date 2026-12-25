@@ -28,13 +28,6 @@ impl ThemeKind {
             _ => None,
         }
     }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            ThemeKind::Dark => "dark",
-            ThemeKind::Light => "light",
-        }
-    }
 }
 
 /// The share of the run's total the heat scale starts at (below it a figure is negligible and drawn grey) and ends at
@@ -228,10 +221,6 @@ impl Theme {
 
     pub fn text(&self) -> Style {
         Style::new().fg(self.ink).bg(self.panel)
-    }
-
-    pub fn secondary(&self) -> Style {
-        Style::new().fg(self.ink2).bg(self.panel)
     }
 
     pub fn dim(&self) -> Style {

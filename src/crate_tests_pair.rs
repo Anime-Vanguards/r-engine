@@ -15,6 +15,8 @@ fn the_switch_of_the_tests_is_on() {
     assert!(r_engine::testing::on(), "checks only tests make are silent in this program");
 }
 
+pub use ::std::path::PathBuf;
+pub use ::std::sync::Arc;
 pub use r_engine::*;
 pub(crate) mod server_tests;
 pub(crate) mod client_profile_script_tests;
@@ -30,10 +32,7 @@ pub(crate) mod luau_profile_tests;
 pub(crate) mod profiler_tests;
 pub(crate) mod profiler_prices_tests;
 pub(crate) mod profiler_vm_tests;
-pub use ::std::path::PathBuf;
-pub use ::std::sync::Arc;
-pub use r_engine_test_help::test_temp;
-pub use r_engine_test_help::test_wait;
+pub use r_engine_test_help::{test_harness, test_script, test_temp, test_wait};
 mod loopback_character_tests;
 pub mod player_scripts {
     pub use r_engine::player_scripts::*;

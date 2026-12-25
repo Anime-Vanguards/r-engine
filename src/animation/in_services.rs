@@ -1,7 +1,6 @@
 //! What the crate `services` has of `animation`, which itself is in `anim`
 
 use super::*;
-use crate::lua::instance_value;
 use crate::lua::none;
 use crate::lua::signal_value;
 use crate::lua::values;
@@ -14,6 +13,7 @@ use crate::services::strings;
 use mlua::prelude::*;
 use std::rc::Rc;
 use std::sync::Arc;
+use crate::lua::instance_value;
 
 /// The Animator of a Humanoid or AnimationController: its Animator child, else a new one (as
 /// Humanoid:LoadAnimation makes it).
@@ -31,6 +31,14 @@ fn animator_of(engine: &Engine, names: &Names, owner: InstanceId, make: bool) ->
     Ok(Some(animator))
 }
 
+enum Asset {
+    Animation(String),
+    Sound(Str),
+    /// An image's or a mesh's, which another property names (content_provider.rs `held`)
+    Held(String, content_provider::Kind),
+    Uri(String),
+}
+
 /// ContentProvider:PreloadAsync's animations: every Animation among `items` and their descendants
 /// starts its asset's fetch (cost::ANIMATION_FETCH). Returns the seconds until the last of them arrives
 /// (0 when all are here; None while a live engine downloads one of them, crate::fetches: ask again, `again` false) and, for each item that is or holds an Animation, the ids of those that have one, in tree
@@ -42,18 +50,6 @@ fn animator_of(engine: &Engine, names: &Names, owner: InstanceId, make: bool) ->
 ///
 /// A server never ends an image's fetch (Studio 0.751, `studio_preload_files`): true when an item names an image there, and its report
 /// holds what else it names.
-pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
-    preload_items(engine, &items.iter().map(|&id| PreloadItem::Instance(id)).collect::<Vec<_>>(), again)
-}
-
-enum Asset {
-    Animation(String),
-    Sound(Str),
-    /// An image's or a mesh's, which another property names (content_provider.rs `held`)
-    Held(String, content_provider::Kind),
-    Uri(String),
-}
-
 #[doc(hidden)]
 pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
     let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false) };
@@ -250,7 +246,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         track
     };
     if live.is_some() {
-        follow(engine, shared, names);
+        follow(engine, shared);
     }
     let mut animations = shared.borrow_mut();
     if pending.is_some() {
@@ -466,14 +462,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
         // (NaN changes nothing, a quiet write: the time held reads on, playing or not; measured, a 0.747 client and server, a track
         // whose asset had not arrived: track_write_price.luau)
-        if matches!(coerced, Value::Number(time) if time.is_nan()) {
-            return Ok(());
-        }
-        match coerced {
-            Value::Number(time) => write_time(engine, &s, &n, id, time),
-            other => {
-                crate::lua::instance::set_property(engine, id, n.time_position, other);
-            }
+        if let Value::Number(time) = coerced
+            && !time.is_nan()
+        {
+            write_time(engine, &s, &n, id, time);
         }
         Ok(())
     }));
@@ -779,12 +771,6 @@ pub fn step(engine: &Rc<Engine>, delta: f64) {
 /// [`step`] for every animator, or for `only` (Animator:StepAnimations).
 fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
-    {
-        let animations = shared.borrow();
-        if animations.pending.is_empty() && animations.active.is_empty() {
-            return;
-        }
-    }
     if !shared.borrow().pending.is_empty() {
         arrive(engine, &shared, &names);
     }

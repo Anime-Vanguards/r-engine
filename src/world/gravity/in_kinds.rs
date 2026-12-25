@@ -475,17 +475,15 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
             };
             let (buoyancy, lift) = flight.body.buoyancy(rotation, g, rho);
             let inverse_mass = flight.mass.recip();
-            // Shielding (aero.rs) acts at the step's starting state, outside the implicit solve.
+            // Shielding (aero.rs) acts at the step's starting state, outside the implicit solve (unverified, as aero.rs's notes say).
             let shielded = flight.shield && flight.body.is_shielded();
-            let lagged = shielded && super::super::aero::shield_lag_enabled();
-            let loss = if lagged {
+            let loss = if shielded {
                 let (f, t) = flight.body.shield_loss(rotation, step_linear, prior_spin, wind, rho);
                 (f * h, t * h)
             } else { (Vec3::ZERO, Vec3::ZERO) };
             for _ in 0..12 {
                 let (v, w) = (linear + aero_impulse.0 * inverse_mass, end_spin + world_inverse * aero_impulse.1);
-                let (force, torque) = if shielded && !lagged { flight.body.evaluate(rotation, v, w, wind, rho) }
-                    else { flight.body.evaluate_unshielded(rotation, v, w, wind, rho) };
+                let (force, torque) = flight.body.evaluate_unshielded(rotation, v, w, wind, rho);
                 let impulse = ((force + buoyancy) * h + loss.0, (torque + lift) * h + loss.1);
                 let settled = (impulse.0 - aero_impulse.0).length() <= 1e-7 * impulse.0.length().max(1e-12)
                     && (impulse.1 - aero_impulse.1).length() <= 1e-7 * impulse.1.length().max(1e-12);

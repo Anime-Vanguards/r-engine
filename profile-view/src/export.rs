@@ -22,16 +22,15 @@ pub enum Format {
 
 impl Format {
     pub fn of_path(path: &Path) -> Option<Format> {
-        match path.extension()?.to_string_lossy().to_ascii_lowercase().as_str() {
-            "png" => Some(Format::Png),
-            "svg" => Some(Format::Svg),
-            "txt" | "text" => Some(Format::Text),
-            _ => None,
-        }
+        Format::named(&path.extension()?.to_string_lossy())
     }
 
     pub fn parse(name: &str) -> Option<Format> {
-        match name.trim().to_ascii_lowercase().as_str() {
+        Format::named(name.trim())
+    }
+
+    fn named(name: &str) -> Option<Format> {
+        match name.to_ascii_lowercase().as_str() {
             "png" => Some(Format::Png),
             "svg" => Some(Format::Svg),
             "txt" | "text" => Some(Format::Text),
@@ -76,17 +75,7 @@ pub fn text(buf: &Buffer) -> String {
 fn rgb(color: Color, default: (u8, u8, u8)) -> (u8, u8, u8) {
     match color {
         Color::Rgb(r, g, b) => (r, g, b),
-        Color::Black => (0, 0, 0),
-        Color::White => (255, 255, 255),
-        Color::Gray => (192, 192, 192),
-        Color::DarkGray => (128, 128, 128),
-        Color::Red | Color::LightRed => (205, 49, 49),
-        Color::Green | Color::LightGreen => (13, 188, 121),
-        Color::Yellow | Color::LightYellow => (229, 229, 16),
-        Color::Blue | Color::LightBlue => (36, 114, 200),
-        Color::Magenta | Color::LightMagenta => (188, 63, 188),
-        Color::Cyan | Color::LightCyan => (17, 168, 205),
-        Color::Indexed(_) | Color::Reset => default,
+        _ => default,
     }
 }
 
@@ -232,41 +221,21 @@ pub fn svg(buf: &Buffer, theme: &Theme, scale: u32) -> String {
 static REGULAR: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
 static BOLD: &[u8] = include_bytes!("../fonts/JetBrainsMono-Bold.ttf");
 
-enum FontFace {
-    Cached(&'static Font),
-    Owned(Font),
-}
-
-impl FontFace {
-    fn get(&self) -> &Font {
-        match self {
-            FontFace::Cached(font) => font,
-            FontFace::Owned(font) => font,
-        }
-    }
-}
-
-fn cached_fonts(scale: u32) -> (FontFace, FontFace) {
+/// The regular and the bold font at a scale of 1 to 4 (what cli::parse accepts)
+fn cached_fonts(scale: u32) -> &'static (Font, Font) {
     static SCALES: [OnceLock<(Font, Font)>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
-    let build = || {
+    SCALES[scale as usize - 1].get_or_init(|| {
         let settings = FontSettings { scale: (FONT_PX * scale) as f32, ..FontSettings::default() };
         let regular = Font::from_bytes(REGULAR, settings).expect("the bundled font");
         let bold = Font::from_bytes(BOLD, settings).expect("the bundled bold font");
         (regular, bold)
-    };
-    if let Some(slot) = scale.checked_sub(1).and_then(|index| SCALES.get(index as usize)) {
-        let (regular, bold) = slot.get_or_init(build);
-        (FontFace::Cached(regular), FontFace::Cached(bold))
-    } else {
-        let (regular, bold) = build();
-        (FontFace::Owned(regular), FontFace::Owned(bold))
-    }
+    })
 }
 
 /// The font at one size, its glyphs rasterized once each
 pub struct CellFont {
-    regular: FontFace,
-    bold: FontFace,
+    regular: &'static Font,
+    bold: &'static Font,
     px: f32,
     pub cell_w: u32,
     pub cell_h: u32,
@@ -279,7 +248,7 @@ impl CellFont {
     pub fn new(scale: u32) -> CellFont {
         let (regular, bold) = cached_fonts(scale);
         let px = (FONT_PX * scale) as f32;
-        let line = regular.get().horizontal_line_metrics(px).expect("horizontal metrics");
+        let line = regular.horizontal_line_metrics(px).expect("horizontal metrics");
         // (the grid SVG uses too: JetBrains Mono's advance is 0.6 em, 9 px at 15 px)
         let cell_w = CELL_W * scale;
         let cell_h = CELL_H * scale;
@@ -291,11 +260,11 @@ impl CellFont {
 
     /// Whether the font has a glyph for the character (a shape drawn in its place counts)
     pub fn covers(&self, ch: char) -> bool {
-        ch == ' ' || block(ch).is_some() || shape(ch) || self.regular.get().lookup_glyph_index(ch) != 0
+        ch == ' ' || block(ch).is_some() || shape(ch) || self.regular.lookup_glyph_index(ch) != 0
     }
 
     fn glyph(&mut self, ch: char, bold: bool) -> &(Metrics, Vec<u8>) {
-        let (font, px) = (if bold { self.bold.get() } else { self.regular.get() }, self.px);
+        let (font, px) = (if bold { self.bold } else { self.regular }, self.px);
         self.glyphs.entry((ch, bold)).or_insert_with(|| font.rasterize(ch, px))
     }
 }
@@ -538,12 +507,7 @@ pub fn png_bytes(image: &Image) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Writes a screen in a format; returns the bytes written
-pub fn write(buf: &Buffer, theme: &Theme, format: Format, scale: u32, path: &Path) -> Result<usize, String> {
-    write_with_font(buf, theme, format, scale, path, None)
-}
-
-/// Like [`write`], reusing an existing [`CellFont`] across multiple PNG renders
+/// Writes a screen in a format, reusing `font` (when given) across multiple PNG renders; returns the bytes written
 pub(crate) fn write_with_font(buf: &Buffer, theme: &Theme, format: Format, scale: u32, path: &Path, font: Option<&mut CellFont>) -> Result<usize, String> {
     let bytes = match (format, font) {
         (Format::Png, Some(font)) => png_bytes(&raster(buf, theme, font, scale))?,

@@ -7,24 +7,14 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use crate::{launch::Host, record::run};
+use crate::test_harness::{run_harness, scratch};
 
 /// The lines a play run's harness prints, on a client or a server: a rig with a root, anchored or free, and what its Humanoid
 /// does, its events by name in the order they fire.
 fn lines_of(name: &str, server: bool, source: &str) -> Vec<String> {
-    let dir = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(dir.join("empty")).unwrap();
-    let harness = dir.join("Humanoid.luau");
-    std::fs::write(&harness, format!("return function(Context)
-{PRELUDE}
-{source}
-end
-")).unwrap();
-    let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--seconds", "60"].iter().map(|text| text.to_string()).collect();
-    if server {
-        words.extend(["--run-context".to_string(), "server".to_string()]);
-    }
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let source = format!("return function(Context)\n{PRELUDE}\n{source}\nend\n");
+    let words: &[&str] = if server { &["--seconds", "60", "--run-context", "server"] } else { &["--seconds", "60"] };
+    let summary = run_harness(&scratch(&format!("humanoid-{name}-{server}")), "Humanoid.luau", &source, words);
     assert_eq!(summary["status"], "ok", "{summary}");
     let lines: Vec<String> = summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] != "missing").map(|line| line["message"].as_str().unwrap().to_string()).collect();
     assert_eq!(summary["errors"], 0, "{lines:?}");

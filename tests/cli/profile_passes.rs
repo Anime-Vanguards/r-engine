@@ -12,26 +12,11 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::{
-    path::Path,
-    process::Command,
-};
+use std::path::Path;
 
 use serde_json::Value as Json;
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
-
-/// The built `r-engine` in `root`, with none of the environment's profiles or guards
-fn r_engine(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.current_dir(root);
-    for name in ["R_ENGINE_PROFILE", "R_ENGINE_PROFILE_OUT", "R_ENGINE_PROFILE_COUNTERS", "R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HW_COUNTERS"] {
-        command.env_remove(name);
-    }
-    command
-}
+use crate::common::{r_engine, scratch};
 
 #[test]
 fn rigid_physics_loopback_reports_each_engines_own_frames() {
@@ -67,7 +52,7 @@ fn rigid_physics_loopback_reports_each_engines_own_frames() {
     let untimed = run(false);
     assert!(untimed.get("physicsTiming").is_none() && untimed.get("physicsTimingBySide").is_none());
     std::fs::remove_file(root.join("Timing.luau")).unwrap();
-    let _ = std::fs::remove_dir(&root);
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 fn check_saved_summary(root: &Path, summary: &str) {

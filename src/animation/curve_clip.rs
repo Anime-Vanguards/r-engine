@@ -37,8 +37,6 @@
 //!   in each a Pose per Folder (Weight 1 with a curve of its own, else 0; Linear, In) holding the
 //!   curves' values at that time, a KeyframeMarker for each marker at a keyframe's time, and after
 //!   them a Keyframe without poses for each marker time between or past them.
-//!
-//! Not measured: what a clip with keys before 0 s plays there (the samples here start at 0).
 
 use glam::{Affine3A, Quat, Vec3A};
 use rbx_dom_weak::{
@@ -284,21 +282,16 @@ pub fn clip<T: Tree>(tree: &T, node: T::Node) -> Clip {
         face.push(ValueTrack { name: name.clone(), keys });
     }
     Clip {
-        id: super::clip::next_clip_id(),
-        uniform_times: style == SAMPLED && !times.is_empty(),
+        uniform_times: style == SAMPLED,
         length,
         face,
         looped: tree.boolean(node, "Loop").unwrap_or(true),
         priority: tree.enumeration(node, "Priority").unwrap_or(PRIORITY_ACTION),
         joints,
-        // (KeyframeReached's "End" is no keyframe at a time: the step fires it when a pass ends, animation::advance)
-        keyframes: Vec::new(),
-        names: Vec::new(),
         markers: read.markers,
         curve: true,
-        even: false,
-        starts: 0.0,
-        ends: Default::default(),
+        // (KeyframeReached's "End" is no keyframe at a time: the step fires it when a pass ends, animation::advance)
+        ..Clip::default()
     }
 }
 
@@ -366,12 +359,9 @@ pub fn sequence<T: Tree>(tree: &T, node: T::Node) -> (WeakDom, Ref) {
     // Markers between or past the pose keyframes: a keyframe of their own each time, after the others
     let posed = keyframes.len();
     for found in read.markers.iter().filter(|marker| !times.contains(&marker.time)) {
-        match keyframes[posed..].iter().position(|(time, _)| *time == found.time) {
-            Some(index) => {
-                let (time, made) = keyframes.remove(posed + index);
-                keyframes.insert(posed + index, (time, made.with_child(marker(found))));
-            }
-            None => keyframes.push((found.time, keyframe(found.time).with_child(marker(found)))),
+        match keyframes[posed..].last_mut() {
+            Some((time, made)) if *time == found.time => made.add_child(marker(found)),
+            _ => keyframes.push((found.time, keyframe(found.time).with_child(marker(found)))),
         }
     }
     let sequence = InstanceBuilder::new("KeyframeSequence")

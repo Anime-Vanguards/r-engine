@@ -8,10 +8,10 @@
 # Why upstream lacks it: work counters are an emulator patch (02-work-counters.patch); test runs
 # that do not use the work clock can run natively without paying the counter overhead.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index a989fac..70853a2 100644
+index 109e9d3..b8ba0d3 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -398,6 +398,8 @@ LUA_API void lua_workhostcalls(lua_State* L, int calls);
+@@ -396,6 +396,8 @@ LUA_API void lua_setworkexempt(lua_State* L, int idx);
  LUA_API void lua_workhostnanos(lua_State* L, int nanos);
  // on: one more level of muting; off: one less (the engine's Luau prices a whole call itself, as Scheduler.muted does for the host's charges)
  LUA_API void lua_workmute(lua_State* L, int on);
@@ -21,10 +21,10 @@ index a989fac..70853a2 100644
  // set the next cycle's trigger): the wall clock (lua_clock) by default, so where it steps depends on how fast the host ran; a host
  // that must collect at the same points in every run gives it a clock of the work done instead. NULL restores the wall clock.
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 55839a3..47e1383 100644
+index 970c942..ccc1a1b 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
-@@ -1573,6 +1573,11 @@ void lua_workmute(lua_State* L, int on)
+@@ -1567,6 +1567,11 @@ void lua_workmute(lua_State* L, int on)
          --muted;
  }
  
@@ -79,7 +79,7 @@ index 4a4baa5..69dffc3 100644
  // the same, for an interpreted function only: a vector's members and methods are instructions of their own in native code (nativeops)
  #define luaE_interpretedinsn(L) (luaE_scriptinsn(L) && !(ci_func((L)->ci)->l.p->flags & LUAU_PROTO_WORK_NATIVE))
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 4654402..d01591c 100644
+index 4654402..0e6d143 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
 @@ -412,7 +412,8 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
@@ -102,37 +102,8 @@ index 4654402..d01591c 100644
      int res = pred(L, &arr[i], &arr[j]);
  
      // predicate call may resize the table, which is invalid
-@@ -577,14 +579,21 @@ static int tsort(lua_State* L)
- 
-     if (n > 0)
-     {
--        // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
--        uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
--        bool counted = luaE_scriptwork(L);
--        sort_rec(L, t, 0, n - 1, n, pred);
--        if (!counted)
-+        if (L->global->workoff)
-         {
--            L->global->work.sortcompares = compares;
--            L->global->work.sortcalls = calls;
-+            sort_rec(L, t, 0, n - 1, n, pred);
-+        }
-+        else
-+        {
-+            // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
-+            uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
-+            bool counted = luaE_scriptwork(L);
-+            sort_rec(L, t, 0, n - 1, n, pred);
-+            if (!counted)
-+            {
-+                L->global->work.sortcompares = compares;
-+                L->global->work.sortcalls = calls;
-+            }
-         }
-     }
-     return 0;
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index d939891..f4beef7 100644
+index 03134de..a30d67d 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
 @@ -146,7 +146,8 @@ LUAU_FASTFLAG(LuauRuntimeFeedback)
@@ -260,10 +231,10 @@ index d939891..f4beef7 100644
                      // note: we can't use nodemask8 here because we need to query the main position of the table, and 8-bit nodemask8 only works
                      // for predictive lookups
                      LuaNode* n = &h->node[tsvalue(kv)->hash & (sizenode(h) - 1)];
-@@ -1174,15 +1178,18 @@ reentry:
+@@ -1173,15 +1177,18 @@ reentry:
                      // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
 -                    if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    if (CountWork)
                      {
@@ -285,7 +256,7 @@ index d939891..f4beef7 100644
                      base = L->base;
                      k = p->k;
                      VM_NEXT();
-@@ -1190,7 +1197,7 @@ reentry:
+@@ -1189,7 +1196,7 @@ reentry:
                  else
                  {
                      lua_CFunction func = ccl->c.f;
@@ -294,10 +265,10 @@ index d939891..f4beef7 100644
                      {
                          if (luaE_hostcall(L))
                              ci->flags |= LUA_CALLINFO_WORK_CCALL;
-@@ -1307,15 +1314,18 @@ reentry:
+@@ -1303,15 +1310,18 @@ reentry:
                      // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
 -                    if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    if (CountWork)
                      {
@@ -319,7 +290,7 @@ index d939891..f4beef7 100644
                      base = L->base;
                      k = p->k;
                      VM_NEXT();
-@@ -1326,7 +1336,7 @@ reentry:
+@@ -1322,7 +1332,7 @@ reentry:
                          VM_PATCH_AUX(pc - 1, LUAU_INSN_FBSLOT_SEALED);
  
                      lua_CFunction func = ccl->c.f;
@@ -328,7 +299,7 @@ index d939891..f4beef7 100644
                      {
                          if (luaE_hostcall(L))
                              ci->flags |= LUA_CALLINFO_WORK_CCALL;
-@@ -1428,7 +1438,8 @@ reentry:
+@@ -1422,7 +1432,8 @@ reentry:
                  // reentry
                  pc = cip->savedpc;
                  cl = nextcl;
@@ -338,7 +309,7 @@ index d939891..f4beef7 100644
                  base = L->base;
                  k = nextproto->k;
                  VM_NEXT();
-@@ -2524,7 +2535,7 @@ reentry:
+@@ -2518,7 +2529,7 @@ reentry:
                  if (LUAU_LIKELY(ttistable(rb)))
                  {
                      LuaTable* h = hvalue(rb);
@@ -347,7 +318,7 @@ index d939891..f4beef7 100644
  
                      if (fastnotm(h->metatable, TM_LEN))
                      {
-@@ -2822,7 +2833,7 @@ reentry:
+@@ -2816,7 +2827,7 @@ reentry:
                  if (ttisnil(ra) && ttistable(ra + 1))
                  {
                      LuaTable* h = hvalue(ra + 1);
@@ -356,7 +327,7 @@ index d939891..f4beef7 100644
                      int index = int(reinterpret_cast<uintptr_t>(pvalue(ra + 2)));
  
                      int sizearray = h->sizearray;
-@@ -3860,7 +3871,7 @@ reentry:
+@@ -3852,7 +3863,7 @@ reentry:
  
                  // (the call of pcall / xpcall the skipped fallback makes, counted as the C call it is: a client's fast protected
                  // call costs what that call did, 18 ns a pcall in a 0.747 client against 17.9 in a 0.744 one that made the call)
@@ -365,10 +336,10 @@ index d939891..f4beef7 100644
                      L->global->work.ccalls++;
  
                  L->ci->savedpc = pc + skip + 1; // return skips the fallback path
-@@ -3885,15 +3896,18 @@ reentry:
+@@ -3877,15 +3888,18 @@ reentry:
  
                      // reentry into the call (see LOP_CALL for description of how native calls are handled with 'codeentry')
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
 -                    if ((fcl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    if (CountWork)
                      {
@@ -390,7 +361,7 @@ index d939891..f4beef7 100644
                      base = L->base;
                      k = p->k;
                      VM_NEXT();
-@@ -4096,7 +4110,8 @@ reentry:
+@@ -4088,7 +4102,8 @@ reentry:
              // Only armed instructions take this path. Warm code uses the usual dispatch table.
              uint8_t op = uint8_t(*pc);
              LUAU_ASSERT((op & LUAU_INSN_COLD) && LUAU_INSN_OP(*pc) < LOP__COUNT);
@@ -400,7 +371,7 @@ index d939891..f4beef7 100644
              if (!SingleStep)
              {
                  luaC_coldinstruction(L, cl, pc);
-@@ -4105,7 +4120,8 @@ reentry:
+@@ -4097,7 +4112,8 @@ reentry:
                  // needs spilling across this helper. The caller retries this PC.
                  return true;
              }
@@ -410,7 +381,7 @@ index d939891..f4beef7 100644
              luaC_coldinstruction(L, cl, pc);
              VM_CONTINUE(uint8_t(*pc));
          }
-@@ -4120,7 +4136,7 @@ exit:;
+@@ -4112,7 +4128,7 @@ exit:;
  #ifdef LUAU_EXECUTE_PROFILED_UNIT
  void luaP_executeprofiled(lua_State* L)
  {
@@ -419,7 +390,7 @@ index d939891..f4beef7 100644
      {
      }
  }
-@@ -4135,21 +4151,21 @@ void luau_execute(lua_State* L)
+@@ -4127,21 +4143,21 @@ void luau_execute(lua_State* L)
      {
          luaP_Execute profiled(L);
          if (L->singlestep || luaP_stepping(L))
@@ -445,7 +416,7 @@ index d939891..f4beef7 100644
          {
          }
      else
-@@ -4165,9 +4181,14 @@ void luau_execute(lua_State* L)
+@@ -4157,9 +4173,14 @@ void luau_execute(lua_State* L)
                  return;
          }
  #endif

@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { body, HARNESS_PRINT, probeNames, probeOptions, rEngineRun, runBatch, serverProbe, SOURCES_PROJECT } from "./run.mjs";
+import { body, emptyRoot, HARNESS_PRINT, probeNames, probeOptions, rEngineRun, runBatch, serverProbe, SOURCES_PROJECT } from "./run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -35,12 +35,6 @@ function collectRun(name, scratch, server) {
 	const flush = `${hex}\nfor Key, Entry in __ParitySources do\n\t__ParityRealPrint("@source " .. Key .. " " .. Entry.class .. " " .. (Entry.runContext or "-") .. " " .. __Hex(Entry.source))\nend\n__ParityRealPrint("@done")`;
 	const text = `return function(Context)\nlocal __ParitySources = {}\n${HARNESS_PRINT}\n${body(name)}\n${flush}\nend\n`;
 	return { ...run, harness: path.join(scratch, `${name}-${server ? "server" : "client"}-sources.luau`), text, args };
-}
-
-function emptyRoot(scratch) {
-	const empty = path.join(scratch, "empty");
-	fs.mkdirSync(empty, { recursive: true });
-	return empty;
 }
 
 // The project text for the probes' templates (sorted by name), and what went wrong

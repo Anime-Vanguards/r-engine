@@ -10,13 +10,13 @@
 //! Between two keys of a joint the value moves by the earlier key's easing; after the last key it
 //! holds, and before the first a sequence that is not packed leaves the joint at rest ([`sample`]).
 //! The easing (legacy Cubic, Elastic and Bounce run In and Out the other way round from
-//! TweenService's; CubicV2 fixed it for Cubic) is [`ease`], every style and direction as a Studio 0.751 play test has it (studio_anim_easings).
+//! TweenService's; CubicV2 fixed it for Cubic) is sampling.rs `kept`, every style and direction as a Studio 0.751 play test has it (studio_anim_easings).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{Affine3A, Quat};
 
-pub use super::sampling::{ClipBracket, Key, PACKED, SAMPLED, SAMPLED_COARSE, UNPOSED, ValueKey, ease, sample, sample_bracketed, sample_value, through_angle};
+pub use super::sampling::{ClipBracket, Key, PACKED, SAMPLED, SAMPLED_COARSE, UNPOSED, ValueKey, sample, sample_bracketed, sample_value, through_angle};
 use super::sampling::IN;
 use super::turns;
 
@@ -147,12 +147,7 @@ pub trait Tree {
     fn cframe(&self, node: Self::Node, property: &str) -> Option<Affine3A>;
     /// An enum property's value
     fn enumeration(&self, node: Self::Node, property: &str) -> Option<u32>;
-    fn string(&self, node: Self::Node, property: &str) -> Option<String>;
-    /// A string property's bytes as they are
-    fn text(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {
-        self.string(node, property).map(String::into_bytes)
-    }
-    /// A binary string property's bytes (a curve's `ValuesAndTimes`)
+    /// A string property's bytes as they are, or a binary string's (a curve's `ValuesAndTimes`)
     fn bytes(&self, _node: Self::Node, _property: &str) -> Option<Vec<u8>> {
         None
     }
@@ -169,15 +164,6 @@ pub fn clip_node<T: Tree>(tree: &T, root: T::Node) -> Result<(T::Node, bool), St
         }
     }
     Err("the asset holds no KeyframeSequence or CurveAnimation".into())
-}
-
-/// The first animation clip at or below `root` when it is a KeyframeSequence; an error names what
-/// was found instead.
-pub fn sequence_node<T: Tree>(tree: &T, root: T::Node) -> Result<T::Node, String> {
-    match clip_node(tree, root)? {
-        (node, false) => Ok(node),
-        (node, true) => Err(format!("{:?} is a CurveAnimation, not a KeyframeSequence", tree.name(node))),
-    }
 }
 
 impl Clip {
@@ -224,7 +210,7 @@ impl Clip {
                 match tree.class(child) {
                     "Pose" => stack.push((child, String::new())),
                     "KeyframeMarker" => {
-                        clip.markers.push(Marker { time, name: tree.name(child), value: tree.text(child, "Value").unwrap_or_default(), curve: 0 });
+                        clip.markers.push(Marker { time, name: tree.name(child), value: tree.bytes(child, "Value").unwrap_or_default(), curve: 0 });
                         marker_of.push(ordinal);
                     }
                     _ => {}
@@ -344,9 +330,6 @@ impl Clip {
         }
         let Some(first) = self.joints.first() else { return ClipBracket::General };
         let keys = &first.keys;
-        if keys.is_empty() {
-            return ClipBracket::General;
-        }
         if keys[0].style == SAMPLED {
             let place = time * super::curve_clip::SAMPLE_RATE;
             let whole = place.floor();
@@ -360,9 +343,6 @@ impl Clip {
             }
             let index = (whole as usize).min(last);
             return ClipBracket::Sampled { a: index, b: (index + 1).min(last), mix, hold_first: false };
-        }
-        if !self.even {
-            return ClipBracket::General;
         }
         if time.is_nan() {
             return ClipBracket::EvenHold { idx: keys.len() - 1 };
@@ -570,13 +550,6 @@ impl Tree for FileTree<'_> {
         }
     }
 
-    fn string(&self, node: Self::Node, property: &str) -> Option<String> {
-        match self.property(node, property)? {
-            rbx_dom_weak::types::Variant::String(value) => Some(value.clone()),
-            _ => None,
-        }
-    }
-
     fn bytes(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {
         use rbx_dom_weak::types::Variant;
         match self.property(node, property)? {
@@ -644,14 +617,6 @@ impl Tree for KeptView<'_> {
         Some(self.reflection.enum_item_info(item).value as u32)
     }
 
-    fn string(&self, node: Self::Node, property: &str) -> Option<String> {
-        Some(self.value(node, property)?.as_str()?.to_str_lossy().into_owned())
-    }
-
-    fn text(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {
-        Some(self.value(node, property)?.as_str()?.as_bytes().to_vec())
-    }
-
     fn bytes(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {
         Some(self.value(node, property)?.as_str()?.as_bytes().to_vec())
     }
@@ -702,14 +667,6 @@ impl Tree for EngineTree<'_> {
     fn enumeration(&self, node: Self::Node, property: &str) -> Option<u32> {
         let item = self.value(node, property)?.as_enum()?;
         Some(self.reflection.enum_item_info(item).value as u32)
-    }
-
-    fn string(&self, node: Self::Node, property: &str) -> Option<String> {
-        Some(self.value(node, property)?.as_str()?.to_str_lossy().into_owned())
-    }
-
-    fn text(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {
-        Some(self.value(node, property)?.as_str()?.as_bytes().to_vec())
     }
 
     fn bytes(&self, node: Self::Node, property: &str) -> Option<Vec<u8>> {

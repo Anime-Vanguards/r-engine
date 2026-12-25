@@ -316,14 +316,7 @@ impl Hooks {
     }
 
     #[inline]
-    #[doc(hidden)]
-    pub fn styled_write_mask(&self, name: NameId) -> u64 {
-        self.property_mask_for(name) & !self.styles_live_bit
-    }
-
-    #[inline]
-    #[doc(hidden)]
-    pub fn has_unkeyed_property_hooks(&self) -> bool {
+    pub(crate) fn has_unkeyed_property_hooks(&self) -> bool {
         !self.property_changed.is_empty()
     }
 
@@ -490,7 +483,7 @@ pub struct Engine {
     /// UserInputService.PreferredInput's item, as a host that follows the player's devices answers it (None: the profile's)
     pub preferred_input: Cell<Option<&'static str>>,
     /// Raw pointer to the game VM's shared script-environment metatable (lua/modules.rs env_meta), so VM checks
-    /// on game threads skip looking up `r-engine.vm` even when Actor VMs exist
+    /// on game threads skip looking up the metatable's realm even when Actor VMs exist
     #[doc(hidden)]
     pub game_env_meta: Cell<*const std::ffi::c_void>,
 }
@@ -741,13 +734,13 @@ impl Engine {
     /// events, while an uncaught `LogService:Error` fires `ScriptContext.Error` once via [`Self::uncaught_log_error`]; Studio's
     /// edit session the same, `tools/parity/probes/logservice_edit.luau`).
     pub fn output_with_context(&self, kind: &'static str, message: impl Into<String>, trace: Option<String>, context: Option<Value>) {
-        self.output_full(kind, message.into(), trace, context, None, false);
+        self.output_text(kind, message.into(), None, trace, context, None, false);
     }
 
     /// An uncaught script error from the scheduler: logs to output and MessageOut, and when `fire_script_context` is true
     /// (string/number errors, not plain table/nil throws) fires `ScriptContext.Error` with the originating script.
     pub fn output_error_with_script(&self, message: String, trace: Option<String>, script: Option<InstanceId>, fire_script_context: bool) {
-        self.output_full("error", message, trace, None, script, fire_script_context);
+        self.output_text("error", message, None, trace, None, script, fire_script_context);
     }
 
     /// An uncaught error raised before any frame ran on its thread: a legacy spawn's or delay's value that is no function
@@ -758,18 +751,6 @@ impl Engine {
     pub fn output_error_frameless(&self, message: String, script: Option<InstanceId>) {
         let text = format!("{message}\n    ");
         self.output_text("error", message, Some(text), Some(String::new()), None, script, true);
-    }
-
-    fn output_full(
-        &self,
-        kind: &'static str,
-        message: String,
-        trace: Option<String>,
-        context: Option<Value>,
-        script: Option<InstanceId>,
-        fire_script_context: bool,
-    ) {
-        self.output_text(kind, message, None, trace, context, script, fire_script_context);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -921,10 +902,7 @@ impl Engine {
     }
 
     fn record_missing(&self, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
-        self.record_missing_in(&mut self.state.borrow_mut(), class, member, raises, at);
-    }
-
-    fn record_missing_in(&self, state: &mut State, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
+        let state = &mut *self.state.borrow_mut();
         let now = state.sched.run_now();
         let each = self.options.unemulated == UnemulatedMode::Error;
         state.output.missing(class, member, now, raises, each, at);

@@ -1,5 +1,5 @@
 //! Luau number semantics the text engine relies on: every Luau number is an f64, `//` is floor
-//! division, `%` is floored modulo, `math.max` / `math.min` / `math.clamp` keep their NaN behaviour,
+//! division, `math.max` / `math.min` / `math.clamp` keep their NaN behaviour,
 //! float32 round trips go through `buffer.writef32`, and `tonumber` parses like `luaO_str2d`.
 
 
@@ -19,71 +19,29 @@ pub fn idiv(a: f64, b: f64) -> f64 {
     (a / b).floor()
 }
 
-/// Luau `a % b`.
-#[inline]
-pub fn lmod(a: f64, b: f64) -> f64 {
-    a - (a / b).floor() * b
-}
-
-#[inline]
-fn is_space(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
-}
-
 /// C `isspace` in the C locale (Lua patterns' `%s`).
 #[inline]
 pub fn c_isspace(byte: u8) -> bool {
-    is_space(byte)
+    matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
 }
 
-/// `tonumber(s)` for a string: `luaO_str2d` (strtod, then a hexadecimal integer retry, trailing
+/// `tonumber(s)` for a string: `luaO_str2d` (strtod, which reads hexadecimal numbers too; trailing
 /// whitespace allowed). The string ends at its first NUL like the C string it is read as.
 pub fn tonumber(source: &[u8]) -> Option<f64> {
     let end = source.iter().position(|&byte| byte == 0).unwrap_or(source.len());
     let text = &source[..end];
-    let (mut value, mut consumed) = strtod(text)?;
-    if consumed < text.len() && (text[consumed] == b'x' || text[consumed] == b'X') {
-        let (retry, retry_end) = strtoul16(text);
-        value = retry;
-        consumed = retry_end;
-    }
-    if text[consumed..].iter().all(|&byte| is_space(byte)) {
+    let (value, consumed) = strtod(text)?;
+    if text[consumed..].iter().all(|&byte| c_isspace(byte)) {
         Some(value)
     } else {
         None
     }
 }
 
-fn strtoul16(text: &[u8]) -> (f64, usize) {
-    let mut index = 0;
-    while index < text.len() && is_space(text[index]) {
-        index += 1;
-    }
-    let mut negative = false;
-    if index < text.len() && (text[index] == b'+' || text[index] == b'-') {
-        negative = text[index] == b'-';
-        index += 1;
-    }
-    if index + 1 < text.len() && text[index] == b'0' && (text[index + 1] | 0x20) == b'x' && index + 2 < text.len() && (text[index + 2] as char).is_ascii_hexdigit() {
-        index += 2;
-    }
-    let start = index;
-    let mut value: u64 = 0;
-    while index < text.len() && (text[index] as char).is_ascii_hexdigit() {
-        value = value.saturating_mul(16).saturating_add((text[index] as char).to_digit(16).unwrap() as u64);
-        index += 1;
-    }
-    if index == start {
-        return (0.0, 0);
-    }
-    let value = value.min(u32::MAX as u64) as f64;
-    (if negative { -value } else { value }, index)
-}
-
 /// strtod: returns the value and the number of bytes consumed (None when nothing converts).
 fn strtod(text: &[u8]) -> Option<(f64, usize)> {
     let mut index = 0;
-    while index < text.len() && is_space(text[index]) {
+    while index < text.len() && c_isspace(text[index]) {
         index += 1;
     }
     let mut negative = false;
@@ -177,7 +135,6 @@ fn strtod(text: &[u8]) -> Option<(f64, usize)> {
     if digits == 0 {
         return None;
     }
-    let mantissa_end = cursor;
     if cursor < rest.len() && (rest[cursor] | 0x20) == b'e' {
         let mut probe = cursor + 1;
         if probe < rest.len() && (rest[probe] == b'+' || rest[probe] == b'-') {
@@ -191,11 +148,7 @@ fn strtod(text: &[u8]) -> Option<(f64, usize)> {
             cursor = probe;
         }
     }
-    let _ = mantissa_end;
     let literal = std::str::from_utf8(&rest[..cursor]).ok()?;
-    let literal = if literal.starts_with('.') { format!("0{literal}") } else { literal.to_string() };
-    let literal = if literal.ends_with('.') { format!("{literal}0") } else { literal };
-    let literal = literal.replace(".e", ".0e").replace(".E", ".0E");
     let value: f64 = literal.parse().ok()?;
     Some((sign(value), index + cursor))
 }

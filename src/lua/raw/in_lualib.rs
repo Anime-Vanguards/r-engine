@@ -135,7 +135,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Ok(wanted) => wanted,
                     Err(out) => return out,
                 };
-                ffi::lua_pushboolean(state, is_a_bytes(engine, class, Some(&wanted)) as c_int);
+                ffi::lua_pushboolean(state, linstance::class_is_a(engine, class, Some(&wanted)) as c_int);
                 Out::Ret(1)
             }
             Base::GetChildren => {
@@ -151,8 +151,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 }
                 let dom_state = engine.state.borrow();
                 let instance = dom_state.dom.at(id);
-                let key = (id, CHILDREN_KEY);
-                let cached = match api.values.borrow().map.get(&key) {
+                let cached = match api.values.borrow().map.get(&id) {
                     Some(&(version, slot)) if version == instance.child_version => Some(slot),
                     _ => None,
                 };
@@ -169,7 +168,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 push_instance_list(state, api, &dom_state, instance.children.slice());
                 // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
-                    let slot = api.value_slot(key, instance.child_version);
+                    let slot = api.value_slot(id, instance.child_version);
                     ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
                     ffi::lua_pushvalue(state, -2);
                     ffi::lua_rawseti_(state, -2, slot);
@@ -203,11 +202,10 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Ok(wanted) => wanted,
                     Err(out) => return out,
                 };
-                let wanted = Some(&*wanted);
                 materialize(engine, id);
                 charge_children_alone(api, engine, id, class, crate::cost::FIND_ALONE, 0.0);
                 let hidden = crate::services::studio_view::hidden_from(engine, state);
-                let found = linstance::find_child_where(engine, id, hidden.as_deref(), |dom_state, child| class_name_is(engine, dom_state.dom.at(child).class, wanted));
+                let found = linstance::find_child_where(engine, id, hidden.as_deref(), |dom_state, child| class_name_is(engine, dom_state.dom.at(child).class, &wanted));
                 push_optional_instance(state, api, engine, found)
             }
             Base::FindFirstChildWhichIsA => {
@@ -251,14 +249,13 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Ok(wanted) => wanted,
                     Err(out) => return out,
                 };
-                let wanted = Some(&*wanted);
                 let (found, steps) = {
                     let dom_state = engine.state.borrow();
                     let mut current = dom_state.dom.at(id).parent;
                     let mut steps = 0;
                     while let Some(node) = current {
                         steps += 1;
-                        if class_name_is(engine, dom_state.dom.at(node).class, wanted) {
+                        if class_name_is(engine, dom_state.dom.at(node).class, &wanted) {
                             break;
                         }
                         current = dom_state.dom.at(node).parent;
@@ -278,7 +275,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 push_optional_instance(state, api, engine, found)
             }
             Base::IsDescendantOf => {
-                let result = match arg_instance(state, 2) {
+                let result = match stack_instance(state, 2) {
                     Some(ancestor) => linstance::descendant_of(engine, id, ancestor),
                     // (every instance is a descendant of nil, as in Roblox; no argument and other values: lua/instance.rs
                     // object_arg)
@@ -289,7 +286,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 Out::Ret(1)
             }
             Base::IsAncestorOf => {
-                let result = match arg_instance(state, 2) {
+                let result = match stack_instance(state, 2) {
                     Some(descendant) => linstance::descendant_of(engine, descendant, id),
                     None if ffi::lua_type(state, 2) == ffi::LUA_TNIL => false,
                     None => return Out::General,
@@ -360,7 +357,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                         ffi::LUA_TBOOLEAN => Value::Bool(ffi::lua_toboolean(state, index) != 0),
                         ffi::LUA_TNUMBER => Value::Number(ffi::lua_tonumberx(state, index, std::ptr::null_mut())),
                         ffi::LUA_TSTRING => Value::String(Str::new(arg_bytes(state, index).unwrap_or_default())),
-                        ffi::LUA_TUSERDATA => match arg_instance(state, index) {
+                        ffi::LUA_TUSERDATA => match stack_instance(state, index) {
                             Some(target) => Value::Instance(target),
                             None => return Out::General,
                         },

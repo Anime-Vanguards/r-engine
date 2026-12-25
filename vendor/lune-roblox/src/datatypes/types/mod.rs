@@ -51,7 +51,7 @@ pub use udim2::UDim2;
 pub use unique_id::UniqueId;
 pub use vector2::Vector2;
 pub use vector2int16::Vector2int16;
-pub use vector3::{Vector3, VectorArg, charge_host_calls, charge_host_nanos, datatype_price, native_vector};
+pub use vector3::{Vector3, VectorArg, charge_host_nanos, datatype_price, native_vector};
 pub use vector3int16::Vector3int16;
 
 /// A number as C's `printf("%.*g", precision, value)` writes it, the way Roblox's datatypes print their components in
@@ -59,7 +59,7 @@ pub use vector3int16::Vector3int16;
 /// (`1.00000002e+20`, `1e-07`, two exponent digits at least) when the exponent is below -4 or at least `precision`,
 /// and `-0` for negative zero. Measured in a playing client (Studio 0.744): CFrame, Vector2, UDim, Rect, Ray and
 /// PhysicalProperties print 9 digits (`0.333333343`), Color3, NumberRange, the sequences and TweenInfo's times 6
-/// (`0.333333`). Not-a-number and infinities print as Luau's tostring does.
+/// (`0.333333`). Not-a-number and infinities print as Luau's tostring does at 6 digits, as NAN, INF and -INF at 9.
 pub fn format_g(value: f64, precision: usize) -> String {
     let precision = precision.max(1);
     if value.is_nan() {

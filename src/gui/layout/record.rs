@@ -66,16 +66,6 @@ impl Opt {
     }
 
     #[inline]
-    pub fn is_some(self) -> bool {
-        self.0 != Self::NONE_BITS
-    }
-
-    #[inline]
-    pub fn is_none(self) -> bool {
-        self.0 == Self::NONE_BITS
-    }
-
-    #[inline]
     pub fn unwrap_or(self, default: f64) -> f64 {
         if self.0 == Self::NONE_BITS { default } else { f64::from_bits(self.0) }
     }
@@ -239,7 +229,7 @@ impl RecordCold {
     /// same_inputs' cold fields
     fn same_inputs(&self, b: &RecordCold) -> bool {
         let a = self;
-        a.same_shape(b) && same_transform(&a.outer, &b.outer) && a.centre == b.centre && same_transform(&a.transform, &b.transform)
+        a.same_shape(b) && a.outer == b.outer && a.centre == b.centre && a.transform == b.transform
     }
 
     /// same_shape's cold fields
@@ -281,24 +271,6 @@ impl std::ops::Deref for Record {
     }
 }
 
-#[inline]
-fn same_transform(a: &Option<Transform>, b: &Option<Transform>) -> bool {
-    match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => a == b,
-        _ => false,
-    }
-}
-
-#[inline]
-fn same_rect(a: &Option<Rect>, b: &Option<Rect>) -> bool {
-    match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => a == b,
-        _ => false,
-    }
-}
-
 fn same_cells(a: &Option<Cells>, b: &Option<Cells>) -> bool {
     match (a, b) {
         (None, None) => true,
@@ -337,17 +309,6 @@ impl Record {
             return;
         }
         *field(self.cold_mut()) = value;
-    }
-
-    /// The cold part when the record has one (to clear or edit fields in place without making it)
-    #[inline]
-    pub fn cold_if_any(&mut self) -> Option<&mut RecordCold> {
-        self.cold.as_deref_mut()
-    }
-
-    /// Whether the record has a cold part (diagnostics and tests)
-    pub fn has_cold(&self) -> bool {
-        self.cold.is_some()
     }
 
     /// `Place`
@@ -422,7 +383,7 @@ impl Record {
             }
             _ => return false,
         }
-        a.same_inputs(b) && (a.both_plain(b) || (same_rect(&a.canvas, &b.canvas) && same_rect(&a.window, &b.window) && a.scroll_bars == b.scroll_bars))
+        a.same_inputs(b) && (a.both_plain(b) || (a.canvas == b.canvas && a.window == b.window && a.scroll_bars == b.scroll_bars))
     }
 
     /// Whether two records give the same hit-testing geometry (every field `input/hit.rs` reads from a record).
@@ -436,7 +397,7 @@ impl Record {
             && a.own_rotation == b.own_rotation
             && a.visible == b.visible
             && a.scale == b.scale
-            && (a.both_plain(b) || (same_transform(&a.outer, &b.outer) && a.centre == b.centre && same_rect(&a.window, &b.window)))
+            && (a.both_plain(b) || (a.outer == b.outer && a.centre == b.centre && a.window == b.window))
     }
 
     /// Whether two records differ at most in where they are (position, rotation transforms,

@@ -1,6 +1,7 @@
 //! What the crate `engine` has of `project::model_assets`, which itself is in `project`
 
 use super::*;
+use crate::files::Stamp;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -507,18 +508,13 @@ pub fn root_plans(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleS
 /// [`import_root`]'s write of the copy `id` of `target`, from [`root_plans`]
 #[doc(hidden)]
 pub fn import_root_plans(target: &Engine, id: InstanceId, plans: Option<(KeyedPlans, BundleShape)>) {
-    let clear = || {
-        if let Some(instance) = target.state.borrow_mut().dom.get_mut(id) {
-            instance.set_flag(flags::BUNDLE_ROOT, false);
-        }
-    };
-    let Some((plans, shape)) = plans else { return clear() };
+    let Some((plans, shape)) = plans else { return clear_root(target, id) };
     match plans.first() {
         Some((_, plan)) if shape == BundleShape::Uploaded && plan.root_count() == 1 => {
             let mut state = target.state.borrow_mut();
             plan.instantiate_root(&mut state, &target.reflection, id);
         }
-        _ => clear(),
+        _ => clear_root(target, id),
     }
 }
 
@@ -966,10 +962,9 @@ impl Decoding {
     }
 }
 
-/// The plans of the models [`load_asset`] loaded, by their files' content, shared by the process's engines. A call's model was
-/// read, decoded and planned on the engine's thread each time, though its file was nearly always there already (each of the 18
-/// the owner profile 150646 loaded: one took 27 of a 63 ms frame, two another frame 54 ms). Now its plan is kept beside the
-/// file too ([`loaded_plan_file`]), so a call reads that one, and makes the same instances from it.
+/// The plans of the models [`load_asset`] loaded, by their files' content, shared by the process's engines, each kept beside its
+/// model's file too ([`loaded_plan_file`]): reading, decoding and planning a model on the engine's thread is slow (of the 18 the
+/// owner profile 150646 loaded, one took 27 of a 63 ms frame, two another frame 54 ms).
 #[derive(Default)]
 #[doc(hidden)]
 pub struct LoadedPlans {

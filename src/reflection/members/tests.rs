@@ -440,7 +440,7 @@ fn the_load_reads_what_the_json_values_held() {
             let loaded = class.raw_defaults.as_ref().unwrap();
             for (prop_name, json_val) in defaults {
                 // (the documented defaults replace the dump's: reflection.rs DOCUMENTED_DEFAULTS)
-                if crate::reflection::DOCUMENTED_DEFAULTS.iter().any(|&(class, name, _)| class == class_name && name == prop_name) {
+                if crate::reflection::DOCUMENTED_DEFAULTS.iter().any(|&(class, name, ..)| class == class_name && name == prop_name) {
                     continue;
                 }
                 let expected = crate::value::decode_json(&reflection, json_val);

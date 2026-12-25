@@ -75,6 +75,7 @@ fn a_cut_short_counter_profile_warns_in_its_summary_and_json() {
         facts: super::super::caches::Facts::default(),
         cpu: &cpu,
         cpu_frames: &[],
+        cpu_pass_skipped: None,
         hw: Some(&hw),
         sources: &sources,
         end_work: 0.0,

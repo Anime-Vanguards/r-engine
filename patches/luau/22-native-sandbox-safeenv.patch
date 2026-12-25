@@ -10,22 +10,22 @@
 # Why upstream lacks it: test harnesses that run modules through debug.loadmodule and setfenv
 # would otherwise lose safeenv, disabling VM fastcalls and native codegen for every tested module.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 70853a2..4d19a22 100644
+index b8ba0d3..fd4c079 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -400,6 +400,10 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);
+@@ -398,6 +398,10 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);
  LUA_API void lua_workmute(lua_State* L, int on);
  // turns the VM's work counters on or off (default on); off, scripts run without per-instruction or per-allocation counting
  LUA_API void lua_setworkcounting(lua_State* L, int on);
 +// marks a Luau function and its nested protos as compiled for safe-sandbox setfenv preservation (mutable sandbox globals)
 +LUA_API void lua_setsafesandbox(lua_State* L, int idx);
-+// sets the immutable shared global base table for safe-sandbox setfenv preservation (nil disables)
++// sets the immutable shared global base table for safe-sandbox setfenv preservation
 +LUA_API void lua_setsafeglobalbase(lua_State* L, int idx);
  // the clock the garbage collector paces itself by, in seconds (it measures the allocation rate and the mark phase's length with it to
  // set the next cycle's trigger): the wall clock (lua_clock) by default, so where it steps depends on how fast the host ran; a host
  // that must collect at the same points in every run gives it a clock of the work done instead. NULL restores the wall clock.
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 47e1383..9156ffa 100644
+index ccc1a1b..4dc7652 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -1050,6 +1050,8 @@ int lua_setmetatable(lua_State* L, int objindex)
@@ -37,7 +37,7 @@ index 47e1383..9156ffa 100644
          hvalue(obj)->metatable = mt;
          if (mt)
              luaC_objbarrier(L, hvalue(obj), mt);
-@@ -1578,6 +1580,32 @@ void lua_setworkcounting(lua_State* L, int on)
+@@ -1572,6 +1574,27 @@ void lua_setworkcounting(lua_State* L, int on)
      L->global->workoff = on ? 0 : 1;
  }
  
@@ -58,11 +58,6 @@ index 47e1383..9156ffa 100644
 +void lua_setsafeglobalbase(lua_State* L, int idx)
 +{
 +    const TValue* o = index2addr(L, idx);
-+    if (ttisnil(o))
-+    {
-+        L->global->safebase = NULL;
-+        return;
-+    }
 +    api_check(L, ttistable(o));
 +    L->global->safebase = hvalue(o);
 +}
@@ -211,10 +206,10 @@ index 69dffc3..5764ef1 100644
      uint8_t floatmode; // the float mode the interpreter runs in and native code compiles in (lua_setfloatmode)
      bool floatchanged; // the outermost interpreter entry changed the thread's mode bits, which floatsaved holds
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 049e2ce..822417f 100644
+index 01014e2..39e5006 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -1231,6 +1231,8 @@ TValue* luaH_set(lua_State* L, LuaTable* t, const TValue* key)
+@@ -1334,6 +1334,8 @@ TValue* luaH_set(lua_State* L, LuaTable* t, const TValue* key)
  
  TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
  {
@@ -223,7 +218,7 @@ index 049e2ce..822417f 100644
      switch (ttype(key))
      {
      case LUA_TNIL:
-@@ -1293,6 +1295,8 @@ TValue* luaH_setstr(lua_State* L, LuaTable* t, TString* key)
+@@ -1396,6 +1398,8 @@ TValue* luaH_setstr(lua_State* L, LuaTable* t, TString* key)
          return cast_to(TValue*, p);
      else
      {

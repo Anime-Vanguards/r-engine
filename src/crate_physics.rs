@@ -66,9 +66,7 @@ pub mod gui {
     pub mod path2d_layout {
         pub use r_engine_kinds::gui::path2d_layout::in_kinds;
     }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::in_engine;
-    }
+    pub use r_engine_engine::gui::styled;
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
         pub use r_engine_engine::gui::text::in_engine::StudioText;
@@ -111,6 +109,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -256,7 +255,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -617,6 +615,13 @@ pub mod world {
     }
     pub mod parts {
         pub use r_engine_engine::world::parts::in_engine;
+        #[doc(hidden)]
+        pub mod in_physics;
+        #[allow(unused_imports)] pub(crate) use crate::world::parts::in_physics::object_argument;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
+        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
+        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
     }
     pub mod physics {
         pub use r_engine_engine::world::physics::*;

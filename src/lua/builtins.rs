@@ -8,7 +8,7 @@ use std::ffi::c_int;
 
 use mlua::{ffi, prelude::*};
 
-use super::cfunction::{self, extra};
+use super::cfunction::extra;
 
 
 #[doc(hidden)]
@@ -42,21 +42,10 @@ pub unsafe fn output_body(state: *mut ffi::lua_State) -> c_int {
     }
 }
 
-/// The field of a script environment's metatable that holds its VM's key (lua/vms.rs to_lua: true for the Studio VM, an Actor's
-/// key), absent for the game VM's. Scripts never see it: the metatable is locked.
-pub const VM_FIELD: &std::ffi::CStr = c"r-engine.vm";
-
-/// The raw API pointer stored as `extra(3)` by [`require_function_for`], if present.
+/// The raw API pointer stored as `extra(3)` by [`require_function`].
 #[inline]
-unsafe fn require_api<'a>(state: *mut ffi::lua_State) -> Option<&'a super::raw::Api> {
-    unsafe {
-        let idx = extra(3);
-        if ffi::lua_type(state, idx) != ffi::LUA_TLIGHTUSERDATA {
-            return None;
-        }
-        let ptr = ffi::lua_tolightuserdata(state, idx) as *const super::raw::Api;
-        (!ptr.is_null()).then(|| &*ptr)
-    }
+unsafe fn require_api<'a>(state: *mut ffi::lua_State) -> &'a super::raw::Api {
+    unsafe { &*(ffi::lua_tolightuserdata(state, extra(3)) as *const super::raw::Api) }
 }
 
 unsafe extern "C-unwind" {
@@ -130,19 +119,16 @@ pub unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta: *const
 /// function is on the stack. A thread of the Studio VM requires from it whatever the function's environment (lua/vms.rs: its
 /// trusted context, which a `setfenv` does not move).
 #[doc(hidden)]
-pub unsafe fn push_caller(state: *mut ffi::lua_State, api: Option<&super::raw::Api>, need_script: bool, need_private: bool) {
+pub unsafe fn push_caller(state: *mut ffi::lua_State, api: &super::raw::Api, need_script: bool, need_private: bool) {
     unsafe {
         ffi::luaL_checkstack(state, 8, c"require".as_ptr());
         super::raw::stack_checked(state, 2, || {
-            let engine = api.map(super::raw::Api::engine_ref);
-            let is_studio = match engine {
-                Some(engine) => super::vms::studio_thread_in(engine, state),
-                None => super::vms::studio_thread(state),
-            };
+            let engine = api.engine();
+            let is_studio = super::vms::studio_thread_in(engine, state);
             // (whether the caller is the harness's own code matters for a module of the harness's own alone: lua/modules.rs
             // private_realm; its environment's metatable says it)
             let need_private = need_private && !is_studio;
-            let need_vm = !is_studio && (need_private || engine.is_none_or(|engine| engine.has_actor_vm.get()));
+            let need_vm = !is_studio && (need_private || engine.has_actor_vm.get());
             if !need_script && !need_vm {
                 ffi::lua_pushnil(state);
                 if is_studio {
@@ -152,7 +138,7 @@ pub unsafe fn push_caller(state: *mut ffi::lua_State, api: Option<&super::raw::A
                 }
                 return;
             }
-            let game_meta = engine.map_or(std::ptr::null(), |engine| engine.game_env_meta.get());
+            let game_meta = engine.game_env_meta.get();
             let from_function = push_requiring_env(state);
             // (environment; then the script: its own `script` when a function's, false when none called)
             if !from_function {
@@ -275,7 +261,8 @@ unsafe extern "C-unwind" fn environment_guard(state: *mut ffi::lua_State, change
 }
 
 /// The environment of the code that calls the engine function now running ([`push_calling_env`]): none when no Luau function
-/// that is not the engine's own is on the stack
+/// that is not the engine's own is on the stack. Roblox gives a loaded chunk (loadstring) the calling thread's globals, which there
+/// are the script's environment (as the VM's getfenv answers them: patches/luau/18-script-thread-globals.patch).
 pub(crate) fn calling_environment(lua: &Lua) -> Option<LuaTable> {
     // SAFETY: the running thread; the environment found is pushed and taken by exec_raw as its result
     unsafe {
@@ -290,12 +277,8 @@ pub(crate) fn calling_environment(lua: &Lua) -> Option<LuaTable> {
     .flatten()
 }
 
-// The slots of require's frame: its target, then what the continuation goes on with
+// The slot of require's frame that holds its target
 const TARGET: c_int = 1;
-const PHASE: c_int = 2;
-// (phases are the VM's integer, which is i32 on wasm32: the browser build matches them against lua_tointegerx)
-/// Waiting on a module's load: ask again when resumed
-const WAITING: ffi::lua_Integer = 1;
 /// Cached `ModuleScript` strings of at least this length reuse the interned `TString` through `api.push_bridged`.
 /// Below about 200 bytes the bridge costs more than hashing the string again (measured crossover on one PC).
 #[doc(hidden)]
@@ -307,10 +290,10 @@ pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
         ffi::lua_settop(state, TARGET);
         // Fast path: cached `require(ModuleScript)` returns straight from C (no stack walk in Game/Studio VMs, no RequireBegin call).
         if ffi::lua_type(state, TARGET) == ffi::LUA_TUSERDATA
-            && let Some(api) = require_api(state)
             && let Some(module) = super::raw::stack_instance(state, TARGET)
         {
-            let engine = api.engine_ref();
+            let api = require_api(state);
+            let engine = api.engine();
             // (a module of the harness's own tree has a record per realm: lua/modules.rs private_realm, by the slow path)
             if super::modules::harness_owned(engine, module) {
                 return require_ask(state);
@@ -357,7 +340,7 @@ pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
                         ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
                         true
                     }
-                    Some(other) => api.push_bridged(state, other),
+                    Some(other) => api.bridge.push(state, other),
                 };
                 if pushed {
                     drop(refs);
@@ -379,14 +362,11 @@ unsafe fn require_ask(state: *mut ffi::lua_State) -> c_int {
         let api = require_api(state);
         let need_script = ffi::lua_type(state, TARGET) == ffi::LUA_TSTRING;
         // (a path may name a module of the harness's tree, an instance is one or not)
-        let need_private = api.is_some_and(|api| {
-            let engine = api.engine_ref();
-            if need_script {
-                engine.modules.borrow().harness_mounted
-            } else {
-                super::raw::stack_instance(state, TARGET).is_some_and(|module| super::modules::harness_owned(engine, module))
-            }
-        });
+        let need_private = if need_script {
+            api.engine().modules.borrow().harness_mounted
+        } else {
+            super::raw::stack_instance(state, TARGET).is_some_and(|module| super::modules::harness_owned(api.engine(), module))
+        };
         ffi::lua_pushvalue(state, extra(1));
         ffi::lua_pushvalue(state, TARGET);
         push_caller(state, api, need_script, need_private);
@@ -413,39 +393,20 @@ unsafe fn require_ask(state: *mut ffi::lua_State) -> c_int {
                 // (an error: B is its level, 0 alone, else the requiring line's position)
                 let level = ffi::lua_tointegerx(state, 4, std::ptr::null_mut());
                 ffi::lua_settop(state, 3);
-                raise(state, level != 0)
+                super::raw::raise_top(state, c_int::from(level != 0))
             }
             _ => {
                 ffi::lua_settop(state, TARGET);
-                ffi::lua_pushinteger(state, WAITING);
                 ffi::lua_yield(state, 0)
             }
         }
     }
 }
 
+/// The frame's one yield waits on a module's load: ask again when resumed
 #[doc(hidden)]
 pub unsafe fn require_resume(state: *mut ffi::lua_State, _status: c_int) -> c_int {
-    unsafe {
-        match ffi::lua_tointegerx(state, PHASE, std::ptr::null_mut()) {
-            WAITING => require_ask(state),
-            _ => ffi::lua_gettop(state),
-        }
-    }
-}
-
-/// Raises the message on top of the stack, after the requiring line's position when `positioned`, charged what a client spends
-/// on it (cfunction.rs charge_raised).
-unsafe fn raise(state: *mut ffi::lua_State, positioned: bool) -> ! {
-    unsafe {
-        cfunction::charge_raised(state, positioned);
-        if positioned {
-            ffi::luaL_where(state, 1);
-            ffi::lua_insert(state, -2);
-            ffi::lua_concat(state, 2);
-        }
-        ffi::lua_error(state)
-    }
+    unsafe { require_ask(state) }
 }
 
 #[doc(hidden)]
@@ -463,7 +424,7 @@ pub unsafe fn coroutine_body(state: *mut ffi::lua_State) -> c_int {
         ffi::lua_call(state, 1, 1);
         // (`made`, given the new thread, which takes its maker's memory category: create's, or the one wrap's function resumes, its
         // C closure's upvalue; lua/globals.rs)
-        if ffi::lua_type(state, extra(4)) == ffi::LUA_TFUNCTION && super::globals::memory_categories_set() {
+        if super::globals::memory_categories_set() {
             ffi::lua_pushvalue(state, extra(4));
             if ffi::lua_type(state, -2) == ffi::LUA_TFUNCTION {
                 if ffi::lua_getupvalue(state, -2, 1).is_null() {

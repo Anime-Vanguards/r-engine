@@ -23,7 +23,6 @@ const touchAfterMs = 6 * 3600_000;
 export function packOff(env = process.env) {
 	if (env.AV_BOARD_FAST === "0") return "AV_BOARD_FAST=0";
 	if (env.AV_SCORE_PACK === "0") return "AV_SCORE_PACK=0";
-	if (typeof zstdCompressSync !== "function") return "no zstd in this Node";
 	return null;
 }
 
@@ -111,7 +110,6 @@ export function openPack(dir, cap = defaultCap) {
 			if (!key) return;
 			pending.set(key, { ns, raw: Buffer.isBuffer(raw) ? raw : Buffer.from(raw) });
 		},
-		pendingCount: () => pending.size,
 		flush() {
 			if (!pending.size && !touched.size) return;
 			const now = Date.now();

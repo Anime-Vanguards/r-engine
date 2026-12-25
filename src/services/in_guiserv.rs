@@ -5,6 +5,9 @@ use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 
+/// Script-visible GUI behaviours that need no layout: TextScaled / TextWrapped, UICorner radii, Tween* methods, the static TextBox
+/// answers.
+#[inline(never)]
 pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     let mut behaviors = engine.behaviors.borrow_mut();
@@ -280,8 +283,6 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             Ok(())
         }));
     }
-    // (ApplyLayout, UIPageLayout navigation, the Absolute* / TextBounds getters and the
-    // CanvasPosition setter are the layout's: crate::gui)
     // Measured: CornerRadius writes all four per-corner radii and reads back TopLeftRadius.
     if let (Some(corner), Some(radius)) = (class(&reflection, "UICorner"), n("CornerRadius")) {
         behaviors.add_getter(corner, radius, getter(|lua, engine, id| {

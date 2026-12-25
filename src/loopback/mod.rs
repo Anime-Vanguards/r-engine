@@ -25,7 +25,7 @@ pub mod bridge {
     #[doc(hidden)]
     pub mod in_sync;
     #[allow(unused_imports)]
-    pub(crate) use crate::loopback::bridge::in_sync::{own_hash_ids, threads_on};
+    pub(crate) use crate::loopback::bridge::in_sync::own_hash_ids;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::loopback::bridge::in_kinds::client_latency;
 }
@@ -54,8 +54,9 @@ pub mod sendable {
     pub use r_engine_engine::loopback::sendable::in_engine;
     #[doc(hidden)]
     pub mod in_sync;
+    pub use r_engine_engine::loopback::sendable::in_engine::Making;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::loopback::sendable::in_engine::{Making, SNode, SMsg};
+    pub(crate) use r_engine_engine::loopback::sendable::in_engine::{SNode, SMsg};
 }
 pub mod thread {
     pub use r_engine_engine::loopback::thread::*;
@@ -64,15 +65,11 @@ pub mod wire {
     pub use r_engine_motion::loopback::wire::*;
     #[doc(hidden)]
     pub mod in_sync;
-    #[allow(unused_imports)]
-    pub(crate) use crate::loopback::wire::in_sync::capture_iter;
     pub use crate::loopback::wire::in_sync::{delivered, encoded_size, buffer_size, UNRELIABLE_LIMIT};
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_script::lua::bindable::in_script::Refused;
-    #[allow(unused_imports)]
-    pub(crate) use r_engine_anim::loopback::wire::in_anim::{delivered_ref, map_instances, object};
+    pub(crate) use r_engine_anim::loopback::wire::in_anim::{delivered_ref, map_instances};
 }
 
 use std::{cell::RefCell, rc::Rc};
@@ -244,7 +241,7 @@ pub fn link(server: Emulator, client_lua: &Lua, client: &Rc<Engine>, spec: Spec)
     server.engine.state.borrow_mut().output.side = Some(Side::Server.name());
     remotes::install(&server.lua, &server.engine, Side::Server).map_err(|error| error.to_string())?;
     crate::luau_profile::install_server(&server.lua);
-    server.engine.state.borrow_mut().output.forward = Some(crate::output::Forward(Rc::downgrade(client)));
+    server.engine.state.borrow_mut().output.forward = Some(Rc::downgrade(client));
     crate::world::physics::warn_linked_place_solver(&server.engine);
     // (the order the join's copy lists each list in is the order its children came into the containers from now on)
     replicate::install_ranks(&server.engine, &server_bridge);
@@ -333,7 +330,7 @@ pub fn link_other(first: &Rc<Engine>, other: Emulator, latency: u32) -> Result<(
     let profile = other.engine.options.profile.clone();
     connect(&server_lua, &server, &other.lua, &other.engine, [&bridge, &bridge], &profile)?;
     crate::lua::stubs::add_joined_profile(&server_lua, &server, Rc::new(profile)).map_err(|error| error.to_string())?;
-    other.engine.state.borrow_mut().output.forward = Some(crate::output::Forward(Rc::downgrade(first)));
+    other.engine.state.borrow_mut().output.forward = Some(Rc::downgrade(first));
     for engine in [first, &other.engine] {
         let user_id = engine.options.profile.identity.user_id();
         engine.state.borrow_mut().output.user_id = Some(user_id as i64);
@@ -885,11 +882,6 @@ fn stepping(bridge: &Bridge) -> bool {
     bridge.joined.get() && !bridge.left.get()
 }
 
-/// The bridge of a session's other client
-fn bridge_of(other: &Emulator) -> Option<Rc<Bridge>> {
-    other.engine.loopback().map(|endpoint| endpoint.bridge.clone())
-}
-
 /// One frame of the pair ([`crate::scheduler::step`] of a linked client): the server's frame, then the client's (once the
 /// player joined and while it has not left), each followed by sealing what it sent; in a run in Studio, a pair of one client steps
 /// the client's frame first ([`step_both`]). What the client sent between frames (its harness's start) goes out first. A session
@@ -1215,7 +1207,7 @@ pub struct ThreadedServer {
 /// Whether a pair started now would step its server on a thread of its own: R_ENGINE_LOOPBACK_THREADS=1 and a pair of one client
 /// that steps ahead (R_ENGINE_LOOPBACK_CLIENT_LATENCY above `latency`); a host checks it before it starts the server
 pub fn threads_wanted(options: &Options, latency: u32) -> bool {
-    options.roster.is_empty() && bridge::threads_on() && Bridge::new(latency).ahead()
+    options.roster.is_empty() && bridge::crosses() && Bridge::new(latency).ahead()
 }
 
 /// [`start_server`] on a thread of its own ([`thread::EngineThread`]): the server's engine made there by the factory, `setup` run on
@@ -1247,7 +1239,6 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
         return Err("a recording of the server's side (--record-side server) needs the server on the client's thread".into());
     }
     bridge.set_split(true);
-    bridge.record_server.set(spec.record_server);
     client.state.borrow_mut().ownership.receive_buffer = spec.receive_buffer;
     let client_player = client.world().local_player.ok_or("the client has no local player")?;
     let name = client.state.borrow().dom.at(client_player).name.as_bytes().to_vec();
@@ -1285,7 +1276,6 @@ pub fn link_threaded(server: thread::EngineThread, client_lua: &Lua, client: &Rc
 fn link_server_side(lua: &Lua, server: &Rc<Engine>, spec: Spec, name: Vec<u8>, client_player: InstanceId) -> Result<InstanceId, String> {
     let bridge = Rc::new(Bridge::new(spec.latency));
     bridge.set_split(true);
-    bridge.record_server.set(spec.record_server);
     server.state.borrow_mut().ownership.receive_buffer = spec.receive_buffer;
     *server.loopback.borrow_mut() = Some(Rc::new(Endpoint::new(Side::Server, &bridge)));
     server.state.borrow_mut().output.side = Some(Side::Server.name());
@@ -1616,7 +1606,7 @@ pub fn summary(engine: &Engine) -> Option<serde_json::Value> {
     let endpoint = engine.loopback()?;
     let bridge = &endpoint.bridge;
     let peer = engine.peer.borrow();
-    let others: Vec<(f64, Rc<Bridge>)> = peer.as_ref().map_or_else(Vec::new, |link| link.others.iter().filter_map(|other| Some((other.engine.options.profile.identity.user_id(), bridge_of(other)?))).collect());
+    let others: Vec<(f64, Rc<Bridge>)> = peer.as_ref().map_or_else(Vec::new, |link| link.others.iter().zip(&link.other_bridges).map(|(other, bridge)| (other.engine.options.profile.identity.user_id(), bridge.clone())).collect());
     let stats = *bridge.stats.borrow();
     if others.is_empty() {
         return Some(serde_json::json!({
@@ -1651,11 +1641,4 @@ pub fn summary(engine: &Engine) -> Option<serde_json::Value> {
         "replicated": { "created": total.created, "writes": total.writes },
         "clients": clients,
     }))
-}
-
-/// A client's name for the server's instance `id`, or the server's for the client's (tests, the recorder's side choice)
-pub fn counterpart(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
-    let endpoint = engine.loopback()?;
-    let ids = endpoint.bridge.ids.borrow();
-    ids.map(endpoint.side.other(), id)
 }

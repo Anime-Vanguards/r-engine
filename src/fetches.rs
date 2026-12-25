@@ -82,9 +82,6 @@ pub struct Live {
     pub waiting: Vec<String>,
     /// The files asked for since [`asked`] was last read
     asked: Vec<String>,
-    /// A test's downloads, in the place of the host's
-    #[doc(hidden)]
-    pub download: Option<Arc<Download>>,
     /// The fetchers its downloads run on: the process's, or a test's own ([`tests::begin_for_test`])
     #[doc(hidden)]
     pub fetchers: Arc<Fetchers>,
@@ -138,7 +135,6 @@ pub fn prepare(engine: &Engine) {
         files: FxHashMap::default(),
         waiting: Vec::new(),
         asked: Vec::new(),
-        download: None,
         fetchers: process_fetchers().clone(),
     };
     *engine.extension_or_insert_with(Fetches::default).live.borrow_mut() = Some(live);
@@ -167,8 +163,8 @@ pub fn live(engine: &Engine) -> bool {
     engine.extension::<Fetches>().is_some_and(|fetches| fetches.live.borrow().as_ref().is_some_and(|live| live.begun))
 }
 
-/// A cached file's name in a [`Log`]: its folder and its own name, the same in every state dir
-fn name_of(cached: &Path) -> String {
+/// The name a cached file arrives under ([`Arrival::file`]): its folder and its own name, the same in every state dir
+pub(crate) fn name_of(cached: &Path) -> String {
     let file = cached.file_name().unwrap_or_default().to_string_lossy();
     match cached.parent().and_then(Path::file_name) {
         Some(folder) => format!("{}/{file}", folder.to_string_lossy()),
@@ -242,7 +238,7 @@ pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<P
             repo: engine.options.repo.clone(),
             offline: engine.options.offline,
             prepare: prepare(),
-            download: live.download.clone().or_else(|| engine.asset_download()),
+            download: engine.asset_download(),
         };
         start(&fetchers, request)?
     };
@@ -267,11 +263,6 @@ impl Arrival {
     pub fn known(&self) -> Known {
         self.error.clone().map_or(Known::Here, Known::Failed)
     }
-}
-
-/// The name the file kept at `cached` arrives under ([`Arrival::file`])
-pub(crate) fn file_name(cached: &Path) -> String {
-    name_of(cached)
 }
 
 struct Request {

@@ -152,11 +152,6 @@ pub fn metatable_pricing(kind: usize, depth: usize) -> Pricing {
 const DEPTH_CASES: [&str; vm::CACHE_DEPTHS] = ["table key metatable 1", "table key metatable 2", "table key metatable 3", "table key metatable 4"];
 const METHOD_DEPTH_CASES: [&str; vm::CACHE_DEPTHS] = ["", "method slot metatable 2", "method slot metatable 3", "method slot metatable 4"];
 
-/// Whether the work clock charges an outcome (its work is in the site's charged work and its function's)
-pub fn charged(kind: usize, outcome: usize) -> bool {
-    matches!(pricing(kind, outcome), Pricing::Charged(_))
-}
-
 /// A price in the work clock's nanoseconds: the median and the spread's ends, and whether the spread reaches zero (within the
 /// noise: shown, never summed)
 #[derive(Clone, Copy, Debug, PartialEq)]

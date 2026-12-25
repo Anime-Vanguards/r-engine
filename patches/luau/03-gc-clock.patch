@@ -9,10 +9,10 @@
 # reverse.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index e552193..fd05437 100644
+index aeaf2db..c3e5711 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -398,6 +398,11 @@ LUA_API void lua_workhostcalls(lua_State* L, int calls);
+@@ -396,6 +396,11 @@ LUA_API void lua_setworkexempt(lua_State* L, int idx);
  LUA_API void lua_workhostnanos(lua_State* L, int nanos);
  // on: one more level of muting; off: one less (the engine's Luau prices a whole call itself, as Scheduler.muted does for the host's charges)
  LUA_API void lua_workmute(lua_State* L, int on);
@@ -25,10 +25,10 @@ index e552193..fd05437 100644
  ** all allocated bytes are attributed to the memory category of the running thread (0..LUA_MEMORY_CATEGORIES-1)
  */
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 007a19c..2eb8b74 100644
+index 2a68ea6..8668a03 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
-@@ -1434,6 +1434,12 @@ void lua_workmute(lua_State* L, int on)
+@@ -1428,6 +1428,12 @@ void lua_workmute(lua_State* L, int on)
          --muted;
  }
  

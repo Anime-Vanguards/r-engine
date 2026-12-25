@@ -6,8 +6,7 @@
 #[doc(hidden)]
 pub const ENGINE_STEP_BASE: i32 = -1_000_000_000;
 
-/// Frames for counts no Luau stack took (hw.rs: what ran before the VM, after a phase's last sample), below the engine
-/// steps' ids
+/// Frames for counts outside any Luau stack, below the engine steps' ids
 #[doc(hidden)]
 pub const OUTSIDE_BASE: i32 = -2_000_000_000;
 

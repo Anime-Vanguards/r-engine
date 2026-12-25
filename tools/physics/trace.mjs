@@ -10,53 +10,8 @@ const numberRe = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const unescapeRe = /%([a-f\d]{2})/gi;
 const unescapeStr = str => (str.indexOf("%") < 0 ? str : str.replace(unescapeRe, (_, hex) => String.fromCharCode(parseInt(hex, 16))));
 
-function isValidFiniteToken(s, start, end) {
-	if (start >= end) return false;
-	let i = start;
-	let c = s.charCodeAt(i);
-	if (c === 43 || c === 45) {
-		i++;
-		if (i >= end) return false;
-		c = s.charCodeAt(i);
-	}
-	let digits = 0;
-	while (i < end && c >= 48 && c <= 57) {
-		digits++;
-		i++;
-		c = i < end ? s.charCodeAt(i) : 0;
-	}
-	if (i < end && c === 46) {
-		i++;
-		c = i < end ? s.charCodeAt(i) : 0;
-		while (i < end && c >= 48 && c <= 57) {
-			digits++;
-			i++;
-			c = i < end ? s.charCodeAt(i) : 0;
-		}
-	}
-	if (digits === 0) return false;
-	if (i < end && (c === 101 || c === 69)) {
-		i++;
-		if (i >= end) return false;
-		c = s.charCodeAt(i);
-		if (c === 43 || c === 45) {
-			i++;
-			if (i >= end) return false;
-			c = s.charCodeAt(i);
-		}
-		let expDigits = 0;
-		while (i < end && c >= 48 && c <= 57) {
-			expDigits++;
-			i++;
-			c = i < end ? s.charCodeAt(i) : 0;
-		}
-		if (expDigits === 0) return false;
-	}
-	return i === end;
-}
-
 function finite(s) {
-	if (!isValidFiniteToken(s, 0, s.length)) throw new Error(`invalid finite number ${s}`);
+	if (!numberRe.test(s)) throw new Error(`invalid finite number ${s}`);
 	const n = Number(s);
 	if (!Number.isFinite(n)) throw new Error(`invalid finite number ${s}`);
 	return n;
@@ -75,61 +30,11 @@ export function checkCadence(dt, wall, frames) {
 	return { dt, wall, slow };
 }
 
-export function frameCadence(text, frames) {
-	const dt = [], wall = [];
-	for (const pair of typeof text === "string" && text.length ? text.split(" ") : []) {
-		const values = pair.split(",");
-		if (values.length !== 2) throw new Error("invalid PostSimulation cadence record");
-		dt.push(finite(values[0]));
-		wall.push(finite(values[1]));
-	}
-	return checkCadence(dt, wall, frames);
-}
-
 // Exact powers of 10 in IEEE-754 float64 (5^k < 2^53 for k <= 22, so intVal / POW10[frac] is single-rounded bit-exact).
 const POW10 = [
 	1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
 	1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
 ];
-
-function parseFiniteSlice(line, start, end) {
-	if (start >= end) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-	let i = start;
-	let c = line.charCodeAt(i);
-	let neg = false;
-	if (c === 45) { neg = true; i++; }
-	else if (c === 43) { i++; }
-	if (i >= end) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-	let val = 0;
-	let digits = 0;
-	let frac = 0;
-	let sawDot = false;
-	while (i < end) {
-		c = line.charCodeAt(i);
-		if (c >= 48 && c <= 57) {
-			val = val * 10 + (c - 48);
-			digits++;
-			if (sawDot) frac++;
-			i++;
-		} else if (c === 46 && !sawDot) {
-			sawDot = true;
-			i++;
-		} else {
-			if (!isValidFiniteToken(line, start, end)) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-			const n = Number(line.slice(start, end));
-			if (!Number.isFinite(n)) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-			return n;
-		}
-	}
-	if (digits === 0) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-	if (digits <= 15 && frac <= 22) {
-		const res = frac === 0 ? val : val / POW10[frac];
-		return neg ? -res : res;
-	}
-	const n = Number(line.slice(start, end));
-	if (!Number.isFinite(n)) throw new Error(`invalid finite number ${line.slice(start, end)}`);
-	return n;
-}
 
 function parseUintSlice(line, start, end) {
 	if (start >= end) return -1;
@@ -147,10 +52,6 @@ function parseUintSlice(line, start, end) {
 const FAST_BACKING = new WeakMap();
 
 export function createFastItem(kind, frames, first) {
-	return makeFastItem(kind, frames, first);
-}
-
-function makeFastItem(kind, frames, first) {
 	const backing = {
 		kind,
 		frames,
@@ -426,7 +327,7 @@ export function parseTrace(input, frames, perfFrom = 1, linePrefix = null) {
 			if (backing === null) {
 				backing = backings.get(label) ?? null;
 				if (backing === null) {
-					const created = makeFastItem(kind, frames, frame);
+					const created = createFastItem(kind, frames, frame);
 					items.set(label, created.item);
 					backing = created.backing;
 					backings.set(label, backing);
@@ -497,7 +398,7 @@ export function parseTrace(input, frames, perfFrom = 1, linePrefix = null) {
 						const res = frac === 0 ? val : val / POW10[frac];
 						f64[base + k] = neg ? -res : res;
 					} else {
-						f64[base + k] = parseFiniteSlice(text, tokStart, cur);
+						f64[base + k] = finite(text.slice(tokStart, cur));
 					}
 					cur++;
 				}
@@ -594,14 +495,6 @@ function quantity(actual, truth) {
 		if (allNum) return (actual >= lo || ulpNum(actual, lo)) && (actual <= hi || ulpNum(actual, hi)) ? 1 : 2;
 	}
 	return truth.includes(actual) ? 1 : 2;
-}
-
-function quantityScalar2(a, v0, v1) {
-	if (a === v0 && a === v1) return 0;
-	if (ulpNum(a, v0) && ulpNum(a, v1)) return 0;
-	const lo = v0 < v1 ? v0 : v1;
-	const hi = v0 > v1 ? v0 : v1;
-	return (a >= lo || ulpNum(a, lo)) && (a <= hi || ulpNum(a, hi)) ? 1 : 2;
 }
 
 function quantityScalarN(a, refs, validIdx, validCount, offset) {

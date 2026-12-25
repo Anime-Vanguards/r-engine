@@ -17,8 +17,7 @@ fn the_switch_of_the_tests_is_on() {
 
 pub use r_engine::*;
 mod test_temp_tests;
-pub use r_engine_test_help::test_temp;
-pub use r_engine_test_help::test_wait;
+pub use r_engine_test_help::{test_harness, test_script, test_temp, test_wait};
 pub mod cost {
     pub use r_engine::cost::*;
     pub use r_engine::reflection::ClassId;
@@ -77,7 +76,6 @@ pub mod project {
     pub use r_engine::Engine;
     pub use r_engine::dom::InstanceId;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
     pub use r_engine::project::*;
     pub use r_engine::services;
     pub(crate) mod root_listing_tests;
@@ -155,7 +153,6 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         pub use ::std::os::windows::io::AsRawHandle;
         pub use ::std::sync::Arc;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
         pub use r_engine::project::ScanNode;
         pub use r_engine::project::kept_listing::*;
 

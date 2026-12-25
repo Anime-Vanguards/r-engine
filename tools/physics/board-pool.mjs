@@ -130,7 +130,6 @@ function fairCapFor(ledger, totalBudget, me, myNeed, away, now) {
 // lease and return slots in slots.json so the total across every board never exceeds the machine budget.
 export function joinPool({ env = process.env, budget = machineBudget, label = "" } = {}) {
 	const dir = ledgerDirectory(env);
-	const fixed = Number(env.AV_BOARD_WORKERS);
 	const me = String(process.pid);
 	let boards = 1, othersRunning = 0, ownRunning = 0, readAt = 0, joined = false, away = false, load = () => 0;
 	const joinedAt = Date.now();
@@ -160,7 +159,6 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 	return {
 		dir,
 		share() {
-			if (Number.isInteger(fixed) && fixed > 0) return fixed;
 			// (boards started together see each other within their first seconds: until then a board's share grows by
 			// two workers a quarter second, and the ledger is read every half second)
 			const age = Date.now() - joinedAt;
@@ -172,11 +170,6 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 		},
 		// Atomically claim up to maxThreads worker slots in the ledger, strictly bounded by B - othersRunning.
 		claim(currentRunning, maxThreads = 1, queuedCount = 1) {
-			if (Number.isInteger(fixed) && fixed > 0) {
-				const grant = Math.max(0, Math.min(maxThreads, fixed - currentRunning));
-				ownRunning = currentRunning + grant;
-				return grant;
-			}
 			try {
 				return withLedger(dir, ledger => {
 					const now = Date.now();
@@ -212,7 +205,6 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 		},
 		release(currentRunning, queuedCount = 0) {
 			ownRunning = currentRunning;
-			if (Number.isInteger(fixed) && fixed > 0) return;
 			try {
 				withLedger(dir, ledger => {
 					if (away && currentRunning === 0) { delete ledger.boards[me]; return; }
@@ -228,7 +220,7 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 		// The number of workers this board runs now, written to the ledger with each read.
 		reportLoad(running) { load = running; },
 		// Gives its place back (a board waiting on another); share() still answers, as one more board among the others, so
-		// whatever it runs meanwhile stays within the budget. rejoin() takes a place again.
+		// whatever it runs meanwhile stays within the budget.
 		leave() {
 			away = true;
 			if (!joined) return;
@@ -241,23 +233,16 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 				});
 			} catch {}
 		},
-		rejoin() {
-			if (!away) return;
-			away = false;
-			read();
-		},
 	};
 }
 
-// Heaviest-first job queue over a worker budget (either a pool from joinPool() with atomic claim/release, or a plain
-// share() function). A job: { weight, bytes (estimated stdout size), threads (workers it can use), group (jobs with
+// Heaviest-first job queue over a worker budget (a pool from joinPool(), with atomic claim/release).
+// A job: { weight, bytes (estimated stdout size), threads (workers it can use), group (jobs with
 // one group may share a process), run(jobs, threads) -> Promise<results[]> }. submit() resolves with the job's result.
 // Up to maxPerProcess light jobs of one group go to one process, while their total weight stays under maxPacketWeight
 // (and estimated stdout under maxPacketBytes) so packets stay small in RAM while amortizing r-engine startup. While held()
 // answers true (session-yield.mjs: an exclusive timing session), no job starts; running ones finish.
-export function jobQueue(shareOrPool, { maxPerProcess = 64, minPacket = 2, maxPacketWeight = 8, maxPacketBytes = 8 * 1024 * 1024, trace = process.env.AV_BOARD_POOL_TRACE, held = null } = {}) {
-	const pool = shareOrPool && typeof shareOrPool.claim === "function" ? shareOrPool : null;
-	const share = pool ? () => pool.share() : shareOrPool;
+export function jobQueue(pool, { maxPerProcess = 64, minPacket = 2, maxPacketWeight = 8, maxPacketBytes = 8 * 1024 * 1024, trace = process.env.AV_BOARD_POOL_TRACE, held = null } = {}) {
 	const queued = [];
 	let running = 0, peak = 0, retryTimer = null, wantDropped = false;
 	// (AV_BOARD_POOL_TRACE=<folder>: each change in the workers running, as "<ms since epoch> <running>" lines in
@@ -275,7 +260,7 @@ export function jobQueue(shareOrPool, { maxPerProcess = 64, minPacket = 2, maxPa
 		while (queued.length) {
 			if (held?.()) {
 				// (a held board asks the ledger for no more workers than it runs, so boards that do not wait get them)
-				if (!wantDropped) { pool?.release(running, 0); wantDropped = true; }
+				if (!wantDropped) { pool.release(running, 0); wantDropped = true; }
 				scheduleRetry(1000);
 				break;
 			}
@@ -283,16 +268,9 @@ export function jobQueue(shareOrPool, { maxPerProcess = 64, minPacket = 2, maxPa
 			queued.sort((a, b) => b.job.weight - a.job.weight || a.seq - b.seq);
 			const head = queued[0];
 			const wantThreads = head.job.threads ?? 1;
-			let threads, budget;
-			if (pool) {
-				threads = pool.claim(running, wantThreads, queued.length);
-				if (threads <= 0) { scheduleRetry(); break; }
-				budget = Math.max(running + threads, share());
-			} else {
-				budget = share();
-				if (running >= budget) break;
-				threads = Math.max(1, Math.min(wantThreads, budget - running));
-			}
+			const threads = pool.claim(running, wantThreads, queued.length);
+			if (threads <= 0) { scheduleRetry(); break; }
+			const budget = Math.max(running + threads, pool.share());
 			const first = queued.shift();
 			const total = queued.reduce((n, q) => n + q.job.weight, first.job.weight);
 			const cap = Math.max(first.job.weight, Math.min(maxPacketWeight, Math.max(minPacket, total / Math.max(1, budget * 3))));
@@ -314,7 +292,7 @@ export function jobQueue(shareOrPool, { maxPerProcess = 64, minPacket = 2, maxPa
 				running -= threads;
 				// Record the lower count before releasing the ledger slot so another board's trace never overlaps ours.
 				traced();
-				pool?.release(running, queued.length);
+				pool.release(running, queued.length);
 				wantDropped = false;
 				pump();
 			});

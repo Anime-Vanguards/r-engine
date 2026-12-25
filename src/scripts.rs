@@ -134,9 +134,8 @@ fn need(state: &State, names: &Names, side: Side, script: InstanceId) -> Option<
     }
 }
 
-/// Whether `script` is where it runs on this side. With `above`, as it was before a move of `root` (one of its ancestors or
-/// itself) from under the chain `above` (the old parent first, up to its root): the parents below `root` did not change.
-fn located(state: &State, script: InstanceId, above: Option<(InstanceId, &[InstanceId])>) -> bool {
+/// Whether `script` is where it runs on this side.
+fn located(state: &State, script: InstanceId) -> bool {
     let scripts = &state.scripts;
     let (Some(names), Some(side), Some(game)) = (scripts.names, scripts.side, scripts.game) else { return false };
     let Some(need) = need(state, &names, side, script) else { return false };
@@ -164,14 +163,8 @@ fn located(state: &State, script: InstanceId, above: Option<(InstanceId, &[Insta
             }
         }
     };
-    // (the script's ancestors, nearest first, as they are or were: the tree's own up to its root, then the root's chain)
-    let (root, chain) = match above {
-        Some((root, chain)) => (Some(root), chain),
-        None => (None, &[][..]),
-    };
-    let mut at = if root == Some(script) { chain.first().copied() } else { state.dom.at(script).parent };
-    let mut in_chain = root == Some(script);
-    let mut index = 0;
+    // (the script's ancestors, nearest first)
+    let mut at = state.dom.at(script).parent;
     // (a container counts while it is in the DataModel: the local player's old character, taken out by a respawn, stops its
     // LocalScripts though Character still names it at the removal)
     let mut contained = false;
@@ -179,20 +172,8 @@ fn located(state: &State, script: InstanceId, above: Option<(InstanceId, &[Insta
         if node == game {
             return contained || need == Need::Anywhere;
         }
-        let parent = if in_chain {
-            chain.get(index + 1).copied()
-        } else if root == Some(node) {
-            chain.first().copied()
-        } else {
-            state.dom.at(node).parent
-        };
+        let parent = state.dom.at(node).parent;
         contained = contained || runs_under(node, parent);
-        if in_chain {
-            index += 1;
-        } else if root == Some(node) {
-            in_chain = true;
-            index = 0;
-        }
         at = parent;
     }
     false
@@ -341,24 +322,9 @@ fn below_has_container(state: &State, node: InstanceId, root: InstanceId, plan: 
     false
 }
 
-/// Whether a move of `root` can start or stop a script: one may be in its tree (instance.rs reparent, before it walks the tree)
-#[inline]
-pub fn watching_move(state: &State, root: InstanceId) -> bool {
-    let scripts = &state.scripts;
-    if !scripts.watching() {
-        return false;
-    }
-    let (Some(names), Some(side)) = (scripts.names, scripts.side) else { return false };
-    let has_any = state.dom.tracked_count(names.script) > 0 || (side == Side::Client && state.dom.tracked_count(names.local_script) > 0);
-    if !has_any {
-        return false;
-    }
-    let instance = state.dom.at(root);
-    !instance.children.is_empty() || instance.class == names.script || instance.class == names.local_script
-}
-
 /// `node` of a tree whose root just moved, using precomputed `plan` from [`move_plan`] (instance.rs
-/// `fire_ancestry_changed`: after the node's AncestryChanged, in the tree's post-order).
+/// `fire_ancestry_changed`: after the node's AncestryChanged, in the tree's post-order): a script that came to run starts, one that
+/// left stops.
 pub(crate) fn moved_with(state: &mut State, node: InstanceId, root: InstanceId, plan: &MovePlan) {
     if !is_script(state, &plan.names, node) {
         return;
@@ -381,26 +347,6 @@ pub(crate) fn moved_with(state: &mut State, node: InstanceId, root: InstanceId, 
             }
         }
     };
-    if after == before {
-        return;
-    }
-    if after {
-        start(state, node);
-    } else {
-        stop(state, node, Stop::Left);
-    }
-}
-
-/// `node` of a tree whose root just moved from under `old_chain` (instance.rs reparent: after the node's AncestryChanged, in the
-/// tree's post-order): a script that came to run starts, one that left stops.
-pub fn moved(state: &mut State, node: InstanceId, root: InstanceId, old_chain: &[InstanceId]) {
-    let Some(names) = state.scripts.names else { return };
-    if !is_script(state, &names, node) {
-        return;
-    }
-    let on = state.dom.get(node).is_some() && enabled(state, &names, node);
-    let after = on && located(state, node, None);
-    let before = on && located(state, node, Some((root, old_chain)));
     if after == before {
         return;
     }
@@ -453,7 +399,7 @@ fn enabled_changed(state: &mut State, id: InstanceId, name: NameId, names: Names
     } else {
         state.dom.boolean(id, names.enabled) != Some(false) && value
     };
-    if now == before || !located(state, id, None) {
+    if now == before || !located(state, id) {
         return;
     }
     if now {
@@ -592,7 +538,7 @@ pub fn may_resume(state: &State, thread: &LuaThread) -> bool {
 /// a ReplicatedFirst script moved or disabled as it started) is left.
 pub fn queue_start(state: &mut State, script: InstanceId) {
     let Some(names) = state.scripts.names else { return };
-    if state.scripts.runs.contains_key(&script) || state.dom.get(script).is_none() || !enabled(state, &names, script) || !located(state, script, None) {
+    if state.scripts.runs.contains_key(&script) || state.dom.get(script).is_none() || !enabled(state, &names, script) || !located(state, script) {
         return;
     }
     let key = state.scripts.tag();

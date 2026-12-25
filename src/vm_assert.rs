@@ -129,7 +129,7 @@ fn report(expression: String, file: String, line: c_int, function: String) {
     let state = RESUMED.with(Cell::get);
     if state != 0 {
         // SAFETY: the state the scheduler is resuming on this thread, live while it does
-        if let Some(script) = unsafe { script_line(state as *mut mlua::ffi::lua_State) } {
+        if let Some(script) = unsafe { crate::lua::script_frame(state as *mut mlua::ffi::lua_State, |chunk, _, line| format!("{chunk}:{line}")) } {
             let mut stderr = std::io::stderr().lock();
             let _ = writeln!(stderr, "r-engine: Luau assertion failed in script {script}");
             let _ = stderr.flush();
@@ -168,29 +168,4 @@ pub fn print_results<'a>(results: impl Iterator<Item = (Option<Packed>, &'a Stri
     }
     stdout.write_all(b"]}\n")?;
     stdout.flush()
-}
-
-/// `<chunk>:<line>` of the innermost script frame on `state` (as lua/mod.rs script_of_thread finds it: no C function, no engine
-/// chunk)
-///
-/// # Safety
-/// `state` must be a live thread.
-unsafe fn script_line(state: *mut mlua::ffi::lua_State) -> Option<String> {
-    use mlua::ffi;
-    unsafe {
-        let mut debug: ffi::lua_Debug = std::mem::zeroed();
-        let mut level = 0;
-        while level < 128 && ffi::lua_getinfo(state, level, c"sl".as_ptr(), &mut debug) != 0 {
-            level += 1;
-            if debug.currentline < 0 || debug.source.is_null() {
-                continue;
-            }
-            let source = CStr::from_ptr(debug.source).to_string_lossy();
-            let chunk = source.strip_prefix('=').or_else(|| source.strip_prefix('@')).unwrap_or(&source);
-            if chunk != "[C]" && !chunk.starts_with("r-interface.") && !chunk.starts_with("r-engine.") {
-                return Some(format!("{chunk}:{}", debug.currentline));
-            }
-        }
-        None
-    }
 }

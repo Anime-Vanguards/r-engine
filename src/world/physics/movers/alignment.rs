@@ -5,9 +5,7 @@ use super::{Kind, properties::Props};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::physics::movers::alignment::in_kinds;
-use in_kinds::{
-    AlignType, Goal, RESPONSE_FLOOR, controller, position_axes, response_floor, rigid_position, rotation_error,
-};
+use in_kinds::{AlignType, Goal, RESPONSE_FLOOR, controller, position_axes, rigid_position, rotation_error};
 
 #[doc(hidden)]
 pub struct Alignment {
@@ -52,7 +50,7 @@ impl Alignment {
             else if !angular && props.choice(k.limit_mode) == "PerAxis" { Limit::PerAxis(props.vector(k.axes_force)) }
             else { Limit::Magnitude(props.number(if angular { k.max_torque } else { k.max_force })) };
         let mut response = props.number(k.responsiveness);
-        if !old && !angular && response_floor() {
+        if !old && !angular {
             response = response.max(RESPONSE_FLOOR);
         }
         let (p, d) = if old { legacy_gains(props) } else { (response * response * 0.25, response) };
@@ -152,20 +150,19 @@ impl Alignment {
         } else {
             basis.transpose() * wanted.clamp_length_max(self.speed)
         };
-        if let (Some(_), Limit::Magnitude(torque)) = (self.twist_impulse, self.limit) {
+        if let (Some(previous), Limit::Magnitude(torque)) = (self.twist_impulse, self.limit) {
             // Studio 0.747 movers/primary-axis-twist: both tangents reached 16 together.
             // On signed cubes and a 2 × 4 × 6 body, axial friction used about 2% of the
             // preceding physical step’s resultant tangent impulse, opposing either twist sign.
             let first = rows.len();
             Limit::PerAxis(Vec3::splat(torque)).drive(step, rows, motion, &axes[..2], command, dt);
-            if rows.len() == first + 2 { self.emit_twist(rows, motion, axes[2]); }
+            if rows.len() == first + 2 { Self::emit_twist(previous, rows, motion, axes[2]); }
         } else {
             self.limit.drive(step, rows, motion, &axes[..dimensions], command, dt);
         }
     }
 
-    fn emit_twist(&self, rows: &mut Vec<Row>, motion: Axes, axis: Vec3) {
-        let Some(previous) = self.twist_impulse else { return };
+    fn emit_twist(previous: f32, rows: &mut Vec<Row>, motion: Axes, axis: Vec3) {
         let friction = 0.02 * previous;
         if friction > 0.0 && friction.is_finite() {
             rows.push(motion.row(axis, 0.0, [-friction, friction]));

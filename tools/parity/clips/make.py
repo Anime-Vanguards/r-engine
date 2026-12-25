@@ -261,8 +261,8 @@ def rotations_even():
 	return sequence("RotEven", [keyframe("A", 0, armr(1, 3)), keyframe("B", 1, armr(2.85, 1)), keyframe("C", 2, armr(0.1, 2))])
 
 
-def face(name, t, y, jaw, style=LINEAR, weight=1, has=True):
-	children = [folder("FaceControls", [number_pose("JawDrop", jaw, weight, style)])] if has else []
+def face(name, t, y, jaw, style=LINEAR, weight=1, has=True, direction=IN):
+	children = [folder("FaceControls", [number_pose("JawDrop", jaw, weight, style, direction)])] if has else []
 	return keyframe(name, t, pose("Arm", 1, (1000, y, 0), 0.7, (0, 1, 0), children=children))
 
 
@@ -331,34 +331,29 @@ def zero_two():
 	return sequence("ZeroTwo", [keyframe("A", 0, armx(-10)), keyframe("B", 0, armx(-20)), keyframe("C", 1, armx(10))])
 
 
-def face2(name, t, y, jaw, style=LINEAR, weight=1, has=True, direction=IN):
-	children = [folder("FaceControls", [number_pose("JawDrop", jaw, weight, style, direction)])] if has else []
-	return keyframe(name, t, pose("Arm", 1, (1000, y, 0), 0.7, (0, 1, 0), children=children))
-
-
 @clip(25)
 def face_linear_weight0():
-	return sequence("FaceLinearW0", [face2("K0", 0, 4, 0.2, weight=0), face2("K1", 1, 2, 0.8, weight=0), face2("K2", 2, 4, 0.2, weight=0)])
+	return sequence("FaceLinearW0", [face("K0", 0, 4, 0.2, weight=0), face("K1", 1, 2, 0.8, weight=0), face("K2", 2, 4, 0.2, weight=0)])
 
 
 @clip(26)
 def face_middle_weight0():
-	return sequence("FaceMiddleW0", [face2("K0", 0, 4, 0.2), face2("K1", 1, 2, 0.8, weight=0), face2("K2", 2, 4, 0.2)])
+	return sequence("FaceMiddleW0", [face("K0", 0, 4, 0.2), face("K1", 1, 2, 0.8, weight=0), face("K2", 2, 4, 0.2)])
 
 
 @clip(27)
 def face_constant_weight0():
-	return sequence("FaceConstantW0", [face2("K0", 0, 4, 0.2, CONSTANT, 0), face2("K1", 1, 2, 0.8, CONSTANT, 0), face2("K2", 2, 4, 0.2, CONSTANT, 0)])
+	return sequence("FaceConstantW0", [face("K0", 0, 4, 0.2, CONSTANT, 0), face("K1", 1, 2, 0.8, CONSTANT, 0), face("K2", 2, 4, 0.2, CONSTANT, 0)])
 
 
 @clip(28)
 def face_linear_out():
-	return sequence("FaceLinearOut", [face2("K0", 0, 4, 0.2, direction=OUT), face2("K1", 1, 2, 0.8, direction=OUT), face2("K2", 2, 4, 0.2, direction=OUT)])
+	return sequence("FaceLinearOut", [face("K0", 0, 4, 0.2, direction=OUT), face("K1", 1, 2, 0.8, direction=OUT), face("K2", 2, 4, 0.2, direction=OUT)])
 
 
 @clip(29)
 def face_first_only():
-	return sequence("FaceFirstOnly", [face2("K0", 0, 4, 0.2), face2("K1", 1, 2, 0.8, has=False), face2("K2", 2, 4, 0.2, has=False)])
+	return sequence("FaceFirstOnly", [face("K0", 0, 4, 0.2), face("K1", 1, 2, 0.8, has=False), face("K2", 2, 4, 0.2, has=False)])
 
 
 def keyframe_marked(name, time, x, marks=()):

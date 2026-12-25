@@ -92,6 +92,23 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 });
 `;
 
+// A worker that logs each request with its arguments (`argv`: an expression for them) and answers it; `check` runs first
+const subcommandMock = (argv, check = "") => `
+const fs = require("node:fs");
+const path = require("node:path");
+const argv = ${argv};
+${check}
+const running = process.platform === "win32" && process.env.R_ENGINE_WORKER_LOG ? process.env.R_ENGINE_WORKER_LOG + "." + process.pid + ".running" : undefined;
+if (running) fs.openSync(running, fs.constants.O_CREAT | fs.constants.O_RDWR | 0x10000000);
+require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+	const request = JSON.parse(line);
+	fs.appendFileSync(process.env.R_ENGINE_WORKER_LOG, JSON.stringify({ ...request, pid: process.pid, running, argv }) + "\\n");
+	fs.mkdirSync(path.dirname(request.out), { recursive: true });
+	fs.writeFileSync(request.out, ${JSON.stringify(MODEL_XML)});
+	console.log(JSON.stringify({ file: request.out }));
+});
+`;
+
 // Puts a mock worker (or helper, or decoy) at `file`, with the file mode `mode`.
 //
 // Windows installs node itself. On Unix a copy would not start: Homebrew's node on macOS finds its libnode library
@@ -158,6 +175,7 @@ function check(name, body) {
 		const project = (folder) => {
 			const directory = path.join(root, folder);
 			fs.mkdirSync(path.join(directory, "helpers"), { recursive: true });
+			fs.mkdirSync(path.join(directory, "root")); // serve --warm reads in its project's roots
 			const worker = path.join(directory, "helpers", WORKER_FILE);
 			installWorker(worker);
 			return directory;
@@ -313,7 +331,6 @@ end`);
 for (const manual of [false, true]) check(`workers receive the full client environment after path resolution, manual=${manual}`, async ({ root, env, rEngine, project, requests, executable }) => {
 	const directory = project("project");
 	const rEngineInProject = (args) => rEngine(directory, args);
-	fs.mkdirSync(path.join(directory, "root"));
 	env.R_ENGINE_ASSET_WORKER = path.join(directory, "helpers", WORKER_FILE);
 	// two folders that each hold a module of the same name, so the worker's `require` shows which NODE_PATH entry it got
 	for (const name of ["first", "second"]) {
@@ -329,14 +346,17 @@ for (const manual of [false, true]) check(`workers receive the full client envir
 		{ nodePath: path.join(directory, "second"), value: "two", servicesAfter: 2 },
 		{ nodePath: path.join(directory, "second"), value: undefined, servicesAfter: 3 },
 	];
+	const applyEnv = ({ nodePath, value }) => {
+		env.NODE_PATH = nodePath;
+		if (value === undefined) delete env.WORKER_VALUE;
+		else env.WORKER_VALUE = value;
+	};
 	let id = 8000;
 	// Run the direct baselines before starting automatic services so an earlier automatic service does not sit idle
 	// waiting on later direct runs under load.
 	const directByEnv = [];
 	for (const { nodePath, value } of environments) {
-		env.NODE_PATH = nodePath;
-		if (value === undefined) delete env.WORKER_VALUE;
-		else env.WORKER_VALUE = value;
+		applyEnv({ nodePath, value });
 		await fetchAnimation(rEngine, directory, ++id);
 		const direct = requests().at(-1);
 		assert.equal(direct.nodePath, path.resolve(directory, nodePath));
@@ -347,11 +367,6 @@ for (const manual of [false, true]) check(`workers receive the full client envir
 		directByEnv.push(direct);
 	}
 	const pidByEnv = [];
-	const applyEnv = ({ nodePath, value }) => {
-		env.NODE_PATH = nodePath;
-		if (value === undefined) delete env.WORKER_VALUE;
-		else env.WORKER_VALUE = value;
-	};
 	for (let index = 0; index < environments.length; index++) {
 		const { servicesAfter } = environments[index];
 		const direct = directByEnv[index];
@@ -405,8 +420,6 @@ check("canonical asset replies through a state link never copy a file onto itsel
 
 check("a bare worker name uses PATH despite decoys in the project and copied service folder", async ({ root, env, rEngine, project, requests, executable }) => {
 	const directory = project("project");
-	// serve --warm reads in its project's roots
-	fs.mkdirSync(path.join(directory, "root"));
 	// Neither the client's current folder nor the folder of the copied service's executable (the state dir's bin) may
 	// supply the worker: a decoy sits in each, and only PATH names the real one.
 	const serviceBin = path.join(env.R_INTERFACE_STATE_DIR, "bin");
@@ -447,8 +460,6 @@ check("a bare worker name uses PATH despite decoys in the project and copied ser
 // ".exe" is added to a name without a dot only, so each spelling must resolve to the one file.
 async function findsWorkerBesideBinary(name, { env, rEngine, project, requests, executable }) {
 	const directory = project("project");
-	// serve --warm reads in its project's roots
-	fs.mkdirSync(path.join(directory, "root"));
 	const worker = path.join(path.dirname(executable), WORKER_FILE);
 	installWorker(worker);
 	removePath(env);
@@ -495,7 +506,6 @@ check("direct, manual and warm workers resolve helper PATH and user folders", as
 	env.PATH = ["helpers", env.PATH].join(path.delimiter);
 	// relative spellings again: each variable must reach the worker resolved against the client's folder (the project)
 	for (const name of USER_FOLDER_VARIABLES) env[name] = name.toLowerCase();
-	fs.mkdirSync(path.join(directory, "root"));
 	// one direct run, then a warm service and two served runs, then a manually started service and two more served runs
 	await fetchAnimation(rEngine, directory, 1201);
 	await warmService(rEngine, directory);
@@ -541,7 +551,6 @@ if (WINDOWS) {
 			setVariable(env, "HOMEDRIVE", drive);
 			setVariable(env, "SystemDrive", drive);
 			env.R_ENGINE_ASSET_WORKER = path.join(directory, "helpers", WORKER_FILE);
-			fs.mkdirSync(path.join(directory, "root"));
 			await fetchAnimation(rEngine, directory, 1251);
 			await warmService(rEngine, directory);
 			await fetchAnimation(rEngine, directory, 1252, true);
@@ -576,10 +585,7 @@ if (!WINDOWS) {
 		check(`empty PATH entry resolves in the client at position ${emptyAt}`, async ({ env, rEngine, project, requests }) => {
 			const first = project("first");
 			const second = project("second");
-			for (const directory of [first, second]) {
-				installWorker(path.join(directory, WORKER_FILE));
-				fs.mkdirSync(path.join(directory, "root"));
-			}
+			for (const directory of [first, second]) installWorker(path.join(directory, WORKER_FILE));
 			env.R_ENGINE_ASSET_WORKER = WORKER_FILE;
 			const entries = ["missing-first", "missing-second"];
 			entries.splice(emptyAt, 0, "");
@@ -693,8 +699,6 @@ check("relative workers belong to their client, including the service environmen
 	const first = project("first");
 	const second = project("second");
 	env.R_ENGINE_ASSET_WORKER = `.${path.sep}helpers${path.sep}${WORKER_FILE}`;
-	// serve --warm reads in its project's roots
-	for (const directory of [first, second]) fs.mkdirSync(path.join(directory, "root"));
 	// each client falls back on its first call, then its own service must answer. A warm-up starts that service: the
 	// second call would start it only within 10 s of the first, and a loaded host spaced them further apart than that.
 	await fetchAnimation(rEngine, first, 2001);
@@ -736,10 +740,7 @@ for (const service of [false, true]) check(`relative asset replies are read from
 	const directory = project("project");
 	env.R_ENGINE_ASSET_WORKER = path.join(directory, "helpers", WORKER_FILE);
 	env.R_ENGINE_REPLY_RELATIVE = "1";
-	if (service) {
-		fs.mkdirSync(path.join(directory, "root"));
-		await warmService(rEngine, directory);
-	}
+	if (service) await warmService(rEngine, directory);
 	await fetchAnimation(rEngine, directory, 7001, service);
 	await fetchAnimation(rEngine, directory, 7002, service);
 	assert.equal(requests().length, 2);
@@ -762,7 +763,6 @@ for (const warm of [false, true]) check(`an input repo keeps the standalone work
 	const inputs = path.join(root, "inputs");
 	fs.mkdirSync(inputs);
 	useRelativeWorker(env);
-	fs.mkdirSync(path.join(directory, "root"));
 	const pid = await warmService(rEngine, directory);
 	const job = ["--repo", "", "--repo", inputs, "--project", directory];
 	await fetchAnimation(rEngine, directory, 7101, false, job);
@@ -827,7 +827,6 @@ for (const stateFlag of [false, true]) check(`a manual service is found by stand
 	env.R_INTERFACE_ENGINE_DUMP = "dump.txt";
 	const manifest = path.join(caller, source.match(/^pub const MANIFEST: &str = "([^"]+)"/m)[1]);
 	fs.mkdirSync(path.dirname(manifest), { recursive: true });
-	fs.mkdirSync(path.join(caller, "root"));
 	const stateArgs = stateFlag ? ["--state-dir", path.relative(caller, env.R_INTERFACE_STATE_DIR)] : [];
 	const serviceEnv = { ...env };
 	if (stateFlag) delete serviceEnv.R_INTERFACE_STATE_DIR; // only the flag chooses this service's state
@@ -889,7 +888,6 @@ async function bundleRepliesLoad({ root, env, rEngine, project, requests }, { ca
 	const manifest = path.join(directory, source.match(/^pub const MANIFEST: &str = "([^"]+)"/m)[1]);
 	fs.mkdirSync(path.dirname(manifest), { recursive: true });
 	fs.writeFileSync(manifest, 'return {\n\t["Models/Props"] = { AssetId = 4001, Version = 1 },\n}');
-	fs.mkdirSync(path.join(directory, "root"));
 	fs.writeFileSync(path.join(directory, "Harness.luau"), 'return function() assert(game.ReplicatedStorage.Bundles.Models.Props.ClassName == "KeyframeSequence") print("worker bundle ok") end');
 
 	try {
@@ -934,25 +932,19 @@ for (const cached of [false, true]) {
 	}
 }
 
-// A build whose `target` directory is a Windows junction or Unix symlink pointing outside the checkout must still
-// detect its checkout directly and through `--service`, keeping caches in `<checkout>/.cache` rather than standalone mode.
-test("a junctioned or symlinked target directory stays in checkout mode directly and through the service", async () => {
-	const root = realPath(fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-linked-target-")));
+// Runs a direct and a served job of a checkout's binary through a link: both stay in checkout mode. `install` puts r-engine in the
+// checkout and links it; it returns the path to run, the link to remove and the path the service's record must name as its source.
+async function linkedCheckout({ name, id, cacheRule, sourceRule, install }) {
+	const root = realPath(fs.mkdtempSync(path.join(os.tmpdir(), `r-engine-${name.replace(" ", "-")}-`)));
 	const checkout = path.join(root, "checkout");
-	const realTarget = path.join(root, "real-target");
-	const realRelease = path.join(realTarget, "release");
 	const project = path.join(root, "project");
 	const userCache = path.join(root, "user-cache");
-	for (const dir of [checkout, realRelease, path.join(project, "helpers"), path.join(project, "root"), userCache]) {
+	for (const dir of [checkout, path.join(project, "helpers"), path.join(project, "root"), userCache]) {
 		fs.mkdirSync(dir, { recursive: true });
 	}
 	fs.writeFileSync(path.join(checkout, "Cargo.toml"), '[package]\nname = "r-engine"\nversion = "0.1.0"\n');
 	fs.writeFileSync(path.join(checkout, "Cargo.lock"), "");
-	const rEngineName = WINDOWS ? "r-engine.exe" : "r-engine";
-	installREngine(path.join(realRelease, rEngineName));
-	const linkedTarget = path.join(checkout, "target");
-	fs.symlinkSync(realTarget, linkedTarget, WINDOWS ? "junction" : "dir");
-	const linkedExe = path.join(linkedTarget, "release", rEngineName);
+	const { linkedExe, link, source } = install(root, checkout, WINDOWS ? "r-engine.exe" : "r-engine");
 
 	const mock = path.join(root, "mock.cjs");
 	fs.writeFileSync(mock, MOCK_WORKER);
@@ -983,122 +975,78 @@ test("a junctioned or symlinked target directory stays in checkout mode directly
 
 	let passed = false;
 	try {
-		await fetchAnimation(rEngine, project, 9101, false);
+		await fetchAnimation(rEngine, project, id, false);
 		const pid = await warmService(rEngine, project);
-		await fetchAnimation(rEngine, project, 9102, true, [], pid);
+		await fetchAnimation(rEngine, project, id + 1, true, [], pid);
 
 		assert.equal(requests().length, 2);
-		assert(!fs.existsSync(path.join(userCache, "r-engine")), "checkout build must not fall back to standalone per-user cache");
+		assert(!fs.existsSync(path.join(userCache, "r-engine")), cacheRule);
 		const servicesDir = path.join(checkout, ".cache", "services");
 		const records = fs.readdirSync(servicesDir).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(fs.readFileSync(path.join(servicesDir, name), "utf8")));
 		assert.equal(records.length, 1);
-		assert.equal(records[0].source.toLowerCase(), linkedExe.toLowerCase(), "service --source preserves the checkout path through the link");
+		assert.equal(records[0].source.toLowerCase(), source.toLowerCase(), sourceRule);
 		passed = true;
 	} finally {
 		try {
 			await stopServices((args) => rEngine(project, args));
 			if (fs.existsSync(env.R_ENGINE_WORKER_LOG)) await waitForWorkers(requests());
 		} catch (error) {
-			console.error(`linked target cleanup failed; files kept at ${root}: ${error.message}`);
+			console.error(`${name} cleanup failed; files kept at ${root}: ${error.message}`);
 			if (passed) throw error;
 		}
 		if (passed) {
-			if (WINDOWS) fs.rmdirSync(linkedTarget);
-			else fs.unlinkSync(linkedTarget);
+			if (WINDOWS) fs.rmdirSync(link);
+			else fs.unlinkSync(link);
 			await removeTestFolder(root);
 		} else {
-			console.error(`linked target check failed; files kept at ${root}`);
+			console.error(`${name} check failed; files kept at ${root}`);
 		}
 	}
-});
+}
+
+// A build whose `target` directory is a Windows junction or Unix symlink pointing outside the checkout must still
+// detect its checkout directly and through `--service`, keeping caches in `<checkout>/.cache` rather than standalone mode.
+test("a junctioned or symlinked target directory stays in checkout mode directly and through the service", () => linkedCheckout({
+	name: "linked target",
+	id: 9101,
+	cacheRule: "checkout build must not fall back to standalone per-user cache",
+	sourceRule: "service --source preserves the checkout path through the link",
+	install(root, checkout, rEngineName) {
+		const realTarget = path.join(root, "real-target");
+		fs.mkdirSync(path.join(realTarget, "release"), { recursive: true });
+		installREngine(path.join(realTarget, "release", rEngineName));
+		const link = path.join(checkout, "target");
+		fs.symlinkSync(realTarget, link, WINDOWS ? "junction" : "dir");
+		const linkedExe = path.join(link, "release", rEngineName);
+		return { linkedExe, link, source: linkedExe };
+	},
+}));
 
 // A checkout binary reached through a symlink outside the checkout (such as `~/.local/bin/r-engine -> <checkout>/target/release/r-engine`
 // on Unix, or a directory junction outside the checkout on Windows) must hand its service the checkout path so both
 // direct and served jobs stay in checkout mode rather than falling into standalone mode.
-test("a checkout binary reached through a link outside the checkout keeps its service in checkout mode", async () => {
-	const root = realPath(fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-outside-link-")));
-	const checkout = path.join(root, "checkout");
-	const releaseDir = path.join(checkout, "target", "release");
-	const outsideDir = path.join(root, "local-bin");
-	const project = path.join(root, "project");
-	const userCache = path.join(root, "user-cache");
-	for (const dir of [releaseDir, outsideDir, path.join(project, "helpers"), path.join(project, "root"), userCache]) {
-		fs.mkdirSync(dir, { recursive: true });
-	}
-	fs.writeFileSync(path.join(checkout, "Cargo.toml"), '[package]\nname = "r-engine"\nversion = "0.1.0"\n');
-	fs.writeFileSync(path.join(checkout, "Cargo.lock"), "");
-	const rEngineName = WINDOWS ? "r-engine.exe" : "r-engine";
-	const checkoutExe = path.join(releaseDir, rEngineName);
-	installREngine(checkoutExe);
-
-	const linkPath = WINDOWS ? path.join(outsideDir, "bin") : path.join(outsideDir, rEngineName);
-	if (WINDOWS) fs.symlinkSync(releaseDir, linkPath, "junction");
-	else fs.symlinkSync(checkoutExe, linkPath, "file");
-	const linkedExe = WINDOWS ? path.join(linkPath, rEngineName) : linkPath;
-
-	const mock = path.join(root, "mock.cjs");
-	fs.writeFileSync(mock, MOCK_WORKER);
-	const worker = path.join(project, "helpers", WORKER_FILE);
-	installWorker(worker);
-
-	const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !STEERING_VARIABLES.test(key)));
-	Object.assign(env, {
-		LOCALAPPDATA: userCache,
-		HOME: userCache,
-		USERPROFILE: userCache,
-		XDG_CACHE_HOME: userCache,
-		R_ENGINE_PARENT_WATCH: "0",
-		R_ENGINE_SERVE_WORKERS: "1",
-		R_ENGINE_SERVE_IDLE: "300",
-		R_ENGINE_SERVICE_LINK: "1",
-		R_ENGINE_WORKER_LOG: path.join(root, "requests.jsonl"),
-		NODE_OPTIONS: `--require=${JSON.stringify(mock)}`,
-		[HOST_WORKER_VARIABLE]: worker,
-	});
-	const rEngine = async (cwd, args) => {
-		const result = await spawnAsync(linkedExe, args, { cwd, env, timeout: 120_000 });
-		assert.ifError(result.error);
-		assert.equal(result.status, 0, result.stderr || result.stdout);
-		return result.stdout;
-	};
-	const requests = () => fs.readFileSync(env.R_ENGINE_WORKER_LOG, "utf8").trim().split("\n").map(JSON.parse);
-
-	let passed = false;
-	try {
-		await fetchAnimation(rEngine, project, 9151, false);
-		const pid = await warmService(rEngine, project);
-		await fetchAnimation(rEngine, project, 9152, true, [], pid);
-
-		assert.equal(requests().length, 2);
-		assert(!fs.existsSync(path.join(userCache, "r-engine")), "symlinked checkout binary must not fall back to standalone per-user cache");
-		const servicesDir = path.join(checkout, ".cache", "services");
-		const records = fs.readdirSync(servicesDir).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(fs.readFileSync(path.join(servicesDir, name), "utf8")));
-		assert.equal(records.length, 1);
-		assert.equal(records[0].source.toLowerCase(), checkoutExe.toLowerCase(), "service --source uses the checkout path rather than the outside link");
-		passed = true;
-	} finally {
-		try {
-			await stopServices((args) => rEngine(project, args));
-			if (fs.existsSync(env.R_ENGINE_WORKER_LOG)) await waitForWorkers(requests());
-		} catch (error) {
-			console.error(`outside link cleanup failed; files kept at ${root}: ${error.message}`);
-			if (passed) throw error;
-		}
-		if (passed) {
-			if (WINDOWS) fs.rmdirSync(linkPath);
-			else fs.unlinkSync(linkPath);
-			await removeTestFolder(root);
-		} else {
-			console.error(`outside link check failed; files kept at ${root}`);
-		}
-	}
-});
+test("a checkout binary reached through a link outside the checkout keeps its service in checkout mode", () => linkedCheckout({
+	name: "outside link",
+	id: 9151,
+	cacheRule: "symlinked checkout binary must not fall back to standalone per-user cache",
+	sourceRule: "service --source uses the checkout path rather than the outside link",
+	install(root, checkout, rEngineName) {
+		const releaseDir = path.join(checkout, "target", "release");
+		const outsideDir = path.join(root, "local-bin");
+		for (const dir of [releaseDir, outsideDir]) fs.mkdirSync(dir, { recursive: true });
+		const source = path.join(releaseDir, rEngineName);
+		installREngine(source);
+		const link = WINDOWS ? path.join(outsideDir, "bin") : path.join(outsideDir, rEngineName);
+		if (WINDOWS) fs.symlinkSync(releaseDir, link, "junction");
+		else fs.symlinkSync(source, link, "file");
+		return { linkedExe: WINDOWS ? path.join(link, rEngineName) : link, link, source };
+	},
+}));
 
 // A standalone release layout explains why it is standalone when no worker is configured, and starts workers that
 // require subcommand arguments via R_ENGINE_ASSET_WORKER_ARGS.
 check("standalone release layout explains missing worker and starts subcommand workers", async ({ root, env, rEngine, failed, project, requests, executable }) => {
 	const directory = project("project");
-	fs.mkdirSync(path.join(directory, "root"));
 	fs.writeFileSync(path.join(directory, "Harness.luau"), `return function()
 local clip = game:GetService("AnimationClipProvider"):GetAnimationClipAsync("rbxassetid://9201")
 assert(clip.Name == "Mock")
@@ -1106,8 +1054,6 @@ print("worker asset ok")
 end`);
 
 	// 1. No worker configured: direct and served failures name standalone mode, the checked executable path, and the remedy
-	delete env.R_ENGINE_ASSET_WORKER;
-	delete env.R_ENGINE_ASSET_WORKER_ARGS;
 	const missingArgs = ["run", "--harness", "Harness.luau", "--seconds", "0.05"];
 	const directMissing = JSON.parse(await failed(directory, missingArgs));
 	for (const expected of ["standalone mode", "Cargo.toml + Cargo.lock", "set R_ENGINE_ASSET_WORKER", "R_ENGINE_ASSET_WORKER_ARGS"]) {
@@ -1121,24 +1067,10 @@ end`);
 
 	// 2. Standalone release layout with R_ENGINE_ASSET_WORKER_ARGS passing a subcommand (works in both public and internal builds)
 	const subcommandWorker = path.join(directory, "helpers", "subcommand-worker.cjs");
-	fs.writeFileSync(subcommandWorker, `
-const fs = require("node:fs");
-const path = require("node:path");
-const argv = process.argv.slice(2);
-if (argv[0] !== "viewport-worker") {
+	fs.writeFileSync(subcommandWorker, subcommandMock("process.argv.slice(2)", `if (argv[0] !== "viewport-worker") {
 	console.error("missing viewport-worker subcommand:", argv);
 	process.exit(2);
-}
-const running = process.platform === "win32" && process.env.R_ENGINE_WORKER_LOG ? process.env.R_ENGINE_WORKER_LOG + "." + process.pid + ".running" : undefined;
-if (running) fs.openSync(running, fs.constants.O_CREAT | fs.constants.O_RDWR | 0x10000000);
-require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
-	const request = JSON.parse(line);
-	fs.appendFileSync(process.env.R_ENGINE_WORKER_LOG, JSON.stringify({ ...request, pid: process.pid, running, argv }) + "\\n");
-	fs.mkdirSync(path.dirname(request.out), { recursive: true });
-	fs.writeFileSync(request.out, ${JSON.stringify(MODEL_XML)});
-	console.log(JSON.stringify({ file: request.out }));
-});
-`);
+}`));
 	delete env.NODE_OPTIONS;
 	env.R_ENGINE_ASSET_WORKER = process.execPath;
 	env.R_ENGINE_ASSET_WORKER_ARGS = `${JSON.stringify(subcommandWorker)} viewport-worker`;

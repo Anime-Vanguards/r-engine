@@ -89,7 +89,7 @@ impl Reach {
     pub fn apart(b: &Bodies, x: &Self, y: &Self) -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let reach = crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_REACH, &ON, |v| v != Some("0"));
-        Filter::apart(b, x.filter, y.filter) || reach && !x.region.meets(y.body) && !y.region.meets(x.body)
+        Filter::apart(b, x.filter, y.filter) || reach && !x.region.overlaps(y.body) && !y.region.overlaps(x.body)
     }
 
     /// The same in the horizontal plane only, for the mixed path's columns.

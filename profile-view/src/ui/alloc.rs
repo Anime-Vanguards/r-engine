@@ -84,21 +84,18 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
         line.push(Span::styled(format!("   stacks sampled every {} bytes", fmt::grouped(alloc.step)), Style::new().fg(theme.serious)));
     }
     Paragraph::new(Line::from(line)).render(Rect { height: 1, ..inner }, buf);
-    let mut groups: Vec<(String, f64, f64)> = Vec::new();
+    let mut groups: Vec<(String, f64)> = Vec::new();
     for row in &alloc.by_type {
         let group = if row.group.is_empty() { row.ty.clone() } else { row.group.clone() };
         match groups.iter_mut().find(|g| g.0 == group) {
-            Some(g) => {
-                g.1 += row.bytes;
-                g.2 += row.count;
-            }
-            None => groups.push((group, row.bytes, row.count)),
+            Some(g) => g.1 += row.bytes,
+            None => groups.push((group, row.bytes)),
         }
     }
     groups.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let per_row = 3usize;
     let gauge_width = inner.width / per_row as u16;
-    for (index, (name, bytes, _)) in groups.iter().take(per_row * 2).enumerate() {
+    for (index, (name, bytes)) in groups.iter().take(per_row * 2).enumerate() {
         let x = inner.x + (index % per_row) as u16 * gauge_width;
         let y = inner.y + 1 + (index / per_row) as u16;
         if y >= inner.bottom() {
@@ -124,7 +121,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let inner_rows = parts[1].height.saturating_sub(3) as usize;
     list.fit(order.len(), inner_rows);
     let scroll = if order.len() > inner_rows { format!("{}-{} of {}", fmt::grouped((list.offset + 1) as f64), fmt::grouped((list.offset + inner_rows).min(order.len()) as f64), fmt::grouped(order.len() as f64)) } else { String::new() };
-    let block = kit::bottom(kit::note_right(block, theme, &scroll), super::legend(app, theme, area.width));
+    let block = kit::note_right(block, theme, &scroll).title_bottom(super::legend(app, theme, area.width));
     let inner = kit::draw_panel(buf, parts[1], block);
     let cols = [
         col_fill("site", 3),

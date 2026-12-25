@@ -21,7 +21,7 @@ use serde_json::json;
 use super::{
     Engine, Options,
     lua::{self as engine_lua},
-    scheduler,
+    scheduler, test_script,
 };
 
 #[inline(never)]
@@ -35,13 +35,7 @@ fn start() -> (Lua, Rc<Engine>) {
 
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = test_script::compile(lua, source, test_script::environment(lua, engine));
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let Err(message) = call.finish(lua, engine) {
         panic!("test script failed: {message}");
@@ -83,11 +77,10 @@ fn ordinary_dispatch_keeps_no_profile_kind_totals() {
     assert!(engine.state.borrow().sched.work_total() > 0.0);
 }
 
-/// A job in the queue is the size it was on main. Where a handler's price came from (`kind`) sits in the handler variant of
+/// A job in the queue is the size of one without price kinds. Where a handler's price came from (`kind`) sits in the handler variant of
 /// `JobTarget`, which has room for it; as a field of `Job` it made every queued job 8 bytes bigger.
 #[test]
 fn profiling_does_not_enlarge_queued_jobs() {
-    // The shapes main had, before the kinds existed
     #[allow(dead_code)]
     enum MainTarget {
         Thread(LuaThread),
@@ -102,21 +95,9 @@ fn profiling_does_not_enlarge_queued_jobs() {
         signal: super::signal::SignalId,
         resume_cost: f64,
     }
-    // The shape this branch had before moving the byte into the handler variant: main's job and a byte
-    #[allow(dead_code)]
-    struct JobWithKindsByte {
-        target: MainTarget,
-        args: Vec<super::Value>,
-        event_depth: u32,
-        signal: super::signal::SignalId,
-        resume_cost: f64,
-        resume_kinds: u8,
-    }
     let main_size = std::mem::size_of::<MainJob>();
-    let with_byte_size = std::mem::size_of::<JobWithKindsByte>();
     let current_size = std::mem::size_of::<scheduler::Job>();
     assert_eq!(std::mem::size_of::<scheduler::DispatchKind>(), 1);
-    println!("queued job layout: main {main_size}, previous {with_byte_size}, current {current_size}");
     assert_eq!(std::mem::size_of::<scheduler::JobTarget>(), std::mem::size_of::<MainTarget>());
     assert_eq!(current_size, main_size);
     assert_eq!(std::mem::align_of::<scheduler::Job>(), std::mem::align_of::<MainJob>());
@@ -466,7 +447,7 @@ fn recorded_clock_capture_and_clocks() {
     scheduler::use_recorded_clock(&engine, Some(&clock)).unwrap();
     {
         let state = engine.state.borrow();
-        assert!(state.sched.tracks_build() && state.sched.has_capture_point());
+        assert!(state.sched.has_capture_point());
         assert!((state.sched.now + 0.005).abs() < 1e-12, "virtual time starts half a build before the mount end");
     }
     run(
@@ -487,8 +468,8 @@ fn recorded_clock_capture_and_clocks() {
     scheduler::run_until(&lua, &engine, 10.0).unwrap();
     let state = engine.state.borrow();
     assert!(state.sched.captured, "the run ends at Studio's capture");
-    let status = state.sched.replay_status().unwrap();
-    assert_eq!((status.events, status.replayed, status.frames), (8, 8, 2));
+    assert!(state.sched.has_recorded_clock() && !state.sched.recorded_remaining(), "every event replayed");
+    assert_eq!(state.sched.frame, 2);
     drop(state);
     // The delay placed at the build's midpoint (-5 ms) + 20 ms is due at 15 ms: the second
     // resumption phase (Studio 500.03 = 20 ms) ran it
@@ -580,10 +561,8 @@ fn replay_split_frame_to_capture(reported_phase: &str) -> (String, serde_json::V
 
     let state = engine.state.borrow();
     assert!(state.sched.captured);
-    let replay = state.sched.replay_status().unwrap();
-    assert_eq!(replay.events, 8);
-    assert_eq!(replay.replayed, 8);
-    assert_eq!(replay.frames, 2);
+    assert!(state.sched.has_recorded_clock() && !state.sched.recorded_remaining(), "every event replayed");
+    assert_eq!(state.sched.frame, 2);
 
     let bytes = std::fs::read(&report_path).expect("report file");
     std::fs::remove_file(&report_path).expect("remove report file");

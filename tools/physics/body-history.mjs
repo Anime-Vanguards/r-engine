@@ -6,31 +6,6 @@ import * as zlib from "node:zlib";
 
 const widths = [3, 9, 3, 3];
 
-export function collectBodyPages(lines, descriptor, frames) {
-	const blocks = [], trace = [];
-	let current = [], expectedPages = 0;
-	for (const line of lines) {
-		if (!line.startsWith("PH-OBJECTS ")) { trace.push(line); continue; }
-		const found = /^PH-OBJECTS (\d+) (\d+) (\d+) ([A-Za-z0-9+/]+={0,2})$/.exec(line);
-		if (!found) throw new Error("Malformed body history page.");
-		const [, block, page, last, data] = found;
-		if (Number(block) !== blocks.length + 1 || Number(page) !== current.length + 1 ||
-			Number(last) < Number(page) || (current.length && Number(last) !== expectedPages))
-			throw new Error("Body history pages are incomplete or out of order.");
-		expectedPages = Number(last);
-		current.push(data);
-		if (current.length === expectedPages) { blocks.push(current.join("")); current = []; }
-	}
-	if (!descriptor || descriptor.version !== 1 || descriptor.samples !== frames + 1 ||
-		!Number.isSafeInteger(descriptor.parts) || descriptor.parts < 0 ||
-		!Number.isSafeInteger(descriptor.changes) || descriptor.changes < 0 ||
-		current.length || blocks.length !== descriptor.blocks)
-		throw new Error("Incomplete body history. Repeat the witnessed capture.");
-	const history = { ...descriptor, data: blocks };
-	const summary = inspectBodyHistory(history);
-	return { history: { ...history, sha256: summary.sha256 }, trace };
-}
-
 function unpack(block) {
 	if (typeof zlib.zstdDecompressSync !== "function") throw new Error("Reading native body histories requires Node 22.15 or newer with Zstandard support.");
 	return zlib.zstdDecompressSync(Buffer.from(block, "base64"), { maxOutputLength: 66 * 1024 });
@@ -114,13 +89,8 @@ export function measuredPhysicalClock(witness, frames, callbackDt, horizontalClo
 	let prev=witness.ph0;
 	for (let i=0;i<frames;i++) {
 		const values=samples[i].split(",").map(Number), p=values.slice(0,3),v=values.slice(3,6),g=values[7];
-		let a=ticks[i], reason=primary.frameReasons[i];
-		const b=control.ticks[i];
-		// A rate-increase reading that the independent body contradicts is the
-		// clock disagreement it was before that rule: the control's count wins.
-		if (b!=null && a!==b && primary.rateIncreases?.includes(i+1)) {
-			a=ticks[i]=integrations[i]=null; reason="gravity and translation clocks disagree";
-		}
+		let reason=primary.frameReasons[i];
+		const a=ticks[i], b=control.ticks[i];
 		if (a!=null && b!=null && a!==b) {
 			// Each free assembly can have a different adaptive stride. Keep the
 			// primary body’s independently measured time and record both advances.
@@ -206,7 +176,7 @@ export function exportBodyFrames(file, filter, destination) {
 	try {
 		for (const [role,witness] of Object.entries(raw.birth)) {
 			const history = witness.bodyStates;
-			if (!history?.data) throw new Error("Body history unavailable on "+role+". Capture this source with --birth-witness.");
+			if (!history?.data) throw new Error("Body history unavailable on "+role+": the take was recorded without one.");
 			const creation = witness.creations;
 			const labels = new Map();
 			for (const [id,, , ,classIndex,nameIndex] of creation.rows) {

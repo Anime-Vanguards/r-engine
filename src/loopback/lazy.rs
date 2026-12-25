@@ -52,14 +52,10 @@ pub fn to_server(client: &Engine, endpoint: &Endpoint, id: InstanceId) -> Option
 }
 
 /// The server's instance for its client's `id` at the server's receive point, in a pair that steps ahead: the paired one, or the one
-/// the server makes of the snapshot where the client had made `id` by the last boundary (paired now). Elsewhere the paired one: a
-/// client pairs what it sends as it sends it ([`pair_sent`]).
+/// the server makes of the snapshot where the client had made `id` by the last boundary (paired now)
 pub fn to_server_here(server: &Engine, server_end: &Endpoint, id: InstanceId) -> Option<InstanceId> {
-    if let Some(original) = server_end.bridge.ids.borrow().view(Side::Server).to_server.get(id) {
+    if let Some(original) = server_end.bridge.ids.borrow().to_server.get(id) {
         return Some(original);
-    }
-    if !server_end.bridge.ahead() {
-        return None;
     }
     pair_here(server, server_end, id, Side::Server)
 }
@@ -79,7 +75,7 @@ fn pair_here(engine: &Engine, end: &Endpoint, id: InstanceId, side: Side) -> Opt
     let mut ids = end.bridge.ids.borrow_mut();
     match side {
         Side::Client => ids.pair(id, made),
-        Side::Server => ids.pair_on_server(made, id),
+        Side::Server => ids.pair(made, id),
     }
     Some(made)
 }

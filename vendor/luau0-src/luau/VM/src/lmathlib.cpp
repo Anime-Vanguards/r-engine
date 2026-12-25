@@ -298,7 +298,7 @@ static int math_random(lua_State* L)
     return math_random_with(L, &L->global->rngstate);
 }
 
-static int math_randomseed(lua_State* L)
+static int math_randomseed_with(lua_State* L, uint64_t* rngstate)
 {
     int seed;
     if (L->top > L->base && ttisnumber(L->base))
@@ -306,8 +306,13 @@ static int math_randomseed(lua_State* L)
     else
         seed = luaL_checkinteger(L, 1);
 
-    pcg32_seed(&L->global->rngstate, seed);
+    pcg32_seed(rngstate, seed);
     return 0;
+}
+
+static int math_randomseed(lua_State* L)
+{
+    return math_randomseed_with(L, &L->global->rngstate);
 }
 
 static LUAU_FORCEINLINE uint64_t* stream_rng(lua_State* L)
@@ -323,14 +328,7 @@ static int math_stream_random(lua_State* L)
 
 static int math_stream_randomseed(lua_State* L)
 {
-    int seed;
-    if (L->top > L->base && ttisnumber(L->base))
-        luai_num2int(seed, nvalue(L->base));
-    else
-        seed = luaL_checkinteger(L, 1);
-
-    pcg32_seed(stream_rng(L), seed);
-    return 0;
+    return math_randomseed_with(L, stream_rng(L));
 }
 
 void lua_pushrandomstream(lua_State* L)

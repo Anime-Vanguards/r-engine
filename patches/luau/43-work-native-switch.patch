@@ -8,10 +8,10 @@
 #
 # Why upstream lacks it: work counters are an emulator patch (02-work-counters.patch).
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 5167ea9fc..d98e6949f 100644
+index 302a19b..669c8bc 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -419,6 +419,9 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);
+@@ -417,6 +417,9 @@ LUA_API void lua_workhostnanos(lua_State* L, int nanos);
  LUA_API void lua_workmute(lua_State* L, int on);
  // turns the VM's work counters on or off (default on); off, scripts run without per-instruction or per-allocation counting
  LUA_API void lua_setworkcounting(lua_State* L, int on);
@@ -20,12 +20,12 @@ index 5167ea9fc..d98e6949f 100644
 +LUA_API void lua_setworknative(lua_State* L, int on);
  // marks a Luau function and its nested protos as compiled for safe-sandbox setfenv preservation (mutable sandbox globals)
  LUA_API void lua_setsafesandbox(lua_State* L, int idx);
- // sets the immutable shared global base table for safe-sandbox setfenv preservation (nil disables)
+ // sets the immutable shared global base table for safe-sandbox setfenv preservation
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index fba251e88..3cd8b5113 100644
+index 15e81c4..92bef12 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
-@@ -1676,6 +1676,11 @@ void lua_workmute(lua_State* L, int on)
+@@ -1653,6 +1653,11 @@ void lua_workmute(lua_State* L, int on)
      }
  }
  
@@ -38,7 +38,7 @@ index fba251e88..3cd8b5113 100644
  {
      L->global->workoff = on ? 0 : 1;
 diff --git a/luau/VM/src/lstate.cpp b/luau/VM/src/lstate.cpp
-index c617d3fb4..53808ee21 100644
+index c617d3f..53808ee 100644
 --- a/luau/VM/src/lstate.cpp
 +++ b/luau/VM/src/lstate.cpp
 @@ -258,6 +258,7 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
@@ -50,7 +50,7 @@ index c617d3fb4..53808ee21 100644
      g->tiered_threshold = 0;
      g->tiered_on_load = false;
 diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
-index e3ffd5663..e254de193 100644
+index b9579a3..fe3e1f9 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
 @@ -221,6 +221,7 @@ typedef struct global_State
@@ -62,7 +62,7 @@ index e3ffd5663..e254de193 100644
      GCObject* gray;      // list of gray objects
      GCObject* grayagain; // list of objects to be traversed atomically
 diff --git a/luau/VM/src/lvmload.cpp b/luau/VM/src/lvmload.cpp
-index 6e8df1a7e..aea1a5a06 100644
+index 6e8df1a..aea1a5a 100644
 --- a/luau/VM/src/lvmload.cpp
 +++ b/luau/VM/src/lvmload.cpp
 @@ -1011,8 +1011,9 @@ static int loadsafe(

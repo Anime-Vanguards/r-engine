@@ -3,8 +3,6 @@
 //! Player:Kick and the server side of remotes; EncodingService, and a client that keeps its stubs.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -16,24 +14,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
-};
-
-#[inline(never)]
-fn start(run_context: RunContext) -> (Lua, Rc<Engine>) {
-    let options = match run_context {
-        RunContext::Server => Options { mode: "play".into(), run_context, local_player: false, ..Options::default() },
-        RunContext::Client | RunContext::Loopback => Options { mode: "play".into(), ..Options::default() },
-        RunContext::Edit => Options { run_context, ..Options::default() },
-    };
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
+use super::{Engine, Options, RunContext, lua as engine_lua, scheduler, test_script::{run_lines, start_as as start}};
 
 /// Runs `source` as a script of a fresh engine, then its clock to `until`: the output lines ("kind: message"),
 /// none of which may be an error.
@@ -55,34 +36,6 @@ fn run_with(lua: &Lua, engine: &Rc<Engine>, source: &str, until: f64, globals: &
     let errors: Vec<&String> = lines.iter().filter(|line| line.starts_with("error")).collect();
     assert!(errors.is_empty(), "{errors:?}");
     lines
-}
-
-/// [`run_with`], errors in the output allowed.
-#[inline(never)]
-fn run_lines(lua: &Lua, engine: &Rc<Engine>, source: &str, until: f64, globals: &[(&str, LuaValue)]) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(lua, engine)).expect("Context");
-    for (name, value) in globals {
-        env.set(*name, value.clone()).expect("global");
-    }
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(lua, engine, now + until).unwrap();
-    // (then to the script's end: what follows a wait past `until` is checked too)
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
-    engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect()
 }
 
 #[inline(never)]
@@ -705,8 +658,7 @@ fn clients_and_servers_compress_and_encode_buffers() {
 /// EncodingService:ComputeBufferHash and ComputeStringHash on a playing client and a server alike (measured in a 0.747 client and
 /// server, the same lines on both: tools/parity/probes/encoding_hash.luau): each HashAlgorithm's digest, as a buffer and as a string
 /// of its bytes, Blake2b's 32 bytes long; the algorithm is cast before the input (an item, its exact name, or its value cut toward
-/// zero), then the input, a string parameter's (a boolean warns and is hashed as its text). They answered nil and reported
-/// themselves `missing`.
+/// zero), then the input, a string parameter's (a boolean warns and is hashed as its text).
 #[test]
 fn clients_and_servers_hash_buffers_and_strings() {
     for run_context in [RunContext::Client, RunContext::Server] {
@@ -770,12 +722,6 @@ fn clients_and_servers_hash_buffers_and_strings() {
 fn a_server_hears_its_output_through_log_service_and_script_context() {
     for run_context in [RunContext::Server, RunContext::Client] {
         let (lua, engine) = start(run_context);
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
         let source = r#"
             local Heard, Errors = {}, {}
             game:GetService("LogService").MessageOut:Connect(function(Message, Kind)
@@ -791,13 +737,7 @@ fn a_server_hears_its_output_through_log_service_and_script_context() {
             print(`heard {table.concat(Heard, ";")}`)
             print(`errors {table.concat(Errors, ";")}`)
         "#;
-        let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        assert!(!matches!(call.outcome().unwrap(), CallOutcome::Failed(..)));
-        let now = engine.state.borrow().sched.now;
-        scheduler::run_until(&lua, &engine, now + 0.2).unwrap();
-        call.finish(&lua, &engine).expect("the script runs to its end");
-        let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
+        let lines = run_lines(&lua, &engine, source, 0.2, &[]);
         // (a run in Studio logs the error alone, then its stack as MessageInfo lines, as a Studio 0.751 play test does: recordings
         // parity-loopback/remote_callback_errors and remote_keys)
         let heard = "print: heard MessageOutput=one 2;MessageWarning=careful;MessageError=boom;MessageInfo=Stack Begin;MessageInfo=Script 'Test', Line 11;MessageInfo=Stack End";
@@ -813,12 +753,6 @@ fn a_server_hears_its_output_through_log_service_and_script_context() {
 #[test]
 fn a_servers_message_out_is_queued_with_a_context_argument() {
     let (lua, engine) = start(RunContext::Server);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     let source = r##"
         local LogService = game:GetService("LogService")
         local Marks = {}
@@ -845,13 +779,7 @@ fn a_servers_message_out_is_queued_with_a_context_argument() {
         task.wait(0.05)
         print("marks " .. table.concat(Marks, ","))
     "##;
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    assert!(!matches!(call.outcome().unwrap(), CallOutcome::Failed(..)));
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + 0.1).unwrap();
-    call.finish(&lua, &engine).expect("the script runs to its end");
-    let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
+    let lines = run_lines(&lua, &engine, source, 0.1, &[]);
     // (a caught LogService:Error logs nothing: Studio 0.751, tools/parity/probes/logservice_methods.luau `thrown 0`)
     assert!(has(&lines, "print: marks after-info,after-error:table:e 2,|hb,i 1:MessageInfo:3:a=1,p:MessageOutput:3:,outer:MessageInfo:3:"), "{lines:?}");
     // (the output keeps every line, the one no handler heard included)
@@ -1606,8 +1534,7 @@ fn leaving_scene(character: bool) -> (Lua, Rc<Engine>, super::InstanceId, super:
 /// play sessions of one server and four clients (services/players.rs): Players' DescendantRemoving of the player, then the
 /// player's CharacterRemoving, its character leaving the Workspace and Character becoming nil, then the rest of the player's
 /// DescendantRemoving events, PlayerRemoving, and the player's own removal events, all done in the leaving thread; the
-/// player's Parent locked; the character destroyed a second on and the Player five. The character used to stay in the
-/// Workspace with Character still set, and PlayerRemoving fired last.
+/// player's Parent locked; the character destroyed a second on and the Player five.
 #[test]
 fn a_leaving_players_character_leaves_with_it_and_is_destroyed_a_second_on() {
     let lines = leaving(
@@ -1746,8 +1673,7 @@ fn a_leaving_players_character_costs_what_its_removal_does() {
 /// Kick leaves the player where it is for about a second, as a 0.747 server whose client ran in a process of its own (and a
 /// client busy for four seconds, or reading its replication a second late, the same): its Parent, Character and place in
 /// GetPlayers stay, a second Kick changes nothing, and it leaves at the network step of the frame after the first that starts
-/// more than a second after the call, 62 frames at 60 Hz (services/players.rs kick). It used to leave at the next resumption
-/// point.
+/// more than a second after the call, 62 frames at 60 Hz (services/players.rs kick).
 #[test]
 fn a_kicked_player_leaves_about_a_second_on() {
     let lines = run(
@@ -1790,8 +1716,7 @@ print("removing", Removing - F0)
 
 /// A server's leave destroys the player's PlayerGui after the character's step and before the rest of the player's
 /// DescendantRemoving events (measured: its Destroying, then its removal events), while the Backpack and StarterGear stay in
-/// the departed player; a joining player's containers come in a 0.747 server's order, StarterGear, Backpack, PlayerGui. The
-/// PlayerGui used to stay, and the containers came Backpack first.
+/// the departed player; a joining player's containers come in a 0.747 server's order, StarterGear, Backpack, PlayerGui.
 #[test]
 fn a_servers_leave_destroys_the_players_gui() {
     let lines = run(
@@ -1880,7 +1805,7 @@ print("destroyed " .. table.concat(Times, ", "))
 /// A script's write of Character on a server takes the old character out (its removal events between CharacterRemoving and
 /// CharacterAdded, done in the writing thread) and destroys it a second on, wherever it was, parentless too; CharacterAdded
 /// fires before Changed; the same value fires nothing. Measured in 0.747 play sessions (a server and two clients, each case
-/// twice). Character used to change alone, CharacterAdded after Changed.
+/// twice).
 #[test]
 fn a_servers_character_write_takes_the_old_character_out() {
     let lines = run(RunContext::Server, CHARACTER_WRITES, 3.0);
@@ -1983,8 +1908,7 @@ if {held} then Player.Character = Old end
 /// in 0.747 play sessions, tools/parity/probes/loopback/character_respawn.luau): a new Backpack with StarterPack's copies, then the
 /// StarterGear's, before CharacterAdded (the old one destroyed, with what a script put in it); when the character is in the
 /// DataModel, the PlayerGui's guis that reset on spawn copied again from StarterGui between CharacterAdded and Changed, all of
-/// StarterGui's the first time. A parentless character gets the Backpack only, nil and the same value nothing. r-engine left both as
-/// they were.
+/// StarterGui's the first time. A parentless character gets the Backpack only, nil and the same value nothing.
 #[test]
 fn a_servers_character_write_is_a_spawn() {
     let lines = run(
@@ -2045,7 +1969,7 @@ fn a_servers_character_write_is_a_spawn() {
 
 /// A server's StarterGui answers a client's core GUI calls with a warning (measured on a 0.747 server, service_answers.luau): the
 /// arguments cast as a client casts them, then "StarterGui:SetCoreGuiEnabled must be called from a local script." and nothing
-/// done, GetCoreGuiEnabled false after its warning, SetCore a warning and nothing. r-engine answered true and reported them missing.
+/// done, GetCoreGuiEnabled false after its warning, SetCore a warning and nothing.
 #[test]
 fn a_servers_core_gui_calls_warn() {
     let lines = run(

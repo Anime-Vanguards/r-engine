@@ -20,15 +20,10 @@
 	--s2: #eb6834;
 	--s3: #1baf7a;
 	--gray: #c3c2b7;
-	--seq-1: #cde2fb;
-	--seq-2: #86b6ef;
-	--seq-3: #3987e5;
-	--seq-4: #1c5cab;
-	--good: #0ca30c;
 	--warn: #fab219;
 }
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
+	:root {
 		color-scheme: dark;
 		--page: #0d0d0d;
 		--surface: #1a1a19;
@@ -43,31 +38,7 @@
 		--s2: #d95926;
 		--s3: #199e70;
 		--gray: #52514e;
-		--seq-1: #104281;
-		--seq-2: #1c5cab;
-		--seq-3: #3987e5;
-		--seq-4: #86b6ef;
 	}
-}
-:root[data-theme="dark"] {
-	color-scheme: dark;
-	--page: #0d0d0d;
-	--surface: #1a1a19;
-	--ink: #f0efec;
-	--ink-2: #c3c2b7;
-	--muted: #898781;
-	--grid: #2c2c2a;
-	--axis: #383835;
-	--ring: rgba(255, 255, 255, 0.10);
-	--wash: rgba(57, 135, 229, 0.16);
-	--s1: #3987e5;
-	--s2: #d95926;
-	--s3: #199e70;
-	--gray: #52514e;
-	--seq-1: #104281;
-	--seq-2: #1c5cab;
-	--seq-3: #3987e5;
-	--seq-4: #86b6ef;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -230,7 +201,6 @@ const READS_VERSION = 2;
 	};
 	for (const section of sections) {
 		const button = el("button", { "data-id": tabName(section), onclick: () => select(tabName(section)) }, section.dataset.tab);
-		button.dataset.id = tabName(section);
 		$("nav").append(button);
 	}
 

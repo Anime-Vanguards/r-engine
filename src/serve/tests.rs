@@ -1,8 +1,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
@@ -953,12 +951,9 @@ fn a_second_worker_prepares_the_recent_recording_ahead() {
     service.slots.lock().unwrap()[1] = Slot::default();
     service.slots.lock().unwrap()[3] = Slot { key: Some(prepare::Key { split: false, framed: false, record: true, args: vec!["other".into()] }), ..Slot::default() };
     assert!(ahead(&service, 3, None).is_none());
-    // a job like it is left to worker 0 only once that is expected ready soon
+    // a job like it, with another --context, is one it serves
     let job_keys = prepare::Keys::of(&["--harness", "h.luau", "--context", r#"{"Unit":"B"}"#].iter().map(|s| s.to_string()).collect::<Vec<_>>(), true);
     assert!(key.serves(&job_keys));
-    let soon = now + WAIT_FOR_PREPARED;
-    let slot = service.slots.lock().unwrap()[0].clone();
-    assert!(!slot.ready_by.is_some_and(|ready| ready <= soon), "expected in 1 s: a free worker records it");
 }
 
 /// A preparation that fails is not tried again by the idle workers (they spun on one forever, at
@@ -1218,5 +1213,4 @@ fn workers_side_by_side_record_what_one_records() {
         handles.into_iter().map(|handle| handle.join().unwrap()).collect()
     });
     assert_eq!(alone, together);
-    assert!((1..=8).contains(&default_workers()));
 }

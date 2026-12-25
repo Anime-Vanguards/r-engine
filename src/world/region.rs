@@ -128,17 +128,6 @@ fn max_parts_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Res
     Ok(if count > 0 { count as usize } else { usize::MAX })
 }
 
-/// The ignored instance: nil, or an Instance.
-fn ignore_argument(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Ok(None),
-        value => match instance_id(value) {
-            Some(id) => Ok(Some(id)),
-            None => raise("Unable to cast value to Object"),
-        },
-    }
-}
-
 /// ArePartsTouchingOthers' list (world/mod.rs objects_arg): its entries in order up to its first nil hole, the hole kept as None
 /// (where the entries' check raises); the entries after it are read and cast, not kept. Each entry read costs what a client
 /// spends reading an instance list (cost.rs IGNORE_LISTED, IGNORE_HOLE, as world/mod.rs ignore_list charges; measured here, a
@@ -305,19 +294,18 @@ impl World {
 
     /// Gives `visit` each part of the world's grid walk over the box `lo`..`hi` (the box clamped to its centre +- 7,500 studs, as
     /// a box query's: world/query.rs CLAMP), a cell's unanchored parts first, in the walk's order (a client's: world/grid.rs), until
-    /// it returns false; the box as clamped. A part waiting for the spatial index is in no cell: a client's index does not hold it
+    /// it returns false. A part waiting for the spatial index is in no cell: a client's index does not hold it
     /// yet, and it costs its queries nothing (1,000 of them 0.42 us).
-    fn visit(&mut self, engine: &Engine, lo: Vec3, hi: Vec3, mut visit: impl FnMut(Candidate) -> bool) -> (Vec3, Vec3) {
+    fn visit(&mut self, engine: &Engine, lo: Vec3, hi: Vec3, mut visit: impl FnMut(Candidate) -> bool) {
         // (from the bounds' halves: their sum or difference can overflow where the halves do not)
         let (center, extent) = (lo * 0.5 + hi * 0.5, (hi * 0.5 - lo * 0.5).abs());
         let (lo, hi, _) = query::clamped(center, extent);
-        let Some(world) = self.0 else { return (lo, hi) };
+        let Some(world) = self.0 else { return };
         if !(lo.is_finite() && hi.is_finite()) {
-            return (lo, hi);
+            return;
         }
         query::read_near(engine, world, lo, hi, grid::UNANCHORED);
         broadphase::visit_box(&mut engine.state.borrow_mut(), world, lo, hi, grid::UNANCHORED, |part, entry| visit(Candidate::of(part, entry)));
-        (lo, hi)
     }
 }
 
@@ -336,10 +324,9 @@ struct Found {
 }
 
 /// A Region3 query of the WorldRoot `root`: the parts of its world whose box meets [lo, hi], kept by `keep`, the first `limit`
-/// of them. Each part the tree gives it is told apart as it comes, and only the parts found are put in the world's order, when
-/// `ordered` (IsRegion3Empty* only asks whether one is kept: in the tree's order). What it keeps is asked only until it has them
+/// of them. Each part the tree gives it is told apart as it comes. What it keeps is asked only until it has them
 /// (measured: a client's ancestor checks stop once its result is full, and IsRegion3Empty's at the first part it keeps).
-fn find(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3), keep: Keep, limit: usize, ordered: bool) -> Found {
+fn find(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3), keep: Keep, limit: usize) -> Found {
     let mut found = Found::default();
     // A region with a bound or a centre that is not finite finds nothing and tests no part: a client's Region3 holds its centre
     // (the bounds' mean, in float32) and size, which a NaN or infinite bound makes NaN or infinite, as finite bounds whose sum
@@ -368,7 +355,6 @@ fn find(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3), keep: Keep, l
         true
     });
     found.found = kept.len();
-    let _ = ordered;
     let state = engine.state.borrow();
     for part in kept {
         if found.parts.len() >= limit {
@@ -417,9 +403,9 @@ fn charge_region(engine: &Engine, found: &Found, emptiness: bool) {
 /// FindPartsInRegion3(region, ignoreDescendantsInstance, maxParts) and its lowercase alias.
 fn find_parts(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     let limit = max_parts_argument(lua, engine, args, 3)?;
-    let ignored = ignore_argument(args, 2)?;
+    let ignored = super::parts::object_argument(args, 2)?;
     let region = region_argument(engine, args, 1)?;
-    let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), limit, true);
+    let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), limit);
     charge_region(engine, &found, false);
     query::parts_table(lua, engine, found.parts)
 }
@@ -431,7 +417,7 @@ fn find_parts_listed(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, args: &Ar
     let listed = super::ordered_ignore_list(engine, args, 2)?;
     let region = region_argument(engine, args, 1)?;
     let keep = if white { Keep::WhiteList(&listed) } else { Keep::IgnoreList(&listed) };
-    let found = find(engine, root, region, keep, limit, true);
+    let found = find(engine, root, region, keep, limit);
     charge_region(engine, &found, false);
     query::parts_table(lua, engine, found.parts)
 }
@@ -600,16 +586,16 @@ pub fn install(engine: &Rc<Engine>) {
         ("FindPartsInRegion3WithIgnoreList", Rc::new(|lua, engine, root, args| find_parts_listed(lua, engine, root, args, false))),
         ("FindPartsInRegion3WithWhiteList", Rc::new(|lua, engine, root, args| find_parts_listed(lua, engine, root, args, true))),
         ("IsRegion3Empty", Rc::new(|_, engine, root, args| {
-            let ignored = ignore_argument(args, 2)?;
+            let ignored = super::parts::object_argument(args, 2)?;
             let region = region_argument(engine, args, 1)?;
-            let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), 1, false);
+            let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), 1);
             charge_region(engine, &found, true);
             Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),
         ("IsRegion3EmptyWithIgnoreList", Rc::new(|_, engine, root, args| {
             let listed = super::ordered_ignore_list(engine, args, 2)?;
             let region = region_argument(engine, args, 1)?;
-            let found = find(engine, root, region, Keep::IgnoreList(&listed), 1, false);
+            let found = find(engine, root, region, Keep::IgnoreList(&listed), 1);
             charge_region(engine, &found, true);
             Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),

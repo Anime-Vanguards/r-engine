@@ -51,7 +51,7 @@ pub fn install(engine: &Rc<Engine>) {
         }));
     }
     let n = names.clone();
-    let time_position_getter = getter(move |_, engine, id| Ok(LuaValue::Number(read_time_position(&engine.state.borrow(), &n, id))));
+    let time_position_getter = getter(move |_, engine, id| Ok(LuaValue::Number(fast_time_position(&engine.state.borrow(), id, n.time_position))));
     let time_position_weak = Rc::downgrade(&time_position_getter);
     behaviors.add_getter(sound, names.time_position, time_position_getter);
 
@@ -126,18 +126,18 @@ pub fn install(engine: &Rc<Engine>) {
         if inst.class != sound || state.sounds.writing {
             return;
         }
-        if name == n.volume {
-            // Volume cannot change playback/loop regions or Looped: carry the cached window across the
-            // single version bump this write made so per-frame fades stay on step_one's fast path.
-            if state.sounds.advancing_count > 0 {
-                let version = inst.version;
-                if let Some(kept) = state.sounds.kept.get_mut(&id)
-                    && kept.window_valid
-                    && kept.window_version.wrapping_add(1) == version
-                {
-                    kept.window_version = version;
-                }
+        // Volume and SoundGroup cannot change playback/loop regions or Looped: carry the cached window across the
+        // single version bump this write made so per-frame fades stay on step_one's fast path.
+        if (name == n.volume || name == n.sound_group) && state.sounds.advancing_count > 0 {
+            let version = inst.version;
+            if let Some(kept) = state.sounds.kept.get_mut(&id)
+                && kept.window_valid
+                && kept.window_version.wrapping_add(1) == version
+            {
+                kept.window_version = version;
             }
+        }
+        if name == n.volume {
             if state.sounds.observer.is_some() {
                 report(state, id, Change::Set);
             }
@@ -148,24 +148,13 @@ pub fn install(engine: &Rc<Engine>) {
                 property_changed(&engine, state, &n, id, name);
             }
         } else {
-            if name == n.sound_group && state.sounds.advancing_count > 0 {
-                let version = inst.version;
-                if let Some(kept) = state.sounds.kept.get_mut(&id)
-                    && kept.window_valid
-                    && kept.window_version.wrapping_add(1) == version
-                {
-                    kept.window_version = version;
-                }
-            }
             let region = name == n.regions_enabled || name == n.playback_region || name == n.loop_region;
             let now = state.sched.time();
             if region && let Some(kept) = state.sounds.kept.get_mut(&id).filter(|kept| kept.advancing) {
                 // (heard at the write: the playhead goes on from its place now, or from the part's start when that is past it: step_loaded)
                 (kept.position, kept.at, kept.window_valid) = (kept.position_at(now), now, false);
             }
-            if state.sounds.observer.is_some() && (region || name == n.looped || name == n.sound_group) {
-                report(state, id, Change::Set);
-            }
+            report(state, id, Change::Set);
         }
     }));
     let (n, weak) = (names.clone(), Rc::downgrade(engine));
@@ -186,20 +175,6 @@ pub fn install(engine: &Rc<Engine>) {
             }
             let Some(engine) = weak.upgrade() else { return };
             refresh_load(state, &engine.reflection, &n, engine.world().game, id, Look::Moved);
-            if !state.sounds.stepped.is_empty() {
-                let bump = u64::from(old.is_some()) + u64::from(new.is_some());
-                if state.sounds.checked_structure.wrapping_add(bump) == state.dom.structure_version {
-                    let same_side = state.dom.at(id).children.is_empty() || {
-                        let game = engine.world().game;
-                        let under = |p: Option<InstanceId>| p.is_some_and(|p| p == game || in_data_model(state, game, p));
-                        under(old) == under(new)
-                    };
-                    if same_side {
-                        state.sounds.checked_structure = state.dom.structure_version;
-                    }
-                }
-            }
-            return;
         }
         if !state.sounds.stepped.is_empty() {
             let bump = u64::from(old.is_some()) + u64::from(new.is_some());

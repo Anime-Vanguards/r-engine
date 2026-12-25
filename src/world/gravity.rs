@@ -206,9 +206,7 @@ pub fn install(engine: &Rc<Engine>) {
         if state.gravity.stepping {
             return;
         }
-        if legacy_flight && name == setup.anchored && in_workspace(state, &reflection_for_property, &setup, id) {
-            note(state, &reflection_for_property, &setup, id);
-        } else if name == setup.cframe && state.gravity.flight.contains_key(&id) {
+        if name == setup.cframe && state.gravity.flight.contains_key(&id) {
             state.gravity.steered.insert(id, ());
         } else if name == setup.velocity || Some(name) == setup.assembly_linear {
             assign(state, &reflection_for_property, &setup, id, name, false);
@@ -325,11 +323,7 @@ fn unsimulated_in_stream(state: &State, setup: &Setup, part: InstanceId) -> bool
     if !meshless {
         return false;
     }
-    let vector = |value: Option<&Value>| match value {
-        Some(Value::Vector3(v)) => Some(Vec3::new(v.x, v.y, v.z)),
-        _ => None,
-    };
-    let (Some(initial), Some(size)) = (vector(state.dom.raw_get(part, initial)), vector(state.dom.raw_get(part, size))) else {
+    let (Some(initial), Some(size)) = (state.dom.raw_get(part, initial).and_then(frame::vector_of), state.dom.raw_get(part, size).and_then(frame::vector_of)) else {
         return false;
     };
     initial.max_element() > 0.0 && (size / initial.max(Vec3::splat(1e-6))).max_element() >= 5.0
@@ -590,11 +584,11 @@ fn inverse_inertia(inertia: Mat3) -> Mat3 {
 /// it (a Massless part but the root weighs nothing), its centre worked out about the root as they work it out (joints::mass_centre).
 #[doc(hidden)]
 pub fn body_of(state: &State, setup: &Setup, assembly: &[InstanceId]) -> Body {
-    body_with_scratch(state, setup, assembly, &mut Vec::new(), |i, p| local_mass(state, setup, i, p))
+    body_with_scratch(state, setup, assembly, &mut Vec::new(), |i, p| local_mass::<false>(state, setup, i, p))
 }
 
-pub(super) fn local_mass(state: &State, setup: &Setup, index: usize, part: InstanceId) -> LocalMass {
-    if index > 0 && massless(state, setup, part) { (0.0, Mat3::ZERO, Vec3::ZERO) } else { part_body::<false>(state, setup, part) }
+pub(super) fn local_mass<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, index: usize, part: InstanceId) -> LocalMass {
+    if index > 0 && massless(state, setup, part) { (0.0, Mat3::ZERO, Vec3::ZERO) } else { part_body::<SCALED_INERTIA>(state, setup, part) }
 }
 
 fn mass_part(at: Affine3A, (mass, own, centre): LocalMass) -> (Affine3A, Vec3, f32, Mat3) {
@@ -618,9 +612,7 @@ pub(super) fn body_for_torque(state: &mut State, reflection: &Reflection, setup:
     parts.compound.clear();
     parts.tensors.clear();
     joints::visit_assembly_edges(state, reflection, root, |state, part, edge, order| {
-        let (mass, own, centre) = if edge.is_some() && massless(state, setup, part) {
-            (0.0, Mat3::ZERO, Vec3::ZERO)
-        } else { part_body::<true>(state, setup, part) };
+        let (mass, own, centre) = local_mass::<true>(state, setup, usize::from(edge.is_some()), part);
         parts.compound.push(edge, centre, mass, order);
         parts.tensors.push(own);
     });
@@ -631,9 +623,7 @@ pub(super) fn body_for_torque(state: &mut State, reflection: &Reflection, setup:
 }
 
 pub(super) fn body_for_blast(state: &State, setup: &Setup, assembly: &[InstanceId], parts: &mut MassParts) -> Body {
-    body_with_scratch(state, setup, assembly, parts, |i, p| {
-        if i > 0 && massless(state, setup, p) { (0.0, Mat3::ZERO, Vec3::ZERO) } else { part_body::<true>(state, setup, p) }
-    })
+    body_with_scratch(state, setup, assembly, parts, |i, p| local_mass::<true>(state, setup, i, p))
 }
 
 pub(super) fn body_with_scratch(state: &State, setup: &Setup, assembly: &[InstanceId], parts: &mut MassParts,
@@ -821,8 +811,7 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
             Ok(crate::lua::values([LuaValue::Number(own_mass(&mut engine.state.borrow_mut(), &engine.reflection, &setup, id) as f64)]))
         }));
     }
-    // CenterOfMass: the part's own mass centre in its local frame, in studs (its float32 order is unverified: see
-    // `part_body`); before this the reflection default for the class's default size was returned
+    // CenterOfMass: the part's own mass centre in its local frame, in studs (its float32 order is unverified: see `part_body`)
     if let Some(own_centre) = name("CenterOfMass") {
         behaviors.add_getter(base_part, own_centre, crate::services::getter(move |lua, engine, id| {
             let (centre, _, _) = part_local_point(&engine.state.borrow(), id);
@@ -895,14 +884,13 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
             Ok(crate::lua::values([crate::lua::convert::to_lua(lua, engine, &frame::vector_value(answer))?]))
         }));
     }
-    let vector = |args: &crate::lua::Args, index: usize| frame::vector_of(&crate::lua::convert::from_lua(args.get(index)));
     for (method, kind) in [("ApplyImpulse", 0u8), ("ApplyAngularImpulse", 1), ("ApplyImpulseAtPosition", 2)] {
         let Some(method_name) = name(method) else { continue };
         let setup = setup.clone();
         behaviors.add_method(base_part, method_name, crate::services::method(move |_, engine, id, args| {
-            let Some(impulse) = vector(args, 1) else { return crate::lua::raise("Argument 1 missing or nil") };
+            let Some(impulse) = super::vector_arg(args.get(1)) else { return crate::lua::raise("Argument 1 missing or nil") };
             let at = if kind == 2 {
-                let Some(at) = vector(args, 2) else { return crate::lua::raise("Argument 2 missing or nil") };
+                let Some(at) = super::vector_arg(args.get(2)) else { return crate::lua::raise("Argument 2 missing or nil") };
                 Some(at)
             } else {
                 None

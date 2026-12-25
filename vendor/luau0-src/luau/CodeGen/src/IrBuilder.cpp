@@ -188,9 +188,6 @@ static bool isPreExitWorkOp(Proto* proto, LuauOpcode op, Instruction insn)
 
 void IrBuilder::addPendingWorkOp(uint8_t op, uint32_t pcpos, uint32_t nextPc)
 {
-    if (!function.workClocked || op == LOP_CAPTURE)
-        return;
-
     if (pendingWorkUsed == 0)
         pendingWorkStartPc = pcpos;
     pendingWorkEndPc = nextPc;
@@ -208,7 +205,6 @@ void IrBuilder::flushPendingWork()
     IrWorkBlock wb;
     wb.startPc = pendingWorkStartPc;
     wb.endPc = pendingWorkEndPc;
-    wb.coldBlockIdx = uint32_t(function.workBlocks.size());
     wb.pairs.reserve(pendingWorkUsed);
 
     for (uint32_t k = 0; k < pendingWorkUsed; ++k)
@@ -229,9 +225,6 @@ void IrBuilder::flushPendingWork()
 
 void IrBuilder::emitSingleWorkOp(uint8_t op, uint32_t pcpos, uint32_t nextPc)
 {
-    if (!function.workClocked || op == LOP_CAPTURE)
-        return;
-
     CODEGEN_ASSERT(pendingWorkUsed == 0);
     addPendingWorkOp(op, pcpos, nextPc);
     flushPendingWork();

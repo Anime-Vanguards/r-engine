@@ -2019,8 +2019,6 @@ void luaC_coldinstruction(lua_State* L, Closure* cl, const Instruction* pc)
 
 void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count)
 {
-    if (!p || !blocks || count == 0)
-        return;
     {
         std::lock_guard<std::mutex> guard(coldlock);
         nativeColdRegistry[p] = NativeColdBlocks{blocks, count};
@@ -2050,39 +2048,10 @@ void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t c
     }
 }
 
-void luaC_unregistercoldblocks(lua_State* L, Proto* p)
+void luaC_unregistercoldblocks(Proto* p)
 {
-    if (!p)
-        return;
-    {
-        std::lock_guard<std::mutex> guard(coldlock);
-        nativeColdRegistry.erase(p);
-    }
-    global_State* g = L->global;
-    if (!g->coldslot)
-        return;
-    ColdState* c = coldstates[g->coldslot];
-    uint16_t slotId = p->coldslot;
-    if (slotId != 0 && slotId != kColdOverflowSlot)
-    {
-        ColdProtoSlot& s = c->slots[slotId - 1];
-        if (s.proto == p)
-        {
-            s.nativeColdBlocks = nullptr;
-            s.nativeColdBlockCount = 0;
-            s.ranBlocks.clear();
-        }
-    }
-    else if (slotId == kColdOverflowSlot && c->overflow)
-    {
-        auto it = c->overflow->find(p);
-        if (it != c->overflow->end())
-        {
-            it->second.nativeColdBlocks = nullptr;
-            it->second.nativeColdBlockCount = 0;
-            it->second.ranBlocks.clear();
-        }
-    }
+    std::lock_guard<std::mutex> guard(coldlock);
+    nativeColdRegistry.erase(p);
 }
 
 void luaC_coldblock(lua_State* L, Closure* cl, Proto* p, uint32_t startPc, uint32_t endPc, uint32_t blkIdx)
@@ -2112,9 +2081,6 @@ void luaC_coldblock(lua_State* L, Closure* cl, Proto* p, uint32_t startPc, uint3
     }
 
     uint16_t slotId = p->coldslot;
-    if (slotId == 0)
-        return;
-
     ColdState* c = coldstates[g->coldslot];
     uint32_t coldCount = 0;
     bool first = false;
@@ -2281,11 +2247,6 @@ void luaC_coldfreed(lua_State* L, Proto* p)
     {
         std::lock_guard<std::mutex> guard(coldlock);
         nativeColdRegistry.erase(p);
-    }
-    if (!L->global->coldslot)
-    {
-        p->coldslot = 0;
-        return;
     }
     ColdState* c = coldstates[L->global->coldslot];
     uint16_t slotId = p->coldslot;
@@ -2533,12 +2494,7 @@ static void coldrestore(ColdState* c, bool preserveLast)
 {
     for (ColdProtoSlot& s : c->slots)
     {
-        s.blockopsTried = false;
-        if (s.blockops)
-        {
-            free(s.blockops);
-            s.blockops = nullptr;
-        }
+        free(s.blockops);
         if (s.proto)
         {
             if (preserveLast && s.lastframe != 0)
@@ -2676,48 +2632,6 @@ static WorkBlockTable* buildWorkBlockTable(const Proto* p)
         int target = Luau::getJumpTarget(insn, uint32_t(pc));
         if (target >= 0 && target <= sizecode)
             isLeader[target] = 1;
-
-        switch (op)
-        {
-        case LOP_CALL:
-        case LOP_CALLFB:
-        case LOP_RETURN:
-        case LOP_JUMP:
-        case LOP_JUMPBACK:
-        case LOP_JUMPX:
-        case LOP_FORNLOOP:
-        case LOP_FORGLOOP:
-        case LOP_FORGPREP:
-        case LOP_FORGPREP_INEXT:
-        case LOP_FORGPREP_NEXT:
-        case LOP_FASTCALL:
-        case LOP_FASTCALL1:
-        case LOP_FASTCALL2:
-        case LOP_FASTCALL2K:
-        case LOP_FASTCALL3:
-        case LOP_FASTPCALL:
-        case LOP_GETUDATAKS:
-        case LOP_SETUDATAKS:
-        case LOP_NAMECALLUDATA:
-        case LOP_BREAK:
-            isLeader[next] = 1;
-            break;
-        case LOP_LOADB:
-            if (LUAU_INSN_C(insn) != 0)
-                isLeader[next] = 1;
-            break;
-        case LOP_NEWCLOSURE:
-        case LOP_DUPCLOSURE:
-        {
-            int after = next;
-            while (after < sizecode && LUAU_INSN_OP(code[after]) == LOP_CAPTURE)
-                after++;
-            isLeader[after] = 1;
-            break;
-        }
-        default:
-            break;
-        }
 
         pc = next;
     }

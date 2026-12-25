@@ -422,7 +422,7 @@ impl Session {
         Session {
             source: None,
             names: names.to_vec(),
-            sources: names.iter().map(|name| protocol::source_of(name).to_string()).collect(),
+            sources: names.iter().map(|name| counters::source_of(name).to_string()).collect(),
             error: None,
             notes: Vec::new(),
             readings: Vec::new(),
@@ -548,7 +548,7 @@ impl Session {
         }
         // (a thread's first run: what a thread at the same address left open, a coroutine dropped while it held a
         // sampled call, is over)
-        let fresh = unsafe { vm::depth(state) } == 0;
+        let fresh = unsafe { mlua::ffi::lua_stackdepth(state) } == 0;
         if fresh {
             self.open.remove(&thread);
         }
@@ -565,9 +565,9 @@ impl Session {
         if !self.counting() || self.open.get(&thread).is_none_or(Vec::is_empty) {
             return;
         }
-        let status = unsafe { vm::status(state) };
+        let status = unsafe { mlua::ffi::lua_status(state) };
         let ended_in_error = STATUS_ERRORS.contains(&status);
-        let returned = status == 0 && unsafe { vm::depth(state) } == 0;
+        let returned = status == 0 && unsafe { mlua::ffi::lua_stackdepth(state) } == 0;
         let ended = ended_in_error || returned;
         if ended {
             self.open.remove(&thread);
@@ -712,8 +712,6 @@ impl Session {
         let threshold_us = self.pacing.threshold / self.pacing.frequency * 1e6;
         let functions = self.pacing.functions.values().filter(|learned| learned.measured > 0).count();
         let unsampled = self.pacing.functions.keys().filter(|&&function| self.pacing.unsampled(function)).count();
-        let transparent = self.calls.iter().filter(|call| self.transparent(call)).count();
-        let switch_readings = self.readings.iter().filter(|reading| matches!(reading.what, What::Resume { .. } | What::Suspend { .. })).count();
         let mut report = Report {
             source: match self.source {
                 Some(Source::Mock { .. }) => "mock",
@@ -724,10 +722,6 @@ impl Session {
             sources: self.sources.clone(),
             error: self.error.take(),
             notes: std::mem::take(&mut self.notes),
-            readings: self.readings.len(),
-            calls: self.calls.len(),
-            transparent_calls: transparent,
-            switch_readings,
             sampled_functions: functions,
             unsampled_functions: unsampled,
             threshold_us,
@@ -736,6 +730,7 @@ impl Session {
             stacks: std::mem::take(&mut self.stacks),
             ..Report::default()
         };
+        count_readings(&mut report, &self, &self.readings);
         let results = match self.source.take() {
             Some(Source::Service { client, reader }) => {
                 drop(reader);
@@ -878,8 +873,6 @@ pub struct Report {
 /// The engine's start before the VM ran, and what ran outside the sampled Luau calls: frames of their own
 pub const BEFORE_VM: &str = "r-engine before the VM: the mount and the engine's start";
 pub const OUTSIDE_CALLS: &str = "r-engine outside sampled Luau calls: the engine's other work and Luau calls too short to sample";
-/// The outside frame's name in profiles before the calls were sampled this way (the viewer and `profile diff` read both)
-pub const OUTSIDE_CALLS_BEFORE: &str = "r-engine outside Luau calls: the engine's own work between them";
 
 fn add(total: &mut Figures, counts: &Figures, weight: f64) {
     for (total, count) in total.iter_mut().zip(counts) {
@@ -1197,9 +1190,4 @@ pub fn book(report: &mut Report, session: &Session, results: protocol::Results) 
     let mut phases: Vec<(u32, Figures)> = phases.into_iter().collect();
     crate::sort::by_key(&mut phases, |(phase, _)| *phase);
     report.phases = phases;
-}
-
-/// The derived figures of a set of counts (counters.rs [`counters::figures`])
-pub fn figures(names: &[String], counts: &Figures) -> Vec<counters::Figure> {
-    counters::figures(names, &counts[..names.len().min(MAX_COUNTERS)])
 }

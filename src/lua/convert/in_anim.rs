@@ -9,7 +9,7 @@ use super::super::enum_item_value;
 use super::super::instance_value;
 
 /// An engine value as scripts see it (instances and enum items keep their identity; Font values
-/// are fresh copies, as CopyIfMutable returns).
+/// are fresh copies).
 pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> {
     Ok(match value {
         Value::Nil => LuaValue::Nil,
@@ -46,7 +46,7 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
         Value::TweenInfo(info) => LuaValue::UserData(super::super::types::tween_info_value(lua, super::super::types::LTweenInfo::of_value(info))?),
         Value::Dom(variant) => dom_to_lua(lua, variant)?,
         Value::Lua(value) => {
-            // (check TypeId once instead of failing borrow::<Copied>() with a LuaError on every Delivered / FromVm userdata)
+            // (check TypeId once instead of failing borrow::<Copied>() with a LuaError on every Delivered userdata)
             if let LuaValue::UserData(userdata) = &**value
                 && let Some(tid) = userdata.type_id()
             {
@@ -54,11 +54,6 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
                     && let Ok(copied) = userdata.borrow::<super::super::bindable::Copied>()
                 {
                     return super::super::bindable::rebuild_in(lua, engine, &copied.0, false);
-                }
-                // (a function another VM may have sent: as the running thread's VM gets it, where no receiver says another,
-                // lua/vms.rs received)
-                if super::super::vms::split(engine) && tid == TypeId::of::<super::super::vms::FromVm>() {
-                    return Ok(super::super::vms::received(lua, engine, &Value::Lua(value.clone()), &|| super::super::vms::running_vm_for(engine, lua))?.unwrap_or(LuaValue::Nil));
                 }
                 // (a loopback run's received table or buffer: each handler rebuilds its own, loopback/copier.rs)
                 if tid == TypeId::of::<crate::loopback::wire::Delivered>()

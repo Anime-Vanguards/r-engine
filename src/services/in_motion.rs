@@ -20,7 +20,6 @@ pub fn install(engine: &Rc<Engine>) {
     documented::install(&mut behaviors, &reflection);
     install_run_service(engine, &mut behaviors, &reflection, &options);
     install_topbar(engine);
-    // Actor messages (lua/actors.rs)
     crate::lua::actors::install(engine, &mut behaviors);
     crate::scripts::install(engine);
     // Studio 0.751 and 0.752 refuse the call before reading either argument (docs/engine.md, ScriptService).
@@ -28,38 +27,29 @@ pub fn install(engine: &Rc<Engine>) {
         behaviors.add_method(service, n, method(|_, _, _, _| crate::lua::raise_at_caller("ScriptService:ResolveModulePath is not enabled")));
     }
 
-    // TweenService, Instance:QueryDescendants, AnimationTracks
     tween::install(engine, &mut behaviors);
     spawn_teams::install(engine);
-    // VideoFrames: their video's load and playback
     video_frame::install(engine, &mut behaviors);
     reflection_service::install(engine, &mut behaviors);
     physics::install(engine, &mut behaviors);
-    // Teams: a player's team follows its TeamColor and Neutral; Team:GetPlayers, Teams:GetTeams
     teams::install(engine, &mut behaviors);
-    // LocalizationTable, Translator and LocalizationService's translators
     localization::install(engine, &mut behaviors);
-    // settings() and UserSettings(): GetService / FindService and the settings services' members
     settings::install(engine, &mut behaviors);
     crate::animation::install(engine, &mut behaviors);
     crate::meshes::install(engine, &mut behaviors);
-    // BasePart:UnionAsync, SubtractAsync and IntersectAsync: their solids
     crate::world::csg::install(engine, &mut behaviors);
     input_actions::install(engine, &mut behaviors);
     crate::path2d::install(engine, &mut behaviors);
-    // StyleSheets, StyleRules, StyleDerives and StyleQueries: their tables and lists (styles/mod.rs)
     crate::styles::install(engine, &mut behaviors);
     query::install(engine, &mut behaviors);
     // (on every side: a playing client answers its members as a server does, measured)
     encoding::install(engine, &mut behaviors);
-    // PathfindingService:CreatePath and the Paths, every one NoPath
     pathfinding::install(engine, &mut behaviors);
     // TextService's and Chat's text filter, which filters nothing offline
     text_filter::install(engine, &mut behaviors);
     text_focus::install(&mut behaviors, &reflection);
     // ScriptEditorService's calls for a script no editor has open (Studio's own code: --identity 4 and 5, edit runs)
     script_editor::install(engine, &mut behaviors);
-    // ContextActionService's bindings
     context_actions::install(engine, &mut behaviors);
     lighting_changed::install(engine);
 
@@ -184,15 +174,15 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 {
                     let mut guard = bindings.borrow_mut();
                     let all = &mut *guard;
-                    all.sequence += 1;
-                    let binding = Rc::new(StepBinding { connection, callback, every, priority, sequence: all.sequence, binder: Some(lua.current_thread()) });
+                    let binding = Rc::new(StepBinding { connection, callback, every, priority, binder: Some(lua.current_thread()) });
                     let (list, snap) = if animation {
                         (&mut all.animation, &mut all.animation_snapshot)
                     } else {
                         (&mut all.simulation, &mut all.simulation_snapshot)
                     };
                     list.push(binding);
-                    crate::sort::by(list, |a, b| a.priority.cmp(&b.priority).then(a.sequence.cmp(&b.sequence)));
+                    // (a stable sort: equal priorities keep their bind order)
+                    crate::sort::by(list, |a, b| a.priority.cmp(&b.priority));
                     *snap = Rc::from(list.as_slice());
                 }
                 let userdata = lua.create_any_userdata(crate::lua::types::LConnection(connection))?;
@@ -445,7 +435,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
             let Some(n) = name(reflection, member) else { continue };
             behaviors.add_method(c, n, method(move |lua, engine, id, args| {
                 let arguments: Vec<LuaValue> = args.0.iter().skip(skip).cloned().collect();
-                if let Err(refused) = crate::loopback::wire::capture_all(lua, engine, &arguments, args.0.len()) {
+                if let Err(refused) = crate::loopback::copier::capture_iter(lua, engine, arguments.iter(), args.0.len()) {
                     return refused.raise();
                 }
                 // (FireClient's player is cast next, a parentless remote's too: no argument at all "Argument 1 missing or nil", a value
@@ -491,14 +481,13 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
                 engine.state.borrow().sched.charge(price);
                 crate::boundary::add_cost(price);
             }
-            // (a function reaches a receiver in another VM as one that raises: carry the sender's VM on the queued jobs
-            // instead of wrapping every function/table argument in a `FromVm` Luau userdata; lua/vms.rs)
+            // (a function reaches a receiver in another VM as one that raises: carry the sender's VM on the queued jobs; lua/vms.rs)
             let sender_vm = (has_function && super::super::lua::vms::split(engine)).then(|| super::super::lua::vms::running_vm_for(engine, lua));
             core::fire_event_measured_from(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::cost::SignalKind::Bindable, sender_vm);
             Ok(none())
         }));
     }
-    // HttpService (GUIDs and URL encoding; JSON and requests are phase 4)
+    // HttpService
     if let Some(http) = class(reflection, "HttpService") {
         let counter = Rc::new(std::cell::Cell::new(0u32));
         if let Some(n) = name(reflection, "GenerateGUID") {

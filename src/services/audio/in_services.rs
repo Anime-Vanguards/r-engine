@@ -13,11 +13,7 @@ pub fn audio_mut(state: &mut State) -> Option<&mut Audio> {
     state.sounds.audio.as_deref_mut()
 }
 
-#[doc(hidden)]
-pub fn in_data_model(state: &State, id: InstanceId) -> bool {
-    state.collection.game.is_some_and(|game| id == game || state.dom.is_descendant_of(id, game))
-}
-
+/// The instances of `class` the DOM keeps, oldest first
 #[doc(hidden)]
 pub fn all_of(state: &State, class: ClassId) -> Vec<InstanceId> {
     state.dom.tracked_slots(class).map(|slots| slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).collect()).unwrap_or_default()

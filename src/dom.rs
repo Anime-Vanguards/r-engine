@@ -10,8 +10,9 @@ use super::{reflection::{ClassId, K, NameId, Reflection}, value::{Str, Value}};
 
 #[doc(hidden)]
 pub use r_engine_base::dom::in_base;
+pub(crate) use in_base::cframe_bits_eq;
 use in_base::{
-    ChildIndex, INDEXED_FROM, NameKey, PLACE_UNKNOWN, STUDIO_NONE, STUDIO_UNKNOWN, UNPINNED_CAP, cframe_bits_eq,
+    ChildIndex, INDEXED_FROM, NameKey, PLACE_UNKNOWN, STUDIO_NONE, STUDIO_UNKNOWN, UNPINNED_CAP,
     cframe_is_clean, keeps_held, name_key,
 };
 pub use in_base::{Above, Ancestry, Children, Defaults, InstanceId, InstanceSignals, MOTION_ASSEMBLY_ANGULAR, MOTION_ASSEMBLY_LINEAR, MOTION_CFRAME, MOTION_ROT_VELOCITY, MOTION_VELOCITY, NAME_LIMIT, STARTING_SERIALS, ScriptSource, StudioNode, ThinVec, Watch, WorldLog, cut_name};
@@ -1372,22 +1373,20 @@ impl Dom {
 
     #[inline(never)]
     fn track_class(&mut self, class: ClassId) {
-        if !self.tracked.contains_key(&class) {
-            let set: std::collections::BTreeSet<u32> = (0..self.slots.len() as u32)
-                .filter(|&index| self.slots[index as usize].instance.as_ref().is_some_and(|i| i.class == class))
-                .collect();
-            let count = set.len() as u32;
-            self.tracked.insert(class, set);
-            let word = (class as usize) >> 6;
-            if self.tracked_bits.len() <= word {
-                self.tracked_bits.resize(word + 1, 0);
-            }
-            self.tracked_bits[word] |= 1u64 << (class & 63);
-            if self.tracked_counts.len() <= class as usize {
-                self.tracked_counts.resize(class as usize + 1, 0);
-            }
-            self.tracked_counts[class as usize] = count;
+        let set: std::collections::BTreeSet<u32> = (0..self.slots.len() as u32)
+            .filter(|&index| self.slots[index as usize].instance.as_ref().is_some_and(|i| i.class == class))
+            .collect();
+        let count = set.len() as u32;
+        self.tracked.insert(class, set);
+        let word = (class as usize) >> 6;
+        if self.tracked_bits.len() <= word {
+            self.tracked_bits.resize(word + 1, 0);
         }
+        self.tracked_bits[word] |= 1u64 << (class & 63);
+        if self.tracked_counts.len() <= class as usize {
+            self.tracked_counts.resize(class as usize + 1, 0);
+        }
+        self.tracked_counts[class as usize] = count;
     }
 
     /// Moves the shape epoch on ([`Dom::shape_mark`]) and returns the new one: marks made from now on are in it, later than every
@@ -2063,34 +2062,16 @@ impl Dom {
         result
     }
 
-    /// Root plus descendants breadth-first (the order FireDescendantEvents fires in).
-    pub fn subtree_breadth_first(&self, root: InstanceId) -> Vec<InstanceId> {
-        let mut list = vec![root];
-        let mut index = 0;
-        while index < list.len() {
-            let node = list[index];
-            self.at(node).children.copy_to(&mut list);
-            index += 1;
-        }
-        list
-    }
-
     /// The subtree with every instance after its children (children in order): FireAncestryChanged's order.
     pub fn subtree_post_order(&self, root: InstanceId) -> Vec<InstanceId> {
-        // (the stack order, each instance before its children and the last child first, read backwards)
-        let mut result = self.subtree_stack_order(root);
-        result.reverse();
-        result
-    }
-
-    /// Root plus descendants in an old FireAncestryChanged's order (a stack: last child first).
-    pub fn subtree_stack_order(&self, root: InstanceId) -> Vec<InstanceId> {
+        // (a stack's order, each instance before its children and the last child first, read backwards)
         let mut result = Vec::new();
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
             result.push(node);
             self.at(node).children.copy_to(&mut stack);
         }
+        result.reverse();
         result
     }
 

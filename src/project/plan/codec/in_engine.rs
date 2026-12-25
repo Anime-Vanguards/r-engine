@@ -7,9 +7,6 @@ impl ModelPlan {
     /// The plan as bytes ([`ModelPlan::decode`] reads them back), with `key` (what makes them valid:
     /// the build and the model file) at their start; None when it holds a value the format leaves out.
     pub fn encode(&self, key: &[u8]) -> Option<Vec<u8>> {
-        if cfg!(target_endian = "big") {
-            return None;
-        }
         let unmodeled = &*self.unmodeled;
         let mut out = Writer::default();
         out.0.extend_from_slice(MAGIC);
@@ -72,9 +69,6 @@ impl ModelPlan {
     }
 
     fn decode_from(bytes: &[u8], file: Option<&Arc<Mapping>>, key: &[u8]) -> Option<ModelPlan> {
-        if cfg!(target_endian = "big") {
-            return None;
-        }
         let mut input = Reader { all: bytes, bytes };
         if input.take(MAGIC.len())? != MAGIC || input.bytes()? != key {
             return None;

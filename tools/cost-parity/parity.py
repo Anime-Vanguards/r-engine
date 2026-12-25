@@ -32,9 +32,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FAMILIES = ["loop", "read", "write", "method", "find", "attr", "create", "clone", "parent", "destroy", "signal", "task", "tween",
             "datatype", "lib", "libsize", "json", "gc", "mem", "lang", "native", "error"]
-# Families a sim job runs together (a job is capped at 300 s; each group stays well under it)
-GROUPS = [["loop", "read", "attr"], ["write"], ["method", "find"], ["create", "clone"], ["parent", "destroy"], ["signal", "task", "tween"],
-          ["datatype"], ["lib"], ["libsize"], ["json"], ["gc"], ["mem"], ["lang"], ["native"], ["error"]]
 
 
 def held_out(name):
@@ -146,7 +143,7 @@ def value(row):
     return row.get("value", row["median"])
 
 
-def compare(r_engine, engines, family=None, show_all=False, fastest=False):
+def compare(r_engine, engines, family=None, fastest=False):
     """Rows of (name, r-engine value, engine value, ratio, spread of the engine runs, held out). The engine's value is the median of its
     runs, or with `fastest` their least: whatever else runs on the machine only ever slows a client's session (two sessions on a
     loaded PC read most rows 1.3-1.9x apart, nearly all of it one session slower throughout)."""
@@ -204,7 +201,6 @@ def selftest():
     names = [f"w{i}" for i in range(300)]
     share = sum(held_out(n) for n in names) / len(names)
     assert 0.25 < share < 0.42, share
-    assert held_out("read.Part.CFrame") == held_out("read.Part.CFrame")
     text = job_text(["read"])
     assert "Corpus.Run" in text and '"--!native\\n" .. Sources.Language' in text
     assert "Corpus.Cleanup()" in text

@@ -90,7 +90,7 @@ pub fn park(lua: &Lua, engine: &Engine, to_serial: bool) -> Result<bool, Flow> {
         drop(modules);
         if !caller_in_actor(lua) {
             let name = if to_serial { "synchronize" } else { "desynchronize" };
-            return super::raise_plain(format!("task.{name}() may only be called from a script that is a descendant of an Actor"));
+            return raise(format!("task.{name}() may only be called from a script that is a descendant of an Actor"));
         }
         if to_serial {
             return Ok(false);
@@ -98,19 +98,19 @@ pub fn park(lua: &Lua, engine: &Engine, to_serial: bool) -> Result<bool, Flow> {
         // (serial code of an Actor's script going parallel: measured, a script's first lines and serial message and event handlers
         // resume at the next parallel point)
         if !super::yieldable(&thread) {
-            return super::raise_plain(super::NOT_YIELDABLE);
+            return raise(super::NOT_YIELDABLE);
         }
         engine.modules.borrow_mut().parallel.pending.push(Work::Resume(thread));
         engine.has_parallel_pending.set(true);
         return Ok(true);
     };
-    let Some(phase) = parallel.phases.last_mut() else { return Ok(false) };
+    let Some(phase) = parallel.phase.as_mut() else { return Ok(false) };
     if in_parallel != to_serial {
         return Ok(false);
     }
     if !super::yieldable(&thread) {
         drop(modules);
-        return super::raise_plain(super::NOT_YIELDABLE);
+        return raise(super::NOT_YIELDABLE);
     }
     parallel.modes.insert(key(&thread), !to_serial);
     if to_serial {
@@ -158,7 +158,7 @@ pub const MAX_ROUNDS: usize = 100_000;
 pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMultiValue)>) {
     {
         let mut modules = engine.modules.borrow_mut();
-        modules.parallel.phases.push(Phase::default());
+        modules.parallel.phase = Some(Phase::default());
         for (thread, _) in &threads {
             modules.parallel.modes.insert(key(thread), true);
         }
@@ -170,7 +170,7 @@ pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, L
     loop {
         let (synchronized, desynchronized) = {
             let mut modules = engine.modules.borrow_mut();
-            let phase = modules.parallel.phases.last_mut().expect("a parallel phase");
+            let phase = modules.parallel.phase.as_mut().expect("a parallel phase");
             (std::mem::take(&mut phase.synchronized), std::mem::take(&mut phase.desynchronized))
         };
         if synchronized.is_empty() && desynchronized.is_empty() {
@@ -182,7 +182,7 @@ pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, L
     }
     engine.parallel_phases.set(engine.parallel_phases.get().saturating_sub(1));
     let mut modules = engine.modules.borrow_mut();
-    modules.parallel.phases.pop();
+    modules.parallel.phase = None;
     for (thread, _) in &threads {
         modules.parallel.modes.remove(&key(thread));
     }

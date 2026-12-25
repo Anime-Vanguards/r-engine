@@ -7,12 +7,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::{Path, PathBuf};
 
-use crate::{launch::Host, record::run};
-
-/// A scratch folder of its own for a test
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
+use crate::{launch::Host, record::run, test_harness::scratch};
 
 fn write(root: &Path, files: &[(&str, &str)]) {
     for (path, text) in files {

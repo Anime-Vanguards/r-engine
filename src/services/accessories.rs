@@ -412,8 +412,7 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
         return;
     }
     unjoin(state, reflection, hooks, names, handle, holder);
-    if r15 && sized {
-        let original = original.unwrap_or_else(|| vector_of(state, handle, names.size).unwrap_or(dom::Vector3::new(1.0, 1.0, 1.0)));
+    if r15 && let Some(original) = original {
         resize(state, reflection, hooks, names, (handle, humanoid), (original, found.map(|(_, _, part)| part)));
     }
     let (joint, parent) = made_joint(state, reflection, names, (accessory, handle), (found, head), r15);

@@ -11,9 +11,9 @@ use super::super::frame;
 pub struct Spatial {
     #[doc(hidden)]
     pub names: Option<Names>,
-    /// What a write of each property does to its part's unit, by name id ([`stored`]: WATCH_*; 0 nothing)
+    /// What a write of each property does to its part's unit, by name id ([`stored`]; none: nothing)
     #[doc(hidden)]
-    pub watched: Vec<u8>,
+    pub watched: Vec<Option<Change>>,
     #[doc(hidden)]
     pub worlds: Vec<Option<Box<WorldIndex>>>,
     free_worlds: Vec<u32>,
@@ -318,21 +318,12 @@ impl Spatial {
 /// unit keeps its place in the wait).
 #[inline]
 pub fn stored(state: &mut State, reflection: &crate::Reflection, id: InstanceId, name: NameId) {
-    let Some(&kind) = state.spatial.watched.get(name as usize) else { return };
-    if kind == 0 {
-        return;
-    }
+    let Some(&Some(change)) = state.spatial.watched.get(name as usize) else { return };
     // (a part that a motor's C0 or C1 moves stays filed where it was until something reads it: world/joints/unread.rs)
-    if kind == WATCH_GEOMETRY && state.joints.unread.moves_late() {
+    if change == Change::Geometry && state.joints.unread.moves_late() {
         return;
     }
     let Some((world, entry)) = state.spatial.holder(id) else { return };
-    let change = match kind {
-        WATCH_GEOMETRY => Change::Geometry,
-        WATCH_SIZE => Change::Size,
-        WATCH_RANK => Change::Rank,
-        _ => Change::Anchored,
-    };
     let index = state.spatial.index(world);
     let unit = index.unit_of[entry as usize];
     if unit == NONE {
@@ -412,7 +403,7 @@ fn borders(state: &State, world: u32, unit: u32) -> bool {
 /// first occurrence in order and recheck each part's current unit membership.
 #[doc(hidden)]
 pub fn part_moved(state: &mut State, part: InstanceId, name: NameId, previous: &mut Option<(u32, u32)>) {
-    if state.spatial.watched.get(name as usize) != Some(&WATCH_GEOMETRY) { return; }
+    if state.spatial.watched.get(name as usize) != Some(&Some(Change::Geometry)) { return; }
     let Some((world, unit)) = state.spatial.unit_of(part) else { return };
     if *previous == Some((world, unit)) { return; }
     *previous = Some((world, unit));

@@ -347,7 +347,7 @@ pub struct Bodies {
     pub awake: Vec<BodyId>,
     awake_slot: Vec<usize>,
     vacant: Vec<BodyId>,
-    /// Anchored assemblies made since the last frame end, which clears their `first` (physics/mod.rs `anchored_first_frame`).
+    /// Anchored assemblies made since the last frame end, which clears their `first` (physics/mod.rs `finish_frame`).
     #[doc(hidden)]
     pub anchored_born: Vec<BodyId>,
     part_space: Ranges,

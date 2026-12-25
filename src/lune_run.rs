@@ -255,9 +255,7 @@ impl LuaUserData for ReflHandle {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Process-wide shared caches across `--batch` workers
-// ---------------------------------------------------------------------------
 
 #[derive(Clone)]
 struct CachedBytecode {
@@ -441,7 +439,11 @@ impl BatchFsCache {
 }
 
 fn os_stat(raw_path: &str) -> CachedStat {
-    match fs::metadata(raw_path) {
+    stat_kind(&fs::metadata(raw_path))
+}
+
+fn stat_kind(meta: &std::io::Result<fs::Metadata>) -> CachedStat {
+    match meta {
         Ok(m) if m.is_file() => CachedStat::File,
         Ok(m) if m.is_dir() => CachedStat::Dir,
         _ => CachedStat::Missing,
@@ -517,9 +519,7 @@ fn apply_codegen(lua: &Lua, func: &LuaFunction, enabled: bool) {
     let _ = (lua, func);
 }
 
-// ---------------------------------------------------------------------------
 // Path normalization & sound read-set tracer (matches tools/lune-trace.luau)
-// ---------------------------------------------------------------------------
 
 #[derive(Default)]
 struct TraceState {
@@ -550,18 +550,6 @@ impl TraceState {
             return;
         }
         self.stats.entry(norm).or_insert_with(|| kind.as_str());
-    }
-
-    fn record_stat(&mut self, raw_path: &str) {
-        if !self.enabled {
-            return;
-        }
-        let norm = normalize_path(raw_path);
-        if !is_inside_repo(&norm) {
-            self.cacheable = false;
-            return;
-        }
-        self.stats.entry(norm).or_insert_with(|| os_stat(raw_path).as_str());
     }
 
     fn record_file_read_norm(&mut self, norm: &str) {
@@ -725,9 +713,7 @@ pub fn parse_immutable_git_show(program: &str, args: &[String]) -> Option<String
     Some(format!("{commit}:{file_path}"))
 }
 
-// ---------------------------------------------------------------------------
 // Output sink & per-VM runtime state
-// ---------------------------------------------------------------------------
 
 #[doc(hidden)]
 pub struct OutputSink {
@@ -929,6 +915,14 @@ impl LuneRuntime {
     fn code(&self) -> i32 {
         self.exit_code.get().unwrap_or(i32::from(self.errored.get()))
     }
+
+    /// A write to `path`: the script's result can't be cached, nor the batch's reads if it is in the repository
+    fn wrote(&self, path: &str) {
+        self.trace.borrow_mut().taint();
+        if let Some(cache) = &self.fs_cache {
+            cache.invalidate_if_repo_path(path);
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -942,9 +936,7 @@ impl std::fmt::Display for ExitSignal {
 
 impl std::error::Error for ExitSignal {}
 
-// ---------------------------------------------------------------------------
 // Native SIMD Vector3 & @lune/roblox setup
-// ---------------------------------------------------------------------------
 
 fn install_typeof(lua: &Lua) -> LuaResult<()> {
     let registry = lua.create_table()?;
@@ -1059,7 +1051,7 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
     v3.raw_set("min", vector_lib.get::<LuaValue>("min")?)?;
     v3.raw_set("max", vector_lib.get::<LuaValue>("max")?)?;
 
-    let from_normal_id = crate::lua::lua_fn(lua, |_, arg: LuaValue| {
+    let from_normal_id = crate::lua::lua_fn(lua, |lua, arg: LuaValue| {
         let name: String = match &arg {
             LuaValue::UserData(ud) => {
                 let dom: rbx_dom_weak::types::EnumItem = ud.borrow::<rbx_types::EnumItem>()?.clone().into();
@@ -1068,16 +1060,7 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
                 }
                 ud.get::<String>("Name")?
             }
-            LuaValue::Number(n) => match n.trunc() as i64 {
-                0 => "Right".into(),
-                1 => "Top".into(),
-                2 => "Back".into(),
-                3 => "Left".into(),
-                4 => "Bottom".into(),
-                5 => "Front".into(),
-                _ => return Err(LuaError::runtime("Invalid NormalId")),
-            },
-            LuaValue::Integer(n) => match *n {
+            LuaValue::Number(_) | LuaValue::Integer(_) => match f64::from_lua(arg.clone(), lua)?.trunc() as i64 {
                 0 => "Right".into(),
                 1 => "Top".into(),
                 2 => "Back".into(),
@@ -1103,7 +1086,7 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
     v3.raw_set("FromNormalId", from_normal_id.clone())?;
     v3.raw_set("fromNormalId", from_normal_id)?;
 
-    let from_axis = crate::lua::lua_fn(lua, |_, arg: LuaValue| {
+    let from_axis = crate::lua::lua_fn(lua, |lua, arg: LuaValue| {
         let name: String = match &arg {
             LuaValue::UserData(ud) => {
                 let dom: rbx_dom_weak::types::EnumItem = ud.borrow::<rbx_types::EnumItem>()?.clone().into();
@@ -1112,13 +1095,7 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
                 }
                 ud.get::<String>("Name")?
             }
-            LuaValue::Number(n) => match n.trunc() as i64 {
-                0 => "X".into(),
-                1 => "Y".into(),
-                2 => "Z".into(),
-                _ => return Err(LuaError::runtime("Invalid Axis")),
-            },
-            LuaValue::Integer(n) => match *n {
+            LuaValue::Number(_) | LuaValue::Integer(_) => match f64::from_lua(arg.clone(), lua)?.trunc() as i64 {
                 0 => "X".into(),
                 1 => "Y".into(),
                 2 => "Z".into(),
@@ -1290,41 +1267,6 @@ fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
         .load(
             r#"
             local real = ...
-            local function makeEnum(enumName, items)
-                local enumObj
-                local byName = {}
-                local list = {}
-                local enumMt = {
-                    __type = "Enum",
-                    __tostring = function() return enumName end,
-                    __index = function(_, k)
-                        if k == "GetEnumItems" then
-                            return function() return table.clone(list) end
-                        end
-                        if byName[k] ~= nil then return byName[k] end
-                        error("'" .. tostring(k) .. "' is not a valid EnumItem of Enum." .. enumName, 2)
-                    end,
-                }
-                enumObj = setmetatable({}, enumMt)
-                for _, spec in ipairs(items) do
-                    local itemName, itemVal = spec[1], spec[2]
-                    local item = setmetatable({
-                        Name = itemName,
-                        Value = itemVal,
-                        EnumType = enumObj,
-                    }, {
-                        __type = "EnumItem",
-                        __tostring = function() return "Enum." .. enumName .. "." .. itemName end,
-                    })
-                    byName[itemName] = item
-                    table.insert(list, item)
-                end
-                return enumObj
-            end
-            local extras = {
-                GradientType = makeEnum("GradientType", { { "Linear", 0 }, { "Radial", 1 } }),
-                GradientTileMode = makeEnum("GradientTileMode", { { "Clamp", 0 }, { "Repeat", 1 }, { "Mirror", 2 } }),
-            }
             return setmetatable({}, {
                 __type = "Enums",
                 __tostring = function() return "Enum" end,
@@ -1339,10 +1281,6 @@ fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
                         rawset(self, key, val)
                         return val
                     end
-                    if extras[key] ~= nil then
-                        rawset(self, key, extras[key])
-                        return extras[key]
-                    end
                     error(val, 2)
                 end,
             })
@@ -1355,9 +1293,7 @@ fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
     Ok(module)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/fs
-// ---------------------------------------------------------------------------
 
 fn copy_recursive(from: &Path, to: &Path, overwrite: bool) -> std::io::Result<()> {
     if from.is_dir() {
@@ -1449,9 +1385,10 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "metadata",
         crate::lua::lua_fn(lua, move |lua, path: String| {
-            r.trace.borrow_mut().record_stat(&path);
+            let meta = fs::metadata(&path);
+            r.trace.borrow_mut().record_stat_known(normalize_path(&path), stat_kind(&meta));
             let tbl = lua.create_table()?;
-            match fs::metadata(&path) {
+            match meta {
                 Ok(meta) => {
                     tbl.raw_set("exists", true)?;
                     let kind = if meta.is_file() {
@@ -1489,10 +1426,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "writeFile",
         crate::lua::lua_fn(lua, move |_, (path, contents): (String, LuaValue)| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&path);
-            }
+            r.wrote(&path);
             let bytes = bytes_from_lua(&contents)?;
             fs::write(&path, &bytes).map_err(|e| LuaError::runtime(format!("fs.writeFile({path}): {e}")))?;
             Ok(())
@@ -1503,10 +1437,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "writeDir",
         crate::lua::lua_fn(lua, move |_, path: String| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&path);
-            }
+            r.wrote(&path);
             fs::create_dir_all(&path).map_err(|e| LuaError::runtime(format!("fs.writeDir({path}): {e}")))?;
             Ok(())
         })?,
@@ -1516,10 +1447,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "removeFile",
         crate::lua::lua_fn(lua, move |_, path: String| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&path);
-            }
+            r.wrote(&path);
             fs::remove_file(&path).map_err(|e| LuaError::runtime(format!("fs.removeFile({path}): {e}")))?;
             Ok(())
         })?,
@@ -1529,10 +1457,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "removeDir",
         crate::lua::lua_fn(lua, move |_, path: String| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&path);
-            }
+            r.wrote(&path);
             fs::remove_dir_all(&path).map_err(|e| LuaError::runtime(format!("fs.removeDir({path}): {e}")))?;
             Ok(())
         })?,
@@ -1542,10 +1467,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "copy",
         crate::lua::lua_fn(lua, move |_, (from, to, opts): (String, String, Option<LuaValue>)| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&to);
-            }
+            r.wrote(&to);
             let overwrite = overwrite_option(opts)?;
             copy_recursive(Path::new(&from), Path::new(&to), overwrite)
                 .map_err(|e| LuaError::runtime(format!("fs.copy({from} -> {to}): {e}")))?;
@@ -1557,11 +1479,8 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "move",
         crate::lua::lua_fn(lua, move |_, (from, to, opts): (String, String, Option<LuaValue>)| {
-            r.trace.borrow_mut().taint();
-            if let Some(ref c) = r.fs_cache {
-                c.invalidate_if_repo_path(&from);
-                c.invalidate_if_repo_path(&to);
-            }
+            r.wrote(&from);
+            r.wrote(&to);
             let overwrite = overwrite_option(opts)?;
             let to_path = Path::new(&to);
             if !overwrite && to_path.exists() {
@@ -1583,9 +1502,22 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     Ok(m)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/process
-// ---------------------------------------------------------------------------
+
+fn output_of(cmd: &mut Command, program: &str) -> LuaResult<CachedProcessOutput> {
+    let output = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
+    Ok(CachedProcessOutput {
+        ok: output.status.success(),
+        code: output.status.code().unwrap_or(1),
+        stdout: Arc::from(output.stdout.as_slice()),
+        stderr: Arc::from(output.stderr.as_slice()),
+    })
+}
 
 fn run_subprocess(
     rt: &LuneRuntime,
@@ -1612,19 +1544,7 @@ fn run_subprocess(
         {
             return Ok(hit.clone());
         }
-        let output = Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
-        let cached = CachedProcessOutput {
-            ok: output.status.success(),
-            code: output.status.code().unwrap_or(1),
-            stdout: Arc::from(output.stdout.as_slice()),
-            stderr: Arc::from(output.stderr.as_slice()),
-        };
+        let cached = output_of(Command::new(program).args(args), program)?;
         if let Ok(mut guard) = cache.write() {
             guard.insert(spec.clone(), cached.clone());
         }
@@ -1632,35 +1552,27 @@ fn run_subprocess(
     }
 
     rt.trace.borrow_mut().taint();
-    let mut cmd = if let Some(opts) = options
-        && let Ok(Some(shell)) = opts.get::<Option<LuaValue>>("shell")
-    {
-        let use_shell = match shell {
-            LuaValue::Boolean(b) => b,
-            LuaValue::String(_) => true,
-            _ => false,
-        };
-        if use_shell {
-            #[cfg(windows)]
-            {
-                let mut c = Command::new("cmd");
-                c.arg("/C").arg(program).args(args);
-                c
+    let use_shell = match options.map(|opts| opts.get::<LuaValue>("shell")) {
+        Some(Ok(LuaValue::Boolean(b))) => b,
+        Some(Ok(LuaValue::String(_))) => true,
+        _ => false,
+    };
+    let mut cmd = if use_shell {
+        #[cfg(windows)]
+        {
+            let mut c = Command::new("cmd");
+            c.arg("/C").arg(program).args(args);
+            c
+        }
+        #[cfg(not(windows))]
+        {
+            let mut c = Command::new("sh");
+            let mut full = program.to_string();
+            for a in args {
+                full.push(' ');
+                full.push_str(a);
             }
-            #[cfg(not(windows))]
-            {
-                let mut c = Command::new("sh");
-                let mut full = program.to_string();
-                for a in args {
-                    full.push(' ');
-                    full.push_str(a);
-                }
-                c.arg("-c").arg(full);
-                c
-            }
-        } else {
-            let mut c = Command::new(program);
-            c.args(args);
+            c.arg("-c").arg(full);
             c
         }
     } else {
@@ -1682,18 +1594,7 @@ fn run_subprocess(
         }
     }
 
-    let output = cmd
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
-    Ok(CachedProcessOutput {
-        ok: output.status.success(),
-        code: output.status.code().unwrap_or(1),
-        stdout: Arc::from(output.stdout.as_slice()),
-        stderr: Arc::from(output.stderr.as_slice()),
-    })
+    output_of(&mut cmd, program)
 }
 
 fn parse_string_args(val: Option<LuaValue>) -> LuaResult<Vec<String>> {
@@ -1889,9 +1790,7 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     Ok(m)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/luau
-// ---------------------------------------------------------------------------
 
 struct EnvHelpers {
     globals_mt: LuaTable,
@@ -2100,9 +1999,7 @@ fn build_luau_module(lua: &Lua, helpers: Rc<EnvHelpers>, rt: &Rc<LuneRuntime>) -
     Ok(m)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/serde
-// ---------------------------------------------------------------------------
 
 fn json_to_lua(lua: &Lua, val: &Json) -> LuaResult<LuaValue> {
     match val {
@@ -2135,18 +2032,7 @@ fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
         LuaValue::Nil => Ok(Json::Null),
         LuaValue::Boolean(b) => Ok(Json::Bool(*b)),
         LuaValue::Integer(i) => Ok(Json::Number((*i).into())),
-        LuaValue::Number(n) => {
-            if !n.is_finite() {
-                return Ok(Json::Null);
-            }
-            if n.fract() == 0.0 && *n >= (i64::MIN as f64) && *n <= (i64::MAX as f64) && *n != -0.0 {
-                Ok(Json::Number((*n as i64).into()))
-            } else {
-                serde_json::Number::from_f64(*n)
-                    .map(Json::Number)
-                    .ok_or_else(|| LuaError::runtime("serde.encode: invalid float"))
-            }
-        }
+        LuaValue::Number(n) => Ok(serde_json::Number::from_f64(*n).map_or(Json::Null, Json::Number)),
         LuaValue::String(s) => Ok(Json::String(s.to_string_lossy())),
         LuaValue::Table(t) => {
             let len = t.raw_len();
@@ -2157,7 +2043,6 @@ fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
                 count += 1;
                 match k {
                     LuaValue::Integer(i) if i >= 1 && (i as usize) <= len => {}
-                    LuaValue::Number(n) if n.fract() == 0.0 && n >= 1.0 && (n as usize) <= len => {}
                     _ => all_array = false,
                 }
             }
@@ -2191,50 +2076,6 @@ fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
             other.type_name()
         ))),
     }
-}
-
-/// Minimal RFC 3174 SHA-1 for `@lune/serde`'s `hash("sha1", ...)`.
-#[doc(hidden)]
-pub fn sha1_hex(data: &[u8]) -> String {
-    let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
-    let bit_len = (data.len() as u64) * 8;
-    let mut msg = Vec::with_capacity(data.len() + 72);
-    msg.extend_from_slice(data);
-    msg.push(0x80);
-    while msg.len() % 64 != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bit_len.to_be_bytes());
-    for chunk in msg.chunks_exact(64) {
-        let mut w = [0u32; 80];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
-        }
-        for i in 16..80 {
-            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
-        }
-        let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
-        for (i, &wi) in w.iter().enumerate() {
-            let (f, k) = match i {
-                0..=19 => ((b & c) | ((!b) & d), 0x5A82_7999u32),
-                20..=39 => (b ^ c ^ d, 0x6ED9_EBA1u32),
-                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1B_BCDC),
-                _ => (b ^ c ^ d, 0xCA62_C1D6),
-            };
-            let temp = a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(wi);
-            e = d;
-            d = c;
-            c = b.rotate_left(30);
-            b = a;
-            a = temp;
-        }
-        h[0] = h[0].wrapping_add(a);
-        h[1] = h[1].wrapping_add(b);
-        h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d);
-        h[4] = h[4].wrapping_add(e);
-    }
-    format!("{:08x}{:08x}{:08x}{:08x}{:08x}", h[0], h[1], h[2], h[3], h[4])
 }
 
 fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
@@ -2305,21 +2146,10 @@ fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
         crate::lua::lua_fn(lua, |_, (algo, data): (String, LuaValue)| {
             let bytes = bytes_from_lua(&data)?;
             match algo.as_str() {
-                "sha1" => Ok(sha1_hex(&bytes)),
+                "sha1" => Ok(crate::serve::token::hex(&crate::services::encoding::digest::sha1(&bytes))),
                 "sha256" => {
-                    #[cfg(feature = "bundles")]
-                    {
-                        use sha2::Digest;
-                        let digest = sha2::Sha256::digest(&bytes);
-                        let mut hex = String::with_capacity(64);
-                        for byte in digest {
-                            use std::fmt::Write as _;
-                            let _ = write!(&mut hex, "{byte:02x}");
-                        }
-                        Ok(hex)
-                    }
-                    #[cfg(not(feature = "bundles"))]
-                    Err(LuaError::runtime("serde.hash(sha256) requires the bundles feature"))
+                    use sha2::Digest;
+                    Ok(crate::serve::token::hex(&sha2::Sha256::digest(&bytes)))
                 }
                 other => Err(LuaError::runtime(format!("serde.hash: unsupported algorithm '{other}'"))),
             }
@@ -2330,9 +2160,7 @@ fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
     Ok(m)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/stdio
-// ---------------------------------------------------------------------------
 
 fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
@@ -2358,9 +2186,7 @@ fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     Ok(m)
 }
 
-// ---------------------------------------------------------------------------
 // @lune/task
-// ---------------------------------------------------------------------------
 
 fn to_thread(lua: &Lua, val: LuaValue, fn_name: &str) -> LuaResult<LuaThread> {
     match val {
@@ -2506,35 +2332,10 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
 // Module loading & require resolution
-// ---------------------------------------------------------------------------
 
 fn sanitize_for_wrapper(source: &str) -> String {
     let mut out = source.replace("\r\n", "\n");
-    let bytes = out.as_bytes();
-    let mut pos = 0usize;
-    let mut patches: Vec<usize> = Vec::new();
-    while pos < bytes.len() {
-        let line_end = bytes[pos..].iter().position(|&b| b == b'\n').map_or(bytes.len(), |i| pos + i);
-        let line = &out[pos..line_end];
-        if line.starts_with("--!") {
-            patches.push(pos + 2);
-            pos = (line_end + 1).min(bytes.len());
-        } else if line.trim().is_empty() || line.starts_with("--") {
-            pos = (line_end + 1).min(bytes.len());
-        } else {
-            break;
-        }
-    }
-    if !patches.is_empty() {
-        // SAFETY: replacing single ASCII '!' with single ASCII ' ' preserves UTF-8 boundaries.
-        let mut raw = out.into_bytes();
-        for idx in patches {
-            raw[idx] = b' ';
-        }
-        out = String::from_utf8(raw).expect("valid utf8");
-    }
     if out.contains("export") {
         let mut replaced = String::with_capacity(out.len());
         let mut line_start = true;
@@ -2725,9 +2526,7 @@ fn load_and_run_file(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str, is_entry:
     }
 }
 
-// ---------------------------------------------------------------------------
 // Single script execution
-// ---------------------------------------------------------------------------
 
 #[doc(hidden)]
 pub struct RunOutcome {
@@ -2898,9 +2697,7 @@ pub fn run_one(
     RunOutcome { code, output, trace }
 }
 
-// ---------------------------------------------------------------------------
 // CLI entrypoints: `r-engine lune <script> [args...]` and `r-engine lune --batch <jobs.json>`
-// ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
 struct LuneBatchSpec {
@@ -3001,9 +2798,7 @@ fn batch_cli(spec_path: &str) -> i32 {
                 if let Some(trace) = outcome.trace {
                     obj["trace"] = trace;
                 }
-                if let Ok(mut slots) = results.lock() {
-                    slots[index] = Some(obj);
-                }
+                results.lock().unwrap()[index] = Some(obj);
             });
         match handle {
             Ok(h) => handles.push(h),
@@ -3021,16 +2816,7 @@ fn batch_cli(spec_path: &str) -> i32 {
         }
     }
 
-    let final_results: Vec<Json> = results
-        .lock()
-        .map(|mut slots| {
-            slots
-                .drain(..)
-                .map(|slot| slot.unwrap_or_else(|| json!({ "code": 1, "output": "missing result" })))
-                .collect()
-        })
-        .unwrap_or_default();
-    let payload = serde_json::to_string(&json!({ "results": final_results })).unwrap_or_default();
-    println!("{payload}");
+    let final_results: Vec<Json> = results.lock().unwrap().drain(..).map(|slot| slot.expect("every job was run")).collect();
+    println!("{}", json!({ "results": final_results }));
     0
 }

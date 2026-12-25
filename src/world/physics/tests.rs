@@ -9,6 +9,14 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::*;
 use crate::{Options, RunContext, lua, world::tests::run};
 
+/// A started server with physics and no player
+fn server_engine() -> (Rc<Engine>, mlua::Lua) {
+    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+    let vm = mlua::Lua::new();
+    lua::start(&vm, &engine).unwrap();
+    (engine, vm)
+}
+
 #[test]
 fn rigid_physics_free_spin_preserves_a_stationary_centre_of_mass() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Client, ..Options::default() }).unwrap();
@@ -72,9 +80,7 @@ fn mobile_cargo_cadence_checks_relative_approach_and_support_footprint() {
 
 #[test]
 fn hidden_articulated_ends_keep_separate_mobile_bodies() {
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    let (engine, vm) = server_engine();
     run(&vm, &engine, r#"
             game:GetService("Players").CharacterAutoLoads = false
             workspace.Gravity = 0
@@ -136,9 +142,7 @@ fn rigid_physics_visual_parts_skip_edits_and_enter_when_any_physics_flag_turns_o
         fn active(&self) -> bool { false }
         fn emit(&mut self, _: &rows::Step<'_>, _: &mut Vec<rows::Row>) {}
     }
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    let (engine, vm) = server_engine();
     rows::register(&engine, Observer);
     engine.state.borrow_mut().physics.as_mut().unwrap().timings = Some(Vec::new());
     let harness = include_str!("../../../tests/data/physics-visual-parts.luau");
@@ -240,9 +244,7 @@ fn rigid_physics_visual_parts_skip_edits_and_enter_when_any_physics_flag_turns_o
 #[test]
 fn a_saved_place_turns_on_fluid_forces_with_its_air() {
     // Workspace.FluidForces has no script access: only the place sets it (the scored fluid-forces scenes run so).
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    let (engine, vm) = server_engine();
     let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fluid.rbxlx");
     crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
     run(&vm, &engine, r#"
@@ -267,9 +269,7 @@ fn a_saved_place_turns_on_fluid_forces_with_its_air() {
 fn a_place_that_asks_for_the_other_solver_runs_on_the_standard_one_with_one_warning() {
     // physics-fluid.rbxlx saves Workspace.NextGenerationPhysicsSolver as Enabled; physics-fixed.rbxlx doesn't.
     for (place, warnings) in [("physics-fluid.rbxlx", 1), ("physics-fixed.rbxlx", 0)] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data").join(place);
         crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
         run(&vm, &engine, r#"
@@ -295,9 +295,7 @@ fn rigid_physics_replays_each_measured_birth_phase_on_independent_free_cubes() {
     assert_eq!(birth_ticks("3"), Some(3));
     assert_eq!(birth_ticks("8"), None);
     for (ticks, fixed, y) in [(0, false, 0.0), (1, false, -0.00166667), (2, false, -0.005), (3, false, -0.01), (4, false, -0.01666667), (5, false, -0.035), (6, false, -0.045), (7, false, -0.05666667), (7, true, -0.01666667)] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         if fixed {
             let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
             crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
@@ -373,9 +371,7 @@ fn driven_speed_crossings_use_the_new_velocity_before_the_next_row() {
         (0, true, 363.7827 * 240.0, &[1,1,1,1][..], 10),
         (3, true, 363.7827 * 240.0, &[1,1,1,1][..], 10),
     ] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         set_test_clock(&engine, Some(residue), None);
         run(&vm, &engine, &format!(r#"
                 workspace.Gravity = 0
@@ -428,9 +424,7 @@ fn touching_mobile_bodies_keep_the_world_birth_phase() {
     // Two equal mobile cubes share a face. Internal contact impulses cancel in their
     // summed velocity and displacement. Both measurements identify the native schedule.
     for (residue, starts, ticks, travel) in [(1, &[1,1,1,4][..], 7, 34), (2, &[1,1,4][..], 6, 27)] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         set_test_clock(&engine, Some(residue), None);
         run(&vm, &engine, r#"
                 workspace.Gravity = 0
@@ -473,9 +467,7 @@ fn rigid_physics_spring_and_free_body_join_their_own_grid_from_one_world_phase()
         }
     }
     for (residue, slots, free_ticks, starts) in [(2, 4, 6, &[1,1,2][..]), (1, 3, 3, &[1,2][..])] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         set_test_clock(&engine, Some(residue), None);
         run(&vm, &engine, r#"
                 workspace.Gravity = 96
@@ -498,9 +490,7 @@ fn rigid_physics_spring_and_free_body_join_their_own_grid_from_one_world_phase()
 #[test]
 fn rigid_physics_glider_birth_integrates_each_fine_step_and_catches_up_at_second_post() {
     for first_ticks in [3, 4] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         set_test_clock(&engine, Some(0), None);
         run(&vm, &engine, r#"
                 workspace.Gravity = 19.62
@@ -538,9 +528,7 @@ fn rigid_physics_glider_birth_integrates_each_fine_step_and_catches_up_at_second
 #[test]
 fn rigid_physics_new_bodies_share_the_dgt_phase_across_simulation_callbacks() {
     for (residue, ticks) in [(0, 4), (3, 5)] {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         set_test_clock(&engine, Some(residue), None);
         run(&vm, &engine, &format!(r#"
                 workspace.Gravity = 96
@@ -600,9 +588,7 @@ fn rigid_physics_fast_torsion_retains_its_fine_rate_through_reversals() {
 
 #[test]
 fn rigid_physics_two_resting_layers_skip_all_two_hundred_measured_steps() {
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    let (engine, vm) = server_engine();
     engine.state.borrow_mut().physics.as_mut().unwrap().timings = Some(Vec::with_capacity(660));
     let prelude = include_str!("../../../tools/physics/prelude.luau");
     let scene = include_str!("../../../tools/physics/scenarios/perf/pile-1000-resting.luau");
@@ -627,9 +613,7 @@ fn lazy_anchored_mesh_colliders_match_eager_bit_for_bit() {
         )])
         .unwrap();
         let _entered = crate::env_track::enter(Some(job));
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = server_engine();
         run(&vm, &engine, r#"
                 local asset = game:GetService("AssetService")
                 local edit = asset:CreateEditableMesh()
@@ -689,9 +673,7 @@ fn lazy_anchored_mesh_colliders_match_eager_bit_for_bit() {
 /// Runs `case` in a world with a floor (its top at 0) far under the top of the Terrain's empty box (126), then checks that the
 /// Terrain has no body and no shape of its own.
 fn terrain_case(case: &str) {
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    let (engine, vm) = server_engine();
     run(&vm, &engine, &format!(r#"
             game:GetService("Players").CharacterAutoLoads = false
             local terrain = workspace.Terrain

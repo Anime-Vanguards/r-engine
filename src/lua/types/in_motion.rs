@@ -4,14 +4,14 @@ use super::*;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::Ret;
-use super::super::named;
 use super::super::refs::Hold;
 use super::super::refs;
 use super::super::signal_value;
 use super::super::values;
 use super::super::wrapped;
+use super::super::named;
 
-/// Registers every engine datatype's metatable and returns the script libraries.
+/// Registers every engine datatype's metatable.
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     register_enums(lua, engine)?;
     register_signals(lua, engine)?;
@@ -209,14 +209,14 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
 fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let members = lua.create_table()?;
     let e = engine.clone();
-    let connect_fn = wrapped(lua, engine, "Connect", move |lua, args| connect(lua, &e, args, false))?;
+    let connect_fn = wrapped(lua, "Connect", move |lua, args| connect(lua, &e, args, false))?;
     let e = engine.clone();
-    let once_fn = wrapped(lua, engine, "Once", move |lua, args| connect(lua, &e, args, true))?;
+    let once_fn = wrapped(lua, "Once", move |lua, args| connect(lua, &e, args, true))?;
     let e = engine.clone();
-    let wait_fn = wrapped(lua, engine, "Wait", move |lua, args| wait_signal(lua, &e, args))?;
+    let wait_fn = wrapped(lua, "Wait", move |lua, args| wait_signal(lua, &e, args))?;
     members.set("Connect", connect_fn.clone())?;
     let e = engine.clone();
-    let connect_parallel_fn = wrapped(lua, engine, "ConnectParallel", move |lua, args| connect_as(lua, &e, args, false, true))?;
+    let connect_parallel_fn = wrapped(lua, "ConnectParallel", move |lua, args| connect_as(lua, &e, args, false, true))?;
     members.set("ConnectParallel", connect_parallel_fn.clone())?;
     members.set("Once", once_fn)?;
     members.set("Wait", wait_fn.clone())?;
@@ -225,9 +225,8 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     members.set("connect", connect_fn)?;
     members.set("wait", wait_fn)?;
     members.set("connectParallel", connect_parallel_fn)?;
-    engine.lua.borrow_mut().signal_members = Some(members.clone());
     // (a method read as a value is a new function at every read, as a client's: cfunction::copy)
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let member: LuaValue = match args.get(1) {
             LuaValue::String(key) => members.raw_get(key.clone())?,
@@ -248,15 +247,11 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             false => "Signal".to_string(),
         })
     })?;
-    let newindex = read_only(lua, engine)?;
+    let newindex = read_only(lua)?;
     // (two values of one signal are equal: one engine signal has one value, but a Logger's GetPropertyChangedSignal answers a new
     // value of its signal each call, == to the last and not rawequal (measured: tools/parity/probes/logger_members.luau, R.SignalCopy))
     let eq = super::super::create_boxed_val2(lua, Box::new(|_, a, b| {
-        let of = |value: &LuaValue| match value {
-            LuaValue::UserData(ud) => ud.borrow::<LSignal>().ok().map(|signal| (signal.0, signal.1)),
-            _ => None,
-        };
-        Ok(LuaValue::Boolean(matches!((of(&a), of(&b)), (Some(a), Some(b)) if a == b)))
+        Ok(LuaValue::Boolean(matches!((raw_signal_of(&a), raw_signal_of(&b)), (Some(a), Some(b)) if a == b)))
     }))?;
     lua.register_userdata_type::<LSignal>(|registry| {
         registry.add_meta_field("__type", "RBXScriptSignal");
@@ -286,10 +281,9 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(())
     }))?)?;
     connection_members.set("Disconnect", disconnect.clone())?;
-    connection_members.set("disconnect", disconnect)?;
-    engine.lua.borrow_mut().connection_members = Some(connection_members.clone());
+    connection_members.set("disconnect", disconnect.clone())?;
     let e = engine.clone();
-    let connection_index = wrapped(lua, engine, "__index", move |lua, args| {
+    let connection_index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid connection") };
         let connection = ud.borrow::<LConnection>()?.0;
@@ -335,9 +329,8 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         signal_calls.raw_set(name, function.clone())?;
     }
     let connection_calls = lua.create_table()?;
-    let members = engine.lua.borrow().connection_members.clone().expect("connection members");
-    connection_calls.raw_set("Disconnect", members.raw_get::<LuaValue>("Disconnect")?)?;
-    connection_calls.raw_set("disconnect", members.raw_get::<LuaValue>("disconnect")?)?;
+    connection_calls.raw_set("Disconnect", disconnect.clone())?;
+    connection_calls.raw_set("disconnect", disconnect)?;
     let connection_properties = lua.create_table()?;
     connection_properties.raw_set("Connected", "boolean")?;
     connection_properties.raw_set("connected", "boolean")?;

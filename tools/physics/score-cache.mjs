@@ -6,13 +6,14 @@
 // A scene edit changes only that scene's key. A row whose scoring failed (r-engine error, timeout, missing archive) is never
 // stored.
 //
-// Never used under --ci, --capture, --perf or the merge train's gates (GATE_* or AV_MERGE_TRAIN* set): those must
+// Never used under --ci, --perf or the merge train's gates (GATE_* or AV_MERGE_TRAIN* set): those must
 // score from scratch. Kill switch: AV_SCORE_CACHE=0. Directory: AV_SCORE_CACHE_DIR.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { here, digest, preludeHash, studio, solver } from "./scenario.mjs";
 import { atomic, cacheDirectory } from "./truth.mjs";
+import { rawSessions as completeSessions } from "./truth-slab.mjs";
 
 const VERSION = 1;
 
@@ -25,7 +26,6 @@ export function scoreCacheDirectory() {
 export function scoreCacheOff(opts, env = process.env) {
 	if (env.AV_SCORE_CACHE === "0") return "AV_SCORE_CACHE=0";
 	if (opts.ci) return "--ci";
-	if (opts.capture) return "--capture";
 	if (opts.perf) return "--perf";
 	if (Object.keys(env).some(k => /^GATE_|^AV_MERGE_?TRAIN/i.test(k))) return "merge-train gate";
 	return null;
@@ -57,11 +57,7 @@ function rawSessions(s) {
 		}
 		if (rawScenes?.dir === rawCache && !rawScenes.names.has(s.hash)) return [];
 	}
-	const parent = path.join(rawCache, studio, s.hash, preludeHash);
-	try {
-		return fs.readdirSync(parent, { withFileTypes: true })
-			.filter(e => e.isDirectory() && fs.existsSync(path.join(parent, e.name, "complete.json"))).map(e => e.name).sort();
-	} catch { return []; }
+	return completeSessions(s, rawCache);
 }
 
 // null: this scene's row is not cached (its truth could not be read).
@@ -93,24 +89,4 @@ export function writeCachedRow(dir, key, row) {
 		fs.mkdirSync(path.dirname(file(dir, key)), { recursive: true });
 		atomic(file(dir, key), JSON.stringify({ key, row }));
 	} catch {}
-}
-
-// AV_SCORE_CACHE_MIGRATE=1: removes the per-row files of this cache once the board store (score-pack.mjs) holds rows.
-// None of them can be read again: each key holds the scorer's digest, and the board store came with a new scorer. Only
-// files named like this cache's (<2 hex>/<64 hex>.json) and the folders they leave empty are removed.
-export function migrateScoreCache(dir = scoreCacheDirectory()) {
-	let files = 0, bytes = 0;
-	let shards;
-	try { shards = fs.readdirSync(dir, { withFileTypes: true }); } catch { return { files, bytes }; }
-	for (const shard of shards) {
-		if (!shard.isDirectory() || !/^[0-9a-f]{2}$/.test(shard.name)) continue;
-		const folder = path.join(dir, shard.name);
-		for (const name of fs.readdirSync(folder)) {
-			if (!/^[0-9a-f]{64}\.json$/.test(name)) continue;
-			const file = path.join(folder, name);
-			try { bytes += fs.statSync(file).size; fs.unlinkSync(file); files++; } catch {}
-		}
-		try { fs.rmdirSync(folder); } catch {}
-	}
-	return { files, bytes };
 }

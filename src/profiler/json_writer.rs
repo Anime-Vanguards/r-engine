@@ -504,20 +504,6 @@ macro_rules! json_struct_acc {
         }
     };
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
-        #[skip_none] #[rename = $key:literal] $field:ident : $ty:ty $(, $($rest:tt)*)?
-    ) => {
-        $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
-        );
-    };
-    (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
-        #[rename = $key:literal] #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?
-    ) => {
-        $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
-        );
-    };
-    (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
         #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
@@ -540,18 +526,6 @@ macro_rules! json_struct_acc {
     };
 
     (@write $self:ident, $o:ident,) => {};
-    (@write $self:ident, $o:ident, #[skip_none] #[rename = $key:literal] $field:ident : $ty:ty $(, $($rest:tt)*)?) => {
-        if let Some(v) = &$self.$field {
-            $o.field($key, v);
-        }
-        $crate::profiler::json_writer::json_struct_acc!(@write $self, $o, $($($rest)*)?);
-    };
-    (@write $self:ident, $o:ident, #[rename = $key:literal] #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?) => {
-        if let Some(v) = &$self.$field {
-            $o.field($key, v);
-        }
-        $crate::profiler::json_writer::json_struct_acc!(@write $self, $o, $($($rest)*)?);
-    };
     (@write $self:ident, $o:ident, #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?) => {
         if let Some(v) = &$self.$field {
             $o.field(stringify!($field), v);

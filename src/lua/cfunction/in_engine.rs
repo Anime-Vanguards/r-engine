@@ -85,11 +85,7 @@ pub unsafe fn charge_raised_extra(state: *mut ffi::lua_State, seconds: f64) {
         }
         let lua = Lua::get_or_init_from_ptr(state);
         let Ok(Some(engine)) = lua.try_app_data_ref::<std::rc::Rc<crate::Engine>>() else { return };
-        let Ok(engine_state) = engine.state.try_borrow() else { return };
-        engine_state.sched.charge(seconds);
-        if !engine_state.sched.is_muted() {
-            crate::boundary::add_cost(seconds);
-        }
+        charge_error_work(&engine, seconds);
     }
 }
 

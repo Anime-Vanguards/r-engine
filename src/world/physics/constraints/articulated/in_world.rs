@@ -54,10 +54,9 @@ pub fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
     let mut hooks = engine.hooks.borrow_mut();
     let weak = Rc::downgrade(engine);
     let edits = registry.clone();
-    let watched = properties.clone();
     // Edits are queued only with the physics scene present.
     hooks.add_non_motion_hook(&properties, Box::new(move |state, id, name| {
-        if state.physics.is_some() && watched.binary_search(&name).is_ok() && let Some(engine) = weak.upgrade() {
+        if state.physics.is_some() && let Some(engine) = weak.upgrade() {
             edits.borrow_mut().changed(state, &engine, id, name);
         }
     }));

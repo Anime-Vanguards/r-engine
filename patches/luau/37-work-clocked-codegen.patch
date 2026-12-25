@@ -56,7 +56,7 @@ index 6f94998..0937cec 100644
      struct ConstantKey
      {
 diff --git a/luau/CodeGen/include/Luau/IrData.h b/luau/CodeGen/include/Luau/IrData.h
-index 9ba234e..3201682 100644
+index 9ba234e..cb3efdf 100644
 --- a/luau/CodeGen/include/Luau/IrData.h
 +++ b/luau/CodeGen/include/Luau/IrData.h
 @@ -781,6 +781,14 @@ enum class IrCmd : uint8_t
@@ -74,7 +74,7 @@ index 9ba234e..3201682 100644
      // Handle GC write barrier (forward)
      // A: pointer (GCObject)
      // B: Rn (TValue that was written to the object)
-@@ -1656,6 +1664,20 @@ struct VmEnvironmentInfo
+@@ -1656,6 +1664,19 @@ struct VmEnvironmentInfo
      bool hasXpcall = false;
  };
  
@@ -89,13 +89,12 @@ index 9ba234e..3201682 100644
 +    SmallVector<IrWorkOpPair, 8> pairs;
 +    uint32_t startPc = 0;
 +    uint32_t endPc = 0;
-+    uint32_t coldBlockIdx = 0;
 +};
 +
  struct IrFunction
  {
      std::vector<IrBlock> blocks;
-@@ -1672,6 +1694,12 @@ struct IrFunction
+@@ -1672,6 +1693,12 @@ struct IrFunction
  
      std::vector<uint32_t> extraNativeData;
  
@@ -141,7 +140,7 @@ index 069d398..501cfc9 100644
 +// whether the function at idx runs native code (compiled eagerly, or tiered up since)
 +LUACODEGEN_API int luau_codegen_is_native(lua_State* L, int idx);
 diff --git a/luau/CodeGen/src/CodeGenContext.cpp b/luau/CodeGen/src/CodeGenContext.cpp
-index 34f09b8..481be75 100644
+index 34f09b8..b651555 100644
 --- a/luau/CodeGen/src/CodeGenContext.cpp
 +++ b/luau/CodeGen/src/CodeGenContext.cpp
 @@ -18,9 +18,11 @@
@@ -162,7 +161,7 @@ index 34f09b8..481be75 100644
  {
 +    if ((proto->execflags & PEF_WORK_CLOCKED) != 0)
 +    {
-+        luaC_unregistercoldblocks(L, proto);
++        luaC_unregistercoldblocks(proto);
 +        proto->execflags &= ~uint8_t(PEF_WORK_CLOCKED);
 +    }
 +
@@ -463,7 +462,7 @@ index 34f09b8..481be75 100644
  {
      if (BaseCodeGenContext* codegenCtx = getCodeGenContext(L))
 diff --git a/luau/CodeGen/src/CodeGenLower.h b/luau/CodeGen/src/CodeGenLower.h
-index 777aa1f..d9560ec 100644
+index 777aa1f..fc8aa09 100644
 --- a/luau/CodeGen/src/CodeGenLower.h
 +++ b/luau/CodeGen/src/CodeGenLower.h
 @@ -22,6 +22,7 @@
@@ -474,7 +473,7 @@ index 777aa1f..d9560ec 100644
  #include <vector>
  
  LUAU_FASTFLAG(DebugCodegenOptSize)
-@@ -349,6 +350,213 @@ inline bool lowerIr(
+@@ -349,6 +350,210 @@ inline bool lowerIr(
      return lowerImpl(logger, build, lowering, ir.function, sortedBlocks, proto ? proto->bytecodeid : 0, options);
  }
  
@@ -558,8 +557,6 @@ index 777aa1f..d9560ec 100644
 +    case IrCmd::FLOAT_TO_VEC:
 +    case IrCmd::MULADD_VEC:
 +    case IrCmd::NOT_ANY:
-+    case IrCmd::CMP_ANY: // excluded below (kept explicit by omitting)
-+        return cmd != IrCmd::CMP_ANY;
 +    case IrCmd::CMP_INT:
 +    case IrCmd::CMP_INT64:
 +    case IrCmd::CMP_SPLIT_TVALUE:
@@ -664,7 +661,6 @@ index 777aa1f..d9560ec 100644
 +                {
 +                    uint32_t newIdx = uint32_t(compacted.size());
 +                    IrWorkBlock copy = cur;
-+                    copy.coldBlockIdx = newIdx;
 +                    compacted.push_back(std::move(copy));
 +                    OP_A(inst) = ir.constUint(newIdx);
 +                    prevInstIdx = index;
@@ -688,7 +684,7 @@ index 777aa1f..d9560ec 100644
  template<typename AssemblyBuilder>
  inline bool lowerFunction(
      IrBuilder& ir,
-@@ -431,6 +639,8 @@ inline bool lowerFunction(
+@@ -431,6 +636,8 @@ inline bool lowerFunction(
  
      std::vector<uint32_t> sortedBlocks = getSortedBlockOrder(ir.function);
  
@@ -1389,10 +1385,10 @@ index 19cec9c..89a4c26 100644
      }
  
 diff --git a/luau/CodeGen/src/IrBuilder.cpp b/luau/CodeGen/src/IrBuilder.cpp
-index 164dd0d..5bdf158 100644
+index 164dd0d..2da3721 100644
 --- a/luau/CodeGen/src/IrBuilder.cpp
 +++ b/luau/CodeGen/src/IrBuilder.cpp
-@@ -142,6 +142,101 @@ static void buildArgumentTypeChecks(IrBuilder& build, IrOp entry)
+@@ -142,6 +142,94 @@ static void buildArgumentTypeChecks(IrBuilder& build, IrOp entry)
      }
  }
  
@@ -1442,9 +1438,6 @@ index 164dd0d..5bdf158 100644
 +
 +void IrBuilder::addPendingWorkOp(uint8_t op, uint32_t pcpos, uint32_t nextPc)
 +{
-+    if (!function.workClocked || op == LOP_CAPTURE)
-+        return;
-+
 +    if (pendingWorkUsed == 0)
 +        pendingWorkStartPc = pcpos;
 +    pendingWorkEndPc = nextPc;
@@ -1462,7 +1455,6 @@ index 164dd0d..5bdf158 100644
 +    IrWorkBlock wb;
 +    wb.startPc = pendingWorkStartPc;
 +    wb.endPc = pendingWorkEndPc;
-+    wb.coldBlockIdx = uint32_t(function.workBlocks.size());
 +    wb.pairs.reserve(pendingWorkUsed);
 +
 +    for (uint32_t k = 0; k < pendingWorkUsed; ++k)
@@ -1483,9 +1475,6 @@ index 164dd0d..5bdf158 100644
 +
 +void IrBuilder::emitSingleWorkOp(uint8_t op, uint32_t pcpos, uint32_t nextPc)
 +{
-+    if (!function.workClocked || op == LOP_CAPTURE)
-+        return;
-+
 +    CODEGEN_ASSERT(pendingWorkUsed == 0);
 +    addPendingWorkOp(op, pcpos, nextPc);
 +    flushPendingWork();
@@ -1494,7 +1483,7 @@ index 164dd0d..5bdf158 100644
  void IrBuilder::buildFunctionIr(Proto* proto)
  {
      function.proto = proto;
-@@ -190,6 +285,7 @@ void IrBuilder::buildFunctionIr(Proto* proto)
+@@ -190,6 +278,7 @@ void IrBuilder::buildFunctionIr(Proto* proto)
          // Begin new block at this instruction if it was in the bytecode or requested during translation
          if (instIndexToBlock[i] != kNoAssociatedBlockIndex)
          {
@@ -1502,7 +1491,7 @@ index 164dd0d..5bdf158 100644
              IrOp block = blockAtInst(i);
  
              beginBlock(block);
-@@ -211,6 +307,39 @@ void IrBuilder::buildFunctionIr(Proto* proto)
+@@ -211,6 +300,39 @@ void IrBuilder::buildFunctionIr(Proto* proto)
                  inst(IrCmd::INTERRUPT, constUint(i));
              }
  
@@ -1542,7 +1531,7 @@ index 164dd0d..5bdf158 100644
              translateInst(op, pc, i);
  
              if (cmdSkipTarget != -1)
-@@ -230,11 +359,16 @@ void IrBuilder::buildFunctionIr(Proto* proto)
+@@ -230,11 +352,16 @@ void IrBuilder::buildFunctionIr(Proto* proto)
          // If we are going into a new block at the next instruction and it's a fallthrough, jump has to be placed to mark block termination
          if (i < int(instIndexToBlock.size()) && instIndexToBlock[i] != kNoAssociatedBlockIndex)
          {
@@ -1559,7 +1548,7 @@ index 164dd0d..5bdf158 100644
      // Now that all has been generated, compute use counts
      updateUseCounts(function);
  
-@@ -388,7 +522,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -388,7 +515,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpIf(*this, pc, i, /* not_ */ true);
          break;
      case LOP_JUMPIFEQ:
@@ -1568,7 +1557,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpIfEqShortcut(*this, pc, i, /* not_ */ false);
  
-@@ -407,7 +541,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -407,7 +534,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpIfCond(*this, pc, i, IrCondition::Less);
          break;
      case LOP_JUMPIFNOTEQ:
@@ -1577,7 +1566,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpIfEqShortcut(*this, pc, i, /* not_ */ true);
  
-@@ -429,7 +563,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -429,7 +556,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpX(*this, pc, i);
          break;
      case LOP_JUMPXEQKNIL:
@@ -1586,7 +1575,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpxEqNilShortcut(*this, pc, i);
  
-@@ -442,7 +576,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -442,7 +569,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpxEqNil(*this, pc, i);
          break;
      case LOP_JUMPXEQKB:
@@ -1595,7 +1584,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpxEqBShortcut(*this, pc, i);
  
-@@ -455,7 +589,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -455,7 +582,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpxEqB(*this, pc, i);
          break;
      case LOP_JUMPXEQKN:
@@ -1604,7 +1593,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpxEqNShortcut(*this, pc, i);
  
-@@ -468,7 +602,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -468,7 +595,7 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
          translateInstJumpxEqN(*this, pc, i);
          break;
      case LOP_JUMPXEQKS:
@@ -1613,7 +1602,7 @@ index 164dd0d..5bdf158 100644
          {
              translateInstJumpxEqSShortcut(*this, pc, i);
  
-@@ -600,6 +734,12 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
+@@ -600,6 +727,12 @@ void IrBuilder::translateInst(LuauOpcode op, const Instruction* pc, int i)
  
              loadAndCheckTag(vmReg(ra), LUA_TNIL, fallback);
  
@@ -1657,7 +1646,7 @@ index 8d096e3..f45aae7 100644
      {
          const IrCounterSet& counterSet = function.counterSets[uintOp(OP_A(inst))];
 diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
-index 11ae26a..3360f33 100644
+index 11ae26a..3dc4ac8 100644
 --- a/luau/CodeGen/src/IrLoweringX64.cpp
 +++ b/luau/CodeGen/src/IrLoweringX64.cpp
 @@ -2674,6 +2674,81 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
@@ -1693,7 +1682,7 @@ index 11ae26a..3360f33 100644
 +            {
 +                ScopedRegX64 coldReg{regs, SizeX64::qword};
 +                build.mov64(coldReg.reg, int64_t(uintptr_t(function.coldBlocks)));
-+                build.cmp(byte[coldReg.reg + int32_t(wb.coldBlockIdx)], 0);
++                build.cmp(byte[coldReg.reg + int32_t(uintOp(OP_A(inst)))], 0);
 +                build.jcc(ConditionX64::NotZero, warm);
 +            }
 +
@@ -1704,7 +1693,7 @@ index 11ae26a..3360f33 100644
 +                callWrap.addArgument(SizeX64::qword, rState);
 +                callWrap.addArgument(SizeX64::dword, int32_t(wb.startPc));
 +                callWrap.addArgument(SizeX64::dword, int32_t(wb.endPc));
-+                callWrap.addArgument(SizeX64::dword, int32_t(wb.coldBlockIdx));
++                callWrap.addArgument(SizeX64::dword, int32_t(uintOp(OP_A(inst))));
 +                callWrap.call(qword[rNativeContext + offsetof(NativeContext, coldBlockHit)]);
 +            }
 +
@@ -1774,7 +1763,7 @@ index 6a917a1..9359d09 100644
          build.inst(IrCmd::STORE_DOUBLE, build.vmReg(ra), sum);
          build.inst(IrCmd::STORE_TAG, build.vmReg(ra), build.constTag(LUA_TNUMBER));
 diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
-index 08d0aee..1d8c621 100644
+index 08d0aee..715fe2c 100644
 --- a/luau/CodeGen/src/IrTranslation.cpp
 +++ b/luau/CodeGen/src/IrTranslation.cpp
 @@ -127,7 +127,7 @@ static void checkArithOperandTag(IrBuilder& build, IrOp& fallback, int reg, uint
@@ -1786,24 +1775,6 @@ index 08d0aee..1d8c621 100644
      {
          build.inst(IrCmd::CHECK_TAG, tagOp, build.constTag(tag), build.vmExit(pcpos));
      }
-@@ -313,7 +313,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
-             IrCmd::CHECK_TAG,
-             ta,
-             build.constTag(LUA_TNUMBER),
--            bcTypes.a == LBC_TYPE_NUMBER ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
-+            (!build.function.workClocked && bcTypes.a == LBC_TYPE_NUMBER) ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
-         );
- 
-         IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
-@@ -321,7 +321,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int
-             IrCmd::CHECK_TAG,
-             tb,
-             build.constTag(LUA_TNUMBER),
--            bcTypes.b == LBC_TYPE_NUMBER ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
-+            (!build.function.workClocked && bcTypes.b == LBC_TYPE_NUMBER) ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
-         );
- 
-         IrOp va = build.inst(IrCmd::LOAD_DOUBLE, build.vmReg(ra));
 @@ -1271,10 +1271,12 @@ void translateInstLength(IrBuilder& build, const Instruction* pc, int pcpos)
      IrOp fallback = build.fallbackBlock(pcpos);
  
@@ -2482,7 +2453,7 @@ index 7ce0ec9..c70bb01 100644
 +    return clvalue(func)->l.p->execdata != nullptr;
 +}
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index f9be13c..824a525 100644
+index 8dae05d..7c69b98 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
 @@ -1697,6 +1697,9 @@ static const uint16_t kColdOverflowSlot = 0xffffu;
@@ -2576,14 +2547,12 @@ index f9be13c..824a525 100644
      for (int pc = 0; pc < p->sizecode;)
      {
          int op = LUAU_INSN_OP(p->code[pc]);
-@@ -1956,6 +2004,184 @@ void luaC_coldinstruction(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1956,6 +2004,150 @@ void luaC_coldinstruction(lua_State* L, Closure* cl, const Instruction* pc)
      }
  }
  
 +void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count)
 +{
-+    if (!p || !blocks || count == 0)
-+        return;
 +    {
 +        std::lock_guard<std::mutex> guard(coldlock);
 +        nativeColdRegistry[p] = NativeColdBlocks{blocks, count};
@@ -2613,39 +2582,10 @@ index f9be13c..824a525 100644
 +    }
 +}
 +
-+void luaC_unregistercoldblocks(lua_State* L, Proto* p)
++void luaC_unregistercoldblocks(Proto* p)
 +{
-+    if (!p)
-+        return;
-+    {
-+        std::lock_guard<std::mutex> guard(coldlock);
-+        nativeColdRegistry.erase(p);
-+    }
-+    global_State* g = L->global;
-+    if (!g->coldslot)
-+        return;
-+    ColdState* c = coldstates[g->coldslot];
-+    uint16_t slotId = p->coldslot;
-+    if (slotId != 0 && slotId != kColdOverflowSlot)
-+    {
-+        ColdProtoSlot& s = c->slots[slotId - 1];
-+        if (s.proto == p)
-+        {
-+            s.nativeColdBlocks = nullptr;
-+            s.nativeColdBlockCount = 0;
-+            s.ranBlocks.clear();
-+        }
-+    }
-+    else if (slotId == kColdOverflowSlot && c->overflow)
-+    {
-+        auto it = c->overflow->find(p);
-+        if (it != c->overflow->end())
-+        {
-+            it->second.nativeColdBlocks = nullptr;
-+            it->second.nativeColdBlockCount = 0;
-+            it->second.ranBlocks.clear();
-+        }
-+    }
++    std::lock_guard<std::mutex> guard(coldlock);
++    nativeColdRegistry.erase(p);
 +}
 +
 +void luaC_coldblock(lua_State* L, Closure* cl, Proto* p, uint32_t startPc, uint32_t endPc, uint32_t blkIdx)
@@ -2675,9 +2615,6 @@ index f9be13c..824a525 100644
 +    }
 +
 +    uint16_t slotId = p->coldslot;
-+    if (slotId == 0)
-+        return;
-+
 +    ColdState* c = coldstates[g->coldslot];
 +    uint32_t coldCount = 0;
 +    bool first = false;
@@ -2761,7 +2698,7 @@ index f9be13c..824a525 100644
  void luaC_coldtouch(lua_State* L, GCObject* o)
  {
      global_State* g = L->global;
-@@ -1996,6 +2222,11 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
+@@ -1996,6 +2188,11 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
  
  void luaC_coldfreed(lua_State* L, Proto* p)
  {
@@ -2770,10 +2707,10 @@ index f9be13c..824a525 100644
 +        std::lock_guard<std::mutex> guard(coldlock);
 +        nativeColdRegistry.erase(p);
 +    }
-     if (!L->global->coldslot)
-     {
-         p->coldslot = 0;
-@@ -2010,6 +2241,9 @@ void luaC_coldfreed(lua_State* L, Proto* p)
+     ColdState* c = coldstates[L->global->coldslot];
+     uint16_t slotId = p->coldslot;
+     if (slotId != 0 && slotId != kColdOverflowSlot)
+@@ -2005,6 +2202,9 @@ void luaC_coldfreed(lua_State* L, Proto* p)
              c->activeSlots[s.active] = 0;
          s.proto = nullptr;
          s.ran.clear();
@@ -2783,7 +2720,7 @@ index f9be13c..824a525 100644
          s.active = SIZE_MAX;
          s.lastframe = 0;
          s.blockopsTried = false;
-@@ -2166,6 +2400,13 @@ static void coldclear(lua_State* L, ColdState* c)
+@@ -2161,6 +2361,13 @@ static void coldclear(lua_State* L, ColdState* c)
          for (int pc : s.ran)
              p->code[pc] |= LUAU_INSN_COLD;
          s.ran.clear();
@@ -2797,7 +2734,7 @@ index f9be13c..824a525 100644
          s.active = SIZE_MAX;
      }
      c->activeSlots.clear();
-@@ -2179,6 +2420,13 @@ static void coldclear(lua_State* L, ColdState* c)
+@@ -2174,6 +2381,13 @@ static void coldclear(lua_State* L, ColdState* c)
              for (int pc : code.ran)
                  p->code[pc] |= LUAU_INSN_COLD;
              code.ran.clear();
@@ -2812,7 +2749,7 @@ index f9be13c..824a525 100644
          }
          c->activeOverflow.clear();
 diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
-index 2686dde..60ed5c8 100644
+index 2686dde..bf90dd2 100644
 --- a/luau/VM/src/lgc.h
 +++ b/luau/VM/src/lgc.h
 @@ -176,6 +176,11 @@ LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
@@ -2821,7 +2758,7 @@ index 2686dde..60ed5c8 100644
  
 +// Per-block cold-code tracking for work-clocked native code (shares instruction cold bits with interpreter).
 +LUAI_FUNC void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count);
-+LUAI_FUNC void luaC_unregistercoldblocks(lua_State* L, Proto* p);
++LUAI_FUNC void luaC_unregistercoldblocks(Proto* p);
 +LUAI_FUNC void luaC_coldblock(lua_State* L, Closure* cl, Proto* p, uint32_t startPc, uint32_t endPc, uint32_t blkIdx);
 +
  // Precomputed per-basic-block opcode histograms for deferred workops counting in luau_execute
@@ -2856,7 +2793,7 @@ index 7a1339b..e459b6f 100644
  
      g->lastprotoid = 1;
 diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
-index abb237e..e3ffd56 100644
+index 02a752f..b9579a3 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
 @@ -299,6 +299,7 @@ typedef struct global_State
@@ -2868,10 +2805,10 @@ index abb237e..e3ffd56 100644
      GCStats gcstats;
      uint32_t lastprotoid;
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index fc24529..ab0971e 100644
+index cce180f..b07fdb3 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -457,6 +457,76 @@ static void luau_addexeccount(Proto* p, double count)
+@@ -445,6 +445,76 @@ static void luau_addexeccount(Proto* p, double count)
      }
  }
  
@@ -2948,20 +2885,20 @@ index fc24529..ab0971e 100644
  // (ProfileCalls: a host's profile samples calls, lprofile.cpp; without it the CALL paths do not ask)
  // A cold dispatch returns true after disarming its PC. The outer loop retries it
  // with fresh interpreter registers, without growing the C stack.
-@@ -519,8 +589,10 @@ static bool luau_execute(lua_State* L)
+@@ -507,8 +577,10 @@ static bool luau_execute(lua_State* L)
      }
  
  #if !(defined(_MSC_VER) && _MSC_VER < 1930)
 -    // (native code runs natively while a profile steps the rest)
--    if ((L->ci->flags & LUA_CALLINFO_NATIVE) && (!SingleStep || luaP_native(L)))
+-    if ((L->ci->flags & LUA_CALLINFO_NATIVE) && (!SingleStep || luaP_stepping(L)))
 +    // (native code runs natively while a profile steps the rest; work-clocked native protos bypass under SingleStep/ProfileCalls)
 +    if ((L->ci->flags & LUA_CALLINFO_NATIVE) &&
-+        (!SingleStep || (luaP_native(L) && (L->ci->p->execflags & PEF_WORK_CLOCKED) == 0)) &&
++        (!SingleStep || (luaP_stepping(L) && (L->ci->p->execflags & PEF_WORK_CLOCKED) == 0)) &&
 +        !(ProfileCalls && (L->ci->p->execflags & PEF_WORK_CLOCKED) != 0))
      {
          Proto* p = L->ci->p;
          LUAU_ASSERT(p->execdata);
-@@ -530,6 +602,10 @@ static bool luau_execute(lua_State* L)
+@@ -518,6 +590,10 @@ static bool luau_execute(lua_State* L)
          if (L->global->ecb.enter(L, p) == 0)
              return false;
      }
@@ -2972,44 +2909,44 @@ index fc24529..ab0971e 100644
  #endif
  
  reentry:
-@@ -1401,7 +1477,10 @@ reentry:
+@@ -1388,7 +1464,10 @@ reentry:
                      // codeentry may point to NATIVECALL instruction when proto is compiled to native code
                      // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
--                    pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
-+                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+-                    pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
++                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
 +                          (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
 +                             ? p->code
 +                             : p->codeentry;
                      if (CountWork)
                      {
                          if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
-@@ -1542,7 +1621,10 @@ reentry:
+@@ -1526,7 +1605,10 @@ reentry:
                      // codeentry may point to NATIVECALL instruction when proto is compiled to native code
                      // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
--                    pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
-+                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+-                    pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
++                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
 +                          (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
 +                             ? p->code
 +                             : p->codeentry;
                      if (CountWork)
                      {
                          if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
-@@ -1659,7 +1741,11 @@ reentry:
+@@ -1641,7 +1723,11 @@ reentry:
                  LUAU_ASSERT(cip->p != nullptr);
                  Proto* nextproto = cip->p;
  
--                if (LUAU_UNLIKELY((cip->flags & LUA_CALLINFO_NATIVE) && (!SingleStep || luaP_native(L))))
+-                if (LUAU_UNLIKELY((cip->flags & LUA_CALLINFO_NATIVE) && (!SingleStep || luaP_stepping(L))))
 +                if (LUAU_UNLIKELY(
 +                        (cip->flags & LUA_CALLINFO_NATIVE) &&
-+                        (!SingleStep || (luaP_native(L) && (nextproto->execflags & PEF_WORK_CLOCKED) == 0)) &&
++                        (!SingleStep || (luaP_stepping(L) && (nextproto->execflags & PEF_WORK_CLOCKED) == 0)) &&
 +                        !(ProfileCalls && (nextproto->execflags & PEF_WORK_CLOCKED) != 0)
 +                    ))
                  {
                      if (SingleStep)
                          luaP_nativeenter(L, nextcl);
-@@ -1668,6 +1754,10 @@ reentry:
+@@ -1650,6 +1736,10 @@ reentry:
                      else
                          goto exit;
                  }
@@ -3020,7 +2957,7 @@ index fc24529..ab0971e 100644
  
                  // reentry
                  pc = cip->savedpc;
-@@ -2818,6 +2908,7 @@ reentry:
+@@ -2800,6 +2890,7 @@ reentry:
                      pc += LUAU_INSN_D(insn);
                      VM_RESET_BLOCK(pc);
                      VM_ASSERT_PC(pc);
@@ -3028,7 +2965,7 @@ index fc24529..ab0971e 100644
                      VM_NEXT();
                  }
                  else
-@@ -3000,6 +3091,7 @@ reentry:
+@@ -2982,6 +3073,7 @@ reentry:
                              pc += LUAU_INSN_D(insn);
                              VM_RESET_BLOCK(pc);
                              VM_ASSERT_PC(pc);
@@ -3036,7 +2973,7 @@ index fc24529..ab0971e 100644
                              VM_NEXT();
                          }
  
-@@ -3022,6 +3114,7 @@ reentry:
+@@ -3004,6 +3096,7 @@ reentry:
                              pc += LUAU_INSN_D(insn);
                              VM_RESET_BLOCK(pc);
                              VM_ASSERT_PC(pc);
@@ -3044,7 +2981,7 @@ index fc24529..ab0971e 100644
                              VM_NEXT();
                          }
  
-@@ -3119,12 +3212,13 @@ reentry:
+@@ -3099,12 +3192,13 @@ reentry:
  
              VM_CASE(LOP_NATIVECALL)
              {
@@ -3060,7 +2997,7 @@ index fc24529..ab0971e 100644
  
                  // a lazy-load stub (luau_loadlazy) or a tiered-JIT proto waiting to warm up
                  if (LUAU_UNLIKELY(!p->execdata))
-@@ -3133,7 +3227,7 @@ reentry:
+@@ -3113,7 +3207,7 @@ reentry:
                      {
                          VM_PROTECT(luaV_buildlazyproto(L, p));
  
@@ -3069,7 +3006,7 @@ index fc24529..ab0971e 100644
                              p->execcount = 1;
                          L->ci->savedpc = p->code;
                          pc = p->code;
-@@ -3142,7 +3236,7 @@ reentry:
+@@ -3122,7 +3216,7 @@ reentry:
                          VM_NEXT();
                      }
  
@@ -3078,7 +3015,7 @@ index fc24529..ab0971e 100644
                      {
                          if (++p->execcount < L->global->tiered_threshold)
                          {
-@@ -3164,7 +3258,8 @@ reentry:
+@@ -3144,7 +3238,8 @@ reentry:
                      }
                      else
                      {
@@ -3088,7 +3025,7 @@ index fc24529..ab0971e 100644
                          L->ci->savedpc = p->code;
                          pc = p->code;
                          VM_RESET_FRAME(pc);
-@@ -3172,6 +3267,14 @@ reentry:
+@@ -3152,6 +3247,14 @@ reentry:
                      }
                  }
  
@@ -3103,7 +3040,7 @@ index fc24529..ab0971e 100644
                  LUAU_ASSERT(p->execdata);
  
                  CallInfo* ci = L->ci;
-@@ -3314,6 +3417,7 @@ reentry:
+@@ -3294,6 +3397,7 @@ reentry:
                  pc += LUAU_INSN_D(insn);
                  VM_RESET_BLOCK(pc);
                  VM_ASSERT_PC(pc);
@@ -3111,19 +3048,19 @@ index fc24529..ab0971e 100644
                  VM_NEXT();
              }
  
-@@ -4102,7 +4206,10 @@ reentry:
+@@ -4082,7 +4186,10 @@ reentry:
                      Proto* p = L->ci->p;
  
                      // reentry into the call (see LOP_CALL for description of how native calls are handled with 'codeentry')
--                    pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
-+                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+-                    pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
++                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
 +                          (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
 +                             ? p->code
 +                             : p->codeentry;
                      if (CountWork)
                      {
                          if ((fcl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
-@@ -4486,9 +4593,10 @@ int luau_precall(lua_State* L, StkId func, int nresults)
+@@ -4466,9 +4573,10 @@ int luau_precall(lua_State* L, StkId func, int nresults)
  
          ci->savedpc = p->code;
  

@@ -25,11 +25,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let root = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
-    root
-}
+use crate::common::{messages, scratch};
 
 fn harness(root: &Path, source: &str) -> String {
     let file = root.join("Guard.luau");
@@ -218,10 +214,6 @@ fn read_frame(stream: &mut TcpStream, limit: usize) -> Option<Vec<u8>> {
     let mut bytes = vec![0u8; length];
     stream.read_exact(&mut bytes).ok()?;
     Some(bytes)
-}
-
-fn messages(summary: &serde_json::Value) -> Vec<String> {
-    summary["output"].as_array().unwrap().iter().map(|entry| entry["message"].as_str().unwrap().to_string()).collect()
 }
 
 fn summary_of(done: &Output) -> serde_json::Value {
@@ -444,8 +436,7 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     assert_eq!(done.status.code(), Some(124), "{stderr}");
     // (the call ends at the deadline the cap's thread ends the process at: both count from the command's start. Whichever is first
     // ends the run there, the thread with its message, or the run itself once the call raised the cap's error, with the cap as its
-    // summary's failure, never the call's error: a run its harness failed at the cap ends as the cap (record/run.rs). Before that,
-    // the run that came first named the call's error, 1.97 s into its own clock, which starts after the command's.)
+    // summary's failure, never the call's error: a run its harness failed at the cap ends as the cap (record/run.rs))
     let failure = serde_json::from_slice::<serde_json::Value>(&done.stdout).ok().and_then(|summary| summary["failure"].as_str().map(str::to_owned));
     let run_ended_it = failure.as_deref().is_some_and(|failure| failure.ends_with(&format!(": reached wall-clock cap ({cap}.0 s)")));
     assert!(stderr.contains(&format!("wall-clock cap reached after {cap} s")) || run_ended_it, "{stderr}\n{failure:?}");
@@ -637,8 +628,7 @@ fn a_recording_with_a_host_skips_its_timing_check() {
 }
 
 /// A game Script that reaches the harness's module (shared with game code at identity 2) and replaces its Run while Prepare waits
-/// cannot get the Context: the runner holds Prepare and Run as the harness loads. This was open before Context.HostCall, for
-/// every member of the Context (ReadSource, Mount, StandIn, ...).
+/// cannot get the Context: the runner holds Prepare and Run as the harness loads.
 #[test]
 fn a_game_script_cannot_redirect_a_harness_context() {
     let root = scratch("redirect");
@@ -759,9 +749,8 @@ fn both_sides_of_a_loopback_run_and_each_roster_client_call_the_host() {
 }
 
 /// A wall-clock cap that is no cap (NaN, a negative, an infinite or a too-long one), from the flag or R_ENGINE_MAX_WALL_SECONDS, fails
-/// the command before it runs anything, named: before, NaN removed the cap and 1e20 panicked a batch's worker, losing every result.
-/// A batch with a host checks R_ENGINE_MAX_WALL_SECONDS before it dispatches; a job's own flag is that job's error, and the batch's
-/// other results are printed. 0 stays no cap.
+/// the command before it runs anything, named. A batch with a host checks R_ENGINE_MAX_WALL_SECONDS before it dispatches; a job's own
+/// flag is that job's error, and the batch's other results are printed. 0 stays no cap.
 #[test]
 fn a_wall_clock_cap_that_is_no_cap_fails_before_anything_runs() {
     let root = scratch("caps");
@@ -824,8 +813,7 @@ fn a_wall_clock_cap_that_is_no_cap_fails_before_anything_runs() {
     assert!(results["results"][1]["error"].as_str().unwrap().contains("too long a wall-clock cap"), "{results}");
 }
 
-/// `r-engine run --service --batch` runs the batch (in this process: a service runs one job a request), every job of it; before, the
-/// service's client ran the command as one run, which asked for a harness of its own or ran it and skipped the jobs
+/// `r-engine run --service --batch` runs the batch (in this process: a service runs one job a request), every job of it
 #[test]
 fn a_batch_given_service_runs_its_jobs() {
     let root = scratch("service-batch");
@@ -844,8 +832,7 @@ fn a_batch_given_service_runs_its_jobs() {
 
 /// A batch job's wall-clock cap counts from when its worker took it, its setup included, and is looked at once the setup is done: a
 /// job whose setup took its whole cap ends with the cap's 124 and nothing of its harness runs, a plain one's entry, a split one's
-/// Prepare, either side of a loopback run (before, the cap started after the setup and a 1 ms job ran to 0; then the entries ran
-/// before the 124). A cap with room to spare runs them all.
+/// Prepare, either side of a loopback run. A cap with room to spare runs them all.
 #[test]
 fn a_batch_jobs_cap_counts_its_setup_and_none_of_its_harness_runs_past_it() {
     let root = scratch("job-cap");
@@ -884,8 +871,7 @@ fn a_batch_jobs_cap_counts_its_setup_and_none_of_its_harness_runs_past_it() {
     assert_eq!(lines, ["client entry", "server entry"], "{roomy}");
 }
 
-/// A R_ENGINE_MAX_WALL_SECONDS that is set but does not decode as text is a configuration error, not an absent variable (before, the
-/// default cap was taken and the run went on)
+/// A R_ENGINE_MAX_WALL_SECONDS that is set but does not decode as text is a configuration error, not an absent variable
 #[test]
 fn a_wall_clock_cap_variable_that_does_not_decode_fails_the_run() {
     let root = scratch("cap-encoding");

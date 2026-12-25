@@ -1484,10 +1484,10 @@ fn tree_path(state: &State, id: InstanceId) -> Vec<u32> {
 }
 
 fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
-    let (names, _muted) = {
+    let (names, styled, _muted) = {
         let state = engine.state.borrow();
-        let Some(names) = state.styles.names else { return };
-        (names, crate::scheduler::Muted::raise(&state.sched.muted))
+        let (Some(names), Some(styled)) = (state.styles.names, state.styles.styled.clone()) else { return };
+        (names, styled, crate::scheduler::Muted::raise(&state.sched.muted))
     };
     let server = engine.options.server();
     let warnings = {
@@ -1499,11 +1499,6 @@ fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
             let roots = std::mem::replace(&mut pass.roots, std::mem::take(&mut pass.state_roots));
             (roots, std::mem::take(&mut pass.sheets), std::mem::take(&mut pass.selectors), std::mem::take(&mut pass.moved), std::mem::take(&mut pass.links_dirty), std::mem::take(&mut pass.full))
         });
-        let styled = state.styles.styled.clone();
-        let Some(styled) = styled else {
-            state.styles.pass = pass;
-            return;
-        };
         let game = engine.world().game;
         if !state_only
             && !pass.live
@@ -1960,78 +1955,20 @@ fn deliver(engine: &Engine, state: &mut State, buf: &mut PassScratch, server: bo
     }
     let hooks = engine.hooks.borrow();
     state.styled_write = true;
-    if hooks.has_unkeyed_property_hooks() {
-        for change in changes {
-            if state.dom.get(change.id).is_none() {
-                continue;
-            }
-            for &name in change.names(change_names) {
+    for change in changes {
+        if state.dom.get(change.id).is_none() {
+            continue;
+        }
+        for &name in change.names(change_names) {
+            hooks.run_property_changed(state, change.id, name);
+        }
+        let pseudo_slice = change.pseudo(change_pseudo);
+        if !pseudo_slice.is_empty() {
+            for &(class, name) in pseudo_slice {
+                state.styled_pseudo = Some(class);
                 hooks.run_property_changed(state, change.id, name);
             }
-            let pseudo_slice = change.pseudo(change_pseudo);
-            if !pseudo_slice.is_empty() {
-                for &(class, name) in pseudo_slice {
-                    state.styled_pseudo = Some(class);
-                    hooks.run_property_changed(state, change.id, name);
-                }
-                state.styled_pseudo = None;
-            }
-        }
-    } else {
-        let mut last_name = NameId::MAX;
-        let mut last_mask = 0u64;
-        for change in changes {
-            let names_slice = change.names(change_names);
-            let pseudo_slice = change.pseudo(change_pseudo);
-            let mut checked_alive = false;
-            let mut alive = true;
-            for &name in names_slice {
-                let mask = if name == last_name {
-                    last_mask
-                } else {
-                    last_name = name;
-                    last_mask = hooks.styled_write_mask(name);
-                    last_mask
-                };
-                if mask != 0 {
-                    if !checked_alive {
-                        checked_alive = true;
-                        alive = state.dom.get(change.id).is_some();
-                    }
-                    if !alive {
-                        break;
-                    }
-                    hooks.run_property_changed(state, change.id, name);
-                }
-            }
-            if !alive || pseudo_slice.is_empty() {
-                continue;
-            }
-            let mut set_pseudo = false;
-            for &(class, name) in pseudo_slice {
-                let mask = if name == last_name {
-                    last_mask
-                } else {
-                    last_name = name;
-                    last_mask = hooks.styled_write_mask(name);
-                    last_mask
-                };
-                if mask != 0 {
-                    if !checked_alive {
-                        checked_alive = true;
-                        alive = state.dom.get(change.id).is_some();
-                    }
-                    if !alive {
-                        break;
-                    }
-                    state.styled_pseudo = Some(class);
-                    set_pseudo = true;
-                    hooks.run_property_changed(state, change.id, name);
-                }
-            }
-            if set_pseudo {
-                state.styled_pseudo = None;
-            }
+            state.styled_pseudo = None;
         }
     }
     state.styled_write = false;

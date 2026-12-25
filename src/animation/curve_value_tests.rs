@@ -1,6 +1,6 @@
 use glam::Quat;
 
-use super::curve::{self, CUBIC, FloatKey, LINEAR, MarkerKey, RotationKey};
+use super::curve::{self, CUBIC, FloatKey, LINEAR, MarkerKey};
 
 fn float_key(time: f32, value: f32) -> (f32, FloatKey) {
     (time, FloatKey { tick: curve::tick_of(time), value, mode: CUBIC, left: None, right: None })
@@ -59,5 +59,4 @@ fn the_stored_form_reads_what_studio_wrote() {
     for junk in ["", "02", "0200000005000000", "02000000ffffffff01000000ffffffff"] {
         assert!(curve::decode_floats(&bytes(junk)).is_empty() && curve::decode_rotations(&bytes(junk)).is_empty() && curve::decode_markers(&bytes(junk)).is_empty());
     }
-    let _: Vec<RotationKey> = rotations;
 }

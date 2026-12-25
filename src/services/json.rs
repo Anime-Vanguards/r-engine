@@ -485,11 +485,9 @@ fn typed(entries: &[(Vec<u8>, Json)]) -> Option<Result<Typed, &'static str>> {
 }
 
 /// Padded standard base64 (`aGk=`), as a typed buffer's is read: no unpadded tail (`aGk`), no padding but at the end, nothing
-/// outside the alphabet (a space, `!`)
+/// outside the alphabet (a space, `!`). The decoder takes an unpadded tail, and refuses the rest.
 fn base64_strict(data: &[u8]) -> Option<Vec<u8>> {
-    let body = data.strip_suffix(b"==").or_else(|| data.strip_suffix(b"=")).unwrap_or(data);
-    let alphabet = |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/');
-    if !data.len().is_multiple_of(4) || !body.iter().all(alphabet) {
+    if !data.len().is_multiple_of(4) {
         return None;
     }
     base64::decode(data).ok()

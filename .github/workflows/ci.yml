@@ -75,7 +75,9 @@ jobs:
       # The runner image brings its own stable Rust, which these builds never use. rust-cache keys its
       # cache by every installed toolchain, so each image with a newer stable found no cache and compiled
       # everything. Removing the others leaves the pinned one in the key.
-      - name: Remove the runner image's other Rust toolchains
+      - &pinned-toolchain-only
+        name: Remove the runner image's other Rust toolchains
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
@@ -200,17 +202,7 @@ jobs:
           key: ${{ steps.compile-cache.outputs.key }}
           restore-keys: compile-cache-
       # As in the first job: only the pinned toolchain in rust-cache's key
-      - name: Remove the runner image's other Rust toolchains
-        shell: bash
-        run: |
-          set -euo pipefail
-          for toolchain in $(rustup toolchain list --quiet | cut -d' ' -f1); do
-            case "$toolchain" in
-              1.90.0-*) ;;
-              *) rustup toolchain uninstall "$toolchain" ;;
-            esac
-          done
-          rustup toolchain list
+      - *pinned-toolchain-only
       # The second part of the test job stores the shared dependency cache; this job also runs Clippy so it only reads it.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
@@ -297,18 +289,7 @@ jobs:
       # This job builds the engine's dependencies but not the viewer's, so it only reads the cache: one stored from here
       # would leave the other jobs without the viewer's.
       # As in the first job: only the pinned toolchain in rust-cache's key
-      - name: Remove the runner image's other Rust toolchains
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for toolchain in $(rustup toolchain list --quiet | cut -d' ' -f1); do
-            case "$toolchain" in
-              1.90.0-*) ;;
-              *) rustup toolchain uninstall "$toolchain" ;;
-            esac
-          done
-          rustup toolchain list
+      - *pinned-toolchain-only
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         if: ${{ !cancelled() }}
         with:

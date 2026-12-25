@@ -1,11 +1,9 @@
 -- Ported from runtime/tests/native_builtins.luau (Lune host). The Rust harness in tests/library/luau_vm.rs
--- provides Luau (compile/load/loadNative with Lune's semantics), Serde (encode 'json') and Process (env)
--- as globals in place of @lune/luau, @lune/serde and @lune/process. Luau.loadNative is nil when native
+-- provides Luau (compile/load/loadNative with Lune's semantics) and Serde (encode 'json')
+-- as globals in place of @lune/luau and @lune/serde. Luau.loadNative is nil when native
 -- codegen is unsupported on this build/CPU; the interpreter run and its assertions still execute.
 local Luau = Luau
 local Serde = Serde
-local Process = Process
-assert(Process.env.R_INTERFACE_REQUIRE_NATIVE ~= '1' or type(Luau.loadNative) == 'function', 'native host capability missing')
 local function Run(Native)
 	local Shared = { math = math, string = string, table = table, select = select, assert = assert,
 		pcall = pcall, error = error, getfenv = getfenv, setfenv = setfenv, setmetatable = setmetatable }

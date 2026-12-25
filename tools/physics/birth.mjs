@@ -160,7 +160,7 @@ export function stepMeasurement(witness, frames, callbackDt, horizontalClock = t
 	if (witness?.version !== 2 || typeof witness.samples !== "string") throw new Error("Missing per-PH physical clock.");
 	const samples = witness.samples.split(" ");
 	if (samples.length !== frames || (callbackDt && callbackDt.length !== frames)) throw new Error("Incomplete per-PH physical clock.");
-	const ticks = [], held = [], unknown = [], reasons = {}, integrations = [], sumSquared = [], dtSeries = [], horizontalOnly = [], frameReasons = [], rateIncreases = [];
+	const ticks = [], held = [], unknown = [], reasons = {}, integrations = [], sumSquared = [], dtSeries = [], horizontalOnly = [], frameReasons = [];
 	let previous = witness.ph0;
 	for (const [i, sample] of samples.entries()) {
 		const fields = sample.split(",");
@@ -176,7 +176,7 @@ export function stepMeasurement(witness, frames, callbackDt, horizontalClock = t
 		const ph=i+1;
 		if (!(dt > 0) || (callbackDt && Math.abs(dt - callbackDt[i]) > 1e-7)) throw new Error("Physical witness and callback identify different PH intervals.");
 		dtSeries.push(dt);
-		let count = null, reason, lag = null;
+		let count = null, reason;
 		const horizontal = (x - previous.p[0]) * 16;
 		const n = Math.round(horizontal);
 		const xTolerance = Math.max(.00005, 32 * Math.max(ulp32(x),ulp32(previous.p[0])));
@@ -207,21 +207,19 @@ export function stepMeasurement(witness, frames, callbackDt, horizontalClock = t
 			// A sequence of rounded float32 velocity updates accumulates up to
 			// half an ULP per addition. The translating witness supplies n independently.
 			const vTolerance = Math.max(.00005, (n + 2) * Math.max(ulp32(previous.v[1]),ulp32(vy)) * 120 / g);
-			if (lag) { count = n; rateIncreases.push(ph); }
-			else if (vTolerance >= .25 || Math.abs(vertical - n) > vTolerance) reason = "gravity and translation clocks disagree";
+			if (vTolerance >= .25 || Math.abs(vertical - n) > vTolerance) reason = "gravity and translation clocks disagree";
 			else if (n === 0 && (x !== previous.p[0] || y !== previous.p[1] || z !== previous.p[2] ||
 				vx !== previous.v[0] || vy !== previous.v[1] || vz !== previous.v[2])) reason = "position or velocity changed during a possible hold";
 			else count = n;
 		}
 		frameReasons.push(reason ?? null);
 		ticks.push(count);
-		const stride = lag ? { steps:lag, sumSquared:null } :
-			count === null || (horizontalOnly.at(-1) === ph && count !== 0) ? null : classifyIntegrations(count,previous.p[1],y,previous.v[1],vy,g);
+		const stride = count === null || (horizontalOnly.at(-1) === ph && count !== 0) ? null : classifyIntegrations(count,previous.p[1],y,previous.v[1],vy,g);
 		integrations.push(stride?.steps ?? null);
 		sumSquared.push(stride?.sumSquared ?? null);
 		if (count === null) { unknown.push(ph); reasons[reason] = (reasons[reason] ?? 0) + 1; }
 		else if (count === 0) held.push(ph);
 		previous = {p:[x,y,z],v:[vx,vy,vz],g,present};
 	}
-	return { ticks, held, unknown, reasons, integrations, sumSquared, horizontalOnly, frameReasons, rateIncreases, dt:dtSeries };
+	return { ticks, held, unknown, reasons, integrations, sumSquared, horizontalOnly, frameReasons, dt:dtSeries };
 }

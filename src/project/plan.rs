@@ -354,18 +354,18 @@ impl ModelPlan {
         }
         let unmodeled = &*self.unmodeled;
         ModelPlan {
-            nodes: self.nodes.compacted(),
-            props: self.props.compacted(),
-            values: self.values.compacted(),
+            nodes: self.nodes.clone(),
+            props: self.props.clone(),
+            values: self.values.clone(),
             others: copy(&self.others),
-            floats: self.floats.compacted(),
-            text: self.text.compacted(),
-            attributes: self.attributes.compacted(),
-            tags: self.tags.compacted(),
-            extras: self.extras.compacted(),
-            unmodeled: Arc::new(UnmodeledTable { entries: unmodeled.entries.compacted(), values: copy(&unmodeled.values), text: unmodeled.text.compacted(), floats: unmodeled.floats.compacted() }),
+            floats: self.floats.clone(),
+            text: self.text.clone(),
+            attributes: self.attributes.clone(),
+            tags: self.tags.clone(),
+            extras: self.extras.clone(),
+            unmodeled: Arc::new(UnmodeledTable { entries: unmodeled.entries.clone(), values: copy(&unmodeled.values), text: unmodeled.text.clone(), floats: unmodeled.floats.clone() }),
             warnings: self.warnings.clone(),
-            tagged: self.tagged.compacted(),
+            tagged: self.tagged.clone(),
             cross_root: self.cross_root,
             cross_member: self.cross_member,
         }
@@ -982,15 +982,7 @@ impl PlanProps {
         if let Some(name) = name {
             let _ = self.names[node as usize].set(name);
         }
-        let shared;
-        let reflection = match self.reflection.as_deref() {
-            Some(reflection) => reflection,
-            None => {
-                shared = Reflection::shared().ok();
-                let Some(reflection) = shared.as_deref() else { return };
-                reflection
-            }
-        };
+        let Some(reflection) = self.reflection.as_deref() else { return };
         let mut texts = self.texts.borrow_mut();
         for prop in &self.plan.props[self.plan.nodes[node as usize].props.range()] {
             self.value(reflection, &mut texts, prop.value);

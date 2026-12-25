@@ -1,15 +1,12 @@
-//! Layout engine (phase 2 of the native engine): a bit-exact port of `runtime/layout/init.luau`
-//! (sizes, AutomaticSize, constraints, list / grid / page / table layouts, flex, scrolling, text
-//! bounds, float32 emulation, incremental invalidation and record versions), `install.luau`
-//! (computed-property getters with lazy layout, invalidation hooks, the per-frame pass, CanvasPosition
-//! clamping, UIPageLayout navigation) and `clipping.luau`.
+//! Layout engine: sizes, AutomaticSize, constraints, list / grid / page / table layouts, flex, scrolling, text bounds, float32
+//! emulation, incremental invalidation and record versions; computed-property getters with lazy layout, invalidation hooks, the
+//! per-frame pass, CanvasPosition clamping and UIPageLayout navigation (install.rs, pages.rs); clipping.
 //!
 //! State lives in [`Layout`] (one per engine, `Engine::layout`). A pass borrows it together with the
 //! engine state, hooks and text engine ([`Pass`]); property writes made by the pass reach the
-//! invalidation hook while the layout is borrowed, which ignores them exactly as the Luau hook
-//! ignores computed properties and `Layout.Writing` writes.
+//! invalidation hook while the layout is borrowed, which ignores them: they are the pass's own results.
 //!
-//! Reading results: `engine.layout().borrow()` -> `Layout::record(id)` (the Luau `Layout.Records`),
+//! Reading results: `engine.layout().borrow()` -> `Layout::record(id)`,
 //! [`record::absolute_position`], `Layout::changed_records` (for retained export).
 
 pub use r_engine_kinds::gui::layout::ids;
@@ -38,7 +35,7 @@ use ids::{Ids, P};
 #[doc(hidden)]
 pub use r_engine_kinds::gui::layout::in_kinds;
 pub(crate) use in_kinds::{Carry, FreshText, Memo, Scratch, Sticky};
-pub use in_kinds::{BoxSlots, ObjectChurn, READS_A_FRAME, Slots, Stats};
+pub use in_kinds::{BoxSlots, READS_A_FRAME, Slots, Stats};
 #[doc(hidden)]
 pub use in_kinds::{CARRY_CALLS, CARRY_COMPARISONS, CarryEntry, CarryList, SCAN_CARRIES};
 
@@ -99,24 +96,7 @@ thread_local! {
     pub static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Resolved per-instance layout churn record emitted per sequence frame for `r-interface cost`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LayoutChurnEntry {
-    pub id: u64,
-    pub name: String,
-    pub path: String,
-    pub class: String,
-    pub sibling_index: u32,
-    pub path_count: u32,
-    pub pos: [f64; 2],
-    pub stored: f64,
-    pub ancestor_stored: f64,
-    pub moved: f64,
-    pub scroll_passes: u64,
-    pub scroll_moved: u64,
-}
-
-/// The layout's persistent state (the module-level tables of runtime/layout/init.luau).
+/// The layout's persistent state.
 pub struct Layout {
     /// The `read_span` scripts last read each object's layout in and how many reads they made in it ([`READS_A_FRAME`])
     reads: Slots<(u64, u32)>,
@@ -202,19 +182,7 @@ pub struct Layout {
     /// The UIPageLayouts whose page changed and that have not come to rest, in the order they started (pages.rs)
     #[doc(hidden)]
     pub page_turns: Vec<pages::PageTurn>,
-    /// Counters already flushed by `print_stats` so [`Self::total_stats`] stays monotonic
-    #[doc(hidden)]
-    pub cumulative: Stats,
     pub print_stats: bool,
-    /// A ScreenGui's own UIScale children scale its content (pass.rs `layout_root`); `R_INTERFACE_SCREEN_UISCALE=0`: ignored, as before
-    pub screen_ui_scale: bool,
-    /// The layout clock at the frame's layout point (`mark_frame_layout`): a tree whose last change is later has changed since a
-    /// client laid it out, and the read that lays it out pays the pass (install.rs `ensure`)
-    frame_layout_clock: u64,
-    /// Each pending scroll's mark (`scroll_seq` when it was marked), and the mark at the frame's layout point
-    scroll_marks: FxHashMap<InstanceId, u64>,
-    scroll_seq: u64,
-    frame_scroll_seq: u64,
     /// Scratch vectors (children lists) reused across calls
     pool: Vec<Vec<InstanceId>>,
     /// LayoutChildren's per-call vectors, reused (a stack: calls nest)
@@ -224,18 +192,6 @@ pub struct Layout {
     pub list_scratch: pass::ListVectors,
     /// Total time spent in layout passes (seconds), for profiling
     pub profile_time: f64,
-    /// Per-instance churn attribution for `r-interface cost` sequences (off by default; zero cost when false)
-    #[doc(hidden)]
-    pub track_churn: bool,
-    #[doc(hidden)]
-    pub churn: FxHashMap<InstanceId, ObjectChurn>,
-    /// Instances directly mutated since the last layout pass (causes of pass work when `track_churn` is true)
-    #[doc(hidden)]
-    pub dirty_sources: FxHashSet<InstanceId>,
-    /// Raw `(stored, moved)` counts recorded per node during the active `Pass::run`, attributed to
-    /// `dirty_sources` when the pass completes.
-    #[doc(hidden)]
-    pub pass_churn: FxHashMap<InstanceId, (u64, u64)>,
     /// The record counts of the children laid out so far, one entry per object being laid out (`Record::count`)
     #[doc(hidden)]
     pub count_stack: Vec<u32>,
@@ -332,21 +288,11 @@ impl Layout {
             styled: Default::default(),
             pseudo_pages: FxHashMap::default(),
             page_turns: Vec::new(),
-            cumulative: Stats::default(),
-            frame_layout_clock: 0,
-            scroll_marks: FxHashMap::default(),
-            scroll_seq: 0,
-            frame_scroll_seq: 0,
             print_stats: crate::env_track::var(crate::env_track::Key::R_INTERFACE_LAYOUT_STATS).as_deref() == Some("1"),
-            screen_ui_scale: crate::env_track::var(crate::env_track::Key::R_INTERFACE_SCREEN_UISCALE).as_deref() != Some("0"),
             pool: Vec::new(),
             scratch: Scratch::default(),
             list_scratch: Default::default(),
             profile_time: 0.0,
-            track_churn: false,
-            churn: FxHashMap::default(),
-            dirty_sources: FxHashSet::default(),
-            pass_churn: FxHashMap::default(),
             count_stack: Vec::new(),
             query_roots: Vec::new(),
             query_roots_version: None,
@@ -513,7 +459,7 @@ impl Layout {
         self.server_roots.clone()
     }
 
-    /// `Layout.Records[Proxy]`
+    /// `id`'s record as last laid out
     #[inline]
     pub fn record(&self, id: InstanceId) -> Option<&Record> {
         self.records.get(id)
@@ -570,13 +516,6 @@ impl Layout {
         if self.styled.get() { real | self.pseudo_flags(state, id) } else { real }
     }
 
-    /// Monotonic lifetime layout pass counters (unaffected by `R_INTERFACE_LAYOUT_STATS=1` resets)
-    pub fn total_stats(&self) -> Stats {
-        let mut total = self.cumulative;
-        total.add(&self.stats);
-        total
-    }
-
     /// Stored (records, size memos, sticky texts) (diagnostics)
     pub fn counts(&self) -> (usize, usize, usize) {
         (self.records.count(), self.size_memo.count(), self.sticky.count())
@@ -587,7 +526,7 @@ impl Layout {
         std::mem::take(&mut self.changed)
     }
 
-    /// `Layout.Invalidate()`
+    /// The next pass lays everything out again.
     pub fn invalidate(&mut self) {
         self.generation += 1;
     }
@@ -639,20 +578,6 @@ impl Layout {
         self.was_read
     }
 
-    /// The frame's layout point: a client lays every changed GUI out once a frame, after the render step's bindings and before
-    /// PreRender, for nothing a script pays (install.rs `ensure` charges only a tree changed after this point).
-    pub fn mark_frame_layout(&mut self) {
-        self.frame_layout_clock = self.clock;
-        self.frame_scroll_seq = self.scroll_seq;
-    }
-
-    /// Whether the frame's layout point stands where [`Self::mark_frame_layout`] would put it, which then changes nothing: no
-    /// change or scroll since the last point (install.rs `install_members`, Context.Advance's idle check)
-    #[doc(hidden)]
-    pub fn frame_layout_marked(&self) -> bool {
-        self.frame_layout_clock == self.clock && self.frame_scroll_seq == self.scroll_seq
-    }
-
     /// Whether the per-frame pass returns at once (install.rs `update_all`): every root it lays out was laid out at this layout
     /// clock and generation, DOM structure and DataModel, and no scroll or held TextBounds waits for it
     #[doc(hidden)]
@@ -670,11 +595,6 @@ impl Layout {
         }
     }
 
-    /// Whether the pending scroll of `id` was made after the frame's layout point
-    pub fn scrolled_after_frame_layout(&self, id: InstanceId) -> bool {
-        self.scroll_marks.get(&id).is_some_and(|&seq| seq > self.frame_scroll_seq)
-    }
-
     /// The clock value of the last change marked in `id`'s tree (`mark_changed` stamps an object and every ancestor): two equal
     /// reads mean nothing in the tree was marked changed between them. A host keeps per-tree work by it (r-interface's draw order
     /// for hit testing, one ScreenGui at a time).
@@ -682,7 +602,8 @@ impl Layout {
         self.stamps.get(id).copied().unwrap_or(0)
     }
 
-    fn mark_changed_internal(&mut self, state: &State, id: InstanceId) {
+    /// `Layout.MarkChanged`: stamps `id` and every ancestor with a new clock value.
+    pub fn mark_changed(&mut self, state: &State, id: InstanceId) {
         self.clock += 1;
         let clock = self.clock;
         let mut node = Some(id);
@@ -695,14 +616,6 @@ impl Layout {
             }
             node = instance.parent;
         }
-    }
-
-    /// `Layout.MarkChanged`: stamps `id` and every ancestor with a new clock value.
-    pub fn mark_changed(&mut self, state: &State, id: InstanceId) {
-        if self.track_churn {
-            self.dirty_sources.insert(id);
-        }
-        self.mark_changed_internal(state, id);
     }
 
     /// A TextBox took or lost the focus: where that lays its text out in nothing (no RichText, whose tags it shows or hides),
@@ -719,18 +632,15 @@ impl Layout {
         self.scrolled.is_empty()
     }
 
-    /// `Layout.MarkScrolled`
+    /// Notes a scroll of `id` to apply at the next pass or read.
     pub fn mark_scrolled(&mut self, id: InstanceId) {
         if self.scrolled_set.insert(id) {
             self.scrolled.push(id);
         }
-        self.scroll_seq += 1;
-        self.scroll_marks.insert(id, self.scroll_seq);
     }
 
     #[doc(hidden)]
     pub fn unmark_scrolled(&mut self, id: InstanceId) {
-        self.scroll_marks.remove(&id);
         if self.scrolled_set.remove(&id) && let Some(index) = self.scrolled.iter().position(|&s| s == id) {
             self.scrolled.remove(index);
         }
@@ -761,19 +671,16 @@ impl Layout {
         root
     }
 
-    /// `Layout.MarkPlaced`
+    /// Marks what lays `id` out again as changed: its parent, or itself when it is a root.
     pub fn mark_placed(&mut self, state: &State, reflection: &Reflection, id: InstanceId) {
-        if self.track_churn {
-            self.dirty_sources.insert(id);
-        }
         let parent = state.dom.at(id).parent;
         match parent {
-            Some(parent) if self.find_root(state, reflection, id) != id => self.mark_changed_internal(state, parent),
-            _ => self.mark_changed_internal(state, id),
+            Some(parent) if self.find_root(state, reflection, id) != id => self.mark_changed(state, parent),
+            _ => self.mark_changed(state, id),
         }
     }
 
-    /// install.luau's PropertyChanged hook.
+    /// The PropertyChanged hook.
     pub fn property_changed(&mut self, state: &State, reflection: &Reflection, id: InstanceId, name: NameId) {
         self.styled.note(state);
         let Some(instance) = state.dom.get(id) else { return };
@@ -809,10 +716,6 @@ impl Layout {
             return;
         }
         let class = reflection.class(instance.class);
-        // (ZIndex orders what is drawn, not where it is laid out)
-        if name == n.ZIndex && class.is_a(c.GuiObject) {
-            return;
-        }
         // (an alignment written lays out again the text whose box a new Size alone had changed: pass.rs `Pass::fresh_text`)
         let realigned = (name == n.TextXAlignment || name == n.TextYAlignment) && self.fresh_texts.get(&id).is_some_and(|fresh| fresh.resized);
         let appearance = flags & P::APPEARANCE != 0
@@ -913,9 +816,6 @@ impl Layout {
         self.pseudo_pages.remove(&id);
         self.page_turns.retain(|turn| turn.layout != id);
         self.changed.remove(&id);
-        self.churn.remove(&id);
-        self.dirty_sources.remove(&id);
-        self.pass_churn.remove(&id);
         if self.query_roots.contains(&id) {
             self.query_roots.clear();
             self.query_roots_version = None;
@@ -923,7 +823,7 @@ impl Layout {
         }
     }
 
-    /// install.luau's HierarchyChanged hook.
+    /// The HierarchyChanged hook.
     pub fn hierarchy_changed(&mut self, state: &State, reflection: &Reflection, id: InstanceId, old_parent: Option<InstanceId>) {
         if old_parent.is_some() {
             self.keep_placements(state, reflection, id, old_parent);
@@ -931,21 +831,13 @@ impl Layout {
         if !self.kept_screens.is_empty() || old_parent.is_some() {
             self.keep_screen(state, id);
         }
-        if self.track_churn {
-            if state.dom.get(id).and_then(|i| i.parent).is_some() {
-                self.dirty_sources.insert(id);
-            }
-            if let Some(old) = old_parent {
-                self.dirty_sources.insert(old);
-            }
-        }
         // (a LocalizationTable gives texts their translations by where it is)
         if state.dom.get(id).is_some_and(|instance| instance.class == self.ids.c.LocalizationTable) {
             self.invalidate();
         }
-        self.mark_changed_internal(state, id);
+        self.mark_changed(state, id);
         if let Some(old) = old_parent {
-            self.mark_changed_internal(state, old);
+            self.mark_changed(state, old);
         }
     }
 

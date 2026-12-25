@@ -9,8 +9,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::{launch::Host, record, serve};
 
@@ -27,8 +25,6 @@ struct Allocator;
 mod heap {
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
     use std::ffi::c_void;
 
     // (mimalloc, linked by the mimalloc crate)
@@ -165,35 +161,20 @@ unsafe impl std::alloc::GlobalAlloc for Allocator {
 /// Windows MSVC by `build.rs` when `cli` is enabled and `dhat-heap` is disabled), routing scalar, array, sized,
 /// `std::nothrow`, and C++17 over-aligned (`std::align_val_t`) allocations through mimalloc while preserving
 /// standard `std::bad_alloc` / `std::nothrow` OOM behavior.
-#[cfg(all(windows, target_env = "msvc", target_arch = "x86_64", not(feature = "dhat-heap")))]
+#[cfg(all(test, windows, target_env = "msvc", target_arch = "x86_64", not(feature = "dhat-heap")))]
 mod cpp_heap {
-    #[cfg(test)]
     use std::ffi::c_void;
 
     unsafe extern "C" {
         pub fn r_engine_cpp_heap_allocations() -> u64;
-        #[cfg(test)]
         pub fn r_engine_cpp_test_new(size: usize) -> *mut c_void;
-        #[cfg(test)]
         pub fn r_engine_cpp_test_delete(ptr: *mut c_void);
-        #[cfg(test)]
         pub fn r_engine_cpp_test_new_aligned(size: usize, align: usize) -> *mut c_void;
-        #[cfg(test)]
         pub fn r_engine_cpp_test_delete_aligned(ptr: *mut c_void, align: usize);
-        #[cfg(test)]
         pub fn r_engine_cpp_test_nothrow_oom() -> i32;
         /// 1 when every nothrow form answered nullptr while a new handler threw something that is no `std::bad_alloc`
-        #[cfg(test)]
         pub fn r_engine_cpp_test_nothrow_handler_throws() -> i32;
-        #[cfg(test)]
         pub fn r_engine_cpp_test_throwing_oom() -> i32;
-    }
-
-    // Touch a symbol from `r_engine_cpp_heap` so the linker always pulls in `cpp_heap.obj`
-    // and its global `operator new` / `operator delete` overrides before libcmt/msvcrt.
-    #[inline]
-    pub fn link_anchor() -> u64 {
-        unsafe { r_engine_cpp_heap_allocations() }
     }
 }
 
@@ -264,8 +245,6 @@ fn main() {
     assert!(!r_engine::testing::on(), "this program was linked with the switch of the tests (tests/mode)");
     #[cfg(not(feature = "dhat-heap"))]
     heap::commit_as_filled();
-    #[cfg(all(windows, target_env = "msvc", target_arch = "x86_64", not(feature = "dhat-heap")))]
-    let _ = cpp_heap::link_anchor();
     let argv: Vec<String> = std::env::args().collect();
     // (R_ENGINE_HOST_CALL and R_ENGINE_HOST_TOKEN out of the environment before anything else runs, so no process r-engine starts sees them; a
     // run's Context.HostCall reads them from here: hostcall.rs)
@@ -437,7 +416,7 @@ mod tests {
         unsafe extern "C" {
             fn mi_is_in_heap_region(block: *const std::ffi::c_void) -> bool;
         }
-        let count = || super::cpp_heap::link_anchor();
+        let count = || unsafe { super::cpp_heap::r_engine_cpp_heap_allocations() };
         let before = count();
         let bytecode = mlua::chunk::Compiler::new().compile("local List = {} for Index = 1, 100 do List[Index] = tostring(Index) end return List").expect("compiles");
         assert!(!bytecode.is_empty());

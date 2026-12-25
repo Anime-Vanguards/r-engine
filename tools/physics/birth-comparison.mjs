@@ -72,8 +72,6 @@ export function compareBirthPhases(clocks, requested, getClock, compareGroup, co
 			return [k,values.length?Math.max(...values):null];
 		})),components:Object.fromEntries([...new Set(precise.flatMap(p=>Object.keys(p.components)))].map(k=>
 			[k,Math.max(...precise.map(p=>p.components[k]??0))]))};
-	phase.primaryTicks = lead.ticks;
-	phase.primaryWorldPhase = lead.worldPhase;
 	if (result.first) result.first = { ...result.first, birthTicks: lead.ticks, worldPhase:lead.worldPhase, nativeTakes: lead.takes };
 	for (const key of ["max","final","spread"]) {
 		result[key] = Object.fromEntries(Object.keys(lead.result[key]).map(quantity => {

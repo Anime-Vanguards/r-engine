@@ -60,12 +60,6 @@ def read(weight):
     return glyph1, glyph32, pairs, spaced, runs, ligatures, recordings
 
 
-def kern_key(b, c):
-    if b == 32 and c == 32:
-        return ('k', 32, 32)
-    return ('k', b, c)
-
-
 def lines(glyph1, glyph32, pairs, spaced, runs, left_out):
     out = []
     for c in sorted(glyph1):
@@ -122,7 +116,7 @@ def pen_at(values, ligatures, text, size, height=builder_exact.HEIGHT, em=builde
     for i, unit in enumerate(units):
         if i and i != first:
             left = units[i - 1]
-            kern = ligatures[unit][1] if left == unit and unit in ligatures else values.get(kern_key(ord(left[-1]), ord(unit[0])), 0)
+            kern = ligatures[unit][1] if left == unit and unit in ligatures else values.get(('k', ord(left[-1]), ord(unit[0])), 0)
             kern = (own or {}).get((left, ord(unit[0])), kern)
             total += kern * shaper // em
         advance = ligatures[unit][0] if unit in ligatures else values.get(('a', ord(unit)), 0)
@@ -165,10 +159,8 @@ def face_data(values, ligatures, height=builder_exact.HEIGHT, em=builder_exact.E
 
 
 def read_sizes(weight):
-    """{code or ligature: its widths alone at TextSize 1 to 100} and the recording's name; nothing where a weight has none"""
+    """{code or ligature: its widths alone at TextSize 1 to 100} and the recording's name"""
     path = os.path.join(INPUT, f'sizes-{weight.lower()}.txt')
-    if not os.path.exists(path):
-        return {}, []
     text = open(path, encoding='utf-8').read()
     rows = [line.split() for line in text.splitlines() if line.startswith('sizes ')]
     return {p[1]: list(map(int, p[2:])) for p in rows}, re.findall(r'recording (\S+)', text)

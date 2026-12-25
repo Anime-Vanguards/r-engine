@@ -17,7 +17,7 @@ use std::path::Path;
 
 use crate::{
     launch::Host,
-    loopback_tests::run_pair,
+    loopback_tests::{has, run_pair, scratch},
     record::run,
 };
 
@@ -32,14 +32,6 @@ fn lines(summary: &serde_json::Value) -> Vec<String> {
             format!("{}{user} {}: {}", line["side"].as_str().unwrap_or("-"), line["kind"].as_str().unwrap_or("?"), line["message"].as_str().unwrap_or(""))
         })
         .collect()
-}
-
-fn has(lines: &[String], wanted: &str) -> bool {
-    lines.iter().any(|line| line == wanted)
-}
-
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
 }
 
 /// Adding a second focus to one player must leave the other player's view alone. The streamed
@@ -433,8 +425,7 @@ return {
 }
 
 /// The PlayerGui of a player a harness lets in with no client of its own (Context.Join(profile)), before the join or after it, is
-/// out of every client's view as another client's player's is: a lone client's as a roster's (backlog LB-ONE-CLIENT-GUIS: a lone
-/// client was sent it whole, at the join and after)
+/// out of every client's view as another client's player's is: a lone client's as a roster's
 #[test]
 fn a_player_with_no_client_keeps_its_gui_from_every_client() {
     let harness = r##"
@@ -991,6 +982,31 @@ return {
     assert!(swing > 0.3, "B's arm moved {swing}: {arm}");
 }
 
+/// In front of a harness: `Character(UserId)`, a player's character once it has its hand
+const CHARACTER_OF: &str = r##"
+local Players = game:GetService("Players")
+local function Character(UserId)
+	local Player = Players:GetPlayerByUserId(UserId)
+	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand")) do
+		task.wait()
+		Player = Players:GetPlayerByUserId(UserId)
+	end
+	return Player.Character
+end"##;
+
+/// In front of a harness: `Character()`, the character of a client's own player or of a server's one, with its hand and
+/// Humanoid, and the player
+const OWN_CHARACTER: &str = r##"
+local Players = game:GetService("Players")
+local function Character()
+	local Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand") and Player.Character:FindFirstChildOfClass("Humanoid")) do
+		task.wait()
+		Player = Players.LocalPlayer or Players:GetPlayers()[1]
+	end
+	return Player.Character, Player
+end"##;
+
 /// A player's own tool is gripped by its client (services/tools.rs "Who makes it"): the server's copy of the client's grip is paired
 /// with it, so the owner holds one grip and takes the server's writes to it, and the session's other clients take the copy whole;
 /// the tool leaving takes every side's grip away
@@ -998,8 +1014,7 @@ return {
 fn a_clients_own_grip_reaches_its_server_and_the_other_clients() {
     let summary = run_pair(
         "grips",
-        r##"
-local Players = game:GetService("Players")
+        &[CHARACTER_OF, r##"
 local function Grips(Model)
 	local Found = {}
 	for _, X in Model:GetDescendants() do
@@ -1008,14 +1023,6 @@ local function Grips(Model)
 		end
 	end
 	return #Found .. (if #Found > 0 then " " .. table.concat(Found, "; ") else "")
-end
-local function Character(UserId)
-	local Player = Players:GetPlayerByUserId(UserId)
-	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand")) do
-		task.wait()
-		Player = Players:GetPlayerByUserId(UserId)
-	end
-	return Player.Character
 end
 return {
 	Server = function(Context)
@@ -1064,7 +1071,7 @@ return {
 		end
 	end,
 }
-"##,
+"##].concat(),
         None,
         &["--seconds", "4", "--client-profile", r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"}}]"#],
     );
@@ -1084,16 +1091,7 @@ return {
 fn a_clients_wait_for_equipped_takes_the_next_equip() {
     let summary = run_pair(
         "equipped-wait",
-        r##"
-local Players = game:GetService("Players")
-local function Character()
-	local Player = Players.LocalPlayer or Players:GetPlayers()[1]
-	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand") and Player.Character:FindFirstChildOfClass("Humanoid")) do
-		task.wait()
-		Player = Players.LocalPlayer or Players:GetPlayers()[1]
-	end
-	return Player.Character, Player
-end
+        &[OWN_CHARACTER, r##"
 return {
 	Server = function()
 		local C, Player = Character()
@@ -1139,7 +1137,7 @@ return {
 		print("@done")
 	end,
 }
-"##,
+"##].concat(),
         None,
         &["--seconds", "4"],
     );
@@ -1157,16 +1155,7 @@ return {
 fn a_clients_grip_arrives_beside_what_it_fires_from_equipped() {
     let summary = run_pair(
         "grip-beside",
-        r##"
-local Players = game:GetService("Players")
-local function Character()
-	local Player = Players.LocalPlayer or Players:GetPlayers()[1]
-	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand") and Player.Character:FindFirstChildOfClass("Humanoid")) do
-		task.wait()
-		Player = Players.LocalPlayer or Players:GetPlayers()[1]
-	end
-	return Player.Character, Player
-end
+        &[OWN_CHARACTER, r##"
 return {
 	Server = function()
 		local Heard = Instance.new("RemoteEvent")
@@ -1211,7 +1200,7 @@ return {
 		end)
 	end,
 }
-"##,
+"##].concat(),
         None,
         &["--seconds", "4"],
     );
@@ -1229,16 +1218,7 @@ return {
 fn a_clients_own_tool_moves_reach_its_server_and_the_other_clients() {
     let summary = run_pair(
         "client-tools",
-        r##"
-local Players = game:GetService("Players")
-local function Character(UserId)
-	local Player = Players:GetPlayerByUserId(UserId)
-	while not (Player and Player.Character and Player.Character:FindFirstChild("RightHand")) do
-		task.wait()
-		Player = Players:GetPlayerByUserId(UserId)
-	end
-	return Player.Character
-end
+        &[CHARACTER_OF, r##"
 local function Where(Tool)
 	return if Tool.Parent then Tool.Parent.ClassName else "nil"
 end
@@ -1311,7 +1291,7 @@ return {
 		end
 	end,
 }
-"##,
+"##].concat(),
         None,
         &["--seconds", "4", "--client-profile", r#"[{"identity":{"userId":1,"name":"A"}},{"identity":{"userId":2,"name":"B"}}]"#],
     );

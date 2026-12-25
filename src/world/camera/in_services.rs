@@ -2,12 +2,12 @@
 
 use super::*;
 use crate::lua::convert;
-use crate::lua::instance_id;
 use glam::Vec3;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 use super::super::method;
+use crate::lua::instance_id;
 
 /// Makes `camera` the CurrentCamera (none for nil). When that changes it, every other Camera that is a child of the Workspace is
 /// parented to nil, in child order, after the Workspace's Changed (in play mode: edit mode keeps the plain write).

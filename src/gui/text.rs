@@ -29,17 +29,6 @@ pub enum Truncate {
     SplitWord,
 }
 
-impl Truncate {
-    /// Enum.TextTruncate item name ("AtEnd", "SplitWord"; anything else is none).
-    pub fn from_name(name: &str) -> Truncate {
-        match name {
-            "AtEnd" => Truncate::AtEnd,
-            "SplitWord" => Truncate::SplitWord,
-            _ => Truncate::None,
-        }
-    }
-}
-
 /// Enum.TextDirection: the base direction a text's paragraphs are ordered in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum TextDirection {

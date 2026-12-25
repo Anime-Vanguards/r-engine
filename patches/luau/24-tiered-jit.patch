@@ -135,10 +135,10 @@ index 5764ef1..91df81b 100644
  // clang-format on
  
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index f4beef7..06bd57c 100644
+index a30d67d..cfcc286 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -2987,18 +2987,46 @@ reentry:
+@@ -2979,18 +2979,46 @@ reentry:
              {
                  Proto* p = L->ci->p;
  
@@ -193,7 +193,7 @@ index f4beef7..06bd57c 100644
                  }
  
                  LUAU_ASSERT(p->execdata);
-@@ -4267,6 +4295,17 @@ int luau_precall(lua_State* L, StkId func, int nresults)
+@@ -4259,6 +4287,17 @@ int luau_precall(lua_State* L, StkId func, int nresults)
  
          if (p->exectarget != 0 && p->execdata)
              ci->flags = LUA_CALLINFO_NATIVE;
@@ -209,8 +209,8 @@ index f4beef7..06bd57c 100644
 +            }
 +        }
  
-         // a host's profile samples calls here (lprofile.cpp luaP_callenter)
          if (LUAU_UNLIKELY(L->global->profilecalls))
+             luaP_callenter(L);
 diff --git a/luau/VM/src/lvmload.cpp b/luau/VM/src/lvmload.cpp
 index 9ea9591..a7f870d 100644
 --- a/luau/VM/src/lvmload.cpp

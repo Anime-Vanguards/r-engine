@@ -728,14 +728,6 @@ impl Moving {
     }
 }
 
-/// What a [`refresh_attached`] changed: the parts whose lists of active joints the joint left.
-#[derive(Default)]
-#[doc(hidden)]
-pub struct Refreshed {
-    #[doc(hidden)]
-    pub left: Option<[InstanceId; 2]>,
-}
-
 #[derive(Clone, Copy, Default)]
 #[doc(hidden)]
 pub struct SiblingOrder {

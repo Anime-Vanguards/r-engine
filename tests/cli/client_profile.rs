@@ -3,18 +3,9 @@
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-use std::{
-    path::Path,
-    process::Command,
-};
+use std::{path::Path, process::Command};
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let root = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
-    root
-}
+use crate::common::scratch;
 
 fn job(root: &Path, harness: &Path, id: &str, extra: &[&str]) -> serde_json::Value {
     let mut args: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.join("empty").to_string_lossy(), "--mode", "play", "--seconds", "1"]

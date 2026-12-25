@@ -68,15 +68,10 @@ impl Bounds {
     pub fn finite(self) -> bool { self.lo.is_finite() && self.hi.is_finite() }
     fn area(self) -> f32 { let d = self.hi - self.lo; d.x * d.y + d.x * d.z + d.y * d.z }
     pub fn join(self, other: Self) -> Self { Self { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) } }
-    pub fn meets(self, b: Self) -> bool { self.overlaps(b) }
-    #[doc(hidden)]
     pub fn overlaps(self, b: Self) -> bool { self.lo.cmple(b.hi).all() && b.lo.cmple(self.hi).all() }
     #[doc(hidden)]
     pub fn contains(self, b: Self) -> bool { self.lo.cmple(b.lo).all() && self.hi.cmpge(b.hi).all() }
 
-    pub fn of_collider(shape: &Collider) -> Self { Self::of(shape) }
-
-    #[doc(hidden)]
     #[inline]
     pub fn of(shape: &Collider) -> Self {
         Self::at(shape.pose, shape.centre, shape.half)

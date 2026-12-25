@@ -5,8 +5,6 @@
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
@@ -86,11 +84,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 
     #[test]
     fn movers_allocate_nothing_per_frame_after_their_rows_are_warm() {
-        let make = || {
-            let options = Options { physics: true, ..options(RunContext::Server) };
-            Emulator::start(Engine::new(options).unwrap(), &ProjectSpec::default()).unwrap()
-        };
-        let (free, driven) = (make(), make());
+        let (free, driven) = (physics_server(), physics_server());
         let bodies = r#"
             workspace.Gravity = 0
             local classes = {
@@ -169,6 +163,11 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
         Emulator::start(Engine::new(options(context)).unwrap(), &ProjectSpec::default()).unwrap()
     }
 
+    fn physics_server() -> Emulator {
+        let options = Options { physics: true, ..options(RunContext::Server) };
+        Emulator::start(Engine::new(options).unwrap(), &ProjectSpec::default()).unwrap()
+    }
+
     fn pair() -> Emulator {
         let client = loopback::start(&Engine::new, &options(RunContext::Loopback), &ProjectSpec::default(), loopback::Spec::default(), &|_, _| {}).unwrap();
         no_characters(&client);
@@ -218,11 +217,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 
     #[test]
     fn humanoid_walking_and_sleeping_allocate_nothing_per_frame() {
-        let make = || {
-            let opts = Options { physics: true, ..options(RunContext::Server) };
-            Emulator::start(Engine::new(opts).unwrap(), &ProjectSpec::default()).unwrap()
-        };
-        let (empty, rig) = (make(), make());
+        let (empty, rig) = (physics_server(), physics_server());
         run(&rig, "Rider", r#"
             local floor = Instance.new("Part")
             floor.Size, floor.Position, floor.Anchored = Vector3.new(400, 1, 24), Vector3.new(0, -0.5, 0), true
@@ -313,11 +308,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 
     #[test]
     fn articulated_sleeping_and_driven_chains_reuse_step_storage() {
-        let make = || {
-            let opts = Options { physics: true, ..options(RunContext::Server) };
-            Emulator::start(Engine::new(opts).unwrap(), &ProjectSpec::default()).unwrap()
-        };
-        let (empty, chain) = (make(), make());
+        let (empty, chain) = (physics_server(), physics_server());
         run(&chain, "HingeChain", r#"
             workspace.Gravity = 0
             local previous

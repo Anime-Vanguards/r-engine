@@ -3,15 +3,11 @@
 use super::*;
 use crate::Engine;
 use crate::value::Value;
-use super::super::terrain::voxels_on;
 
 /// Gives the run's Terrain the cells its place saved, once everything a project mounts is there. Bytes that are not whole, or of
 /// another format, or that hold more than [`MOST`] chunks, give no cell and a warning.
 #[doc(hidden)]
 pub fn load(engine: &Engine) {
-    if !voxels_on() {
-        return;
-    }
     let reflection = &engine.reflection;
     let (Some(class), Some(property)) = (reflection.class_id("Terrain"), reflection.name_id("SmoothGrid")) else { return };
     let mut state = engine.state.borrow_mut();

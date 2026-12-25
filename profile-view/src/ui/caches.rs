@@ -38,13 +38,7 @@ pub fn order(app: &App) -> Vec<usize> {
         let site = &caches.sites[i];
         match app.caches.sort {
             CacheSort::Misses => site.missed(),
-            CacheSort::Rate => {
-                if site.lookups() > 0.0 {
-                    site.missed() / site.lookups()
-                } else {
-                    0.0
-                }
-            }
+            CacheSort::Rate => site.missed() / site.lookups(),
             CacheSort::Runs => site.runs(),
         }
     };
@@ -118,7 +112,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let rows_shown = parts[1].height.saturating_sub(3) as usize;
     list.fit(order.len(), rows_shown);
     let scroll = if order.len() > rows_shown { format!("{}-{} of {}", fmt::grouped((list.offset + 1) as f64), fmt::grouped((list.offset + rows_shown).min(order.len()) as f64), fmt::grouped(order.len() as f64)) } else { String::new() };
-    let block = kit::bottom(kit::note_right(kit::panel(theme, "Call sites", &format!("{} · {sort}", fmt::grouped(order.len() as f64)), true), theme, &scroll), super::legend(app, theme, area.width));
+    let block = kit::note_right(kit::panel(theme, "Call sites", &format!("{} · {sort}", fmt::grouped(order.len() as f64)), true), theme, &scroll).title_bottom(super::legend(app, theme, area.width));
     let inner = kit::draw_panel(buf, parts[1], block);
     if order.is_empty() {
         kit::empty(buf, inner, theme, if app.caches.sort == CacheSort::Runs { "none" } else { "no misses (s: by lookups)" });

@@ -132,8 +132,6 @@ impl Keys {
         if super::articulated::rotate_hinge() {
             names.extend(self.rotate);
         }
-        names.sort_unstable();
-        names.dedup();
         names
     }
 }

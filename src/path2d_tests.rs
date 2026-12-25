@@ -17,47 +17,11 @@ use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 
 use super::{
-    Engine, Options,
-    lua::{self as engine_lua, globals::CallOutcome},
+    lua as engine_lua,
     path2d::{self, ControlPoint, Curve, Frame, Segment},
-    scheduler,
+    test_script::{run_fresh as run, run_until as run_in},
 };
-
-#[inline(never)]
-fn start() -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
-
-/// Runs `source` as a script, then the clock to `until`: the output lines ("kind: message").
-#[inline(never)]
-fn run_in(lua: &Lua, engine: &Rc<Engine>, source: &str, until: f64) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    scheduler::run_until(lua, engine, until).unwrap();
-    // (then to the script's end: what follows a wait past `until` is checked too)
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
-    engine.state.borrow().output.entries.iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect()
-}
-
-#[inline(never)]
-fn run(source: &str) -> Vec<String> {
-    let (lua, engine) = start();
-    run_in(&lua, &engine, source, 0.2)
-}
+use r_engine_test_help::world::tests::start;
 
 /// The lines a script printed, without the "print: " before each.
 #[inline(never)]
@@ -562,19 +526,20 @@ fn a_curve_is_lines_quadratics_and_cubics_by_its_handles() {
     assert_eq!(path2d::margin(10.0), 5.5);
 }
 
+/// An open curve of offset-only points (position, left and right tangent) under a 1 by 1 frame at the origin
+fn curve(points: &[[i32; 6]]) -> Curve {
+    let points: Vec<ControlPoint> = points
+        .iter()
+        .map(|p| ControlPoint { position: udim2(0.0, p[0], 0.0, p[1]), left: udim2(0.0, p[2], 0.0, p[3]), right: udim2(0.0, p[4], 0.0, p[5]) })
+        .collect();
+    Curve::new(&points, false, &Frame::new([0.0, 0.0], [1.0, 1.0]))
+}
+
 /// By length the client walks each curved segment in 32 float32 Runge-Kutta steps and answers wherever the walk
 /// ends. Every number is Studio 0.747's (`%.9g`), on offset-only points under a 1 by 1 frame at the origin.
 #[test]
 #[allow(clippy::excessive_precision)] // (the numbers as Studio prints them)
 fn by_length_the_walk_ends_where_roblox_ends() {
-    let frame = Frame::new([0.0, 0.0], [1.0, 1.0]);
-    let curve = |points: &[[i32; 6]]| {
-        let points: Vec<ControlPoint> = points
-            .iter()
-            .map(|p| ControlPoint { position: udim2(0.0, p[0], 0.0, p[1]), left: udim2(0.0, p[2], 0.0, p[3]), right: udim2(0.0, p[4], 0.0, p[5]) })
-            .collect();
-        Curve::new(&points, false, &frame)
-    };
     let at = |curve: &Curve, t: f32| {
         let (index, local) = curve.locate_by_length(t).unwrap();
         let (position, tangent) = (curve.segments[index].position(local), curve.segments[index].tangent(local));
@@ -616,14 +581,6 @@ fn by_length_the_walk_ends_where_roblox_ends() {
 #[test]
 #[allow(clippy::excessive_precision)] // (the numbers as Studio prints them)
 fn lengths_and_inner_bounds_end_in_roblox_digits() {
-    let frame = Frame::new([0.0, 0.0], [1.0, 1.0]);
-    let curve = |points: &[[i32; 6]]| {
-        let points: Vec<ControlPoint> = points
-            .iter()
-            .map(|p| ControlPoint { position: udim2(0.0, p[0], 0.0, p[1]), left: udim2(0.0, p[2], 0.0, p[3]), right: udim2(0.0, p[4], 0.0, p[5]) })
-            .collect();
-        Curve::new(&points, false, &frame)
-    };
     // a quadratic that turns back along its own line, 24 down and 6 up: measured from its start the points near
     // the turn are finer than from the screen's corner, and the sum falls short of 30 by what that leaves
     let back = curve(&[[13, -16, 0, 0, 0, -36], [13, -34, 0, 0, 0, 0]]);
@@ -641,8 +598,6 @@ fn lengths_and_inner_bounds_end_in_roblox_digits() {
     assert_eq!(large.bounds(), Some(([-262.0, -258.23114], [341.613342, -173.369263])));
 }
 
-/// What follows a wait in a test script runs and is checked: the helper steps frames until the script ends (an assert after a
-/// wait past the helper's clock used to pass unchecked, the call left waiting).
 /// A path queried again and again answers from the curve its last query made, and makes it again when what the curve
 /// was made of changes: its points, its closing, its parent. Every answer of a long-lived path, asked three times in
 /// each state, is the answer of a path just made in that state. And a curve's kept lengths walk as the curve's own.
@@ -731,6 +686,8 @@ fn a_path_queried_again_answers_as_one_made_anew() {
     }
 }
 
+/// What follows a wait in a test script runs and is checked: the helper steps frames until the script ends (an assert after a
+/// wait past the helper's clock used to pass unchecked, the call left waiting).
 #[test]
 #[should_panic(expected = "checked after the wait")]
 fn a_test_script_is_checked_after_it_waits() {

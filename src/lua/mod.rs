@@ -1,6 +1,5 @@
 //! The Luau-facing engine API: Instance userdata, engine datatypes, globals, per-script
-//! environments and require (ports of `runtime/engine/globals.luau`, `modules.luau`, the
-//! metatable half of `instance.luau` and `init.luau`'s Engine.Start).
+//! environments and require.
 //!
 //! Engine functions answer a call protocol: a Rust function returns its values, or a marker that makes the C function a script
 //! called (lua/cfunction.rs, one named C function per engine function, as a client's are) raise a string error at the right
@@ -145,9 +144,11 @@ use super::{
 };
 
 #[doc(hidden)]
+pub use r_engine_base::lua::in_base;
+#[doc(hidden)]
 pub use r_engine_luacore::lua::in_luacore;
 use in_luacore::ENV_INDEX_CHAIN;
-pub use in_luacore::{Flow, NOT_YIELDABLE, NOT_YIELDABLE_WAIT, Prelude, Ret, encode, lock_metatable, none, raise, raise_at_caller, raise_plain, refuse_unyieldable, script_chunk, script_position, script_position_on, script_traceback, script_traceback_on, signal_marker, signal_marker_ptr, strip_callback_tracebacks, values, yieldable};
+pub use in_luacore::{Flow, NOT_YIELDABLE, NOT_YIELDABLE_WAIT, Prelude, Ret, encode, lock_metatable, none, raise, raise_at_caller, refuse_unyieldable, script_chunk, script_position, script_position_on, script_traceback, script_traceback_on, signal_marker, signal_marker_ptr, strip_callback_tracebacks, values, yieldable};
 #[doc(hidden)]
 pub use in_luacore::lua_fn;
 
@@ -195,11 +196,6 @@ pub struct LuaRefs {
     /// (lua/stubs.rs R.RunAs)
     #[doc(hidden)]
     pub request_thread: Option<(usize, LuaThread)>,
-    /// Signal / connection member functions
-    pub signal_members: Option<LuaTable>,
-    pub connection_members: Option<LuaTable>,
-    pub enum_members: Option<LuaTable>,
-    pub enum_item_is_a: Option<LuaFunction>,
     /// Lune's `coroutine.close` (task.cancel)
     pub coroutine_close: Option<LuaFunction>,
     /// `math.randomseed`
@@ -226,6 +222,7 @@ impl Engine {
         self.lua.borrow().prelude.clone().expect("prelude not loaded")
     }
 }
+
 
 /// `debug.traceback(thread)` (diagnostics only).
 pub fn traceback(lua: &Lua, thread: &LuaThread) -> Option<String> {
@@ -368,17 +365,7 @@ pub fn typeof_value(engine: &Engine, value: &LuaValue) -> String {
     }
 }
 
-/// The (cached) userdata of an instance.
-#[inline]
-pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaValue> {
-    raw::instance_value(lua, engine, id)
-}
-
-/// The instance a script value is, if any (no Lua call).
-#[inline]
-pub fn instance_id(value: &LuaValue) -> Option<InstanceId> {
-    raw::instance_id(value)
-}
+pub use raw::{instance_id, instance_value};
 
 pub fn enum_item_value(lua: &Lua, engine: &Engine, item: EnumItemId) -> LuaResult<LuaValue> {
     // With the raw Instance API, enum item userdata live in its Luau table (as `signal_value` keeps signals):

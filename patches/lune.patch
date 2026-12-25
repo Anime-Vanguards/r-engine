@@ -1,45 +1,3 @@
-diff --git a/Cargo.lock b/Cargo.lock
-index bd3dcd8..02fb56f 100644
---- a/Cargo.lock
-+++ b/Cargo.lock
-@@ -1660,8 +1660,6 @@ dependencies = [
- [[package]]
- name = "luau0-src"
- version = "0.15.9+luau694"
--source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "71a02a835f81c2bbf5edd17b595a7927fa0c91002b11f5bc1d2402d0ac392ed7"
- dependencies = [
-  "cc",
- ]
-diff --git a/Cargo.toml b/Cargo.toml
-index 221a0fb..067639f 100644
---- a/Cargo.toml
-+++ b/Cargo.toml
-@@ -62,3 +62,6 @@ module_inception = { level = "allow", priority = 1 }
- module_name_repetitions = { level = "allow", priority = 1 }
- needless_pass_by_value = { level = "allow", priority = 1 }
- wildcard_imports = { level = "allow", priority = 1 }
-+
-+[patch.crates-io]
-+luau0-src = { path = '../luau0-src' }
-diff --git a/crates/lune/src/rt/runtime.rs b/crates/lune/src/rt/runtime.rs
-index b6a4543..f1d1a77 100644
---- a/crates/lune/src/rt/runtime.rs
-+++ b/crates/lune/src/rt/runtime.rs
-@@ -85,6 +85,13 @@ impl Runtime {
-     pub fn new() -> LuaResult<Self> {
-         let lua = Lua::new();
- 
-+        // Runtime helpers execute on every frame; retain local type metadata for native codegen.
-+        lua.set_compiler(
-+            mlua::Compiler::new()
-+                .set_optimization_level(2)
-+                .set_type_info_level(1),
-+        );
-+
-         let sched = Scheduler::new(lua.clone());
-         let fns = Functions::new(lua.clone()).expect("has scheduler");
- 
 diff --git a/crates/lune-roblox/Cargo.toml b/crates/lune-roblox/Cargo.toml
 index d31d23e..f728d30 100644
 --- a/crates/lune-roblox/Cargo.toml
@@ -222,12 +180,12 @@ index 9ff5d42..478b574 100644
 +        vector3int16 => Vector3int16,
 +    );
 +}
-diff --git a/b/crates/lune-roblox/src/datatypes/script_error.rs b/crates/lune-roblox/src/datatypes/script_error.rs
+diff --git a/crates/lune-roblox/src/datatypes/script_error.rs b/crates/lune-roblox/src/datatypes/script_error.rs
 new file mode 100644
-index 0000000..beec861
+index 0000000..3ccbbd8
 --- /dev/null
 +++ b/crates/lune-roblox/src/datatypes/script_error.rs
-@@ -0,0 +1,706 @@
+@@ -0,0 +1,673 @@
 +//! Datatype errors as a script sees them in a Roblox client (measured in a playing client, Studio 0.747: r-engine's
 +//! tools/parity/probes/datatype_errors.luau): a plain string, after the calling line's position where the client's Luau
 +//! checks raise it (`invalid argument #2 (Vector2 expected, got number)`), alone where its reflection raises it
@@ -507,11 +465,6 @@ index 0000000..beec861
 +    }
 +}
 +
-+/// The value at `index` (0-based) of a call's arguments, None past the last one passed.
-+pub fn arg(args: &LuaMultiValue, index: usize) -> Option<&LuaValue> {
-+    args.get(index)
-+}
-+
 +/// The userdata of type `T` a value is, if it is one.
 +pub fn userdata_of<T: LuaUserData + 'static>(value: Option<&LuaValue>) -> Option<LuaUserDataRef<T>> {
 +    match value {
@@ -553,14 +506,6 @@ index 0000000..beec861
 +/// Missing argument `index` (1-based) of a method: names `method` on a `.` call and omits it on a `:` call.
 +pub fn missing_method_arg(index: usize, method: &str, expected: &str) -> LuaError {
 +    missing_argument(index, (!is_namecall()).then_some(method), expected)
-+}
-+
-+/// Argument `index` (1-based, self being 1) of a method a client checks in Luau, as a `:` call reports it (no name).
-+pub fn luau_arg<T: LuaUserData + 'static>(args: &LuaMultiValue, index: usize, type_name: &str) -> LuaResult<LuaUserDataRef<T>> {
-+    match args.get(index - 1) {
-+        None => Err(missing_argument(index, None, type_name)),
-+        Some(value) => userdata_of::<T>(Some(value)).ok_or_else(|| invalid_argument(index, None, type_name, value)),
-+    }
 +}
 +
 +/// Argument `index` (1-based) a client's reflection casts to `to`: `Argument <index> missing or nil`, `Unable to cast
@@ -612,41 +557,27 @@ index 0000000..beec861
 +/// UDim`, the key quoted and a number key too (`'1'`), in a type without (UDim, Rect, Vector3int16, NumberRange, ...);
 +/// any other key (a number in the first kind) is `invalid argument #2 (string expected, got number)` from the calling
 +/// line. It is the type's `__index` meta field, which mlua's own `__index` reaches only once the type's fields and
-+/// methods have no such key: for a type with methods a table (mlua puts the methods in it) whose own `__index` raises,
-+/// for one without a function, so a member that exists is read through the same Luau as before.
++/// methods have no such key: a function here, for a type without methods ([`MethodMembers`] is for one with them), so a
++/// member that exists is read through the same Luau as before.
 +pub struct UnknownMembers {
 +    type_name: &'static str,
-+    methods: bool,
 +}
 +
 +impl UnknownMembers {
-+    /// A type with methods (or fields of a fixed value)
-+    pub fn with_methods(type_name: &'static str) -> Self {
-+        Self { type_name, methods: true }
-+    }
-+
 +    /// A type with field getters only
 +    pub fn without_methods(type_name: &'static str) -> Self {
-+        Self { type_name, methods: false }
++        Self { type_name }
 +    }
 +}
 +
 +impl IntoLua for UnknownMembers {
 +    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-+        let function = if self.methods { unknown_member as ffi::lua_CFunction } else { unknown_member_quoted };
 +        let raise = unsafe {
 +            lua.exec_raw::<LuaFunction>(self.type_name, |state| {
-+                ffi::lua_pushcclosurek(state, function, c"__index".as_ptr(), 1, None);
++                ffi::lua_pushcclosurek(state, unknown_member_quoted, c"__index".as_ptr(), 1, None);
 +            })?
 +        };
-+        if !self.methods {
-+            return Ok(LuaValue::Function(raise));
-+        }
-+        let methods = lua.create_table()?;
-+        let meta = lua.create_table()?;
-+        meta.raw_set("__index", raise)?;
-+        methods.set_metatable(Some(meta))?;
-+        Ok(LuaValue::Table(methods))
++        Ok(LuaValue::Function(raise))
 +    }
 +}
 +
@@ -846,13 +777,14 @@ index 0000000..beec861
 +    unsafe { lua_workhostnanos(state, MEMBER_MISSED_NANOS) }
 +}
 +
-+/// `__index` of a type with methods' method table (the table, the key)
-+unsafe extern "C-unwind" fn unknown_member(state: *mut ffi::lua_State) -> std::ffi::c_int {
++/// Raises what reading a missing member raises (the key at 2): `quoted` for a type without methods.
++unsafe fn missing_member(state: *mut ffi::lua_State, quoted: bool) -> ! {
 +    unsafe {
-+        let message = match member_key(state, false) {
++        let message = match member_key(state, quoted) {
 +            Some(key) => {
 +                charge_missed_member(state);
-+                format!("{key} is not a valid member of {}", upvalue_name(state))
++                let quote = if quoted { "'" } else { "" };
++                format!("{quote}{key}{quote} is not a valid member of {}", upvalue_name(state))
 +            }
 +            None => {
 +                let message = format!("invalid argument #2 (string expected, got {})", type_name_at(state, 2));
@@ -863,21 +795,14 @@ index 0000000..beec861
 +    }
 +}
 +
++/// `__index` of a type with methods' method table (the table, the key)
++unsafe extern "C-unwind" fn unknown_member(state: *mut ffi::lua_State) -> std::ffi::c_int {
++    unsafe { missing_member(state, false) }
++}
++
 +/// `__index` fallback of a type without methods (the value, the key)
 +unsafe extern "C-unwind" fn unknown_member_quoted(state: *mut ffi::lua_State) -> std::ffi::c_int {
-+    unsafe {
-+        let message = match member_key(state, true) {
-+            Some(key) => {
-+                charge_missed_member(state);
-+                format!("'{key}' is not a valid member of {}", upvalue_name(state))
-+            }
-+            None => {
-+                let message = format!("invalid argument #2 (string expected, got {})", type_name_at(state, 2));
-+                raise_script(state, message, true)
-+            }
-+        };
-+        raise_script(state, message, false)
-+    }
++    unsafe { missing_member(state, true) }
 +}
 +
 +/// `attempt to <verb> a <T> with an incompatible value type or nil`, without a position: what a client's `*`, `/` and
@@ -935,7 +860,7 @@ index 0000000..beec861
 +    }
 +}
 diff --git a/crates/lune-roblox/src/datatypes/types/brick_color.rs b/crates/lune-roblox/src/datatypes/types/brick_color.rs
-index 8cec57a..6644767 100644
+index 8cec57a..b3d3e93 100644
 --- a/crates/lune-roblox/src/datatypes/types/brick_color.rs
 +++ b/crates/lune-roblox/src/datatypes/types/brick_color.rs
 @@ -9,6 +9,9 @@ use lune_utils::TableBuilder;
@@ -1047,13 +972,11 @@ index 8cec57a..6644767 100644
              .with_function("palette", brick_color_palette)?
              .with_function("random", brick_color_random)?;
  
-@@ -81,14 +114,19 @@ impl LuaExportsTable for BrickColor {
+@@ -81,14 +114,17 @@ impl LuaExportsTable for BrickColor {
  
  impl LuaUserData for BrickColor {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("BrickColor"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("BrickColor"));
 +        // Roblox answers Number / Name and the deprecated number / name, and only the lowercase r / g / b ('R' is not a valid
 +        // member of BrickColor): measured in a client, r-engine's tools/parity/probes/camelcase.luau
@@ -1073,7 +996,7 @@ index 8cec57a..6644767 100644
          fields.add_field_method_get("Color", |_, this| Ok(Color3::from(*this)));
      }
  
-@@ -112,26 +150,29 @@ impl fmt::Display for BrickColor {
+@@ -112,26 +148,29 @@ impl fmt::Display for BrickColor {
  
  impl From<Color3> for BrickColor {
      fn from(value: Color3) -> Self {
@@ -1111,7 +1034,7 @@ index 8cec57a..6644767 100644
      }
  }
  
-@@ -161,8 +202,15 @@ impl From<BrickColorDef> for BrickColor {
+@@ -161,8 +200,15 @@ impl From<BrickColorDef> for BrickColor {
      }
  }
  
@@ -1129,7 +1052,7 @@ index 8cec57a..6644767 100644
  
  fn color_from_number(index: u16) -> BrickColor {
      BRICK_COLOR_VALUES
-@@ -176,34 +224,29 @@ fn color_from_name(name: impl AsRef<str>) -> BrickColor {
+@@ -176,34 +222,29 @@ fn color_from_name(name: impl AsRef<str>) -> BrickColor {
      let name = name.as_ref();
      BRICK_COLOR_VALUES
          .iter()
@@ -1183,7 +1106,7 @@ index 8cec57a..6644767 100644
  }
  
  const BRICK_COLOR_DEFAULT: u16 = 194;
-@@ -380,7 +423,7 @@ const BRICK_COLOR_VALUES: &[(u16, &str, (u8, u8, u8))] = &[
+@@ -380,7 +421,7 @@ const BRICK_COLOR_VALUES: &[(u16, &str, (u8, u8, u8))] = &[
      (358, "Cloudy grey", (171, 168, 158)),
      (359, "Linen", (175, 148, 131)),
      (360, "Copper", (150, 103, 102)),
@@ -1193,10 +1116,10 @@ index 8cec57a..6644767 100644
      (363, "Flint", (105, 102, 92)),
      (364, "Dark taupe", (90, 76, 66)),
 diff --git a/crates/lune-roblox/src/datatypes/types/cframe.rs b/crates/lune-roblox/src/datatypes/types/cframe.rs
-index 5c5511e..f530d57 100644
+index 5c5511e..1eba834 100644
 --- a/crates/lune-roblox/src/datatypes/types/cframe.rs
 +++ b/crates/lune-roblox/src/datatypes/types/cframe.rs
-@@ -3,26 +3,386 @@
+@@ -3,26 +3,356 @@
  use core::fmt;
  use std::ops;
  
@@ -1229,13 +1152,10 @@ index 5c5511e..f530d57 100644
  #[derive(Debug, Clone, Copy, PartialEq)]
  pub struct CFrame(pub Mat4);
  
-+/// What Studio spends on each CFrame operation beyond the instructions that reach it (the loads, the
-+/// call, the loop around it), in nanoseconds, so that the work clock's cost for a CFrame operation in a
-+/// loop is Studio's (an op_cost probe, one body run in a lobby's playtest client and
-+/// in r-engine). Negative where the call alone already counts more than Studio spent on all of it.
 +pub mod price {
 +    //! Nanoseconds beyond what the instructions that reach the operation count (the loads, the call, the loop
-+    //! around it). Each is the lobby playtest client's median of four runs (the op_cost probe's
++    //! around it); negative where the call alone already counts more than Studio spent on all of it.
++    //! Each is the lobby playtest client's median of four runs (the op_cost probe's
 +    //! `datatype` rows, in its client DataModel) less what r-engine counts for the same
 +    //! loop with no price (the VM's own charge for the call: 1.6 for a member, 15.1 for a method, 28-31 for a
 +    //! constructor the prelude wraps). A CFrame the operation returns is a userdata the garbage collector
@@ -1250,11 +1170,6 @@ index 5c5511e..f530d57 100644
 +    //! operations in the op_cost loop of the lobby client read 69, 62 and (not probed). A cut that removes them
 +    //! from per-frame code (a rig's per-frame cuts) is priced from the first set; a loop of thousands of them reads
 +    //! about 40 ns low per operation in r-engine, as the test place's loop does.
-+    //!
-+    //! `:ToObjectSpace`, `:Lerp`, `.Rotation`, `CFrame.Angles` and `CFrame.fromEulerAngles*` follow: the same
-+    //! rig-frame bench (a match place's client, three runs, six readings each, medians in ns): ToObjectSpace 28.9 (24-64),
-+    //! Lerp 66.8 (44-88), Rotation 30.3 (9-66), Angles 28.6 (18-36), fromEulerAnglesXYZ 27.0 (16-34). The op_cost loop of
-+    //! the lobby client reads 71, 110, 63, 87 for the first four, 1.5-3x higher.
 +    //!
 +    //! `:ToWorldSpace`, `:PointToWorldSpace` and `:ToAxisAngle` follow (the same bench, a match place's client, six
 +    //! runs of six readings, medians in ns): ToWorldSpace 26.6 (16-121; the twin of ToObjectSpace, which reads 28.5),
@@ -1527,31 +1442,12 @@ index 5c5511e..f530d57 100644
 +    };
 +}
 +
-+/// A method under each of its names, charged `price` nanoseconds
-+#[allow(unused_macros)]
-+macro_rules! aliased {
-+    ($methods:ident, $price:expr, [$($name:literal),+], $function:expr) => {
-+        $($methods.add_method($name, charged_method($price, $function));)+
-+    };
-+}
-+
-+#[allow(dead_code)]
-+fn charged_method<A, R>(
-+    price: i32,
-+    function: impl Fn(&Lua, &CFrame, A) -> LuaResult<R> + 'static,
-+) -> impl Fn(&Lua, &CFrame, A) -> LuaResult<R> + 'static {
-+    move |lua, this, args| {
-+        charge_host_nanos(lua, price);
-+        function(lua, this, args)
-+    }
-+}
-+
 +/// An Enum.RotationOrder argument (the host's Enum items print as "Enum.RotationOrder.XYZ"; none is XYZ): the
 +/// order's name. Angles go by the letters of the name, x y z. Anything else is a playing client's error, without a
 +/// position (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau): `Invalid type 'KeyCode' for enum
 +/// 'RotationOrder'` for an item of another enum, `Invalid value for enum 'RotationOrder'` for any other value, nil
 +/// passed as one too.
-+fn rotation_order(order: Option<&LuaValue>, function: &str) -> LuaResult<&'static str> {
++fn rotation_order(order: Option<&LuaValue>) -> LuaResult<&'static str> {
 +    let text = match order {
 +        None => String::from("Enum.RotationOrder.XYZ"),
 +        Some(item @ LuaValue::UserData(_)) if type_name(item) == "EnumItem" => {
@@ -1571,10 +1467,7 @@ index 5c5511e..f530d57 100644
 +        Some("ZXY") => "ZXY",
 +        Some("ZYX") => "ZYX",
 +        // (Studio's message for a string: "Invalid value for enum 'RotationOrder'")
-+        _ => {
-+            let _ = function;
-+            return Err(script_error("Invalid value for enum 'RotationOrder'", false));
-+        }
++        _ => return Err(script_error("Invalid value for enum 'RotationOrder'", false)),
 +    })
 +}
 +
@@ -1588,7 +1481,7 @@ index 5c5511e..f530d57 100644
  impl CFrame {
      pub const IDENTITY: Self = Self(Mat4::IDENTITY);
  
-@@ -38,8 +398,47 @@ impl CFrame {
+@@ -38,8 +368,47 @@ impl CFrame {
          )
      }
  
@@ -1637,7 +1530,7 @@ index 5c5511e..f530d57 100644
      }
  }
  
-@@ -48,126 +447,180 @@ impl LuaExportsTable for CFrame {
+@@ -48,126 +417,168 @@ impl LuaExportsTable for CFrame {
  
      #[allow(clippy::too_many_lines)]
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
@@ -1678,10 +1571,18 @@ index 5c5511e..f530d57 100644
  
 -        let cframe_from_euler_angles_yxz = |_: &Lua, (rx, ry, rz): (f32, f32, f32)| {
 -            Ok(CFrame(Mat4::from_euler(EulerRot::YXZ, ry, rx, rz)))
-+        let cframe_from_euler_angles_xyz = move |lua: &Lua, args: LuaMultiValue| {
-+            let (rx, ry, rz) = angles(lua, &args)?;
++        // (the angles checked from the last, then the order: nil passed as one is no order)
++        let cframe_from_euler_angles = |lua: &Lua, args: LuaMultiValue| {
++            let mut angles = [0f32; 3];
++            for index in (1..=3).rev() {
++                angles[index - 1] = match args.get(index - 1) {
++                    None => return Err(missing_argument(index, Some("fromEulerAngles"), "number")),
++                    Some(value) => luau_number(lua, value).ok_or_else(|| invalid_argument(index, Some("fromEulerAngles"), "number", value))? as f32,
++                };
++            }
++            let name = rotation_order(args.get(3))?;
 +            charge_host_nanos(lua, price::ANGLES);
-+            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("XYZ", rx, ry, rz)))
++            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler(name, angles[0], angles[1], angles[2])))
          };
  
 -        let cframe_from_matrix = |_: &Lua,
@@ -1698,39 +1599,14 @@ index 5c5511e..f530d57 100644
 -                    .extend(0.0),
 -                pos.0.extend(1.0),
 -            )))
-+        // (the angles checked from the last, then the order: nil passed as one is no order)
-+        let cframe_from_euler_angles = |lua: &Lua, args: LuaMultiValue| {
-+            let mut angles = [0f32; 3];
-+            for index in (1..=3).rev() {
-+                angles[index - 1] = match args.get(index - 1) {
-+                    None => return Err(missing_argument(index, Some("fromEulerAngles"), "number")),
-+                    Some(value) => luau_number(lua, value).ok_or_else(|| invalid_argument(index, Some("fromEulerAngles"), "number", value))? as f32,
-+                };
-+            }
-+            let name = rotation_order(args.get(3), "fromEulerAngles")?;
-+            charge_host_nanos(lua, price::ANGLES);
-+            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler(name, angles[0], angles[1], angles[2])))
-         };
- 
--        let cframe_from_orientation = |_: &Lua, (rx, ry, rz): (f32, f32, f32)| {
--            Ok(CFrame(Mat4::from_euler(EulerRot::YXZ, ry, rx, rz)))
 +        let cframe_from_euler_angles_yxz = move |lua: &Lua, args: LuaMultiValue| {
 +            let (rx, ry, rz) = angles(lua, &args)?;
 +            charge_host_nanos(lua, price::ANGLES);
 +            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("YXZ", rx, ry, rz)))
          };
  
--        let cframe_look_at = |_: &Lua,
--                              (from, to, up): (
--            LuaUserDataRef<Vector3>,
--            LuaUserDataRef<Vector3>,
--            Option<LuaUserDataRef<Vector3>>,
--        )| {
--            Ok(CFrame(look_at(
--                from.0,
--                to.0,
--                up.as_deref().unwrap_or(&Vector3(Vec3::Y)).0,
--            )))
+-        let cframe_from_orientation = |_: &Lua, (rx, ry, rz): (f32, f32, f32)| {
+-            Ok(CFrame(Mat4::from_euler(EulerRot::YXZ, ry, rx, rz)))
 +        let cframe_from_matrix = |lua: &Lua, args: LuaMultiValue| {
 +            let pos = vector_arg(lua, &args, 1, "fromMatrix")?;
 +            let rx = vector_arg(lua, &args, 2, "fromMatrix")?;
@@ -1750,6 +1626,25 @@ index 5c5511e..f530d57 100644
 +            Ok(CFrame::from_parts(array(pos), f32m::from_columns(array(rx), array(ry), z)))
          };
  
+-        let cframe_look_at = |_: &Lua,
+-                              (from, to, up): (
+-            LuaUserDataRef<Vector3>,
+-            LuaUserDataRef<Vector3>,
+-            Option<LuaUserDataRef<Vector3>>,
+-        )| {
+-            Ok(CFrame(look_at(
+-                from.0,
+-                to.0,
+-                up.as_deref().unwrap_or(&Vector3(Vec3::Y)).0,
+-            )))
++        // (types::float32 `rotation_between`: the vectors as given, measured to the bit in a playing client)
++        let cframe_from_rotation_between_vectors = |lua: &Lua, args: LuaMultiValue| {
++            let a = vector_arg(lua, &args, 1, "fromRotationBetweenVectors")?;
++            let b = vector_arg(lua, &args, 2, "fromRotationBetweenVectors")?;
++            charge_host_nanos(lua, price::ROTATION_BETWEEN);
++            Ok(CFrame::from_parts([0.0; 3], f32m::rotation_between(array(a), array(b))))
+         };
+ 
 -        // Dynamic args constructor
 -        type ArgsPos = LuaUserDataRef<Vector3>;
 -        type ArgsLook = (
@@ -1757,23 +1652,6 @@ index 5c5511e..f530d57 100644
 -            LuaUserDataRef<Vector3>,
 -            Option<LuaUserDataRef<Vector3>>,
 -        );
-+        let cframe_from_orientation = move |lua: &Lua, args: LuaMultiValue| {
-+            let (rx, ry, rz) = angles(lua, &args)?;
-+            charge_host_nanos(lua, price::ANGLES);
-+            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("YXZ", rx, ry, rz)))
-+        };
- 
--        type ArgsPosXYZ = (f32, f32, f32);
--        type ArgsPosXYZQuat = (f32, f32, f32, f32, f32, f32, f32);
--        type ArgsMatrix = (f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32);
-+        // (types::float32 `rotation_between`: the vectors as given, measured to the bit in a playing client)
-+        let cframe_from_rotation_between_vectors = |lua: &Lua, args: LuaMultiValue| {
-+            let a = vector_arg(lua, &args, 1, "fromRotationBetweenVectors")?;
-+            let b = vector_arg(lua, &args, 2, "fromRotationBetweenVectors")?;
-+            charge_host_nanos(lua, price::ROTATION_BETWEEN);
-+            Ok(CFrame::from_parts([0.0; 3], f32m::rotation_between(array(a), array(b))))
-+        };
-+
 +        let cframe_look_at = |lua: &Lua, args: LuaMultiValue| {
 +            let from = vector_arg(lua, &args, 1, "lookAt")?;
 +            let to = vector_arg(lua, &args, 2, "lookAt")?;
@@ -1782,7 +1660,9 @@ index 5c5511e..f530d57 100644
 +            Ok(look_at(from, to, up.unwrap_or(Vec3::Y)))
 +        };
  
--        let cframe_new = |lua: &Lua, args: LuaMultiValue| match args.len() {
+-        type ArgsPosXYZ = (f32, f32, f32);
+-        type ArgsPosXYZQuat = (f32, f32, f32, f32, f32, f32, f32);
+-        type ArgsMatrix = (f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 +        // lookAlong takes the direction itself: far from the origin it is not lookAt(at, at + direction), whose sum
 +        // rounds (Studio 0.744, tools/parity/probes/cframe_order.luau)
 +        let cframe_look_along = |lua: &Lua, args: LuaMultiValue| {
@@ -1792,7 +1672,8 @@ index 5c5511e..f530d57 100644
 +            charge_host_nanos(lua, price::LOOK_AT);
 +            Ok(CFrame::from_parts(array(at), f32m::look_along(array(direction), array(up.unwrap_or(Vec3::Y)))))
 +        };
-+
+ 
+-        let cframe_new = |lua: &Lua, args: LuaMultiValue| match args.len() {
 +        // new: 0 arguments (the identity), 1 (a position), 2 (a position looking at a point), 3 (three numbers), 7 (a
 +        // position and a quaternion) or 12 (a position and a matrix); any other count is the client's count error. Its
 +        // numbers read as a client reads them: a number or a string Luau reads as one, anything else 0 (CFrame.new(1, 2,
@@ -1895,30 +1776,29 @@ index 5c5511e..f530d57 100644
              .with_function("Angles", cframe_angles)?
              .with_value("identity", CFrame(Mat4::IDENTITY))?
              .with_function("fromAxisAngle", cframe_from_axis_angle)?
+-            .with_function("fromEulerAnglesXYZ", cframe_from_euler_angles_xyz)?
 +            .with_function("fromEulerAngles", cframe_from_euler_angles)?
-             .with_function("fromEulerAnglesXYZ", cframe_from_euler_angles_xyz)?
++            .with_function("fromEulerAnglesXYZ", cframe_angles)?
              .with_function("fromEulerAnglesYXZ", cframe_from_euler_angles_yxz)?
              .with_function("fromMatrix", cframe_from_matrix)?
-             .with_function("fromOrientation", cframe_from_orientation)?
+-            .with_function("fromOrientation", cframe_from_orientation)?
++            .with_function("fromOrientation", cframe_from_euler_angles_yxz)?
 +            .with_function("fromRotationBetweenVectors", cframe_from_rotation_between_vectors)?
 +            .with_function("lookAlong", cframe_look_along)?
              .with_function("lookAt", cframe_look_at)?
              .with_function("new", cframe_new)?
              .build_readonly()
-@@ -176,8 +629,25 @@ impl LuaExportsTable for CFrame {
+@@ -176,8 +587,22 @@ impl LuaExportsTable for CFrame {
  
  impl LuaUserData for CFrame {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
 -        fields.add_field_method_get("Position", |_, this| Ok(Vector3(this.position())));
 -        fields.add_field_method_get("Rotation", |_, this| {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("CFrame"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = MethodMembers::new("CFrame");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
-+        // Vectors come back as Luau's native vector, which is what a script's Vector3 is; each read is
-+        // charged to the script as the one Luau call the engine's prelude spent on it before it was native
++        // Vectors come back as Luau's native vector, which is what a script's Vector3 is
 +        fields.add_field_method_get("Position", |lua, this| {
 +            charge_host_nanos(lua, price::MEMBER);
 +            Ok(native_vector(this.position()))
@@ -1933,7 +1813,7 @@ index 5c5511e..f530d57 100644
              Ok(CFrame(Mat4::from_cols(
                  this.0.x_axis,
                  this.0.y_axis,
-@@ -185,111 +655,185 @@ impl LuaUserData for CFrame {
+@@ -185,111 +610,185 @@ impl LuaUserData for CFrame {
                  Vec3::ZERO.extend(1.0),
              )))
          });
@@ -2091,7 +1971,7 @@ index 5c5511e..f530d57 100644
 +                out.push_back(native_vector(this.point_to_world(v)));
 +                return Ok(out);
 +            }
-+            let (_, points) = points_of(lua, &args, name)?;
++            let points = points_of(lua, &args, name)?;
 +            charge_host_nanos(lua, price::POINT_TO_WORLD);
 +            let mut out = LuaMultiValue::new();
 +            for v3 in points {
@@ -2108,7 +1988,7 @@ index 5c5511e..f530d57 100644
 +                out.push_back(native_vector(this.point_to_object(v)));
 +                return Ok(out);
 +            }
-+            let (_, points) = points_of(lua, &args, name)?;
++            let points = points_of(lua, &args, name)?;
 +            charge_host_nanos(lua, price::POINT_TO_OBJECT);
 +            let mut out = LuaMultiValue::new();
 +            for v3 in points {
@@ -2125,7 +2005,7 @@ index 5c5511e..f530d57 100644
 +                out.push_back(native_vector(this.vector_to_world(v)));
 +                return Ok(out);
 +            }
-+            let (_, points) = points_of(lua, &args, name)?;
++            let points = points_of(lua, &args, name)?;
 +            charge_host_nanos(lua, price::VECTOR_TO_WORLD);
 +            let mut out = LuaMultiValue::new();
 +            for v3 in points {
@@ -2142,7 +2022,7 @@ index 5c5511e..f530d57 100644
 +                out.push_back(native_vector(this.vector_to_object(v)));
 +                return Ok(out);
 +            }
-+            let (_, points) = points_of(lua, &args, name)?;
++            let points = points_of(lua, &args, name)?;
 +            charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
 +            let mut out = LuaMultiValue::new();
 +            for v3 in points {
@@ -2217,7 +2097,7 @@ index 5c5511e..f530d57 100644
              let pos = this.position();
              let transposed = this.orientation().transpose();
              Ok((
-@@ -299,78 +843,163 @@ impl LuaUserData for CFrame {
+@@ -299,78 +798,157 @@ impl LuaUserData for CFrame {
                  transposed.z_axis.x, transposed.z_axis.y,   transposed.z_axis.z,
              ))
          });
@@ -2248,7 +2128,7 @@ index 5c5511e..f530d57 100644
 +        // ToEulerAngles(order = Enum.RotationOrder.XYZ): the three angles in x, y, z order for the rotation order named
 +        aliased_named!(methods, ["ToEulerAngles", "toEulerAngles"], |name| move |lua: &Lua, args: LuaMultiValue| {
 +            let this = luau_self::<CFrame>(&args, name, "CFrame")?;
-+            let order = rotation_order(args.get(1), name)?;
++            let order = rotation_order(args.get(1))?;
 +            charge_host_nanos(lua, price::EULER);
 +            Ok(f32m::to_euler(order, &this.rot()))
          });
@@ -2286,7 +2166,7 @@ index 5c5511e..f530d57 100644
 +                    return Ok(native_vector(
 +                        (*this * Vector3(Vec3::new(v.x(), v.y(), v.z()))).0,
 +                    ));
-+                }
+                 }
 +                LuaValue::UserData(ud) => {
 +                    if let Ok(cf) = ud.borrow::<CFrame>() {
 +                        charge_host_nanos(lua, price::MUL_CFRAME);
@@ -2295,7 +2175,7 @@ index 5c5511e..f530d57 100644
 +                        charge_host_nanos(lua, price::MUL_VECTOR);
 +                        return Ok(native_vector((*this * *vec).0));
 +                    }
-                 }
++                }
 +                _ => {}
              }
 -            Err(LuaError::FromLuaConversionError {
@@ -2338,7 +2218,7 @@ index 5c5511e..f530d57 100644
 +}
 +
 +/// An optional Vector3 argument: none when not passed, else checked as [`vector_arg`] (nil passed is no Vector3).
-+fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
++pub(super) fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
 +    if index > args.len() { Ok(None) } else { vector_arg(lua, args, index, name).map(Some) }
 +}
 +
@@ -2349,7 +2229,8 @@ index 5c5511e..f530d57 100644
 +    Ok((this, vec.0))
 +}
 +
-+/// Zero-allocation fast path for the single-point (or omitted-point) call to a space method.
++/// Zero-allocation fast path for the single-point (or omitted-point) call to a space method (nothing after self is one zero
++/// vector, as a playing client answers: Studio 0.747, r-engine's datatype_errors.luau).
 +fn single_point_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec3> {
 +    match args.get(1) {
 +        None => Ok(Vec3::ZERO),
@@ -2357,30 +2238,23 @@ index 5c5511e..f530d57 100644
 +        Some(value) => VectorArg::from_lua(value.clone(), lua)
 +            .map(|v| v.0)
 +            .map_err(|_| invalid_method_arg(2, name, "Vector3", value)),
-+    }
-+}
-+
-+/// Self and the points after it of a space method (PointToWorldSpace and the others).
-+fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<(CFrame, Vec<Vec3>)> {
-+    let this = *luau_self::<CFrame>(args, name, "CFrame")?;
-+    let points = args
-+        .iter()
+     }
+ }
+ 
++/// The points after self of a space method (PointToWorldSpace and the others).
++fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec<Vec3>> {
++    args.iter()
 +        .enumerate()
 +        .skip(1)
 +        .map(|(index, value)| VectorArg::from_lua(value.clone(), lua).map(|v| v.0).map_err(|_| invalid_method_arg(index + 1, name, "Vector3", value)))
-+        .collect::<LuaResult<Vec<_>>>()?;
-+    // (nothing after self is one zero vector, as a playing client answers: Studio 0.747, r-engine's datatype_errors.luau)
-+    Ok((this, if points.is_empty() { vec![Vec3::ZERO] } else { points }))
++        .collect()
 +}
 +
-+/// The frames after self of ToWorldSpace or ToObjectSpace (none: one identity, as a playing client answers).
++/// The frames after self of ToWorldSpace or ToObjectSpace.
 +fn frames_of(args: &LuaMultiValue, name: &str) -> LuaResult<Vec<CFrame>> {
-+    if args.len() < 2 {
-+        return Ok(vec![CFrame::IDENTITY]);
-     }
 +    (2..=args.len()).map(|index| luau_arg_named::<CFrame>(args, index, name, "CFrame").map(|cf| *cf)).collect()
- }
- 
++}
++
  impl fmt::Display for CFrame {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 +        // the twelve components in GetComponents' order, 9 significant digits each ("0, 0, 0, -4.37113883e-08, ...";
@@ -2425,7 +2299,7 @@ index 5c5511e..f530d57 100644
      }
  }
  
-@@ -424,23 +1053,10 @@ impl From<CFrame> for DomCFrame {
+@@ -424,23 +1002,10 @@ impl From<CFrame> for DomCFrame {
      }
  }
  
@@ -2454,7 +2328,7 @@ index 5c5511e..f530d57 100644
  
  #[cfg(test)]
 diff --git a/crates/lune-roblox/src/datatypes/types/color3.rs b/crates/lune-roblox/src/datatypes/types/color3.rs
-index 51b6a43..b433026 100644
+index 51b6a43..197c68e 100644
 --- a/crates/lune-roblox/src/datatypes/types/color3.rs
 +++ b/crates/lune-roblox/src/datatypes/types/color3.rs
 @@ -3,7 +3,6 @@
@@ -2562,13 +2436,11 @@ index 51b6a43..b433026 100644
              Ok(Color3 {
                  r: r.unwrap_or_default(),
                  g: g.unwrap_or_default(),
-@@ -127,66 +146,104 @@ impl FromLua for Color3 {
+@@ -127,66 +146,102 @@ impl FromLua for Color3 {
  
  impl LuaUserData for Color3 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Color3"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = crate::datatypes::script_error::MethodMembers::new("Color3");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
@@ -2717,7 +2589,7 @@ index 51b6a43..b433026 100644
      }
  }
  
-@@ -202,7 +259,9 @@ impl Default for Color3 {
+@@ -202,7 +257,9 @@ impl Default for Color3 {
  
  impl fmt::Display for Color3 {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -2729,7 +2601,7 @@ index 51b6a43..b433026 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/color_sequence.rs b/crates/lune-roblox/src/datatypes/types/color_sequence.rs
-index 030be16..d8c791f 100644
+index 030be16..e924693 100644
 --- a/crates/lune-roblox/src/datatypes/types/color_sequence.rs
 +++ b/crates/lune-roblox/src/datatypes/types/color_sequence.rs
 @@ -9,7 +9,11 @@ use lune_utils::TableBuilder;
@@ -2745,7 +2617,7 @@ index 030be16..d8c791f 100644
  
  /**
      An implementation of the [ColorSequence](https://create.roblox.com/docs/reference/engine/datatypes/ColorSequence) Roblox datatype.
-@@ -27,43 +31,65 @@ impl LuaExportsTable for ColorSequence {
+@@ -27,43 +31,64 @@ impl LuaExportsTable for ColorSequence {
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
          type ArgsColor = LuaUserDataRef<Color3>;
          type ArgsColors = (LuaUserDataRef<Color3>, LuaUserDataRef<Color3>);
@@ -2816,7 +2688,6 @@ index 030be16..d8c791f 100644
 +                Ok(ColorSequence { keypoints })
              } else {
 -                // FUTURE: Better error message here using given arg types
-+                // Studio's message for a missing or non-table argument
                  Err(LuaError::RuntimeError(
 -                    "Invalid arguments to constructor".to_string(),
 +                    // (with its full stop, as a playing client's: Studio 0.747, r-engine's datatype_errors.luau)
@@ -2824,14 +2695,12 @@ index 030be16..d8c791f 100644
                  ))
              }
          };
-@@ -76,7 +102,15 @@ impl LuaExportsTable for ColorSequence {
+@@ -76,7 +101,13 @@ impl LuaExportsTable for ColorSequence {
  
  impl LuaUserData for ColorSequence {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
 -        fields.add_field_method_get("Keypoints", |_, this| Ok(this.keypoints.clone()));
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("ColorSequence"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("ColorSequence"));
 +        // (a new table of new keypoints on every read)
 +        fields.add_field_method_get("Keypoints", |lua, this| {
@@ -2841,7 +2710,7 @@ index 030be16..d8c791f 100644
      }
  
      fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-@@ -87,12 +121,9 @@ impl LuaUserData for ColorSequence {
+@@ -87,12 +118,9 @@ impl LuaUserData for ColorSequence {
  
  impl fmt::Display for ColorSequence {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -2858,7 +2727,7 @@ index 030be16..d8c791f 100644
          Ok(())
      }
 diff --git a/crates/lune-roblox/src/datatypes/types/color_sequence_keypoint.rs b/crates/lune-roblox/src/datatypes/types/color_sequence_keypoint.rs
-index 101a1f4..e37921d 100644
+index 101a1f4..80dfaab 100644
 --- a/crates/lune-roblox/src/datatypes/types/color_sequence_keypoint.rs
 +++ b/crates/lune-roblox/src/datatypes/types/color_sequence_keypoint.rs
 @@ -8,6 +8,7 @@ use lune_utils::TableBuilder;
@@ -2885,13 +2754,11 @@ index 101a1f4..e37921d 100644
                  Ok(ColorSequenceKeypoint {
                      time,
                      color: *color,
-@@ -40,8 +47,16 @@ impl LuaExportsTable for ColorSequenceKeypoint {
+@@ -40,8 +47,14 @@ impl LuaExportsTable for ColorSequenceKeypoint {
  
  impl LuaUserData for ColorSequenceKeypoint {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("ColorSequenceKeypoint"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("ColorSequenceKeypoint"));
          fields.add_field_method_get("Time", |_, this| Ok(this.time));
 -        fields.add_field_method_get("Value", |_, this| Ok(this.color));
@@ -2903,7 +2770,7 @@ index 101a1f4..e37921d 100644
      }
  
      fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-@@ -52,7 +67,9 @@ impl LuaUserData for ColorSequenceKeypoint {
+@@ -52,7 +65,9 @@ impl LuaUserData for ColorSequenceKeypoint {
  
  impl fmt::Display for ColorSequenceKeypoint {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -2993,7 +2860,7 @@ index 02ca893..da0122c 100644
      }
  }
 diff --git a/crates/lune-roblox/src/datatypes/types/mod.rs b/crates/lune-roblox/src/datatypes/types/mod.rs
-index 8c561eb..7784c6d 100644
+index 8c561eb..00eed71 100644
 --- a/crates/lune-roblox/src/datatypes/types/mod.rs
 +++ b/crates/lune-roblox/src/datatypes/types/mod.rs
 @@ -51,5 +51,513 @@ pub use udim2::UDim2;
@@ -3001,7 +2868,7 @@ index 8c561eb..7784c6d 100644
  pub use vector2::Vector2;
  pub use vector2int16::Vector2int16;
 -pub use vector3::Vector3;
-+pub use vector3::{Vector3, VectorArg, charge_host_calls, charge_host_nanos, datatype_price, native_vector};
++pub use vector3::{Vector3, VectorArg, charge_host_nanos, datatype_price, native_vector};
  pub use vector3int16::Vector3int16;
 +
 +/// A number as C's `printf("%.*g", precision, value)` writes it, the way Roblox's datatypes print their components in
@@ -3009,7 +2876,7 @@ index 8c561eb..7784c6d 100644
 +/// (`1.00000002e+20`, `1e-07`, two exponent digits at least) when the exponent is below -4 or at least `precision`,
 +/// and `-0` for negative zero. Measured in a playing client (Studio 0.744): CFrame, Vector2, UDim, Rect, Ray and
 +/// PhysicalProperties print 9 digits (`0.333333343`), Color3, NumberRange, the sequences and TweenInfo's times 6
-+/// (`0.333333`). Not-a-number and infinities print as Luau's tostring does.
++/// (`0.333333`). Not-a-number and infinities print as Luau's tostring does at 6 digits, as NAN, INF and -INF at 9.
 +pub fn format_g(value: f64, precision: usize) -> String {
 +    let precision = precision.max(1);
 +    if value.is_nan() {
@@ -3512,7 +3379,7 @@ index 8c561eb..7784c6d 100644
 +    }
 +}
 diff --git a/crates/lune-roblox/src/datatypes/types/number_range.rs b/crates/lune-roblox/src/datatypes/types/number_range.rs
-index dad586f..dd9a5de 100644
+index dad586f..300890e 100644
 --- a/crates/lune-roblox/src/datatypes/types/number_range.rs
 +++ b/crates/lune-roblox/src/datatypes/types/number_range.rs
 @@ -8,6 +8,7 @@ use lune_utils::TableBuilder;
@@ -3549,18 +3416,16 @@ index dad586f..dd9a5de 100644
          };
  
          TableBuilder::new(lua)?
-@@ -42,6 +46,10 @@ impl LuaExportsTable for NumberRange {
+@@ -42,6 +46,8 @@ impl LuaExportsTable for NumberRange {
  
  impl LuaUserData for NumberRange {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("NumberRange"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("NumberRange"));
          fields.add_field_method_get("Min", |_, this| Ok(this.min));
          fields.add_field_method_get("Max", |_, this| Ok(this.max));
      }
-@@ -54,7 +62,8 @@ impl LuaUserData for NumberRange {
+@@ -54,7 +60,8 @@ impl LuaUserData for NumberRange {
  
  impl fmt::Display for NumberRange {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -3571,7 +3436,7 @@ index dad586f..dd9a5de 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/number_sequence.rs b/crates/lune-roblox/src/datatypes/types/number_sequence.rs
-index d817d06..79f148c 100644
+index d817d06..7c5e45c 100644
 --- a/crates/lune-roblox/src/datatypes/types/number_sequence.rs
 +++ b/crates/lune-roblox/src/datatypes/types/number_sequence.rs
 @@ -21,53 +21,128 @@ pub struct NumberSequence {
@@ -3716,14 +3581,12 @@ index d817d06..79f148c 100644
                  ))
              }
          };
-@@ -80,7 +155,15 @@ impl LuaExportsTable for NumberSequence {
+@@ -80,7 +155,13 @@ impl LuaExportsTable for NumberSequence {
  
  impl LuaUserData for NumberSequence {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
 -        fields.add_field_method_get("Keypoints", |_, this| Ok(this.keypoints.clone()));
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("NumberSequence"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("NumberSequence"));
 +        // (a new table of new keypoints on every read)
 +        fields.add_field_method_get("Keypoints", |lua, this| {
@@ -3733,7 +3596,7 @@ index d817d06..79f148c 100644
      }
  
      fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-@@ -91,12 +174,9 @@ impl LuaUserData for NumberSequence {
+@@ -91,12 +172,9 @@ impl LuaUserData for NumberSequence {
  
  impl fmt::Display for NumberSequence {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -3750,7 +3613,7 @@ index d817d06..79f148c 100644
          Ok(())
      }
 diff --git a/crates/lune-roblox/src/datatypes/types/number_sequence_keypoint.rs b/crates/lune-roblox/src/datatypes/types/number_sequence_keypoint.rs
-index 17218fe..d959b43 100644
+index 17218fe..a2748bc 100644
 --- a/crates/lune-roblox/src/datatypes/types/number_sequence_keypoint.rs
 +++ b/crates/lune-roblox/src/datatypes/types/number_sequence_keypoint.rs
 @@ -8,6 +8,7 @@ use lune_utils::TableBuilder;
@@ -3785,18 +3648,16 @@ index 17218fe..d959b43 100644
                  })
              };
  
-@@ -42,6 +52,10 @@ impl LuaExportsTable for NumberSequenceKeypoint {
+@@ -42,6 +52,8 @@ impl LuaExportsTable for NumberSequenceKeypoint {
  
  impl LuaUserData for NumberSequenceKeypoint {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("NumberSequenceKeypoint"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("NumberSequenceKeypoint"));
          fields.add_field_method_get("Time", |_, this| Ok(this.time));
          fields.add_field_method_get("Value", |_, this| Ok(this.value));
          fields.add_field_method_get("Envelope", |_, this| Ok(this.envelope));
-@@ -55,7 +69,9 @@ impl LuaUserData for NumberSequenceKeypoint {
+@@ -55,7 +67,9 @@ impl LuaUserData for NumberSequenceKeypoint {
  
  impl fmt::Display for NumberSequenceKeypoint {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -3808,7 +3669,7 @@ index 17218fe..d959b43 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/physical_properties.rs b/crates/lune-roblox/src/datatypes/types/physical_properties.rs
-index 90a0bd3..8b7a358 100644
+index 90a0bd3..5916d3b 100644
 --- a/crates/lune-roblox/src/datatypes/types/physical_properties.rs
 +++ b/crates/lune-roblox/src/datatypes/types/physical_properties.rs
 @@ -8,6 +8,7 @@ use lune_utils::TableBuilder;
@@ -3929,18 +3790,16 @@ index 90a0bd3..8b7a358 100644
              }
          };
  
-@@ -96,6 +104,10 @@ impl LuaExportsTable for PhysicalProperties {
+@@ -96,6 +104,8 @@ impl LuaExportsTable for PhysicalProperties {
  
  impl LuaUserData for PhysicalProperties {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("PhysicalProperties"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("PhysicalProperties"));
          fields.add_field_method_get("Density", |_, this| Ok(this.density));
          fields.add_field_method_get("Friction", |_, this| Ok(this.friction));
          fields.add_field_method_get("FrictionWeight", |_, this| Ok(this.friction_weight));
-@@ -112,14 +124,20 @@ impl LuaUserData for PhysicalProperties {
+@@ -112,14 +122,20 @@ impl LuaUserData for PhysicalProperties {
  
  impl fmt::Display for PhysicalProperties {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -3967,7 +3826,7 @@ index 90a0bd3..8b7a358 100644
          )
      }
  }
-@@ -133,6 +151,7 @@ impl From<DomCustomPhysicalProperties> for PhysicalProperties {
+@@ -133,6 +149,7 @@ impl From<DomCustomPhysicalProperties> for PhysicalProperties {
              elasticity: v.elasticity(),
              elasticity_weight: v.elasticity_weight(),
              acoustic_absorption: v.acoustic_absorption(),
@@ -3975,7 +3834,7 @@ index 90a0bd3..8b7a358 100644
          }
      }
  }
-@@ -152,56 +171,58 @@ impl From<PhysicalProperties> for DomCustomPhysicalProperties {
+@@ -152,56 +169,57 @@ impl From<PhysicalProperties> for DomCustomPhysicalProperties {
  
  /*
  
@@ -3985,8 +3844,7 @@ index 90a0bd3..8b7a358 100644
 +    NOTE: The material definitions below are each material's values as a playing Roblox client reads them
 +    (PhysicalProperties.new(material) for every Enum.Material item, Studio 0.744: tools/parity/probes/
 +    physical_materials.luau in r-engine), each written as the shortest decimal that rounds to the
-+    float the client printed. (The table was generated with the physical_properties_enum_map script and rounded
-+    to two decimals, which put Basalt's density at 2.69 where Roblox has 2.691 and Water's friction at 0.)
++    float the client printed.
  
  */
  #[rustfmt::skip]
@@ -4083,7 +3941,7 @@ index 90a0bd3..8b7a358 100644
 +    ("Rubber",           1.3,    1.5,   0.95,    3.0,    2.0,    0.5),
  ];
 diff --git a/crates/lune-roblox/src/datatypes/types/ray.rs b/crates/lune-roblox/src/datatypes/types/ray.rs
-index 5d172af..5e50cec 100644
+index 5d172af..f7adb11 100644
 --- a/crates/lune-roblox/src/datatypes/types/ray.rs
 +++ b/crates/lune-roblox/src/datatypes/types/ray.rs
 @@ -8,7 +8,10 @@ use lune_utils::TableBuilder;
@@ -4091,14 +3949,14 @@ index 5d172af..5e50cec 100644
  use crate::exports::LuaExportsTable;
  
 -use super::{super::*, Vector3};
-+use super::{super::*, Vector3, VectorArg, native_vector};
++use super::{super::*, Vector3, VectorArg, cframe::optional_vector_arg, native_vector};
 +use crate::datatypes::script_error::{
-+    invalid_argument, invalid_method_arg, luau_self, missing_method_arg, MethodMembers,
++    invalid_method_arg, luau_self, missing_method_arg, MethodMembers,
 +};
  
  /**
      An implementation of the [Ray](https://create.roblox.com/docs/reference/engine/datatypes/Ray)
-@@ -23,12 +26,47 @@ pub struct Ray {
+@@ -23,12 +26,38 @@ pub struct Ray {
  }
  
  impl Ray {
@@ -4120,7 +3978,9 @@ index 5d172af..5e50cec 100644
 +        let c = self.closest_point_f64(point);
 +        Vec3::new(c[0] as f32, c[1] as f32, c[2] as f32)
 +    }
-+
+ 
+-        let dot_product = lhs.dot(norm).max(0.0);
+-        self.origin + norm * dot_product
 +    fn distance(&self, point: Vec3) -> f64 {
 +        let c = self.closest_point_f64(point);
 +        let dx = f64::from(point.x) - c[0];
@@ -4130,17 +3990,6 @@ index 5d172af..5e50cec 100644
 +    }
 +}
 +
-+fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Vec3> {
-+    match args.get(index - 1) {
-+        None => Ok(Vec3::ZERO),
-+        Some(value) => VectorArg::from_lua(value.clone(), lua)
-+            .map(|v| v.0)
-+            .map_err(|_| invalid_argument(index, Some(name), "Vector3", value)),
-+    }
-+}
- 
--        let dot_product = lhs.dot(norm).max(0.0);
--        self.origin + norm * dot_product
 +fn method_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, method: &str) -> LuaResult<Vec3> {
 +    match args.get(index - 1) {
 +        None => Err(missing_method_arg(index, method, "Vector3")),
@@ -4150,7 +3999,7 @@ index 5d172af..5e50cec 100644
      }
  }
  
-@@ -36,13 +74,13 @@ impl LuaExportsTable for Ray {
+@@ -36,13 +65,13 @@ impl LuaExportsTable for Ray {
      const EXPORT_NAME: &'static str = "Ray";
  
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
@@ -4164,14 +4013,14 @@ index 5d172af..5e50cec 100644
 +        // (two Vector3s checked as a client's Luau checks them, naming the constructor; one not passed is the zero vector:
 +        // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
 +        let ray_new = |lua: &Lua, args: LuaMultiValue| {
-+            let origin = optional_vector_arg(lua, &args, 1, "new")?;
-+            let direction = optional_vector_arg(lua, &args, 2, "new")?;
++            let origin = optional_vector_arg(lua, &args, 1, "new")?.unwrap_or(Vec3::ZERO);
++            let direction = optional_vector_arg(lua, &args, 2, "new")?.unwrap_or(Vec3::ZERO);
 +            Ok(Ray { origin, direction })
 +        };
  
          TableBuilder::new(lua)?
              .with_function("new", ray_new)?
-@@ -52,24 +90,37 @@ impl LuaExportsTable for Ray {
+@@ -52,24 +81,35 @@ impl LuaExportsTable for Ray {
  
  impl LuaUserData for Ray {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
@@ -4183,9 +4032,7 @@ index 5d172af..5e50cec 100644
 -                direction: this.direction.normalize(),
 -            })
 -        });
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Ray"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = MethodMembers::new("Ray");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
@@ -4222,7 +4069,7 @@ index 5d172af..5e50cec 100644
          });
          // Metamethods
          methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-@@ -79,7 +130,19 @@ impl LuaUserData for Ray {
+@@ -79,7 +119,19 @@ impl LuaUserData for Ray {
  
  impl fmt::Display for Ray {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4244,7 +4091,7 @@ index 5d172af..5e50cec 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/rect.rs b/crates/lune-roblox/src/datatypes/types/rect.rs
-index e6d2b8b..51afc91 100644
+index e6d2b8b..4503094 100644
 --- a/crates/lune-roblox/src/datatypes/types/rect.rs
 +++ b/crates/lune-roblox/src/datatypes/types/rect.rs
 @@ -10,6 +10,7 @@ use lune_utils::TableBuilder;
@@ -4300,18 +4147,16 @@ index e6d2b8b..51afc91 100644
          };
  
          TableBuilder::new(lua)?
-@@ -68,6 +64,10 @@ impl LuaExportsTable for Rect {
+@@ -68,6 +64,8 @@ impl LuaExportsTable for Rect {
  
  impl LuaUserData for Rect {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Rect"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Rect"));
          fields.add_field_method_get("Min", |_, this| Ok(Vector2(this.min)));
          fields.add_field_method_get("Max", |_, this| Ok(Vector2(this.max)));
          fields.add_field_method_get("Width", |_, this| Ok(this.max.x - this.min.x));
-@@ -77,15 +77,16 @@ impl LuaUserData for Rect {
+@@ -77,15 +75,16 @@ impl LuaUserData for Rect {
      fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
          methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
          methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
@@ -4333,7 +4178,7 @@ index e6d2b8b..51afc91 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/region3.rs b/crates/lune-roblox/src/datatypes/types/region3.rs
-index ec843ac..b1f2986 100644
+index ec843ac..c5f9cb6 100644
 --- a/crates/lune-roblox/src/datatypes/types/region3.rs
 +++ b/crates/lune-roblox/src/datatypes/types/region3.rs
 @@ -8,7 +8,8 @@ use lune_utils::TableBuilder;
@@ -4341,12 +4186,12 @@ index ec843ac..b1f2986 100644
  use crate::exports::LuaExportsTable;
  
 -use super::{super::*, CFrame, Vector3};
-+use super::{super::*, CFrame, Vector3, VectorArg, native_vector};
-+use crate::datatypes::script_error::{invalid_argument, reflected_arg, reflected_float_arg, MethodMembers};
++use super::{super::*, CFrame, Vector3, cframe::optional_vector_arg, native_vector};
++use crate::datatypes::script_error::{reflected_arg, reflected_float_arg, MethodMembers};
  
  /**
      An implementation of the [Region3](https://create.roblox.com/docs/reference/engine/datatypes/Region3)
-@@ -26,13 +27,21 @@ impl LuaExportsTable for Region3 {
+@@ -26,13 +27,13 @@ impl LuaExportsTable for Region3 {
      const EXPORT_NAME: &'static str = "Region3";
  
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
@@ -4356,31 +4201,22 @@ index ec843ac..b1f2986 100644
 -                    min: min.0,
 -                    max: max.0,
 -                })
+-            };
 +        // (two Vector3s checked as a client's Luau checks them, naming the constructor; one not passed is the zero vector:
 +        // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
 +        let region3_new = |lua: &Lua, args: LuaMultiValue| {
-+            let vector_at = |index: usize| -> LuaResult<Vec3> {
-+                match args.get(index - 1) {
-+                    None => Ok(Vec3::ZERO),
-+                    Some(value) => VectorArg::from_lua(value.clone(), lua)
-+                        .map(|v| v.0)
-+                        .map_err(|_| invalid_argument(index, Some("new"), "Vector3", value)),
-+                }
-             };
-+            let min = vector_at(1)?;
-+            let max = vector_at(2)?;
++            let min = optional_vector_arg(lua, &args, 1, "new")?.unwrap_or(Vec3::ZERO);
++            let max = optional_vector_arg(lua, &args, 2, "new")?.unwrap_or(Vec3::ZERO);
 +            Ok(Region3 { min, max })
 +        };
  
          TableBuilder::new(lua)?
              .with_function("new", region3_new)?
-@@ -42,15 +51,25 @@ impl LuaExportsTable for Region3 {
+@@ -42,15 +43,23 @@ impl LuaExportsTable for Region3 {
  
  impl LuaUserData for Region3 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Region3"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = MethodMembers::new("Region3");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
@@ -4402,7 +4238,7 @@ index ec843ac..b1f2986 100644
              Ok(Region3 {
                  min: (this.min / resolution).floor() * resolution,
                  max: (this.max / resolution).ceil() * resolution,
-@@ -64,7 +83,25 @@ impl LuaUserData for Region3 {
+@@ -64,7 +73,25 @@ impl LuaUserData for Region3 {
  
  impl fmt::Display for Region3 {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4430,7 +4266,7 @@ index ec843ac..b1f2986 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/region3int16.rs b/crates/lune-roblox/src/datatypes/types/region3int16.rs
-index 27859c5..e0b5ea5 100644
+index 27859c5..af55747 100644
 --- a/crates/lune-roblox/src/datatypes/types/region3int16.rs
 +++ b/crates/lune-roblox/src/datatypes/types/region3int16.rs
 @@ -9,6 +9,7 @@ use lune_utils::TableBuilder;
@@ -4462,18 +4298,16 @@ index 27859c5..e0b5ea5 100644
  
          TableBuilder::new(lua)?
              .with_function("new", region3int16_new)?
-@@ -42,6 +43,10 @@ impl LuaExportsTable for Region3int16 {
+@@ -42,6 +43,8 @@ impl LuaExportsTable for Region3int16 {
  
  impl LuaUserData for Region3int16 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Region3int16"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Region3int16"));
          fields.add_field_method_get("Min", |_, this| Ok(Vector3int16(this.min)));
          fields.add_field_method_get("Max", |_, this| Ok(Vector3int16(this.max)));
      }
-@@ -54,7 +59,8 @@ impl LuaUserData for Region3int16 {
+@@ -54,7 +57,8 @@ impl LuaUserData for Region3int16 {
  
  impl fmt::Display for Region3int16 {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4484,7 +4318,7 @@ index 27859c5..e0b5ea5 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/udim.rs b/crates/lune-roblox/src/datatypes/types/udim.rs
-index 3859bcf..f6cba4b 100644
+index 3859bcf..290c214 100644
 --- a/crates/lune-roblox/src/datatypes/types/udim.rs
 +++ b/crates/lune-roblox/src/datatypes/types/udim.rs
 @@ -9,6 +9,7 @@ use lune_utils::TableBuilder;
@@ -4509,13 +4343,11 @@ index 3859bcf..f6cba4b 100644
              })
          };
  
-@@ -46,16 +48,36 @@ impl LuaExportsTable for UDim {
+@@ -46,16 +48,34 @@ impl LuaExportsTable for UDim {
  
  impl LuaUserData for UDim {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("UDim"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("UDim"));
          fields.add_field_method_get("Scale", |_, this| Ok(this.scale));
          fields.add_field_method_get("Offset", |_, this| Ok(this.offset));
@@ -4550,7 +4382,7 @@ index 3859bcf..f6cba4b 100644
      }
  }
  
-@@ -70,7 +92,8 @@ impl Default for UDim {
+@@ -70,7 +90,8 @@ impl Default for UDim {
  
  impl fmt::Display for UDim {
      fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4561,7 +4393,7 @@ index 3859bcf..f6cba4b 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/udim2.rs b/crates/lune-roblox/src/datatypes/types/udim2.rs
-index f285fce..47b051f 100644
+index f285fce..63ae2ac 100644
 --- a/crates/lune-roblox/src/datatypes/types/udim2.rs
 +++ b/crates/lune-roblox/src/datatypes/types/udim2.rs
 @@ -3,7 +3,6 @@
@@ -4623,7 +4455,7 @@ index f285fce..47b051f 100644
                  })
              } else {
                  // FUTURE: Better error message here using given arg types
-@@ -73,50 +76,80 @@ impl LuaExportsTable for UDim2 {
+@@ -73,50 +76,78 @@ impl LuaExportsTable for UDim2 {
  
  impl LuaUserData for UDim2 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
@@ -4631,9 +4463,7 @@ index f285fce..47b051f 100644
 -        fields.add_field_method_get("Y", |_, this| Ok(this.y));
 -        fields.add_field_method_get("Width", |_, this| Ok(this.x));
 -        fields.add_field_method_get("Height", |_, this| Ok(this.y));
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("UDim2"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = crate::datatypes::script_error::MethodMembers::new("UDim2");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
@@ -4738,7 +4568,7 @@ index f285fce..47b051f 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/vector2.rs b/crates/lune-roblox/src/datatypes/types/vector2.rs
-index 3cae60e..3ed3388 100644
+index 3cae60e..883e84c 100644
 --- a/crates/lune-roblox/src/datatypes/types/vector2.rs
 +++ b/crates/lune-roblox/src/datatypes/types/vector2.rs
 @@ -9,7 +9,11 @@ use lune_utils::TableBuilder;
@@ -4764,7 +4594,7 @@ index 3cae60e..3ed3388 100644
              Ok(Vector2(Vec2 {
                  x: x.unwrap_or_default(),
                  y: y.unwrap_or_default(),
-@@ -42,66 +47,188 @@ impl LuaExportsTable for Vector2 {
+@@ -42,66 +47,186 @@ impl LuaExportsTable for Vector2 {
      }
  }
  
@@ -4778,9 +4608,7 @@ index 3cae60e..3ed3388 100644
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
 -        fields.add_field_method_get("Magnitude", |_, this| Ok(this.0.length()));
 -        fields.add_field_method_get("Unit", |_, this| Ok(Vector2(this.0.normalize())));
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Vector2"));
-+        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
 +        let members = MethodMembers::new("Vector2");
 +        fields.add_meta_field("__index", members.index());
 +        fields.add_meta_field("__namecall", members.namecall());
@@ -4992,7 +4820,7 @@ index 3cae60e..3ed3388 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/vector2int16.rs b/crates/lune-roblox/src/datatypes/types/vector2int16.rs
-index 178dfc2..28fd18f 100644
+index 178dfc2..c6ca31a 100644
 --- a/crates/lune-roblox/src/datatypes/types/vector2int16.rs
 +++ b/crates/lune-roblox/src/datatypes/types/vector2int16.rs
 @@ -9,7 +9,9 @@ use lune_utils::TableBuilder;
@@ -5024,13 +4852,11 @@ index 178dfc2..28fd18f 100644
              }))
          };
  
-@@ -40,18 +46,64 @@ impl LuaExportsTable for Vector2int16 {
+@@ -40,18 +46,62 @@ impl LuaExportsTable for Vector2int16 {
  
  impl LuaUserData for Vector2int16 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Vector2int16"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Vector2int16"));
          fields.add_field_method_get("X", |_, this| Ok(this.0.x));
          fields.add_field_method_get("Y", |_, this| Ok(this.0.y));
@@ -5093,7 +4919,7 @@ index 178dfc2..28fd18f 100644
      }
  }
  
-@@ -61,52 +113,59 @@ impl fmt::Display for Vector2int16 {
+@@ -61,31 +111,38 @@ impl fmt::Display for Vector2int16 {
      }
  }
  
@@ -5136,35 +4962,11 @@ index 178dfc2..28fd18f 100644
      }
  }
  
- impl ops::Mul<i32> for Vector2int16 {
-     type Output = Vector2int16;
-     fn mul(self, rhs: i32) -> Self::Output {
--        Self(self.0 * rhs)
-+        Self(wrap16(self.0 * rhs))
-     }
- }
- 
- impl ops::Div for Vector2int16 {
-     type Output = Vector2int16;
-     fn div(self, rhs: Self) -> Self::Output {
--        Self(self.0 / rhs.0)
-+        Self(wrap16(self.0 / rhs.0))
-     }
- }
- 
- impl ops::Div<i32> for Vector2int16 {
-     type Output = Vector2int16;
-     fn div(self, rhs: i32) -> Self::Output {
--        Self(self.0 / rhs)
-+        Self(wrap16(self.0 / rhs))
-     }
- }
- 
 diff --git a/crates/lune-roblox/src/datatypes/types/vector3.rs b/crates/lune-roblox/src/datatypes/types/vector3.rs
-index d8915f7..97d671d 100644
+index d8915f7..5613bea 100644
 --- a/crates/lune-roblox/src/datatypes/types/vector3.rs
 +++ b/crates/lune-roblox/src/datatypes/types/vector3.rs
-@@ -24,6 +24,129 @@ use super::{super::*, EnumItem};
+@@ -24,6 +24,116 @@ use super::{super::*, EnumItem};
  #[derive(Debug, Clone, Copy, PartialEq)]
  pub struct Vector3(pub Vec3);
  
@@ -5210,19 +5012,6 @@ index d8915f7..97d671d 100644
 +}
 +
 +unsafe extern "C-unwind" {
-+    fn lua_workhostcalls(state: *mut mlua::ffi::lua_State, calls: std::ffi::c_int);
-+}
-+
-+/**
-+    Counts `calls` host calls for the script that called the running native function: the work clock
-+    charges a script for each call into the host's own Luau (the patched VM's `lua_workhostcalls`), and a
-+    datatype operation served natively costs it what the Luau that served it did.
-+*/
-+pub fn charge_host_calls(lua: &Lua, calls: i32) {
-+    unsafe { lua_workhostcalls(lua.exec_raw_lua(|raw| raw.state()), calls) }
-+}
-+
-+unsafe extern "C-unwind" {
 +    fn lua_workhostnanos(state: *mut mlua::ffi::lua_State, nanos: std::ffi::c_int);
 +}
 +
@@ -5230,7 +5019,7 @@ index d8915f7..97d671d 100644
 +    Charges `nanos` nanoseconds to the script that called the running native function: what Studio's
 +    operation costs beyond the instructions that reached it (the call, the loads, the loop around it),
 +    which the work clock counts on their own. Negative when Studio spends less on the whole operation
-+    than those instructions count. Priced per operation in `price` below.
++    than those instructions count. Priced per operation in `datatype_price` below.
 +*/
 +pub fn charge_host_nanos(lua: &Lua, nanos: i32) {
 +    if nanos != 0 {
@@ -5295,7 +5084,7 @@ index d8915f7..97d671d 100644
      const EXPORT_NAME: &'static str = "Vector3";
  
 diff --git a/crates/lune-roblox/src/datatypes/types/vector3int16.rs b/crates/lune-roblox/src/datatypes/types/vector3int16.rs
-index b273044..5031450 100644
+index b273044..0a0cb38 100644
 --- a/crates/lune-roblox/src/datatypes/types/vector3int16.rs
 +++ b/crates/lune-roblox/src/datatypes/types/vector3int16.rs
 @@ -10,6 +10,7 @@ use lune_utils::TableBuilder;
@@ -5341,13 +5130,11 @@ index b273044..5031450 100644
              }))
          };
  
-@@ -41,74 +57,147 @@ impl LuaExportsTable for Vector3int16 {
+@@ -41,53 +57,124 @@ impl LuaExportsTable for Vector3int16 {
  
  impl LuaUserData for Vector3int16 {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-+        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
 +        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Vector3int16"));
-+        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
 +        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Vector3int16"));
          fields.add_field_method_get("X", |_, this| Ok(this.0.x));
          fields.add_field_method_get("Y", |_, this| Ok(this.0.y));
@@ -5474,30 +5261,6 @@ index b273044..5031450 100644
      fn mul(self, rhs: Self) -> Self::Output {
 -        Self(self.0 * rhs.0)
 +        Self(wrap16(self.0 * rhs.0))
-     }
- }
- 
- impl ops::Mul<i32> for Vector3int16 {
-     type Output = Vector3int16;
-     fn mul(self, rhs: i32) -> Self::Output {
--        Self(self.0 * rhs)
-+        Self(wrap16(self.0 * rhs))
-     }
- }
- 
- impl ops::Div for Vector3int16 {
-     type Output = Vector3int16;
-     fn div(self, rhs: Self) -> Self::Output {
--        Self(self.0 / rhs.0)
-+        Self(wrap16(self.0 / rhs.0))
-     }
- }
- 
- impl ops::Div<i32> for Vector3int16 {
-     type Output = Vector3int16;
-     fn div(self, rhs: i32) -> Self::Output {
--        Self(self.0 / rhs)
-+        Self(wrap16(self.0 / rhs))
      }
  }
  
@@ -6802,150 +6565,6 @@ index b4a7238..dec7e0b 100644
              if let DataType::Enum(enum_name) = &prop_info.data_type {
                  Some(enum_name.to_string())
              } else {
-diff --git a/crates/lune-std-luau/src/lib.rs b/crates/lune-std-luau/src/lib.rs
-index 911646d..9194d4e 100644
---- a/crates/lune-std-luau/src/lib.rs
-+++ b/crates/lune-std-luau/src/lib.rs
-@@ -26,9 +26,12 @@ pub fn typedefs() -> String {
-     Errors when out of memory.
- */
- pub fn module(lua: Lua) -> LuaResult<LuaTable> {
-+    let clone_proxy = unsafe { lua.create_c_function(clone_proxy)? };
-     TableBuilder::new(lua)?
-         .with_function("compile", compile_source)?
-         .with_function("load", load_source)?
-+        .with_function("loadNative", load_native)?
-+        .with_value("cloneProxy", clone_proxy)?
-         .build_readonly()
- }
- 
-@@ -93,3 +96,95 @@ fn load_source(
- 
-     Ok(function)
- }
-+
-+fn load_native(
-+    lua: &Lua,
-+    (source, options): (LuaString, LuauLoadOptions),
-+) -> LuaResult<LuaFunction> {
-+    if options.inject_globals {
-+        return Err(LuaError::runtime(
-+            "native load requires injectGlobals=false",
-+        ));
-+    }
-+    let custom = options
-+        .environment
-+        .ok_or(LuaError::runtime("native load requires environment"))?;
-+    let environment = lua.create_table()?;
-+    environment.set_metatable(custom.metatable())?;
-+    for pair in custom.pairs() {
-+        let (key, value): (LuaValue, LuaValue) = pair?;
-+        environment.raw_set(key, value)?;
-+    }
-+    let mut names = std::collections::BTreeSet::<String>::new();
-+    fn collect(
-+        table: &LuaTable,
-+        names: &mut std::collections::BTreeSet<String>,
-+        depth: usize,
-+    ) -> LuaResult<()> {
-+        if depth > 16 {
-+            return Err(LuaError::runtime("environment chain too deep"));
-+        }
-+        for pair in table.pairs::<LuaValue, LuaValue>() {
-+            if let (LuaValue::String(key), _) = pair? {
-+                names.insert(key.to_str()?.to_string());
-+            }
-+        }
-+        if let Some(meta) = table.metatable() {
-+            match meta.raw_get::<LuaValue>("__index")? {
-+                LuaValue::Nil => (),
-+                LuaValue::Table(parent) => collect(&parent, names, depth + 1)?,
-+                _ => {
-+                    return Err(LuaError::runtime(
-+                        "native environment requires table __index",
-+                    ));
-+                }
-+            }
-+        }
-+        Ok(())
-+    }
-+    collect(&environment, &mut names, 0)?;
-+    collect(&lua.globals(), &mut names, 0)?;
-+    let bytes = mlua::Compiler::new()
-+        .set_optimization_level(2)
-+        .set_mutable_globals(names.into_iter())
-+        .compile(source.as_bytes())?;
-+    environment.set_safeenv(true);
-+    let previous = lua.globals();
-+    unsafe {
-+        lua.exec_raw::<()>((environment.clone(),), |state| {
-+            mlua::ffi::lua_replace(state, mlua::ffi::LUA_GLOBALSINDEX);
-+        })?;
-+    }
-+    lua.enable_jit(true);
-+    let loaded = lua
-+        .load(bytes)
-+        .set_name(options.debug_name)
-+        .set_environment(environment)
-+        .into_function();
-+    unsafe {
-+        lua.exec_raw::<()>((previous,), |state| {
-+            mlua::ffi::lua_replace(state, mlua::ffi::LUA_GLOBALSINDEX);
-+        })?;
-+    }
-+    lua.enable_jit(
-+        lua.app_data_ref::<JitEnablement>()
-+            .ok_or(LuaError::runtime("missing JIT setting"))?
-+            .enabled(),
-+    );
-+    loaded
-+}
-+
-+unsafe extern "C-unwind" fn clone_proxy(state: *mut mlua::ffi::lua_State) -> std::os::raw::c_int {
-+    use mlua::ffi::*;
-+    // UTAG_PROXY is reserved by Luau for newproxy, never Rust-owned userdata.
-+    unsafe {
-+        if lua_type(state, 1) != LUA_TUSERDATA || lua_userdatatag(state, 1) != LUA_UTAG_LIMIT + 1 {
-+            luaL_error(state, c"proxy userdata required".as_ptr());
-+        }
-+        lua_newuserdatatagged(state, 0, LUA_UTAG_LIMIT + 1);
-+        if lua_getmetatable(state, 1) != 0 {
-+            lua_setmetatable(state, -2);
-+        }
-+    }
-+    1
-+}
-diff --git a/crates/lune-std-serde/src/encode_decode.rs b/crates/lune-std-serde/src/encode_decode.rs
-index 08f1a7e..ccb7f8d 100644
---- a/crates/lune-std-serde/src/encode_decode.rs
-+++ b/crates/lune-std-serde/src/encode_decode.rs
-@@ -94,6 +94,14 @@ impl From<(EncodeDecodeFormat, bool)> for EncodeDecodeConfig {
- pub fn encode(value: LuaValue, lua: &Lua, config: EncodeDecodeConfig) -> LuaResult<LuaString> {
-     let bytes = match config.format {
-         EncodeDecodeFormat::Json | EncodeDecodeFormat::JsonC => {
-+            static FAST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-+            let enabled = *FAST.get_or_init(|| std::env::var("R_INTERFACE_NATIVE_JSON").as_deref() != Ok("0"));
-+            if !config.pretty && enabled {
-+                if let Some(bytes) = crate::fast_json::try_encode(lua, value.clone())? {
-+                    return lua.create_string(bytes);
-+                }
-+            }
-+
-             let serialized: JsonValue = lua.from_value_with(value, LUA_DESERIALIZE_OPTIONS)?;
-             if config.pretty {
-                 serde_json::to_vec_pretty(&serialized).into_lua_err()?
-diff --git a/crates/lune-std-serde/src/lib.rs b/crates/lune-std-serde/src/lib.rs
-index b23b47c..b64b261 100644
---- a/crates/lune-std-serde/src/lib.rs
-+++ b/crates/lune-std-serde/src/lib.rs
-@@ -7,6 +7,7 @@ use lune_utils::TableBuilder;
- 
- mod compress_decompress;
- mod encode_decode;
-+mod fast_json;
- mod hash;
- 
- pub use self::compress_decompress::{CompressDecompressFormat, compress, decompress};
 diff --git a/crates/lune-utils/src/fmt/value/recursive.rs b/crates/lune-utils/src/fmt/value/recursive.rs
 index 02fe5d8..9e74a4f 100644
 --- a/crates/lune-utils/src/fmt/value/recursive.rs

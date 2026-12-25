@@ -18,9 +18,6 @@ use crate::{
 #[serde(default)]
 pub struct VariantInfo {
     pub name: String,
-    pub slug: String,
-    pub kind: String,
-    pub source: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -73,38 +70,16 @@ pub struct Check {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct HostSamples {
-    pub ms: Vec<f64>,
-    pub cycles: Vec<f64>,
-    pub reps: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct HeapMarks {
-    pub before: f64,
-    pub after_setup: f64,
-    pub after_run: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct Part {
-    pub slots: f64,
-    pub used: f64,
     pub min: f64,
     pub median: f64,
     pub max: f64,
-    pub hist: Vec<(f64, f64)>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Levels {
-    pub min: f64,
-    pub median: f64,
     pub max: f64,
-    pub hist: Vec<(f64, f64)>,
 }
 
 /// A count of tables and their bytes
@@ -117,29 +92,15 @@ pub struct Totals {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct TableFrame {
-    pub module: String,
-    pub name: String,
-    pub line: i64,
-    pub path: String,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct TableSite {
     pub site: String,
-    pub frames: Vec<TableFrame>,
     pub phase: String,
     pub count: f64,
     pub bytes: f64,
-    pub header_bytes: f64,
-    pub array_bytes: f64,
-    pub hash_bytes: f64,
     pub array: Part,
     pub hash: Part,
     pub levels: Levels,
     pub rehashes: f64,
-    pub rehash_keys: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -155,32 +116,16 @@ pub struct Tables {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Hot {
-    pub key: String,
-    pub name: String,
-    pub module: String,
-    pub line: i64,
-    pub work_ms: f64,
-    pub insns: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct RunInfo {
     pub variant: String,
     pub size: f64,
     pub status: String,
     pub error: Option<String>,
     pub profile: Option<String>,
-    pub hw_profile: Option<String>,
     pub digest: Option<String>,
     pub check: Option<Check>,
-    pub setup: BTreeMap<String, Option<f64>>,
     pub run: BTreeMap<String, Option<f64>>,
-    pub host: Option<HostSamples>,
-    pub heap: Option<HeapMarks>,
     pub tables: Option<Tables>,
-    pub hot: Vec<Hot>,
 }
 
 impl RunInfo {
@@ -190,13 +135,11 @@ impl RunInfo {
     }
 }
 
-/// A fit of a figure to a + b * n^k: a fixed cost a call apart (compare.json version 2)
+/// A fit of a figure to a + b * n^k: a fixed cost a call apart
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Fit {
-    pub k: f64,
     pub fixed: f64,
-    pub coefficient: f64,
     /// The fit's largest relative error at a size
     pub error: f64,
     pub fitted: bool,
@@ -207,13 +150,8 @@ pub struct Fit {
 pub struct Scaling {
     pub variant: String,
     pub metric: String,
-    /// Version 2: the exponent at large n (the growing part's slope between the two largest sizes, the fixed cost apart);
-    /// version 1: a log-log fit with no fixed cost, which a constant overhead bends low
+    /// The exponent at large n (the growing part's slope between the two largest sizes, the fixed cost apart)
     pub exponent: Option<f64>,
-    /// Version 1's fit quality
-    pub r2: Option<f64>,
-    /// The raw slope between the two largest sizes
-    pub last: Option<f64>,
     pub fit: Option<Fit>,
     /// Each pair of neighbouring sizes: (n, next n, slope)
     pub segments: Vec<(f64, f64, f64)>,
@@ -221,18 +159,9 @@ pub struct Scaling {
 }
 
 impl Scaling {
-    /// The exponent to read: version 2's large-n one; for version 1, the slope between the two largest sizes (its fit,
-    /// without a fixed cost, read a linear walk as n^0.68)
-    pub fn large_n(&self) -> Option<f64> {
-        if self.fit.is_some() { self.exponent } else { self.last.or(self.exponent) }
-    }
-
-    /// Whether the exponent rests on a fit good enough to read (version 2: within 25 % at every size; version 1: r² 0.9)
+    /// Whether the exponent rests on a fit good enough to read (within 25 % at every size)
     pub fn trusted(&self) -> bool {
-        match &self.fit {
-            Some(fit) => !fit.fitted || fit.error <= 0.25,
-            None => self.r2.unwrap_or(1.0) >= 0.9,
-        }
+        self.fit.as_ref().is_none_or(|fit| !fit.fitted || fit.error <= 0.25)
     }
 }
 
@@ -240,46 +169,28 @@ impl Scaling {
 #[serde(default)]
 pub struct FunctionScaling {
     pub variant: String,
-    pub key: String,
     pub name: String,
     pub module: String,
     pub line: i64,
     pub exponent: Option<f64>,
-    pub last: Option<f64>,
-    pub fit: Option<Fit>,
     pub points: Vec<(f64, f64)>,
 }
 
-impl FunctionScaling {
-    pub fn large_n(&self) -> Option<f64> {
-        if self.fit.is_some() { self.exponent } else { self.last.or(self.exponent) }
-    }
-}
-
-/// The rounds a measured verdict rests on: won of paired, the sign test's chance, the A/A noise at that many rounds
+/// The rounds a measured verdict rests on
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Rounds {
-    pub won: Option<u64>,
-    pub of: Option<u64>,
-    pub p: Option<f64>,
-    pub noise: Option<f64>,
-    /// Rounds were added at the size for pairs still undecided
-    pub added: bool,
     /// The size's A/A pair parted beyond the noise: the gap (a ratio less 1) a verdict there had to pass
     pub aa_bar: Option<f64>,
 }
 
-/// A variant against the best (ranking) or the baseline: its figure over the other's (above 1 worse, or more for a figure
-/// that names no better side), whether the gap is clear of noise and material
+/// A variant against the baseline: its figure over the baseline's (above 1 worse, or more for a figure that names no better
+/// side), whether the gap is clear of noise and material
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Verdict {
     pub variant: String,
-    pub value: Option<f64>,
     pub ratio: Option<f64>,
-    /// A measured figure's 95 % interval of the ratio (host time's paired shift)
-    pub interval: Option<(f64, f64)>,
     pub clear: bool,
     pub material: Option<bool>,
     pub rounds: Option<Rounds>,
@@ -303,47 +214,11 @@ pub struct Winner {
     pub metric: String,
     pub size: f64,
     pub winner: String,
-    pub value: Option<f64>,
-    pub runner_up: Option<String>,
-    pub ratio: Option<f64>,
-    pub interval: Option<(f64, f64)>,
-    pub vs_baseline: Option<f64>,
     pub clear: bool,
     /// False when the gap is too small to matter (a ms gap under the floor, a count under 0.1 % of the run's instructions)
     pub material: Option<bool>,
-    pub ranking: Vec<Verdict>,
-    /// Version 2: each variant against the baseline, either way
+    /// Each variant against the baseline, either way
     pub baseline: Vec<Verdict>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct AaPair {
-    pub size: f64,
-    pub ratio: f64,
-    pub spread: f64,
-    /// Version 2: the paired shift of the second run over the first, its interval, whether the pair parted beyond the noise
-    pub shift: Option<f64>,
-    pub interval: Option<(f64, f64)>,
-    pub separated: bool,
-    pub noise: Option<f64>,
-}
-
-/// The material floors a comparison applied (version 2)
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Floor {
-    /// A ms figure's gap a call from which it matters
-    pub ms: f64,
-    pub per_frame: f64,
-    pub host: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct HwInfo {
-    pub read: bool,
-    pub why: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -351,17 +226,8 @@ pub struct HwInfo {
 pub struct CheckAll {
     pub ran: bool,
     pub ok: bool,
-    /// How results were checked (version 2): `function`, `equality` or `digest` (no check function in the file)
+    /// How results were checked: `function`, `equality` or `digest` (no check function in the file)
     pub by: Option<String>,
-    pub failures: Vec<serde_json::Value>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct DiffRef {
-    pub variant: String,
-    pub size: f64,
-    pub dir: String,
 }
 
 /// compare.json
@@ -371,28 +237,19 @@ pub struct Compare {
     #[serde(skip)]
     pub dir: PathBuf,
     pub format: String,
-    pub version: u32,
     pub title: String,
     pub about: String,
-    pub file: String,
-    pub command: String,
     pub baseline: String,
     pub variants: Vec<VariantInfo>,
     pub sizes: Vec<f64>,
     pub frames: f64,
-    pub fidelity: String,
     pub metrics: Vec<MetricInfo>,
     pub runs: Vec<RunInfo>,
     pub scaling: Vec<Scaling>,
     pub functions: Vec<FunctionScaling>,
     pub winners: Vec<Winner>,
-    pub aa: Vec<AaPair>,
-    pub hw: Option<HwInfo>,
     pub check: Option<CheckAll>,
-    pub diffs: Vec<DiffRef>,
     pub notes: Vec<String>,
-    pub floor: Option<Floor>,
-    pub per_frame: Option<f64>,
 }
 
 impl Compare {
@@ -405,21 +262,7 @@ impl Compare {
         if compare.format != "r-engine-what-if" && !compare.format.is_empty() {
             return Err(format!("{}: not a what-if comparison (format {:?})", file.display(), compare.format));
         }
-        if compare.metrics.is_empty() {
-            // (a comparison without its metric list: the figures its runs carry, in a fixed order)
-            let mut keys: Vec<String> = compare.runs.iter().flat_map(|run| run.run.keys().cloned()).collect();
-            keys.sort();
-            keys.dedup();
-            compare.metrics = keys.into_iter().map(|key| MetricInfo { label: key.replace('_', " "), unit: if key.ends_with("_ms") { "ms".into() } else if key.contains("bytes") { "bytes".into() } else { "count".into() }, better: "lower".into(), exact: !key.starts_with("host") && !key.starts_with("hw_"), per_call: key != "heap_bytes", key, about: String::new() }).collect();
-        }
         Ok(compare)
-    }
-
-    pub fn is_comparison(path: &Path) -> bool {
-        if path.is_file() {
-            return path.file_name().is_some_and(|name| name == "compare.json");
-        }
-        path.join("compare.json").is_file() && !path.join("profile.json").is_file()
     }
 
     pub fn metric(&self, key: &str) -> Option<&MetricInfo> {
@@ -462,11 +305,9 @@ impl Compare {
         self.runs.iter().filter(|run| self.differs(run)).collect()
     }
 
-    /// A variant against the baseline in a metric at a size: compare.json's verdict (version 2), else, for an exact
-    /// figure, a gap of 1 % or more (version 1 gave no verdict against the baseline; a measured figure then has none).
-    /// Where version 2 weighed none (a figure that names no better side, as the median round, the collector's host time
-    /// and the cache hit count; or, from an r-engine before tied leaders kept the others' verdicts, a size where the best figure
-    /// tied) the ratio stands alone, `unweighed`
+    /// A variant against the baseline in a metric at a size: compare.json's verdict. Where it weighed none (a figure that
+    /// names no better side, as the median round, the collector's host time and the cache hit count; or, from an r-engine
+    /// before tied leaders kept the others' verdicts, a size where the best figure tied) the ratio stands alone, `unweighed`
     pub fn against_baseline(&self, metric: &MetricInfo, size: f64, variant: &str) -> Option<Verdict> {
         if let Some(found) = self.winner(&metric.key, size).and_then(|winner| winner.baseline.iter().find(|entry| entry.variant == variant)) {
             return Some(found.clone());
@@ -477,13 +318,10 @@ impl Compare {
             return None;
         }
         let ratio = if metric.lower_is_better() || !metric.ranked() { v / b } else { b / v };
-        // (version 2 gave a verdict for every gap it weighed: a tie reads as the same figure, any other gap as its ratio
+        // (the file gave a verdict for every gap it weighed: a tie reads as the same figure, any other gap as its ratio
         // with no verdict)
-        if self.version >= 2 {
-            let tie = (ratio - 1.0).abs() < 0.0005;
-            return Some(Verdict { variant: variant.to_string(), value: Some(v), ratio: Some(if tie { 1.0 } else { ratio }), differs: self.differs(run), unweighed: !tie, ..Verdict::default() });
-        }
-        Some(Verdict { variant: variant.to_string(), value: Some(v), ratio: Some(ratio), clear: metric.exact && (ratio >= 1.01 || ratio <= 1.0 / 1.01), material: None, differs: self.differs(run), ..Verdict::default() })
+        let tie = (ratio - 1.0).abs() < 0.0005;
+        Some(Verdict { variant: variant.to_string(), ratio: Some(if tie { 1.0 } else { ratio }), differs: self.differs(run), unweighed: !tie, ..Verdict::default() })
     }
 
     /// A run's profile folder
@@ -497,7 +335,7 @@ impl Compare {
         let mut out = Vec::new();
         let curve = |points: &[(f64, f64)]| points.iter().map(|(n, v)| format!("n={} {}", fmt::compact(*n), fmt::ms(*v))).collect::<Vec<_>>().join(", ");
         for scaling in self.scaling.iter().filter(|s| s.metric == "work_ms") {
-            let Some(exponent) = scaling.large_n() else { continue };
+            let Some(exponent) = scaling.exponent else { continue };
             if exponent < 1.3 || !scaling.trusted() || scaling.points.len() < 3 {
                 continue;
             }
@@ -514,7 +352,7 @@ impl Compare {
             ));
         }
         for function in &self.functions {
-            let Some(exponent) = function.large_n() else { continue };
+            let Some(exponent) = function.exponent else { continue };
             if exponent < 1.5 || function.points.len() < 3 {
                 continue;
             }

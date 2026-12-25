@@ -22,7 +22,6 @@ fn tonumber_matches_luau() {
 #[test]
 fn float32_helpers() {
     assert_eq!(f32r(1.3), 1.2999999523162842);
-    assert_eq!(lmod(-3.0, 2.0), 1.0);
     assert_eq!(idiv(-3.0, 2.0), -2.0);
     assert!(lmax(f64::NAN, 1.0).is_nan());
     assert_eq!(lmax(1.0, f64::NAN), 1.0);

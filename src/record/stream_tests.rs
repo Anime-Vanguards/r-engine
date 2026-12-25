@@ -73,40 +73,51 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 "#;
 
-/// The script run `frames` frames, taken after each; the takes and the recording written at the end.
-fn takes(frames: u32) -> (Vec<Streamed>, Json, rbx_dom_weak::WeakDom) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let recorder = Recorder::install(&engine, 60.0);
-    recorder.stream();
+/// Runs `source` as a harness's script until it first yields or ends
+fn start_harness(lua: &Lua, engine: &std::rc::Rc<Engine>, source: &str) {
     let script = {
         let mut state = engine.state.borrow_mut();
         let class = engine.reflection.class_id("ModuleScript").unwrap();
         crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
     };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(SCRIPT).set_name("=Harness").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
+    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
     }
+}
+
+/// The script run `frames` frames, `take` called after each; the takes and the files of the recording written at the end:
+/// scene.rbxm, playback.json and camera.json.
+fn run_script<T>(name: &str, script_src: &str, frames: u32, options: StreamOptions, take: impl Fn(&Recorder) -> T) -> (Vec<T>, Vec<u8>, Vec<u8>, Vec<u8>) {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let recorder = Recorder::install(&engine, 60.0);
+    recorder.stream_with(options);
+    start_harness(&lua, &engine, script_src);
     let mut taken = Vec::new();
     recorder.sample(&engine, 0);
-    taken.push(recorder.take().expect("a take"));
+    taken.push(take(&recorder));
     for frame in 1..=frames {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
         recorder.sample(&engine, frame);
-        taken.push(recorder.take().expect("a take"));
+        taken.push(take(&recorder));
     }
-    let temp = crate::test_temp::Temp::new("stream-test");
+    let temp = crate::test_temp::Temp::new(&format!("{name}-test"));
     let out = temp.join("out");
     recorder.write(&engine, &out, Map::new()).expect("write");
-    let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
-    let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).expect("scene.rbxm");
+    let [scene, playback, camera] = ["scene.rbxm", "playback.json", "camera.json"].map(|file| std::fs::read(out.join(file)).unwrap());
     drop(lua);
     engine.teardown();
-    (taken, playback, scene)
+    (taken, scene, playback, camera)
+}
+
+/// [`SCRIPT`] run `frames` frames: the takes, and the playback and the scene of the recording.
+fn takes(frames: u32) -> (Vec<Streamed>, Json, rbx_dom_weak::WeakDom) {
+    let (taken, scene, playback, _) = run_script("stream", SCRIPT, frames, StreamOptions::default(), |recorder| recorder.take().expect("a take"));
+    (taken, serde_json::from_slice(&playback).unwrap(), rbx_binary::from_reader(scene.as_slice()).expect("scene.rbxm"))
 }
 
 /// The instance at a dotted path of plain names (the test's names hold no dots).
@@ -219,39 +230,7 @@ fn a_recorder_that_does_not_stream_hands_over_nothing() {
 }
 
 fn run_script_typed(script_src: &str, frames: u32, options: StreamOptions) -> (Vec<LiveDeltaFrame>, Vec<u8>, Vec<u8>, Vec<u8>) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let recorder = Recorder::install(&engine, 60.0);
-    recorder.stream_with(options);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(script_src).set_name("=Harness").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("harness failed: {message}");
-    }
-    let mut taken = Vec::new();
-    recorder.sample(&engine, 0);
-    taken.push(recorder.take_typed().expect("a typed take"));
-    for frame in 1..=frames {
-        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
-        recorder.sample(&engine, frame);
-        taken.push(recorder.take_typed().expect("a typed take"));
-    }
-    let temp = crate::test_temp::Temp::new("typed-test");
-    let out = temp.join("out");
-    recorder.write(&engine, &out, Map::new()).expect("write");
-    let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
-    let playback = std::fs::read(out.join("playback.json")).unwrap();
-    let camera = std::fs::read(out.join("camera.json")).unwrap();
-    drop(lua);
-    engine.teardown();
-    (taken, scene, playback, camera)
+    run_script("typed", script_src, frames, options, |recorder| recorder.take_typed().expect("a typed take"))
 }
 
 fn run_script_serialized_bytes(script_src: &str, frames: u32, options: StreamOptions) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
@@ -260,39 +239,7 @@ fn run_script_serialized_bytes(script_src: &str, frames: u32, options: StreamOpt
 }
 
 fn run_script_serialized(script_src: &str, frames: u32, options: StreamOptions) -> (Vec<Streamed>, Vec<u8>, Vec<u8>, Vec<u8>) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let recorder = Recorder::install(&engine, 60.0);
-    recorder.stream_with(options);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(script_src).set_name("=Harness").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("harness failed: {message}");
-    }
-    let mut takes = Vec::new();
-    recorder.sample(&engine, 0);
-    takes.push(recorder.take().expect("a take"));
-    for frame in 1..=frames {
-        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
-        recorder.sample(&engine, frame);
-        takes.push(recorder.take().expect("a take"));
-    }
-    let temp = crate::test_temp::Temp::new("ser-test");
-    let out = temp.join("out");
-    recorder.write(&engine, &out, Map::new()).expect("write");
-    let scene = std::fs::read(out.join("scene.rbxm")).unwrap();
-    let playback = std::fs::read(out.join("playback.json")).unwrap();
-    let camera = std::fs::read(out.join("camera.json")).unwrap();
-    drop(lua);
-    engine.teardown();
-    (takes, scene, playback, camera)
+    run_script("ser", script_src, frames, options, |recorder| recorder.take().expect("a take"))
 }
 
 /// The takes hand over a frame's clears and emits in the script's order, as the recording they write holds them.
@@ -374,9 +321,6 @@ fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
 
 #[test]
 fn typed_takes_match_serialized_takes_and_written_recording_byte_for_byte() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     let (typed_takes, typed_scene, typed_pb, typed_cam) = run_script_typed(SCRIPT, 16, StreamOptions::default());
     let (ser_scene, ser_pb, ser_cam) = run_script_serialized_bytes(SCRIPT, 16, StreamOptions::default());
     assert_eq!(typed_scene, ser_scene, "scene.rbxm bytes differed between take_typed and take");
@@ -437,9 +381,6 @@ fn typed_takes_match_serialized_takes_and_written_recording_byte_for_byte() {
 
 #[test]
 fn skip_screen_gui_omits_screen_guis_while_keeping_adorned_world_guis() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const GUI_SCRIPT: &str = r#"
 local Players = game:GetService("Players")
 local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -527,9 +468,6 @@ end)
 
 #[test]
 fn nested_bone_chain_matches_serialized_take_byte_for_byte() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const BONE_SCRIPT: &str = r#"
 local root = Instance.new("Part")
 root.Name = "RigPart"
@@ -571,9 +509,6 @@ end)
 
 #[test]
 fn typed_delta_actions_preserve_integer_enum_and_float_values() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     // Direct lossless round-trip check for every serde_json::Number representation
     for (sample, expect_int, expect_uint, expect_float) in [
         (serde_json::json!(-3i64), Some(-3i64), None, Some(-3.0)),
@@ -708,9 +643,6 @@ end)
     assert!(clouds_sets.iter().any(|(k, _)| k == "Color"), "missing initial off-tree Clouds.Color: {clouds_sets:?}");
     assert!(clouds_sets.iter().any(|(k, v)| k == "Cover" && v.as_f64() == Some(0.4)), "missing re-parented Clouds.Cover: {clouds_sets:?}");
 
-    if !super::typed_delta_enabled() {
-        return;
-    }
     let (typed_takes, _, typed_pb, _) = run_script_typed(CLOUDS_SCRIPT, 5, StreamOptions::default());
     assert_eq!(typed_pb, ser_pb, "playback.json differed between take_typed and take for off-tree Clouds");
     let typed_clouds_props: Vec<String> = typed_takes
@@ -731,9 +663,6 @@ end)
 /// never its stale initial `record.parent`.
 #[test]
 fn detach_visibility_leave_and_return_under_new_parent_emits_current_parent_record() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const DETACH_SCRIPT: &str = r#"
 local partA = Instance.new("Part")
 partA.Name = "PartA"
@@ -858,17 +787,7 @@ end)
     recorder.stream_with(StreamOptions { skip_screen_gui: true });
     assert!(!recorder.inner.borrow().fast_paths, "fast_paths must be disabled under R_ENGINE_TYPED_DELTA=0");
     assert!(!recorder.inner.borrow().skip_screen_gui, "skip_screen_gui must be forced off under R_ENGINE_TYPED_DELTA=0");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(SCRIPT_KS).set_name("=Harness").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("harness failed: {message}");
-    }
+    start_harness(&lua, &engine, SCRIPT_KS);
     recorder.sample(&engine, 0);
     assert!(recorder.take_typed().is_none(), "take_typed() must return None when R_ENGINE_TYPED_DELTA=0");
     assert!(recorder.take().is_some(), "take() must still work when R_ENGINE_TYPED_DELTA=0");
@@ -968,11 +887,7 @@ fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_
         }
 
         recorder.sample(&engine, 0);
-        if super::typed_delta_enabled() {
-            let _ = recorder.take_typed().expect("typed take");
-        } else {
-            let _ = recorder.take().expect("take");
-        }
+        let _ = recorder.take_typed().expect("typed take");
 
         {
             let mut state = engine.state.borrow_mut();
@@ -992,11 +907,7 @@ fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_
             }
         }
         recorder.sample(&engine, 1);
-        if super::typed_delta_enabled() {
-            let _ = recorder.take_typed().expect("typed take");
-        } else {
-            let _ = recorder.take().expect("take");
-        }
+        let _ = recorder.take_typed().expect("typed take");
 
         let temp = crate::test_temp::Temp::new("nw");
         let out = temp.join("out");
@@ -1025,9 +936,6 @@ fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_
 #[test]
 fn resampling_same_frame_keeps_takes_and_written_recording_identical() {
     for use_typed in [false, true] {
-        if use_typed && !super::typed_delta_enabled() {
-            continue;
-        }
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
         let lua = Lua::new();
         engine_lua::start(&lua, &engine).expect("start");
@@ -1260,9 +1168,6 @@ fn a_reference_written_before_its_target_came_is_looked_up_once() {
 /// or `Walk::Closed` (`Humanoid`) containers inside a `ScreenGui`, matching `skip_screen_gui = false`.
 #[test]
 fn skip_screen_gui_respects_walk_skip_and_closed_containers() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const CONTAINER_SCRIPT: &str = r#"
 local Players = game:GetService("Players")
 local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -1330,9 +1235,6 @@ b_ok.Parent = frame
 /// holds no world GUIs and prunes destroyed `ScreenGui`s so the cache stays bounded.
 #[test]
 fn player_gui_no_world_prunes_destroyed_screen_guis_and_advances_cache_epoch() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -1406,32 +1308,6 @@ fn player_gui_no_world_prunes_destroyed_screen_guis_and_advances_cache_epoch() {
     engine.teardown();
 }
 
-/// A NaN `Camera.FieldOfView` reaches `DeltaCameraKey.fov` as it is: r-object applies its own rule.
-#[test]
-fn non_finite_camera_fov_is_carried_in_typed_take() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let recorder = Recorder::install(&engine, 60.0);
-    recorder.stream();
-    let (cam_id, fov_name) = {
-        let cam = crate::world::camera::current(&engine).expect("camera");
-        (cam, engine.reflection.name_id("FieldOfView").unwrap())
-    };
-    crate::lua::instance::set_property(&engine, cam_id, fov_name, crate::value::Value::Number(f64::NAN));
-    recorder.sample(&engine, 0);
-    let delta = recorder.take_typed().expect("typed take");
-    assert!(!delta.camera.is_empty(), "expected camera key on frame 0");
-    for key in &delta.camera {
-        assert!(key.fov.is_nan(), "DeltaCameraKey.fov: {}", key.fov);
-    }
-    drop(lua);
-    engine.teardown();
-}
-
 /// N2: when `Lighting` is replaced at the DOM level after frame 0, the dirty skip must still pass writes on
 /// the current `Lighting` service (not only the install-time `Lighting` id).
 #[test]
@@ -1444,11 +1320,7 @@ fn dirty_skip_records_writes_on_dom_replaced_lighting() {
 
     let old_lighting = crate::services::find_service(&engine, engine.world().game, "Lighting").expect("Lighting");
     recorder.sample(&engine, 0);
-    if super::typed_delta_enabled() {
-        let _ = recorder.take_typed().expect("typed take");
-    } else {
-        let _ = recorder.take().expect("take");
-    }
+    let _ = recorder.take_typed().expect("typed take");
 
     let (new_lighting, clock_name) = {
         let mut state = engine.state.borrow_mut();
@@ -1462,15 +1334,11 @@ fn dirty_skip_records_writes_on_dom_replaced_lighting() {
     crate::lua::instance::set_property(&engine, new_lighting, clock_name, crate::value::Value::Number(16.0));
     recorder.sample(&engine, 1);
 
-    if super::typed_delta_enabled() {
-        let delta = recorder.take_typed().expect("typed take");
-        let saw_clock = delta.actions.iter().any(|a| {
-            matches!(a, DeltaAction::Set { target: DeltaTarget::Lighting, property, value, .. } if property.as_str() == "ClockTime" && value.to_json().as_f64() == Some(16.0))
-        });
-        assert!(saw_clock, "take_typed dropped ClockTime=16 on DOM-replaced Lighting: {:?}", delta.actions);
-    } else {
-        let _ = recorder.take().expect("take");
-    }
+    let delta = recorder.take_typed().expect("typed take");
+    let saw_clock = delta.actions.iter().any(|a| {
+        matches!(a, DeltaAction::Set { target: DeltaTarget::Lighting, property, value, .. } if property.as_str() == "ClockTime" && value.to_json().as_f64() == Some(16.0))
+    });
+    assert!(saw_clock, "take_typed dropped ClockTime=16 on DOM-replaced Lighting: {:?}", delta.actions);
 
     let temp = crate::test_temp::Temp::new("n2-lighting");
     let out = temp.join("out");
@@ -1491,9 +1359,6 @@ fn dirty_skip_records_writes_on_dom_replaced_lighting() {
 /// `Walk::Skip` container inside an unadorned world GUI nested inside a `ScreenGui` (including an inner `ScreenGui`).
 #[test]
 fn skip_screen_gui_matches_false_below_walk_skip_in_unadorned_world_gui() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const NESTED_WORLD_GUI_SCRIPT: &str = r#"
 local Players = game:GetService("Players")
 local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -1561,9 +1426,6 @@ deepBoard.Parent = deepCfg
 /// `DeltaCameraKey.fov` as `camera.json` spells it.
 #[test]
 fn huge_camera_fov_is_carried_as_an_infinity_in_typed_take() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     for bad_fov in [1e305_f64, -1e305_f64, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
         let lua = Lua::new();
@@ -1659,17 +1521,7 @@ fn busy_takes(frames: u32) -> [(Vec<String>, Vec<usize>); 2] {
         recorder.stream_with(StreamOptions::default());
     }
     recorders[1].keep_no_history();
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(BUSY).set_name("=Harness").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("harness failed: {message}");
-    }
+    start_harness(&lua, &engine, BUSY);
     let mut out: [(Vec<String>, Vec<usize>); 2] = Default::default();
     for frame in 0..=frames {
         if frame > 0 {
@@ -1699,9 +1551,6 @@ fn busy_takes(frames: u32) -> [(Vec<String>, Vec<usize>); 2] {
 
 #[test]
 fn a_recorder_that_keeps_no_history_hands_over_the_same_takes_and_holds_a_frames_worth() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     let frames = 400;
     let [(kept, kept_held), (forgot, forgot_held)] = busy_takes(frames);
     for (frame, (a, b)) in kept.iter().zip(&forgot).enumerate() {
@@ -1858,9 +1707,6 @@ fn what_comes_back_within_a_frame_is_cleared_in_its_take() {
 /// R_ENGINE_RECORD_WALK_INCREMENTAL=0 looks through every changed ScreenGui whole, as before.
 #[test]
 fn a_changed_screen_gui_is_looked_through_only_where_it_changed() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const SCRIPT: &str = r#"
 local Players = game:GetService("Players")
 local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -1943,17 +1789,7 @@ end)
         if whole {
             recorder.walk_whole();
         }
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(SCRIPT).set_name("=Harness").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("harness failed: {message}");
-        }
+        start_harness(&lua, &engine, SCRIPT);
         let mut taken = Vec::new();
         let mut looked = Vec::new();
         let mut last = 0;
@@ -2452,9 +2288,6 @@ end)
 
 #[test]
 fn typed_terrain_reveals_the_look_at_the_first_fill() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     for change_wind in [false, true] {
         let script = format!(r#"
 workspace.GlobalWind = Vector3.new(4.218746, 0, 0)
@@ -2489,9 +2322,6 @@ fn forward_only_terrain_moves_the_last_snapshot_into_the_first_typed_take() {
     use glam::IVec3;
     use rbx_dom_weak::types::Variant;
 
-    if !super::typed_delta_enabled() {
-        return;
-    }
     for clear in [false, true] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
         let lua = Lua::new();
@@ -2589,9 +2419,6 @@ fn forward_only_terrain_keeps_equal_time_edits() {
 /// as they change. A frame that changes nothing of it hands over nothing.
 #[test]
 fn typed_takes_hand_over_the_chunks_that_changed() {
-    if !super::typed_delta_enabled() {
-        return;
-    }
     const SCRIPT: &str = r#"
 local Terrain = workspace.Terrain
 local frame = 0

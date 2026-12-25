@@ -73,8 +73,7 @@ pub fn property_changed(state: &mut State, reflection: &crate::reflection::Refle
                 // (the moved instance joins only if it matched as it moved: one given its tag later joins after that change's
                 // signals; what is below it is looked at when the job runs)
                 let joinable = inside && query::may_match(state, reflection, id, &collection.selectors);
-                let mut args = vec![Value::Number(CHECK_SUBTREE), Value::Number(collection_id as f64), Value::Bool(joinable)];
-                args.shrink_to_fit();
+                let args = vec![Value::Number(CHECK_SUBTREE), Value::Number(collection_id as f64), Value::Bool(joinable)];
                 state.sched.defer(JobTarget::Collection(id), args);
             }
         } else if inside && collection.properties.contains(&name) {

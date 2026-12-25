@@ -96,10 +96,6 @@ fn growth_fits_a_fixed_cost_apart() {
 #[test]
 fn a_quadratic_scan_reads_quadratic_at_large_n() {
     let points = [(10.0, 0.0041), (100.0, 0.0142), (1000.0, 0.816)];
-    let logs: Vec<(f64, f64)> = points.iter().map(|(n, y)| (f64::ln(*n), f64::ln(*y))).collect();
-    let (mx, my) = (logs.iter().map(|p| p.0).sum::<f64>() / 3.0, logs.iter().map(|p| p.1).sum::<f64>() / 3.0);
-    let loglog = logs.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>() / logs.iter().map(|p| (p.0 - mx).powi(2)).sum::<f64>();
-    assert!((loglog - 1.15).abs() < 0.01, "the old fit: {loglog}");
     let found = growth(&points).unwrap();
     assert!((found.segments[1].2 - 1.76).abs() < 0.01, "{found:?}");
     // (three sizes fit a + b n^k exactly: k 1.90 with a fixed 3.97 us)

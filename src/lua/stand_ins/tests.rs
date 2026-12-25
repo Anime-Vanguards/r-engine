@@ -82,8 +82,7 @@ fn every_unemulated_methods_answer_is_of_its_type() {
             assert_eq!(typed, right, "{class}.{method} returns {engine_type}");
             answered += usize::from(right != "nil");
         }
-        // (enough of them that the loop above checked something; the count falls as methods get behaviours: the audio graph's
-        // 100-odd with parity E15, Humanoid, gamepad and haptic ones after it)
+        // (enough of them that the loop above checked something; the count falls as methods get behaviours)
         assert!(answered > 150, "{answered}");
     }
 }

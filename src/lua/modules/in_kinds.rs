@@ -62,7 +62,7 @@ pub struct ModuleRecords {
     /// A harness's modules were mounted ([`mark_harness_tree`]): a require by path may name one of them
     #[doc(hidden)]
     pub harness_mounted: bool,
-    /// The parallel phases running (actors.rs)
+    /// The parallel phase running (actors.rs)
     pub parallel: super::super::actors::Parallel,
     /// Source files of the modules required so far (`--dependencies`: what a run read)
     #[doc(hidden)]
@@ -91,16 +91,10 @@ pub struct ModuleRecords {
     /// Single stateless no-op cleanup function returned by `debug.loadmodule`
     #[doc(hidden)]
     pub noop_cleanup: Option<LuaFunction>,
-    /// Parsed JSON module values cached per engine so repeated `debug.loadmodule` loads skip re-reading and re-parsing
-    #[doc(hidden)]
-    pub json_cache: FxHashMap<String, std::sync::Arc<serde_json::Value>>,
-    /// Compact binary JSON payloads cached per engine (pointing into mmap store or heap)
+    /// Compact binary JSON payloads cached per engine (pointing into mmap store or heap), so repeated `debug.loadmodule` loads
+    /// skip re-reading and re-parsing
     #[doc(hidden)]
     pub bjson_cache: FxHashMap<String, StoredBytes>,
-    /// Deferred native compilation ([`defer_codegen`]): module chunks loaded as bytecode only,
-    /// compiled to native code later by [`compile_deferred`]
-    #[doc(hidden)]
-    pub deferred: Option<std::collections::VecDeque<LuaFunction>>,
     /// Module chunks load as bytecode only and stay interpreted ([`interpret_modules`])
     #[doc(hidden)]
     pub interpreted: bool,
@@ -172,8 +166,6 @@ impl ModuleRecords {
         self.bytecode.shrink_to_fit();
         self.loadmodule_bytecode.clear();
         self.loadmodule_bytecode.shrink_to_fit();
-        self.json_cache.clear();
-        self.json_cache.shrink_to_fit();
         self.bjson_cache.clear();
         self.bjson_cache.shrink_to_fit();
     }
@@ -416,11 +408,6 @@ pub fn parse_bjson_cached(store: Option<&store::Store>, source: &[u8]) -> Result
 }
 
 impl Prefetch {
-    /// Reads `paths` ahead, with the default repo's module store (a host whose engines are that repo's)
-    pub fn start(paths: Vec<String>) -> std::sync::Arc<Prefetch> {
-        Self::start_with(store::default_store(), paths)
-    }
-
     /// Reads `paths` ahead for a run of `repo` (its engine's options'): what the reading ahead compiles is kept in that
     /// run's module store, where its requires look and where the run keeps the rest of its state. With the default
     /// repo's store, a run of another repo left its bytecode in a folder none of its later runs read.
@@ -556,8 +543,6 @@ pub fn engine_compiler_digest() -> &'static [u8; 32] {
     })
 }
 
-/// [`ensure_engine_bytecode_with`] and the engine's compiler. `disk` names the module store, and is asked only for a chunk
-/// this process does not keep yet: the store of the engine that first needs the chunk, where its scripts' bytecode is.
 #[doc(hidden)]
 pub fn engine_luau_sources() -> [&'static str; 6] {
     [

@@ -127,16 +127,8 @@ pub fn solid_at(state: &State, reflection: &Reflection, names: &ShapeNames, part
 
 /// The shape `part` collides as (unit-scale frame; the size is in the shape).
 pub fn solid(state: &State, engine: &Engine, part: InstanceId) -> Solid {
-    if let Some(names) = query_cache(engine).shapes.get_or_init(|| ShapeNames::resolve(&engine.reflection)) {
-        return solid_with(state, &engine.reflection, names, part);
-    }
-    let transform = frame::affine_of(state.dom.raw_get(part, cframe_name(engine)));
-    let frame = unit_frame(&transform);
-    let size = match state.dom.raw_get(part, K::Size as NameId) {
-        Some(Value::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
-        _ => Vec3::ONE,
-    };
-    Solid { part, frame, shape: shape_of(state, engine, part, size) }
+    let names = query_cache(engine).shapes.get_or_init(|| ShapeNames::resolve(&engine.reflection).expect("the reflection names CFrame"));
+    solid_with(state, &engine.reflection, names, part)
 }
 
 /// The shape `part` collides as at `size`: a Block part a box, a Ball a sphere of the smallest axis,
@@ -171,7 +163,7 @@ struct QueryCache {
     /// The parts and cells the last ray walk gave ([`walk_ray`])
     rays: RefCell<RayParts>,
     /// Pre-resolved reflection ids for [`solid`]
-    shapes: OnceCell<Option<ShapeNames>>,
+    shapes: OnceCell<ShapeNames>,
 }
 
 /// A ray walk's parts, each with its entry and the index of the first cell holding it, and the cells it passed
@@ -971,17 +963,9 @@ pub fn overlaps_box_by(solid: &Solid, frame: &Affine3A, size: Vec3, by: f32) -> 
     }
 }
 
-/// Whether `solid` overlaps the box (`frame`, `size`).
+/// Whether `solid`'s bounding box overlaps the box (`frame`, `size`).
 pub fn overlaps_box(solid: &Solid, frame: &Affine3A, size: Vec3) -> bool {
-    let query = Oriented::of(&unit_frame(frame), size * 0.5);
-    match solid.shape {
-        Shape::Ball(radius) => {
-            let local = unit_frame(frame).inverse().transform_point3(frame::translation(&solid.frame));
-            let closest = local.clamp(-query.half, query.half);
-            (local - closest).length() <= radius
-        }
-        _ => boxes_overlap(&Oriented::of(&solid.frame, solid.half_extents()), &query),
-    }
+    boxes_overlap(&Oriented::of(&solid.frame, solid.half_extents()), &Oriented::of(&unit_frame(frame), size * 0.5))
 }
 
 /// A solid as GetPartBoundsInBox and GetPartBoundsInRadius see it: "parts whose bounding boxes overlap", a ball's too ("this may be
@@ -1150,15 +1134,7 @@ fn object_argument(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
     if args.len() <= at {
         return raise(format!("Argument {at} missing or nil"));
     }
-    optional_object(args, at)
-}
-
-/// An Instance argument that may be left out (FindPartOnRay's ignored instance)
-fn optional_object(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Ok(None),
-        value => instance_id(value).map_or_else(|| raise("Unable to cast value to Object"), |id| Ok(Some(id))),
-    }
+    super::parts::object_argument(args, at)
 }
 
 /// A bool argument (FindPartOnRay's terrainCellsAreCubes, which r-engine's world has no use for, and ignoreWater): nil, a boolean, a
@@ -1287,7 +1263,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
         }
         LuaValue::Table(table)
     } else {
-        optional_object(args, 2)?;
+        super::parts::object_argument(args, 2)?;
         args.get(2).clone()
     };
     let (origin, direction) = ray_argument(engine, args, 1)?;
@@ -1324,11 +1300,6 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
             },
         ]),
     })
-}
-
-/// The first `max_parts` of `parts` (OverlapParams.MaxParts; 0: all).
-fn limited(max_parts: usize, parts: Vec<InstanceId>) -> Vec<InstanceId> {
-    if max_parts > 0 { parts.into_iter().take(max_parts).collect() } else { parts }
 }
 
 /// What a cast pays for the parts on its path, as a playing client's does (cost.rs RAY_MET, RAY_CROSSED; Studio 0.747,
@@ -1523,9 +1494,6 @@ fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction
 
 /// A Spherecast's hit, charged as a client's cast is ([`cast_and_count`], [`charge_cast`]); a Raycast with a Margin casts one too.
 fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3, radius: f32, direction: Vec3) -> Option<Hit> {
-    if !finite_path(center, direction) {
-        return None;
-    }
     if filter.gradient != 0.0 {
         return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None);
     }
@@ -1734,13 +1702,11 @@ pub(crate) fn charge_ray_walk(engine: &Engine, walk: RayWalk) {
 }
 
 /// What a path that crossed `crossed` parts pays: [`crate::cost::RAY_MET`] when it met any, and `each` for every part after the
-/// first (GetPartsObscuringTarget's segments: world/camera.rs; the PlayerMouse's ray: world/mouse.rs).
+/// first (the PlayerMouse's ray: world/mouse.rs).
 #[doc(hidden)]
-pub fn charge_crossed(engine: &Engine, crossed: usize, each: f64, kinds: u8) {
+pub fn charge_crossed(engine: &Engine, crossed: usize, each: f64) {
     if crossed > 0 {
-        let seconds = crate::cost::RAY_MET + (crossed - 1) as f64 * each;
-        charge_query(engine, seconds);
-        engine.state.borrow().sched.touched.borrow().book_kinds(kinds, seconds);
+        charge_query(engine, crate::cost::RAY_MET + (crossed - 1) as f64 * each);
     }
 }
 
@@ -1815,7 +1781,7 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
         }
         (parts, seconds, missed)
     };
-    let (parts, seconds) = match extent.filter(|extent| (center + *extent).is_finite() && (center - *extent).is_finite()) {
+    let (mut parts, seconds) = match extent.filter(|extent| (center + *extent).is_finite() && (center - *extent).is_finite()) {
         Some(extent) => {
             let (lo, hi, cut) = clamped(center, extent);
             walk_box(engine, index, lo, hi, grid::UNANCHORED, |near, walked| {
@@ -1827,7 +1793,7 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
             // (an infinite radius takes every part, and costs a client the walk of a box clamped on every side, as a box that reaches
             // everywhere does: measured, cost.rs QUERY_WIDE_PART)
             let walked = match extent {
-                Some(extent) if bounds_query && !extent.is_nan() => {
+                Some(_) if bounds_query => {
                     let (lo, hi, _) = clamped(center, Vec3::splat(f32::INFINITY));
                     walk_box(engine, index, lo, hi, grid::UNANCHORED, |_, walked| walk_cost(walked, 0))
                 }
@@ -1842,12 +1808,9 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
     charge_query(engine, seconds);
     let max_parts = filter.max_parts;
     keep_filter(engine, filter);
-    limited(max_parts, parts)
-}
-
-/// A sphere's world box half size for [`overlapping`] (NaN for a NaN radius: every part)
-fn sphere_extent(radius: f32) -> Option<Vec3> {
-    Some(Vec3::splat(if radius.is_nan() { f32::NAN } else { radius.max(0.0) }))
+    // (OverlapParams.MaxParts; 0: all)
+    if max_parts > 0 { parts.truncate(max_parts); }
+    parts
 }
 
 /// How much GetPartsInPart grows its part's world box for its walk: 0.01 studs a side (measured, Studio 0.747, a playing client
@@ -2060,7 +2023,7 @@ pub fn install(engine: &Rc<Engine>) {
             charge_query(engine, if center.is_finite() { crate::cost::QUERY_SIDE_NOT_FINITE } else { crate::cost::QUERY_NOT_FINITE });
             return found_nothing(lua, engine, world, filter);
         }
-        let parts = overlapping(engine, world, filter, center, sphere_extent(radius as f32), true, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
+        let parts = overlapping(engine, world, filter, center, Some(Vec3::splat((radius as f32).max(0.0))), true, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
         // (a radius reaching the clamp reaches everywhere, an infinite one too: cost.rs QUERY_WIDE_PART)
         let wide = !((radius as f32) < CLAMP);
         charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_RADIUS_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
@@ -2078,7 +2041,7 @@ pub fn install(engine: &Rc<Engine>) {
         let query = solid(&engine.state.borrow(), engine, part);
         // (its walk over the part's world box grown a little: PART_QUERY_GROWTH)
         let (center, extent) = match query.shape {
-            Shape::Ball(radius) => (frame::translation(&query.frame), sphere_extent(radius)),
+            Shape::Ball(radius) => (frame::translation(&query.frame), Some(Vec3::splat(radius))),
             _ => (frame::translation(&query.frame), box_extent(&query.frame, query.half_extents() * 2.0)),
         };
         let extent = extent.map(|extent| extent + Vec3::splat(PART_QUERY_GROWTH));

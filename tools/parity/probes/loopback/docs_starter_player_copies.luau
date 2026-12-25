@@ -1,14 +1,12 @@
 -- parity: loopback
--- What StarterPlayer gives a player and their character, as Roblox's reference states it
--- (expected/loopback/docs_starter_player_copies.txt names the pages): AutoJumpEnabled "copied from the StarterPlayer to a Player
--- when they join the game", then to the Humanoid "on spawn"; EnableMouseLockOption "sets the value of Player.DevEnableMouseLock";
--- the four movement mode properties set the player's modes
--- members: StarterPlayer.AutoJumpEnabled, StarterPlayer.EnableMouseLockOption
+-- What StarterPlayer gives a player, as Roblox's reference states it
+-- (expected/loopback/docs_starter_player_copies.txt names the pages): EnableMouseLockOption "sets the value of
+-- Player.DevEnableMouseLock"; the four movement mode properties set the player's modes (AutoJumpEnabled: docs_net_auto_jump.luau)
+-- members: StarterPlayer.EnableMouseLockOption
 -- members: StarterPlayer.DevComputerMovementMode, StarterPlayer.DevComputerCameraMovementMode
 -- members: StarterPlayer.DevTouchMovementMode, StarterPlayer.DevTouchCameraMovementMode
 --- server
 local StarterPlayer = game:GetService("StarterPlayer")
-StarterPlayer.AutoJumpEnabled = false
 StarterPlayer.EnableMouseLockOption = false
 StarterPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
 StarterPlayer.DevComputerCameraMovementMode = Enum.DevComputerCameraMovementMode.Classic
@@ -21,12 +19,6 @@ local function Show(Label, Function)
 	local Ok, Value = pcall(Function)
 	print(Label .. " " .. (if Ok then tostring(Value) else "error " .. P.err(Value)))
 end
-Show("auto-jump", function()
-	if not Player.Character then
-		Player:LoadCharacterAsync()
-	end
-	return `player {Player.AutoJumpEnabled} humanoid {Player.Character:WaitForChild("Humanoid").AutoJumpEnabled}`
-end)
 Show("mouse-lock", function()
 	return Player.DevEnableMouseLock
 end)

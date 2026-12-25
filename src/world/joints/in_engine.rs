@@ -368,11 +368,6 @@ impl Joints {
     }
 
     #[inline]
-    pub(crate) fn is_placing(&self) -> bool {
-        self.placing > 0
-    }
-
-    #[inline]
     #[doc(hidden)]
     pub fn has_property_work(&self, name: NameId) -> bool {
         self.created != 0 || !self.regrouped.is_empty() || self.setup.as_deref().is_some_and(|setup| name == setup.anchored)
@@ -1785,9 +1780,9 @@ pub fn rotate_parts(state: &State, reflection: &Reflection, joint: InstanceId) -
 /// their parts while parented, not the order they were made in; one taken out and parented again (the same frame or the next),
 /// disabled and enabled, or given another part and then its own back, goes last and the last one takes its old place (of four
 /// joints, the second out and back leaves 1, 4, 3, 2); one moved into JointsService, or whose C0 changed, keeps its place.
-/// While a subtree moves into a world, its instances count as `moving` says.
+/// While a subtree moves into a world, its instances count as `moving` says. Returns the parts whose lists the joint left.
 #[doc(hidden)]
-pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setup, joint: InstanceId, moving: Option<&Moving>) -> Refreshed {
+pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setup, joint: InstanceId, moving: Option<&Moving>) -> Option<[InstanceId; 2]> {
     // (the list of every kind first, by the same rule: [`Joints::listed`])
     let listed = listed_now(state, reflection, setup, joint, moving);
     if state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part)) != listed {
@@ -1814,7 +1809,7 @@ pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setu
     let joints = &mut state.joints;
     let was = joints.attached_parts.get(&joint).map(|places| places.map(|(part, _)| part));
     if was == now {
-        return Refreshed::default();
+        return None;
     }
     joints.detach(joint);
     if let Some(parts) = now {
@@ -1826,7 +1821,7 @@ pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setu
         });
         joints.attached_parts.insert(joint, places);
     }
-    Refreshed { left: was }
+    was
 }
 
 /// The WorldRoot an instance is in (its nearest WorldRoot ancestor), from the homes the dom keeps: no walk up the tree, however
@@ -2045,8 +2040,7 @@ pub fn world_root(state: &State, reflection: &Reflection, id: InstanceId) -> Opt
     world_of(state, reflection, setup, id)
 }
 
-/// The parts linked to `start` now and their links, as a walk from it finds them, what it looked at counted in `walk`; None when
-/// `start` links to no other part.
+/// The parts linked to `start` now and their links, as a walk from it finds them; None when `start` links to no other part.
 #[doc(hidden)]
 pub fn walk_component(state: &State, reflection: &Reflection, setup: &Setup, start: InstanceId) -> Option<Component> {
     step();
@@ -2451,8 +2445,7 @@ pub fn refresh_centres(state: &State, setup: &Setup, found: &Component) {
 
 /// Bulk notification after physics published `cframe_changed_count` CFrame writes for the rigid assembly
 /// containing `part` (with `first_changed` being the first part whose CFrame changed): replaces N
-/// per-part `joints::stored(..., CFrame)` calls plus `joints::moved(state, part)` with a single
-/// `components` lookup.
+/// per-part `joints::stored(..., CFrame)` calls and a [`refresh_centres`] with a single `components` lookup.
 #[doc(hidden)]
 pub fn published_assembly(state: &mut State, part: InstanceId, first_changed: InstanceId, cframe_changed_count: u32) {
     let Some(found) = state.joints.components.get(&part).cloned() else { return };

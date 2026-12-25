@@ -666,7 +666,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
         holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(), pushes: Vec::new(),
         walkers: walk::Batch::new(),
-        steady: steady::Steady::new(), translation: translation::Groups::new(engine),
+        steady: steady::Steady::default(), translation: translation::Groups::new(engine),
     }));
     let humanoid = engine.reflection.class_id("Humanoid")?;
     for (name, relative) in [("GetMoveVelocity", false), ("GetRelativeVelocityAtFloor", true)] {
@@ -692,10 +692,9 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
         "UseJumpPower", "JumpPower", "JumpHeight", "Gravity"].iter().filter_map(|s| engine.reflection.name_id(s)).collect();
     let gravity = controls.borrow().names.gravity;
     let cache = controls.clone();
-    let watched = properties.clone();
     // Both rig observers reject quiet writes.
     engine.hooks.borrow_mut().add_non_motion_hook(&properties, Box::new(move |state, id, name| {
-        if state.quiet_write || !watched.contains(&name) { return; }
+        if state.quiet_write { return; }
         let mut drivers = cache.borrow_mut();
         if name == gravity {
             for rig in &mut drivers.rigs { rig.settings_dirty = true; }
@@ -708,10 +707,9 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     let cache = controls.clone();
     let watched: Vec<_> = ["Name", "Size", "CollisionGroup", "CollisionGroupId"]
         .iter().filter_map(|s| reflection.name_id(s)).collect();
-    let property_names = watched.clone();
     // A quiet write never invalidates the rig holder.
     engine.hooks.borrow_mut().add_non_motion_hook(&watched, Box::new(move |state, id, name| {
-        if !state.quiet_write && property_names.contains(&name)
+        if !state.quiet_write
             && let Some(obj) = state.dom.get(id) && reflection.class(obj.class).is_a(part) {
             cache.borrow_mut().invalidate_holder(state, obj.parent);
             if name == crate::K::Name as NameId {

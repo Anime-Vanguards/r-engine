@@ -10,14 +10,9 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 use crate::{
     launch::Host,
+    loopback_tests::scratch,
     record::run::{self, RecordArgs},
 };
-
-/// A scratch folder of its own for a test
-#[inline(never)]
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
 
 /// The arguments of `r-engine run --harness <file> --mount ReplicatedStorage/Empty=<dir> --seconds 2 --mode play` and `extra`
 fn words(file: &std::path::Path, empty: &std::path::Path, extra: &[&str]) -> Vec<String> {
@@ -89,9 +84,8 @@ fn assert_lines(lines: &[String], expected: &[&str]) {
 /// Every reader of the profile a client's script reaches, one line each (a JSON value on a line of its own)
 const CLIENT_READS: &str = include_str!("client_profile_tests/reads.luau");
 
-/// What the base commit (main 056dc98, before client profiles) printed for CLIENT_READS, but for GuiService.PreferredTransparency
-/// (1, not 0) and the policy table (all twelve keys, no external links), which follow a 0.747 client since (measured 2026-11-26), and the
-/// three unemulated ownership methods, which answer a value of their type since (lua/stand_ins.rs), and Player.LocaleId, the
+/// What CLIENT_READS prints without a profile. GuiService.PreferredTransparency and the policy table follow a 0.747 client (measured
+/// 2026-11-26), the three unemulated ownership methods answer a value of their type (lua/stand_ins.rs), Player.LocaleId is the
 /// client's locale and never an empty string (a Studio 0.751.630 play test, the recording docs_input_play_2), and
 /// GetCore("GetBlockedUserIds"), an empty list where nobody is blocked (a 0.751 play test's client, service_answers.luau), and the
 /// three modes a player picks in Roblox's menu, read since
@@ -132,8 +126,7 @@ const DEFAULT_LINES: [&str; 32] = [
     r#"print @done"#,
 ];
 
-/// Without a profile every reader answers as the engine did before profiles (DEFAULT_LINES, measured on the base commit);
-/// the `default` preset is that profile
+/// Without a profile every reader answers as DEFAULT_LINES; the `default` preset is that profile
 #[test]
 fn without_a_profile_every_reader_answers_as_before() {
     let expected = &DEFAULT_LINES;
@@ -356,6 +349,7 @@ end"#;
     assert_eq!(refused(&["--client-profile", r#"{"device":{"kind":"phone"}}"#, "--device", "desktop"]), "--device desktop and --client-profile (which sets device.kind to \"phone\") both set device.kind: pass one");
     // (a preset is a default: the flag goes over it)
     assert_eq!(printed(&run_harness("preset-device", harness, &["--client-profile", "phone", "--device", "desktop"]))[0], "Player 1 0 false 844, 390");
+    assert_eq!(printed(&run_harness("preset-viewport", harness, &["--client-profile", "phone", "--viewport", "1170x2532"]))[0], "Player 1 0 true 1170, 2532");
     assert_eq!(refused(&["--client-profile", r#"{"identity":{"name":"Ann"}}"#, "--player", "Bob"]), "--player Bob and --client-profile (which sets identity.name to \"Ann\") both set identity.name: pass one");
     assert!(refused(&["--client-profile", r#"{"identity":{"userId":"x"}}"#]).contains("identity.userId: expected a number, got \"x\""));
     assert!(refused(&["--client-profile", "no-such-preset"]).contains("the presets: default, desktop-us, phone, console"));
@@ -547,9 +541,8 @@ fn prepared_runs_are_keyed_by_the_profile() {
     assert!(noted.changed().is_some(), "a changed profile file makes the prepared run stale");
 }
 
-/// `--device` (and R_ENGINE_DEVICE) now gives PreferredInput what a client of that device reports: Touch on a touch device or a
-/// phone, Gamepad on a gamepad (the sim's 0.747 clients read the same); a desktop keeps KeyboardAndMouse. Main read
-/// KeyboardAndMouse for every device: such runs are not byte-identical to main (review finding 1)
+/// `--device` (and R_ENGINE_DEVICE) gives PreferredInput what a client of that device reports: Touch on a touch device or a
+/// phone, Gamepad on a gamepad (the sim's 0.747 clients read the same); a desktop keeps KeyboardAndMouse
 #[test]
 fn a_device_flag_gives_its_preferred_input() {
     let harness = r#"return function()
@@ -563,20 +556,7 @@ end"#;
     assert_eq!(device("desktop"), ["KeyboardAndMouse MouseMovement false false"]);
 }
 
-/// A preset is a default the flags go over; a flag still may not disagree with a file or inline JSON (review finding 6)
-#[test]
-fn a_flag_goes_over_a_preset() {
-    let harness = r#"return function()
-	print(workspace.CurrentCamera.ViewportSize, game:GetService("UserInputService").TouchEnabled, game:GetService("Players").LocalPlayer.Name)
-end"#;
-    assert_eq!(printed(&run_harness("preset-flag", harness, &["--client-profile", "phone", "--viewport", "1170x2532"])), ["1170, 2532 true Player"]);
-    assert_eq!(printed(&run_harness("preset-flag", harness, &["--client-profile", "new-account", "--player", "Flagged"])), ["1920, 1080 false Flagged"]);
-    let refused = try_run("inline-flag", harness, &["--client-profile", r#"{"device":{"viewport":[844,390]}}"#, "--viewport", "1170x2532"]).err().unwrap_or_default();
-    assert_eq!(refused, "--viewport 1170x2532 and --client-profile (which sets device.viewport to [844,390]) both set device.viewport: pass one");
-}
-
-/// Players:GetUserIdFromNameAsync knows the player's own name when the profile leaves it to the engine's "Player" (review
-/// finding 4)
+/// Players:GetUserIdFromNameAsync knows the player's own name when the profile leaves it to the engine's "Player"
 #[test]
 fn the_players_default_name_finds_its_user_id() {
     let harness = r#"return function()
@@ -587,8 +567,8 @@ end"#;
     assert_eq!(printed(&run_harness("own-name-flag", harness, &["--player", "Bob", "--client-profile", r#"{"identity":{"userId":43}}"#])), ["43 1"]);
 }
 
-/// A server answers the name lookups for the profile's player by its UserId, as its client does (review finding 5): a
-/// loopback pair whose profile sets only the user id, and one that names the player
+/// A server answers the name lookups for the profile's player by its UserId, as its client does: a loopback pair whose
+/// profile sets only the user id, and one that names the player
 #[test]
 fn a_server_looks_up_the_profiles_player_by_name() {
     let lines = |profile: &str| printed(&crate::loopback_tests::run_pair("names", include_str!("client_profile_tests/names.luau"), None, &["--client-profile", profile]));
@@ -600,9 +580,9 @@ fn a_server_looks_up_the_profiles_player_by_name() {
     assert!(named.contains(&"client: names Ada Ada Ada L true 5".to_string()), "{named:#?}");
 }
 
-/// Context.SetClientProfile: a null that would remove a field set at the start is refused (review finding 2); removing
-/// ownership leaves its members as with no profile, the ones it added reporting themselves again; an empty table is an
-/// empty object or list, and Context.Null removes (review 7)
+/// Context.SetClientProfile: a null that would remove a field set at the start is refused; removing ownership leaves its
+/// members as with no profile, the ones it added reporting themselves again; an empty table is an empty object or list, and
+/// Context.Null removes
 #[test]
 fn a_harness_patch_removes_and_empties_as_json_does() {
     let summary = run_harness("patches", include_str!("client_profile_tests/patches.luau"), &["--client-profile", r#"{"localization":{"localeId":"de-de"},"ownership":{"assets":[3],"gamePasses":[11]}}"#]);
@@ -643,7 +623,7 @@ fn engine_luau_trace_lines_stay_where_they_were() {
     let name = line_of(services, "local function RegistryName(", "return StringParam.Read(Name, 1)");
     let get = line_of(services, r#"Method("SharedTableRegistry", "GetSharedTable""#, "Name = RegistryName(Name)");
     let set = line_of(services, r#"Method("SharedTableRegistry", "SetSharedTable""#, "SharedTables[RegistryName(Name)] = Value");
-    let message = line_of(services, "local function LogMessage(", "return StringParam.Read(Message, Argument)");
+    let message = line_of(services, "local function LogLine(", "StringParam.Read(Message, Position - 1)");
     let info = line_of(services, r#"Method("LogService", Member, Priced("#, "LogLine(Kind, Message, Context, 2)");
     let priced = line_of(services, "local function Priced(", "local Results = Pack(pcall(Body, ...))");
     let body = line_of(prelude, "local function CallBody(", "local Packed = table.pack(xpcall(Callback");

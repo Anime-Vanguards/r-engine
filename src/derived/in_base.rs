@@ -102,7 +102,7 @@ impl VariantNames {
 }
 
 /// Kill switch for [`material_variant_properties`]: R_ENGINE_MATERIAL_VARIANT_PHYSICS=0 (a part then ignores its MaterialVariant, and a
-/// write to it does not mark the part for a mass or physics refresh, as before).
+/// write to it does not mark the part for a mass or physics refresh).
 /// (A MaterialVariant write fires no CurrentPhysicalProperties Changed: Studio not measured yet.)
 #[doc(hidden)]
 pub fn material_variant_physics() -> bool {

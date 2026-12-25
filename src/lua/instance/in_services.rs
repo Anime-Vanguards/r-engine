@@ -107,7 +107,7 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
     let label = method_name.clone();
     let signature = stand_in_signature(engine, owner, name);
     let parallel = thread_safety::refusal(engine, owner, name);
-    let function = wrapped(lua, engine, &label, move |lua, args| {
+    let function = wrapped(lua, &label, move |lua, args| {
         thread_safety::check(lua, &e, &parallel)?;
         permitted(&permit, lua, &e)?;
         let args = Args::new(args);
@@ -401,7 +401,7 @@ pub fn get(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue) -> Re
     if let Some(child) = made_on_request(engine, id, &key_bytes) {
         return Ok(instance_value(lua, engine, child)?);
     }
-    if let Some(child) = super::super::globals::missing_child(lua, engine, id, key_bytes)? {
+    if let Some(child) = super::super::globals::missing_child(engine, id, key_bytes, false)? {
         return Ok(instance_value(lua, engine, child)?);
     }
     if let Some(name) = engine.reflection.upper_first_id(&key_bytes)
@@ -453,7 +453,7 @@ pub fn get_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, class: ClassId
             class_name(engine, id)
         )),
         // (the property's own name: reflection.rs CAPABILITY_PROPERTIES)
-        Member::Refused { capability } => refused(engine, "read", name, capability),
+        Member::Refused { capability } => refused(engine, false, name, capability),
         Member::None => return None,
     })
 }
@@ -463,18 +463,15 @@ pub fn get_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, class: ClassId
 /// client and a server), and what a client spends on it beside the error's own price (cost.rs CAPABILITY_READ_REFUSED,
 /// CAPABILITY_WRITE_REFUSED)
 #[doc(hidden)]
-pub fn refused<T>(engine: &Engine, action: &str, name: NameId, capability: &str) -> Result<T, Flow> {
-    refused_named(engine, action, engine.reflection.name(name), capability)
+pub fn refused<T>(engine: &Engine, write: bool, name: NameId, capability: &str) -> Result<T, Flow> {
+    refused_named(engine, write, engine.reflection.name(name), capability)
 }
 
-/// [`refused`] for a member by its name (a read or a write is priced; another action costs the error alone)
+/// [`refused`] for a member by its name
 #[doc(hidden)]
-pub fn refused_named<T>(engine: &Engine, action: &str, name: &str, capability: &str) -> Result<T, Flow> {
-    match action {
-        "read" => charge_work(engine, crate::cost::CAPABILITY_READ_REFUSED),
-        "write" => charge_work(engine, crate::cost::CAPABILITY_WRITE_REFUSED),
-        _ => {}
-    }
+pub fn refused_named<T>(engine: &Engine, write: bool, name: &str, capability: &str) -> Result<T, Flow> {
+    let (action, price) = if write { ("write", crate::cost::CAPABILITY_WRITE_REFUSED) } else { ("read", crate::cost::CAPABILITY_READ_REFUSED) };
+    charge_work(engine, price);
     raise(format!("The current thread cannot {action} '{name}' (lacking capability {capability})"))
 }
 
@@ -788,7 +785,7 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
                     let sample = scheduler::sample_handler(engine, signal, &callback);
                     let _scope = crate::microprofile::enabled()
                         .then(|| crate::microprofile::scope(scheduler::handler_label(engine, signal, &callback)));
-                    let thread = super::super::globals::handler_thread(lua, kept, connector, maker, callback)?;
+                    let thread = super::super::globals::handler_thread(lua, kept, connector, maker, callback, || None)?;
                     if let Some(site) = census {
                         crate::census::handler_ran(site, &thread);
                     }
@@ -809,7 +806,6 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
     Ok(())
 }
 
-/// InstanceModule.Destroy.
 pub fn destroy(lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
     destroy_leaving(lua, engine, id, None)
 }
@@ -967,7 +963,7 @@ pub fn pivot_cold(engine: &Engine, id: InstanceId) -> f64 {
     seconds
 }
 
-/// InstanceModule.Clone (materializing the subtree first).
+/// A copy of `id`'s subtree, materializing the subtree first.
 pub fn clone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
     copy(engine, id, false)
 }

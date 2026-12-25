@@ -4,16 +4,9 @@
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
-use std::{
-    path::Path,
-    process::Command,
-};
+use std::{path::Path, process::Command};
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let root = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
-    root
-}
+use crate::common::{messages, scratch};
 
 fn harness(root: &Path, name: &str, source: &str) -> String {
     let file = root.join(name);
@@ -31,10 +24,6 @@ fn r_engine(words: &[&str]) -> (serde_json::Value, Option<i32>) {
     let done = command.output().unwrap();
     let printed = serde_json::from_slice(&done.stdout).unwrap_or_else(|_| panic!("no JSON on stdout: {}", String::from_utf8_lossy(&done.stderr)));
     (printed, done.status.code())
-}
-
-fn messages(summary: &serde_json::Value) -> Vec<String> {
-    summary["output"].as_array().unwrap().iter().map(|entry| entry["message"].as_str().unwrap().to_string()).collect()
 }
 
 fn run(root: &Path, file: &str, extra: &[&str]) -> Vec<String> {

@@ -1,4 +1,4 @@
-//! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
+//! Terrain voxels: the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
 //! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
 //! (world/physics/terrain.rs) and rays, the mouse's too, and cast shapes meet it (world/terrain_surface.rs); of the overlap queries only

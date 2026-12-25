@@ -9,10 +9,10 @@
 # Why upstream lacks it: a real CPU pays those misses itself; an emulator on a warm host has to count them.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index b33d798..49361d1 100644
+index fc10336..d7cc60a 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -403,6 +403,21 @@ LUA_API void lua_workmute(lua_State* L, int on);
+@@ -401,6 +401,21 @@ LUA_API void lua_workmute(lua_State* L, int on);
  // that must collect at the same points in every run gives it a clock of the work done instead. NULL restores the wall clock.
  LUA_API void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud);
  
@@ -423,10 +423,10 @@ index 47a8125..cbaaf5e 100644
      struct lua_Page* freepages[LUA_SIZECLASSES]; // free page linked list for each size class for non-collectable objects
      struct lua_Page* freegcopages[LUA_SIZECLASSES]; // free page linked list for each size class for collectable objects
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 1c4adc1..b3b9ee4 100644
+index 21d437c..7ffc489 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -951,6 +951,7 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
+@@ -1054,6 +1054,7 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
  {
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
@@ -434,7 +434,7 @@ index 1c4adc1..b3b9ee4 100644
      t->metatable = NULL;
      t->tmcache = cast_byte(~0);
      t->array = NULL;
-@@ -1366,6 +1367,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
+@@ -1469,6 +1470,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
  {
      LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
      luaC_init(L, t, LUA_TTABLE);
@@ -443,7 +443,7 @@ index 1c4adc1..b3b9ee4 100644
      t->tmcache = tt->tmcache;
      t->array = NULL;
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index fb1a759..5129e3f 100644
+index 62a2f15..0964a77 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
 @@ -288,7 +288,10 @@ static void luau_execute(lua_State* L)
@@ -524,7 +524,7 @@ index fb1a759..5129e3f 100644
                      LuaNode* n = &h->node[tsvalue(kv)->hash & (sizenode(h) - 1)];
 @@ -1139,9 +1151,14 @@ reentry:
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
                      if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    {
                          L->global->work.hostcalls++;
@@ -550,7 +550,7 @@ index fb1a759..5129e3f 100644
                      // yield
 @@ -1256,9 +1276,14 @@ reentry:
                      // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
                      if ((ccl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    {
                          L->global->work.hostcalls++;
@@ -592,7 +592,7 @@ index fb1a759..5129e3f 100644
                      int sizearray = h->sizearray;
 @@ -3814,9 +3844,14 @@ reentry:
                      // reentry into the call (see LOP_CALL for description of how native calls are handled with 'codeentry')
-                     pc = (SingleStep && !luaP_native(L)) ? p->code : p->codeentry;
+                     pc = (SingleStep && !luaP_stepping(L)) ? p->code : p->codeentry;
                      if ((fcl->l.p->flags & LUAU_PROTO_WORK_EXEMPT) && !(cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT))
 +                    {
                          L->global->work.hostcalls++;

@@ -87,18 +87,6 @@ fn brick(value: Option<&Value>) -> Option<u16> {
     }
 }
 
-/// The DataModel's Teams service, if it has one (found, never made)
-fn teams_service(state: &State, names: &Names, game: InstanceId) -> Option<InstanceId> {
-    state.dom.get(game)?;
-    state.dom.children_of(game).iter().copied().find(|&child| state.dom.at(child).class == names.teams)
-}
-
-/// The DataModel's Players service
-fn players_service(state: &State, names: &Names, game: InstanceId) -> Option<InstanceId> {
-    state.dom.get(game)?;
-    state.dom.children_of(game).iter().copied().find(|&child| state.dom.at(child).class == names.players)
-}
-
 /// Teams' children that are teams, in child order
 fn teams_of(state: &State, names: &Names, teams: Option<InstanceId>) -> Vec<InstanceId> {
     let Some(teams) = teams else { return Vec::new() };
@@ -107,7 +95,7 @@ fn teams_of(state: &State, names: &Names, teams: Option<InstanceId>) -> Vec<Inst
 
 /// The players in Players, in child order
 fn players_of(state: &State, names: &Names, game: InstanceId) -> Vec<InstanceId> {
-    let Some(players) = players_service(state, names, game) else { return Vec::new() };
+    let Some(players) = state.dom.find_child_of_class(game, names.players) else { return Vec::new() };
     state.dom.children_of(players).iter().copied().filter(|&child| state.dom.at(child).class == names.player).collect()
 }
 
@@ -154,7 +142,7 @@ fn refresh(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Na
 
 /// [`refresh`] for every player in Players (a team changed colour, or came into Teams or left it)
 fn refresh_all(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, game: InstanceId) {
-    let teams = teams_service(state, names, game);
+    let teams = state.dom.find_child_of_class(game, names.teams);
     for player in players_of(state, names, game) {
         refresh(state, reflection, hooks, names, teams, player);
     }
@@ -163,7 +151,7 @@ fn refresh_all(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
 /// The team a joining player gets: the auto-assignable team in Teams with the fewest players on its colour, the first in
 /// child order among them (`joining` itself not counted)
 fn pick(state: &State, names: &Names, game: InstanceId, joining: InstanceId) -> Option<InstanceId> {
-    let teams = teams_service(state, names, game);
+    let teams = state.dom.find_child_of_class(game, names.teams);
     let players = players_of(state, names, game);
     let mut best: Option<(InstanceId, usize)> = None;
     for team in teams_of(state, names, teams) {
@@ -204,7 +192,7 @@ pub fn settle_local_player(engine: &Engine, player: InstanceId, joined_from_serv
         core::raw_set_silent(&mut state, reflection, player, names.team_color, colour);
         core::raw_set_silent(&mut state, reflection, player, names.neutral, Value::Bool(false));
     }
-    let teams = teams_service(&state, &names, game);
+    let teams = state.dom.find_child_of_class(game, names.teams);
     let team = derived(&state, &names, teams, player);
     core::raw_set_silent(&mut state, reflection, player, names.team_prop, team.map_or(Value::Nil, Value::Instance));
 }
@@ -270,9 +258,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let weak: Weak<Engine> = Rc::downgrade(engine);
     let mut hooks = engine.hooks.borrow_mut();
     hooks.add_property_hook_for(&[names.team_color, names.neutral], Box::new(move |state, id, name| {
-        if name != names.team_color && name != names.neutral {
-            return;
-        }
         let class = state.dom.at(id).class;
         if class != names.player && class != names.team {
             return;
@@ -281,7 +266,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let Some(world) = engine.world.get() else { return };
         let hooks = engine.hooks.borrow();
         if class == names.player {
-            let teams = teams_service(state, &names, world.game);
+            let teams = state.dom.find_child_of_class(world.game, names.teams);
             refresh(state, &engine.reflection, &hooks, &names, teams, id);
         } else if name == names.team_color && state.dom.at(id).parent.is_some_and(|parent| state.dom.at(parent).class == names.teams) {
             refresh_all(state, &engine.reflection, &hooks, &names, world.game);

@@ -105,8 +105,7 @@ fn a_file_under_the_builds_name_is_used_only_when_it_is_the_binary() {
 
 /// A starter keeps the binaries' lock from the moment its binary is published until its service's process is
 /// started, and another starter's cleanup leaves the files of a build that is being started (its start lock) or
-/// has a service on record. Before, the lock was let go as soon as the file was published: another build's starter
-/// then removed it, a file no record named yet, before the first one's process was made.
+/// has a service on record.
 #[test]
 fn a_binary_published_a_moment_ago_is_not_removed_by_another_builds_start() {
     let state = crate::test_temp::Temp::new("service-race");

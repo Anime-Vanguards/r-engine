@@ -45,7 +45,6 @@ pub mod animation {
     }
     pub use r_engine_services::animation::in_services::arrivals;
     pub use r_engine_services::animation::in_services::install;
-    pub use r_engine_services::animation::in_services::preload;
     pub use r_engine_services::animation::in_services::step;
 }
 pub mod boot_pack {
@@ -131,10 +130,8 @@ pub mod gui {
         pub use r_engine_gui::gui::layout::install::pages;
         pub use r_engine_gui::gui::layout::install::resize_screen;
         pub use r_engine_gui::gui::layout::install::set_focused_box;
-        pub use r_engine_gui::gui::layout::install::set_track_churn;
         pub use r_engine_gui::gui::layout::install::start;
         pub use r_engine_gui::gui::layout::install::stats_snapshot;
-        pub use r_engine_gui::gui::layout::install::take_churn;
         pub use r_engine_gui::gui::layout::install::topbar_moved;
         pub use r_engine_gui::gui::layout::install::turn_page;
         pub use r_engine_gui::gui::layout::install::turn_page_by;
@@ -142,6 +139,13 @@ pub mod gui {
         pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
         pub use r_engine_services::gui::layout::install::in_services::install;
         pub use r_engine_services::gui::layout::install::in_services::install_server;
+    }
+    pub mod styled {
+        pub use r_engine_engine::gui::styled::*;
+        #[doc(hidden)] pub use r_engine_gui::gui::styled::in_gui;
+        pub use r_engine_gui::gui::styled::in_gui::PartRef;
+        pub use r_engine_gui::gui::styled::in_gui::part_get;
+        pub use r_engine_gui::gui::styled::in_gui::seen_ref_get;
     }
     pub mod text {
         #[doc(hidden)] pub use r_engine_engine::gui::text::in_engine;
@@ -202,7 +206,6 @@ pub mod lua {
         #[doc(hidden)] pub use r_engine_services::lua::builtins::in_services;
         pub use r_engine_services::lua::builtins::in_services::coroutine_function;
         pub use r_engine_services::lua::builtins::in_services::output_function;
-        pub use r_engine_services::lua::builtins::in_services::require_function;
     }
     pub mod cfunction {
         pub use r_engine_services::lua::cfunction::*;
@@ -271,7 +274,6 @@ pub mod lua {
             pub use r_engine_script::lua::modules::store::in_script::set_deferred_flush;
             pub use r_engine_script::lua::modules::store::in_script::set_suppress_per_run_flush;
         }
-        pub use r_engine_services::lua::modules::in_services::compile;
         pub use r_engine_services::lua::modules::in_services::compile_for_loadmodule;
         pub use r_engine_services::lua::modules::in_services::compile_in;
         #[doc(hidden)] pub use r_engine_services::lua::modules::in_services::compile_named;
@@ -335,14 +337,13 @@ pub mod lua {
     pub use r_engine_script::lua::vector_methods;
     pub mod vms {
         #[doc(hidden)] pub use r_engine_anim::lua::vms::in_anim;
-        pub use r_engine_anim::lua::vms::in_anim::received;
         pub use r_engine_script::lua::vms::*;
         #[doc(hidden)] pub use r_engine_services::lua::vms::in_services;
         pub use r_engine_services::lua::vms::in_services::studio_globals;
     }
     pub use r_engine_motion::lua::globals::in_motion::start;
+    pub use r_engine_services::lua::cfunction::over_rust as named;
     pub use r_engine_services::lua::in_services::library_function;
-    pub use r_engine_services::lua::in_services::named;
     pub use r_engine_services::lua::in_services::wrapped;
 }
 #[cfg(feature = "cli")] pub use r_engine_top::lune_run;
@@ -374,6 +375,7 @@ pub mod loopback {
     #[doc(hidden)]
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
         pub use r_engine_sync::loopback::sendable::in_sync;
     }
@@ -423,7 +425,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     #[doc(hidden)] pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -749,7 +750,6 @@ pub mod world {
     }
     #[doc(hidden)] pub use r_engine_anim::world::in_anim;
     #[doc(hidden)] pub use r_engine_motion::world::in_motion;
-    #[doc(hidden)] pub use r_engine_sound::world::in_sound;
     pub mod interact {
         #[doc(hidden)] pub use r_engine_services::world::interact::in_services;
         pub use r_engine_services::world::interact::in_services::key;
@@ -992,7 +992,6 @@ pub mod world {
         pub use r_engine_sound::world::terrain::in_sound::crater;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::fill_guard;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::version;
-        pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::written_steps;
     }
     #[doc(hidden)]

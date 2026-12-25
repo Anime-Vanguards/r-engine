@@ -96,7 +96,6 @@ fn animations_download_together_beside_the_frames() {
     let held = gate.clone();
     begin_for_test(&engine, Mode::Live, move |_, path| {
         held.pass(4)?;
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         write_sequence(path);
         Ok(())
     });
@@ -171,7 +170,6 @@ fn a_failed_download_is_tried_again() {
             if !replay && tries.fetch_add(1, Ordering::Relaxed) == 0 {
                 return Err("no such asset".into());
             }
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             write_sequence(path);
             Ok(())
         });
@@ -210,7 +208,6 @@ fn async_calls_yield_until_their_file_is_here() {
     let held = gate.clone();
     begin_for_test(&engine, Mode::Live, move |uri, path| {
         held.pass(4)?;
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         match uri {
             "rbxassetid://23" => write_image(path),
             "rbxassetid://24" => return Err("no such asset".into()),
@@ -354,7 +351,6 @@ fn engines_under_test_download_on_fetchers_of_their_own() {
             let held = gate.clone();
             begin_for_test(&engine, Mode::Live, move |_, path| {
                 held.pass(4)?;
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 write_sequence(path);
                 Ok(())
             });

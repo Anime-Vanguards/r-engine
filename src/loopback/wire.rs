@@ -53,13 +53,6 @@ pub use in_anim::{Delivered, rebuilt};
 use in_services::capture_userdata;
 pub use in_services::{portable, portable_attribute, portable_property};
 
-/// The arguments of a call, captured, their tables starting above the call's frame of `height` values (the module's notes): an
-/// error's text when one cannot be sent.
-pub fn capture_all(lua: &Lua, engine: &Engine, values: &[LuaValue], height: usize) -> Result<Box<[Wire]>, Refused> {
-    // (tables through the C API's copier: copier.rs)
-    super::copier::capture_all(lua, engine, values, height)
-}
-
 /// The bytes a copy of `value` makes: a string's or a buffer's (bindable.rs [`Tally`])
 #[inline]
 pub fn bytes_of(value: &LuaValue) -> usize {

@@ -124,7 +124,6 @@ for _, Class in ReflectionService:GetClasses() do
 		properties = {},
 		events = {},
 		methods = {},
-		callbacks = {},
 	}
 
 	for _, Property in ReflectionService:GetPropertiesOfClass(Class.Name) do
@@ -141,10 +140,7 @@ for _, Class in ReflectionService:GetClasses() do
 		end
 	end
 
-	local EventsOk, Events = pcall(function()
-		return (ReflectionService :: any):GetEventsOfClass(Class.Name)
-	end)
-	for _, Event in if EventsOk then Events else {} do
+	for _, Event in ReflectionService:GetEventsOfClass(Class.Name) do
 		if Event.Owner == Class.Name then
 			table.insert(Entry.events, {
 				name = Event.Name,
@@ -155,10 +151,7 @@ for _, Class in ReflectionService:GetClasses() do
 		end
 	end
 
-	local MethodsOk, Methods = pcall(function()
-		return (ReflectionService :: any):GetMethodsOfClass(Class.Name)
-	end)
-	for _, Method in if MethodsOk then Methods else {} do
+	for _, Method in ReflectionService:GetMethodsOfClass(Class.Name) do
 		if Method.Owner == Class.Name then
 			table.insert(Entry.methods, {
 				name = Method.Name,
@@ -169,21 +162,6 @@ for _, Class in ReflectionService:GetClasses() do
 				-- (left out for "Stable", which nearly every method is)
 				state = if Method.ReleaseState ~= "Stable" then Method.ReleaseState else nil,
 				context = Method.Context,
-			})
-		end
-	end
-
-	local CallbacksOk, Callbacks = pcall(function()
-		return (ReflectionService :: any):GetCallbacksOfClass(Class.Name)
-	end)
-	for _, Callback in if CallbacksOk then Callbacks else {} do
-		if Callback.Owner == Class.Name then
-			table.insert(Entry.callbacks, {
-				name = Callback.Name,
-				returns = TypeOf(Callback.ReturnType or {}),
-				parameters = Parameters(Callback.Parameters),
-				permits = CopyTable(Callback.Permits),
-				display = CopyTable(Callback.Display),
 			})
 		end
 	end

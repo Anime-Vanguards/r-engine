@@ -1602,16 +1602,6 @@ int luaE_cfunctionkind(Closure* cl)
     return cl->preload;
 }
 
-bool luaE_hostcall(lua_State* L)
-{
-    if (!L->stack || L->ci <= L->base_ci || !ttisfunction(L->ci->func))
-        return false;
-    Closure* cl = clvalue(L->ci->func);
-    if (!cl->isC)
-        return false;
-    return luaE_cfunctionkind(cl) >= LUAE_HOSTCFUNCTION;
-}
-
 const lua_WorkCounters* lua_workcounters(lua_State* L)
 {
     return &L->global->work;
@@ -1638,21 +1628,8 @@ int lua_isworkexempt(lua_State* L, int idx)
     return isLfunction(o) && (clvalue(o)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) != 0;
 }
 
-void lua_workhostcalls(lua_State* L, int calls)
-{
-    if (L->global->workoff)
-        return;
-    if (luaE_scriptwork(L))
-    {
-        L->global->work.hostcalls += calls;
-        luaE_workmarkbit(L->global, LUA_WBIT_HOSTCALLS);
-    }
-}
-
 void lua_workhostnanos(lua_State* L, int nanos)
 {
-    if (L->global->workoff)
-        return;
     // (also for a constructor the engine's wrapper calls for a script: the host's work for a script)
     if (L->global->work.muted == 0 && luaE_workframe(L, L->ci) != 0)
     {
@@ -1703,11 +1680,6 @@ void lua_setsafesandbox(lua_State* L, int idx)
 void lua_setsafeglobalbase(lua_State* L, int idx)
 {
     const TValue* o = index2addr(L, idx);
-    if (ttisnil(o))
-    {
-        L->global->safebase = NULL;
-        return;
-    }
     api_check(L, ttistable(o));
     L->global->safebase = hvalue(o);
 }

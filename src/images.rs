@@ -90,11 +90,6 @@ pub fn decode(bytes: &[u8]) -> Result<Pixels, String> {
 /// higher than a separate product gives); a shape's edge pixel at `coverage`. Add and Subtract work in
 /// bytes: each colour channel the target's plus or minus the source's times its alpha over 255 (truncated), the alpha the
 /// target's plus or minus the source's, clamped. Multiply: every channel `s * d / 255` rounded up. Overwrite: the source.
-pub fn combine(kind: &str, source: [f32; 4], target: [u8; 4], solid: bool, coverage: f32) -> [u8; 4] {
-    combine_as(CombineType::named(kind.as_bytes()), source, target, solid, coverage)
-}
-
-/// `combine` by an ImageCombineType already named
 pub fn combine_as(kind: CombineType, source: [f32; 4], target: [u8; 4], solid: bool, coverage: f32) -> [u8; 4] {
     let byte = |x: f32| (x * 255.0).clamp(0.0, 255.0) as u8;
     let unit = |b: u8| f32::from(b) / 255.0;

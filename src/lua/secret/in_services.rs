@@ -43,7 +43,7 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let (add_prefix, add_suffix) = (affix("AddPrefix", true)?, affix("AddSuffix", false)?);
     let e = engine.clone();
     let (dotted_prefix, dotted_suffix) = (add_prefix.clone(), add_suffix.clone());
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         if let LuaValue::String(key) = args.get(1) {
             let (name, method) = match &*key.as_bytes() {

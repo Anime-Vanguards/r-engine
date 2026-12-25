@@ -24,12 +24,11 @@ use std::sync::OnceLock;
 use glam::Affine3A;
 use rbx_dom_weak::{InstanceBuilder, Ustr, WeakDom, types as dom, ustr};
 use rustc_hash::{FxHashMap, FxHashSet};
-use serde::Serialize;
 use serde_json::{Value as Json, json};
 
 use super::{
-    Call, ClearAction, EmitAction, EnabledAction, Engine, FrameTimes, Inner, LIGHTING_FOLDER, MotionKey, PLAYER_GUI, PLAYER_REFS, PLAYERS, ParentAction, Playback, Record,
-    Recorder, STARTER_GUI, SetAction, SingleField, StageAction, TEAMS, TimeScaleAction, Track, cframe_json, clear_time, encode, finite_affine, round,
+    Call, ClearAction, EmitAction, EnabledAction, Engine, FrameTimes, Inner, LIGHTING_FOLDER, MotionKey, MotionTrack, PLAYER_GUI, PLAYER_REFS, PLAYERS, ParentAction, Playback,
+    Record, Recorder, STARTER_GUI, SetAction, SingleField, StageAction, TEAMS, TimeScaleAction, Track, cframe_json, clear_time, encode, finite_affine, round,
     serialize_element, time_of,
 };
 
@@ -309,9 +308,8 @@ pub(super) struct Cursor {
     pub(super) motion: usize,
 }
 
-/// How a streaming recorder stores handed-over actions for [`Recorder::write`]:
-/// compact [`ActionRef`]s serialized lazily by default, or eagerly serialized bytes
-/// matching `origin/main` when `R_ENGINE_TYPED_DELTA=0`.
+/// How a streaming recorder stores handed-over actions for [`Recorder::write`]: compact [`ActionRef`]s serialized
+/// lazily by default, or eagerly serialized bytes when `R_ENGINE_TYPED_DELTA=0`.
 enum ActionLog {
     Lazy(Vec<ActionRef>),
     Eager(Vec<(f64, Box<[u8]>)>),
@@ -605,18 +603,10 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
         inner.listener.drain(..listener - 1);
     }
     match &mut stream.action_log {
-        ActionLog::Lazy(log) => {
-            log.clear();
-            if shed && log.capacity() > 256 {
-                log.shrink_to_fit();
-            }
-        }
+        ActionLog::Lazy(log) => clear_log(log, shed),
         ActionLog::Eager(log) => {
             stream.unnamed.clear();
-            log.clear();
-            if shed && log.capacity() > 256 {
-                log.shrink_to_fit();
-            }
+            clear_log(log, shed);
         }
     }
     if shed {
@@ -639,12 +629,8 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
             }
             stream.shed_file_roots = true;
         }
-        if inner.camera.capacity() > inner.camera.len().max(4) * 4 {
-            inner.camera.shrink_to_fit();
-        }
-        if inner.listener.capacity() > inner.listener.len().max(4) * 4 {
-            inner.listener.shrink_to_fit();
-        }
+        shrink_if_excess(&mut inner.camera);
+        shrink_if_excess(&mut inner.listener);
     }
     if compact_file_enabled() {
         let up_to = stream.records.min(inner.records.len());
@@ -685,6 +671,14 @@ fn grow_cursors(cursors: &mut Vec<Cursor>, to: usize) {
         cursors.reserve_exact(to - cursors.len() + 4096);
     }
     cursors.resize_with(to, Cursor::default);
+}
+
+/// Empties a take's action log ([`forget_handed`]).
+fn clear_log<T>(log: &mut Vec<T>, shed: bool) {
+    log.clear();
+    if shed && log.capacity() > 256 {
+        log.shrink_to_fit();
+    }
 }
 
 /// Shrinks a drained vector when its boot-time capacity far exceeds its retained length.
@@ -849,7 +843,7 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
             let start = entry.keys_start as usize;
             let end = start + entry.keys_len as usize;
             let keys: Vec<MotionKey> = typed_keys[start..end].iter().map(|k| MotionKey { at: k.at, cframe: k.cframe }).collect();
-            serialize_element(&MotionPiece { keys: &keys, physics_from: entry.physics_from, target: &inner.records[entry.record_id as usize].path })
+            serialize_element(&MotionTrack { keys: &keys, physics_from: entry.physics_from, target: &inner.records[entry.record_id as usize].path })
         })
         .collect();
     let camera: Vec<Json> = inner.camera[stream.camera..].iter().map(|(frame, cframe, fov)| json!({ "at": time_of(inner, *frame), "cframe": cframe_json(cframe), "fov": encode::number(*fov) })).collect();
@@ -1221,14 +1215,6 @@ fn playback_bytes(actions: &[Box<[u8]>], motion: &[Box<[u8]>], frames: &[f64]) -
     bytes
 }
 
-#[derive(Serialize)]
-struct MotionPiece<'a> {
-    keys: &'a [MotionKey],
-    #[serde(rename = "physicsFrom", skip_serializing_if = "Option::is_none")]
-    physics_from: Option<f64>,
-    target: &'a str,
-}
-
 /// The pinning key at 0 of a part that stays put under one that moves (r-object carries what is under a moving part).
 fn pin_key(rest: &Affine3A) -> MotionKey {
     MotionKey { at: 0.0, cframe: encode::cframe_numbers(rest) }
@@ -1372,7 +1358,7 @@ pub(super) fn playback(inner: &Inner, stream: &Stream) -> Playback {
                 keys.push(pin_key(&rest));
             }
             keys.extend(record.motion.iter().map(|(frame, cframe)| MotionKey { at: time_of(inner, *frame), cframe: encode::cframe_numbers(cframe) }));
-            serialize_element(&MotionPiece { keys: &keys, physics_from: physics_from(inner, record), target: &record.path })
+            serialize_element(&MotionTrack { keys: &keys, physics_from: physics_from(inner, record), target: &record.path })
         })
         .collect();
     let frames = Some(Json::Array((0..=inner.frame).map(|frame| json!(time_of(inner, frame))).collect()));

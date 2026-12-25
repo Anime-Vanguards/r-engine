@@ -1,23 +1,8 @@
 //! What the crate `services` has of `animation::members`, which itself is in `anim`
 
 use super::*;
-use mlua::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-
-/// An Object argument as a client casts it (lua/instance.rs object_arg): an instance, none for nil, no argument at all
-/// "Argument 1 missing or nil", any other value "Unable to cast value to Object".
-fn object(engine: &Engine, args: &Args) -> Result<Option<InstanceId>, Flow> {
-    crate::lua::instance::object_arg(engine, args, 1)
-}
-
-/// `child.Parent = parent` as a script writes it: the Parent write's errors, events and price (the scripts it starts with them:
-/// scripts.rs).
-fn reparent(lua: &Lua, engine: &Rc<Engine>, child: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
-    let _ = lua;
-    crate::lua::instance::set_parent(engine, child, parent)?;
-    Ok(())
-}
 
 /// The child-list methods of KeyframeSequence, Keyframe and Pose.
 fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
@@ -32,9 +17,9 @@ fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let (Some(owner), Some(listed)) = (reflection.class_id(owner), reflection.class_id(listed)) else { continue };
         let name = |name: &str| reflection.name_id(name);
         if let Some(add) = name(add) {
-            behaviors.add_method(owner, add, method(|lua, engine, id, args| {
-                if let Some(child) = object(engine, args)? {
-                    reparent(lua, engine, child, Some(id))?;
+            behaviors.add_method(owner, add, method(|_, engine, id, args| {
+                if let Some(child) = crate::lua::instance::object_arg(engine, args, 1)? {
+                    crate::lua::instance::set_parent(engine, child, Some(id))?;
                 }
                 Ok(none())
             }));
@@ -43,11 +28,11 @@ fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             behaviors.add_method(owner, get, method(move |lua, engine, id, _| Ok(children_of(lua, engine, id, listed)?)));
         }
         if let Some(remove) = name(remove) {
-            behaviors.add_method(owner, remove, method(|lua, engine, id, args| {
-                if let Some(child) = object(engine, args)? {
+            behaviors.add_method(owner, remove, method(|_, engine, id, args| {
+                if let Some(child) = crate::lua::instance::object_arg(engine, args, 1)? {
                     let parented = engine.state.borrow().dom.get(child).is_some_and(|instance| instance.parent == Some(id));
                     if parented {
-                        reparent(lua, engine, child, None)?;
+                        crate::lua::instance::set_parent(engine, child, None)?;
                     }
                 }
                 Ok(none())

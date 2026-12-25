@@ -79,6 +79,7 @@
 use std::rc::Rc;
 
 
+use super::in_data_model;
 use crate::{
     ClassId, Engine, Hooks, InstanceId, Reflection, State, instance as core, loopback::bridge::{Msg, ToolAct},
     scheduler::Muted, value::Value,
@@ -148,13 +149,6 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, 
 pub fn in_workspace(state: &State, model: InstanceId) -> bool {
     let Some(workspace) = state.collection.departures.workspace() else { return true };
     model == workspace || state.dom.is_descendant_of_home(model, workspace)
-}
-
-/// Whether `at` is in the DataModel
-#[inline]
-#[doc(hidden)]
-pub fn in_data_model(state: &State, at: InstanceId) -> bool {
-    state.collection.game.is_some_and(|game| at == game || state.dom.is_descendant_of(at, game))
 }
 
 /// Whether `id` is a Tool (no class derives from Tool: one compare)

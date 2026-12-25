@@ -168,10 +168,10 @@ impl AeroBody {
         self.parts.push(part);
     }
 
-    /// Shield the boxes against each other once every part is added (R_ENGINE_AERO_SHIELD=0 leaves them unshielded).
+    /// Shield the boxes against each other once every part is added.
     /// Balls count in P but neither cast nor block rays (not measured yet).
     pub fn finish(&mut self) {
-        if self.parts.len() < 2 || !shield_enabled() { return; }
+        if self.parts.len() < 2 { return; }
         let count = (self.parts.len() + self.balls.len()) as f32;
         let boxes: Vec<(Vec3, Mat3, Vec3)> = self.parts.iter().map(|p| (p.centre, p.rot, p.half)).collect();
         let corners = [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
@@ -346,17 +346,4 @@ pub struct Flight<'a> {
 pub fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO, &ON, |value| value != Some("0"))
-}
-
-/// The shielded part of the force is taken at the step's starting state, not implicitly at its end (unverified, as the module
-/// notes say). R_ENGINE_AERO_SHIELD_LAG=0 takes it implicitly with the rest.
-pub fn shield_lag_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_SHIELD_LAG, &ON, |value| value != Some("0"))
-}
-
-/// Boxes of one assembly shield each other (`AeroBody::finish`); R_ENGINE_AERO_SHIELD=0 turns that off.
-pub fn shield_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_AERO_SHIELD, &ON, |value| value != Some("0"))
 }

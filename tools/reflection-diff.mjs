@@ -76,10 +76,7 @@ for (const [name, entry] of newClasses) {
 	if ((old.defaults !== undefined) !== (entry.defaults !== undefined)) {
 		change.lines.push(entry.defaults !== undefined ? "now creatable (Instance.new)" : "no longer creatable (Instance.new)");
 	}
-	for (const key of ["serialized"]) {
-		if (canonical(old[key]) !== canonical(entry[key])) change.lines.push(`${key} ${canonical(old[key])} -> ${canonical(entry[key])}`);
-	}
-	for (const key of ["permits", "display"]) {
+	for (const key of ["serialized", "permits", "display"]) {
 		if (canonical(old[key]) !== canonical(entry[key])) change.lines.push(`${key} ${canonical(old[key])} -> ${canonical(entry[key])}`);
 	}
 	for (const [kind, label] of [["properties", "property"], ["methods", "method"], ["events", "event"], ["callbacks", "callback"]]) {

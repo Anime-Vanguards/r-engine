@@ -5,7 +5,7 @@
 │                                                                                                                      │
 │   variant                            n=10        n=100         n=1K  scaling   n=1K vs baseline                      │
 │ ▌ ■ t[k][v]  baseline            1.2 KB      11.7 KB     117.2 KB                                                    │
-│   ■ t[v][k]                       400 B       3.9 KB      39.1 KB ◆          3.00x ▼ better                          │
+│   ■ t[v][k]                       400 B       3.9 KB ◆    39.1 KB ◆          3.00x ▼ better                          │
 ╰ ◆ best, clear of noise · ≈ best within noise, or too small to matter · ✗ a different result · ▲▼ only where the gap i╯
 ╭ allocated by n  log-log · a line a variant ────────────────────╮ ╭ allocated at n = 1,000  ←→ size ──────────────────╮
 │ 1 MB  │┌─────────┐                                           ⢸ │ │ t[k][v]  117.2 KB ███████████████████████████████ │

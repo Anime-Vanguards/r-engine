@@ -162,8 +162,8 @@ unsafe fn checked(state: *mut ffi::lua_State, name: &str, rest: Rest, index: usi
     }
 }
 
-/// `__namecall` for native Vector3: runs the 8 native methods directly in `:` mode (no ` to '<method>'` after self),
-/// dispatches the remaining Luau methods (`Lerp`, `lerp`, `FuzzyEq`, `Angle`) from upvalue 1 (`extras`), and raises
+/// `__namecall` for native Vector3: runs the 10 native methods directly in `:` mode (no ` to '<method>'` after self),
+/// dispatches the remaining Luau methods (`FuzzyEq`, `Angle`) from upvalue 1 (`extras`), and raises
 /// `<name> is not a valid member of Vector3` for properties or unknown members.
 pub fn namecall(lua: &Lua, extras: LuaTable) -> LuaResult<LuaFunction> {
     unsafe {

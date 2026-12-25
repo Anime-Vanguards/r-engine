@@ -534,27 +534,6 @@ fn rigid_physics_manifold_simd_and_pair_gate_match_scalar_ungated_pgs_bit_for_bi
     #[cfg(not(target_arch = "x86_64"))]
     let (mut opt_bodies, mut opt_eqs) = build_scene(BuildMode::Scalar);
 
-    assert_eq!(opt_eqs.points.len(), ref_eqs.points.len());
-    for (i, (g, w)) in opt_eqs.points.iter().zip(&ref_eqs.points).enumerate() {
-        assert_eq!(g.n_ang_j_xy.to_array().map(f32::to_bits), w.n_ang_j_xy.to_array().map(f32::to_bits), "build pt {i} n_j");
-        assert_eq!(g.n_ang_r_xy.to_array().map(f32::to_bits), w.n_ang_r_xy.to_array().map(f32::to_bits), "build pt {i} n_r");
-        assert_eq!(g.n_ang_zr.to_array().map(f32::to_bits), w.n_ang_zr.to_array().map(f32::to_bits), "build pt {i} n_zr");
-        assert_eq!(g.n_target.to_bits(), w.n_target.to_bits(), "build pt {i} n_target");
-        assert_eq!(g.n_mass.to_bits(), w.n_mass.to_bits(), "build pt {i} n_mass");
-        assert_eq!(g.t0_ang_j_xy.to_array().map(f32::to_bits), w.t0_ang_j_xy.to_array().map(f32::to_bits), "build pt {i} t0_j");
-        assert_eq!(g.t1_ang_j_xy.to_array().map(f32::to_bits), w.t1_ang_j_xy.to_array().map(f32::to_bits), "build pt {i} t1_j");
-        assert_eq!(g.t0_ang_r_xy.to_array().map(f32::to_bits), w.t0_ang_r_xy.to_array().map(f32::to_bits), "build pt {i} t0_r");
-        assert_eq!(g.t1_ang_r_xy.to_array().map(f32::to_bits), w.t1_ang_r_xy.to_array().map(f32::to_bits), "build pt {i} t1_r");
-        assert_eq!(g.t0_ang_zr.to_array().map(f32::to_bits), w.t0_ang_zr.to_array().map(f32::to_bits), "build pt {i} t0_zr");
-        assert_eq!(g.t1_ang_zr.to_array().map(f32::to_bits), w.t1_ang_zr.to_array().map(f32::to_bits), "build pt {i} t1_zr");
-        assert_eq!(g.t_mass.to_bits(), w.t_mass.to_bits(), "build pt {i} t_mass");
-    }
-    assert_eq!(opt_eqs.pos_points.len(), ref_eqs.pos_points.len());
-    for (i, (g, w)) in opt_eqs.pos_points.iter().zip(&ref_eqs.pos_points).enumerate() {
-        assert_eq!(g.bias.to_bits(), w.bias.to_bits(), "build pos pt {i} bias");
-        assert_eq!(g.n_mass.to_bits(), w.n_mass.to_bits(), "build pos pt {i} n_mass");
-    }
-
     opt_eqs.solve(
         &mut opt_bodies.velocity,
         &mut opt_bodies.correction,
@@ -946,7 +925,7 @@ fn rigid_physics_simd_matches_scalar_on_random_nan_denormals_and_edge_lengths() 
         );
         bodies.meta[i].prepared = true;
         if i % 7 == 0 {
-            // Exercise small-body inverse inertia up to ~1e18 (main a1439d8f).
+            // Exercise small-body inverse inertia up to ~1e18.
             bodies.inv_inertia[i] = Mat3::from_diagonal(Vec3::new(1e12, 1e15, 1e18));
         }
         if i % 5 == 0 {

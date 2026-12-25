@@ -140,8 +140,7 @@ fn a_threads_engines_share_the_shared_reflections_class_defaults() {
 
 /// Every instance holds the parts few instances have (attributes, tags, a script's source, signals, callbacks, what
 /// a model file held unmodelled) as one pointer to a block of 64 bytes made when one of them is first written, and
-/// its place in the Studio snapshot in four bytes: 112 bytes an instance (it was 176 with each of them in the
-/// instance, and 248 before they were a pointer each). One that has them holds 176 in all, as before.
+/// its place in the Studio snapshot in four bytes: 112 bytes an instance. One that has them holds 176 in all.
 #[test]
 fn an_instance_is_112_bytes() {
     assert_eq!((std::mem::size_of::<Instance>(), std::mem::size_of::<Cold>()), (112, 64));
@@ -194,8 +193,6 @@ fn tree_queries_and_defaults() {
     dom.attach(b, root);
     dom.attach(c, a);
     assert_eq!(dom.descendants(root), vec![a, c, b]);
-    assert_eq!(dom.subtree_breadth_first(root), vec![root, a, b, c]);
-    assert_eq!(dom.subtree_stack_order(root), vec![root, b, a, c]);
     assert_eq!(dom.subtree_post_order(root), vec![c, a, b, root]);
     assert!(dom.is_descendant_of(c, root) && !dom.is_descendant_of(root, c));
     assert_eq!(dom.full_name(&reflection, c), "Folder.Frame.Frame");

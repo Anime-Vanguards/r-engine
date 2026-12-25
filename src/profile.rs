@@ -1,5 +1,4 @@
-//! Coarse, exclusive wall-time buckets for one live simulation (port of
-//! `runtime/engine/profile.luau`). Virtual clocks are untouched.
+//! Coarse, exclusive wall-time buckets for one live simulation. Virtual clocks are untouched.
 //!
 //! A live session begins a profile around a frame command's input dispatch and again around its
 //! simulation ([`begin`] / [`finish`]); instrumented phases ([`enter`] / [`leave`]) charge the wall
@@ -36,7 +35,7 @@ pub fn clock() -> f64 {
     EPOCH.get_or_init(Instant::now).elapsed().as_secs_f64()
 }
 
-/// Profile.SampleCallbacks: R_INTERFACE_PROFILE_CALLBACKS=1 (read once).
+/// R_INTERFACE_PROFILE_CALLBACKS=1 (read once).
 pub fn sample_callbacks() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var("R_INTERFACE_PROFILE_CALLBACKS").as_deref() == Ok("1"))
@@ -51,7 +50,7 @@ pub struct CallbackSample {
     pub duration: f64,
 }
 
-/// Profile.Finish's result.
+/// [`finish`]'s result.
 #[derive(Debug, Default)]
 pub struct Report {
     /// Exclusive seconds per bucket, in first-charged order
@@ -165,22 +164,17 @@ thread_local! {
     static GENERATION: Cell<u64> = const { Cell::new(0) };
 }
 
-#[inline]
-fn on() -> bool {
-    ON.with(Cell::get)
-}
-
 /// Whether a profile is active (callers skip work that only feeds counters).
 #[inline]
 pub fn active() -> bool {
-    on()
+    ON.with(Cell::get)
 }
 
 fn with_active<T>(f: impl FnOnce(&mut State) -> T) -> Option<T> {
     ACTIVE.with(|active| active.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
-/// Profile.Begin(LayoutTime, Clock?): starts a profile (replacing any active one).
+/// Starts a profile (replacing any active one).
 pub fn begin(layout: Reader, clock: Option<Reader>) {
     let clock = clock.unwrap_or_else(|| Box::new(self::clock));
     let (now, layout_now) = (clock(), layout());
@@ -216,14 +210,14 @@ thread_local! {
     static TIMELINE: std::cell::RefCell<Vec<(&'static str, Option<(u64, u16)>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Profile.Enter: opens bucket `name` (time from here on is charged to it).
+/// Opens bucket `name` (time from here on is charged to it).
 #[inline]
 pub fn enter(name: &'static str) {
     if crate::microprofile::enabled() || TIMELINE.with(|stack| !stack.borrow().is_empty()) {
         let opened = crate::microprofile::enter(name);
         TIMELINE.with(|stack| stack.borrow_mut().push((name, opened)));
     }
-    if !on() {
+    if !active() {
         return;
     }
     with_active(|state| {
@@ -237,13 +231,13 @@ pub fn enter(name: &'static str) {
     });
 }
 
-/// Profile.Leave: closes the innermost bucket.
+/// Closes the innermost bucket.
 #[inline]
 pub fn leave() {
     if let Some((name, opened)) = TIMELINE.with(|stack| stack.borrow_mut().pop()) {
         crate::microprofile::leave(name, opened);
     }
-    if !on() {
+    if !active() {
         return;
     }
     with_active(|state| {
@@ -258,16 +252,15 @@ pub fn leave() {
     });
 }
 
-/// Profile.Count(Name, Amount?)
 #[inline]
 pub fn count(name: &'static str, amount: u64) {
-    if !on() {
+    if !active() {
         return;
     }
     with_active(|state| add(&mut state.counts, name, amount));
 }
 
-/// A sampled handler run in progress (Profile.BeginCallback's result).
+/// A sampled handler run in progress ([`begin_callback`]'s result).
 pub struct Sample {
     generation: u64,
     started: f64,
@@ -277,10 +270,10 @@ pub struct Sample {
     name: String,
 }
 
-/// Profile.BeginCallback: every 7th handler run while a profile is active, at most 16 per
+/// Every 7th handler run while a profile is active, at most 16 per
 /// profile, is sampled. `name` is the signal's name. (Callers check [`sample_callbacks`] first.)
 pub fn begin_callback(callback: &mlua::Function, name: impl FnOnce() -> String) -> Option<Sample> {
-    if !on() {
+    if !active() {
         return None;
     }
     let (generation, layout) = with_active(|state| {
@@ -294,18 +287,17 @@ pub fn begin_callback(callback: &mlua::Function, name: impl FnOnce() -> String) 
         state.sample_count += 1;
         Some((state.generation, (state.layout)()))
     })??;
-    // debug.info(Callback, "sl")
     let info = callback.info();
     let source = info.short_src.or(info.source).unwrap_or_default();
     let line = info.line_defined;
     Some(Sample { generation, started: clock(), layout, source, line, name: name() })
 }
 
-/// Profile.EndCallback: records the sample's duration (excluding layout) if its profile is still
+/// Records the sample's duration (excluding layout) if its profile is still
 /// the active one.
 pub fn end_callback(sample: Option<Sample>) {
     let Some(sample) = sample else { return };
-    if !on() {
+    if !active() {
         return;
     }
     with_active(|state| {
@@ -322,10 +314,10 @@ pub fn end_callback(sample: Option<Sample>) {
     });
 }
 
-/// Profile.Finish: the active profile's buckets, counters, layout and wall time; None when no
+/// The active profile's buckets, counters, layout and wall time; None when no
 /// profile is active.
 pub fn finish() -> Option<Report> {
-    if !on() {
+    if !active() {
         return None;
     }
     ON.with(|on| on.set(false));
@@ -340,7 +332,6 @@ pub fn finish() -> Option<Report> {
     })
 }
 
-/// Profile.Cancel
 pub fn cancel() {
     ON.with(|on| on.set(false));
     ACTIVE.with(|active| active.borrow_mut().take());

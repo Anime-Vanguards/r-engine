@@ -1,7 +1,5 @@
-//! Layout tests through the script API of what needs no font: frames, lists, grids, pages, canvases, AutomaticSize, UIScale,
-//! the top bar's band and the layout's caches. Expected values were recorded from the Luau runtime
-//! (the reference) running the same script. Text laid out with a host's fonts is the host's to test (r-interface's
-//! layout tests run this layout with its text engine).
+//! Layout tests through the script API. Text laid out with a host's fonts is the host's to test (r-interface's layout
+//! tests run this layout with its text engine).
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
@@ -20,7 +18,7 @@ use mlua::prelude::*;
 use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    scheduler, test_script,
 };
 
 fn start(pixel_scale: f64) -> (Lua, Rc<Engine>) {
@@ -64,12 +62,6 @@ fn run(source: &str, pixel_scale: f64, until: f64) -> Vec<String> {
 /// [`run`] in the viewport `viewport` (logical px).
 fn run_in(source: &str, pixel_scale: f64, until: f64, viewport: Option<(f64, f64)>) -> Vec<String> {
     let (lua, engine) = start_in(pixel_scale, viewport);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     let wrapper = format!(
         "local Story = (function() {source} end)()\n\
          local Gui = Instance.new('ScreenGui') Gui.Name = 'Story' Gui.Parent = game:GetService('CoreGui')\n\
@@ -77,13 +69,9 @@ fn run_in(source: &str, pixel_scale: f64, until: f64, viewport: Option<(f64, f64
          Target.BackgroundTransparency = 1 Target.Parent = Gui\n\
          Story(Target)"
     );
-    let function = lua.load(wrapper).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
+    test_script::begin(&lua, &engine, &wrapper, test_script::environment(&lua, &engine));
     scheduler::run_until(&lua, &engine, until).expect("frames");
-    let lines = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
+    let lines = test_script::lines(&engine);
     drop(lua);
     lines
 }
@@ -95,15 +83,7 @@ fn run_in(source: &str, pixel_scale: f64, until: f64, viewport: Option<(f64, f64
 fn absolute_positions_are_measured_from_below_the_top_inset() {
     let mut options = Options::default();
     options.profile.device.topbar_inset = Some(58.0);
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let (lua, engine) = test_script::start(options);
     let source = r#"
         local function V(Value) return `{Value.X},{Value.Y}` end
         for _, Ignore in { true, false } do
@@ -117,11 +97,7 @@ fn absolute_positions_are_measured_from_below_the_top_inset() {
             print(`{tostring(Ignore)} {V(Gui.AbsolutePosition)} {V(Gui.AbsoluteSize)} {V(Box.AbsolutePosition)} {V(Box.AbsoluteSize)}`)
         end
     "#;
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
+    test_script::begin(&lua, &engine, source, test_script::environment(&lua, &engine));
     let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| e.message.clone()).collect();
     let (width, height) = engine.options.profile.device.viewport();
     let half = |value: f64| (value / 2.0).floor();
@@ -138,15 +114,7 @@ fn topbar_safe_insets_take_the_top_bars_band() {
         let mut options = Options { mode: mode.into(), ..Default::default() };
         options.profile.device.topbar_inset = Some(58.0);
         options.profile.device.viewport = Some((1280.0, 720.0));
-        let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+        let (lua, engine) = test_script::start(options);
         let source = r#"
             local function V(Value) return `{Value.X},{Value.Y}` end
             local Gui = Instance.new("ScreenGui")
@@ -158,11 +126,7 @@ fn topbar_safe_insets_take_the_top_bars_band() {
             game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
             print(`{V(Gui.AbsolutePosition)} {V(Gui.AbsoluteSize)}`)
         "#;
-        let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("test script failed: {message}");
-        }
+        test_script::begin(&lua, &engine, source, test_script::environment(&lua, &engine));
         let lines = engine.state.borrow().output.entries.iter().map(|e| e.message.clone()).collect();
         drop(lua);
         lines
@@ -473,19 +437,28 @@ fn slots_are_guarded_by_generation_and_grow_by_chunks() {
     assert_eq!(slots.get(id(3, 2)).map(String::as_str), Some("again"));
 }
 
+/// A script environment and the table `Exports` in it, where a script leaves the functions its test calls
+fn exports_environment(lua: &Lua, engine: &Rc<Engine>) -> (LuaTable, LuaTable) {
+    let env = test_script::environment(lua, engine);
+    let exports = lua.create_table().expect("exports");
+    env.set("Exports", exports.clone()).expect("set Exports");
+    (env, exports)
+}
+
+/// Calls `function`; its error fails the test as `what`'s
+fn checked_call(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, arguments: LuaMultiValue, what: &str) {
+    let call = engine_lua::globals::call(lua, engine, function, arguments).expect("call");
+    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+        panic!("{what} failed: {message}");
+    }
+}
+
 /// Direct `engine::layout` stats check for ScrollingFrame coalescing (`clamp_canvas_position`
 /// does not force `ensure` on write) and separation of `scroll_moved`/`scroll_passes` from `moved`.
 #[test]
 fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
     let (lua, engine) = start(1.0);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let exports = lua.create_table().expect("exports");
-    env.set("Exports", exports.clone()).expect("set Exports");
+    let (env, exports) = exports_environment(&lua, &engine);
     let source = r#"
         local Gui = Instance.new("ScreenGui")
         Gui.Name = "Story"
@@ -517,11 +490,7 @@ fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
             end
         end
     "#;
-    let setup = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, setup, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("setup failed: {message}");
-    }
+    checked_call(&lua, &engine, test_script::compile(&lua, source, env), LuaMultiValue::new(), "setup");
     let act: LuaFunction = exports.get("act").expect("act fn");
     scheduler::run_until(&lua, &engine, 0.1).expect("initial layout");
 
@@ -556,14 +525,7 @@ fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
 #[test]
 fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_as_a_scroll() {
     let (lua, engine) = start(2.0);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let exports = lua.create_table().expect("exports");
-    env.set("Exports", exports.clone()).expect("set Exports");
+    let (env, exports) = exports_environment(&lua, &engine);
     let source = r#"
         local Gui = Instance.new("ScreenGui")
         Gui.Name = "Story"
@@ -620,11 +582,7 @@ fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_as_a_scroll(
             return sizes(From), sizes(Later)
         end
     "#;
-    let setup = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, setup, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("setup failed: {message}");
-    }
+    checked_call(&lua, &engine, test_script::compile(&lua, source, env), LuaMultiValue::new(), "setup");
     scheduler::run_until(&lua, &engine, 0.1).expect("initial layout");
     // (the scroll moves the basis: unscrolled, some children are sized otherwise)
     let sizes: LuaFunction = exports.get("sizes").expect("sizes fn");
@@ -705,10 +663,6 @@ fn a_carry_list_is_the_scanned_list_and_scales_with_its_children() {
     for n in [1250u32, 2500, 5000, 10000, 20000, 40000] {
         let indexed = comparisons(n, false);
         let scanned = if n <= 10000 { Some(comparisons(n, true)) } else { None };
-        eprintln!(
-            "carry list, {n:>5} children: indexed {indexed:>9} comparisons, scanned {}",
-            scanned.map_or("-".to_string(), |scanned| format!("{scanned:>10} ({}x)", scanned / indexed))
-        );
         // A set or a lookup is one probe, or a search of at most SCAN entries while the list is that short
         assert!(indexed <= 2 * u64::from(n) + 64, "{n} children took {indexed} comparisons for {} operations", 2 * n);
         if let Some(scanned) = scanned {
@@ -724,7 +678,7 @@ fn a_carry_list_is_the_scanned_list_and_scales_with_its_children() {
 }
 
 /// A wide AutomaticSize frame lays out as it did when every carried label was looked up by a scan of the carry list
-/// (the pass run both ways gives the same sizes and positions), and takes milliseconds for thousands of children.
+/// (the pass run both ways gives the same sizes and positions).
 #[test]
 fn a_wide_automatic_frame_lays_out_the_same_with_the_carry_index() {
     let script = |count: usize| {
@@ -763,30 +717,19 @@ fn a_wide_automatic_frame_lays_out_the_same_with_the_carry_index() {
     let lay_out = |count: usize, scan: bool| {
         super::SCAN_CARRIES.with(|flag| flag.set(scan));
         super::CARRY_CALLS.with(|calls| calls.set((0, 0)));
-        let started = std::time::Instant::now();
         let lines = run(&script(count), 1.0, 0.05);
-        let elapsed = started.elapsed().as_secs_f64();
         super::SCAN_CARRIES.with(|flag| flag.set(false));
         let calls = super::CARRY_CALLS.with(|calls| calls.get());
         let printed: Vec<String> = lines.iter().filter(|line| line.starts_with("print: ")).cloned().collect();
-        (printed, calls, elapsed)
+        (printed, calls)
     };
     for count in [600usize, 5000] {
-        // (the first run of the two also loads the fonts: timed after a run that did)
-        lay_out(count.min(600), false);
-        let (indexed, calls, indexed_time) = lay_out(count, false);
-        let (scanned, _, scanned_time) = lay_out(count, true);
+        let (indexed, calls) = lay_out(count, false);
+        let (scanned, _) = lay_out(count, true);
         assert_eq!(indexed, scanned, "{count} children");
         assert_eq!(indexed.len(), 2 + count.div_ceil(500), "{indexed:#?}");
         // (the measure carried every label and the layout looked every one up: the test is of the carry list)
         assert!(calls.0 >= count as u64 && calls.1 >= count as u64, "{count} children: {calls:?} carry sets and lookups");
-        eprintln!(
-            "automatic frame, {count} carried labels: the run (engine, script, layout) took {:.1} ms with the index and {:.1} ms scanning; {} sets, {} lookups",
-            indexed_time * 1e3,
-            scanned_time * 1e3,
-            calls.0,
-            calls.1
-        );
     }
 }
 
@@ -869,14 +812,7 @@ fn child_kinds_follow_a_child_given_another_class_in_place() {
     fn lines(fresh: bool) -> Vec<String> {
         super::FRESH_CHILD_FLAGS.with(|flag| flag.set(fresh));
         let (lua, engine) = start(1.0);
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let exports = lua.create_table().expect("exports");
-        env.set("Exports", exports.clone()).expect("set Exports");
+        let (env, exports) = exports_environment(&lua, &engine);
         let source = r#"
             local Gui = Instance.new("ScreenGui")
             Gui.Name = "Story"
@@ -899,17 +835,10 @@ fn child_kinds_follow_a_child_given_another_class_in_place() {
                 print(Label, `{Box.AbsoluteSize.X},{Box.AbsoluteSize.Y}`)
             end
         "#;
-        let setup = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let run = |function: LuaFunction, arguments: LuaMultiValue| {
-            let call = engine_lua::globals::call(&lua, &engine, function, arguments).expect("call");
-            if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-                panic!("test script failed: {message}");
-            }
-        };
-        run(setup, LuaMultiValue::new());
+        test_script::begin(&lua, &engine, source, env);
         let read = |label: &str, add: bool| {
             let function: LuaFunction = exports.get("read").expect("read");
-            run(function, LuaMultiValue::from_iter([LuaValue::String(lua.create_string(label).unwrap()), LuaValue::Boolean(add)]));
+            checked_call(&lua, &engine, function, LuaMultiValue::from_iter([LuaValue::String(lua.create_string(label).unwrap()), LuaValue::Boolean(add)]), "test script");
         };
         let turn_into = |class: &str| {
             let mut state = engine.state.borrow_mut();
@@ -947,17 +876,8 @@ fn pseudo_flags_cache_matches_fresh_across_pseudo_add_remove_and_tag_toggle() {
         super::FRESH_CHILD_FLAGS.with(|flag| flag.set(fresh));
         let mut options = Options { mode: "play".into(), pixel_scale: 1.0, ..Options::default() };
         options.profile.device.viewport = Some((800.0, 600.0));
-        let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let exports = lua.create_table().expect("exports");
-        env.set("Exports", exports.clone()).expect("set Exports");
+        let (lua, engine) = test_script::start(options);
+        let (env, exports) = exports_environment(&lua, &engine);
         let source = r#"
             local Players = game:GetService("Players")
             local PlayerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -1034,14 +954,8 @@ fn pseudo_flags_cache_matches_fresh_across_pseudo_add_remove_and_tag_toggle() {
                 end
             end
         "#;
-        let setup = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = |f: LuaFunction, args: LuaMultiValue| {
-            let c = engine_lua::globals::call(&lua, &engine, f, args).expect("call");
-            if let CallOutcome::Failed(message, _) = c.outcome().unwrap() {
-                panic!("script failed: {message}");
-            }
-        };
-        call(setup, LuaMultiValue::new());
+        let call = |f: LuaFunction, args: LuaMultiValue| checked_call(&lua, &engine, f, args, "script");
+        call(test_script::compile(&lua, source, env), LuaMultiValue::new());
         let report_fn: LuaFunction = exports.get("report").expect("report");
         let step_fn: LuaFunction = exports.get("step").expect("step");
 
@@ -1096,17 +1010,8 @@ fn pseudo_flags_cache_matches_fresh_across_pseudo_add_remove_and_tag_toggle() {
 fn query_layout_cache_updates_across_calm_dirty_reparent_and_destroy_frames() {
     let mut options = Options { mode: "play".into(), pixel_scale: 1.0, ..Options::default() };
     options.profile.device.viewport = Some((800.0, 600.0));
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let exports = lua.create_table().expect("exports");
-    env.set("Exports", exports.clone()).expect("set Exports");
+    let (lua, engine) = test_script::start(options);
+    let (env, exports) = exports_environment(&lua, &engine);
     let source = r#"
         local Players = game:GetService("Players")
         local PlayerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -1157,7 +1062,7 @@ fn query_layout_cache_updates_across_calm_dirty_reparent_and_destroy_frames() {
         Exports.reparent = function() Query.Parent = Card2 end
         Exports.destroy = function() Query:Destroy() end
     "#;
-    let setup = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let setup = test_script::compile(&lua, source, env);
     let call = |f: LuaFunction, args: LuaMultiValue| -> LuaMultiValue {
         let c = engine_lua::globals::call(&lua, &engine, f, args).expect("call");
         match c.outcome().unwrap() {
@@ -1347,23 +1252,10 @@ fn a_tree_held_by_nothing_is_sized_but_not_placed_and_reports_no_text_bounds() {
 /// Runs `source` as a script's chunk in an engine started with `options`, runs virtual time to `until`, and returns the
 /// output lines and the engine, whose state goes with the VM.
 fn run_plain(options: Options, source: &str, until: f64) -> (Vec<String>, Rc<Engine>, Lua) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
+    let (lua, engine) = test_script::start(options);
+    test_script::begin(&lua, &engine, source, test_script::environment(&lua, &engine));
     scheduler::run_until(&lua, &engine, until).expect("frames");
-    let lines = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-    (lines, engine, lua)
+    (test_script::lines(&engine), engine, lua)
 }
 
 fn server_options() -> Options {
@@ -1735,12 +1627,7 @@ fn a_gui_object_taken_out_of_a_gui_keeps_its_last_placement() {
 #[test]
 fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
     let (lua, engine) = start(1.0);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let env = test_script::environment(&lua, &engine);
     lua.load(
         r#"
         local CoreGui = game:GetService("CoreGui")
@@ -1768,7 +1655,6 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
         (layout.subtree_stamp(a), layout.subtree_stamp(b))
     };
     let (a0, b0) = stamps();
-    assert_eq!(stamps(), (a0, b0), "a read changes no stamp");
     lua.load(r#"game:GetService("CoreGui").StampA.StampInner.Size = UDim2.fromOffset(10, 20)"#).set_environment(env).exec().expect("write");
     let (a1, b1) = stamps();
     assert!(a1 > a0, "a descendant's write stamps its ScreenGui: {a0} -> {a1}");

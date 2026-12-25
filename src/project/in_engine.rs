@@ -422,18 +422,6 @@ fn ensure_child_indexed(
     ensure_child_opt_class(state, reflection, parent, name, resolve_mount_class(reflection, class_name), mount, index)
 }
 
-fn ensure_child_class_indexed(
-    state: &mut State,
-    reflection: &Reflection,
-    parent: InstanceId,
-    name: &str,
-    class: ClassId,
-    mount: &mut MountCounts,
-    index: Option<&mut ChildIndex>,
-) -> InstanceId {
-    ensure_child_opt_class(state, reflection, parent, name, Some(class), mount, index)
-}
-
 fn ensure_child_opt_class(
     state: &mut State,
     reflection: &Reflection,
@@ -986,7 +974,7 @@ pub fn mount_plain_directory_as(
     let class_id = explicit_class.or_else(|| reflection.k(KClass::Folder)).expect("mounted class");
     let (child, placed_folder) = {
         let mut state = engine.state.borrow_mut();
-        let child = ensure_child_class_indexed(&mut state, reflection, parent, name, class_id, mount, parent_index);
+        let child = ensure_child_opt_class(&mut state, reflection, parent, name, Some(class_id), mount, parent_index);
         if let Some((path, _, run_context)) = &init {
             let instance = state.dom.at_mut(child);
             instance.set_source_path(Some(Rc::from(path.as_str())));
@@ -1329,7 +1317,7 @@ fn mount_file_rule<'a>(
         let (script_class, run_context) = kind.class(mount.emit_legacy_scripts);
         let class_id = reflection.k(script_class).expect("mounted class");
         let mut state = engine.state.borrow_mut();
-        let child = ensure_child_class_indexed(&mut state, reflection, instance, name.unwrap_or(script_name), class_id, mount, parent_index);
+        let child = ensure_child_opt_class(&mut state, reflection, instance, name.unwrap_or(script_name), Some(class_id), mount, parent_index);
         let class = state.dom.at(child).class;
         if reflection.is_k(class, KClass::LuaSourceContainer) {
             let instance = state.dom.at_mut(child);
@@ -1400,7 +1388,7 @@ fn mount_file_rule<'a>(
         let module_name = name.unwrap_or(rule_name);
         let class_id = reflection.k(KClass::ModuleScript).expect("mounted class");
         let mut state = engine.state.borrow_mut();
-        let child = ensure_child_class_indexed(&mut state, reflection, instance, module_name, class_id, mount, parent_index);
+        let child = ensure_child_opt_class(&mut state, reflection, instance, module_name, Some(class_id), mount, parent_index);
         if reflection.is_k(state.dom.at(child).class, KClass::LuaSourceContainer) {
             let instance = state.dom.at_mut(child);
             instance.set_source_path(Some(Rc::from(full_path)));
@@ -1446,7 +1434,7 @@ fn mount_file_rule<'a>(
         };
         let class_id = reflection.k(KClass::ModuleScript).expect("mounted class");
         let mut state = engine.state.borrow_mut();
-        let child = ensure_child_class_indexed(&mut state, reflection, instance, name.unwrap_or(file_stem(file_name)), class_id, mount, parent_index);
+        let child = ensure_child_opt_class(&mut state, reflection, instance, name.unwrap_or(file_stem(file_name)), Some(class_id), mount, parent_index);
         if reflection.is_k(state.dom.at(child).class, KClass::LuaSourceContainer) {
             let instance = state.dom.at_mut(child);
             instance.set_source_path(None);
@@ -1853,11 +1841,10 @@ pub fn mount_stand_in_packages(engine: &Engine, roots: &[String]) -> u32 {
                 let state = engine.state.borrow();
                 target = target.and_then(|t| state.dom.find_child(t, index.name(ancestor)));
             }
-            if let Some(target) = target {
-                let exists = find_child(&engine.state.borrow(), target, name).is_some();
-                if !exists && mount_stand_in(engine, target, name, file) {
-                    mounted += 1;
-                }
+            if let Some(target) = target
+                && mount_stand_in(engine, target, name, file)
+            {
+                mounted += 1;
             }
         }
         return mounted;
@@ -1875,8 +1862,7 @@ pub fn mount_stand_in_packages(engine: &Engine, roots: &[String]) -> u32 {
         list
     };
     for folder in candidates {
-        let exists = find_child(&engine.state.borrow(), folder, "ui-labs").is_some();
-        if !exists && mount_stand_in(engine, folder, "ui-labs", "ui-labs.luau") {
+        if mount_stand_in(engine, folder, "ui-labs", "ui-labs.luau") {
             mounted += 1;
         }
     }
@@ -1952,9 +1938,7 @@ pub fn mount_http(engine: &Engine, target: InstanceId, http: Option<bool>) {
 /// A place snapshot's Lighting values (GlobalShadows, Brightness, the time of day, GeographicLatitude, the fog and the rest, its
 /// attributes and tags, and Technology, which the engine doesn't model), given to the run's Lighting before its children are made, as
 /// a Rojo project's `$properties` are ([`ModelPlan::merge_root_into`]): a place's scripts read the place's saved Lighting, as a Roblox
-/// client's and server's do. They used to read the class defaults (GlobalShadows false), since only the snapshot's children merged
-/// into the service, and the lobby's inventory preview, which backs Lighting up when it opens and writes it back when it closes,
-/// turned the place's shadows off. `plan`: the snapshot root's (one root, the service).
+/// client's and server's do. `plan`: the snapshot root's (one root, the service).
 fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
     let lighting = engine.state.borrow().dom.at(target).class;
     if &*engine.reflection.class(lighting).name != "Lighting" || plan.root_count() != 1 {
@@ -2082,9 +2066,6 @@ impl SnapshotPlan {
     }
 
     fn encode(&self, key: &[u8]) -> Option<Vec<u8>> {
-        if cfg!(target_endian = "big") {
-            return None;
-        }
         let mut out = Vec::new();
         out.extend_from_slice(SNAPSHOT_PLAN_MAGIC);
         out.extend_from_slice(&(key.len() as u32).to_le_bytes());
@@ -2131,9 +2112,6 @@ impl SnapshotPlan {
             if let Some(v) = st.stepping {
                 out.extend_from_slice(&v.to_le_bytes());
             }
-            if st.other_solver {
-                out.extend_from_slice(&2u32.to_le_bytes());
-            }
             if let Some(v) = st.touch_groups {
                 out.push(v as u8);
             }
@@ -2164,9 +2142,6 @@ impl SnapshotPlan {
     }
 
     fn decode_from(bytes: &[u8], mapped: Option<&std::sync::Arc<plan::Mapping>>, key: &[u8]) -> Option<SnapshotPlan> {
-        if cfg!(target_endian = "big") {
-            return None;
-        }
         let mut cursor = 0usize;
         let take = |cursor: &mut usize, len: usize| -> Option<&[u8]> {
             let end = cursor.checked_add(len)?;
@@ -2214,8 +2189,7 @@ impl SnapshotPlan {
             let flags = take_u8(&mut cursor)?;
             let stepping = WorkspaceStart {
                 stepping: if flags & (1 << 0) != 0 { Some(take_u32(&mut cursor)?) } else { None },
-                // (the property's token, so a plan an older build saved reads the same)
-                other_solver: flags & (1 << 1) != 0 && take_u32(&mut cursor)? == 2,
+                other_solver: flags & (1 << 1) != 0,
                 touch_groups: if flags & (1 << 2) != 0 { Some(take_u8(&mut cursor)? != 0) } else { None },
                 fluid: if flags & (1 << 3) != 0 { Some(take_u32(&mut cursor)?) } else { None },
                 density: if flags & (1 << 4) != 0 { Some(take_f32(&mut cursor)?) } else { None },

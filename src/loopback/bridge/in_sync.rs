@@ -17,7 +17,3 @@ const _: fn() = || {
 pub(crate) fn own_hash_ids() -> bool {
     client_latency(1) > 1 && crate::env_track::var(crate::env_track::Key::R_ENGINE_LOOPBACK_OWN_HASH_IDS).as_deref() != Some("0")
 }
-
-pub(crate) fn threads_on() -> bool {
-    crosses()
-}

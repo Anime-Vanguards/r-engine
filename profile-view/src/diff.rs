@@ -160,8 +160,7 @@ pub fn headline(b: &Profile, a: &Profile) -> (Vec<Figure>, Vec<String>) {
     }
     // (host time only when neither run stepped every instruction: work and caches make the interpreter about five times
     // slower, so a stepping profile's host time is the profiler's, not the code's)
-    let stepping = |p: &Profile| p.has_kind("work") || p.has_kind("caches");
-    let host_time = same && !stepping(b) && !stepping(a);
+    let host_time = same && !b.steps() && !a.steps();
     if let (true, Some(tb), Some(ta)) = (host_time, &b.raw.time, &a.raw.time) {
         add("host time (noisy)", tb.sampled_ms, ta.sampled_ms, Unit::Ms, false, true);
     }
@@ -440,7 +439,7 @@ pub fn functions(app: &App, metric: Metric) -> Vec<Pair> {
     let moved = pair_anonymous(&fb, &fa);
     let paired_after: BTreeSet<&String> = moved.values().collect();
     // (instructions are counted only where the VM stepped every one, `work` or `caches`: a `time` profile has none)
-    let counted = same && app.profiles.iter().take(2).all(|p| p.has_kind("work") || p.has_kind("caches"));
+    let counted = same && app.profiles.iter().take(2).all(Profile::steps);
     let pair = |b: Option<&FuncFig>, a: Option<&FuncFig>| -> Pair {
         let price_only = match (b, a) {
             (Some(b), Some(a)) => price_only(b, a),

@@ -8,9 +8,9 @@ use lune_utils::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
-use super::{super::*, Vector3, VectorArg, native_vector};
+use super::{super::*, Vector3, VectorArg, cframe::optional_vector_arg, native_vector};
 use crate::datatypes::script_error::{
-    invalid_argument, invalid_method_arg, luau_self, missing_method_arg, MethodMembers,
+    invalid_method_arg, luau_self, missing_method_arg, MethodMembers,
 };
 
 /**
@@ -52,15 +52,6 @@ impl Ray {
     }
 }
 
-fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Vec3> {
-    match args.get(index - 1) {
-        None => Ok(Vec3::ZERO),
-        Some(value) => VectorArg::from_lua(value.clone(), lua)
-            .map(|v| v.0)
-            .map_err(|_| invalid_argument(index, Some(name), "Vector3", value)),
-    }
-}
-
 fn method_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, method: &str) -> LuaResult<Vec3> {
     match args.get(index - 1) {
         None => Err(missing_method_arg(index, method, "Vector3")),
@@ -77,8 +68,8 @@ impl LuaExportsTable for Ray {
         // (two Vector3s checked as a client's Luau checks them, naming the constructor; one not passed is the zero vector:
         // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
         let ray_new = |lua: &Lua, args: LuaMultiValue| {
-            let origin = optional_vector_arg(lua, &args, 1, "new")?;
-            let direction = optional_vector_arg(lua, &args, 2, "new")?;
+            let origin = optional_vector_arg(lua, &args, 1, "new")?.unwrap_or(Vec3::ZERO);
+            let direction = optional_vector_arg(lua, &args, 2, "new")?.unwrap_or(Vec3::ZERO);
             Ok(Ray { origin, direction })
         };
 
@@ -90,9 +81,7 @@ impl LuaExportsTable for Ray {
 
 impl LuaUserData for Ray {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Ray"));
-        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
         let members = MethodMembers::new("Ray");
         fields.add_meta_field("__index", members.index());
         fields.add_meta_field("__namecall", members.namecall());

@@ -278,10 +278,8 @@ fn capture_entries(
             }
             if let Some(index) = pause_at {
                 let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
-                tally.add(buffer_bytes(&item))?;
-                if !item.is_nil()
-                    && let Some(item) = capture_item(lua, engine, &item, height, true, ancestors, tally, has_function)?
-                {
+                tally.add(0)?;
+                if let Some(item) = capture_item(lua, engine, &item, height, true, ancestors, tally, has_function)? {
                     copy.item(index, item);
                 }
                 cursor = index + 1;
@@ -306,11 +304,6 @@ fn capture_entries(
 /// rawequal, its tostring different; lua/shared_table.rs `handle`).
 pub fn rebuild(lua: &Lua, sent: &Sent) -> LuaResult<LuaValue> {
     rebuild_with(lua, sent, false)
-}
-
-/// [`rebuild`] for a receiver in another VM than the sender's (lua/vms.rs): each function in it a new one that raises when called
-pub fn rebuild_crossed(lua: &Lua, sent: &Sent) -> LuaResult<LuaValue> {
-    rebuild_with(lua, sent, true)
 }
 
 fn rebuild_with(lua: &Lua, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
@@ -395,14 +388,8 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
                 for (key, item) in entries {
                     match key {
                         Key::Index(index) => {
-                            if let Ok(index) = c_int::try_from(*index) {
-                                push_sent_on_stack(state, lua, engine, item, crossed)?;
-                                ffi::lua_rawseti_(state, table_idx, index);
-                            } else {
-                                ffi::lua_pushnumber(state, *index as f64);
-                                push_sent_on_stack(state, lua, engine, item, crossed)?;
-                                ffi::lua_rawset(state, table_idx);
-                            }
+                            push_sent_on_stack(state, lua, engine, item, crossed)?;
+                            ffi::lua_rawseti_(state, table_idx, *index as c_int);
                         }
                         Key::Name(name) => {
                             ffi::lua_pushlstring_(state, name.as_ptr().cast(), name.len());
@@ -426,8 +413,9 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
     Ok(())
 }
 
-/// Engine-aware [`rebuild`] / [`rebuild_crossed`]: when crossing VMs, builds nested tables directly on the Luau C stack
-/// via the raw bridge so foreign functions need no mlua registry handles; same-VM rebuilds stay on `rebuild_with`.
+/// Engine-aware [`rebuild`]: when crossing VMs (lua/vms.rs: each function in it a new one that raises when called), builds nested
+/// tables directly on the Luau C stack via the raw bridge so foreign functions need no mlua registry handles; same-VM rebuilds
+/// stay on `rebuild_with`.
 #[doc(hidden)]
 pub fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
     if crossed && matches!(sent, Sent::Table(_) | Sent::Numbers(_)) && engine.lua.borrow().raw.is_some() {
@@ -453,13 +441,7 @@ pub fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> Lua
 /// The engine value BindableEvent:Fire queues for an argument: a table or buffer as a [`Copied`] that every
 /// receiver rebuilds, a SharedTable as one that gives every receiver a new handle ([`rebuild`]), a thread as nil, anything
 /// else converted as usual. `height`: the call's frame (`self` and the arguments); `tally`: what the call's copy has made so
-/// far ([`Tally`]).
-pub fn sent_value(lua: &Lua, engine: &Engine, value: &LuaValue, height: usize, tally: &mut Tally) -> Result<Value, Refused> {
-    let mut has_function = false;
-    sent_value_checked(lua, engine, value, height, tally, &mut has_function)
-}
-
-/// [`sent_value`], also setting `*has_function` when the argument holds a function (at top level or inside a copied table).
+/// far ([`Tally`]). Sets `*has_function` when the argument holds a function (at top level or inside a copied table).
 #[doc(hidden)]
 pub fn sent_value_checked(
     lua: &Lua,
@@ -508,18 +490,16 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
         return Ok(values);
     }
     // Fast path when every value passes through without table/buffer/userdata copying or cross-VM wrapping.
-    if values.len() <= COPY_VALUES as usize
-        && values.iter().all(|value| match value {
-            LuaValue::Nil
-            | LuaValue::Boolean(_)
-            | LuaValue::Integer(_)
-            | LuaValue::Number(_)
-            | LuaValue::Vector(_)
-            | LuaValue::String(_) => true,
-            LuaValue::Function(_) => !crossed,
-            _ => false,
-        })
-    {
+    if values.iter().all(|value| match value {
+        LuaValue::Nil
+        | LuaValue::Boolean(_)
+        | LuaValue::Integer(_)
+        | LuaValue::Number(_)
+        | LuaValue::Vector(_)
+        | LuaValue::String(_) => true,
+        LuaValue::Function(_) => !crossed,
+        _ => false,
+    }) {
         if priced {
             let mut price = 0.0;
             for value in values.iter() {

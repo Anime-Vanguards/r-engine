@@ -1,8 +1,7 @@
-//! One layout pass: the port of runtime/layout/init.luau's sizing (ComputeSize, AutomaticSize and
-//! its measure passes, constraints), placement (PlaceChild / Locate, float32 emulation), layouts
-//! (UIListLayout with flex, UIGridLayout, UIPageLayout, UITableLayout), ScrollingFrames, Store with
-//! its incremental rules, roots and scrolling. Function names and comments follow the Luau; every
-//! expression keeps the Luau's evaluation order and float32 steps so results are bit-identical.
+//! One layout pass: sizing (AutomaticSize and its measure passes, constraints), placement (float32 emulation), layouts
+//! (UIListLayout with flex, UIGridLayout, UIPageLayout, UITableLayout), ScrollingFrames, `store` with its incremental rules,
+//! roots and scrolling. Every expression keeps its evaluation order and float32 steps: results are compared to the bit
+//! with Studio.
 
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -842,31 +841,21 @@ impl<'a> Pass<'a> {
     /// children; a real child of its class wins: styled.rs), resolved directly to a [`PartRef`].
     fn first_part_of<'s>(&'s self, id: InstanceId, class: ClassId) -> Option<PartRef<'s>> {
         let bit = self.l.ids.child_bit(class);
+        debug_assert_ne!(bit, 0, "a class without a child bit");
         let real = self.l.real_child_flags(self.state, id);
-        if (bit == 0 || real & bit != 0) && let Some(child) = self.state.dom.at(id).children.iter().copied().find(|&child| self.is_a(child, class)) {
+        if real & bit != 0 && let Some(child) = self.state.dom.at(id).children.iter().copied().find(|&child| self.is_a(child, class)) {
             return Some(PartRef::Instance(child));
         }
         if !self.l.styled.get() {
             return None;
         }
         let pseudo = self.l.pseudo_flags(self.state, id);
-        if bit != 0 && pseudo & bit == 0 {
+        if pseudo & bit == 0 {
             return None;
         }
-        let children = self.state.dom.at(id).children.slice();
         styles::pseudo(self.state, id)
             .iter()
-            .find(|p| {
-                if !self.reflection.class(p.class).is_a(class) {
-                    return false;
-                }
-                let exact = self.l.ids.exact_pseudo_bit(p.class);
-                if exact != 0 {
-                    real & exact == 0
-                } else {
-                    !children.iter().any(|&child| self.class(child) == p.class)
-                }
-            })
+            .find(|p| self.reflection.class(p.class).is_a(class) && real & self.l.ids.exact_pseudo_bit(p.class) == 0)
             .map(PartRef::Pseudo)
     }
 
@@ -1336,7 +1325,7 @@ impl<'a> Pass<'a> {
     // AutomaticSize measures
 
     /// Descendants count (DescendantExtent): returns the far edges in local px from `record`'s
-    /// content origin of what `id` holds (see the Luau for the measured rules).
+    /// content origin of what `id` holds.
     /// `leaf_axes`: the axes (automatic ones) on which a container's childless descendants size against its Size.
     /// `lists`: see [`Self::extent_visit`].
     fn descendant_extent(&mut self, id: InstanceId, record: &Record, zero_x: bool, zero_y: bool, leaf_axes: (bool, bool), lists: Option<(u8, bool)>) -> (f64, f64) {
@@ -1521,11 +1510,10 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// Resolves a GuiObject's final unscaled size (constraints + automatic size) (ComputeSize).
+    /// Resolves an automatic GuiObject's final unscaled size (constraints + automatic size) (ComputeSize).
     fn compute_size(&mut self, id: InstanceId, args: SizeArgs) -> Sized {
         let SizeArgs { intrinsic, parent_w, parent_h, scale, available, measure_parent_w, measure_parent_h, available_h, full_w, full_h } = args;
-        let (automatic, auto_x, auto_y) = self.automatic_axes(id);
-        let is_automatic = automatic != E::EMPTY && automatic != E::NONE;
+        let (_, auto_x, auto_y) = self.automatic_axes(id);
         if let Some(slot) = self.l.text_carries.get_mut(id) {
             *slot = None;
         }
@@ -1533,7 +1521,7 @@ impl<'a> Pass<'a> {
         let (mut width, mut height) = self.base_size(id, parent_w, parent_h);
         // Measured (layout-probe-autopad, -autopad2): text objects resolve the scale Size of their
         // automatic axes against the parent's whole size, not its content box.
-        if is_automatic && let Some(full_width) = full_w && self.is_text_object(id) {
+        if let Some(full_width) = full_w && self.is_text_object(id) {
             let (full_width, full_height) = self.base_size(id, full_width, full_h.unwrap_or(parent_h));
             if auto_x {
                 width = full_width;
@@ -1543,23 +1531,20 @@ impl<'a> Pass<'a> {
             }
         }
         (width, height) = self.apply_size_constraint(id, width, height);
-        if !is_automatic {
-            (width, height) = self.apply_aspect_ratio(id, width, height, parent_w, parent_h);
-        }
         // An automatic object's UIAspectRatioConstraint first fits its base Size, as on any object (see the stable
         // size below).
-        let aspect_holder = is_automatic && self.aspect_ratio(id).is_some();
+        let aspect_holder = self.aspect_ratio(id).is_some();
         let (fit_w, fit_h) = if aspect_holder { self.apply_aspect_ratio(id, width, height, parent_w, parent_h) } else { (width, height) };
-        let (mut base_w, mut base_h) = (width, height);
+        let (base_w, base_h);
         let (mut child_measure_w, mut child_measure_h) = (None, None);
-        let (mut held_w, mut held_h) = (None, None);
+        let (held_w, held_h);
 
         let mut text_box = None;
         let mut measured_bounds = None;
         let mut grow = None;
         let mut basis = None;
         let mut start_y = None;
-        if is_automatic {
+        {
             // Measured: when an ancestor's UIAspectRatioConstraint shrank its automatic size,
             // automatic content is still measured against the ancestor's unconstrained size.
             let (mut measure_width, mut measure_height) = (width, height);
@@ -1617,7 +1602,7 @@ impl<'a> Pass<'a> {
 
             if self.is_text_object(id) {
                 // Measured: text with AutomaticSize X is laid out in the width available in the
-                // parent, then the object takes the text's width (see the Luau).
+                // parent, then the object takes the text's width.
                 let mut text_available = inner_available;
                 if auto_x && let Some(available) = available {
                     text_available = lmax(available / self.own_scale(id) - pad_left - pad_right, inner_width);
@@ -1705,7 +1690,7 @@ impl<'a> Pass<'a> {
                 }
             }
 
-            // Measured: children size and position against a stable size (see the Luau).
+            // Measured: children size and position against a stable size.
             let measuring = (auto_x, auto_y);
             let probe = |content_w: f64, content_h: f64, measure_w: Option<f64>, measure_h: Option<f64>| {
                 let mut probe = Record {
@@ -1729,7 +1714,7 @@ impl<'a> Pass<'a> {
             let c_list = self.l.ids.c.UIListLayout;
             let c_grid = self.l.ids.c.UIGridLayout;
             // Measured (round 3): text children with a scale width extend an AutomaticSize X
-            // container by their text rather than by their box (see the Luau).
+            // container by their text rather than by their box.
             let mut text_extent: f64 = 0.0;
             let mut carry = CarryList::default();
             if auto_x && flow.is_none() && inner_available < INF {
@@ -2828,16 +2813,8 @@ impl<'a> Pass<'a> {
 
         let horizontal_alignment = self.code(layout_ref, n.HorizontalAlignment);
         let vertical_alignment = self.code(layout_ref, n.VerticalAlignment);
-        let mut start_x = if horizontal_alignment == E::CENTER || horizontal_alignment == E::RIGHT {
-            aligned_start_f32(horizontal_alignment, content_w, grid_w)
-        } else {
-            0.0
-        };
-        let mut start_y = if vertical_alignment == E::CENTER || vertical_alignment == E::BOTTOM {
-            aligned_start_f32(vertical_alignment, content_h, grid_h)
-        } else {
-            0.0
-        };
+        let mut start_x = aligned_start_f32(horizontal_alignment, content_w, grid_w);
+        let mut start_y = aligned_start_f32(vertical_alignment, content_h, grid_h);
         if let Some((x, y)) = parent.align_start {
             if x {
                 start_x = 0.0;
@@ -2977,7 +2954,7 @@ impl<'a> Pass<'a> {
     }
 
     /// UITableLayout (layout-probe-page): children are rows (RowMajor) or columns (ColumnMajor)
-    /// whose children are the cells (see the Luau). Returns offsets, sizes, block size and each
+    /// whose children are the cells. Returns offsets, sizes, block size and each
     /// row / column's cell rects.
     #[allow(clippy::type_complexity)]
     fn table_layout(&mut self, layout: Part, parent: &Record, items: &[InstanceId], content_w_local: f64, content_h_local: f64) -> (Vec<(f64, f64)>, Vec<(f64, f64)>, f64, f64, Vec<Cells>) {
@@ -3105,10 +3082,7 @@ impl<'a> Pass<'a> {
                 } else {
                     [column_x[column], 0.0, widths[column], heights[row]]
                 };
-                match rects.iter_mut().find(|(other, _)| *other == cell) {
-                    Some(entry) => entry.1 = rect,
-                    None => rects.push((cell, rect)),
-                }
+                rects.push((cell, rect));
             }
             cell_rects.push(Rc::new(rects));
         }
@@ -3568,8 +3542,6 @@ impl<'a> Pass<'a> {
 
     // Records (incremental layout)
 
-    /// Gives `record` a new version (and reports it changed) unless it shows the same as `old`;
-    /// then the old record stays (stable identity) with the fields the comparison skips.
     /// Adds a laid-out child's record count to the object being laid out (`Record::count`)
     fn add_count(&mut self, count: u32) {
         if let Some(top) = self.l.count_stack.last_mut() {
@@ -3577,6 +3549,8 @@ impl<'a> Pass<'a> {
         }
     }
 
+    /// Gives `record` a new version (and reports it changed) unless it shows the same as `old`;
+    /// then the old record stays (stable identity) with the fields the comparison skips.
     fn version(&mut self, id: InstanceId, mut record: Record, old: Option<Record>) {
         if let Some(mut old) = old {
             if old.same_output(&record) {
@@ -3700,7 +3674,6 @@ impl<'a> Pass<'a> {
     fn relay_canvas(&mut self, id: InstanceId) {
         let Some(record) = self.l.records.get(id).cloned() else { return };
         let before = self.l.stats;
-        let churn = if self.l.track_churn { Some(std::mem::take(&mut self.l.pass_churn)) } else { None };
         let text_box = record.text_box.get();
         // (not stored at its stamp: `store` lays it and its children out instead of keeping them)
         self.l.stored_stamps.take(id);
@@ -3712,32 +3685,23 @@ impl<'a> Pass<'a> {
         let laid = (after.stored - before.stored) + (after.moved - before.moved) + (after.skipped - before.skipped);
         self.l.stats = before;
         self.l.stats.scroll_moved += laid.saturating_sub(1);
-        if let Some(churn) = churn {
-            self.l.pass_churn = churn;
-        }
     }
 
-    /// Scrolls ScrollingFrames whose CanvasPosition changed and whose layout is otherwise current:
-    /// the canvas subtree only moves.
-    /// Applies the pending scrolls; returns each scrolled frame applied with the records it moved and whether it was scrolled after
-    /// the frame's layout point (install.rs prices those).
-    pub(crate) fn process_scrolls(&mut self) -> Vec<(InstanceId, u64, bool)> {
+    /// Applies the pending scrolls of the ScrollingFrames whose layout is otherwise current.
+    pub(crate) fn process_scrolls(&mut self) {
         if self.l.scrolled.is_empty() {
-            return Vec::new();
+            return;
         }
         // Profile: counted, and its time is layout time (Layout.ProfileTime), like a pass's
         crate::profile::count("scrollLayoutPasses", 1);
         let started = std::time::Instant::now();
-        let applied = self.process_pending_scrolls();
+        self.process_pending_scrolls();
         self.l.profile_time += super::elapsed(started);
-        applied
     }
 
-    fn process_pending_scrolls(&mut self) -> Vec<(InstanceId, u64, bool)> {
+    fn process_pending_scrolls(&mut self) {
         let pending: Vec<InstanceId> = self.l.scrolled.clone();
-        let mut applied = Vec::new();
         for id in pending {
-            let after = self.l.scrolled_after_frame_layout(id);
             let before = self.l.stats.scroll_moved;
             let current = match self.l.records.get(id) {
                 Some(record) => {
@@ -3763,16 +3727,9 @@ impl<'a> Pass<'a> {
                 let delta = self.l.stats.scroll_moved - before;
                 if delta > 0 {
                     self.l.stats.scroll_passes += 1;
-                    if self.l.track_churn {
-                        let entry = self.l.churn.entry(id).or_default();
-                        entry.scroll_passes += 1;
-                        entry.scroll_moved += delta;
-                    }
                 }
-                applied.push((id, delta, after));
             }
         }
-        applied
     }
 
     /// Stores a record, writes computed properties, handles text / scrolling specifics, recurses.
@@ -3797,7 +3754,6 @@ impl<'a> Pass<'a> {
             }
             if old.same_shape(&record) {
                 // Only moved: keep the record (and everything computed for it), take the new place.
-                let before_moved = self.l.stats.moved;
                 self.l.stats.moved += 1;
                 self.add_count(old.count.max(1));
                 cache_counts::hit(Cache::Records);
@@ -3814,19 +3770,12 @@ impl<'a> Pass<'a> {
                 kept.visible = record.visible;
                 kept.copy_place(&record);
                 self.moved(id, false);
-                if self.l.track_churn {
-                    let delta = self.l.stats.moved.saturating_sub(before_moved);
-                    self.l.pass_churn.entry(id).or_default().1 += delta;
-                }
                 self.l.stored_stamps.set(id, stamp);
                 return;
             }
         }
 
         self.l.stats.stored += 1;
-        if self.l.track_churn {
-            self.l.pass_churn.entry(id).or_default().0 += 1;
-        }
         cache_counts::miss(Cache::Records);
         self.l.stored_stamps.take(id);
         let old = self.l.records.take(id);
@@ -3986,7 +3935,7 @@ impl<'a> Pass<'a> {
             content_h = raw_h;
             if auto_x || auto_y {
                 // Measured (layout-probe-autocanvas*): an automatic axis is max(CanvasSize, content
-                // extent + UIPadding offsets) (see the Luau).
+                // extent + UIPadding offsets).
                 // Measured (round 9, layout-probe-autocanvas6/7): on an inset automatic axis whose
                 // cross bar is shown the measure works in the frame less the bar's thickness (not its
                 // BorderSizePixel, not the window), the UIPadding still resolved against the frame,
@@ -4443,8 +4392,8 @@ impl<'a> Pass<'a> {
             // over the scale in float32: a 200 x 100 frame at (20, 30) reads 300 x 150 at (30, 45), a (0.25, 10) one centred
             // 415.00003 x 265 at 592.5, a wrapped AutomaticSize Y label's TextBounds 280 x 169.56 where unscaled it is
             // 189 x 113.04; the ScreenGui keeps the screen's AbsoluteSize, and a new Scale fires the label's TextBounds
-            // Changed. R_INTERFACE_SCREEN_UISCALE=0: ignored, as before.
-            let scale = if class == c.ScreenGui && self.l.screen_ui_scale { self.own_scale(root) } else { 1.0 };
+            // Changed.
+            let scale = if class == c.ScreenGui { self.own_scale(root) } else { 1.0 };
             let mut record = Record {
                 x,
                 y,
@@ -4542,117 +4491,13 @@ impl<'a> Pass<'a> {
         crate::profile::count("layoutPasses", 1);
         let _scope = crate::microprofile::scope("Layout pass");
         let started = std::time::Instant::now();
-        if self.l.track_churn {
-            self.l.pass_churn.clear();
-        }
         self.loose = self.unheld(root);
         self.l.count_stack.clear();
         self.layout_root(root);
-        if self.l.track_churn {
-            self.attribute_pass_churn(root);
-        }
         let elapsed = super::elapsed(started);
         self.l.stats.time += elapsed;
         self.l.profile_time += elapsed;
         self.l.stats.passes += 1;
-    }
-
-    /// Attributes every `stored` and `moved` record produced by `layout_root(root)` back to the
-    /// object(s) in `root`'s tree whose change dirtied the pass (`dirty_sources`), so ancestors
-    /// re-stored only because a descendant changed transfer their records to the changed
-    /// descendant(s), and reflowed siblings/descendants transfer theirs to the nearest changed
-    /// container/source. Conserves exact totals across all attributed drivers.
-    fn attribute_pass_churn(&mut self, root: InstanceId) {
-        let raw = std::mem::take(&mut self.l.pass_churn);
-        let mut sources_in_root: Vec<InstanceId> = Vec::new();
-        let mut remove_sources: Vec<InstanceId> = Vec::new();
-        for &src in &self.l.dirty_sources {
-            if self.state.dom.get(src).is_none() {
-                remove_sources.push(src);
-            } else if self.find_root(src) == root {
-                sources_in_root.push(src);
-                remove_sources.push(src);
-            }
-        }
-        for src in remove_sources {
-            self.l.dirty_sources.remove(&src);
-        }
-        if raw.is_empty() {
-            return;
-        }
-        if sources_in_root.is_empty() {
-            // Full invalidation (`Layout::invalidate`) with no individual dirty source
-            for (id, (stored, moved)) in raw {
-                let entry = self.l.churn.entry(id).or_default();
-                entry.stored += stored as f64;
-                entry.moved += moved as f64;
-            }
-            return;
-        }
-        let source_set: rustc_hash::FxHashSet<InstanceId> = sources_in_root.iter().copied().collect();
-        let mut descendants: rustc_hash::FxHashMap<InstanceId, Vec<InstanceId>> = rustc_hash::FxHashMap::default();
-        for &src in &sources_in_root {
-            let mut cur = self.parent(src);
-            while let Some(ancestor) = cur {
-                descendants.entry(ancestor).or_default().push(src);
-                if ancestor == root {
-                    break;
-                }
-                cur = self.parent(ancestor);
-            }
-        }
-        for (id, (stored, moved)) in raw {
-            if stored == 0 && moved == 0 {
-                continue;
-            }
-            let (s_f, m_f) = (stored as f64, moved as f64);
-            if source_set.contains(&id) {
-                let entry = self.l.churn.entry(id).or_default();
-                entry.stored += s_f;
-                entry.moved += m_f;
-                continue;
-            }
-            if let Some(ds) = descendants.get(&id) {
-                let share = 1.0 / ds.len() as f64;
-                for &src in ds {
-                    let entry = self.l.churn.entry(src).or_default();
-                    entry.stored += s_f * share;
-                    entry.ancestor_stored += s_f * share;
-                    entry.moved += m_f * share;
-                }
-                continue;
-            }
-            let mut attributed = false;
-            let mut cur = self.parent(id);
-            while let Some(ancestor) = cur {
-                if source_set.contains(&ancestor) {
-                    let entry = self.l.churn.entry(ancestor).or_default();
-                    entry.stored += s_f;
-                    entry.moved += m_f;
-                    attributed = true;
-                    break;
-                }
-                if let Some(ds) = descendants.get(&ancestor) {
-                    let share = 1.0 / ds.len() as f64;
-                    for &src in ds {
-                        let entry = self.l.churn.entry(src).or_default();
-                        entry.stored += s_f * share;
-                        entry.moved += m_f * share;
-                    }
-                    attributed = true;
-                    break;
-                }
-                if ancestor == root {
-                    break;
-                }
-                cur = self.parent(ancestor);
-            }
-            if !attributed {
-                let entry = self.l.churn.entry(id).or_default();
-                entry.stored += s_f;
-                entry.moved += m_f;
-            }
-        }
     }
 
     /// StarterGui templates participate in frame layout without becoming displayed or hittable.

@@ -18,12 +18,3 @@ fn readings_switch_out_and_come_back() {
     assert!(each < 1e-3, "a reading took {:.1} us", each * 1e6);
     drop(reader);
 }
-
-/// Without an installed service the client says how to install it (this PC's agents never have one installed for
-/// tests: a test that finds one is skipped)
-#[test]
-fn a_console_endpoint_with_nobody_listening_is_named() {
-    if let Err(message) = Client::connect(Endpoint::Console) {
-        assert!(message.contains("serve") || message.contains("pipe"), "{message}");
-    }
-}

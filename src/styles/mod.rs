@@ -339,13 +339,11 @@ pub fn install_gui_state(behaviors: &mut Behaviors, names: &Names) {
 /// (read as a script reads it)
 #[doc(hidden)]
 pub fn get_styled(state: &State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId) -> Option<Option<Value>> {
+    let names = state.styles.names.as_ref()?;
     let styled = state.styles.styled.as_ref()?;
     let class = state.dom.at(id).class;
     let target = styled.target(reflection, class, name)?;
-    let value = match state.styles.names {
-        Some(names) => own_or_styled(state, id, view(&names, class, target.name)).cloned(),
-        None => own_or_styled(state, id, target.name).cloned(),
-    };
+    let value = own_or_styled(state, id, view(names, class, target.name)).cloned();
     Some(match target.legacy {
         None => value,
         Some(legacy) => {

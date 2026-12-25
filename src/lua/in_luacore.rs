@@ -53,7 +53,7 @@ impl From<ScriptError> for Flow {
 
 pub type Ret = Result<LuaMultiValue, Flow>;
 
-/// Encodes an engine function's outcome for the prelude's `Pass`.
+/// Encodes an engine function's outcome for the C functions that call it (lua/cfunction.rs).
 pub fn encode(lua: &Lua, outcome: Ret) -> LuaResult<LuaMultiValue> {
     match outcome {
         Ok(values) => Ok(values),
@@ -75,10 +75,6 @@ pub fn encode(lua: &Lua, outcome: Ret) -> LuaResult<LuaMultiValue> {
 /// Property is read only`, `'X' is not a valid Service name`; measured in a playing client, Studio 0.744:
 /// tools/parity/probes/errors.luau).
 pub fn raise<T>(message: impl Into<String>) -> Result<T, Flow> {
-    Err(Flow::Error(ScriptError::plain(message)))
-}
-
-pub fn raise_plain<T>(message: impl Into<String>) -> Result<T, Flow> {
     Err(Flow::Error(ScriptError::plain(message)))
 }
 
@@ -107,7 +103,7 @@ pub const NOT_YIELDABLE_WAIT: &str = "thread cannot be yielded to Wait";
 
 /// [`NOT_YIELDABLE`] (or `message`) unless `thread` may yield.
 pub fn refuse_unyieldable(thread: &LuaThread, message: &str) -> Result<(), Flow> {
-    if yieldable(thread) { Ok(()) } else { raise_plain(message) }
+    if yieldable(thread) { Ok(()) } else { raise(message) }
 }
 
 pub fn values<const N: usize>(items: [LuaValue; N]) -> LuaMultiValue {
@@ -120,7 +116,6 @@ pub fn none() -> LuaMultiValue {
 
 /// Functions the prelude chunk returns.
 pub struct Prelude {
-    pub wrap: LuaFunction,
     pub typeof_fn: LuaFunction,
     pub register: LuaFunction,
     pub traceback: LuaFunction,
@@ -223,35 +218,6 @@ pub unsafe fn script_position_on(state: *mut mlua::ffi::lua_State) -> Option<Str
 pub fn script_chunk(lua: &Lua) -> Option<String> {
     // SAFETY: the running thread's state, valid while the callback runs
     unsafe { script_frame(lua.state(), |chunk, _, _| chunk.to_string()) }
-}
-
-/// `read`s the innermost frame of a script's Luau on `state`: its chunk's name without `=` or `@`, the VM's id of the chunk
-/// (`short_src`: what its error positions say, long names cut as it cuts them) and the line.
-///
-/// # Safety
-/// `state` must be a live thread of the running VM.
-unsafe fn script_frame<T>(state: *mut mlua::ffi::lua_State, read: impl FnOnce(&str, &str, std::ffi::c_int) -> T) -> Option<T> {
-    use mlua::ffi;
-    unsafe {
-        let mut debug: ffi::lua_Debug = std::mem::zeroed();
-        let mut level = 0;
-        while level < 128 && ffi::lua_getinfo(state, level, c"sl".as_ptr(), &mut debug) != 0 {
-            level += 1;
-            // (a C function has no line)
-            if debug.currentline < 0 || debug.source.is_null() || debug.short_src.is_null() {
-                continue;
-            }
-            let source = std::ffi::CStr::from_ptr(debug.source).to_string_lossy();
-            let chunk = source.strip_prefix('=').or_else(|| source.strip_prefix('@')).unwrap_or(&source);
-            if chunk == "[C]" || chunk.starts_with("r-interface.") || chunk.starts_with("r-engine.") {
-                continue;
-            }
-            // (it may point into `debug`'s own buffer)
-            let id = std::ffi::CStr::from_ptr(debug.short_src).to_string_lossy();
-            return Some(read(chunk, &id, debug.currentline));
-        }
-    }
-    None
 }
 
 /// The running thread's stack as `debug.traceback()` writes it in the script that called the engine (`<chunk>:<line>[ function

@@ -205,7 +205,6 @@ fn from_axis(a: Placed<'_>, b: Placed<'_>, margin: f64, eps: f64, mut n: DVec3, 
     let mut simplex = [Vertex::default(); 4];
     simplex[0] = support(a, b, n);
     let mut len = 1;
-    let mut last_n = n;
     for _ in 0..96 {
         if len == 4 && tetra(simplex[0].p, simplex[1].p, simplex[2].p, simplex[3].p).is_some() {
             return Some(epa(a, b, simplex, eps));
@@ -225,10 +224,9 @@ fn from_axis(a: Placed<'_>, b: Placed<'_>, margin: f64, eps: f64, mut n: DVec3, 
             if let Some(seed) = seed(a, b, &simplex[..len], eps) {
                 return Some(epa(a, b, seed, eps));
             }
-            return Some(Witness { a: wa, b: wb, n: last_n, depth: 0.0 });
+            return Some(Witness { a: wa, b: wb, n, depth: 0.0 });
         }
         n = -projection.p / distance;
-        last_n = n;
         let next = support(a, b, n);
         let lower = -n.dot(next.p);
         if lower > margin + eps {

@@ -286,7 +286,7 @@ fn publish_motion<const INVALID_ROTATION: bool>(state: &mut State, reflection: &
     let hook_rv = observed && setup.rot_velocity.is_some_and(|name| hooks.has_active_property_hooks(state, name));
     let any_hooks = hook_cf || hook_vel || hook_al || hook_aa || hook_rv;
     let has_joints = state.joints.has_components();
-    let placing_joints = has_joints && state.joints.is_placing();
+    let placing_joints = has_joints && state.joints.placing();
     let mut cframe_changed_count = 0u32;
     let mut first_cframe_changed = part;
     let mut frame_spare = state.gravity.frame_spare.take();

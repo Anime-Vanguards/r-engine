@@ -33,7 +33,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
         (_, Some(name)) => engine.member_name(class, name),
     };
     match member {
-        Member::Refused { capability } | Member::Property { write: WriteGate::Refused(capability), .. } => refused(engine, "write", name, capability),
+        Member::Refused { capability } | Member::Property { write: WriteGate::Refused(capability), .. } => refused(engine, true, name, capability),
         Member::Callback => {
             // (TextChatService.OnIncomingMessage "Can only be implemented on the client" (TextChatService.yaml): a server's write of
             // it, or of a TextChannel's, raises "TextChatService.OnIncomingMessage can only be implemented on the client", nil too.
@@ -100,10 +100,9 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                     // above it, unless it left the part as it was (the value it holds, a CollisionGroup of "" or of the name it has):
                     // that write changes nothing and pays nothing more, as a playing client's (Studio 0.747, a part below 0, 100 and 300
                     // WorldModels in the Workspace and in ReplicatedStorage: CollisionGroup, CollisionGroupId, Color and Position
-                    // written what they hold 0.05 to 1.2 us, where r-engine charged them 2, 1, 3 and 5 changes' worth, 76 to 380 us at 300).
-                    // Another instance's setter that stored nothing new is a write that changed nothing too (Studio 0.747, a headless
-                    // client and a server, two sessions: a Camera's FieldOfView written what it holds 0.050-0.052 us in the Workspace and
-                    // out of it, a UICorner's CornerRadius 0.036-0.061, where r-engine charged a changed write, 0.13 to 0.22), and a Parent
+                    // written what they hold 0.05 to 1.2 us). Another instance's setter that stored nothing new is a write that changed
+                    // nothing too (Studio 0.747, a headless client and a server, two sessions: a Camera's FieldOfView written what it
+                    // holds 0.050-0.052 us in the Workspace and out of it, a UICorner's CornerRadius 0.036-0.061), and a Parent
                     // written the parent it has costs cost.rs PARENT_KEPT, as on the fast path (lua/raw.rs; its errors raised first)
                     if kept {
                         charge_parent_kept(engine);
@@ -236,7 +235,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
         let (changed, sound_price) = if character {
             (crate::services::players::write_character(engine, id, value), None)
         } else {
-            let (changed, price) = crate::world::sound::script_write(engine, id, name, sound.unwrap(), &value);
+            let (changed, price) = crate::world::sound::script_write(engine, id, name, sound.unwrap());
             (changed, Some(price))
         };
         let state = engine.state.borrow();
@@ -258,7 +257,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
 /// Registers the Instance userdata type (raw tagged userdata with C metamethods, lua/raw.rs) and
 /// the base Instance behaviours.
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let iter = wrapped(lua, engine, "__iter", |_, _| raise_at_caller("attempt to iterate over a Instance value"))?;
+    let iter = wrapped(lua, "__iter", |_, _| raise_at_caller("attempt to iterate over a Instance value"))?;
     let metatable = lua.create_table()?;
     metatable.raw_set("__type", "Instance")?;
     metatable.raw_set("__metatable", "The metatable is locked")?;

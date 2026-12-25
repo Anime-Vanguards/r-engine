@@ -17,21 +17,15 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     launch::Host,
+    loopback_tests::scratch,
     record::run::{self, RecordArgs},
 };
-
-/// A scratch folder of its own for a test, with an empty project folder in it
-#[inline(never)]
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let dir = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(dir.join("empty")).unwrap();
-    dir
-}
 
 /// The arguments of `r-engine run` (or `r-engine record` with `--out`) of `harness` (named `name`, mounted at
 /// ReplicatedStorage.RInterfaceFixtures.<name>) for 0.2 s with no project, and `extra`
 #[inline(never)]
 fn args(dir: &std::path::Path, name: &str, harness: &str, extra: &[&str]) -> RecordArgs {
+    std::fs::create_dir_all(dir.join("empty")).unwrap();
     let file = dir.join(format!("{name}.luau"));
     std::fs::write(&file, harness).unwrap();
     let mut words: Vec<String> = ["--harness", &file.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--seconds", "0.2"].iter().map(|s| s.to_string()).collect();
@@ -127,8 +121,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	One:Disconnect()
 	assert(not One.Connected and Two.Connected)
 	-- nothing the type fixes: one nil; a Tuple and nothing: no value
-	-- (a Variant: StudioTestService:GetTestArgs, "1 nil" in tools/parity/expected/stand_ins.txt; UserInputService:GetDeviceGravity was
-	-- this example until a playing client's sensor getters answered an InputObject)
+	-- (a Variant: StudioTestService:GetTestArgs, "1 nil" in tools/parity/expected/stand_ins.txt)
 	Is("nil nil", game:GetService("StudioTestService"):GetTestArgs())
 	Is("", Terrain:GetWaterCell(1, 1, 1))
 	Is("", Instance.new("VideoPlayer"):Unload())
@@ -616,8 +609,7 @@ end
     assert_eq!(other_lines(&summary), ["warn: argument #1 expects a string, but table was passed"]);
 }
 
-/// A stand-in refuses what a client refuses before it answers or reports itself, and answers the rest as before; a host's behaviour in
-/// its place takes its calls as they come.
+/// A stand-in refuses what a client refuses before it answers or reports itself, and answers the rest as before.
 #[test]
 fn a_stand_in_refuses_the_arguments_a_client_refuses() {
     let summary = run_harness(
@@ -1247,7 +1239,7 @@ end
 }
 
 /// A UIDragDetector's reference is its ReferenceUIInstance, else the GuiObject holding what it drags, else what it drags, as
-/// Roblox's documentation says; a detector that drags nothing still reports itself
+/// Roblox's documentation says
 #[test]
 fn a_drag_detectors_reference_is_the_documented_object() {
     let summary = run_harness(

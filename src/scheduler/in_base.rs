@@ -490,17 +490,6 @@ pub struct BeatClock {
     pub beats: Vec<f64>,
 }
 
-/// How far a recorded clock was replayed (Scheduler.ReplayStatus, diagnostics).
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReplayStatus {
-    pub events: usize,
-    pub replayed: usize,
-    pub captured: bool,
-    pub time: f64,
-    pub heartbeats: u64,
-    pub frames: u64,
-}
-
 /// A server's clocks at its clients' join ([`Scheduler::clock_start`]): its frames' time, how far time() is ahead of it, and how far
 /// its frames' work put the work clock ahead
 #[derive(Clone, Copy)]
@@ -604,23 +593,20 @@ impl Drop for HourPin {
     }
 }
 
+/// The zone's offset in seconds at noon on the 15th of `month`
+fn offset_at(month: u32) -> Option<i32> {
+    use chrono::{Local, NaiveDate, TimeZone};
+    let naive = NaiveDate::from_ymd_opt(2026, month, 15)?.and_hms_opt(12, 0, 0)?;
+    Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
+}
+
 /// The zone's standard offset in seconds (smaller of January and July, as tick() uses).
 pub fn standard_offset_seconds() -> f64 {
-    use chrono::{Local, NaiveDate, TimeZone};
-    let offset_at = |month: u32| -> Option<i32> {
-        let naive = NaiveDate::from_ymd_opt(2026, month, 15)?.and_hms_opt(12, 0, 0)?;
-        Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
-    };
     // scheduler.luau reads January only; datatypes.luau the smaller of January and July
     offset_at(1).unwrap_or(0) as f64
 }
 
 pub fn standard_offset_min_seconds() -> f64 {
-    use chrono::{Local, NaiveDate, TimeZone};
-    let offset_at = |month: u32| -> Option<i32> {
-        let naive = NaiveDate::from_ymd_opt(2026, month, 15)?.and_hms_opt(12, 0, 0)?;
-        Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
-    };
     match (offset_at(1), offset_at(7)) {
         (Some(a), Some(b)) => a.min(b) as f64,
         (Some(a), None) | (None, Some(a)) => a as f64,
@@ -683,35 +669,27 @@ pub enum Ran {
 pub enum Report {
     /// As an uncaught error: the Output with the thread's stack, ScriptContext.Error
     Uncaught,
-    /// As a callback's error before it first yielded ([`report_callback_error`])
+    /// As a callback's error before it first yielded ([`report_callback_error_on`])
     Callback,
     /// Not at all
     Quiet,
 }
 
-/// An outcome packed as `table.pack(xpcall(...))` packs one: `{ true, ... }` or `{ false, error }`, with `n`, also marking
-/// `Crossed = true` (with hash capacity reserved up front so the table never rehashes) when a successful cross-VM callback
-/// returns a function or table that may hold one (services.luau `Answer`, lua/vms.rs)
+/// An outcome packed as `table.pack(xpcall(...))` packs one: `{ true, ... }` or `{ false, error }`, with `n`
 #[doc(hidden)]
-pub fn pack_outcome_for(lua: &Lua, outcome: Ran, crossed: bool) -> LuaResult<LuaTable> {
+pub fn pack_outcome_for(lua: &Lua, outcome: Ran) -> LuaResult<LuaTable> {
     let (ok, values) = match outcome {
         Ran::Returned(values) => (true, values),
         Ran::Raised(value) => (false, LuaMultiValue::from_iter([value])),
         Ran::Yielded => (true, LuaMultiValue::new()),
     };
-    let mark_crossed = crossed
-        && ok
-        && values.iter().any(|value| matches!(value, LuaValue::Function(_) | LuaValue::Table(_)));
-    let packed = lua.create_table_with_capacity(values.len() + 1, if mark_crossed { 2 } else { 1 })?;
+    let packed = lua.create_table_with_capacity(values.len() + 1, 1)?;
     packed.raw_set(1, ok)?;
     let count = values.len();
     for (index, value) in values.into_iter().enumerate() {
         packed.raw_set(index + 2, value)?;
     }
     packed.raw_set("n", count + 1)?;
-    if mark_crossed {
-        packed.raw_set("Crossed", true)?;
-    }
     Ok(packed)
 }
 
@@ -792,14 +770,6 @@ pub fn thread_values(lua: &Lua, thread: &LuaThread, top: bool) -> LuaMultiValue 
     }
 }
 
-#[doc(hidden)]
-pub fn signal_key<T: std::fmt::Debug>(signal: T) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hash = std::collections::hash_map::DefaultHasher::new();
-    format!("{signal:?}").hash(&mut hash);
-    hash.finish()
-}
-
 /// Profile.EndCallback once the handler returned (RunHandler records it after the callback; a
 /// handler that yielded is not sampled here).
 #[doc(hidden)]
@@ -817,17 +787,6 @@ pub struct DispatchPrice {
     pub seconds: f64,
     #[doc(hidden)]
     pub kind: DispatchKind,
-}
-
-/// How a timer step lets the deferred work of the threads it resumed run: a playing client, a server and Studio's edit session
-/// alike (edit: Studio 0.748, a plugin's code, tools/parity/probes/edit_points.luau)
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[doc(hidden)]
-pub enum TimerFlush {
-    /// every due timer first, then one pass (the task.wait / task.delay step), Heartbeat's handlers taken before it
-    OncePass,
-    /// every due timer first, then a full flush (the wait / delay / spawn step)
-    AfterAll,
 }
 
 /// [`Sched::muted`] raised for engine work no script pays for (Debris destroying an item in the engine's step) and lowered when this

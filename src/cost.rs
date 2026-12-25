@@ -8,7 +8,7 @@
 //! checked against that playtest's own preparation: its 3,085 grass copies (33 us median a copy,
 //! 0.138 s in all) and 952 mesh slices (docs/engine.md "Work clock"). Scripts' own Luau is
 //! charged from the VM's work counters ([`luau`]); the busy-loop allowance
-//! (Scheduler.clock_call_allowance) still ends a loop that only reads the clock.
+//! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
 
 use crate::{ClassId, Reflection};
 
@@ -608,9 +608,6 @@ pub enum LastTouch {
     Earlier,
 }
 
-/// The frame each instance slot was last touched in (one per engine: the scheduler owns it, the Instance API's C metamethods
-/// share it like the work cell), the frame each member was last used in ([`Touched::first_use`]), each engine path and each class
-/// was last cloned or destroyed in ([`Touched::first_path`]), and the frame each instance entered the Workspace in.
 /// Read-only per-class pricing tables derived solely from [`Reflection`]: shared across all engines using
 /// [`Reflection::shared`] so extra clients neither allocate (~50 KB each) nor recompute them at startup.
 #[derive(Default)]
@@ -832,6 +829,9 @@ impl ClassPrices {
     }
 }
 
+/// The frame each instance slot was last touched in (one per engine: the scheduler owns it, the Instance API's C metamethods
+/// share it like the work cell), the frame each member was last used in ([`Touched::first_use`]), each engine path and each class
+/// was last cloned or destroyed in ([`Touched::first_path`]), and the frame each instance entered the Workspace in.
 pub struct Touched {
     frame: u32,
     stamps: Vec<u32>,
@@ -840,8 +840,6 @@ pub struct Touched {
     members: [Vec<u32>; 3],
     /// The same of the writes that changed each member ([`Touched::first_write`])
     changed: Vec<u32>,
-    /// What a member's first use in a frame costs, by [`MemberUse`] (a write's: [`Touched::first_write`])
-    first_prices: [f64; 3],
     /// Whether the most recent [`Touched::touch`] found its instance cold, and not made together with the one before ([`MADE_TOGETHER`])
     last_cold: bool,
     last_alone: bool,
@@ -885,7 +883,6 @@ impl Touched {
             stamps: Vec::new(),
             members: [Vec::new(), Vec::new(), Vec::new()],
             changed: Vec::new(),
-            first_prices: [FIRST_READ, FIRST_WRITE_KEPT, FIRST_CALL],
             last_cold: false,
             last_alone: false,
             table: ClassPrices::empty(),
@@ -1222,10 +1219,7 @@ impl Touched {
 
     #[inline]
     fn first_use_in<const PROFILE: bool>(&mut self, kind: MemberUse, name: crate::reflection::NameId, extra: impl FnOnce() -> f64) -> f64 {
-        let price = self.first_prices[kind as usize];
-        if price == 0.0 {
-            return 0.0;
-        }
+        let price = [FIRST_READ, FIRST_WRITE_KEPT, FIRST_CALL][kind as usize];
         let again = AGAIN[kind as usize];
         let first = self.frame << 1;
         let stamps = &mut self.members[kind as usize];
@@ -1395,7 +1389,7 @@ pub const WRITE_QUIET: f64 = 0.055e-6;
 /// A script's Parent write of the parent the instance has, which changes nothing (lua/raw.rs, lua/instance.rs assign), beyond the
 /// Luau around it: a playing client and a server (Studio 0.747, two sessions each; os.clock around 400 writes, the median
 /// of 15 less an empty loop, each sample beside a part's unchanged CastShadow write): a Part in the Workspace 0.038-0.039 us, a
-/// Folder in ReplicatedStorage 0.036-0.037, where r-engine charged nothing (0.003 to 0.004 in all).
+/// Folder in ReplicatedStorage 0.036-0.037.
 pub const PARENT_KEPT: f64 = 0.034e-6;
 /// A method call the table below does not name, beyond the Luau around it (the parity bench, its whole-corpus sessions: FindFirstChild's
 /// first of 20 children 58 ns, FindFirstAncestorOfClass 60; a Studio playtest client read 45 over the Luau of the older prices)
@@ -1464,8 +1458,7 @@ pub const REFLECTED_CLASS_TESTED: f64 = 0.006e-6;
 /// empty name, 0.068 with 13 bytes, 0.142 with 60; a class the default set refuses 0.46 to 0.48 (CoreGui, Player, StudioService,
 /// NetworkClient, Plugin; UserGameSettings 0.29); Part refused by an empty or one-capability set 1.41 to 1.44 with the filter's 0.52,
 /// Players 0.97; answered, Workspace 1.78, Humanoid 1.70 (no subclasses), Folder (1) 2.10, Part (5) 2.66, Model (5) 2.40, GuiObject (11)
-/// 2.79, ValueBase (13) 3.12, Constraint (18) 4.23, Instance (614) 39.9 (62.0 with an empty set). r-engine charged 0.28 for the lookup
-/// whatever it found and 2.11 for any entry.
+/// 2.79, ValueBase (13) 3.12, Constraint (18) 4.23, Instance (614) 39.9 (62.0 with an empty set).
 pub const REFLECTED_NAME_BYTE: f64 = 1.4e-9;
 pub const REFLECTED_CLASS_FOUND: f64 = 0.40e-6;
 pub const REFLECTED_SUBCLASS_LIST: f64 = 0.35e-6;
@@ -1624,7 +1617,7 @@ pub const CLIENT_GROUP_CHANGED: f64 = 1.86e-6;
 /// 0.747, a server, 20 calls a sample, three sessions): 1.1-1.4 us with no parts; 2,000 or 8,000 parts in Default or in a third
 /// group 1.2-2.3 ns a part; in one of the pair's groups 10.7 and 16.3 ns a part more (2,000 and 8,000), and 20 and 41 with 2,500
 /// and 10,000 of 5,000 and 20,000 parts: the cost grows with the scene, [`COLLISION_MASK_PART`] the middle of those. The same call
-/// with the same flag costs the same. r-engine charged the call alone (0.07).
+/// with the same flag costs the same.
 pub const COLLISION_MASK_CALL: f64 = 1.05e-6;
 pub const COLLISION_MASK_PART: f64 = 18e-9;
 /// What a loopback client spends taking in a snapshot of its server's groups whose masks alone changed, for each part of its
@@ -1646,7 +1639,7 @@ pub const RAY_CROSSED: f64 = 0.0424e-6;
 /// (world/query.rs find_part_on_ray), which otherwise pay a Raycast's walk, parts and filter checks: a playing client (Roblox,
 /// Studio 0.747, a headless client, two sessions, 5,000 studs out; os.clock around 200 to 400 calls in pcall, 15 samples less an
 /// empty pcall) spends 0.54-0.56 us on a miss where a Raycast's costs 0.23-0.25, and 0.72-0.76 on a hit on one wall (a Raycast
-/// 0.49-0.52); r-engine charged the call alone (0.07). A list given to the last two costs [`FIND_PART_ON_RAY_LIST`] and
+/// 0.49-0.52). A list given to the last two costs [`FIND_PART_ON_RAY_LIST`] and
 /// [`FIND_PART_ON_RAY_LISTED`] an entry at each call (an empty list +0.03-0.05 us over FindPartOnRay with none, one entry
 /// +0.08-0.10; 100 entries 1.74-2.24 us in all, 1,000 11.1-13.0: 10.4 to 11.5 ns an entry, an ignore list and a whitelist alike).
 pub const FIND_PART_ON_RAY: f64 = 0.47e-6;
@@ -1690,10 +1683,9 @@ pub const QUERY_ORDER_FREE: usize = 2;
 /// 100 deep behind an ignore list of 1,000 9.2 to 9.4 ms; a point behind nothing 0.17 us. The prices: [`OBSCURING_CALL`] (0.495 us
 /// with r-engine's call to the method, 0.1), [`OBSCURING_CAST`] (from the points behind nothing), and [`OBSCURING_LISTED`],
 /// [`OBSCURING_CHECKED`] and [`OBSCURING_STEP`] (times [`filter_step`] for the part's depth) fitted for the least relative error:
-/// within x0.40 to x1.80 of the 180 cases, median 0.93 (the client's two rounds differ by up to 1.9x). The prices before (0.8 us a
-/// point, a ray's for the parts it crossed, 1.1 a part listed), fitted on up to 10 parts in the Workspace, read 0.002 to 5.0 of
-/// these. An entry of the points that is no Vector3 costs [`OBSCURING_SKIPPED`] (a number 14 ns, a string 17, an Instance or a
-/// CFrame 25, a Vector2 36: 1,000 of them beside a point), a point that is not finite [`OBSCURING_NOT_FINITE`] (ten 1.6 us, one 0.7).
+/// within x0.40 to x1.80 of the 180 cases, median 0.93 (the client's two rounds differ by up to 1.9x). An entry of the points
+/// that is no Vector3 costs [`OBSCURING_SKIPPED`] (a number 14 ns, a string 17, an Instance or a CFrame 25, a Vector2 36: 1,000 of them
+/// beside a point), a point that is not finite [`OBSCURING_NOT_FINITE`] (ten 1.6 us, one 0.7).
 pub const OBSCURING_CALL: f64 = 0.4e-6;
 pub const OBSCURING_CAST: f64 = 0.175e-6;
 pub const OBSCURING_LISTED: f64 = 0.418e-6;
@@ -1759,8 +1751,8 @@ pub const BLOCK_CROSSED: f64 = 0.259e-6;
 /// 5,000 studs out and one on 2026-11-22 200 studs out, us a call, hit less miss): a Raycast 0.27 / 0.24 / 0.12, a Spherecast
 /// (radius 1) 0.33 / 0.35 / 0.17, a Blockcast (2 x 2 x 2) 0.50 / 0.53 / 0.33, a Shapecast of a 2-stud block 0.43 / 0.50 / 0.30 (of a ball 0.17
 /// in the third): in each session a Spherecast's 1.2-1.4x and a Blockcast's 1.8-2.8x a Raycast's, so [`RAY_MET`] (the parity bench's)
-/// times 1.35 and 2.2. A Shapecast takes its part's shape's ([`BLOCK_MET`] for a box, [`SPHERE_MET`] for a ball). r-engine charged RAY_MET
-/// for every kind. A Shapecast's call also costs [`SHAPECAST_CALL`] more than the others' (a miss 0.32 / 0.32 / 0.40 where a
+/// times 1.35 and 2.2. A Shapecast takes its part's shape's ([`BLOCK_MET`] for a box, [`SPHERE_MET`] for a ball).
+/// A Shapecast's call also costs [`SHAPECAST_CALL`] more than the others' (a miss 0.32 / 0.32 / 0.40 where a
 /// Raycast's reads 0.25 / 0.25 / 0.30; a Blockcast's and a Spherecast's misses are within 0.03 of a Raycast's).
 pub const SPHERE_MET: f64 = 0.235e-6;
 pub const BLOCK_MET: f64 = 0.385e-6;
@@ -1792,8 +1784,7 @@ pub const QUERY_UNQUERYABLE: f64 = 0.055e-6;
 /// on a headless playing client (Studio 0.747, two sessions; the capture place's 69 parts and 100 or 1,000 of a probe's own
 /// 6 studs apart, 10 calls a sample): an infinite box 263-317 us beside the 69, an infinite radius 268-286, a 15,000-stud box
 /// 249-280; each part more 0.19-0.20 us for the infinite box, 0.12-0.16 for the radius and 0.17-0.23 for the 15,000-stud box (a
-/// 5,000-part scene read 0.25-0.9 us a part, session to session: not fitted). r-engine charged the infinite radius 0.17 us, and 0.13 and
-/// 0.09 us a part.
+/// 5,000-part scene read 0.25-0.9 us a part, session to session: not fitted).
 pub const QUERY_WIDE_PART: f64 = 0.06e-6;
 /// What a spatial query whose params name a registered collision group other than Default costs a client past the same query with
 /// Default (a 0.747 server, three sessions of a box query that found nothing: 0.18 to 0.31 us; 2026-11-26). A part the params'
@@ -1826,8 +1817,7 @@ pub const QUERY_SIDE_NOT_FINITE: f64 = 1.3e-6;
 /// 3.7-4.3); one at the calling line (Luau's words for an argument check, positioned) 2.0 to 3.0 ([`RAISED_AT_CALLER`]):
 /// task.cancel, task.delay, task.wait and task.spawn 2.4-2.7, typeof() 2.2, a Parent written a number 2.8-2.9, Instance.new(nil)
 /// 2.7-2.8, SharedTable.new and size 2.3-2.4, Random.new and NextNumber 2.4-2.5, DateTime 2.5, utf8.nfcnormalize 2.7,
-/// collectgarbage 2.4, Signal.Wait 2.9, iterating an Instance 2.1, CFrame.new 2.3-2.4. r-engine charged the call
-/// alone (0.004 to 0.45 us) but for the spatial queries (3.4 since 2026-11-23, now this). Each is a total: the VM counts the
+/// collectgarbage 2.4, Signal.Wait 2.9, iterating an Instance 2.1, CFrame.new 2.3-2.4. Each is a total: the VM counts the
 /// error's throw as [`SCRIPT_ERROR`] (patches/luau/29-script-error-work.patch), and charge_raised adds the rest. A refused
 /// property write costs more again ([`WRITE_REFUSED`], [`WRITE_CAST_REFUSED`]).
 pub const RAISED: f64 = 3.4e-6;
@@ -1841,12 +1831,12 @@ pub const RAISED_AT_CALLER: f64 = 2.5e-6;
 /// pcall, each sample beside 200 calls of FindFirstChild(nil), whose 3.45 us (RAISED and the call) scales the row: the machine was
 /// loaded and the ratio held where the absolute figures drifted), past an empty pcall, the three sessions' range: error("x") 1.86-1.93
 /// us, error("x", 0) 1.71-1.73, assert(false) 2.01-2.03, arithmetic on nil 2.08-2.20, indexing nil 2.03-2.11, calling nil 1.95-2.07,
-/// math.floor("x") 2.26-2.40, Vector3:Cross("x") 2.23-2.30, CFrame * "x" 2.17-2.30, Vector3 + "x" 2.13-2.20 (r-engine charged 0.01-0.15);
+/// math.floor("x") 2.26-2.40, Vector3:Cross("x") 2.23-2.30, CFrame * "x" 2.17-2.30, Vector3 + "x" 2.13-2.20;
 /// a datatype's missing member costs more, 2.70-2.82 (Vector3, CFrame, RaycastParams, RaycastResult): a proxy value's (the
 /// prelude's Members.ReadMiss / WriteMiss, raised in the engine's Luau) charges [`MEMBER_MISSED`] itself, and so do a Lune datatype's
 /// read, `:` call and write of a member it lacks (vendor/lune-roblox script_error.rs MEMBER_MISSED_NANOS, its difference from this
 /// price; two sessions of a headless client and its server: CFrame.Nope 2.78-2.85, UDim2 2.79-2.91, Color3 2.69-2.86, UDim 2.75-2.83,
-/// Vector2 2.82-2.90, CFrame:Nope() 2.69-2.75, CFrame.X = 1 2.84-2.94, Vector2.X = 1 2.83-3.01, where r-engine charged this price alone, 2.14)
+/// Vector2 2.82-2.90, CFrame:Nope() 2.69-2.75, CFrame.X = 1 2.84-2.94, Vector2.X = 1 2.83-3.01)
 /// and a native Vector3's `:` call of one (lua/vector_methods.rs; 2.65-2.72).
 pub const SCRIPT_ERROR: f64 = 2.1e-6;
 pub const MEMBER_MISSED: f64 = 2.75e-6;
@@ -1858,7 +1848,7 @@ pub const MEMBER_MISSED: f64 = 2.75e-6;
 /// two headless clients and two servers, each row scaled by its session's FindFirstChild(nil)); a value of the wrong type for any
 /// other property ([`WRITE_CAST_REFUSED`]: 7.47-7.83 in all: a string for Size 7.47-7.76, a function for Name 7.55-7.70, a number
 /// for an ObjectValue's Value 7.73-7.79, a Vector3 for Color 7.64-7.73, a string for CFrame 7.50-7.83; a table or a Content for a
-/// ContentId, a string for a Content and a number for a Ray or a SecurityCapabilities property likewise, 7.8 to 8.4 calm). r-engine charged RAISED (3.4). A
+/// ContentId, a string for a Content and a number for a Ray or a SecurityCapabilities property likewise, 7.8 to 8.4 calm). A
 /// Parent written a number raises at the script's line (2.67-2.79, RAISED_AT_CALLER), and an unknown member's write costs RAISED
 /// alone (3.15-3.18).
 pub const WRITE_REFUSED: f64 = 1.2e-6;
@@ -1869,7 +1859,7 @@ pub const WRITE_CAST_REFUSED: f64 = 4.2e-6;
 /// a server on a loaded machine, each row a ratio to FindFirstChild(nil) timed in the same sample, 3.45 calm: reads of DataCost,
 /// RobloxLocked, UniqueId, AudioEmitter.AngleAttenuation, a shadowed DataCost and Model.LevelOfDetail 1.047-1.093; writes of
 /// RobloxLocked, UniqueId ({}), DataCost, Decal.MetalnessMapContent, AudioPlayer.IsPlaying (true and {}), Humanoid.CollisionType and
-/// Script.RunContext 1.106-1.167; an unknown member's read 0.90 in the same samples). r-engine charged RAISED (3.4).
+/// Script.RunContext 1.106-1.167; an unknown member's read 0.90 in the same samples).
 pub const CAPABILITY_READ_REFUSED: f64 = 0.28e-6;
 pub const CAPABILITY_WRITE_REFUSED: f64 = 0.51e-6;
 /// A write a property's own setter refuses a game script, past [`RAISED`] (services/mod.rs install_refused_writes): Debris.MaxItems and a
@@ -1891,8 +1881,7 @@ pub const CAPABILITY_CALL_REFUSED: f64 = 0.8e-6;
 /// 3.72-3.99 us in all past an empty pcall, a yielding one's 4.41-4.71 ([`ARGUMENT_REFUSED_YIELDING`]), a missing argument as any error
 /// (3.09-3.63), a string that is no number 2 us more (measured in Roblox 0.747, two client sessions and a server's, each row the median
 /// of 41 samples between two of FindFirstChild(nil)'s, 3.45 calm: a Vector3, a function, an Instance and an empty table for Humanoid's
-/// TakeDamage 3.72-3.96, 5 for EquipTool 3.95-3.99, an empty table for AwardBadgeAsync's badge 4.41-4.45 and user 4.68-4.71). r-engine
-/// charged RAISED (3.4).
+/// TakeDamage 3.72-3.96, 5 for EquipTool 3.95-3.99, an empty table for AwardBadgeAsync's badge 4.41-4.45 and user 4.68-4.71).
 pub const ARGUMENT_REFUSED: f64 = 0.4e-6;
 pub const ARGUMENT_REFUSED_YIELDING: f64 = 1.0e-6;
 /// A method the other side alone may call (`This method can only be called on the client`, lua/sides.rs), past [`RAISED`], for one that
@@ -1912,11 +1901,10 @@ pub const ARGUMENT_ENTRY: f64 = 0.0735e-6;
 /// for Transparency 4.58-4.99, for an IntValue's Value 4.26-4.53; nil 4.43-5.07, true 4.53-4.88, a function 4.31-4.73; a numeric
 /// string costs nothing more, a Bool property takes any value's truth for nothing), and a value that is neither a string nor a
 /// number given to a string parameter, which the engine warns about and casts (convert.rs warn_string_param: FindFirstChild({})
-/// 4.75-4.99, FindFirstChild(true) 4.57-5.09, GetAttribute({}) 4.87-5.29). r-engine charged the write or the call (0.06-0.08).
+/// 4.75-4.99, FindFirstChild(true) 4.57-5.09, GetAttribute({}) 4.87-5.29).
 pub const CONVERSION_FAILED: f64 = 4.6e-6;
 /// The error a signal's Connect logs when it is given no function ("Attempt to connect failed: Passed value is not a function",
-/// lua/types.rs), past the call: a headless client 7.24 us, a rendered one 7.61 (a server 13.3), measured as [`SCRIPT_ERROR`]; r-engine
-/// charged the call (0.05).
+/// lua/types.rs), past the call: a headless client 7.24 us, a rendered one 7.61 (a server 13.3), measured as [`SCRIPT_ERROR`].
 pub const CONNECT_FAILED_LOGGED: f64 = 7.35e-6;
 /// TeleportService:TeleportAsync's checks refusing a call, past the call ([`method`]) and [`RAISED`]: a pcall of one whose place is 0,
 /// whose list is empty or names a Folder, or whose options conflict takes 48.3 to 55.4 us on a server and 21.6 to 24.0 on a client
@@ -1941,10 +1929,10 @@ pub const CHARACTER_LOAD_R15: f64 = 5.3e-3;
 /// An error a dictionary key's `__tostring` raises while a copy names the key (lua/bindable.rs key_name), beyond the [`RAISED`] the
 /// call charges when it raises it again. A 0.747 playing client and server (Roblox, three sessions each; 20 calls a sample, the
 /// median of 15 less an empty loop): `{[key] = 1}` whose key's `__tostring` returns nil took BindableEvent:Fire 5.4 to 9.4 us more
-/// than one whose `__tostring` returns a string (median 9.1) and JSONEncode 6.5 to 9.6 more (median 9.0); r-engine charged RAISED, 3.4.
+/// than one whose `__tostring` returns a string (median 9.1) and JSONEncode 6.5 to 9.6 more (median 9.0).
 pub const COPY_KEY_RAISED: f64 = 5.6e-6;
 /// Logging an error that a RemoteFunction's or a BindableFunction's callback raised before it yielded, as an uncaught error is
-/// logged (scheduler.rs report_callback_error). The same sessions: BindableFunction:Invoke whose callback raises took 34.7 to 49.7
+/// logged (scheduler.rs report_callback_error_on). The same sessions: BindableFunction:Invoke whose callback raises took 34.7 to 49.7
 /// us more than one whose callback returns (median 40.0 for a string, 39.7 for a table), of which r-engine charges 3.6 (the [`RAISED`]
 /// of the caller's error and the error's own work). A RemoteFunction's callback is charged the same on its side (not measured
 /// apart: its time falls between the two sides' frames). A spawned thread's uncaught error cost the same client 17.7 us and the
@@ -1970,8 +1958,7 @@ pub const PARAMS_LISTED: f64 = 7.8e-9;
 /// them 0.03, 0.12-0.14, 0.9-1.1, 9.6-10.1 and 114-119 ([`PARAMS_LIST_READ`], [`PARAMS_READ`] an entry; x0.76 to x1.20);
 /// AddToFilter of a list onto an empty one 0.22, 0.39, 1.58, 13.4 and 141, its write included (the write's prices for the
 /// entries it adds, x0.91 to x1.08: a client appends them, and adding one costs it 0.03 to 0.6 us onto a list of 0 or 10,000
-/// alike). Main charged the host call alone (0.018 us) whatever the length, where its copy of 10,000 entries took 27 us of host
-/// time. A table given to RaycastParams.new costs nothing: a client ignores it (a 0.747 client and server read the new object's
+/// alike). A table given to RaycastParams.new costs nothing: a client ignores it (a 0.747 client and server read the new object's
 /// defaults).
 pub const PARAMS_LIST_WRITE: f64 = 0.08e-6;
 pub const PARAMS_WRITTEN: f64 = 13.6e-9;
@@ -2154,7 +2141,7 @@ pub enum SignalKind {
     /// A loopback run's remote event reaching its handlers (OnServerEvent, OnClientEvent): priced as an unmeasured event until
     /// tools/cost-parity measures a remote's dispatch
     Remote,
-    /// other events: fired as before, unpriced
+    /// other events, which no bench measured: a heard BindableEvent's, a borrowed price ([`signal_costs`])
     Unmeasured,
 }
 
@@ -2231,8 +2218,7 @@ pub struct SignalKinds {
 /// What resuming a thread parked in task.wait (or wait) and in task.delay costs a client beyond the thread's own instructions, booked
 /// to the line it waited on (scheduler.rs run_timers): the parity bench's `task.wait.resume_spacing` and `task.delay.resume_spacing`,
 /// 100 threads resumed in one frame, the span from the first one's stamp to the last's over 99, less the instructions each runs (a
-/// rendered client of a game's match place, Studio 0.744, the fastest of four sessions). Charged nothing before: 30,000
-/// resumptions were free.
+/// rendered client of a game's match place, Studio 0.744, the fastest of four sessions).
 pub const RESUMED_WAIT: f64 = 0.35e-6;
 pub const RESUMED_DELAY: f64 = 0.20e-6;
 /// A thread parked in a signal's Wait, resumed by a fire (the bench's `task.signal_wait.resume_spacing`, the same way: 100 threads
@@ -2252,7 +2238,7 @@ pub const THREAD_NOT_RESUMED: f64 = 0.43e-6;
 /// task.spawn of one it cannot resume given arguments (lua/globals.rs charge_refused), or without them of one that died on an error,
 /// is running or resumes another (Studio 0.751 raises there; priced as the call with arguments, not timed apart). The same
 /// sessions: `pcall(task.spawn, t, 1)` of a dead thread 4.4 to 5.1 us more than `pcall(task.spawn, t)` of a suspended one, `pcall(task.spawn, t)` and
-/// `pcall(task.defer, t)` of a thread in task.wait 4.7 to 5.4, where r-engine charged RAISED alone (3.4)
+/// `pcall(task.defer, t)` of a thread in task.wait 4.7 to 5.4
 pub const TASK_REFUSED: f64 = 1.9e-6;
 /// The log of a thread the task library cannot resume (scheduler.rs refused_resume: `cannot resume non-suspended coroutine` with
 /// the thread's stack, from a task.defer or task.delay of it coming due), by its frames ([`not_suspended_logged`]), timed where a
@@ -2287,7 +2273,7 @@ pub const BULK_HOLE: f64 = 0.081e-6;
 /// BulkMoveTo's call once its lists passed their checks, beyond the price of a call the cost table does not name ([`CALL`]) and
 /// before its parts ([`BULK_MOVED`]; a call that raises costs its error: [`RAISED`]): a playing client and a server (Roblox,
 /// Studio 0.747, two sessions each; BulkMoveTo({}, {}) 400 calls a sample, the median of 15 less an empty loop, beside a part's
-/// unchanged CastShadow write): the same two tables 0.28-0.30 us, new ones each call 0.34-0.36, where r-engine charged 0.07 and 0.105.
+/// unchanged CastShadow write): the same two tables 0.28-0.30 us, new ones each call 0.34-0.36.
 pub const BULK_CALL: f64 = 0.21e-6;
 /// What a Parent write that takes a subtree out of every world spends on the active joints it takes out of their parts' lists
 /// (world/joints.rs left_every_world), beyond the write's own price ([`reparented`] and the rest), in a playing client (Studio
@@ -2331,7 +2317,7 @@ pub const JOINT_LIST_LEFT: f64 = 0.5e-6;
 /// nil costs, as a client's does
 /// (Studio 0.748, the same method, one leaf of an anchored hub welded to N unanchored parts, at a frame's start:
 /// UnjoinFromOutsiders({leaf}) 91 to 118 us at N = 1,000 and 975 to 1,154 at 10,000, the leaf's Weld's Parent = nil 99 to 129 and
-/// 1,026 to 1,201; r-engine reads 116 and 881 for the call, 125 and 890 for the write, 8 us less each since 2026-11-25's link prices);
+/// 1,026 to 1,201; r-engine reads 116 and 881 for the call, 125 and 890 for the write);
 /// the entries before one that raises are an ignore list's [`LIST_CAST_FAILED`] (0.19). r-engine's clock then reads 0.82 to 1.08 of the
 /// client's call at 10,000 entries in each case but the Welded pairs (0.63 to 0.64), the Welds taken out 0.86 to 0.97; and 0.74 to
 /// 1.29 at 1,000 but the nil holes (0.50 to 0.56) and a call that raises (0.64 to 0.70), the Welds taken out 1.07 to 1.25 (each
@@ -2489,8 +2475,8 @@ pub const MOVED_NESTED: [f64; 2] = [7.8e-9, 10.8e-9];
 /// the move's own prices ([`MOVED_NESTED`] and the others): the same client (three sessions, beside part writes) took a chain of N Parts
 /// (each in the one before) into the Workspace from nil in 17 to 22 us at N = 10, 226 to 267 at 100, 1,281 to 1,583 at 300, 11.2 to
 /// 14.6 ms at 1,000 and 39 to 56 at 2,000, out of it 420 to 477 at 100, 2.2 to 2.9 ms at 300, 15.8 to 20.5 at 1,000 and 67 to 73 at
-/// 2,000; a chain of N Folders each holding a Part in 376 us at 100, 1.8 ms at 300, 13.2 at 1,000 and 65.5 at 2,000 (one session),
-/// where r-engine charged 6.6 ms for 1,000 Parts in and out and 10.5 for the Folders' 1,000. Only moves from and to nil were measured.
+/// 2,000; a chain of N Folders each holding a Part in 376 us at 100, 1.8 ms at 300, 13.2 at 1,000 and 65.5 at 2,000 (one session).
+/// Only moves from and to nil were measured.
 pub const PLACED_NESTED_PART: [f64; 2] = [13e-9, 22e-9];
 /// What `levels` cost at `prices` ([`REPARENTED_NESTED`] and the others): those of instances other than parts, and those of parts.
 pub fn nested(prices: [f64; 2], levels: [usize; 2]) -> f64 {
@@ -2618,7 +2604,7 @@ pub const LINK_SPLIT_THIRD: f64 = 2.0e-6;
 /// disabled, enabled, parented out or back or the leaf anchored, in turn in one frame after another assembly's first change):
 /// - a split: the frame's second and third that end a link cost [`LINK_SPLIT_AGAIN`] and [`LINK_SPLIT_THIRD`] more also after a
 ///   link started, when they split an assembly the frame changed before (a second leaf's weld disabled 4.4 to 6.2 us, a third 3.8 to
-///   4.9, where r-engine charged 2.37), and each later one [`LINK_SPLIT_LATER`] (a fourth 3.5 to 5.3);
+///   4.9), and each later one [`LINK_SPLIT_LATER`] (a fourth 3.5 to 5.3);
 /// - a link started again within the assembly (both its parts marked: a leaf's weld enabled after it and another were disabled in
 ///   the frame), past the frame's first such [`LINK_REJOINED`]: [`LINK_REJOINED_LATER`] (2.1 to 3.6 us, r-engine 2.05; a weld parented
 ///   back 4.1 to 5.8, r-engine 3.71);
@@ -2677,25 +2663,21 @@ pub const LINK_SMALL_PARTS: usize = 24;
 /// among a star's leaves, N welds between two parts, less the same with the welds disabled; docs/engine.md "Rigid assemblies",
 /// 2026-11-24) pays for each link a write ends or starts and for each piece it splits off or joins, the same at a frame's start
 /// and later in it: an anchored part's leaves split off by one write 3.1 to 6.0 us a leaf (1,000 of them 5.4 ms at a frame's start
-/// and 5.4 ms right after they joined in the same frame, where these charged 5.1 ms and 2 us), joined 3.5 to 7.1, the same welds in
-/// a Folder 3.2 to 5.2 out and 1.9 to 6.0 in, N pairs 4.2 to 5.8 a pair; links that split nothing off (a Folder of welds among a
+/// and 5.4 ms right after they joined in the same frame), joined 3.5 to 7.1, the same welds in a Folder 3.2 to 5.2 out and 1.9 to 6.0 in, N pairs 4.2 to 5.8 a pair; links that split nothing off (a Folder of welds among a
 /// star's leaves, or between two parts) 0.3 to 1.3 us a link out and 1.0 to 4.1 in, links between anchored parts 0.5 to 1.7 out
-/// (1,000 of them 1.4 ms at a frame's start, charged 5.1 ms) and 1.2 to 2.2 in. Those timings hold the joints' list work, which
+/// (1,000 of them 1.4 ms at a frame's start) and 1.2 to 2.2 in. Those timings hold the joints' list work, which
 /// [`JOINT_TAKEN_OUT`] and [`JOINT_LIST_LEFT`] (each joint taken out of its parts' lists) price since, so the two
 /// were fitted again with them charged (2026-11-25, the same client, two sessions that agreed: single Parent writes, out at a frame's
 /// start and in right after it in the same frame, the welds' C0 keeping each part in place, less the same with the welds disabled;
 /// N = 100 and 1,000: an anchored hub's N unanchored leaves by their welds' Folder 2.0 ms out and 1.7 in at 1,000, by the hub 2.2
 /// and 1.8, N anchored leaves 0.51 and 0.36, N welds between two parts 0.29 and 2.1, N pairs' welds in 2.7, 18 rows; N pairs out
-/// left aside, quadratic on a client): rms of the log ratio 0.62 where the old prices read 0.97, the joins x0.86 to x1.10 (x2.5 to
-/// x3.6 before) and links between anchored parts x1.4 to x1.8 (x2.5 to x3.3). Since [`LINK_ASSEMBLY`] fell to 1 us (2026-11-25,
-/// the same client, three sessions, the geometric mean of their medians), a piece split off that the frame had not changed pays
-/// [`LINK_PIECE`] and its assembly's price, where it paid the 5 us price alone (an anchored hub's 100 and 1,000 leaves split off at a
-/// frame's start by their welds' Folder 300 us and 2.6 ms, by the hub 447 us and 3.5 ms: x1.12 to x1.17 and x0.75 to x0.86, where
-/// they read x1.4 to x2.3), and each link a write starts between two parts that another of its links joins pays [`LINK_PARALLEL`]
-/// more (N welds between two parts in a Folder parented back right after it was taken out, 3.6 us a weld at N = 10, 2.1 to 2.2 at
-/// 1,000 and 3,000, 235 us at 100: x0.79 to x1.01, where they read x0.29 to x0.42). A link that another joint between the same two
-/// parts keeps
-/// changes no assembly (an anchored hub's leaf's weld disabled while N more welds between the two are left, after another change in
+/// left aside, quadratic on a client): rms of the log ratio 0.62, the joins x0.86 to x1.10 and links between anchored parts x1.4 to
+/// x1.8. A piece split off that the frame had not changed pays [`LINK_PIECE`] and its assembly's price (2026-11-25, the same client,
+/// three sessions, the geometric mean of their medians: an anchored hub's 100 and 1,000 leaves split off at a frame's start by their
+/// welds' Folder 300 us and 2.6 ms, by the hub 447 us and 3.5 ms: x1.12 to x1.17 and x0.75 to x0.86), and each link a write starts
+/// between two parts that another of its links joins pays [`LINK_PARALLEL`] more (N welds between two parts in a Folder parented back
+/// right after it was taken out, 3.6 us a weld at N = 10, 2.1 to 2.2 at 1,000 and 3,000, 235 us at 100: x0.79 to x1.01). A link that
+/// another joint between the same two parts keeps changes no assembly (an anchored hub's leaf's weld disabled while N more welds between the two are left, after another change in
 /// the frame: 3.0 to 4.8 us at N = 1,000 and 3,000 when they were made after it; its Part1 set to nil 4.3 to 4.7 where a disabled
 /// weld's costs 2.7 to 3.0, and disabled after its Part1 was set back as before), but for the last made of them ending, which costs
 /// a client a split's price and [`LINK_KEPT_PARALLEL`] for each joint it keeps (36.5 to 43.3 us at 1,000, 86.5 to 99.8 at 3,000,
@@ -2753,12 +2735,11 @@ pub fn link_rerooted(parts: usize, split: bool, anchored: bool) -> f64 {
 /// Links one write starts or ends that each close or open a cycle in an assembly holding an anchored part (both parts in it before and
 /// after; not a link another joint between the same two parts keeps, LINK_PARALLEL's), beyond the link prices (the same client and
 /// sessions; package I, 2026-11-26): an anchored hub's N leaves and a Folder of N - 1 welds between neighbouring leaves, parented back right
-/// after it was taken out, 1,186 us at N = 100 and 94.5 ms at 1,000 (where r-engine charged 133 and 1,137: x0.11 and x0.01): each pair of
-/// those links [`LINK_CYCLE_PAIR`]; taken out at a frame's start 362 us and 4.1 ms (x0.37 and x0.24): each beyond the first
-/// [`LINK_CYCLE_ENDED`]. Fitted: x0.89 to x1.20; 10 such welds among 1,000 leaves x0.87 and x0.88. A single link that closes or opens a
+/// after it was taken out, 1,186 us at N = 100 and 94.5 ms at 1,000: each pair of those links
+/// [`LINK_CYCLE_PAIR`]; taken out at a frame's start 362 us and 4.1 ms: each beyond the first [`LINK_CYCLE_ENDED`]. Fitted: x0.89 to x1.20; 10 such welds among 1,000 leaves x0.87 and x0.88. A single link that closes or opens a
 /// cycle costs what any link change does; a cycle among parts none of which is anchored changes no assembly, as a parallel link does
 /// (world/joints.rs `Shape`: a free star's weld between two leaves enabled 26 us at a frame's start, 7 later, disabled 2 to 3, and 10 such
-/// welds in a Folder taken out 43 us and put back 23, where r-engine charged the assembly 142 to 185 us).
+/// welds in a Folder taken out 43 us and put back 23).
 pub const LINK_CYCLE_PAIR: f64 = 0.19e-6;
 pub const LINK_CYCLE_ENDED: f64 = 3.0e-6;
 /// What one write's `cycles` links closing (or, `ended`, opening) cycles in assemblies holding an anchored part cost
@@ -2922,28 +2903,26 @@ pub fn full_name(names: usize, bytes: usize) -> f64 {
 pub const ACTOR_INVOKE: f64 = 0.35e-6;
 /// BindableFunction:Invoke running its callback on a thread of its own (lua/bindable.rs run_own), past what r-engine's call and the
 /// callback's Luau count: an Invoke whose callback returns at once costs a playing 0.747 client 0.72 to 0.76 us (Roblox,
-/// headless, six sessions of 15-sample medians of 100 calls, the callback's thread reused), where r-engine charged 0.154. Its copies of
+/// headless, six sessions of 15-sample medians of 100 calls, the callback's thread reused). Its copies of
 /// the arguments and results: lua/bindable.rs copy_price.
 pub const BINDABLE_INVOKE: f64 = 0.59e-6;
 /// SharedTable.increment of a key the table holds, its write included, beyond the call and its key's hash, and the nodes it copies (a
 /// marked table's at every increment, as its writes: lua/shared_table.rs `node_mut`). A playing client (Studio 0.747, a
 /// headless client, two sessions; os.clock around 1,000 calls, the median of 15 less an empty loop, beside a part's unchanged CastShadow
 /// write): 0.080-0.083 us at 10 entries, 0.086-0.097 at 1,000 and 0.096-0.100 at 10,000; the same table held by SharedTableRegistry
-/// 0.29-0.32, 0.58-0.59 and 0.77-0.83. The actor_cost probe's 0.37-0.43 was of a table it had sent to an Actor, so marked; r-engine charged
-/// 0.37 for every increment.
+/// 0.29-0.32, 0.58-0.59 and 0.77-0.83. The actor_cost probe's 0.37-0.43 was of a table it had sent to an Actor, so marked.
 pub const SHARED_INCREMENT: f64 = 0.065e-6;
 /// A SharedTable read by a string key (a hit or a miss) beyond the VM's call to it and its key's hash ([`SHARED_KEY_BYTE`]), in
 /// seconds, and a miss by an integer key ([`SHARED_FOUND_INTEGER`] a hit): the same sessions, 2,000 reads a sample, a number read by a
 /// 1- to 4-byte key 0.025-0.029 us at 10 entries, 0.033-0.037 at 100 and 0.032-0.036 at 10,000, a miss by a 1- to 4-byte key
-/// 0.027-0.032, where r-engine charged 0.016 to 0.018 in all; an integer key missed in an array of 10 to 100,000 0.035-0.041 (r-engine 0.015).
+/// 0.027-0.032; an integer key missed in an array of 10 to 100,000 0.035-0.041.
 pub const SHARED_READ: f64 = 0.011e-6;
 pub const SHARED_MISSED_INTEGER: f64 = 0.022e-6;
 /// A string key of [`SHARED_LONG_KEY_FROM`] bytes or more, which a client handles apart from a shorter one, in seconds: a read or any
 /// other call that names it ([`SHARED_LONG_KEY`]), and a write that stores at it ([`SHARED_LONG_KEY_WRITTEN`] more). The same sessions,
 /// keys of 1 to 64 bytes in a table of 100: a read 0.034 us at 1 byte and 0.050 at 15, then 0.076 at 16, 0.075 at 17 and 0.119 at 64; a
 /// miss by a 15-byte key 0.034 and by a 16-byte one 0.064; an overwrite 0.080 at 1 byte and 0.094 at 15, then 0.156 at 16 and 0.209 at
-/// 64 (most likely the key copied into a string that holds no more than 15 bytes in place; inferred from the step, not observed). r-engine
-/// charged the key's bytes alone (0.028 for a 16-byte read).
+/// 64 (most likely the key copied into a string that holds no more than 15 bytes in place; inferred from the step, not observed).
 pub const SHARED_LONG_KEY_FROM: usize = 16;
 pub const SHARED_LONG_KEY: f64 = 0.028e-6;
 pub const SHARED_LONG_KEY_WRITTEN: f64 = 0.035e-6;
@@ -3054,7 +3033,7 @@ pub const SHARED_MADE_STRING: f64 = 0.04e-6;
 /// Axes 0.037, Ray 0.038-0.043, CFrame 0.038-0.053, Color3 0.039-0.040, EnumItem 0.039, NumberSequenceKeypoint 0.039-0.040, UDim2
 /// 0.041-0.043; PhysicalProperties 0.045-0.046, TweenInfo 0.047-0.053, Path2DControlPoint 0.046-0.053, Region3 0.056-0.059; a SharedTable
 /// 0.057 (0.047 in an earlier probe). Part of each median is a client's collector (the batches' minimums are 0.027-0.032 for the userdata
-/// types), which these include. r-engine charged a number's price for each (0.019).
+/// types), which these include.
 pub const SHARED_MADE_VALUE: f64 = 0.017e-6;
 pub const SHARED_MADE_WIDE_VALUE: f64 = 0.03e-6;
 pub const SHARED_MADE_HANDLE: f64 = 0.03e-6;
@@ -3062,14 +3041,12 @@ pub const SHARED_MADE_HANDLE: f64 = 0.03e-6;
 /// SharedTable's new handle), in seconds: a client's steps have no dearer kinds, as its reads do. A playing client (Studio 0.748,
 /// os.clock, loops over 1,000 and 10,000 string-keyed entries, 20 to 200 a batch, two runs, us an entry beyond a loop over numbers,
 /// 0.033 and 0.049): CFrame 0.024-0.026 at 1,000 and 0.023-0.026 at 10,000, Ray 0.019-0.020 and 0.011-0.020, TweenInfo
-/// 0.022-0.023 and 0.020-0.023, Path2DControlPoint 0.020-0.022 and 0.018-0.025, a SharedTable 0.022 and 0.019-0.029. r-engine charged
-/// a read's prices and, for a TweenInfo or a Path2DControlPoint, what the VM counted of the copy's own calls (0.012 to 0.015 more),
-/// 0.017 to 0.045 in all.
+/// 0.022-0.023 and 0.020-0.023, Path2DControlPoint 0.020-0.022 and 0.018-0.025, a SharedTable 0.022 and 0.019-0.029.
 pub const SHARED_LOOP_MADE_VALUE: f64 = 0.022e-6;
 /// A SharedTable read by an integer key that finds a value, beyond a string key's, in seconds (update's old value too). A playing client
 /// (Studio 0.748, os.clock, 100,000- and 50,000-read batches, two runs): a number or a boolean read by the key 5 took 0.049-0.052 us at 10
 /// entries and at 100,000 alike, the key 500 of a 1,000-entry array 0.050-0.051, by the short string key "k5" 0.0245-0.0258 at 10 entries;
-/// a missing key costs what a string key's miss does (0.019-0.029). r-engine charged 0.018.
+/// a missing key costs what a string key's miss does (0.019-0.029).
 pub const SHARED_FOUND_INTEGER: f64 = 0.03e-6;
 /// An empty array slot or hash node of a table a SharedTable conversion walks, in seconds. A playing client (Studio 0.748, os.clock, two
 /// runs): SharedTable.new of `table.create(n)` holding one entry took 19.9-20.0 us at n = 100,000 and 196-213 at 1,000,000 (0.20 to
@@ -3077,8 +3054,8 @@ pub const SHARED_FOUND_INTEGER: f64 = 0.03e-6;
 /// pass a core's caches: 16 MB at 1,000,000): each slot of a conversion past [`SHARED_NEAR_SLOTS`] costs [`SHARED_FAR_SLOT`] more. A
 /// playing client (Studio 0.747, a headless client, two sessions, 9 conversions of one table each, beside 2,000 to 20,000
 /// unchanged part writes in the same sample): 23-38 us at 100,000 slots, 264-281 at 1,000,000, 951-1,291 at 2,000,000, 1,716-2,355 at
-/// 3,000,000 and 2,847-5,197 at 4,000,000 (an earlier session's `table.create(4000000)` 4,634); r-engine charged 20, 200, 400, 600 and 800,
-/// now 20, 200, 1,100, 2,000 and 2,900 (x0.94 to x1.15 of the three sessions' geometric means). Only an array was measured, and an empty hash node is priced as an array slot.
+/// 3,000,000 and 2,847-5,197 at 4,000,000 (an earlier session's `table.create(4000000)` 4,634); r-engine charges
+/// 20, 200, 1,100, 2,000 and 2,900 (x0.94 to x1.15 of the three sessions' geometric means). Only an array was measured, and an empty hash node is priced as an array slot.
 pub const SHARED_EMPTY_SLOT: f64 = 0.2e-9;
 pub const SHARED_NEAR_SLOTS: usize = 1_000_000;
 pub const SHARED_FAR_SLOT: f64 = 0.7e-9;
@@ -3099,7 +3076,7 @@ pub const SHARED_CLEARED_ENTRY: f64 = 40e-9;
 /// - ComputeBufferHash, the call and a byte by algorithm ([`hash_algorithm_prices`]): Blake2b 0.39 us + 0.62 ns a byte, Blake3 0.38 +
 ///   0.73 ns a byte up to 1 KB and 0.08 past it (within x0.89 to x1.18 but x0.38 at 1 KB without the first kilobyte's price), Md5 0.67 +
 ///   1.19, Sha1 0.63 + 0.78, Sha256 0.44 + 2.02 (within x0.90 to x1.14); ComputeStringHash 0.15 us less (Sha256 0.30 + 2.01, Blake3
-///   0.22 + 0.08), as its digest is a string and no new buffer. r-engine charged the call alone for each, 0.07 in all.
+///   0.22 + 0.08), as its digest is a string and no new buffer.
 /// - Base64Encode by its input's bytes and Base64Decode by its output's ([`base64`]): 0.10 us at 3 bytes, 1.6 to 2.3 at 1 KB, 9.2 to
 ///   14 at 16 KB, 36 to 48 at 64 KB, 100 to 166 at 256 KB, 430 to 576 at 1 MB: its first kilobyte 1.7 ns a byte, 0.65 to 64 KB and
 ///   0.45 past it.
@@ -3170,8 +3147,8 @@ pub fn decompressed(output: usize) -> f64 {
 /// compiled before (another ModuleScript of the same source, or a Clone of a required one: the bytecode a client is sent for a game's
 /// modules, which it never compiles): a module of 21 bytes 3.0 to 15.7 us on the client (three sessions) and 3.7 to 7.6 on the
 /// server (two), 904 bytes (10 functions) 6.0 to 13.1 and 6.3 to 8.6, 9 KB (100 functions) 23 to 36 and 25 to 35, 94 KB (1,000) 131
-/// to 181 and 175 to 214, 17 KB (1,000 assignments) 52 to 81 and 60 to 72, of which r-engine's chunk counts 0.1 to 9.4; r-engine charged nothing
-/// more (fitted on the sessions' geometric means, within x0.83 to x1.17 past 1 KB). A source the engine had not compiled cost a client 42 to 48 us at 21 bytes and 6.9 to 8.7 ms at 94 KB (the server
+/// to 181 and 175 to 214, 17 KB (1,000 assignments) 52 to 81 and 60 to 72, of which r-engine's chunk counts 0.1 to 9.4
+/// (fitted on the sessions' geometric means, within x0.83 to x1.17 past 1 KB). A source the engine had not compiled cost a client 42 to 48 us at 21 bytes and 6.9 to 8.7 ms at 94 KB (the server
 /// 20 us and 7.3 ms, about 70 ns a byte); a game script cannot write a Source, so r-engine does not charge a compile.
 pub const REQUIRE_LOADED: [f64; 2] = [9.0e-6, 6.0e-6];
 pub const REQUIRE_LOADED_BYTE: f64 = 1.7e-9;
@@ -3180,12 +3157,12 @@ pub fn required(bytes: usize, server: bool) -> f64 {
     REQUIRE_LOADED[usize::from(server)] + bytes as f64 * REQUIRE_LOADED_BYTE
 }
 /// A require of a module already loaded (its value kept), beyond the call: the same sessions, 200 requires a sample, 0.090 to 0.10 us
-/// on the client and 0.094 to 0.098 on the server, where r-engine charged 0.013 in all
+/// on the client and 0.094 to 0.098 on the server
 pub const REQUIRE_KEPT: f64 = 0.085e-6;
 /// A module whose chunk raised, which a client reports as it fails the module ("Requested module experienced an error while
 /// loading"), beyond the error ([`SCRIPT_ERROR`]) and the load ([`REQUIRE_LOADED`]), on a client and a server: the same sessions,
 /// `pcall(require, m)` of a new module whose chunk raises 1,212 to 1,333 us on the client (1,183 when its source had been compiled
-/// before) and 1,328 to 1,732 on the server, where r-engine charged 6 us.
+/// before) and 1,328 to 1,732 on the server.
 pub const REQUIRE_FAILED: [f64; 2] = [1.17e-3, 1.3e-3];
 
 /// A write that takes a script to where it runs, or enables it there, queuing its start (scripts.rs start), beyond the write: on a
@@ -3217,24 +3194,14 @@ pub const TEXT_MEASURED: f64 = 7.3e-6;
 /// place that has a localization table: [`text_localization_in`].
 pub const TEXT_WRITE: f64 = 0.45e-6;
 
-/// The places whose localization table Studio searches on a Text write (AutoLocalize on, letters in the text), by default
-/// ([`PlacePrices::localized`]). Measured in a lobby's playtest client (the op_cost probe's `TextLabel.Text write`: 56.6-62.2 us
-/// for a five-letter text in three sessions, 71.7-75.5 for forty in two, against 0.7-0.8 with AutoLocalize off). An empty test
-/// place has none (1.0 us for the same write), so a place not listed pays nothing. A place_size_writes probe ("a" / "b" written to
-/// a TextLabel in a playtest client, medians of five sessions) read 56-59 us a write in the same experience's match places (the
-/// lobby 56 for the same one-letter text): a localization table belongs to the experience, not to a place, so every place of an
-/// experience with one is listed. A test place's playtest client paid 32-47 us (its own table); its edit DataModel, which the
-/// 1.0 us above was read in, pays none, and r-engine's place 0 stays priced as that. `(place id, us of the lookup for a one-letter
-/// text)`: the lobby 56.1, the match places 61.2 (five sessions, median: [`LOCALIZATION_LOOKUP`]).
-///
+/// The lookup of a one-letter text in a client, in microseconds, on a Text write with AutoLocalize on and letters in the text; a
+/// lobby's playtest client (the op_cost probe's `TextLabel.Text write`) read 56.6-62.2 us for a five-letter text in three sessions
+/// and 71.7-75.5 for forty in two, against 0.7-0.8 with AutoLocalize off.
 /// The parity bench (tools/cost-parity) reads "Hello" / "World" written with AutoLocalize on at 35.0 us in a rendered client of a game's
 /// match place and 35.1-36.2 in a client of an empty place with no localization table, headless or rendered: a client looks every lettered
-/// AutoLocalize text up, whatever the place holds, at 32.8 us for one letter ([`LOCALIZATION_LOOKUP`]) and, as the lobby measured,
-/// 0.43 us a letter more. The Studio playtests' 56-61 us carried Studio's own text capture, and the 1.0 us of an empty place was its edit
-/// DataModel's (no translator). So every client run pays it ([`text_localization_in`]); a place listed here pays its own figure.
-pub const LOCALIZED_PLACES: &[(f64, f64)] = &[];
-
-/// The lookup of a one-letter text in a client, in microseconds (above); `R_ENGINE_LOCALIZED_PLACES <place id>=<us>` gives a place its own.
+/// AutoLocalize text up, whatever the place holds, at 32.8 us for one letter and, as the lobby measured, 0.43 us a letter more. The
+/// Studio playtests' 56-61 us carried Studio's own text capture, and the 1.0 us of an empty place was its edit DataModel's (no
+/// translator). So every client run pays it ([`text_localization_in`]); `R_ENGINE_LOCALIZED_PLACES <place id>=<us>` gives a place its own.
 pub const LOCALIZATION_LOOKUP: f64 = 32.8;
 
 /// The lookup a changed Text write adds in `place_id`: every client's (an edit DataModel and a server have no translator: None).
@@ -3246,7 +3213,7 @@ pub fn text_localization_in(prices: &PlacePrices, place_id: f64, characters: usi
     Some((one_letter + 0.4286 * (characters as f64 - 1.0)) * 1e-6)
 }
 
-/// What a match place's client adds to a part's geometry write in the workspace, by default ([`PlacePrices::matched`]): a
+/// What a match place's client adds to a part's geometry write in the workspace ([`PlacePrices::matched`]): a
 /// place_size_writes probe in an empty test place's and a match place's playtest clients, 14 sessions of 7 repeats each:
 /// `Part.CFrame = ...` 1.69-1.83 us in both at every part count from 0 to 20,000 (and the same with 6,000 Frames in a ScreenGui),
 /// where an op_cost run read 1.67 in a match place and 1.10-1.15 in a lobby's and the test place's Edit DataModel; the same write
@@ -3257,25 +3224,18 @@ pub fn text_localization_in(prices: &PlacePrices, place_id: f64, characters: usi
 ///
 /// The parity bench measures the default prices in a match place's rendered client, and a headless client of that match place paid what
 /// one of an empty place paid (CFrame 0.93 us against 0.88): no place is listed by default; `R_ENGINE_MATCH_PLACES` still scales one.
-pub const MATCH_PLACES: &[f64] = &[];
 pub const MATCH_GEOMETRY_SCALE: f64 = 1.55;
 
 /// The places whose clients pay more than r-engine's default prices ([`crate::Options::place_prices`]): those with a localization
 /// table, whose Text writes pay the lookup ([`text_localization_in`]), and the match places, whose parts' geometry writes in the
-/// workspace pay [`MATCH_GEOMETRY_SCALE`] ([`place_write_scale`]). The default is [`LOCALIZED_PLACES`] and [`MATCH_PLACES`];
-/// a command line adds the places `R_ENGINE_LOCALIZED_PLACES` and `R_ENGINE_MATCH_PLACES` name ([`PlacePrices::with`]).
-#[derive(Clone, Debug, PartialEq)]
+/// workspace pay [`MATCH_GEOMETRY_SCALE`] ([`place_write_scale`]). None by default; a command line adds the places
+/// `R_ENGINE_LOCALIZED_PLACES` and `R_ENGINE_MATCH_PLACES` name ([`PlacePrices::with`]).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlacePrices {
     /// `(place id, us of the localization lookup for a one-letter text)`
     pub localized: Vec<(f64, f64)>,
     /// The match places' ids
     pub matched: Vec<f64>,
-}
-
-impl Default for PlacePrices {
-    fn default() -> Self {
-        Self { localized: LOCALIZED_PLACES.to_vec(), matched: MATCH_PLACES.to_vec() }
-    }
 }
 
 impl PlacePrices {
@@ -3313,8 +3273,6 @@ pub fn place_write_scale(prices: &PlacePrices, place_id: f64, property: &str, pl
     }
 }
 
-/// What the lookup adds to a changed Text write with AutoLocalize on and letters in the text, `characters` long (a line through
-/// the five- and forty-character rows: 55.7 us and 0.43 us a character), in a place [`PlacePrices`] lists: [`text_localization_in`].
 /// A property write by what the engine does for it, in the parity bench: a part's geometry in the
 /// workspace is dear (CFrame 1.43 us, Position 1.42; Size 1.10, from Studio's ratio to CFrame: no row of its own outside the
 /// held-out third), BrickColor 0.55, Material 0.38, Transparency 0.25, CanCollide / CastShadow / Reflectance 0.22-0.26; out of the
@@ -3398,9 +3356,9 @@ pub fn write(reflection: &Reflection, class: ClassId, property: &str, changed: b
 /// playing client and a server alike (Studio 0.747: a headless client, its server and a rendered client, two sessions
 /// each; os.clock around 2,000 writes a sample alternating two values, the median of 15 less an empty loop, each sample beside a
 /// part's unchanged Transparency write): CFrame 0.17-0.19 us in the Workspace and 0.11-0.12 out of it, Focus 0.10 and 0.07,
-/// FieldOfView 0.21-0.23 and 0.12-0.13. r-engine charged 0.345 for CFrame (the parity bench's rendered client in a game's place, 0.42-0.48
+/// FieldOfView 0.21-0.23 and 0.12-0.13. The parity bench's rendered client in a game's place read a CFrame write at 0.42-0.48
 /// with the game's own listeners: one Changed and one CFrame signal connection put a client's write at 0.68-0.76, three of each at
-/// 1.33-1.81, which r-engine's signal prices give past this price) and the defaulted 0.30 for the others.
+/// 1.33-1.81, which r-engine's signal prices give past this price.
 fn camera_write(property: &str, placed: bool) -> Option<f64> {
     Some(match (property, placed) {
         ("CFrame" | "CoordinateFrame", true) => 0.175e-6,
@@ -3432,8 +3390,8 @@ pub const SOUND_SPEED_HEARD: [f64; 2] = [0.18e-6, 0.43e-6];
 /// 0.088-0.094 and 0.25-0.28, heard 0.19-0.20 and 0.36-0.40; Looped 0.083-0.089 and 0.24-0.28, heard 0.26-0.27 and 0.45-0.49;
 /// PlaybackRegion and LoopRegion 0.12-0.13 and 0.27-0.33, heard 0.23-0.25 and 0.40-0.45, each with the NumberRange.new it was
 /// written (0.019 by r-engine's datatype price, taken off); RollOffMaxDistance and RollOffMinDistance
-/// 0.11-0.13 and 0.40-0.46, PlaybackRegionsEnabled 0.087-0.094 and 0.24-0.27, heard or not. r-engine charged [`write`]'s 0.30 for each
-/// (Name and the members not listed keep it).
+/// 0.11-0.13 and 0.40-0.46, PlaybackRegionsEnabled 0.087-0.094 and 0.24-0.27, heard or not. Name and the members
+/// not listed keep [`write`]'s 0.30.
 pub fn sound_write(property: &str, heard: bool, server: bool) -> Option<f64> {
     let [client, server_price] = match (property, heard) {
         ("Volume", false) => [0.09, 0.27],
@@ -3641,8 +3599,7 @@ pub fn name_write(class: &str, in_data_model: bool) -> Option<f64> {
 /// as [`SOUND_TIME_POSITION_WRITE`] (a 0.747 headless client and its server, several sessions of each, the median of 15 samples):
 /// an AnimationTrack's TimePosition, Priority and Looped (ANIMATION_TRACK_WRITE: a track whose asset had not arrived, playing or
 /// stopped; one that changes nothing costs a quiet write), and a FloatCurve's Name 0.26-0.28 and 0.48-0.51 (a Folder's and a
-/// NumberValue's 0.19-0.20 and 0.40-0.44 keep Name's 0.30). These went through setters that priced the write and had assign_member
-/// price it again; their setters now store it and assign_member prices it once.
+/// NumberValue's 0.19-0.20 and 0.40-0.44 keep Name's 0.30). Their setters store the value and assign_member prices the write.
 pub fn measured_write(class: &str, property: &str, server: bool) -> Option<f64> {
     let [client, server_price] = match (class, property) {
         ("AnimationTrack", "TimePosition" | "Priority" | "Looped") => ANIMATION_TRACK_WRITE,
@@ -3755,7 +3712,6 @@ pub const LISTED_VERTEX: f64 = 0.08e-6;
 /// A named method's call, beyond what it lists.
 pub fn method(name: &str) -> f64 {
     1e-6 * match name {
-        // playtest: grass patches out of the DataModel 1.8 us; capture: a Part in Workspace 3.1-3.9 us
         // (Model:PivotTo, ScaleTo, GetPivot and the rest of the Luau-served model methods price themselves,
         // services.luau Priced; a Part's PivotTo too)
         "Fire" => 0.045 + FIRE * 1e6,
@@ -3805,7 +3761,7 @@ pub fn method(name: &str) -> f64 {
         "GetDecompressedBufferSize" => 0.035,
         // (SharedTableRegistry, whose methods are the engine's Luau (services.luau): a playing client and a server, Studio 0.747, two
         // sessions each, 1,000 calls a sample beside a part's unchanged CastShadow write: GetSharedTable 0.16-0.19 us, SetSharedTable of
-        // the table the name holds 0.42-0.44; r-engine charged a call the table does not name, 0.08 in all)
+        // the table the name holds 0.42-0.44)
         "GetSharedTable" => 0.15,
         "SetSharedTable" => 0.41,
         // (TeleportService's settings, services.luau: two headless 0.747 clients and servers, 300 calls a sample, scaled as
@@ -3896,8 +3852,8 @@ pub fn method(name: &str) -> f64 {
 }
 
 /// Where [`method`]'s price for `name` came from ([`kind`] bits): a method the table does not name borrows [`CALL`] and Shapecast the
-/// Blockcast's (defaulted); EditableMesh's methods, IsDescendantOf / IsAncestorOf and the Luau-served model queries were measured in a
-/// Studio capture or playtest (Studio-era); the Region3 queries (FindPartsInRegion3, its WithIgnoreList / WithWhiteList variants and
+/// Blockcast's (defaulted); EditableMesh's methods and IsDescendantOf / IsAncestorOf were measured in a Studio capture or playtest
+/// (Studio-era); the Region3 queries (FindPartsInRegion3, its WithIgnoreList / WithWhiteList variants and
 /// findPartsInRegion3, IsRegion3Empty, IsRegion3EmptyWithIgnoreList) and ArePartsTouchingOthers were timed with os.clock in a Studio
 /// 0.748 playing client (world/region.rs: [`REGION_FOUND`], [`TOUCHING_LIST`]); the rest in the parity bench's client sessions.
 pub fn method_kinds(name: &str) -> u8 {
@@ -4015,8 +3971,7 @@ pub struct BenchBand {
 /// Studio playtest client's prices against the bench's interpreted rows (their range: the only rows that test a Studio-era price), and
 /// defaulted what a borrowed price reads against what the bench measured for the calls it would stand in for (the 55 method rows at
 /// CALL's 58 ns). A profile weighs them by its own work (profiler/report.rs fidelity_json). Luau, engine, dispatch and collector are
-/// read against the 0.744 and the 0.747 sessions since string.split's refit (bands.py --priced; against the 0.744 sessions alone they
-/// were 0.52-1.38 on 69 rows, 0.58-1.27, 0.83-1.66 and 0.61-1.04: the 0.747 sessions, faster on many rows, moved them, not the price).
+/// read against the 0.744 and the 0.747 sessions (bands.py --priced).
 pub const BENCH_BANDS: &[BenchBand] = &[
     BenchBand { component: "luau", rows: 78, low: 0.51, high: 1.42 },
     BenchBand { component: "engine", rows: 94, low: 0.67, high: 1.29 },
@@ -4027,14 +3982,9 @@ pub const BENCH_BANDS: &[BenchBand] = &[
     BenchBand { component: "defaulted", rows: 55, low: 0.01, high: 1.42 },
 ];
 /// r-engine / client over all 182 held-out rows of the parity bench (against the fastest of the 0.744 and 0.747 sessions, 10th to 90th
-/// percentile; median |err| 16.5 %, median |ln(r-engine/client)| 15.8 %, p90/p10 2.14x, including all 7 held-out large buffer rows now priced
-/// across cache tiers; previously 0.53-1.36x and 17.6 % with large buffers unpriced, or 0.60-1.38x on the 175 non-buffer rows).
+/// percentile; median |err| 16.5 %, median |ln(r-engine/client)| 15.8 %, p90/p10 2.14x, including all 7 held-out large buffer rows, priced
+/// across cache tiers).
 pub const FIDELITY_BAND: (f64, f64) = (0.63, 1.35);
-/// The factor the work clock scales script work by for `device` (Options::device): 1 for every device. Every price in this file is a
-/// desktop client's; r-engine has no measurement of a phone's, so a phone run (`--device phone`) is priced as a desktop.
-pub fn device_scale(_device: &str) -> f64 {
-    1.0
-}
 
 /// An EditableMesh's own work, per vertex of the mesh, none of it yielding: RemoveUnused
 /// (capture: 1.07-1.36 ms on 13,515 vertices), CreateMeshPartAsync with Box collision (playtest:
@@ -4240,23 +4190,9 @@ unsafe extern "C" fn gc_clock(ud: *mut std::ffi::c_void) -> f64 {
     collector_work(unsafe { &*clock.counters })
 }
 
-/// The scripts' work as the collector's clock measures it: the counters at the prices the work clock had when the collector took
-/// this clock (an instruction 1.6 ns, a call 8.5 more, a fast call 2.3 more, an object 22, ...; a native module's instructions as
-/// interpreted ones), not [`luau`]'s, so that a price measured anew does not move where the collector steps: its points move what
-/// the counters see (an allocating fast call gives way to its C function while a step is due) and every memory reading a script
-/// takes. (Priced at [`luau`]'s, the parity bench's 24 new strings read -208 bytes: a step fell inside every round.)
 /// Number of leading opcode slots covering all Luau opcodes (`LOP__COUNT == 95`, bit 7 is `LUAU_INSN_COLD`).
 #[doc(hidden)]
 pub const ACTIVE_OP_SLOTS: usize = 96;
-
-#[inline]
-fn sum_op_counts(counts: &[u64; 256]) -> u64 {
-    let mut total: u64 = counts[..ACTIVE_OP_SLOTS].iter().sum();
-    if counts[ACTIVE_OP_SLOTS..].iter().fold(0u64, |acc, &v| acc | v) != 0 {
-        total += counts[ACTIVE_OP_SLOTS..].iter().sum::<u64>();
-    }
-    total
-}
 
 #[inline]
 fn sum_op_prices(counts: &[u64; 256], prices: &[f64; 256]) -> f64 {
@@ -4273,11 +4209,15 @@ fn sum_op_prices(counts: &[u64; 256], prices: &[f64; 256]) -> f64 {
     sum
 }
 
+/// The scripts' work as the collector's clock measures it: the counters at the prices the work clock had when the collector took
+/// this clock (an instruction 1.6 ns, a call 8.5 more, a fast call 2.3 more, an object 22, ...; a native module's instructions as
+/// interpreted ones), not [`luau`]'s, so that a price measured anew does not move where the collector steps: its points move what
+/// the counters see (an allocating fast call gives way to its C function while a step is due) and every memory reading a script
+/// takes. (Priced at [`luau`]'s, the parity bench's 24 new strings read -208 bytes: a step fell inside every round.)
 pub fn collector_work(c: &VmCounters) -> f64 {
     const CALLS: [usize; 2] = [20, 21];
     const FASTCALLS: [usize; 5] = [60, 68, 73, 74, 75];
-    let ops: u64 = sum_op_counts(&c.ops)
-        + if c.nativeops.iter().fold(0u64, |acc, &v| acc | v) != 0 { sum_op_counts(&c.nativeops) } else { 0 };
+    let ops: u64 = c.ops.iter().sum::<u64>() + c.nativeops.iter().sum::<u64>();
     let calls: u64 = CALLS.iter().map(|&op| c.ops[op] + c.nativeops[op]).sum();
     let fastcalls: u64 = FASTCALLS.iter().map(|&op| c.ops[op] + c.nativeops[op]).sum();
     1e-9 * (ops as f64 * 1.6
@@ -4826,11 +4766,9 @@ pub const VECTOR_UNIT: f64 = 10.0;
 /// [`INTERPRETED_OPS`]' call price and the C call read `Dot` at about 11 ns, as Studio's client (`Dot`, `Cross` and `Max` 9.4-12.2 ns
 /// whole) and the parity bench (Dot 11.7, Cross 12.0: held-out rows) do; the older call price (8.5 ns more a call) needed -9 here.
 pub const VECTOR_METHOD: f64 = 0.0;
-/// `Vector3:Lerp` and `:FuzzyEq` are still Luau functions of the engine (a host call each, src/lua/vector3.luau), charged on top of what
-/// they count, in seconds as the other `R.Charge` figures: Lerp nothing (the parity bench reads it at 14.9 ns whole, below what its
-/// calls count here: 22), FuzzyEq what Studio's rig frame read over the counts then (the bridge_ops probe, a match place's client,
-/// three runs, six readings each: 35.9 ns against 19.3; no bench row)
-pub const VECTOR_LERP: f64 = 0.0;
+/// `Vector3:FuzzyEq` is still a Luau function of the engine (a host call, src/lua/vector3.luau), charged on top of what it counts, in
+/// seconds as the other `R.Charge` figures: what Studio's rig frame read over the counts then (the bridge_ops probe, a match place's
+/// client, three runs, six readings each: 35.9 ns against 19.3; no bench row)
 pub const VECTOR_FUZZY_EQ: f64 = 16.5e-9;
 /// An InstanceHandle's `:Get()` of an instance and `==` (lua/types.rs LInstanceHandle) beyond what their calls count, fitted on
 /// the parity bench's fit rows (a rendered 0.747 client of a game's match place, six sessions; each row's fastest, as these rows

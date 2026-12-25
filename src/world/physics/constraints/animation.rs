@@ -58,7 +58,6 @@ fn pull(step: &Step<'_>, pair: &Pair, gains: Gains, axes: [(super::super::rows::
     let frequency = std::f32::consts::TAU * 60.0 * gains.strength;
     for (row, error) in axes {
         let response = pair.response(step, &row);
-        if response <= 0.0 { continue; }
         let (stiffness, damping) = (frequency * frequency / response, 2.0 * gains.damping * frequency / response);
         if let Some(row) = pair.spring(step, row, error, stiffness, damping, gains.limit) { rows.push(row); }
     }

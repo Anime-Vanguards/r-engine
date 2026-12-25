@@ -254,7 +254,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
         None => "no source text: figures only".to_string(),
     };
     let scroll = if order.len() > list_height { format!("{}-{} of {}", fmt::grouped((list.offset + 1) as f64), fmt::grouped((list.offset + list_height).min(order.len()) as f64), fmt::grouped(order.len() as f64)) } else { String::new() };
-    let block = kit::bottom(kit::note_right(kit::panel(theme, crate::model::short_module(&module), &note, true), theme, &scroll), super::legend(app, theme, area.width));
+    let block = kit::note_right(kit::panel(theme, crate::model::short_module(&module), &note, true), theme, &scroll).title_bottom(super::legend(app, theme, area.width));
     let inner = kit::draw_panel(buf, parts[0], block);
     // columns: line, the metric's own and total, the heat bar, then the other kinds the profile has, then the code
     let has_total = matches!(metric, crate::metric::Metric::Work | crate::metric::Metric::Insns | crate::metric::Metric::Time);

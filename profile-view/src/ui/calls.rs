@@ -31,7 +31,7 @@ enum Row {
 
 /// The function in the middle: the one the views follow (picked here or in another view), else the hottest
 pub fn center(app: &App) -> Option<u32> {
-    app.focus.map(|f| f.func).or(app.calls.center).or_else(|| hot(app).first().map(|r| r.func))
+    app.focus.map(|f| f.func).or_else(|| hot(app).first().map(|r| r.func))
 }
 
 fn rows(app: &App, func: u32) -> (Vec<Row>, usize) {
@@ -129,7 +129,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     }
     title.push(Span::raw(" "));
     let title = Line::from(title);
-    let inner = kit::draw_panel(buf, parts[1], kit::bottom(kit::panel_line(theme, title, false), super::legend(app, theme, area.width)));
+    let inner = kit::draw_panel(buf, parts[1], kit::panel_line(theme, title, false).title_bottom(super::legend(app, theme, area.width)));
     let figure = |label: &str, value: f64| vec![Span::styled(format!("{label} "), Style::new().fg(theme.muted)), Span::styled(fmt::value(unit, value), Style::new().fg(theme.ink).add_modifier(Modifier::BOLD)), Span::styled(format!(" {}", fmt::share(value, run_total)), Style::new().fg(theme.ink2))];
     let mut spans = figure("own", stat.own);
     spans.push(Span::raw("     "));
@@ -207,14 +207,12 @@ pub fn key(app: &mut App, key: Key) {
             };
             if let Some(target) = target {
                 app.calls.history.push(func);
-                app.calls.center = Some(target);
                 app.calls.list.selected = 0;
                 app.focus = Some(Focus { func: target, line: None });
             }
         }
         Key::Esc | Key::Backspace | Key::Left => {
             if let Some(previous) = app.calls.history.pop() {
-                app.calls.center = Some(previous);
                 app.calls.list.selected = 0;
                 app.focus = Some(Focus { func: previous, line: None });
             }
@@ -258,7 +256,6 @@ pub fn find(app: &mut App, query: &str) -> bool {
         if let Some(current) = center(app) {
             app.calls.history.push(current);
         }
-        app.calls.center = Some(func);
         app.calls.list.selected = 0;
         app.focus = Some(Focus { func, line: None });
         return true;

@@ -3,8 +3,6 @@
 //! a host's touch buttons.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::services::query::ClassFilterInWorld as _;
@@ -20,8 +18,7 @@ use rbx_dom_weak::types as dom;
 use super::context_actions::{self, TouchButtons};
 use crate::{
     Engine, InstanceId, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    lua as engine_lua, scheduler, test_script,
     value::Value,
 };
 
@@ -57,26 +54,12 @@ impl Run {
 
     /// [`Run::script`] with a host function as the global `name`
     fn script_with(&self, source: &str, seconds: f64, global: Option<(&str, LuaFunction)>) {
-        let script = {
-            let mut state = self.engine.state.borrow_mut();
-            let class = self.engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &self.engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&self.lua, &self.engine, script).expect("environment");
+        let env = test_script::environment(&self.lua, &self.engine);
         if let Some((name, function)) = global {
             env.raw_set(name, function).expect("global");
         }
         let source = format!("local CAS = game:GetService('ContextActionService') local Sink, Pass = Enum.ContextActionResult.Sink, Enum.ContextActionResult.Pass local function H(Tag, Result) return function(_, State) print(Tag .. ':' .. State.Name) return Result end end {source}");
-        let function = self.lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&self.lua, &self.engine, function, LuaMultiValue::new()).expect("call");
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("test script failed: {message}");
-        }
-        let now = self.engine.state.borrow().sched.now;
-        scheduler::run_until(&self.lua, &self.engine, now + seconds).unwrap();
-        if let Err(message) = call.finish(&self.lua, &self.engine) {
-            panic!("test script failed: {message}");
-        }
+        test_script::run_script_in(&self.lua, &self.engine, &source, env, seconds);
     }
 
     /// An InputObject of a device

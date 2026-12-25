@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { CORRECTIONS, ROOT, MANIFESTS, PLATFORMS, REPOSITORY, args, command, corrections, isMain, realPath, sourceText, version } from "./common.mjs";
 import { licenses, normalPackages } from "./licenses.mjs";
 import { DOCUMENTS, DOCUMENT_MODE, EXECUTABLE_MODE, checkArchive, crc32, readZip, zip } from "./package.mjs";
-import { RENAMED, canaryAssets, canaryNotes, notes } from "./notes.mjs";
+import { canaryAssets, canaryNotes, notes } from "./notes.mjs";
 // The choice of the dry run a tag publishes from has tests of its own, run with these
 import "./dry-run.test.mjs";
 import "./nightly.test.mjs";
@@ -531,41 +531,6 @@ test("release and canary notes print a commit's corrected subject by its full SH
 	assert(canary.includes("- 2 commits since v0.1.0"));
 	assert(canary.includes("- Third change\n- What the placeholder changed\n"));
 	assert.doesNotMatch(canary, /- yes\n|What it changed|Not a commit here/);
-});
-
-test("the first release after the rename and the canary before it open with docs/renamed.md as a Renamed section", (t) => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-release-renamed-"));
-	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-	const run = (program, argv) => command(program, argv, { cwd: root });
-	const git = (...argv) => run("git", argv).trim();
-	git("init", "--quiet");
-	git("config", "user.name", "Release tests");
-	git("config", "user.email", "release-test");
-	git("config", "core.autocrlf", "false");
-	git("commit", "--quiet", "--allow-empty", "-m", "Before the rename");
-	git("tag", "v0.1.0");
-	const before = git("rev-parse", "HEAD");
-	fs.mkdirSync(path.join(root, "docs"));
-	fs.writeFileSync(path.join(root, RENAMED), "# Renamed: old is now new\r\n\r\nThe old names and the new.\r\n\r\n| Old | New |\r\n|---|---|\r\n| `old` | `new` |\r\n");
-	git("add", RENAMED);
-	git("commit", "--quiet", "-m", "Rename");
-	const renamed = git("rev-parse", "HEAD");
-	const built = "2026-11-16T01:42:09Z";
-	const section = "## Renamed\n\nThe old names and the new.\n\n| Old | New |\n|---|---|\n| `old` | `new` |\n\n";
-	// a canary of main after the rename, whose latest release is from before it, prints the section first
-	assert(canaryNotes(renamed, built, run, new Map()).startsWith(section));
-	git("tag", "v0.2.0");
-	git("commit", "--quiet", "--allow-empty", "-m", "After the release");
-	git("tag", "v0.3.0");
-
-	// the first release with the file prints it first, below the title, without the file's own title
-	const first = notes("0.2.0", run, new Map());
-	assert(first.startsWith(`# r-engine v0.2.0\n\n${section}- Rename\n`), first.slice(0, 200));
-	assert.doesNotMatch(first, /Renamed: old is now new/);
-	// a release or canary whose previous release has the file, and a tree without it, carry none
-	for (const output of [notes("0.3.0", run, new Map()), notes("0.1.0", run, new Map()), canaryNotes(git("rev-parse", "v0.3.0"), built, run, new Map()), canaryNotes(before, built, run, new Map())]) {
-		assert.doesNotMatch(output, /## Renamed/);
-	}
 });
 
 test("the corrections file is JSON data of full SHAs to one-line subjects, and the committed one corrects e6be7da", (t) => {

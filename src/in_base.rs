@@ -68,7 +68,7 @@ pub struct Options {
     /// else the current directory. None: the current directory.
     pub project: Option<PathBuf>,
     /// The places whose clients pay more than r-engine's default prices (a Text write's localization lookup, a match place's
-    /// geometry writes): cost.rs's list, plus `R_ENGINE_LOCALIZED_PLACES` / `R_ENGINE_MATCH_PLACES` on a command line (launch.rs)
+    /// geometry writes): none, plus `R_ENGINE_LOCALIZED_PLACES` / `R_ENGINE_MATCH_PLACES` on a command line (launch.rs)
     pub place_prices: cost::PlacePrices,
     /// A sub-frame timing check's probe (`r-engine record --timing-check`, record/run.rs): the in-frame clock runs on this many
     /// times the modelled work (a faster client below 1, a slower one above) and is never frozen (a frozen run's wall clock

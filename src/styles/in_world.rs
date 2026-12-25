@@ -39,15 +39,11 @@ pub fn non_interactable(state: &State, names: &Names, reflection: &Reflection, i
     false
 }
 
-/// Before a change of `name` notifies (instance.rs notify_changed): a change of a GuiObject's Interactable changes the GuiState of it
+/// Before a change of Interactable notifies (instance.rs notify_changed): a change of a GuiObject's changes the GuiState of it
 /// and of the GuiObjects below it no further one holds back, each firing Changed "GuiState" before Interactable's own (measured,
 /// tools/parity/probes/style_signals.luau "Interactable true": GuiState, then Interactable)
 #[doc(hidden)]
-pub fn before_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
-    // (every changed write passes here: one compare for any other property)
-    if state.styles.names.as_ref().is_none_or(|names| names.interactable != name) {
-        return;
-    }
+pub fn before_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, old: Option<&Value>) {
     let Some(names) = state.styles.names else { return };
     if !reflection.class(state.dom.at(id).class).is_a(names.gui_object) {
         return;

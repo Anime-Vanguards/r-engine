@@ -37,11 +37,8 @@ pub mod animation {
         pub mod in_services;
         #[allow(unused_imports)] pub(crate) use crate::animation::members::in_services::install;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::services::in_anim::method;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::Behaviors;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::none;
     }
     pub mod source {
@@ -52,7 +49,6 @@ pub mod animation {
         pub use crate::animation::source::in_services::animation_clip;
         pub use crate::animation::source::in_services::sequence;
         #[allow(unused_imports)] pub(crate) use crate::content_id;
-        #[allow(unused_imports)] pub(crate) use r_engine_anim::animation::clip::EngineTree;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::animation::clip::Tree;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
@@ -62,7 +58,6 @@ pub mod animation {
     #[allow(unused_imports)] pub(crate) use crate::animation::in_services::fetched;
     pub use crate::animation::in_services::install;
     #[allow(unused_imports)] pub(crate) use crate::animation::in_services::load_engine_track;
-    pub use crate::animation::in_services::preload;
     pub use crate::animation::in_services::step;
     #[allow(unused_imports)] pub(crate) use crate::instance as core;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::animation::clip::priority_rank;
@@ -94,6 +89,7 @@ pub mod derived {
     pub use r_engine_world::derived::in_world;
 }
 pub mod dom {
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::cframe_bits_eq;
     pub use r_engine_engine::dom::*;
     pub use r_engine_world::dom::in_world;
 }
@@ -138,7 +134,6 @@ pub mod gui {
             #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
             #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
             #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-            #[allow(unused_imports)] pub(crate) use r_engine_engine::gui::layout::Layout;
             #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
             #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::GetterFn;
         }
@@ -173,16 +168,21 @@ pub mod gui {
         pub use r_engine_gui::gui::layout::install::pages;
         pub use r_engine_gui::gui::layout::install::resize_screen;
         pub use r_engine_gui::gui::layout::install::set_focused_box;
-        pub use r_engine_gui::gui::layout::install::set_track_churn;
         pub use r_engine_gui::gui::layout::install::start;
         pub use r_engine_gui::gui::layout::install::stats_snapshot;
-        pub use r_engine_gui::gui::layout::install::take_churn;
         pub use r_engine_gui::gui::layout::install::topbar_moved;
         pub use r_engine_gui::gui::layout::install::turn_page;
         pub use r_engine_gui::gui::layout::install::turn_page_by;
         pub use r_engine_gui::gui::layout::install::update_all;
         pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::gui::layout::ids::Ids;
+    }
+    pub mod styled {
+        pub use r_engine_engine::gui::styled::*;
+        pub use r_engine_gui::gui::styled::in_gui;
+        pub use r_engine_gui::gui::styled::in_gui::PartRef;
+        pub use r_engine_gui::gui::styled::in_gui::part_get;
+        pub use r_engine_gui::gui::styled::in_gui::seen_ref_get;
     }
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
@@ -296,7 +296,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::sendable::in_engine::Making;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::sendable::in_engine::SMsg;
         pub use r_engine_kinds::loopback::sendable::*;
     }
@@ -359,8 +359,7 @@ pub mod lua {
         pub mod in_services;
         pub use crate::lua::builtins::in_services::coroutine_function;
         pub use crate::lua::builtins::in_services::output_function;
-        pub use crate::lua::builtins::in_services::require_function;
-        
+        #[allow(unused_imports)] pub(crate) use crate::lua::builtins::in_services::require_function;
         #[allow(unused_imports)] pub(crate) use crate::lua::cfunction;
     }
     pub mod cfunction;
@@ -383,8 +382,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::handler_ran;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::handler_thread;
-        #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::handler_thread_lazy;
-        #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::memory_categories_active;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::memory_category_from;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::missing_child;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_services::reuse_thread;
@@ -396,6 +393,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::globals::in_engine::Call;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::globals::in_kinds::MEMORY_CATEGORIES_SET;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::globals::in_kinds::memory_categories_set;
     }
     #[doc(hidden)]
     pub mod in_services;
@@ -468,7 +466,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Ret;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise_plain;
+        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::values;
     }
     pub mod modules {
@@ -497,7 +495,6 @@ pub mod lua {
         }
         #[allow(unused_imports)] pub(crate) use crate::dom::flags;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_services::materialize;
-        pub use crate::lua::modules::in_services::compile;
         pub use crate::lua::modules::in_services::compile_for_loadmodule;
         pub use crate::lua::modules::in_services::compile_in;
         pub use crate::lua::modules::in_services::compile_named;
@@ -619,7 +616,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::lock_metatable;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise_at_caller;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise_plain;
     }
     pub mod users {
         pub use r_engine_script::lua::users::*;
@@ -641,13 +637,11 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_services;
         pub use crate::lua::vms::in_services::studio_globals;
-        pub use r_engine_anim::lua::vms::in_anim::received;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
+    pub use crate::lua::cfunction::over_rust as named;
     pub use crate::lua::in_services::library_function;
-    pub use crate::lua::in_services::named;
     pub use crate::lua::in_services::wrapped;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_fn;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_unit;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val;
@@ -706,7 +700,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -941,10 +934,8 @@ pub mod scheduler {
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Ran;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Report;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Rounds;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::TimerFlush;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::end_handler_sample;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::pack_outcome_for;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::signal_key;
     #[allow(unused_imports)] pub(crate) use r_engine_base::signal::in_base::SignalId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
@@ -1143,7 +1134,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::RUNNING;
     }
     pub use r_engine_anim::world::in_anim;
-    pub use r_engine_sound::world::in_sound;
     pub mod interact {
         pub use r_engine_sound::world::interact::*;
         #[doc(hidden)]
@@ -1451,6 +1441,7 @@ pub mod world {
         pub use r_engine_anim::world::sound::in_anim::resume;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::world::sound::in_engine::copy_read;
     }
     pub mod terrain {
         pub use r_engine_anim::world::terrain::in_anim;
@@ -1468,7 +1459,6 @@ pub mod world {
         pub use r_engine_sound::world::terrain::in_sound::crater;
         pub use r_engine_sound::world::terrain::in_sound::fill_guard;
         pub use r_engine_sound::world::terrain::in_sound::version;
-        pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         pub use r_engine_sound::world::terrain::in_sound::written_steps;
     }
     pub mod terrain_cells {

@@ -14,12 +14,7 @@ pub fn shown_brick_color(value: &Value) -> Option<dom::Color3> {
 }
 
 #[doc(hidden)]
-pub fn raw_set(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, value: Value) {
-    core::raw_set(state, reflection, hooks, id, name, value);
-}
-
-#[doc(hidden)]
-pub fn color_view(wrapper: &mut DeriveWrapper, class_name: &str, name: &str, source: &str, reflection: &Reflection, nearest: fn(Option<&Value>) -> Value) {
+pub fn color_view(views: &mut DerivedViews, derive: &mut DeriveFn, class_name: &str, name: &str, source: &str, reflection: &Reflection, nearest: fn(Option<&Value>) -> Value) {
     let read: ReadFn = Rc::new(nearest);
     let source_id = reflection.name_id(source);
     // (a part's Color holds n / 255; a GUI object's Color3 takes the BrickColor's Color as it reads: a reset of BorderColor leaves
@@ -31,5 +26,5 @@ pub fn color_view(wrapper: &mut DeriveWrapper, class_name: &str, name: &str, sou
             raw_set(state, reflection, hooks, id, source, Value::Color3(color));
         }
     });
-    (wrapper.derive)(wrapper.views, class_name, name, source, ViewEvents::EveryBefore, read, write);
+    derive(views, class_name, name, source, ViewEvents::EveryBefore, read, write);
 }

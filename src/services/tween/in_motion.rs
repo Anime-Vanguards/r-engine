@@ -18,7 +18,7 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
     // Fast path: when every owned property has a precomputed `FastWrite` and `target` matches its
     // recorded class and is not a `BUNDLE_ROOT`, lerp + coerce + `script_set_property_planned`
     // directly while borrowing `tweens` (zero heap allocations, zero Lua calls).
-    {
+    let (target, eased) = {
         let shared = tweens.borrow();
         let data = &shared.data[&tween];
         let Some(target) = data.target else { return Ok(()) };
@@ -60,22 +60,17 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
             });
             return Ok(());
         }
-    }
+        (target, eased)
+    };
     // Slow path (CFrame, setter properties, aliases, or unrevealed BUNDLE_ROOT): drop `tweens`
     // borrow before invoking `assign` with cached Lua key strings.
     enum SlowEntry {
         Rust(LuaValue, Kind, NumberKind, Value, Value),
         CFrame(LuaValue, LuaValue, LuaValue),
     }
-    let (target, eased, entries) = {
+    let entries = {
         let shared = tweens.borrow();
         let data = &shared.data[&tween];
-        let Some(target) = data.target else { return Ok(()) };
-        let eased = match end {
-            Some(End::Goal) => 1.0,
-            Some(End::Start) => 0.0,
-            None => ease_fast(alpha.unwrap_or(0.0), data.style, data.direction),
-        };
         let start = data.start.as_deref().unwrap_or(&[]);
         let mut entries = Vec::new();
         owned.for_each(|index| {
@@ -95,7 +90,7 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
                 entries.push(SlowEntry::Rust(p.key.clone(), p.kind, p.number, from, goal));
             }
         });
-        (target, eased, entries)
+        entries
     };
     for entry in entries {
         let (key, value) = match entry {
@@ -113,16 +108,11 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
 /// One step of a playing or delayed tween (`delayed`: its PlaybackState reads Delayed).
 /// Returns whether the tween stays active in the step list.
 fn step_tween(lua: &Lua, engine: &Rc<Engine>, states: States, tweens: &Shared, tween: InstanceId, delayed: bool, delta: f64) -> LuaResult<bool> {
-    let (owned, count, in_delay, needs_start) = {
+    let (owned, in_delay, needs_start) = {
         let shared = tweens.borrow();
         let Some(data) = shared.data.get(&tween) else { return Ok(false) };
-        (Owned::collect(&shared, tween, data), data.properties.len(), data.phase == Some(TweenPhase::Delay), data.start.is_none())
+        (Owned::collect(&shared, tween, data), data.phase == Some(TweenPhase::Delay), data.start.is_none())
     };
-    if owned.is_empty() && count > 0 {
-        // (not reached: Play() takes a tween's properties, and the Play() that takes another's last one unlists that one)
-        finish_item(engine, states, tween, states.cancelled);
-        return Ok(false);
-    }
     // The delay's leftover time is dropped; this step writes nothing
     if in_delay {
         let (done, needs_start) = {
@@ -311,7 +301,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let style = enum_arg(lua, engine, args, 2, "EasingStyle")?;
             let direction = enum_arg(lua, engine, args, 3, "EasingDirection")?;
             if let Some(message) = unsupported_style(engine, style, "TweenService:GetValue") {
-                return raise_plain(message);
+                return raise(message);
             }
             let reflection = &engine.reflection;
             let value = ease(alpha, &reflection.enum_item_info(style).name, &reflection.enum_item_info(direction).name);
@@ -374,7 +364,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     Ok(values([value(&moved)?, value(&speeds)?]))
                 }
                 // (a Studio 0.751 play test's client's words for a string: tools/parity/probes/studio_tween_service_curves.luau)
-                _ => raise_plain(format!(
+                _ => raise(format!(
                     "Unsupported type ({}) for argument #1 in TweenService.SmoothDamp. SmoothDamp supports number, Vector2, Vector3, and CFrame.",
                     typeof_value(engine, args.get(1))
                 )),

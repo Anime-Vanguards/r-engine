@@ -14,21 +14,7 @@ use std::{
 
 use serde_json::Value as Json;
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let root = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(root.join("empty")).unwrap();
-    root
-}
-
-/// The built `r-engine` in `root`, with none of the environment's profiles or guards
-fn r_engine(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.current_dir(root);
-    for name in ["R_ENGINE_PROFILE", "R_ENGINE_PROFILE_OUT", "R_ENGINE_PROFILE_COUNTERS", "R_ENGINE_SCRIPT_TIMEOUT", "R_ENGINE_MAX_WALL_SECONDS", "R_ENGINE_MAX_SCRIPT_TIMEOUTS", "R_ENGINE_PARENT_WATCH", "R_ENGINE_HW_COUNTERS"] {
-        command.env_remove(name);
-    }
-    command
-}
+use crate::common::{r_engine, same_recording, scratch};
 
 fn try_existing(root: &Path, path: &Path, out: &str, extra: &[&str], hw: bool) -> (Output, Json) {
     let mut command = r_engine(root);
@@ -561,23 +547,7 @@ fn a_profile_of_every_kind_leaves_a_recording_as_it_was() {
     let profile: Json = serde_json::from_str(&std::fs::read_to_string(root.join("profiled-profile").join("profile.json")).unwrap()).unwrap();
     assert!(profile["alloc"]["rehash"]["events"].as_u64().unwrap() > 0, "the tables grew under the profile");
     assert!(profile["heap"]["snapshots"].as_array().unwrap().iter().any(|snapshot| snapshot["tables"]["count"].as_u64().unwrap() > 400));
-    let mut files: Vec<String> = std::fs::read_dir(&plain).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    files.sort();
-    assert!(files.iter().any(|file| file == "events.json") && files.iter().any(|file| file == "playback.json"), "{files:?}");
-    for file in &files {
-        let (a, b) = (std::fs::read(plain.join(file)).unwrap(), std::fs::read(profiled.join(file)).unwrap());
-        if file == "summary.json" {
-            // (the summary names the folder it was written to)
-            let strip = |bytes: &[u8]| -> Json {
-                let mut summary: Json = serde_json::from_slice(bytes).unwrap();
-                summary.as_object_mut().unwrap().remove("out");
-                summary
-            };
-            assert_eq!(strip(&a), strip(&b), "summary.json");
-        } else {
-            assert!(a == b, "{file} differs with --profile all");
-        }
-    }
+    same_recording(&plain, &profiled, "events.json", "--profile all");
     // what a run prints: the clock and the heap read the same
     assert!(quiet.as_array().unwrap().len() >= 20, "{quiet}");
     assert_eq!(quiet, watched);

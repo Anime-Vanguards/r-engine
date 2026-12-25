@@ -1,8 +1,7 @@
-//! RBXScriptSignal / RBXScriptConnection state with Roblox's deferred event semantics (port of
-//! `runtime/engine/signal.luau`). Firing queues one fresh thread per connected handler (and
-//! resumes threads blocked in :Wait()) at the next resumption point. Measured in Studio: handlers
-//! run newest first; :Once() and :Wait() are part of the same chain (with Connect A, B, C, then
-//! Once, then Wait, a fire resumes Wait, Once, C, B, A).
+//! RBXScriptSignal / RBXScriptConnection state with Roblox's deferred event semantics. Firing queues one
+//! fresh thread per connected handler (and resumes threads blocked in :Wait()) at the next resumption
+//! point. Measured in Studio: handlers run newest first; :Once() and :Wait() are part of the same chain
+//! (with Connect A, B, C, then Once, then Wait, a fire resumes Wait, Once, C, B, A).
 //!
 //! Storage is reused: a disconnected connection's slot and a freed instance's signal slots go
 //! back to a free list, so a session that builds and destroys UIs for hours holds what its live
@@ -186,7 +185,6 @@ impl Signals {
         self.disconnect_all(id);
         let signal = &mut self.signals[id as usize];
         signal.name = Str::default();
-        signal.handlers = Vec::new();
         signal.shared = SignalId::MAX;
         signal.flags = 0;
         self.frozen.retain(|&(frozen, _)| frozen != id);
@@ -489,7 +487,7 @@ impl Signals {
     }
 
     /// For a connection handler about to run: whether it is still connected (a :Once()
-    /// connection disconnects here, as RunHandler does), its callback and its signal.
+    /// connection disconnects here), its callback and its signal.
     pub fn begin_handler(&mut self, connection: ConnectionId) -> Option<(mlua::Function, SignalId)> {
         let data = self.connection(connection)?;
         let (once, fired, held, signal) = (data.once, data.fired, data.callback.clone(), data.signal);

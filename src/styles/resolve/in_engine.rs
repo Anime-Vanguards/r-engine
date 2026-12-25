@@ -171,8 +171,6 @@ impl RunningSet {
         self.live == 0
     }
 
-    #[allow(dead_code)]
-    #[inline]
     pub fn len(&self) -> usize {
         self.live
     }

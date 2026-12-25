@@ -140,9 +140,6 @@ fn every_switch_read_is_tracked() {
         }
     }
     files.sort();
-    // Two controller switches being migrated on separate branches: report-only solely while
-    // not yet in `Key` (once added to `Key`, `Key::from_name` matches first and enforces strictly).
-    const PENDING_MIGRATION: &[&str] = &["R_ENGINE_CONTROLLER_DISC_F32", "R_ENGINE_CONTROLLER_RAMP_DT"];
     let mut problems = Vec::new();
     for file in files {
         let relative = file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
@@ -167,12 +164,6 @@ fn every_switch_read_is_tracked() {
                             "src/{relative}:{}: {variable} read past env_track -> replace with env_track::{read_fn}(Key::{variable}) (or env_track::{cached_fn}(Key::{variable}, &CELL, ...))",
                             index + 1
                         )),
-                        Some(variable) if PENDING_MIGRATION.contains(&variable) => {
-                            eprintln!(
-                                "env_track (pending migration): src/{relative}:{}: {variable} not yet migrated -> add `{variable},` in name order to `keys!` in src/env_track.rs and read via env_track::{read_fn}(Key::{variable}) (or env_track::{cached_fn}(Key::{variable}, &CELL, ...))",
-                                index + 1
-                            );
-                        }
                         Some(variable) if variable.starts_with("R_ENGINE_") || variable.starts_with("R_INTERFACE_") => problems.push(format!(
                             "src/{relative}:{}: {variable} is untracked -> add `{variable},` in name order to `keys!` in src/env_track.rs (or to `PROCESS` if process-only) and read via env_track::{read_fn}(Key::{variable}) (or env_track::{cached_fn}(Key::{variable}, &CELL, ...))",
                             index + 1

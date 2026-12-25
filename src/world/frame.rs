@@ -24,6 +24,8 @@ pub use in_project::{orthonormalized_within, stored_rotation};
 pub use in_kinds::{affine_of, cframe_value, to_affine, vector_of};
 pub use in_engine::goal_rotation;
 pub use in_physics::{stored_transform, translation};
+#[doc(hidden)]
+pub use in_physics::mat3_of_rows;
 
 /// A simulated part's rotation after one more physics step that doesn't turn it: R (3 − RᵀR) / 2, which takes out what R is off from
 /// a rotation, worked out in double and kept in float32. The entries near 1 move by a float step at most and the small ones settle over
@@ -66,7 +68,14 @@ pub fn part_degrees(degrees: Vec3) -> Vec3 {
     Vec3::new(round(degrees.x), round(degrees.y), round(degrees.z))
 }
 
-/// The rotation an Orientation write makes of degrees (Ry * Rx * Rz): [`from_degrees`] "YXZ".
+/// The rotation a part's or an attachment's Orientation write makes of its degrees (Ry * Rx * Rz; a Rotation write's is
+/// [`from_rotation_xyz`]): each angle times float32 pi over 180, in that order, into the datatype's own Euler constructor
+/// (lune_roblox's float32::from_euler, which CFrame.fromOrientation and CFrame.Angles call with the radians a script gives).
+/// Measured to the bit on a 0.747 playing client and a server, two sessions each (2026-12-03, 200 writes of each from -400 to 400
+/// degrees, the quarter turns and 89.99 / 90.01 among them): `fromOrientation(math.rad(x), ...)` of the same degrees matches 52 of
+/// the 200 part writes, this 200 (glam's Mat3 products of degrees times pi / 180 matched 44).
+/// (The two write the two orders out, operation for operation: lune's sparse product cost a part's Orientation write 13 % more
+/// instructions; frame::tests::degrees_match_the_euler_constructor holds them to it.)
 pub fn from_orientation(degrees: Vec3) -> Mat3 {
     let (sx, cx, sy, cy, sz, cz) = sines(degrees);
     // (float32::from_euler("YXZ") written out: (Ry Rx) Rz with its sparse product's terms, in its order)
@@ -85,38 +94,13 @@ fn sines(degrees: Vec3) -> (f32, f32, f32, f32, f32, f32) {
     (x.sin(), x.cos(), y.sin(), y.cos(), z.sin(), z.cos())
 }
 
-/// The rotation a part's or an attachment's Orientation ("YXZ") or Rotation ("XYZ") write makes of its degrees: each angle times
-/// float32 pi over 180, in that order, into the datatype's own Euler constructor (lune_roblox's float32::from_euler, which
-/// CFrame.fromOrientation and CFrame.Angles call with the radians a script gives). Measured to the bit on a 0.747 playing client and
-/// a server, two sessions each (2026-12-03, 200 writes of each from -400 to 400 degrees, the quarter turns and 89.99 / 90.01 among
-/// them): `fromOrientation(math.rad(x), ...)` of the same degrees matches 52 of the 200 part writes, this 200 (glam's Mat3 products
-/// of degrees times pi / 180 matched 44).
-/// ([`from_orientation`] and [`from_rotation_xyz`] write the two orders out, operation for operation: lune's sparse product cost
-/// a part's Orientation write 13 % more instructions; frame::tests::degrees_match_the_euler_constructor holds them to it.)
-pub fn from_degrees(order: &str, degrees: Vec3) -> Mat3 {
-    match order {
-        "YXZ" => from_orientation(degrees),
-        "XYZ" => from_rotation_xyz(degrees),
-        _ => {
-            let radians = |angle: f32| angle * std::f32::consts::PI / 180.0;
-            mat3_of_rows(lune_roblox::datatypes::types::float32::from_euler(order, radians(degrees.x), radians(degrees.y), radians(degrees.z)))
-        }
-    }
-}
-
-/// A rotation of rows as glam's (column-major) matrix
-#[doc(hidden)]
-pub fn mat3_of_rows(rows: [[f32; 3]; 3]) -> Mat3 {
-    Mat3::from_cols(Vec3::new(rows[0][0], rows[1][0], rows[2][0]), Vec3::new(rows[0][1], rows[1][1], rows[2][1]), Vec3::new(rows[0][2], rows[1][2], rows[2][2]))
-}
-
 /// `CFrame:ToEulerAnglesXYZ()` in degrees (Rx * Ry * Rz), as [`orientation`] decomposes
 pub fn rotation_xyz(matrix: &Mat3) -> Vec3 {
     let (x, y, z) = lune_roblox::datatypes::types::float32::to_euler("XYZ", &rows_of(matrix));
     Vec3::new(x.to_degrees(), y.to_degrees(), z.to_degrees())
 }
 
-/// The rotation a Rotation write makes of degrees (Rx * Ry * Rz): [`from_degrees`] "XYZ".
+/// The rotation a Rotation write makes of degrees (Rx * Ry * Rz), measured with [`from_orientation`].
 pub fn from_rotation_xyz(degrees: Vec3) -> Mat3 {
     let (sx, cx, sy, cy, sz, cz) = sines(degrees);
     // (float32::from_euler("XYZ") written out: (Rx Ry) Rz with its sparse product's terms, in its order)
@@ -126,14 +110,6 @@ pub fn from_rotation_xyz(degrees: Vec3) -> Mat3 {
         [b10 * cz + cx * sz, b10 * -sz + cx * cz, -sx * cy],
         [b20 * cz + sx * sz, b20 * -sz + sx * cz, cx * cy],
     ])
-}
-
-/// `CFrame.fromMatrix(position, right, up)`: the back vector completes them, as Roblox does.
-pub fn from_axes(position: Vec3, right: Vec3, up: Vec3) -> Affine3A {
-    let right = right.normalize_or(Vec3::X);
-    let back = right.cross(up).normalize_or(Vec3::Z);
-    let up = back.cross(right);
-    Affine3A::from_mat3_translation(Mat3::from_cols(right, up, back), position)
 }
 
 /// How short an Attachment's written axis may be, and the cross of its two axes, before the write is refused (studs)
@@ -219,15 +195,11 @@ pub fn with_goal_secondary_axis(transform: &Affine3A, secondary: Vec3) -> Affine
 /// 1e-4 off a unit axis along X), or the axis equals the SecondaryAxis it has, the frame stays as it was; else the axis less its
 /// part along X makes Y and Z = X x Y.
 pub fn with_secondary_axis(transform: &Affine3A, secondary: Vec3) -> Affine3A {
-    secondary_checked(transform, secondary, Vec3::from(transform.matrix3.x_axis))
-}
-
-/// [`with_secondary_axis`] with the axis its refusal is checked against: X, or the Axis a CFrame write gave ([`attachment_stored`])
-fn secondary_checked(transform: &Affine3A, secondary: Vec3, against: Vec3) -> Affine3A {
-    if against.cross(secondary).length() < AXIS_MIN || secondary == Vec3::from(transform.matrix3.y_axis) {
+    let x = Vec3::from(transform.matrix3.x_axis);
+    if x.cross(secondary).length() < AXIS_MIN || secondary == Vec3::from(transform.matrix3.y_axis) {
         return *transform;
     }
-    axes_frame(Vec3::from(transform.matrix3.x_axis), secondary, translation(transform))
+    axes_frame(x, secondary, translation(transform))
 }
 
 /// What an Attachment (a Bone too) stores when `written` is written to its CFrame over `held`: the written position, then its X
@@ -236,7 +208,7 @@ fn secondary_checked(transform: &Affine3A, secondary: Vec3, against: Vec3) -> Af
 /// client and a server, two sessions each (2026-12-03): 320 turned frames with scaled and leaning columns, 3,072 signed
 /// permutations with every sign of their zeros (fresh attachments, parented and not), zero, short, parallel, not-a-number and
 /// infinite columns over a turned frame (the position always taken: a zero matrix leaves the old rotation at the new position),
-/// all to the bit; its Orientation and Rotation writes store their rotation ([`from_degrees`]) the same way, and a WorldCFrame
+/// all to the bit; its Orientation and Rotation writes store their rotation ([`from_orientation`]) the same way, and a WorldCFrame
 /// write its parent's inverse times it ([`object_space`]). The SecondaryAxis's refusal is checked against the written X column made
 /// unit without float32's range, when the Axis took it, else against the X kept: an X column 1e20 long makes X zero (its length
 /// squared passes the range) and the Y column is still taken; a frame whose columns are 1e-3 or 1e-4 long is taken whole
@@ -265,7 +237,7 @@ pub fn attachment_store(held: &Affine3A, written: &Affine3A, world: Option<&Affi
     if against.cross(checked).length() < AXIS_MIN {
         return (turned, true);
     }
-    // (then as secondary_checked: the SecondaryAxis it has leaves the frame)
+    // (then as with_secondary_axis: the SecondaryAxis it has leaves the frame)
     if secondary == Vec3::from(turned.matrix3.y_axis) {
         return (turned, true);
     }

@@ -22,7 +22,7 @@ pub struct Shared {
     /// its callback again after each of those, also nil or a dropped value written to a key the table does not hold, a clear of
     /// an empty table and a nested update storing nothing there, but not after one that raised (measured, Studio 0.748, a
     /// playing client: two calls each; a failed increment, a write of a function, a nested update with an unstorable result,
-    /// one call). Update calls its callback again when it moved while the callback ran ([`update_commit`])
+    /// a read, a clone, a write to another table, one call). Update calls its callback again when it moved while the callback ran ([`update_commit`])
     #[doc(hidden)]
     pub version: Cell<u64>,
     #[doc(hidden)]

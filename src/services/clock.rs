@@ -26,12 +26,12 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Behaviors, GetterFn, SetterFn};
+use super::{Behaviors, GetterFn, SetterFn, cast_write};
 use crate::{
     Engine, NameId,
     derived::{ReadFn, ViewEvents, WriteFn},
     instance as core,
-    lua::{convert, raise},
+    lua::raise,
     value::Value,
 };
 
@@ -122,9 +122,7 @@ pub fn install(engine: &Rc<Engine>) {
         });
         behaviors.add_getter(lighting, time_of_day, getter);
         let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
-            let class = engine.state.borrow().dom.at(id).class;
-            let Some(info) = engine.reflection.class_property(class, time_of_day).cloned() else { return Ok(()) };
-            let Value::String(text) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            let Value::String(text) = cast_write(lua, engine, id, time_of_day, &value)? else { return Ok(()) };
             let next = match parse(text.as_bytes()) {
                 Ok(next) => next,
                 Err(message) => return raise(message),

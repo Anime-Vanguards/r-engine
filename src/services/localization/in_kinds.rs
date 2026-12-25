@@ -62,7 +62,8 @@ pub struct Entries {
 #[derive(Clone, Debug)]
 #[doc(hidden)]
 pub struct Group {
-    source: Bytes,
+    #[doc(hidden)]
+    pub source: Bytes,
     #[doc(hidden)]
     pub entries: Vec<Entry>,
 }

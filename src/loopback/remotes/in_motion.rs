@@ -1,6 +1,7 @@
 //! What the crate `motion` has of `loopback::remotes`, which itself is in `sync`
 
 use super::*;
+use crate::reflection::NameId;
 use crate::scheduler::DispatchKind;
 use crate::scheduler::JobTarget;
 use crate::signal::ConnectionId;
@@ -67,14 +68,7 @@ pub fn mapper<'a>(engine: &'a Engine, endpoint: &'a Endpoint, bridge: &'a Bridge
     }
 }
 
-#[inline]
-#[doc(hidden)]
-pub fn cached_callback(engine: &Engine, endpoint: &Endpoint) -> Option<NameId> {
-    endpoint.remotes.callback_id.get().or_else(|| engine.reflection.name_id(callback_name(endpoint.side)))
-}
-
-/// A connection was made to `signal` (lua/types.rs Connect): when it is a remote's event with events waiting, they go to
-/// this connection, in order. On the wrong side Connect is refused first (`OnServerEvent can only be used on the server`).
+/// A connection to `signal` is about to be made (lua/types.rs Connect): refused on the wrong side
 pub fn connecting(engine: &Engine, signal: SignalId) -> Result<(), Flow> {
     let Some(endpoint) = engine.loopback() else { return Ok(()) };
     let label = engine.state.borrow().signals.get(signal).label.clone();
@@ -132,7 +126,7 @@ pub fn callback_name(side: Side) -> &'static str {
 /// point is no script's); its outcome goes back to the caller ([`answered`]) when it ends
 #[doc(hidden)]
 pub fn run_callback(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, call: u32, args: &[Wire]) -> LuaResult<()> {
-    let Some(name) = cached_callback(engine, endpoint) else { return Ok(()) };
+    let Some(name) = endpoint.remotes.callback_id.get() else { return Ok(()) };
     let Some(LuaValue::Function(callback)) = engine.state.borrow().dom.at(remote).callback(name).cloned() else { return Ok(()) };
     let map = mapper(engine, endpoint, bridge);
     // (a server's answer goes back to the client that called)
@@ -165,16 +159,16 @@ pub fn run_callback(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bri
         let callback = callback.clone();
         move || engine.state.borrow().dom.get(remote).and_then(|instance| instance.callback(name)).is_some_and(|value| matches!(value, LuaValue::Function(held) if *held == callback))
     };
-    bindable::run_own(lua, engine, instance_value(lua, engine, remote)?, callback, finished, arguments, false, &current)
+    bindable::run_own(lua, engine, instance_value(lua, engine, remote)?, callback, finished, arguments, &current)
 }
 
 /// A callback's outcome goes back to its caller (results as arguments go, an error as its text; a server's to the client `to`)
-fn answered(lua: &Lua, engine: &Rc<Engine>, call: u32, ok: bool, mut results: LuaMultiValue, to: To) -> LuaResult<()> {
+fn answered(lua: &Lua, engine: &Rc<Engine>, call: u32, ok: bool, results: LuaMultiValue, to: To) -> LuaResult<()> {
     let Some(endpoint) = engine.loopback() else { return Ok(()) };
     let result = if ok {
         // (the results alone are the frame their tables' copy starts above: wire.rs)
         let height = results.len();
-        wire::capture_all(lua, engine, results.make_contiguous(), height).map_err(bindable::Refused::text)
+        copier::capture_iter(lua, engine, results.iter(), height).map_err(bindable::Refused::text)
     } else {
         match results.into_iter().next().unwrap_or(LuaValue::Nil) {
             LuaValue::String(text) => Err(text.to_string_lossy()),

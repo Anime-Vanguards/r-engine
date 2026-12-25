@@ -39,6 +39,7 @@ pub mod launch {
     pub use r_engine_base::launch::in_base;
 }
 pub mod lua {
+    pub use r_engine_base::lua::in_base;
     pub mod modules {
         pub use r_engine_base::lua::modules::in_base;
         pub mod store {

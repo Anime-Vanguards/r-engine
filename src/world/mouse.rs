@@ -189,8 +189,7 @@ pub fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId
             }
         });
     }
-    // (query::cast_ray's choice among the parts TargetFilter leaves, the first of equals; and how far along the ray each part
-    // under TargetFilter is)
+    // (query::cast_ray's choice among the parts TargetFilter leaves, the first of equals)
     let mut best: Option<(f32, &query::Solid, Vec3)> = None;
     // (how far along the ray each part under TargetFilter is, and each part's TargetFilter check: its distance and the steps up)
     let (mut filtered, mut walks) = (Vec::new(), Vec::new());
@@ -236,7 +235,7 @@ pub fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId
     let end = ground.map(|(distance, ..)| distance).or(best.map(|(nearest, ..)| nearest));
     let met = usize::from(end.is_some()) + filtered.iter().filter(|&&distance| end.is_none_or(|end| distance < end)).count();
     query::charge_query(engine, crate::cost::MOUSE_RAY + price + if end.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
-    query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED, 0);
+    query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED);
     // (a client checks TargetFilter for each part its ray meets up to its hit: up to the TargetFilter from a part under it, to the
     // top from one that is not, at cost.rs MOUSE_FILTER_STEP a step)
     let steps: u32 = walks.iter().filter(|(distance, _)| end.is_none_or(|end| *distance <= end)).map(|(_, steps)| steps).sum();

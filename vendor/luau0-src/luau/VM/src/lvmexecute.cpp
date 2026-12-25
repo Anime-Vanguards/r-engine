@@ -293,19 +293,7 @@ static LUAU_NOINLINE void luau_flushworkops_block_outlined(
         } \
     } while (0)
 
-#define VM_JUMP1(delta) \
-    do \
-    { \
-        int d_ = (delta); \
-        if (d_ != 0) \
-        { \
-            VM_FLUSH_BLOCK(pc); \
-            pc += d_; \
-            VM_RESET_BLOCK(pc); \
-        } \
-        VM_ASSERT_PC(pc); \
-        VM_NEXT(); \
-    } while (0)
+#define VM_JUMP1(delta) VM_JUMP1_IF(true, delta)
 
 #define VM_JUMP1_IF(cond, delta) \
     do \
@@ -591,7 +579,7 @@ static bool luau_execute(lua_State* L)
 #if !(defined(_MSC_VER) && _MSC_VER < 1930)
     // (native code runs natively while a profile steps the rest; work-clocked native protos bypass under SingleStep/ProfileCalls)
     if ((L->ci->flags & LUA_CALLINFO_NATIVE) &&
-        (!SingleStep || (luaP_native(L) && (L->ci->p->execflags & PEF_WORK_CLOCKED) == 0)) &&
+        (!SingleStep || (luaP_stepping(L) && (L->ci->p->execflags & PEF_WORK_CLOCKED) == 0)) &&
         !(ProfileCalls && (L->ci->p->execflags & PEF_WORK_CLOCKED) != 0))
     {
         Proto* p = L->ci->p;
@@ -1475,7 +1463,6 @@ reentry:
                         setnilvalue(argi++); // complete missing arguments
                     L->top = p->is_vararg ? argi : ci->top;
 
-                    // a host's profile samples calls here (lprofile.cpp luaP_callenter)
                     if (ProfileCalls && LUAU_UNLIKELY(L->global->profilecalls))
                         luaP_callenter(L);
 
@@ -1483,7 +1470,7 @@ reentry:
                     // codeentry may point to NATIVECALL instruction when proto is compiled to native code
                     // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                     // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
                           (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
                              ? p->code
                              : p->codeentry;
@@ -1521,9 +1508,7 @@ reentry:
 
                     // yield
                     if (n < 0)
-                    {
                         goto exit;
-                    }
 
                     // ci is our callinfo, cip is our parent
                     CallInfo* ci = L->ci;
@@ -1621,7 +1606,6 @@ reentry:
                         setnilvalue(argi++); // complete missing arguments
                     L->top = p->is_vararg ? argi : ci->top;
 
-                    // a host's profile samples calls here (lprofile.cpp luaP_callenter)
                     if (ProfileCalls && LUAU_UNLIKELY(L->global->profilecalls))
                         luaP_callenter(L);
 
@@ -1629,7 +1613,7 @@ reentry:
                     // codeentry may point to NATIVECALL instruction when proto is compiled to native code
                     // this will result in execution continuing in native code, and is equivalent to if (p->execdata) but has no additional overhead
                     // note that p->codeentry may point *outside* of p->code..p->code+p->sizecode, but that pointer never gets saved to savedpc.
-                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
                           (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
                              ? p->code
                              : p->codeentry;
@@ -1670,9 +1654,7 @@ reentry:
 
                     // yield
                     if (n < 0)
-                    {
                         goto exit;
-                    }
 
                     // ci is our callinfo, cip is our parent
                     CallInfo* ci = L->ci;
@@ -1753,7 +1735,7 @@ reentry:
 
                 if (LUAU_UNLIKELY(
                         (cip->flags & LUA_CALLINFO_NATIVE) &&
-                        (!SingleStep || (luaP_native(L) && (nextproto->execflags & PEF_WORK_CLOCKED) == 0)) &&
+                        (!SingleStep || (luaP_stepping(L) && (nextproto->execflags & PEF_WORK_CLOCKED) == 0)) &&
                         !(ProfileCalls && (nextproto->execflags & PEF_WORK_CLOCKED) != 0)
                     ))
                 {
@@ -3166,9 +3148,7 @@ reentry:
                     VM_PROTECT(yielded = luaD_performcally(L, ra + 3, uint8_t(aux)));
 
                     if (yielded)
-                    {
                         goto exit;
-                    }
 
                     L->top = L->ci->top;
 
@@ -4230,7 +4210,7 @@ reentry:
                     Proto* p = L->ci->p;
 
                     // reentry into the call (see LOP_CALL for description of how native calls are handled with 'codeentry')
-                    pc = ((SingleStep && (!luaP_native(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
+                    pc = ((SingleStep && (!luaP_stepping(L) || (p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))) ||
                           (ProfileCalls && ((p->execflags & PEF_WORK_CLOCKED) != 0 || (!p->execdata && !p->lazychunk))))
                              ? p->code
                              : p->codeentry;
@@ -4632,7 +4612,6 @@ int luau_precall(lua_State* L, StkId func, int nresults)
             }
         }
 
-        // a host's profile samples calls here (lprofile.cpp luaP_callenter)
         if (LUAU_UNLIKELY(L->global->profilecalls))
             luaP_callenter(L);
 

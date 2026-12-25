@@ -2,6 +2,9 @@
 //! and its reads of the machine's clock, client profiles in a batch, and the reflection database a run reads.
 //! Merged into one binary so all subprocess tests compile once and run concurrently under one libtest harness.
 
+#[path = "cli/common.rs"]
+mod common;
+
 #[path = "cli/process_guards.rs"]
 mod process_guards;
 

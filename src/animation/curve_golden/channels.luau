@@ -6,8 +6,6 @@ local function S(v) if type(v) == "number" then return string.format("%.9g", v) 
 local function P(...) local t = table.pack(...) for i = 1, t.n do t[i] = S(t[i]) end table.insert(out, table.concat(t, " ")) end
 local function try(f, ...) local r = table.pack(pcall(f, ...)) if r[1] then local t = {} for i = 2, r.n do t[#t+1] = S(r[i]) end return "ok(" .. table.concat(t, ", ") .. ")" else return "E(" .. tostring(r[2]) .. ")" end end
 local L, C, K = Enum.KeyInterpolationMode.Linear, Enum.KeyInterpolationMode.Constant, Enum.KeyInterpolationMode.Cubic
-local function FK(t, v, m, lt, rt) local k = FloatCurveKey.new(t, v, m) if lt then k.LeftTangent = lt end if rt then k.RightTangent = rt end return k end
-local function curve(keys) local f = Instance.new("FloatCurve") f:SetKeys(keys) return f end
 local function fc(id, name) local f = Instance.new("FloatCurve") f.Name = name f:InsertKey(FloatCurveKey.new(0, id, L)) return f end
 local function kids(v) local t = {} for _, c in v:GetChildren() do t[#t+1] = c.Name .. "=" .. (if c:IsA("FloatCurve") then (if c.Length > 0 then S(c:GetKeyAtIndex(1).Value) else "new") else c.ClassName) end return "[" .. table.concat(t, ",") .. "]" end
 local function at(v) if v:IsA("Vector3Curve") then return try(v.GetValueAtTime, v, 0) else return try(v.GetAnglesAtTime, v, 0) end end
@@ -37,13 +35,12 @@ for _, class in { "Vector3Curve", "EulerRotationCurve" } do
 end
 -- channel slots, more
 do
-	local function fc2(id, name) local f = Instance.new("FloatCurve") f.Name = name f:InsertKey(FloatCurveKey.new(0, id, L)) return f end
-	local v = Instance.new("Vector3Curve") local a = fc2(1, "X") a.Parent = v a.Name = "Q" a:Destroy()
+	local v = Instance.new("Vector3Curve") local a = fc(1, "X") a.Parent = v a.Name = "Q" a:Destroy()
 	P("slot destroyed holder", try(v.GetValueAtTime, v, 0), try(function() local x = v:X() return x.Name, x.Parent == nil, x.Length end), #v:GetChildren())
-	local b = fc2(2, "X") b.Parent = v P("slot then new X", try(v.GetValueAtTime, v, 0), #v:GetChildren())
+	local b = fc(2, "X") b.Parent = v P("slot then new X", try(v.GetValueAtTime, v, 0), #v:GetChildren())
 	local w = Instance.new("Vector3Curve") local g = Instance.new("Folder") g.Name = "X" g.Parent = w
 	P("slot folder only", try(w.GetValueAtTime, w, 0), try(function() return w:X().ClassName end), #w:GetChildren())
-	local u = Instance.new("Vector3Curve") local d = fc2(3, "X") d.Parent = u local h = Instance.new("Folder") h.Name = "X" h.Parent = u h.Parent = nil
+	local u = Instance.new("Vector3Curve") local d = fc(3, "X") d.Parent = u local h = Instance.new("Folder") h.Name = "X" h.Parent = u h.Parent = nil
 	P("slot folder X removed", try(u.GetValueAtTime, u, 0))
 	local n = Instance.new("Vector3Curve") local e = Instance.new("FloatCurve", n) e.Name = "X" e:InsertKey(FloatCurveKey.new(0, 4, L))
 	P("slot made with parent", try(n.GetValueAtTime, n, 0))

@@ -30,7 +30,7 @@ use crate::{
     ClassId, Engine, InstanceId, NameId,
     instance as core,
     lua::{Args, Flow, instance_value, none, raise, values},
-    services::{Behaviors, FIRST, StringParam, method, strings},
+    services::{Behaviors, FIRST, method, strings},
     value::Value,
 };
 
@@ -63,8 +63,6 @@ pub struct Kept {
     pub fingers: FxHashMap<InstanceId, [glam::Vec3; 5]>,
 }
 
-const ONE_STRING: &[StringParam] = &[StringParam::at(1)];
-
 #[doc(hidden)]
 pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
     let reflection = engine.reflection.clone();
@@ -73,7 +71,7 @@ pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<Re
     let text = |args: &Args| args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default();
     if let Some(name) = reflection.name_id("AddInputPin") {
         let kept = kept.clone();
-        behaviors.add_method(class, name, strings(ONE_STRING, method(move |_, engine, id, args| {
+        behaviors.add_method(class, name, strings(FIRST, method(move |_, engine, id, args| {
             kept.borrow_mut().pins.entry(id).or_default().push(text(args));
             fire(engine, id);
             Ok(none())
@@ -81,7 +79,7 @@ pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<Re
     }
     if let Some(name) = reflection.name_id("RemoveInputPin") {
         let kept = kept.clone();
-        behaviors.add_method(class, name, strings(ONE_STRING, method(move |_, engine, id, args| {
+        behaviors.add_method(class, name, strings(FIRST, method(move |_, engine, id, args| {
             let wanted = text(args);
             if let Some(pins) = kept.borrow_mut().pins.get_mut(&id)
                 && let Some(at) = pins.iter().position(|pin| *pin == wanted)

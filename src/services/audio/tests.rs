@@ -7,9 +7,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::path::Path;
-
-use crate::{launch::Host, record::run};
+use crate::test_harness::{cache_tones, run_harness, scratch};
 
 /// The printed lines of an `r-engine run` of `source` (a harness body) in `context`, and its `missing` members
 fn run_lines(name: &str, context: &str, source: &str) -> (Vec<String>, Vec<String>) {
@@ -17,23 +15,11 @@ fn run_lines(name: &str, context: &str, source: &str) -> (Vec<String>, Vec<Strin
 }
 
 fn run_with(name: &str, context: &str, source: &str, physics: &str) -> (Vec<String>, Vec<String>) {
-    let dir = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(dir.join("empty")).unwrap();
-    let cache = crate::state_dir(&dir).join("sounds");
-    std::fs::create_dir_all(&cache).unwrap();
-    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sounds");
-    std::fs::copy(data.join("half_44k_mono.ogg"), cache.join("9100000006")).unwrap();
-    std::fs::copy(data.join("two_44k_mono.ogg"), cache.join("9100000007")).unwrap();
-    let harness = dir.join("Audio.luau");
-    std::fs::write(&harness, format!("return function(Context)\n{source}\nend\n")).unwrap();
-    let words: Vec<String> = [
-        "--harness", &harness.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline",
-        "--seconds", "4", "--run-context", context, "--physics", physics,
-    ]
-    .iter()
-    .map(|text| text.to_string())
-    .collect();
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
+    let dir = scratch(&format!("audio-{name}"));
+    cache_tones(&dir, &[("half_44k_mono.ogg", 9100000006), ("two_44k_mono.ogg", 9100000007)]);
+    let source = format!("return function(Context)\n{source}\nend\n");
+    let at = dir.to_string_lossy();
+    let summary = run_harness(&dir, "Audio.luau", &source, &["--repo", &at, "--offline", "--seconds", "4", "--run-context", context, "--physics", physics]);
     assert_eq!(summary["status"], "ok", "{summary}");
     assert_eq!(summary["errors"], 0, "{summary}");
     let output = summary["output"].as_array().unwrap();

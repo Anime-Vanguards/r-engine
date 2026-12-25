@@ -85,7 +85,7 @@ pub(crate) fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8]) -
     let lacking = reflection_data::first_lacking(engine.capabilities(lua), listed.need);
     match (listed.kind, lacking) {
         (Kind::Method, _) => Some(function(lua, engine, listed).map(LuaValue::Function).map_err(Flow::from)),
-        (Kind::Property, Some(capability)) => Some(super::instance::refused_named(engine, "read", listed.name, capability)),
+        (Kind::Property, Some(capability)) => Some(super::instance::refused_named(engine, false, listed.name, capability)),
         (Kind::Event, Some(_)) => Some(signal(lua, engine, id, listed).map_err(Flow::from)),
         (_, None) => match engine.missing(lua, listed.declaring_name, listed.name) {
             Err(error) => Some(Err(Flow::Error(error))),

@@ -3,8 +3,6 @@
 //! spike, connections that keep growing, a growing heap, an inline cache that misses, a property read again in a
 //! frame), written as r-engine writes a profile directory: profile.json, the folded stacks and boundary.json.
 
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
@@ -599,7 +597,7 @@ pub fn write_comparison(dir: &Path) -> PathBuf {
     }
     let mut compare = parse_json(
         r#"{
-            "format": "r-engine-what-if", "version": 1,
+            "format": "r-engine-what-if", "version": 2,
             "title": "t[k][v] or t[v][k]", "about": "two keys, many values each", "file": "nested-keys.luau", "out": ".",
             "command": "r-engine profile try nested-keys.luau",
             "baseline": "t[k][v]",
@@ -619,15 +617,23 @@ pub fn write_comparison(dir: &Path) -> PathBuf {
                 {"key": "gc_ms", "label": "collector host time", "unit": "ms", "better": "none", "exact": false, "per_call": true, "about": ""}
             ],
             "scaling": [
-                {"variant": "t[k][v]", "metric": "work_ms", "exponent": 1.0, "r2": 1.0, "last": 1.0, "points": [[10, 0.002], [100, 0.02], [1000, 0.2]]},
-                {"variant": "t[v][k]", "metric": "work_ms", "exponent": 1.15, "r2": 0.99, "last": 1.18, "points": [[10, 0.001], [100, 0.01], [1000, 0.2]]}
+                {"variant": "t[k][v]", "metric": "work_ms", "exponent": 1.0, "last": 1.0, "fit": {"k": 1.0, "fixed": 0.0, "coefficient": 0.0002, "error": 0.0, "fitted": true}, "points": [[10, 0.002], [100, 0.02], [1000, 0.2]]},
+                {"variant": "t[v][k]", "metric": "work_ms", "exponent": 1.18, "last": 1.18, "fit": {"k": 1.18, "fixed": 0.0, "coefficient": 0.00006, "error": 0.1, "fitted": true}, "points": [[10, 0.001], [100, 0.01], [1000, 0.2]]}
             ],
             "functions": [{"variant": "t[v][k]", "key": "tvk:sortAll", "name": "sortAll", "module": "tvk", "line": 40, "exponent": 1.9, "points": [[10, 0.0001], [100, 0.008], [1000, 0.6]]}],
             "winners": [
                 {"metric": "work_ms", "size": 10, "winner": "t[v][k]", "value": 0.001, "runner_up": "t[k][v]", "ratio": 2.0, "vs_baseline": 2.0, "clear": true},
-                {"metric": "work_ms", "size": 100, "winner": "t[v][k]", "value": 0.01, "runner_up": "t[k][v]", "ratio": 2.0, "vs_baseline": 2.0, "clear": true},
+                {"metric": "work_ms", "size": 100, "winner": "t[v][k]", "value": 0.01, "runner_up": "t[k][v]", "ratio": 2.0, "vs_baseline": 2.0, "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.5, "clear": true}]},
                 {"metric": "work_ms", "size": 1000, "winner": "t[k][v]", "value": 0.2, "runner_up": "t[v][k]", "ratio": 1.0, "vs_baseline": 1.0, "clear": false},
-                {"metric": "alloc_bytes", "size": 1000, "winner": "t[v][k]", "value": 40000.0, "runner_up": "t[k][v]", "ratio": 3.0, "vs_baseline": 3.0, "clear": true},
+                {"metric": "insns", "size": 100, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.5, "clear": true}]},
+                {"metric": "alloc_bytes", "size": 100, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.3333333333333333, "clear": true}]},
+                {"metric": "alloc_bytes", "size": 1000, "winner": "t[v][k]", "value": 40000.0, "runner_up": "t[k][v]", "ratio": 3.0, "vs_baseline": 3.0, "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.3333333333333333, "clear": true}]},
+                {"metric": "heap_bytes", "size": 100, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.3333333333333333, "clear": true}]},
+                {"metric": "heap_bytes", "size": 1000, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.3333333333333333, "clear": true}]},
+                {"metric": "host_ms", "size": 100, "winner": "t[v][k]", "clear": false, "baseline": [{"variant": "t[v][k]", "ratio": 0.8181818181818182, "clear": false}]},
+                {"metric": "host_ms", "size": 1000, "winner": "t[v][k]", "clear": false, "baseline": [{"variant": "t[v][k]", "ratio": 0.8181818181818182, "clear": false}]},
+                {"metric": "cache_hit_rate", "size": 100, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.9595959595959596, "clear": true}]},
+                {"metric": "cache_hit_rate", "size": 1000, "winner": "t[v][k]", "clear": true, "baseline": [{"variant": "t[v][k]", "ratio": 0.9595959595959596, "clear": true}]},
                 {"metric": "rehashes", "size": 10, "winner": "t[k][v]", "value": 1.0, "runner_up": "t[v][k]", "ratio": 1.0, "vs_baseline": 1.0, "clear": true, "material": false}
             ],
             "aa": [{"size": 1000, "ratio": 1.01, "spread": 0.03}],

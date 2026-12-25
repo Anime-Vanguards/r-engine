@@ -21,7 +21,7 @@
 use mlua::prelude::*;
 
 use super::{
-    Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller, types::LEnumItem, typeof_value,
+    Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller, types::enum_item_of, typeof_value,
 };
 use crate::{Engine, InstanceId, K, NameId};
 
@@ -148,11 +148,7 @@ pub fn id_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result
 /// fromId's domain type: an item of Enum.DomainType a User can be of
 #[doc(hidden)]
 pub fn domain_argument(engine: &Engine, value: &LuaValue) -> Result<u8, Flow> {
-    let item = match value {
-        LuaValue::UserData(ud) => ud.borrow::<LEnumItem>().ok().map(|item| item.0),
-        _ => None,
-    };
-    let Some(item) = item else { return raise("Invalid value for enum 'DomainType'") };
+    let Some(item) = enum_item_of(value) else { return raise("Invalid value for enum 'DomainType'") };
     let of = engine.reflection.enum_item_type_name(item);
     if of != "DomainType" {
         return raise(format!("Invalid type '{of}' for enum 'DomainType'"));

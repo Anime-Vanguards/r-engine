@@ -173,7 +173,6 @@ pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("RunService", "BindToSimulationParallel"),
     ("SoundService", "PlayLocalSound"),
     ("TeleportService", "PromptExperienceDetailsAsync"),
-    // (CopyRegion, PasteRegion, the slot methods and ReplaceMaterial: checked as they were before world/terrain.rs emulated them)
     ("Terrain", "CopyRegion"),
     // (tools/parity/probes/terrain_material_colors.luau)
     ("Terrain", "GetMaterialColor"),

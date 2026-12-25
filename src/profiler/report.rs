@@ -48,6 +48,8 @@ pub struct Input<'a> {
     pub cpu: &'a cpu::Report,
     /// The `cpu` kind's frames (host time, the run thread's cycles, the working set)
     pub cpu_frames: &'a [super::CpuFrame],
+    /// Why the session took no `cpu` pass of its own though its kinds asked for one
+    pub cpu_pass_skipped: Option<&'a str>,
     pub hw: Option<&'a hw::Report>,
     pub sources: &'a FxHashMap<String, Source>,
     /// The work clock's reading when the profile was collected (the last phase's end)
@@ -97,12 +99,6 @@ pub fn with_tool_harness_env<R>(body: impl FnOnce() -> R) -> R {
     unsafe { std::env::set_var(TOOL_HARNESS_ENV, "1") };
     let _guard = Guard { _lock: write };
     body()
-}
-
-/// Whether a module is r-engine's own tool code, never the game's nor a user's harness: the engine's chunks that drive a harness
-/// (`r-interface.record`), and the harness itself when a tool of r-engine's ran it ([`TOOL_HARNESS_ENV`]: the what-if runner's)
-pub fn tool_module(module: &str) -> bool {
-    module.starts_with("r-interface.") || module.starts_with("r-engine.") || (tool_harness_enabled() && harness_module(module))
 }
 
 /// Each module's short name (its last segment), qualified with the segments before it where two modules would share one (the
@@ -233,7 +229,9 @@ impl Names<'_> {
         }
     }
 
-    /// r-engine's own tool code ([`tool_module`])
+    /// Whether a function is r-engine's own tool code, never the game's nor a user's harness: the engine's chunks that drive a
+    /// harness (`r-interface.record`), and the harness itself when a tool of r-engine's ran it ([`TOOL_HARNESS_ENV`]: the what-if
+    /// runner's)
     fn tool(&self, id: i32) -> bool {
         self.function(id).is_some_and(|f| {
             if f.exempt() {
@@ -769,7 +767,7 @@ fn add_time(model: &mut Model, stack: &[memory::Frame], cpu: f64, wall: f64) {
 }
 
 thread_local! {
-    /// What the clock multiplied script work by in the run being written (Scheduler::price_scale: a phone's factor, a timing check's):
+    /// What the clock multiplied script work by in the run being written (Scheduler::price_scale: a timing check's factor):
     /// the profile's milliseconds are the clock's, the units os.clock advanced in
     pub static SCALE: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
 }
@@ -2382,7 +2380,7 @@ fn round(value: f64, digits: i32) -> f64 {
     (value * scale).round() / scale
 }
 
-fn group_digits(value: u64) -> String {
+pub(crate) fn group_digits(value: u64) -> String {
     let text = value.to_string();
     let mut out = String::new();
     for (index, ch) in text.chars().enumerate() {
@@ -2411,15 +2409,13 @@ fn percent(part: f64, whole: f64) -> String {
 
 /// The source text of a function's lines (for the annotated listing): (line, text) from its first to its last line
 #[inline(never)]
-fn listing(input: &Input, function: &vm::Function, model: &Model, id: i32) -> Option<(String, Vec<(i32, String)>)> {
+fn listing(input: &Input, function: &vm::Function) -> Option<(String, Vec<(i32, String)>)> {
     let module = module_name(&function.source);
     let source = input.sources.get(module)?;
     let text = String::from_utf8_lossy(&source.text);
     let lines: Vec<&str> = text.lines().collect();
     let first = function.line.max(1);
     let last = function.lines.iter().copied().max().unwrap_or(first).max(first);
-    // (the lines the model holds for this function, so the listing shows each with its figures)
-    let _ = (model, id);
     let rows = (first..=last.min(first + 400)).filter_map(|line| lines.get(line as usize - 1).map(|text| (line, text.to_string()))).collect();
     Some((source.path.clone().unwrap_or_else(|| module.to_string()), rows))
 }
@@ -2941,10 +2937,10 @@ pub fn write(input: &Input) -> Result<String, String> {
     crate::sort::by(&mut inlined_hot, |a, b| b.1.inlined_work.total_cmp(&a.1.inlined_work).then(a.0.cmp(&b.0)));
     listed.extend(inlined_hot.iter().take(6).map(|(id, _)| *id));
     for id in &listed {
-        if let Some(function) = names.function(*id) {
-            if let Some((path, rows)) = listing(input, function, &model, *id) {
-                report.listings.insert(id.to_string(), ListingJson { lines: rows, path });
-            }
+        if let Some(function) = names.function(*id)
+            && let Some((path, rows)) = listing(input, function)
+        {
+            report.listings.insert(id.to_string(), ListingJson { lines: rows, path });
         }
     }
     report.source_hashes = input.sources.iter().map(|(name, source)| (name.clone(), format!("{:016x}", fxhash(&source.text)))).collect();
@@ -3260,7 +3256,7 @@ fn write_work_section<'a>(
     }
     attribution_sections(input, names, summary, report, top);
     if input.config.kinds.has(super::Kinds::CACHES) {
-        inline_caches(input, vm_results, names, top, summary, report);
+        inline_caches(input, vm_results, names, top, &scope_label, summary, report);
     }
 }
 
@@ -3805,7 +3801,7 @@ fn write_cpu_section<'a>(input: &Input<'a>, pass: Option<&Json>, summary: &mut S
             let max = frame_ms.iter().cloned().fold(0.0, f64::max);
             let _ = write!(text, "\n  thread CPU a frame: mean {:.3} ms, max {:.3} ms over {} frames", frame_ms.iter().sum::<f64>() / frame_ms.len() as f64, max, frame_ms.len());
         }
-        if let Some(why) = super::cpu_pass_skipped() {
+        if let Some(why) = input.cpu_pass_skipped {
             let _ = write!(text, "\n  (no cpu pass of its own: {why})");
         }
         let _ = writeln!(summary, "\n{text}");
@@ -4003,12 +3999,10 @@ struct SiteRow {
 /// function's work), an uncharged one is priced at the committed prices (work beyond the clock's). r-engine's own tool code (a
 /// harness one of r-engine's tools ran, r-interface.record) is counted apart: it is not the game's, nor a user's harness.
 #[inline(never)]
-fn inline_caches(input: &Input, vm_results: &vm::Results, names: &Names, top: usize, summary: &mut String, report: &mut ProfileReport<'_>) {
+fn inline_caches(input: &Input, vm_results: &vm::Results, names: &Names, top: usize, scope_label: &str, summary: &mut String, report: &mut ProfileReport<'_>) {
     let scope = reported_phases(input.config.phases.as_deref(), input.phases);
     let frames = scope_frames(input, &scope);
-    let every_phase = scope.len() >= input.phases.len().max(1);
     let scope_names: Vec<String> = scope.iter().map(|phase| input.phases.get(*phase as usize).cloned().unwrap_or_default()).collect();
-    let scope_label = if every_phase { "every phase".to_string() } else { format!("{} {}", if scope.len() == 1 { "phase" } else { "phases" }, scope_names.join(", ")) };
     let scale = price_scale();
 
     // each instruction's records in the reported phases, summed, and apart by the call-tree node they ran in
@@ -4660,8 +4654,7 @@ fn fidelity_components(total: f64, kinds: &[f64; vm::SPLITS], luau: f64, studio:
 
 /// What the work clock is beside a client's own time for `what` (the reported phases' game code): each component's band (r-engine /
 /// client on rows no fit saw, cost.rs BENCH_BANDS, each with what it is), weighted by that code's work in each (`total`, its kinds
-/// `kinds` and its Luau part `luau`), with the work priced from Studio-era measurements and by borrowed prices at their own bands, and
-/// a phone's factor's measured spread folded into the band.
+/// `kinds` and its Luau part `luau`), with the work priced from Studio-era measurements and by borrowed prices at their own bands.
 #[inline(never)]
 fn fidelity_json<'a>(input: &Input<'a>, total: f64, kinds: &[f64; vm::SPLITS], luau: f64, what: &str) -> FidelityJson<'a> {
     let total = total.max(1e-12);
@@ -4678,7 +4671,7 @@ fn fidelity_json<'a>(input: &Input<'a>, total: f64, kinds: &[f64; vm::SPLITS], l
     }
 
     let device = input.device;
-    // (every device is priced as a desktop: cost.rs device_scale)
+    // (every device is priced as a desktop: Scheduler::price_scale)
     let (device_lo, device_hi) = (1.0, 1.0);
     let (ratio_lo, ratio_hi) = (1.0, 1.0);
     let (lo, hi) = (clock_lo, clock_hi);
@@ -5057,8 +5050,8 @@ pub fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &
     let n = hw.names.len();
     let whole = |value: f64| -> i64 { value.round() as i64 };
     let object = |counts: &Figures| -> SortedMap<String, i64> { hw.names.iter().zip(counts).map(|(name, value)| (name.clone(), whole(*value))).collect() };
-    let rates = |counts: &Figures| -> SortedMap<&'static str, f64> { hw::figures(&hw.names, counts).into_iter().map(|figure| (figure.key, round(figure.value, 6))).collect() };
-    let figure = |counts: &Figures, key: &str| hw::figures(&hw.names, counts).into_iter().find(|figure| figure.key == key);
+    let rates = |counts: &Figures| -> SortedMap<&'static str, f64> { hw::counters::figures(&hw.names, counts).into_iter().map(|figure| (figure.key, round(figure.value, 6))).collect() };
+    let figure = |counts: &Figures, key: &str| hw::counters::figures(&hw.names, counts).into_iter().find(|figure| figure.key == key);
     let mut out = CountersJson {
         about: hw.names.iter().map(|name| known::known(name).map(|known| known.about)).collect(),
         amd: hw.names.iter().map(|name| known::known(name).and_then(|known| (!known.amd.is_empty()).then_some(known.amd))).collect(),
@@ -5087,7 +5080,7 @@ pub fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &
         return out;
     }
     let listed = |counts: &Figures| hw.names.iter().zip(counts).map(|(name, value)| format!("{name} {}", group_digits(value.max(0.0).round() as u64))).collect::<Vec<_>>().join(", ");
-    let derived = |counts: &Figures| hw::figures(&hw.names, counts).into_iter().map(|figure| format!("{} {}", figure.key, figure.text())).collect::<Vec<_>>().join(", ");
+    let derived = |counts: &Figures| hw::counters::figures(&hw.names, counts).into_iter().map(|figure| format!("{} {}", figure.key, figure.text())).collect::<Vec<_>>().join(", ");
     // the tables sort by the cycles stalled on loads when counted, else the cycles, else the first counter
     let lead = hw.names.iter().position(|name| name == "load-stall-cycles").or_else(|| hw.names.iter().position(|name| name == "cycles")).unwrap_or(0);
     let lead_name = &hw.names[lead];
@@ -5396,7 +5389,6 @@ pub const ATTRIBUTION_VERSION: u32 = 2;
 pub fn attribution_of(counters: &Json) -> &'static str {
     match (counters["attribution"]["method"].as_str(), counters["attribution"]["version"].as_u64()) {
         (Some("calls"), Some(2..)) => "readings around sampled calls, each drawn on its own, and where threads switch",
-        (Some("calls"), _) => "readings around sampled calls, one drawn of each run of calls, threads' switches not read",
         _ => "1 ms samples, each booked to the stack the next reading found",
     }
 }

@@ -292,8 +292,7 @@ fn one_ended_constraints_keep_the_front_of_a_parts_list() {
 }
 
 /// A one-ended constraint (an AlignOrientation in OneAttachment mode, a world-relative LinearVelocity) stays in its Attachment0
-/// part's list when the part its Attachment1 is in comes into the Workspace: that attachment is no end of it (joints.rs listed_now;
-/// it used to take the joint out until it was written again, the solver on or off)
+/// part's list when the part its Attachment1 is in comes into the Workspace: that attachment is no end of it (joints.rs listed_now)
 #[test]
 fn a_one_ended_constraint_stays_listed_when_its_attachment1_part_enters() {
     for physics in [false, true] {

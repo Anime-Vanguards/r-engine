@@ -29,7 +29,7 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::query::{self, Selector};
-use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise_plain}, reflection::{K, NameId}, value::Value};
+use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise}, reflection::{K, NameId}, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_engine::services::collections::in_engine;
@@ -259,7 +259,7 @@ fn live_mut(state: &mut State, id: usize) -> Result<&mut Collection, Flow> {
 pub fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -> Result<usize, Flow> {
     let selectors = match query::parse_collection(query_text) {
         Ok(selectors) => Rc::new(selectors),
-        Err(message) => return raise_plain(message),
+        Err(message) => return raise(message),
     };
     let members = query::collect_once(lua, engine, root, &selectors)?;
     let (names, properties, attributes) = query::compared(&selectors);
@@ -401,7 +401,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     r.set(
         "CollectionCreate",
         crate::lua::lua_fn(lua, move |lua, (text, root): (LuaString, LuaValue)| {
-            let Some(root) = crate::lua::instance_id(&root) else { return answer(lua, raise_plain::<usize>("Unable to cast value to Object")) };
+            let Some(root) = crate::lua::instance_id(&root) else { return answer(lua, raise::<usize>("Unable to cast value to Object")) };
             answer(lua, create(lua, &e, &text.as_bytes(), root))
         })?,
     )?;

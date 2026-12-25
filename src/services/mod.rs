@@ -3,15 +3,13 @@
 //! instance.luau's FindBehaviorMember does.
 //!
 //! Rust: DataModel (GetService & co.), Workspace, Camera, Players, RunService (frame events,
-//! BindToRenderStep), CollectionService, GuiService, UserInputService (the static answers; runtime/
-//! input's live state is phase 5), StarterGui, ContextActionService, Debris, Sound, Bindable* /
+//! BindToRenderStep), CollectionService, GuiService, UserInputService (the static answers), StarterGui, ContextActionService, Debris, Sound, Bindable* /
 //! Remote*, HttpService (GUIDs, URL / JSON encoding, disabled requests); TweenService (tween.rs),
 //! QueryDescendants (query.rs), PhysicsService's collision groups (physics.rs), LocalizationTable and Translator (localization.rs); derived property views are engine::derived. The GUI's
 //! layout (Absolute*, TextBounds, CanvasPosition clamping, UIPageLayout navigation) and ContentText (rich text read) are
 //! crate::gui; a host's own text measurement and live input are a host layer's (crate::Layer; r-interface installs them). The script-data stubs (Player methods, 3D model helpers,
 //! humanoid stand-ins (AnimationTracks: crate::animation), EditableImage, ContentProvider, marketplace / policy /
-//! social mocks) are Luau (lua/services.luau). The UI Labs package is the Luau
-//! runtime's own file (runtime/engine/packages/ui-labs.luau, mounted by project.rs).
+//! social mocks) are Luau (lua/services.luau).
 
 #[doc(hidden)]
 pub mod accessories;
@@ -32,6 +30,8 @@ pub mod audio {
     pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::audio::in_kinds::Names;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::services::in_engine::in_data_model;
     #[allow(unused_imports)]
     pub(crate) use crate::services::audio::in_services::touched;
 }
@@ -799,7 +799,7 @@ pub fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
 }
 
 /// A RunService:BindToSimulation or BindToAnimation binding: its connection (Disconnect ends it), the steps between its calls
-/// (StepFrequency: Hz60 every simulation step, Hz30 every second, ... Hz1 every sixtieth), its priority and when it was bound.
+/// (StepFrequency: Hz60 every simulation step, Hz30 every second, ... Hz1 every sixtieth) and its priority.
 #[doc(hidden)]
 pub struct StepBinding {
     #[doc(hidden)]
@@ -810,8 +810,6 @@ pub struct StepBinding {
     pub every: u32,
     #[doc(hidden)]
     pub priority: i32,
-    #[doc(hidden)]
-    pub sequence: u64,
     /// The thread that bound it, as a render step's ([`RenderStep`])
     #[doc(hidden)]
     pub binder: Option<LuaThread>,
@@ -825,6 +823,7 @@ pub struct StepBinding {
 /// ([`steps_due`]). Which steps a Hz30 binding takes is a client's own (it varied by session); r-engine takes the steps whose count
 /// since the run began is a multiple of the frequency's. Not measured: where the event's parallel point falls against them
 /// (r-engine: before).
+#[derive(Default)]
 #[doc(hidden)]
 pub struct StepBindings {
     #[doc(hidden)]
@@ -836,26 +835,10 @@ pub struct StepBindings {
     #[doc(hidden)]
     pub simulation_snapshot: Rc<[Rc<StepBinding>]>,
     #[doc(hidden)]
-    pub sequence: u64,
-    #[doc(hidden)]
     pub steps: u64,
     /// The bindings' idle thread, shared with the render steps ([`binding_thread`])
     #[doc(hidden)]
     pub idle: IdleThread,
-}
-
-impl Default for StepBindings {
-    fn default() -> Self {
-        StepBindings {
-            animation: Vec::new(),
-            animation_snapshot: Rc::from([]),
-            simulation: Vec::new(),
-            simulation_snapshot: Rc::from([]),
-            sequence: 0,
-            steps: 0,
-            idle: IdleThread::default(),
-        }
-    }
 }
 
 /// The simulation steps bindings have had once the game's time is `now`: 60 a second ("The Roblox simulation pipeline runs at
@@ -914,7 +897,6 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
 #[inline(never)]
 #[doc(hidden)]
 pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
-    // DataModel
     if let Some(data_model) = class(reflection, "DataModel") {
         let get = method(|lua, engine, id, args| {
             let service_name = service_param(lua, engine, args)?;
@@ -1032,7 +1014,6 @@ pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, op
 #[inline(never)]
 #[doc(hidden)]
 pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
-    // Workspace / Camera
     if let Some(workspace) = class(reflection, "Workspace") {
         let edit = options.edit_mode();
         // DistributedGameTime: 0 in edit mode (the game never started running), like time(). In a running game, a playing client's
@@ -1116,14 +1097,12 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
         }
     }
-    // Players / Player
     if let Some(players) = class(reflection, "Players") {
         let local_player = getter(|lua, engine, _| match engine.world().local_player {
             Some(player) => Ok(instance_value(lua, engine, player)?),
             None => Ok(LuaValue::Nil),
         });
-        behaviors.add_getter(players, K::LocalPlayer as NameId, local_player.clone());
-        behaviors.add_getter(players, K::localPlayer as NameId, local_player);
+        behaviors.add_getter(players, K::LocalPlayer as NameId, local_player);
         // The local player, then the Player instances a harness parented to Players (other players of a lobby)
         behaviors.add_method(players, K::GetPlayers as NameId, method(|lua, engine, this, _| {
             let table = lua.create_table()?;
@@ -1383,7 +1362,6 @@ fn tag_order(mut tags: Vec<Str>) -> Vec<Str> {
 #[inline(never)]
 #[doc(hidden)]
 pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection) {
-    // CollectionService
     if let Some(collection) = class(reflection, "CollectionService") {
         if let Some(n) = name(reflection, "GetTagged") {
             behaviors.add_method(collection, n, strings(FIRST, method(|lua, engine, _, args| {
@@ -1517,7 +1495,6 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
 #[inline(never)]
 #[doc(hidden)]
 pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
-    // GuiService / UserInputService
     // (the device and the player's settings are the client profile's: client_profile.rs)
     let device = options.profile.device.clone();
     let settings = options.profile.settings.clone();
@@ -1667,7 +1644,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         }
     }
     if let Some(input) = class(reflection, "UserInputService") {
-        // (a phone is a touch device: cost.rs device_scale gives it its prices too)
+        // (a phone is a touch device)
         for (member, value) in [
             ("TouchEnabled", device.touch_enabled()),
             ("KeyboardEnabled", device.keyboard_enabled()),
@@ -1769,10 +1746,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         if let Some(n) = name(reflection, "GetImageForKeyCode") {
             let gamepad_enabled = device.gamepad_enabled();
             let key_code = reflection.enum_id("KeyCode");
-            // (measured via the public scripting API in a disposable Windows Studio session on 2026-12-22, with
-            // GamepadEnabled false, identical across all 292 Enum.KeyCode items in Edit, Play client and Play server;
-            // connected gamepads and brands are unmeasured and still report missing with the empty stand-in; arguments
-            // are checked by lua/arguments.rs CHECKED_STAND_INS)
+            // (the arguments are checked by lua/arguments.rs CHECKED_STAND_INS)
             behaviors.add_method(input, n, method(move |lua, engine, _, args| {
                 let image = if gamepad_enabled {
                     None
@@ -2155,10 +2129,8 @@ pub fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflect
             }));
         }
         // (the players in Players, as GetPlayers lists them)
-        for member in ["NumPlayers", "numPlayers"] {
-            if let Some(n) = name(reflection, member) {
-                behaviors.add_getter(players, n, getter(|_, engine, id| Ok(LuaValue::Number(joined_players(engine, id).len() as f64))));
-            }
+        if let Some(n) = name(reflection, "NumPlayers") {
+            behaviors.add_getter(players, n, getter(|_, engine, id| Ok(LuaValue::Number(joined_players(engine, id).len() as f64))));
         }
     }
 }
@@ -2237,7 +2209,6 @@ pub(crate) fn log_service_in(state: &State, game: InstanceId) -> Option<Instance
     found
 }
 
-/// FireFrameEvent: RunService's event, if a script ever created it, with immediate handlers.
 /// The frame's Heartbeat reaches the handlers RunService.Heartbeat has now (the wait step's deferred pass is next: signal.rs freeze)
 pub(crate) fn freeze_heartbeat(engine: &Rc<Engine>) {
     freeze_frame_event(engine, K::Heartbeat as NameId);
@@ -2270,6 +2241,7 @@ pub fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
     state.signals.freeze(signal);
 }
 
+/// FireFrameEvent: RunService's event, if a script ever created it, with immediate handlers.
 #[doc(hidden)]
 pub fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[Value]) -> LuaResult<()> {
     let game = engine.world().game;
@@ -2286,11 +2258,6 @@ pub fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[V
     Ok(())
 }
 
-/// Script-visible GUI behaviours that need no layout (runtime/layout/install.luau's property rules:
-/// TextScaled / TextWrapped, UICorner radii, Tween* methods, the static GuiState and TextBox
-/// answers). The geometry parts (Absolute* / TextBounds getters, CanvasPosition clamping,
-/// ApplyLayout, UIPageLayout navigation, the layout pass and its invalidation hooks) are crate::gui's;
-/// Live input is a host layer's (crate::Layer); ContentText is gui/rich_text.rs's.
 /// A Player's movement, camera and mouse-lock modes, which a server's scripts set: (property, the name a client's refusal gives it)
 const PLAYER_MODES: &[(&str, &str)] = &[
     ("DevCameraOcclusionMode", "DevCameraOcclusionMode"),
@@ -2390,7 +2357,8 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 }
 
 /// `value` as property `name` of instance `id` stores it, or its cast's error
-fn cast_write(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId, value: &LuaValue) -> Result<Value, Flow> {
+#[doc(hidden)]
+pub fn cast_write(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId, value: &LuaValue) -> Result<Value, Flow> {
     let class = engine.state.borrow().dom.at(id).class;
     match engine.reflection.class_property(class, name) {
         Some(info) => convert::coerce(lua, engine, info, value),
@@ -2445,7 +2413,6 @@ pub fn write_constrained(engine: &Engine, id: InstanceId, number: f64) {
     }
 }
 
-#[inline(never)]
 /// A write of a CAPABILITY_WRITES property (reflection.rs) by code that holds its capability: Script.RunContext as the command bar's
 /// identity 4 writes it in a playing client and a server (measured in Roblox 0.747, two captures each:
 /// tools/parity/probes/identity_four.luau): the value cast as the property's ("Unable to assign property RunContext. Invalid value

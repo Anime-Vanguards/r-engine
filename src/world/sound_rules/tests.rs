@@ -42,8 +42,8 @@ impl Place {
 
 impl Tree for Place {
     type Id = usize;
-    fn class_name(&self, id: usize) -> &str {
-        self.0[id].class
+    fn is_group(&self, id: usize) -> bool {
+        self.0[id].class == "SoundGroup"
     }
     fn parent(&self, id: usize) -> Option<usize> {
         self.0[id].parent

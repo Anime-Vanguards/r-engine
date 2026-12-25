@@ -50,7 +50,9 @@
 use std::rc::Rc;
 
 
-use crate::{Engine, InstanceId, NameId, State, instance as core, scheduler::Muted, value::Value};
+use crate::{
+    Engine, InstanceId, NameId, State, instance as core, scheduler::Muted, value::Value, world::frame::vector_of,
+};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::character_sounds::in_kinds;
@@ -193,7 +195,7 @@ pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
         RUNNING => {
             stop_looped(engine, names, humanoid, Some(RUNNING_SOUND));
             write(engine, sounds[RUNNING_SOUND], names.playing, Value::Bool(true));
-            mark(engine, humanoid, RUNNING_SOUND, true);
+            mark(engine, humanoid, RUNNING_SOUND);
         }
         JUMPING => {
             stop_looped(engine, names, humanoid, None);
@@ -219,11 +221,11 @@ pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
                 }
             }
             play(engine, names, falling);
-            mark(engine, humanoid, FREE_FALLING, true);
+            mark(engine, humanoid, FREE_FALLING);
         }
         LANDED => {
             stop_looped(engine, names, humanoid, None);
-            let speed = vector(&engine.state.borrow(), root, names.velocity).y.abs();
+            let speed = velocity(&engine.state.borrow(), names, root).y.abs();
             if speed > 75.0 {
                 let volume = ((f64::from(speed) - 50.0) / 50.0).clamp(0.0, 1.0);
                 write(engine, sounds[LANDING], names.volume, Value::Number(f64::from(volume as f32)));
@@ -231,7 +233,7 @@ pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
             }
         }
         SWIMMING => {
-            let speed = vector(&engine.state.borrow(), root, names.velocity).y.abs();
+            let speed = velocity(&engine.state.borrow(), names, root).y.abs();
             if speed > HEARD {
                 let volume = ((f64::from(speed) - 100.0) * (0.72 / 250.0) + 0.28).clamp(0.0, 1.0);
                 write(engine, sounds[SPLASH], names.volume, Value::Number(f64::from(volume as f32)));
@@ -239,14 +241,14 @@ pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
             }
             stop_looped(engine, names, humanoid, Some(SWIMMING_SOUND));
             write(engine, sounds[SWIMMING_SOUND], names.playing, Value::Bool(true));
-            mark(engine, humanoid, SWIMMING_SOUND, true);
+            mark(engine, humanoid, SWIMMING_SOUND);
         }
         CLIMBING => {
             stop_looped(engine, names, humanoid, Some(CLIMBING_SOUND));
-            if vector(&engine.state.borrow(), root, names.velocity).length() > HEARD {
+            if velocity(&engine.state.borrow(), names, root).length() > HEARD {
                 write(engine, sounds[CLIMBING_SOUND], names.playing, Value::Bool(true));
             }
-            mark(engine, humanoid, CLIMBING_SOUND, true);
+            mark(engine, humanoid, CLIMBING_SOUND);
         }
         FALLING_DOWN | SEATED => stop_looped(engine, names, humanoid, None),
         _ => {}
@@ -257,27 +259,23 @@ fn bound_mut(state: &mut State, humanoid: InstanceId) -> Option<&mut Bound> {
     state.sounds.characters.as_deref_mut()?.bound.iter_mut().find(|bound| bound.humanoid == humanoid)
 }
 
-/// Marks looped Sound `index` of `humanoid`'s character playing by the rules, or not.
-fn mark(engine: &Engine, humanoid: InstanceId, index: usize, on: bool) {
+/// Marks looped Sound `index` of `humanoid`'s character playing by the rules.
+fn mark(engine: &Engine, humanoid: InstanceId, index: usize) {
     let mut state = engine.state.borrow_mut();
     let Some(characters) = state.sounds.characters.as_deref_mut() else { return };
     let Some(bound) = characters.bound.iter_mut().find(|bound| bound.humanoid == humanoid) else { return };
     let was = bound.looped & FRAME_RULED != 0;
-    if on {
-        bound.looped |= 1 << index;
-    } else {
-        bound.looped &= !(1 << index);
-    }
-    let now = bound.looped & FRAME_RULED != 0;
-    if was != now {
-        if now {
-            characters.frame_ruled += 1;
-        } else {
-            characters.frame_ruled -= 1;
-        }
+    bound.looped |= 1 << index;
+    if !was && bound.looped & FRAME_RULED != 0 {
+        characters.frame_ruled += 1;
     }
     bound.step_settled.set(false);
     characters.all_settled.set(false);
+}
+
+/// The Velocity `root` holds, zero without one.
+fn velocity(state: &State, names: &Names, root: InstanceId) -> glam::Vec3 {
+    state.dom.get(root).and_then(|instance| instance.stored(names.velocity)).and_then(vector_of).unwrap_or(glam::Vec3::ZERO)
 }
 
 /// Stops the looped Sounds playing by the rules, but `except`.
@@ -339,13 +337,6 @@ fn write(engine: &Engine, sound: InstanceId, name: NameId, value: Value) {
     }
 }
 
-fn vector(state: &State, id: InstanceId, name: NameId) -> glam::Vec3 {
-    match state.dom.get(id).and_then(|instance| instance.stored(name)) {
-        Some(Value::Vector3(v)) => glam::Vec3::new(v.x, v.y, v.z),
-        _ => glam::Vec3::ZERO,
-    }
-}
-
 /// Evaluates all `FRAME_RULED` bound characters under a single shared [`State`] borrow, skipping any character
 /// whose read instances are settled at unchanged DOM versions and updating the settled caches.
 #[inline(never)]
@@ -384,10 +375,7 @@ fn scan_frame_ruled(
             }
         }
         let root_inst = state.dom.get(bound.root);
-        let vel = match root_inst.and_then(|instance| instance.stored(names.velocity)) {
-            Some(Value::Vector3(v)) => glam::Vec3::new(v.x, v.y, v.z),
-            _ => glam::Vec3::ZERO,
-        };
+        let vel = root_inst.and_then(|instance| instance.stored(names.velocity)).and_then(vector_of).unwrap_or(glam::Vec3::ZERO);
         // Fast-path exact zero (matches (+0.0f32).sqrt() bit-for-bit, including -0.0); non-zero keeps
         // exact Vec3::length() so 1-ULP boundary values like f32::from_bits(0x3e7f_ffff).sqrt() == 0.5f32 match.
         let speed = if vel.x == 0.0 && vel.y == 0.0 && vel.z == 0.0 { 0.0 } else { vel.length() };

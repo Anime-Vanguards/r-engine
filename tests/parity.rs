@@ -354,9 +354,18 @@ fn a_probes_own_frames_are_named_as_its_capture_names_them() {
     assert_eq!(probe_script("# engine: e\r\n# probe script: X.P001\r\na\r\n").as_deref(), Some("X.P001"));
 }
 
-/// Expected lines missing from `actual`, in order (the lines a longest common subsequence leaves out).
-fn missing(expected: &[String], actual: &[String]) -> Vec<String> {
-    differences(expected, actual).into_iter().map(|(index, _)| expected[index].clone()).collect()
+/// A probe's row: its `expected` lines and the ones not in `actual`; each of those that the set's `known` list does not allow
+/// goes to `failures`
+fn judge(name: &str, known: &serde_json::Value, expected: Vec<String>, actual: &[String], failures: &mut Vec<String>) -> Row {
+    let allowed: HashSet<&str> =
+        known[name].as_array().map(|list| list.iter().filter_map(|entry| entry["line"].as_str()).collect()).unwrap_or_default();
+    let differ = differences(&expected, actual);
+    for line in differ.iter().map(|&(index, _)| &expected[index]) {
+        if !allowed.iter().any(|prefix| line.starts_with(prefix)) {
+            failures.push(format!("{name}: the real engine printed `{line}`"));
+        }
+    }
+    Row { name: name.to_string(), expected, differ }
 }
 
 /// The expected lines a longest common subsequence with `actual` leaves out, by index, each with the line r-engine printed
@@ -415,10 +424,7 @@ fn differences_pair_each_lost_line_with_rees_line_in_the_same_gap() {
     assert!(differences(&lines("a b c"), &lines("a b c")).is_empty());
     // two lines swapped: one of them is left out, and r-engine printed it earlier, so nothing pairs with it
     assert_eq!(differences(&lines("a b c d"), &lines("a c b d")), vec![(2, None)]);
-    // the same lines as missing() leaves out, in the same order
     let (expected, actual) = (lines("p q r s t u"), lines("q x r y t u"));
-    let lost: Vec<String> = differences(&expected, &actual).into_iter().map(|(index, _)| expected[index].clone()).collect();
-    assert_eq!(lost, missing(&expected, &actual));
     assert_eq!(differences(&expected, &actual), vec![(0, None), (3, some("y"))]);
 }
 
@@ -590,69 +596,19 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
 /// Each side's print collects its lines (tools/parity/run.mjs LOOPBACK_COLLECT: the same text)
 const LOOPBACK_COLLECT: &str = "local __LoopbackLines, __LoopbackRealPrint = {}, print\nlocal function print(...)\n\tlocal Parts = table.pack(...)\n\tfor Index = 1, Parts.n do\n\t\tParts[Index] = tostring(Parts[Index])\n\tend\n\ttable.insert(__LoopbackLines, table.concat(Parts, \" \", 1, Parts.n))\nend";
 
+/// The options of a paired probe: the words of its first `-- parity:` line (tools/parity/run.mjs's `loopback*` functions)
+fn parity_words(probe: &str) -> impl Iterator<Item = &str> {
+    probe
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
+        .unwrap_or_default()
+        .split_whitespace()
+}
+
 /// How many real clients a paired probe's session has (tools/parity/run.mjs `loopbackClients`): its parity line's `clients=<n>`,
 /// else one
 fn loopback_clients(probe: &str) -> usize {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .and_then(|options| options.split_whitespace().find_map(|word| word.strip_prefix("clients=")))
-        .and_then(|count| count.parse().ok())
-        .unwrap_or(1)
-}
-
-/// Whether a paired probe's place has its characters' joints not upgraded (tools/parity/run.mjs `loopbackJointsOff`): its parity
-/// line's `joints=off` (the place places/joints-off.project.json makes)
-fn loopback_joints_off(probe: &str) -> bool {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .is_some_and(|options| options.split_whitespace().any(|word| word == "joints=off"))
-}
-
-/// Whether a paired probe's place holds a Terrain with material colours of its own (tools/parity/run.mjs `loopbackTerrainColors`):
-/// its parity line's `terrain=colors` (the place places/terrain-colors.project.json makes)
-fn loopback_terrain_colors(probe: &str) -> bool {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .is_some_and(|options| options.split_whitespace().any(|word| word == "terrain=colors"))
-}
-
-/// The Workspace.SignalBehavior a paired probe's place saves (tools/parity/run.mjs `loopbackSignals`): its parity line's
-/// `signals=<name>` (the place places/signals-<name>.project.json makes)
-fn loopback_signals(probe: &str) -> Option<&str> {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))?
-        .split_whitespace()
-        .find_map(|word| word.strip_prefix("signals="))
-}
-
-/// The place of its own a paired probe runs in (tools/parity/run.mjs `loopbackProject`): its parity line's `project=<name>` (the
-/// project places/<name>.project.json)
-fn loopback_project(probe: &str) -> Option<&str> {
-    probe.lines().find_map(|line| line.trim().strip_prefix("-- parity:"))?.split_whitespace().find_map(|word| word.strip_prefix("project="))
-}
-
-/// The streaming place a paired probe runs in (tools/parity/run.mjs `loopbackStreaming`): its parity line's `streaming=<name>` (the
-/// place places/streaming-<name>.project.json makes)
-fn loopback_streaming(probe: &str) -> Option<&str> {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))?
-        .split_whitespace()
-        .find_map(|word| word.strip_prefix("streaming="))
-}
-
-/// How many seconds of game time a paired probe may take (tools/parity/run.mjs `loopbackSeconds`): 120, or its parity line's
-/// `seconds=<n>`
-fn loopback_seconds(probe: &str) -> &str {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .and_then(|options| options.split_whitespace().find_map(|word| word.strip_prefix("seconds=")))
-        .unwrap_or("120")
+    parity_words(probe).find_map(|word| word.strip_prefix("clients=")).and_then(|count| count.parse().ok()).unwrap_or(1)
 }
 
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
@@ -695,22 +651,6 @@ fn loopback_text(prelude: &str, helpers: &str, probe: &str, side: &str) -> Strin
     )
 }
 
-/// Whether a paired probe moves the player's mouse (tools/parity/run.mjs `loopbackMouse`): its parity line's `mouse`
-fn loopback_mouse(probe: &str) -> bool {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .is_some_and(|options| options.split_whitespace().any(|word| word == "mouse"))
-}
-
-/// Whether a paired probe runs with r-engine's physics (tools/parity/run.mjs `loopbackPhysics`): its parity line's `physics=on`
-fn loopback_physics(probe: &str) -> bool {
-    probe
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("--").map(str::trim_start).and_then(|rest| rest.strip_prefix("parity:")))
-        .is_some_and(|options| options.split_whitespace().any(|word| word == "physics=on"))
-}
-
 /// A paired probe's batch job for `r-engine run --run-context loopback`, with what its parity line asks (several real clients: a
 /// roster of them, client 1 ending the run once it printed every side's lines)
 fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, server: &str, client: &str) -> serde_json::Value {
@@ -720,7 +660,8 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     std::fs::write(&harness, format!("return {{\n\tServer = function(Context)\n{server}\nend,\n\tClient = function(Context)\n{client}\n{done}\nend,\n}}\n")).unwrap();
     let mut args = vec![
         "--harness".to_string(), harness.to_string_lossy().into_owned(),
-        "--seconds".into(), loopback_seconds(probe).into(),
+        // ("seconds=<n>": how much game time it may take)
+        "--seconds".into(), parity_words(probe).find_map(|word| word.strip_prefix("seconds=")).unwrap_or("120").into(),
         "--max-wall-seconds".into(), "60".into(),
         "--run-context".into(), "loopback".into(),
         "--animations".into(), animations_arg(false),
@@ -732,25 +673,30 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     if probe.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|word| word == "web")) {
         args.extend(["--client-profile".to_string(), parity_dir().join("web-profile.json").to_string_lossy().into_owned()]);
     }
+    let has = |option: &str| parity_words(probe).any(|word| word == option);
+    let named = |option: &str| parity_words(probe).find_map(|word| word.strip_prefix(option));
     if clients == 1 && undrawn_clients(name) {
         args.extend(["--client-profile".to_string(), UNDRAWN_PROFILE.to_string()]);
     }
-    if loopback_physics(probe) {
+    if has("physics=on") {
         args.extend(["--physics".to_string(), "on".to_string()]);
     }
-    if loopback_mouse(probe) {
+    // ("mouse": it moves the player's mouse)
+    if has("mouse") {
         args.push("--mouse".to_string());
     }
-    // ("joints=off": the place's StarterPlayer.AvatarJointUpgrade Disabled, a project of its own in place of the empty roots)
-    if loopback_joints_off(probe) {
+    // (a project of its own in place of the empty roots. "joints=off": the place's StarterPlayer.AvatarJointUpgrade Disabled;
+    // "terrain=colors": a Terrain with material colours of its own; "signals=<name>": the Workspace.SignalBehavior it saves;
+    // "streaming=<name>": a streaming place; "project=<name>": places/<name>.project.json)
+    if has("joints=off") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("joints-off.project.json").to_string_lossy().into_owned()]);
-    } else if loopback_terrain_colors(probe) {
+    } else if has("terrain=colors") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("terrain-colors.project.json").to_string_lossy().into_owned()]);
-    } else if let Some(signals) = loopback_signals(probe) {
+    } else if let Some(signals) = named("signals=") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("signals-{signals}.project.json")).to_string_lossy().into_owned()]);
-    } else if let Some(streaming) = loopback_streaming(probe) {
+    } else if let Some(streaming) = named("streaming=") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("streaming-{streaming}.project.json")).to_string_lossy().into_owned()]);
-    } else if let Some(project) = loopback_project(probe) {
+    } else if let Some(project) = named("project=") {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join(format!("{project}.project.json")).to_string_lossy().into_owned()]);
     } else if name == "character_spawn" {
         args.extend(["--rojo".to_string(), parity_dir().join("places").join("baseplate.project.json").to_string_lossy().into_owned()]);
@@ -798,52 +744,11 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
     for ((name, expected), result) in queued.into_iter().zip(results.iter()) {
         assert_eq!(result["id"].as_str(), Some(name));
         assert_ne!(result["code"].as_i64(), Some(124), "{name}: probe hit its wall-clock cap: {result}");
-        let actual = printed_lines(&result["summary"]);
-        let allowed: HashSet<&str> =
-            known[name].as_array().map(|list| list.iter().filter_map(|entry| entry["line"].as_str()).collect()).unwrap_or_default();
-        let differ = differences(&expected, &actual);
-        for line in differ.iter().map(|&(index, _)| &expected[index]) {
-            if !allowed.iter().any(|prefix| line.starts_with(prefix)) {
-                failures.push(format!("{name}: the real engine printed `{line}`"));
-            }
-        }
-        rows.push(Row { name: name.to_string(), expected, differ });
+        rows.push(judge(name, &known, expected, &printed_lines(&result["summary"]), &mut failures));
     }
     record("loopback", &rows);
     assert!(!names.is_empty(), "no paired probe");
     assert!(failures.is_empty(), "{} new differences from the real engine (node tools/parity/run.mjs --loopback --diff):\n{}", failures.len(), failures.join("\n"));
-}
-
-/// The comparison catches what a broken bridge would print: two messages in the other order, a server-only child that
-/// reached the client, an echo that never came back (each a captured line changed as it would be)
-#[test]
-fn the_paired_comparison_catches_a_swap_a_leak_and_a_lost_echo() {
-    let dir = parity_dir().join("expected").join("loopback");
-    let read = |name: &str| expected_lines(&std::fs::read_to_string(dir.join(format!("{name}.txt"))).unwrap());
-    let changed = |name: &str, find: &dyn Fn(&str) -> bool, change: &dyn Fn(&str) -> String| {
-        let expected = read(name);
-        assert!(missing(&expected, &expected).is_empty());
-        let at = expected.iter().position(|line| find(line)).unwrap_or_else(|| panic!("{name}: no line to change"));
-        let mut actual = expected.clone();
-        actual[at] = change(&actual[at]);
-        assert_ne!(actual[at], expected[at]);
-        missing(&expected, &actual)
-    };
-    // the order the server's remotes arrived in, two of them swapped
-    let swapped = changed("replication_order", &|line| line.starts_with("client: client got "), &|line| line.replacen("A1 B2", "B2 A1", 1));
-    assert_eq!(swapped.len(), 1, "{swapped:?}");
-    // a marker the server put into ServerStorage, listed among the client's
-    let leaked = changed("replicated_services", &|line| line.starts_with("client: MarkerBeforeJoin arrived in "), &|line| format!("{line} ServerStorage"));
-    assert_eq!(leaked.len(), 1, "{leaked:?}");
-    // one echo of sixty lost
-    let lost = changed("remote_latency", &|line| line.contains("event round trip: 60 back"), &|line| line.replacen("60 back", "59 back", 1));
-    assert_eq!(lost.len(), 1, "{lost:?}");
-    // two lines in the other order: one of them is reported
-    let expected = read("remote_values");
-    let mut actual = expected.clone();
-    let first = actual.iter().position(|line| line.starts_with("client: case 1 ")).unwrap();
-    actual.swap(first, first + 1);
-    assert_eq!(missing(&expected, &actual).len(), 1);
 }
 
 #[test]
@@ -927,15 +832,7 @@ fn check(server: bool, real_assets: bool) {
             continue;
         }
         let actual = as_recorded(printed_lines(summary), name, script.as_deref());
-        let allowed: HashSet<&str> =
-            known[name].as_array().map(|list| list.iter().filter_map(|entry| entry["line"].as_str()).collect()).unwrap_or_default();
-        let differ = differences(&expected, &actual);
-        for line in differ.iter().map(|&(index, _)| &expected[index]) {
-            if !allowed.iter().any(|prefix| line.starts_with(prefix)) {
-                failures.push(format!("{name}: the real engine printed `{line}`"));
-            }
-        }
-        rows.push(Row { name: name.to_string(), expected, differ });
+        rows.push(judge(name, &known, expected, &actual, &mut failures));
     }
     if !real_assets {
         record(side, &rows);

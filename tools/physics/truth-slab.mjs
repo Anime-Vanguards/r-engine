@@ -65,7 +65,6 @@ export function clockMemo(s, ref, rawCache) {
 	} catch { stored = null; }
 	const added = new Map();
 	return {
-		key,
 		// undefined: not measured before
 		get(side, index) {
 			const raw = stored?.get(side + "/" + index);

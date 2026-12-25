@@ -37,7 +37,7 @@ pub use r_engine_engine::lua::cfunction::in_engine;
 pub(crate) use in_luacore::interned;
 use in_luacore::{
     is_raw, lua_setenginecfunction, luau_call, luau_library, luau_served,
-    raw_continue, raw_library, raw_served,
+    raw_continue, raw_library,
 };
 pub use in_luacore::{Kind, RawBody, RawContinue, extra};
 pub(crate) use in_engine::{charge_error_work, charge_raised};
@@ -47,7 +47,7 @@ use in_engine::{answered, luau_continue, rust_continue, rust_library, rust_serve
 pub fn install() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let trampolines = [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, raw_served, luau_method];
+        let trampolines = [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, luau_method];
         assert!(
             trampolines.iter().enumerate().all(|(i, a)| trampolines[..i].iter().all(|b| !std::ptr::fn_addr_eq(*a, *b))),
             "engine function trampolines folded together"
@@ -58,7 +58,6 @@ pub fn install() {
             lua_setenginecfunction(luau_library, 0);
             lua_setenginecfunction(luau_served, 1);
             lua_setenginecfunction(raw_library, 0);
-            lua_setenginecfunction(raw_served, 1);
             lua_setenginecfunction(luau_method, 1);
         }
         // (a datatype's error positioned at its caller looks through the engine function's frame, as a client's has none)
@@ -93,7 +92,7 @@ pub unsafe fn is_engine_function(state: *mut ffi::lua_State, index: c_int) -> bo
 
 fn is_trampoline(function: Option<ffi::lua_CFunction>) -> bool {
     let Some(function) = function else { return false };
-    [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, raw_served, luau_method].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
+    [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, luau_method].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
 }
 
 /// A new closure of the C function `function`: the same C function, name, upvalues and continuation (a Luau function is
@@ -138,7 +137,7 @@ fn continuation_of(function: ffi::lua_CFunction) -> Option<ffi::lua_Continuation
         Some(rust_continue)
     } else if is(luau_library) || is(luau_served) || is(luau_method) {
         Some(luau_continue)
-    } else if is(raw_library) || is(raw_served) {
+    } else if is(raw_library) {
         Some(raw_continue)
     } else {
         None
@@ -201,13 +200,9 @@ pub fn over_luau_method(
     }
 }
 
-/// An engine function named `name` whose body runs in its own C frame ([`RawBody`]), over `extras`.
-pub fn raw(lua: &Lua, name: &str, kind: Kind, body: RawBody, resume: Option<RawContinue>, extras: Vec<LuaValue>) -> LuaResult<LuaFunction> {
+/// A global or a library's function ([`Kind::Library`]) named `name` whose body runs in its own C frame ([`RawBody`]), over `extras`.
+pub fn raw(lua: &Lua, name: &str, body: RawBody, resume: Option<RawContinue>, extras: Vec<LuaValue>) -> LuaResult<LuaFunction> {
     install();
-    let trampoline = match kind {
-        Kind::Library => raw_library as ffi::lua_CFunction,
-        Kind::Served => raw_served,
-    };
     let name = interned(name);
     let count = extras.len() as c_int;
     // SAFETY: the extras are pushed as the arguments; the two function pointers go below them as light userdata, and the closure
@@ -227,7 +222,7 @@ pub fn raw(lua: &Lua, name: &str, kind: Kind, body: RawBody, resume: Option<RawC
             // one a yield there raises, as a client's does: `thread is not yieldable` from task.wait, `attempt to yield across
             // metamethod/C-call boundary` from coroutine.yield; measured, 0.747, a playing client and a server:
             // tools/parity/probes/print_tostring_yield.luau)
-            ffi::lua_pushcclosurek(state, trampoline, name, count + 2, resume.map(|_| raw_continue as ffi::lua_Continuation));
+            ffi::lua_pushcclosurek(state, raw_library, name, count + 2, resume.map(|_| raw_continue as ffi::lua_Continuation));
         })
     }
 }

@@ -91,10 +91,6 @@ impl Kinds {
     pub fn slows_the_run(self) -> bool {
         self.steps() || self.has(Kinds::ALLOC) || self.has(Kinds::HEAP) || self.has(Kinds::TIME) || self.has(Kinds::BOUNDARY) || self.has(Kinds::HW)
     }
-
-    pub fn without(self, kind: Kinds) -> Kinds {
-        Kinds(self.0 & !kind.0)
-    }
 }
 
 /// A profile's options
@@ -110,11 +106,7 @@ pub struct Config {
     pub phases: Option<String>,
     /// Allocation stacks sampled every this many bytes on average (1: every allocation, the default)
     pub alloc_step: u64,
-    /// Heap snapshots at each `Context.ProfilePhase` mark as well as at the end
-    pub snapshots_at_marks: bool,
-    /// The summary is printed on stderr when the profile is written
-    pub print: bool,
-    /// The hardware counters `hw` reads (`--profile-counters a,b`; default [`hw::protocol::DEFAULT_COUNTERS`])
+    /// The hardware counters `hw` reads (`--profile-counters a,b`; default [`hw::counters::DEFAULT_COUNTERS`])
     pub counters: Vec<String>,
     /// The folder of the `cpu` pass this run's CPU figures, host time a frame and cycles come from (ran before it, as a process of
     /// its own, when `cpu` was asked with a kind that slows the run)
@@ -126,7 +118,7 @@ pub struct Config {
 
 impl Config {
     pub fn new(kinds: Kinds, out: PathBuf) -> Config {
-        Config { kinds, out, top: 25, phases: None, alloc_step: 1, snapshots_at_marks: true, print: true, counters: hw::protocol::DEFAULT_COUNTERS.iter().map(|name| name.to_string()).collect(), cpu_pass: None, beside_other_runs: false }
+        Config { kinds, out, top: 25, phases: None, alloc_step: 1, counters: hw::counters::DEFAULT_COUNTERS.iter().map(|name| name.to_string()).collect(), cpu_pass: None, beside_other_runs: false }
     }
 
     /// The suite's options of a command line, None when it asks for no profile of the suite: `--profile` alone (the
@@ -228,8 +220,7 @@ pub fn cpu_pass(args: &[String], command: &str, folder: &std::path::Path) -> Res
 }
 
 /// The value of `--profile`: the word after it (`--profile` followed by another option or nothing is the phases of
-/// before). Every such word is the value, so [`Kinds::parse`] refuses one that names no kind it knows: it used to be
-/// taken for `--profile` alone, and a misspelt kind ran the command without a profile and exited 0.
+/// before). Every such word is the value, so [`Kinds::parse`] refuses one that names no kind it knows.
 pub fn profile_value(args: &[String]) -> Option<String> {
     let index = args.iter().position(|arg| arg == "--profile")?;
     args.get(index + 1).filter(|next| !next.starts_with("--")).cloned()
@@ -549,15 +540,7 @@ pub struct FrameTotals {
 thread_local! {
     #[doc(hidden)]
     pub static ON: Cell<bool> = const { Cell::new(false) };
-    /// The VM's resume callbacks before the counters took them (the counters call them on, and give them back at the
-    /// collect); none while the counters hold none
-    #[doc(hidden)]
-    pub static RESUME_CALLBACKS: Cell<Option<(Option<ResumeCallback>, Option<ResumeCallback>)>> = const { Cell::new(None) };
 }
-
-/// lua.h `lua_Callbacks::preresume` and `postresume`
-#[doc(hidden)]
-pub type ResumeCallback = unsafe extern "C-unwind" fn(*mut lua_State);
 
 /// Whether a profile of the suite runs on this thread
 #[inline]
@@ -567,19 +550,6 @@ pub fn active() -> bool {
 
 #[doc(hidden)]
 pub static NEXT_SESSION_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
-thread_local! {
-    /// The finishing session's [`State::cpu_pass_skipped`], while its report is written ([`Session::finish`])
-    #[doc(hidden)]
-    pub static CPU_PASS_SKIPPED: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Why the session whose report is being written took no `cpu` pass of its own though its kinds asked for one (report.rs, beside
-/// its CPU figures)
-#[doc(hidden)]
-pub fn cpu_pass_skipped() -> Option<String> {
-    CPU_PASS_SKIPPED.with(|why| why.borrow().clone())
-}
 
 #[doc(hidden)]
 pub fn instructions(counters: &crate::cost::VmCounters) -> u64 {

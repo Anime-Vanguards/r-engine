@@ -1,7 +1,7 @@
 -- parity: loopback
 -- AutoJumpEnabled as the reference states it: a joining player takes StarterPlayer's (as it does its camera and name distances),
 -- and a spawning character's Humanoid the player's.
--- members: Player.AutoJumpEnabled
+-- members: Player.AutoJumpEnabled, StarterPlayer.AutoJumpEnabled
 local Players = game:GetService("Players")
 --- server
 Players.CharacterAutoLoads = false

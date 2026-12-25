@@ -7,92 +7,17 @@
 -- Vector3 its step raised on the first Vector3 spring, and Vide steps every spring of a VM in one
 -- loop, so all of them stopped). Lune's Vector3 is a userdata, so scripts never see it: Vector3
 -- values are native vectors (arithmetic, x / y / z, equality and tostring are the VM's), their
--- other members come from the vector type's metatable below. Lune's CFrame takes and returns
--- vectors itself (vendor patch: VectorArg, native_vector); its Ray / Region3 take and return them
--- through their libraries and metatables (ToLune / ToNative).
+-- other members come from the vector type's metatable below. Lune's CFrame, Ray and Region3 take and
+-- return vectors themselves (vendor patch: VectorArg, native_vector).
 --
 -- Measured in Studio 0.740 (the same script in both): Unit equals vector.normalize and Magnitude
 -- vector.magnitude bit for bit, tostring prints each component as the VM prints a number
 -- ("0.10000000149011612, 0.3333333432674408, 10000000000"), vectors are table keys by value,
 -- getmetatable is locked.
---
--- (A file of its own so the prelude keeps its line numbers: script error traces name them.)
 
-local R, Datatypes, NativeTypeof = ...
+local R, NativeTypeof = ...
 
-local LuneVector3New = Datatypes.Vector3.new
 local CreateVector = vector.create
-
-local function ToLune(Value)
-	if type(Value) == "vector" then
-		return LuneVector3New(Value.x, Value.y, Value.z)
-	end
-	return Value
-end
-
-local function ToNative(Value)
-	if type(Value) == "userdata" and NativeTypeof(Value) == "Vector3" then
-		return CreateVector(Value.X, Value.Y, Value.Z)
-	end
-	return Value
-end
-
-local function In(...)
-	local Count = select("#", ...)
-	if Count == 0 then
-		return
-	elseif Count == 1 then
-		return ToLune((...))
-	elseif Count == 2 then
-		local A, B = ...
-		return ToLune(A), ToLune(B)
-	elseif Count == 3 then
-		local A, B, C = ...
-		return ToLune(A), ToLune(B), ToLune(C)
-	end
-	local Values = table.pack(...)
-	for Index = 1, Count do
-		Values[Index] = ToLune(Values[Index])
-	end
-	return table.unpack(Values, 1, Count)
-end
-
-local function Out(...)
-	local Count = select("#", ...)
-	if Count == 0 then
-		return
-	elseif Count == 1 then
-		return ToNative((...))
-	elseif Count == 2 then
-		local A, B = ...
-		return ToNative(A), ToNative(B)
-	elseif Count == 3 then
-		local A, B, C = ...
-		return ToNative(A), ToNative(B), ToNative(C)
-	end
-	local Values = table.pack(...)
-	for Index = 1, Count do
-		Values[Index] = ToNative(Values[Index])
-	end
-	return table.unpack(Values, 1, Count)
-end
-
--- A member read from a Lune datatype: its methods take and return vectors
-local ConvertedMethods = setmetatable({}, { __mode = "k" })
-
-local function Converted(Value)
-	if type(Value) == "function" then
-		local Method = ConvertedMethods[Value]
-		if Method == nil then
-			Method = function(...)
-				return Out(Value(In(...)))
-			end
-			ConvertedMethods[Value] = Method
-		end
-		return Method
-	end
-	return ToNative(Value)
-end
 
 -- Members the VM does not provide itself, over the `vector` library
 local Magnitude = vector.magnitude
@@ -100,7 +25,7 @@ local Normalize = vector.normalize
 local Dot = vector.dot
 local Cross = vector.cross
 
-local Charge, LerpCost, FuzzyEqCost, Atan2f = R.Charge, R.VectorLerpCost, R.VectorFuzzyEqCost, R.Atan2f
+local Charge, FuzzyEqCost, Atan2f = R.Charge, R.VectorFuzzyEqCost, R.Atan2f
 
 -- A method's arguments as a playing client checks them (Studio 0.747, tools/parity/probes/datatype_errors.luau), from the
 -- calling line: self named as a `.` call names it (only a `.` call can pass a wrong one), a later argument as a `:` call
@@ -120,25 +45,6 @@ local function VectorProblem(Value, Index, Count, Method, Dotted)
 		return `missing argument #{Index}{To} (Vector3 expected)`
 	end
 	return `invalid argument #{Index}{To} (Vector3 expected, got {TypeName(Value)})`
-end
-
-local function MakeLerp(Dotted)
-	local Level = if Dotted then 2 else 3
-	local To3 = if Dotted then " to 'Lerp'" else ""
-	return function(...)
-		local Count = select("#", ...)
-		local Self, Goal, Alpha = ...
-		local Problem = VectorProblem(Self, 1, Count, "Lerp", Dotted) or VectorProblem(Goal, 2, Count, "Lerp", Dotted)
-		if Problem then
-			error(Problem, Level)
-		end
-		local Number = if type(Alpha) == "number" then Alpha elseif type(Alpha) == "string" then tonumber(Alpha) else nil
-		if Number == nil then
-			error(if Count < 3 then `missing argument #3{To3} (number expected)` else `invalid argument #3{To3} (number expected, got {TypeName(Alpha)})`, Level)
-		end
-		Charge(LerpCost)
-		return Self + (Goal - Self) * Number
-	end
 end
 
 -- Whether a component Difference apart passes FuzzyEq's Limit for a self component of size Size (MakeFuzzyEq)
@@ -186,8 +92,6 @@ local function MakeAngle(Dotted)
 		return Angle
 	end
 end
-
-local LerpDot, LerpColon = MakeLerp(true), MakeLerp(false)
 
 -- Abs, Ceil, Floor, Sign, Dot, Cross, Max and Min are the `vector` library's functions behind C functions of their own
 -- names that check the arguments first (lua/vector_methods.rs)
@@ -243,33 +147,6 @@ R.SetVectorMetatable({
 	-- "vector", as there
 	__type = "Vector3",
 })
-
--- Lune's Ray / Region3 values: members and operators through ToLune / ToNative; Aliases
--- maps the deprecated names Roblox still answers to their current ones
-local function ConvertMetatable(Sample, Aliases)
-	local Meta = R.RawMetatable(Sample)
-	local Index = rawget(Meta, "__index")
-	if type(Index) == "function" then
-		rawset(Meta, "__index", function(Self, Key)
-			return Converted(Index(Self, Aliases and Aliases[Key] or Key))
-		end)
-	elseif type(Index) == "table" then
-		rawset(Meta, "__index", function(_, Key)
-			return Converted(Index[Aliases and Aliases[Key] or Key])
-		end)
-	end
-	for _, Key in { "__add", "__sub", "__mul", "__div" } do
-		local Operator = rawget(Meta, Key)
-		if type(Operator) == "function" then
-			rawset(Meta, Key, function(A, B)
-				return ToNative(Operator(ToLune(A), ToLune(B)))
-			end)
-		end
-	end
-end
-
--- Lune's CFrame / Ray / Region3 all take and return native vectors directly (vendor patch: VectorArg, native_vector)
-local VectorLibraries = {}
 
 -- The script library's own members (the prelude's ScriptLibrary takes these before Lune's)
 local Library = {
@@ -344,4 +221,4 @@ end
 Library.fromNormalId = Library.FromNormalId
 Library.fromAxis = Library.FromAxis
 
-return ToLune, ToNative, In, Out, VectorLibraries, Library
+return Library

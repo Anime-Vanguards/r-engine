@@ -43,16 +43,25 @@ pub(crate) use in_base::{
 };
 use in_base::{
     ANCESTRY_EVENTS, BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
-    InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP,
-    current_hour_millis, default_random_seed, json_number, lua_hasfinalizers, lua_pushfinalizerfunction,
-    next_f32, thread_values,
+    InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP, current_hour_millis, default_random_seed,
+    json_number, lua_hasfinalizers, lua_pushfinalizerfunction, next_f32, thread_values,
 };
-pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, ReplayStatus, Timer, TimerKind, f32r, standard_offset_min_seconds, standard_offset_seconds};
+pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, Timer, TimerKind, f32r, standard_offset_min_seconds, standard_offset_seconds};
 #[doc(hidden)]
 pub use in_base::{HourPin, WAITER_KEY_VISITS, pin_hour, wall_hour_millis};
 pub use in_luacore::error_message;
 pub(crate) use in_kinds::ThreadEnd;
 use in_kinds::QueuedJob;
+
+/// The least wait() / spawn() / delay() waits ([`Scheduler::schedule_legacy`])
+const LEGACY_MINIMUM_WAIT: f64 = 0.03;
+
+/// What os.clock() reads at virtual time 0 where no recorded clock says
+const CLOCK_ORIGIN: f64 = 10000.0;
+
+/// How many reads in a row may find the clock standing still before each adds [`CLOCK_CALL_QUANTUM`] seconds ([`Scheduler::elapsed`])
+const CLOCK_CALL_ALLOWANCE: u32 = 256;
+const CLOCK_CALL_QUANTUM: f64 = 1e-5;
 
 pub type PhaseHook = Rc<dyn Fn(&Lua, &Rc<Engine>, f64) -> LuaResult<()>>;
 /// What a hook keeps by frames, moved on by a count of skipped frames ([`IdleHook::skipped`])
@@ -87,13 +96,9 @@ pub struct Scheduler {
     pub delivering_log: bool,
     pub heartbeat_count: u64,
     pub frame_duration: f64,
-    /// Heartbeats per second when Heartbeat has its own clock (edit mode)
-    pub heartbeat_rate: Option<f64>,
     /// Edit-mode Heartbeat beats of a 60 Hz frame, in ms, one entry per frame, cycled
     pub heartbeat_pattern: Option<Vec<Vec<f64>>>,
     pub edit_mode: bool,
-    pub legacy_minimum_wait: f64,
-    pub clock_origin: f64,
     pub clock_base: f64,
     pub epoch_millis: f64,
     epoch_pinned: bool,
@@ -101,8 +106,6 @@ pub struct Scheduler {
     pub max_deferred_per_flush: usize,
     /// Set once a recorded clock reached Studio's capture point: nothing runs after it
     pub captured: bool,
-    pub clock_call_allowance: u32,
-    pub clock_call_quantum: f64,
     /// Clock reads in a row that found the clock where the last one left it (this phase; with a frozen clock, this outermost
     /// resumption)
     #[doc(hidden)]
@@ -265,7 +268,6 @@ pub struct Scheduler {
     #[doc(hidden)]
     pub invoke_answers: FxHashMap<u32, InvokeAnswer>,
     next_invoke_answer: u32,
-    pattern_cache: Vec<(f64, Vec<Vec<f64>>)>,
     hooks: [Option<Rc<[PhaseHook]>>; Phase::COUNT],
     /// The hooks added with [`Scheduler::add_hook`], which cannot say when they have nothing to do: while there is one, no frame
     /// is skipped ([`skip_idle`])
@@ -321,7 +323,7 @@ pub struct Scheduler {
     pub display_interval_index: Option<u64>,
     #[doc(hidden)]
     pub display_beat_clock: Option<BeatClock>,
-    /// What the clock's script work is scaled by for the device the run prices (cost.rs device_scale: 1 on a desktop)
+    /// What the clock's script work is scaled by ([`Scheduler::price_scale`])
     price_scale: f64,
 }
 
@@ -339,19 +341,14 @@ impl Scheduler {
             delivering_log: false,
             heartbeat_count: 0,
             frame_duration: 1.0 / 60.0,
-            heartbeat_rate: Some(240.0),
             heartbeat_pattern: Some(vec![vec![3.5, 4.5, 4.2], vec![3.5, 3.9, 4.6]]),
             edit_mode: true,
-            legacy_minimum_wait: 0.03,
-            clock_origin: 10000.0,
-            clock_base: 10000.0,
+            clock_base: CLOCK_ORIGIN,
             epoch_millis: current_hour_millis(),
             epoch_pinned: false,
             random_seed: default_random_seed(),
             max_deferred_per_flush: 200_000,
             captured: false,
-            clock_call_allowance: 256,
-            clock_call_quantum: 1e-5,
             phase_clock_calls: 0,
             resume_depth: 0,
             resumptions: 0,
@@ -415,7 +412,6 @@ impl Scheduler {
             thread_ends: FxHashMap::default(),
             invoke_answers: FxHashMap::default(),
             next_invoke_answer: 0,
-            pattern_cache: Vec::new(),
             hooks: [const { None }; Phase::COUNT],
             opaque_hooks: 0,
             idle_hooks: Rc::new([]),
@@ -441,7 +437,7 @@ impl Scheduler {
             display_interval_index: None,
             display_beat_clock: None,
             // (a timing check's probe: os.clock within each frame runs on the probe's multiple of the modelled work, record/run.rs)
-            price_scale: crate::cost::device_scale(options.profile.device.kind().name()) * options.clock_probe.unwrap_or(1.0),
+            price_scale: options.clock_probe.unwrap_or(1.0),
         };
         scheduler.edit_mode = options.edit_mode();
         scheduler.clock_tape = match &options.clock_tape {
@@ -512,8 +508,8 @@ impl Scheduler {
     // Clocks: within one phase the clock advances only by the script work charged in it (what the
     // engine calls a script makes cost Studio, crate::cost), and never falls behind the frame's
     // virtual time. A clock that stands still (a loop that only reads it, a clock that takes no
-    // charges: before the first frame, a recorded replay) advances by `clock_call_quantum` for each
-    // read past `clock_call_allowance` in a row, so a busy loop ends; a clock that moves between reads
+    // charges: before the first frame, a recorded replay) advances by `CLOCK_CALL_QUANTUM` for each
+    // read past `CLOCK_CALL_ALLOWANCE` in a row, so a busy loop ends; a clock that moves between reads
     // needs none. A frozen clock counts the reads in a row of one outermost resumption, not of the phase
     // (frozen_clock). A recorded clock replays Studio's values and takes no charges.
 
@@ -662,7 +658,8 @@ impl Scheduler {
         }
     }
 
-    /// What the clock multiplies script work by (cost.rs device_scale, and a timing check's factor): a profile reports in these units
+    /// What the clock multiplies script work by (a timing check's factor, else 1): a profile reports in these units. No device scales
+    /// it: every price is a desktop client's, r-engine has no measurement of a phone's, so a phone run is priced as a desktop.
     pub fn price_scale(&self) -> f64 {
         self.price_scale
     }
@@ -680,8 +677,8 @@ impl Scheduler {
         self.watch_charge(seconds);
     }
 
-    /// The work charged since the last take: the engine calls' and the VM's own since then, in the clock's seconds (the device's
-    /// scale on it: cost.rs device_scale; the totals, work_total, stay the desktop prices').
+    /// The work charged since the last take: the engine calls' and the VM's own since then, in the clock's seconds (a timing
+    /// check's factor on it: [`Scheduler::price_scale`]; the totals, work_total, stay without it).
     fn take_work(&mut self) -> f64 {
         let mut work = self.work.replace(0.0);
         self.work_drained.set(self.work_drained.get() + work);
@@ -724,8 +721,8 @@ impl Scheduler {
             self.phase_clock_calls = 0;
         } else {
             self.phase_clock_calls += 1;
-            if self.phase_clock_calls > self.clock_call_allowance {
-                self.clock_drift += self.clock_call_quantum;
+            if self.phase_clock_calls > CLOCK_CALL_ALLOWANCE {
+                self.clock_drift += CLOCK_CALL_QUANTUM;
             }
         }
         now + self.clock_drift
@@ -966,11 +963,6 @@ impl Scheduler {
         }
     }
 
-    /// Scheduler.TracksBuild
-    pub fn tracks_build(&self) -> bool {
-        self.track_build
-    }
-
     fn build_now(&self) -> f64 {
         if let (true, Some(start)) = (self.studio_instances > 0.0, self.build_work_start) {
             let fraction = ((self.build_work as f64 - start as f64) / self.studio_instances).clamp(0.0, 1.0);
@@ -1029,7 +1021,7 @@ impl Scheduler {
     }
 
     pub fn defer(&mut self, target: JobTarget, args: Vec<Value>) {
-        self.defer_costing(target, args, 0.0);
+        self.defer_signal(target, args, 0.0, NO_SIGNAL);
     }
 
     /// Holds what is deferred from now (`on`) for a later point, or stops: a server's style pass's signals wait for its Heartbeat
@@ -1042,12 +1034,8 @@ impl Scheduler {
     /// task.defer: one level deeper than the thread that calls it (a chain of them is cut at [`MAX_REENTRANCY`]).
     pub fn defer_task(&mut self, target: JobTarget, args: Vec<Value>) {
         self.event_depth += 1;
-        self.defer_costing(target, args, 0.0);
+        self.defer_signal(target, args, 0.0, NO_SIGNAL);
         self.event_depth -= 1;
-    }
-
-    fn defer_costing(&mut self, target: JobTarget, args: Vec<Value>, resume_cost: f64) {
-        self.defer_signal(target, args, resume_cost, NO_SIGNAL);
     }
 
     fn defer_signal(&mut self, target: JobTarget, args: Vec<Value>, resume_cost: f64, signal: SignalId) {
@@ -1100,17 +1088,6 @@ impl Scheduler {
             }
             None => self.defer(target, args),
         }
-    }
-
-    pub fn defer_event(&mut self, target: JobTarget, args: Vec<Value>) {
-        self.defer_event_costing(target, args, 0.0);
-    }
-
-    /// [`Self::defer_event`] for a job whose resume costs `resume_cost` seconds of script work when it runs
-    pub fn defer_event_costing(&mut self, target: JobTarget, args: Vec<Value>, resume_cost: f64) {
-        self.event_depth += 1;
-        self.defer_costing(target, args, resume_cost);
-        self.event_depth -= 1;
     }
 
     /// An Actor's message to a serial binding of the topic `signal`: a job at the sender's depth that queues the handler when it runs
@@ -1232,11 +1209,6 @@ impl Scheduler {
         due
     }
 
-    /// A thread an engine call parks on the task queue for `delay` (EditableMesh's load), counted from the moment of the call
-    pub fn schedule_task(&mut self, kind: TimerKind, delay: f64, thread: LuaThread, args: Vec<Value>) {
-        self.schedule_call(kind, delay, thread, args);
-    }
-
     /// One of the engine's own timers, `delay` from the moment of the call (none, NaN or less: the next step).
     ///
     /// Debris lifetimes and WaitForChild's timeouts count from the call, as the waits do (Studio 0.747 and 0.748: the 56 of 560 begun
@@ -1295,8 +1267,8 @@ impl Scheduler {
         self.child_waiters.is_empty()
     }
 
-    /// A script's task.delay / task.wait: it counts from the moment of the call and resumes at the first resumption
-    /// phase at least that far on (measured in Studio 0.746 client and server,
+    /// A script's task.delay / task.wait, or a thread an engine call parks: it counts from the moment of the call and
+    /// resumes at the first resumption phase at least that far on (measured in Studio 0.746 client and server,
     /// tools/parity/probes/task_delay_time.luau: 5,000 delays and waits from Heartbeat and RenderStepped handlers and
     /// resumed threads; the phase's time is read just before its first thread). A delay of whole frames started after
     /// any script work in a frame so takes one frame more, and task.wait returns a little less than whole frames.
@@ -1315,17 +1287,12 @@ impl Scheduler {
         self.advance = Some((address, due));
     }
 
-    fn legacy_delay(&self, duration: Option<f64>) -> f64 {
-        let wait = duration.unwrap_or(0.0);
-        let wait = if wait.is_nan() { 0.0 } else { wait };
-        wait.max(self.legacy_minimum_wait)
-    }
-
     /// wait() / spawn() / delay(): resume at the first frame's start at least 0.03 s after the call, counted from the moment of the call
     /// as task.wait's is (Studio 0.747, a client and a server: of 560 waits begun after 0 to 160 ms of work in their frame none ended
     /// early against os.clock, and wait() returned what os.clock had moved)
     pub fn schedule_legacy(&mut self, kind: TimerKind, duration: Option<f64>, thread: LuaThread) {
-        let delay = self.legacy_delay(duration);
+        // (a NaN duration waits the least too: f64::max gives the other operand)
+        let delay = duration.unwrap_or(0.0).max(LEGACY_MINIMUM_WAIT);
         let started = self.call_time();
         self.schedule(true, kind, delay, thread, Vec::new(), started);
     }
@@ -1339,15 +1306,6 @@ impl Scheduler {
     pub fn schedule_frame_start(&mut self, thread: LuaThread) {
         let started = self.frame_time();
         self.schedule(true, TimerKind::LegacyWait, 0.0, thread, Vec::new(), started);
-    }
-
-    pub fn next_timer_due(&self) -> Option<f64> {
-        match (self.timers.peek(), self.legacy_timers.peek()) {
-            (Some(a), Some(b)) => Some(a.due.min(b.due)),
-            (Some(a), None) => Some(a.due),
-            (None, Some(b)) => Some(b.due),
-            (None, None) => None,
-        }
     }
 
     /// task.cancel of a thread it could not close: the scheduler never resumes it again. Entries go once their thread
@@ -1477,38 +1435,24 @@ impl Scheduler {
 
     /// The Heartbeat dts of one `delta`-long frame (FrameBeats): the pattern's beats (scaled to
     /// the frame) plus a completing beat that makes their sum strictly exceed the frame (so a
-    /// `> 1/120` style accumulator such as Vide's crosses its thresholds inside the frame), or
-    /// uniform 1/HeartbeatRate beats.
+    /// `> 1/120` style accumulator such as Vide's crosses its thresholds inside the frame).
     #[doc(hidden)]
-    pub fn frame_beats(&mut self, delta: f64, frame_index: u64) -> Vec<f64> {
-        if let Some(pattern) = self.heartbeat_pattern.clone().filter(|p| !p.is_empty()) {
-            let frames = match self.pattern_cache.iter().find(|(d, _)| *d == delta) {
-                Some((_, frames)) => frames.clone(),
-                None => {
-                    let mut frames = Vec::new();
-                    for beats in &pattern {
-                        let mut dts = Vec::new();
-                        let mut sum = 0.0;
-                        for milliseconds in beats {
-                            let dt = f32r(milliseconds / 1000.0 * delta * 60.0);
-                            dts.push(dt);
-                            sum += dt;
-                        }
-                        let mut last = f32r(delta - sum);
-                        while sum + last <= delta {
-                            last = next_f32(last);
-                        }
-                        dts.push(last);
-                        frames.push(dts);
-                    }
-                    self.pattern_cache.push((delta, frames.clone()));
-                    frames
-                }
-            };
-            return frames[(frame_index % frames.len() as u64) as usize].clone();
+    pub fn frame_beats(&self, delta: f64, frame_index: u64) -> Vec<f64> {
+        let pattern = self.heartbeat_pattern.as_ref().expect("the edit-mode Heartbeat beats");
+        let beats = &pattern[(frame_index % pattern.len() as u64) as usize];
+        let mut dts = Vec::with_capacity(beats.len() + 1);
+        let mut sum = 0.0;
+        for milliseconds in beats {
+            let dt = f32r(milliseconds / 1000.0 * delta * 60.0);
+            dts.push(dt);
+            sum += dt;
         }
-        let count = ((delta * self.heartbeat_rate.unwrap_or(60.0) + 0.5).floor() as usize).max(1);
-        vec![f32r(delta / count as f64); count]
+        let mut last = f32r(delta - sum);
+        while sum + last <= delta {
+            last = next_f32(last);
+        }
+        dts.push(last);
+        dts
     }
 
     // Recorded clock (R_INTERFACE_CLOCK): a Studio run's frame clock replaces the ideal one.
@@ -1560,7 +1504,7 @@ impl Scheduler {
         // Studio's clocks at the end of the mount (virtual time 0); the build before it lasted
         // studio_build seconds, and until the offline build is over clock reads follow its
         // progress (build_now)
-        let mount_end = json_number(mount.get("end")).unwrap_or(self.clock_origin);
+        let mount_end = json_number(mount.get("end")).unwrap_or(CLOCK_ORIGIN);
         self.clock_base = mount_end;
         self.studio_build = (mount_end - json_number(mount.get("start")).unwrap_or(mount_end)).max(0.0);
         self.studio_instances = json_number(mount.get("instances")).unwrap_or(0.0);
@@ -1590,7 +1534,6 @@ impl Scheduler {
         }
     }
 
-    /// Scheduler.HasRecordedClock
     pub fn has_recorded_clock(&self) -> bool {
         self.recorded.is_some()
     }
@@ -1615,19 +1558,6 @@ impl Scheduler {
         events.iter().rev().take(3).any(|event| event.kind == b'c')
     }
 
-    /// Scheduler.ReplayStatus
-    pub fn replay_status(&self) -> Option<ReplayStatus> {
-        let events = self.recorded.as_ref()?;
-        Some(ReplayStatus {
-            events: events.len(),
-            replayed: self.recorded_index,
-            captured: self.captured,
-            time: self.now,
-            heartbeats: self.heartbeat_count,
-            frames: self.frame,
-        })
-    }
-
     #[doc(hidden)]
     pub fn recorded_remaining(&self) -> bool {
         self.recorded.as_ref().is_some_and(|events| self.recorded_index < events.len())
@@ -1637,13 +1567,6 @@ impl Scheduler {
 /// Scheduler.Resume: resumes a suspended, uncancelled thread; errors go to the output with the
 /// thread's traceback. Returns whether it ran without error.
 pub fn resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
-    resume_thread(lua, engine, thread, args, true)
-}
-
-/// task.spawn's resumption ([`resume`]): a BindableFunction callback's thread that it takes to its end reads "dead" after, what it
-/// returned taken for its invoker and cleared from its stack, as after a deferred or a timer's resumption ([`resume_thread`])
-#[doc(hidden)]
-pub fn resume_spawned(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
     resume_thread(lua, engine, thread, args, true)
 }
 
@@ -1912,19 +1835,12 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
     }
 }
 
-/// A RemoteFunction's or a BindableFunction's callback raised `problem` before it first yielded (loopback.luau `Run`: its error
-/// handler calls this where the error was raised, the callback's frames still on its thread; a BindableFunction's callback is the
-/// bottom of a thread of its own, reported by [`resume_own`] once that thread stopped). A client logs it as it logs an uncaught
-/// error, with the callback's own frames as its stack, and fires ScriptContext.Error, a value that is no string as [`NO_OUTPUT`];
-/// the caller gets the error as well. Measured in a 0.747 play session's server and client, OnServerInvoke, OnClientInvoke and
-/// OnInvoke alike: tools/parity/probes/loopback/remote_callback_errors.luau. The work clock is charged what logging it cost a
-/// client (cost.rs [`crate::cost::CALLBACK_ERROR_REPORTED`]).
-pub fn report_callback_error(lua: &Lua, engine: &Engine, problem: &LuaValue) {
-    // SAFETY: the running thread's state, valid while the error handler runs
-    unsafe { report_callback_error_on(lua.state(), engine, problem) }
-}
-
-/// [`report_callback_error`] of an error raised on the thread `state`, its frames still on it
+/// A RemoteFunction's or a BindableFunction's callback, the bottom of a thread of its own, raised `problem` on it (`state`) before it
+/// first yielded, its frames still on it. A client logs it as it logs an uncaught error, with the callback's own frames as its
+/// stack, and fires ScriptContext.Error, a value that is no string as [`NO_OUTPUT`]; the caller gets the error as well. Measured in
+/// a 0.747 play session's server and client, OnServerInvoke, OnClientInvoke and OnInvoke alike:
+/// tools/parity/probes/loopback/remote_callback_errors.luau. The work clock is charged what logging it cost a client (cost.rs
+/// [`crate::cost::CALLBACK_ERROR_REPORTED`]).
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM.
@@ -1992,8 +1908,8 @@ fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMu
 fn thread_ended(lua: &Lua, engine: &Rc<Engine>, end: ThreadEnd, outcome: Ran) {
     match end {
         ThreadEnd::Module { key } => super::lua::modules::chunk_ended(lua, engine, key, outcome),
-        ThreadEnd::Invoke { finished, crossed } => {
-            let packed = pack_outcome_for(lua, outcome, crossed).and_then(|packed| finished.call::<()>(packed));
+        ThreadEnd::Invoke { finished } => {
+            let packed = pack_outcome_for(lua, outcome).and_then(|packed| finished.call::<()>(packed));
             if let Err(error) = packed {
                 engine.output("error", error_message(&error), None);
             }
@@ -2272,7 +2188,7 @@ fn log_engine_error(state: &mut crate::State, message: String) {
 /// (measured in a playing client, Studio 0.744: `Maximum event re-entrancy depth exceeded for IntValue.Changed when
 /// calling anonymous function on line 12 in ReplicatedStorage.Module`, the line where the function was defined).
 #[doc(hidden)]
-pub fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
+pub fn refuse(engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
     let label = engine.state.borrow().signals.get(job.signal).label.to_str_lossy().into_owned();
     let mut message = format!("Maximum event re-entrancy depth exceeded for {label}");
     if let JobTarget::Handler { connection, .. } = job.target {
@@ -2283,7 +2199,6 @@ pub fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
         let source = info.short_src.unwrap_or_default();
         message = format!("{message} when calling {name} on line {} in {source}", info.line_defined.unwrap_or(0));
     }
-    let _ = lua;
     // (through Engine::output, so LogService.MessageOut gets it as Roblox's does: tools/parity/probes/deferred_points.luau)
     engine.output("error", message, None);
     Ok(())

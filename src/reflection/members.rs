@@ -1949,60 +1949,6 @@ impl<'de> Deserialize<'de> for OptDefaultTag {
     }
 }
 
-#[derive(Clone)]
-enum SpecialNumTag {
-    Nan,
-    Inf,
-    /// Any other text (a Faces', Axes' or Ray's default)
-    Other(String),
-}
-
-struct OptSpecialNum(Option<SpecialNumTag>);
-
-impl<'de> Deserialize<'de> for OptSpecialNum {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<OptSpecialNum, D::Error> {
-        struct SVisitor;
-        impl<'de> Visitor<'de> for SVisitor {
-            type Value = Option<SpecialNumTag>;
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a JSON value")
-            }
-            fn visit_str<E: de::Error>(self, s: &str) -> Result<Option<SpecialNumTag>, E> {
-                Ok(Some(match s {
-                    "nan" => SpecialNumTag::Nan,
-                    "inf" => SpecialNumTag::Inf,
-                    other => SpecialNumTag::Other(other.to_string()),
-                }))
-            }
-            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_unit<E: de::Error>(self) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_none<E: de::Error>(self) -> Result<Option<SpecialNumTag>, E> {
-                Ok(None)
-            }
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Option<SpecialNumTag>, A::Error> {
-                skip_seq(seq).map(|()| None)
-            }
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Option<SpecialNumTag>, A::Error> {
-                skip_map(map).map(|()| None)
-            }
-        }
-        deserializer.deserialize_any(SVisitor).map(OptSpecialNum)
-    }
-}
-
 enum DefaultKey {
     Tag,
     V,
@@ -2097,14 +2043,15 @@ impl<'de> Deserialize<'de> for ParsedDefault {
                 let mut v: Option<DefaultV> = None;
                 let mut e: Option<String> = None;
                 let mut n: Option<String> = None;
-                let mut s: Option<SpecialNumTag> = None;
+                // (a number's nan or inf, or a Faces', Axes' or Ray's text)
+                let mut s: Option<String> = None;
                 while let Some(key) = map.next_key::<DefaultKey>()? {
                     match key {
                         DefaultKey::Tag => tag = map.next_value::<OptDefaultTag>()?.0,
                         DefaultKey::V => v = Some(map.next_value()?),
                         DefaultKey::E => e = map.next_value::<OptText>()?.0,
                         DefaultKey::N => n = map.next_value::<OptText>()?.0,
-                        DefaultKey::S => s = map.next_value::<OptSpecialNum>()?.0,
+                        DefaultKey::S => s = map.next_value::<OptText>()?.0,
                         DefaultKey::Other => {
                             map.next_value::<IgnoredAny>()?;
                         }
@@ -2112,9 +2059,9 @@ impl<'de> Deserialize<'de> for ParsedDefault {
                 }
                 let Some(tag) = tag else { return Ok(ParsedDefault::None) };
                 Ok(match tag {
-                    DefaultTag::Number => ParsedDefault::Dom(Variant::Float64(match s {
-                        Some(SpecialNumTag::Nan) => f64::NAN,
-                        Some(SpecialNumTag::Inf) => f64::INFINITY,
+                    DefaultTag::Number => ParsedDefault::Dom(Variant::Float64(match s.as_deref() {
+                        Some("nan") => f64::NAN,
+                        Some("inf") => f64::INFINITY,
                         _ => f64::NEG_INFINITY,
                     })),
                     DefaultTag::EnumItem => match (e, n) {
@@ -2235,7 +2182,7 @@ impl<'de> Deserialize<'de> for ParsedDefault {
                         _ => ParsedDefault::Dom(Variant::Content(dom::Content::none())),
                     },
                     DefaultTag::Faces | DefaultTag::Axes | DefaultTag::Ray => match s {
-                        Some(SpecialNumTag::Other(text)) => {
+                        Some(text) => {
                             let kind = match tag {
                                 DefaultTag::Faces => "Faces",
                                 DefaultTag::Axes => "Axes",
@@ -2243,7 +2190,7 @@ impl<'de> Deserialize<'de> for ParsedDefault {
                             };
                             crate::value::text_default(kind, &text).map_or(ParsedDefault::None, ParsedDefault::Dom)
                         }
-                        _ => ParsedDefault::None,
+                        None => ParsedDefault::None,
                     },
                     DefaultTag::Other => ParsedDefault::None,
                 })

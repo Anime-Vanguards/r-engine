@@ -1,7 +1,5 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     rc::Rc,
     sync::{Arc, atomic::Ordering},
@@ -255,8 +253,6 @@ fn sort_charge() -> (f64, f64) {
 /// at the first safepoint after the call, from the timeout's own interrupt and from a profile's alike. A client stops such
 /// a script there too (Studio 0.747, ScriptContext:SetTimeout at half a 3,000,000-number sort's time: a sort
 /// at a resumption's start, or after a third of the limit of busy work, raised the timeout's error at the next safepoint).
-/// The watchdog's count began at its first look, after the call, so a plain run went on, while under a profile, whose
-/// interrupt had looked before the call, the same script timed out.
 #[test]
 fn a_long_call_is_followed_by_the_timeout_at_the_next_safepoint() {
     let (sort, made) = sort_charge();
@@ -319,8 +315,7 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
 }
 
 /// A timeout falls on the same safepoint in every run and with a profile's interrupt: the check looks at safepoints the VM
-/// counts alike (here a busy loop's turns when it stopped), whenever in the loop the watchdog comes. Where it fell depended on
-/// when the watchdog's thread came and on how many safepoints the check had seen (a profile's interrupt calls it at every one).
+/// counts alike (here a busy loop's turns when it stopped), whenever in the loop the watchdog comes.
 #[test]
 fn a_timeout_falls_on_the_same_safepoint_in_every_run_and_with_a_profiles_interrupt() {
     let mut counts = Vec::new();
@@ -610,9 +605,8 @@ fn disarming_one_vm_leaves_another_vms_eager_flag_intact() {
 }
 
 /// The check's looks hold the engine call charge cells they read from a VM's entry, so the cells stay while a look may read
-/// them, whatever removes the entry (it was a raw pointer, valid only while each removal also made the looks forget the VM):
-/// with the entry gone and the scheduler's cells replaced, a later look at the same VM reads the cells it kept, until a
-/// detach lets them go.
+/// them, whatever removes the entry: with the entry gone and the scheduler's cells replaced, a later look at the same VM
+/// reads the cells it kept, until a detach lets them go.
 #[test]
 fn the_checks_looks_keep_the_charge_cells_they_read() {
     use std::cell::Cell;

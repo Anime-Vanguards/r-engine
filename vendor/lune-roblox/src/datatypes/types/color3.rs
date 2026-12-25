@@ -146,9 +146,7 @@ impl FromLua for Color3 {
 
 impl LuaUserData for Color3 {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Color3"));
-        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
         let members = crate::datatypes::script_error::MethodMembers::new("Color3");
         fields.add_meta_field("__index", members.index());
         fields.add_meta_field("__namecall", members.namecall());

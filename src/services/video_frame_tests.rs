@@ -1,8 +1,6 @@
 //! A VideoFrame's video through the script API (video_frame.rs), from Roblox's documentation of the class
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -10,14 +8,9 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
-use mlua::prelude::*;
-
 use crate::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    Options, RunContext,
+    test_script::{run_script, start},
 };
 
 /// An MP4 file of nothing but headers: `seconds` of a `width` x `height` video
@@ -32,25 +25,8 @@ fn video_file(dir: &std::path::Path, name: &str, seconds: f64, width: u32, heigh
 }
 
 fn printed(options: Options, source: &str) -> Vec<String> {
-    let engine: Rc<Engine> = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + 6.0).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
+    let (lua, engine) = start(options);
+    run_script(&lua, &engine, source, 6.0);
     let lines = engine.state.borrow().output.entries.iter().filter(|entry| entry.kind == "print").map(|entry| entry.message.to_string()).collect();
     drop(lua);
     lines

@@ -8,11 +8,9 @@ local function Show(Label, Function)
 	print(Label .. " " .. (if Ok then tostring(Value) else "error " .. P.err(Value)))
 end
 local LocalizationService = game:GetService("LocalizationService")
-local Player = game:GetService("Players").LocalPlayer
-local Language = string.match(Player.LocaleId, "^%a+") or "en"
 local Table = Instance.new("LocalizationTable")
 Table:SetEntries({
-	{ Key = "docs.hello", Source = "Hello {1}", Context = "", Example = "", Values = { es = "Hola {1}", [Language] = "Own {1}" } },
+	{ Key = "docs.hello", Source = "Hello {1}", Context = "", Example = "", Values = { es = "Hola {1}" } },
 })
 Table.Parent = LocalizationService
 Show("for-locale", function()

@@ -3,8 +3,7 @@
 // whose Call permit does (src/lua/method_capabilities.rs), written from data/reflection-security.json (and data/reflection.json, for
 // the Read permit of a property a game script's view lists):
 //
-//   node tools/capability-properties.mjs          write the tables
-//   node tools/capability-properties.mjs --check  the committed tables are exactly what the two files make (fails otherwise)
+//   node tools/capability-properties.mjs  write the tables
 //
 // A property's entry is (the class that declares the property, its name, its Read permit's capabilities, its Write permit's, whether
 // IsPropertyModified, ResetPropertyToDefault and GetStyled take it for a property: all but a BinaryString), a permit a property lacks
@@ -89,13 +88,6 @@ const callsText = [
 
 for (const [file, text, count] of [[OUT, out, entries.length], [CALLS, callsText, calls.length]]) {
 	const name = path.relative(ROOT, file).replaceAll("\\", "/");
-	if (!process.argv.includes("--check")) {
-		fs.writeFileSync(file, text);
-		console.log(`capability-properties: wrote ${name}, ${count} entries`);
-	} else if ((fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "") !== text) {
-		console.error(`capability-properties: ${name} is not what data/reflection-security.json makes: run node tools/capability-properties.mjs`);
-		process.exit(1);
-	} else {
-		console.log(`capability-properties: ${name}, ${count} entries, up to date`);
-	}
+	fs.writeFileSync(file, text);
+	console.log(`capability-properties: wrote ${name}, ${count} entries`);
 }

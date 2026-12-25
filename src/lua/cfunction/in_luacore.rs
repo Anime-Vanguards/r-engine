@@ -41,7 +41,7 @@ pub fn interned(name: &str) -> *const c_char {
 /// Whether `function` is a raw engine function's trampoline ([`raw`])
 #[doc(hidden)]
 pub fn is_raw(function: ffi::lua_CFunction) -> bool {
-    std::ptr::fn_addr_eq(function, raw_library as ffi::lua_CFunction) || std::ptr::fn_addr_eq(function, raw_served as ffi::lua_CFunction)
+    std::ptr::fn_addr_eq(function, raw_library as ffi::lua_CFunction)
 }
 
 /// A raw engine function's body: run in the engine function's own C frame, with the stack of a C function (its arguments), its
@@ -136,12 +136,6 @@ pub unsafe extern "C-unwind" fn raw_library(state: *mut ffi::lua_State) -> c_int
     unsafe { raw_call(state, Kind::Library) }
 }
 
-#[doc(hidden)]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn raw_served(state: *mut ffi::lua_State) -> c_int {
-    unsafe { raw_call(state, Kind::Served) }
-}
-
 #[inline(always)]
 unsafe fn raw_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
     std::hint::black_box(kind);
@@ -157,9 +151,7 @@ pub unsafe extern "C-unwind" fn raw_continue(state: *mut ffi::lua_State, status:
     unsafe {
         ffi::lua_rawcheckstack(state, 1);
         let resume = ffi::lua_tolightuserdata(state, ffi::lua_upvalueindex(2));
-        if resume.is_null() {
-            return ffi::lua_gettop(state);
-        }
+        debug_assert!(!resume.is_null(), "a raw function without a resume has no continuation");
         // SAFETY: the second upvalue is the continuation's pointer, which [`raw`] put there
         let resume: RawContinue = std::mem::transmute::<*mut std::ffi::c_void, RawContinue>(resume);
         resume(state, status)

@@ -443,12 +443,6 @@ pub struct BuiltinSite {
     pub declines: [u64; DECLINES],
 }
 
-impl BuiltinSite {
-    pub fn calls(&self) -> u64 {
-        self.fast + self.declines.iter().sum::<u64>()
-    }
-}
-
 /// A builtin's name by its id (`math.floor`), as the VM lists them
 pub fn builtin_name(id: i32) -> Option<&'static str> {
     let name = unsafe { lua_profilebuiltinname(id) };
@@ -842,22 +836,6 @@ pub unsafe fn set_freed(state: *mut lua_State, freed: Option<unsafe extern "C-un
 /// `state` is a live thread of the VM the profile runs on, and `ud` is what `rehash` takes, valid while the hook is set.
 pub unsafe fn set_rehash(state: *mut lua_State, rehash: Option<RehashHook>, ud: *mut c_void) {
     unsafe { lua_setprofilerehash(state, rehash, ud) }
-}
-
-/// A thread's frames on its call stack (lua.h `lua_stackdepth`: 0 before its first run and once it returned)
-///
-/// # Safety
-/// `state` is a live thread of the VM the profile runs on.
-pub unsafe fn depth(state: *mut lua_State) -> i32 {
-    unsafe { mlua::ffi::lua_stackdepth(state) }
-}
-
-/// A thread's status (lua.h `lua_status`: 0 running or done, 1 yielded, 2 to 5 an error ended it, 6 a break)
-///
-/// # Safety
-/// `state` is a live thread of the VM the profile runs on.
-pub unsafe fn status(state: *mut lua_State) -> i32 {
-    unsafe { mlua::ffi::lua_status(state) }
 }
 
 /// The hook called around the Luau calls the VM samples (the running profile's VM), or none (lua.h `lua_setprofilecalls`)

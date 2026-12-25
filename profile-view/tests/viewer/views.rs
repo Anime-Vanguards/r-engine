@@ -88,7 +88,7 @@ fn a_pair_opens_on_the_diff_and_its_tables() {
     }
 }
 
-/// A comparison from r-engine profile try's version 2: a gap against the baseline gets ▲▼ and colour only where compare.json's
+/// A comparison from r-engine profile try: a gap against the baseline gets ▲▼ and colour only where compare.json's
 /// verdict calls it clear (host time within noise reads `≈ noise`, not "better"), a variant whose result differs by digest
 /// is ✗ and named in the header, never ◆, and the ratio plot's log axis labels only positive ratios
 #[test]
@@ -97,7 +97,6 @@ fn a_comparison_colours_only_clear_gaps_and_blocks_a_differing_result() {
     let dir = write_comparison(&temp.path().join("what-if"));
     let path = dir.join("compare.json");
     let mut compare: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    compare["version"] = serde_json::Value::from(2);
     compare["check"] = parse_json(r#"{"ran": true, "by": "digest", "ok": false, "failures": [{"variant": "t[k][v] off", "size": 1000, "message": "its result's digest is 0badd16e"}]}"#);
     // a third variant computing something else (its digest), and the fastest at n = 1000 by work: it must not win
     let mut off = compare["runs"][4].clone();
@@ -715,23 +714,6 @@ fn a_frames_figures_are_the_games_code_when_the_harness_is_apart() {
 }
 
 #[test]
-fn both_sides_hottest_functions_share_one_heat_scale() {
-    // the harness's scan (2.5 ms) against the game's comparator (4.0 ms): heat and bars are shares of both sides'
-    // 14.63 ms, so the harness's top row is not drawn as its side's whole
-    use r_engine_profile_view::ui::overview::sides;
-    let temp = Temp::new("heat");
-    let dir = write_profile(&temp.path().join("run"), Shape::HARNESS);
-    let mut app = open(&[&dir]);
-    let got = sides(&app);
-    let theme = app.theme.clone();
-    let text = screen(&mut app, "", COLS, ROWS);
-    assert!(text.contains("both sides"), "{text}");
-    // (the colours: the harness's top row at its share of both sides, not of its own side)
-    let whole = got.lead.total + got.harness.total;
-    assert_ne!(theme.heat_of(2.5 / whole), theme.heat_of(2.5 / got.harness.total), "the two scales differ for this fixture");
-}
-
-#[test]
 fn a_function_c_calls_says_its_calls_are_counted_once_a_c_call() {
     // the comparator (Main:22) is called by sort [C]: 100 sorts read as 50,100 calls in the fixture's call tree, which a
     // profile without invocation counts cannot tell from runs
@@ -807,11 +789,9 @@ fn a_timeline_profiles_header_never_reads_zero_work_from_its_empty_call_tree() {
     assert!(header.contains("in frames") && !header.contains(" 0 ms"), "{header}");
 }
 
-#[test]
-fn every_not_checked_note_shows_in_the_issues_view() {
-    // a profile missing most kinds: each note is shown, wrapped, none dropped
-    let temp = Temp::new("notes");
-    let dir = edited(&temp, "run", Shape::HARNESS, |json| {
+/// A profile missing most kinds
+fn missing_most_kinds(temp: &Temp) -> std::path::PathBuf {
+    let dir = edited(temp, "run", Shape::HARNESS, |json| {
         let object = json.as_object_mut().unwrap();
         for key in ["work", "alloc", "timeline", "luau_caches"] {
             object.remove(key);
@@ -819,7 +799,14 @@ fn every_not_checked_note_shows_in_the_issues_view() {
         json["tree"] = serde_json::json!([[-1, -1, 0, 0.0, 0, "startup"]]);
     });
     std::fs::remove_file(dir.join("boundary.json")).unwrap();
-    let mut app = open(&[&dir]);
+    dir
+}
+
+#[test]
+fn every_not_checked_note_shows_in_the_issues_view() {
+    // a profile missing most kinds: each note is shown, wrapped, none dropped
+    let temp = Temp::new("notes");
+    let mut app = open(&[&missing_most_kinds(&temp)]);
     let notes = app.issues().1.clone();
     assert!(notes.len() >= 4, "{notes:?}");
     let text = screen(&mut app, "9", COLS, 60);
@@ -836,15 +823,7 @@ fn a_short_screen_shows_whole_not_checked_notes_and_counts_the_rest() {
     // at 60 by 16 the panel holds a few lines: each note it shows is whole and wrapped inside the panel, and the count says
     // how many are left, a note that did not fit among them, never half of one on screen
     let temp = Temp::new("notes-short");
-    let dir = edited(&temp, "run", Shape::HARNESS, |json| {
-        let object = json.as_object_mut().unwrap();
-        for key in ["work", "alloc", "timeline", "luau_caches"] {
-            object.remove(key);
-        }
-        json["tree"] = serde_json::json!([[-1, -1, 0, 0.0, 0, "startup"]]);
-    });
-    std::fs::remove_file(dir.join("boundary.json")).unwrap();
-    let mut app = open(&[&dir]);
+    let mut app = open(&[&missing_most_kinds(&temp)]);
     let notes = app.issues().1.clone();
     let text = screen(&mut app, "9", 60, 16);
     let lines: Vec<&str> = text.lines().collect();

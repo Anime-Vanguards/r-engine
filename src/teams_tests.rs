@@ -12,13 +12,9 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use crate::{
     launch::Host,
+    loopback_tests::scratch,
     record::run::{self, RecordArgs},
 };
-
-/// A scratch folder of its own for a test
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
 
 /// `r-engine run` of `harness` with `extra` arguments, in an empty project: the output as `side kind: message` lines (side `-`
 /// outside a loopback run), none of which may be an error

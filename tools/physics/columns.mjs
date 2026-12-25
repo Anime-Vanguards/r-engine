@@ -1,6 +1,6 @@
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 
-const codecOptions = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
+const codecOptions = { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } };
 const maxBytes = 256 * 1024 * 1024;
 const numeric = v => Number.isFinite(v) || (Array.isArray(v) && v.length === 2 && Number.isFinite(v[0]) && Number.isSafeInteger(v[1]) && v[1] > 0);
 
@@ -21,7 +21,7 @@ const zigzag = value => ((value << 1) ^ (value >> 31)) >>> 0;
 const unzigzag = value => (value >>> 1) ^ -(value & 1);
 const bitCost = word => word ? 32 - Math.clz32(word) : 0;
 
-export function packColumns(source, compact = false) {
+export function packColumns(source) {
 	const columns = [], lengths = [], words = [];
 	const predictors = [];
 	const repeats = sparse(), corrections = sparse(), exceptions = sparse();
@@ -53,34 +53,31 @@ export function packColumns(source, compact = false) {
 			}
 			exceptions.add(index, value);
 		}
-		if (compact) {
-			// Compare previous-word XOR, signed first difference and signed second
-			// difference locally. The latter is often zero on constant-velocity runs.
-			const costs = [0, 0, 0];
-			let last = 0, delta = 0;
-			for (let i = start; i < words.length; i++) {
-				const step = words[i], cur = (last + step) >>> 0;
-				costs[0] += bitCost(cur ^ last);
-				costs[1] += bitCost(zigzag(step));
-				costs[2] += bitCost(zigzag(step - delta));
-				last = cur; delta = step;
-			}
-			const mode = costs.indexOf(Math.min(...costs));
-			predictors.push(mode);
-			last = 0; delta = 0;
-			for (let i = start; i < words.length; i++) {
-				const step = words[i], cur = (last + step) >>> 0;
-				words[i] = mode === 0 ? (cur ^ last) >>> 0 : zigzag(mode === 1 ? step : step - delta);
-				last = cur; delta = step;
-			}
+		// Compare previous-word XOR, signed first difference and signed second
+		// difference locally. The latter is often zero on constant-velocity runs.
+		const costs = [0, 0, 0];
+		let last = 0, delta = 0;
+		for (let i = start; i < words.length; i++) {
+			const step = words[i], cur = (last + step) >>> 0;
+			costs[0] += bitCost(cur ^ last);
+			costs[1] += bitCost(zigzag(step));
+			costs[2] += bitCost(zigzag(step - delta));
+			last = cur; delta = step;
+		}
+		const mode = costs.indexOf(Math.min(...costs));
+		predictors.push(mode);
+		last = 0; delta = 0;
+		for (let i = start; i < words.length; i++) {
+			const step = words[i], cur = (last + step) >>> 0;
+			words[i] = mode === 0 ? (cur ^ last) >>> 0 : zigzag(mode === 1 ? step : step - delta);
+			last = cur; delta = step;
 		}
 	}
 	if (!words.length) return null;
 	const size = words.length, planes = Buffer.allocUnsafe(size * 4);
 	for (let i = 0; i < size; i++) for (let b = 0; b < 4; b++) planes[b * size + i] = words[i] >>> (8 * b);
-	const header = Buffer.from(JSON.stringify([lengths, repeats.list, corrections.list, exceptions.list, ...(compact ? [predictors] : [])]) + "\n");
-	const options = compact ? { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } } : codecOptions;
-	return { columns, floatColumns: brotliCompressSync(Buffer.concat([header, planes]), options).toString("base64") };
+	const header = Buffer.from(JSON.stringify([lengths, repeats.list, corrections.list, exceptions.list, predictors]) + "\n");
+	return { columns, floatColumns: brotliCompressSync(Buffer.concat([header, planes]), codecOptions).toString("base64") };
 }
 
 // Exact powers of 10 in IEEE-754 float64 (5^k < 2^53 for 0 <= k <= 22), plus a 256-entry

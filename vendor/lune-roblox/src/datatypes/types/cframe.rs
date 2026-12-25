@@ -27,13 +27,10 @@ use crate::datatypes::script_error::{
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CFrame(pub Mat4);
 
-/// What Studio spends on each CFrame operation beyond the instructions that reach it (the loads, the
-/// call, the loop around it), in nanoseconds, so that the work clock's cost for a CFrame operation in a
-/// loop is Studio's (an op_cost probe, one body run in a lobby's playtest client and
-/// in r-engine). Negative where the call alone already counts more than Studio spent on all of it.
 pub mod price {
     //! Nanoseconds beyond what the instructions that reach the operation count (the loads, the call, the loop
-    //! around it). Each is the lobby playtest client's median of four runs (the op_cost probe's
+    //! around it); negative where the call alone already counts more than Studio spent on all of it.
+    //! Each is the lobby playtest client's median of four runs (the op_cost probe's
     //! `datatype` rows, in its client DataModel) less what r-engine counts for the same
     //! loop with no price (the VM's own charge for the call: 1.6 for a member, 15.1 for a method, 28-31 for a
     //! constructor the prelude wraps). A CFrame the operation returns is a userdata the garbage collector
@@ -48,11 +45,6 @@ pub mod price {
     //! operations in the op_cost loop of the lobby client read 69, 62 and (not probed). A cut that removes them
     //! from per-frame code (a rig's per-frame cuts) is priced from the first set; a loop of thousands of them reads
     //! about 40 ns low per operation in r-engine, as the test place's loop does.
-    //!
-    //! `:ToObjectSpace`, `:Lerp`, `.Rotation`, `CFrame.Angles` and `CFrame.fromEulerAngles*` follow: the same
-    //! rig-frame bench (a match place's client, three runs, six readings each, medians in ns): ToObjectSpace 28.9 (24-64),
-    //! Lerp 66.8 (44-88), Rotation 30.3 (9-66), Angles 28.6 (18-36), fromEulerAnglesXYZ 27.0 (16-34). The op_cost loop of
-    //! the lobby client reads 71, 110, 63, 87 for the first four, 1.5-3x higher.
     //!
     //! `:ToWorldSpace`, `:PointToWorldSpace` and `:ToAxisAngle` follow (the same bench, a match place's client, six
     //! runs of six readings, medians in ns): ToWorldSpace 26.6 (16-121; the twin of ToObjectSpace, which reads 28.5),
@@ -325,31 +317,12 @@ macro_rules! aliased_named {
     };
 }
 
-/// A method under each of its names, charged `price` nanoseconds
-#[allow(unused_macros)]
-macro_rules! aliased {
-    ($methods:ident, $price:expr, [$($name:literal),+], $function:expr) => {
-        $($methods.add_method($name, charged_method($price, $function));)+
-    };
-}
-
-#[allow(dead_code)]
-fn charged_method<A, R>(
-    price: i32,
-    function: impl Fn(&Lua, &CFrame, A) -> LuaResult<R> + 'static,
-) -> impl Fn(&Lua, &CFrame, A) -> LuaResult<R> + 'static {
-    move |lua, this, args| {
-        charge_host_nanos(lua, price);
-        function(lua, this, args)
-    }
-}
-
 /// An Enum.RotationOrder argument (the host's Enum items print as "Enum.RotationOrder.XYZ"; none is XYZ): the
 /// order's name. Angles go by the letters of the name, x y z. Anything else is a playing client's error, without a
 /// position (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau): `Invalid type 'KeyCode' for enum
 /// 'RotationOrder'` for an item of another enum, `Invalid value for enum 'RotationOrder'` for any other value, nil
 /// passed as one too.
-fn rotation_order(order: Option<&LuaValue>, function: &str) -> LuaResult<&'static str> {
+fn rotation_order(order: Option<&LuaValue>) -> LuaResult<&'static str> {
     let text = match order {
         None => String::from("Enum.RotationOrder.XYZ"),
         Some(item @ LuaValue::UserData(_)) if type_name(item) == "EnumItem" => {
@@ -369,10 +342,7 @@ fn rotation_order(order: Option<&LuaValue>, function: &str) -> LuaResult<&'stati
         Some("ZXY") => "ZXY",
         Some("ZYX") => "ZYX",
         // (Studio's message for a string: "Invalid value for enum 'RotationOrder'")
-        _ => {
-            let _ = function;
-            return Err(script_error("Invalid value for enum 'RotationOrder'", false));
-        }
+        _ => return Err(script_error("Invalid value for enum 'RotationOrder'", false)),
     })
 }
 
@@ -476,12 +446,6 @@ impl LuaExportsTable for CFrame {
             Ok(CFrame::from_parts([0.0; 3], f32m::from_axis_angle(array(v.0), r)))
         };
 
-        let cframe_from_euler_angles_xyz = move |lua: &Lua, args: LuaMultiValue| {
-            let (rx, ry, rz) = angles(lua, &args)?;
-            charge_host_nanos(lua, price::ANGLES);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("XYZ", rx, ry, rz)))
-        };
-
         // (the angles checked from the last, then the order: nil passed as one is no order)
         let cframe_from_euler_angles = |lua: &Lua, args: LuaMultiValue| {
             let mut angles = [0f32; 3];
@@ -491,7 +455,7 @@ impl LuaExportsTable for CFrame {
                     Some(value) => luau_number(lua, value).ok_or_else(|| invalid_argument(index, Some("fromEulerAngles"), "number", value))? as f32,
                 };
             }
-            let name = rotation_order(args.get(3), "fromEulerAngles")?;
+            let name = rotation_order(args.get(3))?;
             charge_host_nanos(lua, price::ANGLES);
             Ok(CFrame::from_parts([0.0; 3], f32m::from_euler(name, angles[0], angles[1], angles[2])))
         };
@@ -519,12 +483,6 @@ impl LuaExportsTable for CFrame {
                 array,
             );
             Ok(CFrame::from_parts(array(pos), f32m::from_columns(array(rx), array(ry), z)))
-        };
-
-        let cframe_from_orientation = move |lua: &Lua, args: LuaMultiValue| {
-            let (rx, ry, rz) = angles(lua, &args)?;
-            charge_host_nanos(lua, price::ANGLES);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("YXZ", rx, ry, rz)))
         };
 
         // (types::float32 `rotation_between`: the vectors as given, measured to the bit in a playing client)
@@ -615,10 +573,10 @@ impl LuaExportsTable for CFrame {
             .with_value("identity", CFrame(Mat4::IDENTITY))?
             .with_function("fromAxisAngle", cframe_from_axis_angle)?
             .with_function("fromEulerAngles", cframe_from_euler_angles)?
-            .with_function("fromEulerAnglesXYZ", cframe_from_euler_angles_xyz)?
+            .with_function("fromEulerAnglesXYZ", cframe_angles)?
             .with_function("fromEulerAnglesYXZ", cframe_from_euler_angles_yxz)?
             .with_function("fromMatrix", cframe_from_matrix)?
-            .with_function("fromOrientation", cframe_from_orientation)?
+            .with_function("fromOrientation", cframe_from_euler_angles_yxz)?
             .with_function("fromRotationBetweenVectors", cframe_from_rotation_between_vectors)?
             .with_function("lookAlong", cframe_look_along)?
             .with_function("lookAt", cframe_look_at)?
@@ -629,14 +587,11 @@ impl LuaExportsTable for CFrame {
 
 impl LuaUserData for CFrame {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("CFrame"));
-        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
         let members = MethodMembers::new("CFrame");
         fields.add_meta_field("__index", members.index());
         fields.add_meta_field("__namecall", members.namecall());
-        // Vectors come back as Luau's native vector, which is what a script's Vector3 is; each read is
-        // charged to the script as the one Luau call the engine's prelude spent on it before it was native
+        // Vectors come back as Luau's native vector, which is what a script's Vector3 is
         fields.add_field_method_get("Position", |lua, this| {
             charge_host_nanos(lua, price::MEMBER);
             Ok(native_vector(this.position()))
@@ -771,7 +726,7 @@ impl LuaUserData for CFrame {
                 out.push_back(native_vector(this.point_to_world(v)));
                 return Ok(out);
             }
-            let (_, points) = points_of(lua, &args, name)?;
+            let points = points_of(lua, &args, name)?;
             charge_host_nanos(lua, price::POINT_TO_WORLD);
             let mut out = LuaMultiValue::new();
             for v3 in points {
@@ -788,7 +743,7 @@ impl LuaUserData for CFrame {
                 out.push_back(native_vector(this.point_to_object(v)));
                 return Ok(out);
             }
-            let (_, points) = points_of(lua, &args, name)?;
+            let points = points_of(lua, &args, name)?;
             charge_host_nanos(lua, price::POINT_TO_OBJECT);
             let mut out = LuaMultiValue::new();
             for v3 in points {
@@ -805,7 +760,7 @@ impl LuaUserData for CFrame {
                 out.push_back(native_vector(this.vector_to_world(v)));
                 return Ok(out);
             }
-            let (_, points) = points_of(lua, &args, name)?;
+            let points = points_of(lua, &args, name)?;
             charge_host_nanos(lua, price::VECTOR_TO_WORLD);
             let mut out = LuaMultiValue::new();
             for v3 in points {
@@ -822,7 +777,7 @@ impl LuaUserData for CFrame {
                 out.push_back(native_vector(this.vector_to_object(v)));
                 return Ok(out);
             }
-            let (_, points) = points_of(lua, &args, name)?;
+            let points = points_of(lua, &args, name)?;
             charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
             let mut out = LuaMultiValue::new();
             for v3 in points {
@@ -862,7 +817,7 @@ impl LuaUserData for CFrame {
         // ToEulerAngles(order = Enum.RotationOrder.XYZ): the three angles in x, y, z order for the rotation order named
         aliased_named!(methods, ["ToEulerAngles", "toEulerAngles"], |name| move |lua: &Lua, args: LuaMultiValue| {
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
-            let order = rotation_order(args.get(1), name)?;
+            let order = rotation_order(args.get(1))?;
             charge_host_nanos(lua, price::EULER);
             Ok(f32m::to_euler(order, &this.rot()))
         });
@@ -926,7 +881,7 @@ fn vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaR
 }
 
 /// An optional Vector3 argument: none when not passed, else checked as [`vector_arg`] (nil passed is no Vector3).
-fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
+pub(super) fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
     if index > args.len() { Ok(None) } else { vector_arg(lua, args, index, name).map(Some) }
 }
 
@@ -937,7 +892,8 @@ fn translation(lua: &Lua, lhs: &LuaValue, rhs: &LuaValue) -> LuaResult<(CFrame, 
     Ok((this, vec.0))
 }
 
-/// Zero-allocation fast path for the single-point (or omitted-point) call to a space method.
+/// Zero-allocation fast path for the single-point (or omitted-point) call to a space method (nothing after self is one zero
+/// vector, as a playing client answers: Studio 0.747, r-engine's datatype_errors.luau).
 fn single_point_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec3> {
     match args.get(1) {
         None => Ok(Vec3::ZERO),
@@ -948,24 +904,17 @@ fn single_point_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec
     }
 }
 
-/// Self and the points after it of a space method (PointToWorldSpace and the others).
-fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<(CFrame, Vec<Vec3>)> {
-    let this = *luau_self::<CFrame>(args, name, "CFrame")?;
-    let points = args
-        .iter()
+/// The points after self of a space method (PointToWorldSpace and the others).
+fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec<Vec3>> {
+    args.iter()
         .enumerate()
         .skip(1)
         .map(|(index, value)| VectorArg::from_lua(value.clone(), lua).map(|v| v.0).map_err(|_| invalid_method_arg(index + 1, name, "Vector3", value)))
-        .collect::<LuaResult<Vec<_>>>()?;
-    // (nothing after self is one zero vector, as a playing client answers: Studio 0.747, r-engine's datatype_errors.luau)
-    Ok((this, if points.is_empty() { vec![Vec3::ZERO] } else { points }))
+        .collect()
 }
 
-/// The frames after self of ToWorldSpace or ToObjectSpace (none: one identity, as a playing client answers).
+/// The frames after self of ToWorldSpace or ToObjectSpace.
 fn frames_of(args: &LuaMultiValue, name: &str) -> LuaResult<Vec<CFrame>> {
-    if args.len() < 2 {
-        return Ok(vec![CFrame::IDENTITY]);
-    }
     (2..=args.len()).map(|index| luau_arg_named::<CFrame>(args, index, name, "CFrame").map(|cf| *cf)).collect()
 }
 

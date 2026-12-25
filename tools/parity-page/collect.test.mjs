@@ -3,9 +3,8 @@
 // refuses anything else; its Networking category counts each listed probe once and leaves no remote or replication
 // probe out.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -686,6 +685,4 @@ test("a probe's marker is read from the comments at its top, and one that is wro
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
-	// (every marker in this checkout reads)
-	assert.ok(Array.isArray(markedProbes()));
 });

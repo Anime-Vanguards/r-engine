@@ -43,7 +43,6 @@ impl CompoundMass {
     /// Combined mass, root-local center, and its offset from the root part's own center of mass.
     #[doc(hidden)]
     pub fn reduce(&mut self) -> (f32, Vec3, Vec3) {
-        for member in &mut self.members { member.mass = 0.0; member.centre = Vec3::ZERO; }
         // Each contiguous group contains the children of one parent in the stored joint tree.
         self.order.clear();
         self.order.extend(0..self.members.len());

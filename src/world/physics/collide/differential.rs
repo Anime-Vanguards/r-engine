@@ -552,9 +552,6 @@ fn narrowphase_matches_the_reference_bit_for_bit() {
         }
     }
     println!("{report}");
-    if let Ok(path) = std::env::var("NARROWPHASE_FUZZ_OUT") {
-        std::fs::write(path, &report).unwrap();
-    }
     assert_eq!(differing, 0, "{report}");
 }
 

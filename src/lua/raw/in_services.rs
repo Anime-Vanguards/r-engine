@@ -201,7 +201,7 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
             let error = crate::ScriptError::plain(message);
             return Out::Raise(error.message, error.level);
         }
-        let parent = arg_instance(state, 2);
+        let parent = stack_instance(state, 2);
         if parent.is_none() && ffi::lua_type(state, 2) > ffi::LUA_TNIL && engine.reflection.class_id(&class_name).is_some_and(|class| engine.reflection.class(class).creatable) {
             bad_parent.set(true);
             return Out::Ret(0);
@@ -313,7 +313,7 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
                 crate::profiler::caches::miss(crate::profiler::caches::Cache::Values);
                 let Some(lua) = api.lua.try_upgrade() else { return false };
                 let Ok(converted) = super::super::convert::to_lua(&lua, api.engine(), value) else { return false };
-                if !api.push_bridged(state, converted) {
+                if !api.bridge.push(state, converted) {
                     return false;
                 }
             }

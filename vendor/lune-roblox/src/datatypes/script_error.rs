@@ -277,11 +277,6 @@ pub fn reflected_float(lua: &Lua, value: &LuaValue) -> Option<f64> {
     }
 }
 
-/// The value at `index` (0-based) of a call's arguments, None past the last one passed.
-pub fn arg(args: &LuaMultiValue, index: usize) -> Option<&LuaValue> {
-    args.get(index)
-}
-
 /// The userdata of type `T` a value is, if it is one.
 pub fn userdata_of<T: LuaUserData + 'static>(value: Option<&LuaValue>) -> Option<LuaUserDataRef<T>> {
     match value {
@@ -323,14 +318,6 @@ pub fn invalid_method_arg(index: usize, method: &str, expected: &str, value: &Lu
 /// Missing argument `index` (1-based) of a method: names `method` on a `.` call and omits it on a `:` call.
 pub fn missing_method_arg(index: usize, method: &str, expected: &str) -> LuaError {
     missing_argument(index, (!is_namecall()).then_some(method), expected)
-}
-
-/// Argument `index` (1-based, self being 1) of a method a client checks in Luau, as a `:` call reports it (no name).
-pub fn luau_arg<T: LuaUserData + 'static>(args: &LuaMultiValue, index: usize, type_name: &str) -> LuaResult<LuaUserDataRef<T>> {
-    match args.get(index - 1) {
-        None => Err(missing_argument(index, None, type_name)),
-        Some(value) => userdata_of::<T>(Some(value)).ok_or_else(|| invalid_argument(index, None, type_name, value)),
-    }
 }
 
 /// Argument `index` (1-based) a client's reflection casts to `to`: `Argument <index> missing or nil`, `Unable to cast
@@ -382,41 +369,27 @@ pub fn ctor_number(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) ->
 /// UDim`, the key quoted and a number key too (`'1'`), in a type without (UDim, Rect, Vector3int16, NumberRange, ...);
 /// any other key (a number in the first kind) is `invalid argument #2 (string expected, got number)` from the calling
 /// line. It is the type's `__index` meta field, which mlua's own `__index` reaches only once the type's fields and
-/// methods have no such key: for a type with methods a table (mlua puts the methods in it) whose own `__index` raises,
-/// for one without a function, so a member that exists is read through the same Luau as before.
+/// methods have no such key: a function here, for a type without methods ([`MethodMembers`] is for one with them), so a
+/// member that exists is read through the same Luau as before.
 pub struct UnknownMembers {
     type_name: &'static str,
-    methods: bool,
 }
 
 impl UnknownMembers {
-    /// A type with methods (or fields of a fixed value)
-    pub fn with_methods(type_name: &'static str) -> Self {
-        Self { type_name, methods: true }
-    }
-
     /// A type with field getters only
     pub fn without_methods(type_name: &'static str) -> Self {
-        Self { type_name, methods: false }
+        Self { type_name }
     }
 }
 
 impl IntoLua for UnknownMembers {
     fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-        let function = if self.methods { unknown_member as ffi::lua_CFunction } else { unknown_member_quoted };
         let raise = unsafe {
             lua.exec_raw::<LuaFunction>(self.type_name, |state| {
-                ffi::lua_pushcclosurek(state, function, c"__index".as_ptr(), 1, None);
+                ffi::lua_pushcclosurek(state, unknown_member_quoted, c"__index".as_ptr(), 1, None);
             })?
         };
-        if !self.methods {
-            return Ok(LuaValue::Function(raise));
-        }
-        let methods = lua.create_table()?;
-        let meta = lua.create_table()?;
-        meta.raw_set("__index", raise)?;
-        methods.set_metatable(Some(meta))?;
-        Ok(LuaValue::Table(methods))
+        Ok(LuaValue::Function(raise))
     }
 }
 
@@ -616,13 +589,14 @@ unsafe fn charge_missed_member(state: *mut ffi::lua_State) {
     unsafe { lua_workhostnanos(state, MEMBER_MISSED_NANOS) }
 }
 
-/// `__index` of a type with methods' method table (the table, the key)
-unsafe extern "C-unwind" fn unknown_member(state: *mut ffi::lua_State) -> std::ffi::c_int {
+/// Raises what reading a missing member raises (the key at 2): `quoted` for a type without methods.
+unsafe fn missing_member(state: *mut ffi::lua_State, quoted: bool) -> ! {
     unsafe {
-        let message = match member_key(state, false) {
+        let message = match member_key(state, quoted) {
             Some(key) => {
                 charge_missed_member(state);
-                format!("{key} is not a valid member of {}", upvalue_name(state))
+                let quote = if quoted { "'" } else { "" };
+                format!("{quote}{key}{quote} is not a valid member of {}", upvalue_name(state))
             }
             None => {
                 let message = format!("invalid argument #2 (string expected, got {})", type_name_at(state, 2));
@@ -633,21 +607,14 @@ unsafe extern "C-unwind" fn unknown_member(state: *mut ffi::lua_State) -> std::f
     }
 }
 
+/// `__index` of a type with methods' method table (the table, the key)
+unsafe extern "C-unwind" fn unknown_member(state: *mut ffi::lua_State) -> std::ffi::c_int {
+    unsafe { missing_member(state, false) }
+}
+
 /// `__index` fallback of a type without methods (the value, the key)
 unsafe extern "C-unwind" fn unknown_member_quoted(state: *mut ffi::lua_State) -> std::ffi::c_int {
-    unsafe {
-        let message = match member_key(state, true) {
-            Some(key) => {
-                charge_missed_member(state);
-                format!("'{key}' is not a valid member of {}", upvalue_name(state))
-            }
-            None => {
-                let message = format!("invalid argument #2 (string expected, got {})", type_name_at(state, 2));
-                raise_script(state, message, true)
-            }
-        };
-        raise_script(state, message, false)
-    }
+    unsafe { missing_member(state, true) }
 }
 
 /// `attempt to <verb> a <T> with an incompatible value type or nil`, without a position: what a client's `*`, `/` and

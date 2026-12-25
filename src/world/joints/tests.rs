@@ -68,8 +68,7 @@ fn welded_mass_adds_the_root_after_its_children_on_each_link_edit() {
 /// A panic in work that raises a joint count (lua/raw.rs guard turns it into an error its script catches) leaves the count as it
 /// was: a hook that panics while a Position write rewrites the hub's weld (quiet), while a C0 write's settle places the welded
 /// part (placing) and while BulkMoveTo moves the hub (bulk), each write's error caught by its script, and every count is 0 after
-/// each; the hub's CFrame write then still carries the welded part. Each count was raised and lowered by hand around the work, so
-/// the panic left it raised (quiet: every later CFrame and joint write ignored, Parent writes linking nothing).
+/// each; the hub's CFrame write then still carries the welded part.
 #[test]
 fn a_panic_in_a_counted_write_leaves_no_count_raised() {
     let (lua, engine) = crate::world::tests::start_play();

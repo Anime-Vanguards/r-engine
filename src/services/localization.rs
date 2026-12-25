@@ -33,8 +33,8 @@
 //! - LocalizationService: RobloxLocaleId and SystemLocaleId "en-us"; GetTranslatorForPlayer gives the player's LocaleId (a
 //!   Studio play test's player "en-us"; r-engine's local player has Roblox's default source locale, en-us, not a recorded account setting); GetTranslatorForPlayerAsync raises "Publishing the game is required to use
 //!   GetTranslatorForPlayerAsync API." in a place with no GameId; GetTranslatorForLocaleAsync takes two characters or more.
-//!   GetTableEntries lists the service's tables' entries and an empty list for the experience's own table. r-engine answers the
-//!   Async calls at once (a client offline waits ten seconds for the experience's table).
+//!   GetTableEntries lists the service's tables' entries and an empty list for the experience's own table.
+//!   GetTranslatorForLocaleAsync answers after the ten seconds an offline client waits for the experience's table.
 //! - Roblox's own members (RobloxOnlyTranslate, the CSV prompts, the text scraper, ...) raise the capability error.
 
 use std::rc::Rc;
@@ -105,7 +105,7 @@ pub fn contents_json(entries: &Entries) -> Bytes {
             }
             json_string(&mut out, locale);
             out.push(b':');
-            json_string(&mut out, shown(text));
+            json_string(&mut out, unbraced(text));
         }
         out.extend_from_slice(b"}}");
     }
@@ -484,7 +484,7 @@ pub mod formats {
             chrono::LocalResult::Single(local) | chrono::LocalResult::Ambiguous(local, _) => local,
             chrono::LocalResult::None => return String::new(),
         };
-        let fields = Local { year: local.year() as i64, month: local.month() as i64, day: local.day() as i64, hour: local.hour() as i64, minute: local.minute() as i64 };
+        let fields = Moment { year: local.year() as i64, month: local.month() as i64, day: local.day() as i64, hour: local.hour() as i64, minute: local.minute() as i64, second: local.second() as i64 };
         let pattern = pattern(locale);
         match format {
             Format::ShortDate => written(pattern.date, &fields),
@@ -493,15 +493,7 @@ pub mod formats {
         }
     }
 
-    struct Local {
-        year: i64,
-        month: i64,
-        day: i64,
-        hour: i64,
-        minute: i64,
-    }
-
-    fn written(pattern: &str, at: &Local) -> String {
+    fn written(pattern: &str, at: &Moment) -> String {
         let mut out = String::new();
         let bytes = pattern.as_bytes();
         let mut index = 0;
@@ -533,10 +525,6 @@ pub mod formats {
 
 // The scripts' API
 
-/// The locale a playing client's LocalizationService reports (RobloxLocaleId, SystemLocaleId: measured, a 0.747 client and
-/// server alike), where the client profile sets none
-pub use crate::client_profile::ROBLOX_LOCALE;
-
 const ONE: &[StringParam] = &[StringParam::at(1)];
 const TWO: &[StringParam] = &[StringParam::at(1), StringParam::at(2)];
 const THREE: &[StringParam] = &[StringParam::at(1), StringParam::at(2), StringParam::at(3)];
@@ -554,14 +542,10 @@ fn text_arg(args: &Args, index: usize) -> Bytes {
     args.string(index).map(|text| text.as_bytes().to_vec()).unwrap_or_default()
 }
 
-/// A Source as the entry methods keep it: `{}` alone is an empty text (measured: SetEntries, SetEntryValue)
-fn source_text(text: &[u8]) -> &[u8] {
-    if text == b"{}" { b"" } else { text }
-}
-
-/// A translation as GetEntries, GetString and GetContents show it: `{}` alone as an empty text (it still translates, to an
-/// empty text, where an empty translation is none: measured)
-fn shown(text: &[u8]) -> &[u8] {
+/// `text`, with `{}` alone as an empty text: a Source as the entry methods keep it (measured: SetEntries, SetEntryValue), and a
+/// translation as GetEntries, GetString and GetContents show it (it still translates, to an empty text, where an empty
+/// translation is none: measured)
+fn unbraced(text: &[u8]) -> &[u8] {
     if text == b"{}" { b"" } else { text }
 }
 
@@ -602,7 +586,7 @@ fn entries_from_lua(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Entr
                 None => return Err(Refused::from(invalid(format!("Entry at index {index} \"{name}\" was not a string.")))),
             }
         }
-        let (key, source, context) = (&texts[0], source_text(&texts[1]), &texts[2]);
+        let (key, source, context) = (&texts[0], unbraced(&texts[1]), &texts[2]);
         if key.is_empty() && source.is_empty() {
             return Err(Refused::from(invalid("Cannot create entry with empty source text and no key.".into())));
         }
@@ -645,7 +629,7 @@ fn entries_to_lua(lua: &Lua, entries: &Entries) -> LuaResult<LuaTable> {
         item.raw_set("Example", lua.create_string(&entry.example)?)?;
         let values = lua.create_table_with_capacity(0, entry.values.len())?;
         for (id, text) in &entry.values {
-            values.raw_set(lua.create_string(id)?, lua.create_string(shown(text))?)?;
+            values.raw_set(lua.create_string(id)?, lua.create_string(unbraced(text))?)?;
         }
         item.raw_set("Values", values)?;
         list.raw_push(item)?;
@@ -686,7 +670,7 @@ fn entries_work(entries: &Entries, entry: f64, value: f64) -> f64 {
     entries.iter().map(|held| entry + held.values.len() as f64 * value).sum()
 }
 
-/// A player argument (GetTranslatorForPlayer's and the like): an Instance, or None for nil and what a client casts to nil; a
+/// A player argument (GetTranslatorForPlayer's and the like) or Translate's context: an Instance, or None for nil and what a client casts to nil; a
 /// missing argument raises "Argument 1 missing or nil", another value "Unable to cast value to Object"
 fn object_arg(engine: &Engine, args: &Args) -> Result<Option<InstanceId>, Flow> {
     if args.len() < 2 {
@@ -740,7 +724,7 @@ fn find_or_make(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8]
     if let Some(at) = entries.find(key, source, context) {
         return Ok(at);
     }
-    let source = source_text(source);
+    let source = unbraced(source);
     if key.is_empty() && source.is_empty() {
         return Err(("Cannot create entry with empty source text and no key.".into(), false));
     }
@@ -751,12 +735,8 @@ fn find_or_make(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8]
 /// SetEntryContext, SetEntryKey and SetEntrySource: the entry (made when there is none) changed by `edit` and filed again,
 /// unless another entry has the identity it would take ("The modified entry would conflict with an existing entry."); an
 /// entry left with no key and no Source is lost ("Failed to add entry to index after modifying.", measured)
-fn modify(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8], edit: impl Fn(&mut Entry)) -> Result<(), (String, bool)> {
-    modify_dyn(entries, key, source, context, &edit)
-}
-
 #[inline(never)]
-fn modify_dyn(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8], edit: &dyn Fn(&mut Entry)) -> Result<(), (String, bool)> {
+fn modify(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8], edit: &dyn Fn(&mut Entry)) -> Result<(), (String, bool)> {
     let at = find_or_make(entries, key, source, context)?;
     let mut changed = entries.at(at).clone();
     edit(&mut changed);
@@ -824,7 +804,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let Some(text) = entry.value(&wanted) else {
                 return raise(format!("LocalizationTable entry with key \"{}\" does not contain locale \"{}\"", lossy(&key), lossy(&wanted)));
             };
-            Ok(values([string(lua, shown(text))?]))
+            Ok(values([string(lua, unbraced(text))?]))
         })));
     }
     if let Some(id) = member("SetEntry") {
@@ -876,7 +856,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     find_or_make(entries, &key, &new, &context)?;
                     return Ok(());
                 }
-                modify(entries, &key, &source, &context, |entry| match field {
+                modify(entries, &key, &source, &context, &|entry| match field {
                     0 => entry.context = new.clone(),
                     1 => entry.key = new.clone(),
                     _ => entry.source = new.clone(),
@@ -1014,16 +994,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     if let Some(id) = member("Translate") {
         behaviors.add_method(translator, id, strings(SECOND, method(move |lua, engine, this, args| {
-            let context = match args.instance(1) {
-                Some(context) => context,
-                None => match args.get(1) {
-                    LuaValue::Nil | LuaValue::Thread(_) => return raise("Context must be an Instance."),
-                    other => match typeof_value(engine, other).as_str() {
-                        "Enum" | "Enums" | "userdata" => return raise("Context must be an Instance."),
-                        _ => return raise("Unable to cast value to Object"),
-                    },
-                },
-            };
+            let Some(context) = object_arg(engine, args)? else { return raise("Context must be an Instance.") };
             let text = text_arg(args, 2);
             let mut state = engine.state.borrow_mut();
             let wanted = string_of(&state, this, names.locale_id);

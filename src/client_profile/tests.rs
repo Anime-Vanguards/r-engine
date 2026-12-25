@@ -19,7 +19,7 @@ fn refused(value: Json) -> String {
 #[test]
 fn the_empty_profile_is_the_engine_as_it_was() {
     let empty = profile(json!({}));
-    assert!(empty.is_empty() && !empty.read_by_luau(false) && !empty.read_by_luau(true));
+    assert!(!empty.read_by_luau(false) && !empty.read_by_luau(true));
     assert_eq!(empty.to_json(), json!({}));
     assert_eq!((empty.identity.name(), empty.identity.display_name(), empty.identity.user_id()), ("Player", "Player", 1.0));
     assert_eq!((empty.device.kind(), empty.device.viewport(), empty.device.topbar_inset()), (DeviceKind::Desktop, (1920.0, 1080.0), 0.0));
@@ -139,7 +139,7 @@ fn presets_read() {
         ClientProfile::from_json(&value).unwrap_or_else(|error| panic!("preset {name}: {error}"));
     }
     let of = |name: &str| profile(preset(name).unwrap());
-    assert!(of("default").is_empty());
+    assert_eq!(of("default").to_json(), json!({}));
     assert_eq!(of("phone").device.kind(), DeviceKind::Phone);
     assert!(of("phone").device.touch_enabled() && !of("phone").device.keyboard_enabled());
     let console = of("console");
@@ -247,8 +247,7 @@ fn the_schema_lists_every_field() {
     assert_eq!(sections, expected);
 }
 
-/// A null that would remove a field set when the run started is refused like a value, in every section (review: a
-/// `"localization": null` patch got past the check that only looked at an object's keys)
+/// A null that would remove a field set when the run started is refused like a value, in every section
 #[test]
 fn a_null_that_removes_a_start_field_is_refused() {
     let current = json!({ "localization": { "localeId": "de-de", "countryRegion": "DE" }, "ownership": { "gamePasses": [1] } });
@@ -277,7 +276,7 @@ fn a_null_that_removes_a_start_field_is_refused() {
 }
 
 /// A spec's parts: presets, files and inline JSON mixed, the JSON's own `;` kept; a service is given the files absolute and
-/// the rest as it is (review: `phone;{...}` made its JSON a path through a service)
+/// the rest as it is
 #[test]
 fn inline_json_mixes_with_presets_and_files() {
     let json = r#"{"identity":{"name":"a;b","userId":3}}"#;
@@ -295,7 +294,7 @@ fn inline_json_mixes_with_presets_and_files() {
 }
 
 /// The stores' limits as server.luau enforces them: data store names, scopes and keys up to 50 bytes and values up to 4 MB
-/// as JSON; memory store keys up to 128 bytes and items up to 32 KB (review: memory keys were held to 50)
+/// as JSON; memory store keys up to 128 bytes and items up to 32 KB
 #[test]
 fn seeded_data_keeps_to_the_stores_limits() {
     let key = |length: usize| "k".repeat(length);
@@ -339,7 +338,7 @@ fn a_summary_outlines_the_data_without_values() {
 }
 
 /// A table patch's empty tables: an empty list where the format has a list (ownership, social, a policy key's value), an
-/// empty object elsewhere (review: `{policy = {}}` became a list)
+/// empty object elsewhere
 #[test]
 fn empty_tables_in_a_patch_become_what_the_format_has_there() {
     let patch = empty_lists(json!({ "policy": { "AllowedExternalLinkReferences": {} }, "ownership": { "badges": {} }, "social": { "blocked": {}, "friends": {} }, "localization": {} }));

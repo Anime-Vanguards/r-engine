@@ -79,7 +79,6 @@ impl SlicesInServices for Slices {
         }
         for (index, r) in rigs.iter().enumerate() {
             if loose && (r.drive.state == super::super::super::DEAD || r.binding.body.is_some_and(|id| !b.meta[id].prepared)) {
-                self.lanes[index] = Lane::Blocked;
                 continue;
             }
             if loose && std::mem::replace(&mut self.owners[r.binding.body?], true) { return None; }
@@ -88,7 +87,6 @@ impl SlicesInServices for Slices {
             // cannot block another rider or wake a support. Keep them out of
             // both lists while running the original selection for everyone else.
             if mixed.held != 0 && mixed.floor(r.binding.body?).is_some() {
-                self.lanes[index] = Lane::Blocked;
                 continue;
             }
             let (column, part) = Column::new(index, r, b)?;

@@ -76,11 +76,17 @@ fn turned(rng: &mut Rng, at: Vec3) -> Affine3A {
     Affine3A::from_rotation_translation(rotation, at)
 }
 
+/// The filing of a part whose frame is `frame` (unit axes) and size `size`, in `list`: None when its box is not finite.
+fn filing_of(frame: &Affine3A, size: Vec3, list: u8, off: bool) -> Option<Filing> {
+    let (lo, hi) = filed_box(frame, size)?;
+    Filing::of_box(lo, hi, list, off)
+}
+
 /// Levels and margins as measured (notes: grid_levels): cubes up to 20.53 on level 0, rods (S x 1 x 1) to 148.69, a turned
 /// 2048 cube on level 7, a 0.2 part at 4 studs into a cell in that cell alone
 #[test]
 fn parts_go_on_the_levels_a_client_puts_them_on() {
-    let at = |size: Vec3| Filing::of(&Affine3A::from_translation(Vec3::new(4100.0, 1028.0, 4100.0)), size, ANCHORED, false).expect("finite").level;
+    let at = |size: Vec3| filing_of(&Affine3A::from_translation(Vec3::new(4100.0, 1028.0, 4100.0)), size, ANCHORED, false).expect("finite").level;
     assert_eq!(at(Vec3::splat(20.5)), 0);
     assert_eq!(at(Vec3::splat(20.6)), 1);
     assert_eq!(at(Vec3::new(148.0, 1.0, 1.0)), 0);
@@ -89,11 +95,11 @@ fn parts_go_on_the_levels_a_client_puts_them_on() {
     assert_eq!(at(Vec3::splat(1200.0)), 6);
     assert_eq!(at(Vec3::splat(2048.0)), 6);
     let turned = Affine3A::from_rotation_translation(glam::Quat::from_euler(glam::EulerRot::XYZ, std::f32::consts::FRAC_PI_4, std::f32::consts::FRAC_PI_4, 0.0), Vec3::new(4100.0, 1028.0, 4100.0));
-    assert_eq!(Filing::of(&turned, Vec3::splat(2048.0), ANCHORED, false).expect("finite").level, 7);
-    let small = Filing::of(&Affine3A::from_translation(Vec3::new(4.0, 4.0, 4.0)), Vec3::splat(0.2), ANCHORED, false).expect("finite");
+    assert_eq!(filing_of(&turned, Vec3::splat(2048.0), ANCHORED, false).expect("finite").level, 7);
+    let small = filing_of(&Affine3A::from_translation(Vec3::new(4.0, 4.0, 4.0)), Vec3::splat(0.2), ANCHORED, false).expect("finite");
     assert_eq!((small.lo, small.hi), ([0, 0, 0], [0, 0, 0]));
     // the far bound: 2^26 keeps its cell below the bound, 2^26 + 8 has none
-    let far = |x: f32| Filing::of(&Affine3A::from_translation(Vec3::new(x, 0.0, 0.0)), Vec3::splat(2.0), ANCHORED, false).expect("finite");
+    let far = |x: f32| filing_of(&Affine3A::from_translation(Vec3::new(x, 0.0, 0.0)), Vec3::splat(2.0), ANCHORED, false).expect("finite");
     assert!(!far(67_108_864.0).is_empty() && far(67_108_872.0).is_empty() && !far(-67_108_864.0).is_empty() && far(-67_108_872.0).is_empty());
     assert_eq!(query_level(Vec3::ZERO, Vec3::splat(8.0)), 0);
     assert_eq!(query_level(Vec3::ZERO, Vec3::splat(8.001)), 1);
@@ -105,7 +111,7 @@ fn parts_go_on_the_levels_a_client_puts_them_on() {
 /// and their boxes touch
 fn found(at: f64, side: f32, seen: f64, look: f32) -> bool {
     let (at, seen) = (Vec3::new(at as f32, 0.0, 300.0), Vec3::new(seen as f32, 0.0, 300.0));
-    let filing = Filing::of(&Affine3A::from_translation(at), Vec3::splat(side), ANCHORED, false).expect("finite");
+    let filing = filing_of(&Affine3A::from_translation(at), Vec3::splat(side), ANCHORED, false).expect("finite");
     let (lo, hi) = cells(seen - Vec3::splat(look * 0.5), seen + Vec3::splat(look * 0.5), filing.level);
     filing.shares_cell(&Filing { lo, hi, ..filing }) && (at.x - seen.x).abs() <= (side + look) * 0.5
 }
@@ -147,9 +153,9 @@ fn a_cast_along_a_top_level_edge_takes_the_upper_cell() {
             for off in [0, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 2048, 4096] {
                 let x = sign * 2f32.powi(far) + off as f32;
                 let mut grid = Grid::default();
-                grid.file(0, &Filing::of(&at(x, 0.0), Vec3::ONE, ANCHORED, false).expect("finite"), 1);
+                grid.file(0, &filing_of(&at(x, 0.0), Vec3::ONE, ANCHORED, false).expect("finite"), 1);
                 if let Some(high) = high {
-                    let big = Filing::of(&at(0.0, 50000.0), Vec3::splat(high), ANCHORED, false).expect("finite");
+                    let big = filing_of(&at(0.0, 50000.0), Vec3::splat(high), ANCHORED, false).expect("finite");
                     assert_eq!(big.level, top);
                     grid.file(1, &big, 1);
                 }
@@ -182,7 +188,7 @@ fn a_low_edge_takes_the_cell_below_on_the_positive_side() {
             let below = side >= from;
             let mut grid = Grid::default();
             for (entry, at) in [x + 5.0, x].into_iter().enumerate() {
-                grid.file(entry as u32, &Filing::of(&Affine3A::from_translation(Vec3::new(at, 1004.0, 1004.0)), Vec3::splat(2.0), ANCHORED, false).expect("finite"), 1);
+                grid.file(entry as u32, &filing_of(&Affine3A::from_translation(Vec3::new(at, 1004.0, 1004.0)), Vec3::splat(2.0), ANCHORED, false).expect("finite"), 1);
             }
             for (shift, want) in [(0.0, if below { [1, 0] } else { [0, 1] }), (0.01, [0, 1])] {
                 let mut out = Vec::new();
@@ -202,13 +208,13 @@ fn a_low_edge_takes_the_cell_below_on_the_positive_side() {
 fn a_broken_box_files_nowhere() {
     assert!(Filing::of_box(Vec3::splat(f32::NAN), Vec3::ONE, UNANCHORED, false).is_none());
     assert!(Filing::of_box(Vec3::ZERO, Vec3::new(1.0, f32::INFINITY, 1.0), UNANCHORED, false).is_none());
-    assert!(Filing::of(&Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)), Vec3::ONE, UNANCHORED, false).is_none());
-    assert!(Filing::of(&Affine3A::IDENTITY, Vec3::splat(1e30), UNANCHORED, false).is_none());
+    assert!(filing_of(&Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)), Vec3::ONE, UNANCHORED, false).is_none());
+    assert!(filing_of(&Affine3A::IDENTITY, Vec3::splat(1e30), UNANCHORED, false).is_none());
     assert!(Filing::of_box(Vec3::splat(-1e6), Vec3::splat(1e6), UNANCHORED, false).is_none());
     let flat = Filing::of_box(Vec3::new(-20000.0, 0.0, -20000.0), Vec3::new(20000.0, 4.0, 20000.0), UNANCHORED, false).expect("files");
     assert!(!flat.is_empty() && (flat.cells().count() as i64) <= MAX_FILED_CELLS);
     let turned = Affine3A::from_rotation_translation(glam::Quat::from_euler(glam::EulerRot::XYZ, std::f32::consts::FRAC_PI_4, std::f32::consts::FRAC_PI_4, 0.0), Vec3::new(4100.0, 1028.0, 4100.0));
-    let largest = Filing::of(&turned, Vec3::splat(2048.0), ANCHORED, false).expect("finite");
+    let largest = filing_of(&turned, Vec3::splat(2048.0), ANCHORED, false).expect("finite");
     assert!(!largest.is_empty() && largest.cells().count() <= 64);
 }
 
@@ -217,7 +223,7 @@ fn a_broken_box_files_nowhere() {
 fn a_box_wider_than_the_world_walks_the_nodes_there_are() {
     for far in [3e9, 1e12, f32::MAX] {
         let mut grid = Grid::default();
-        grid.file(0, &Filing::of(&Affine3A::from_translation(Vec3::splat(4.0)), Vec3::splat(0.2), ANCHORED, false).expect("finite"), 1);
+        grid.file(0, &filing_of(&Affine3A::from_translation(Vec3::splat(4.0)), Vec3::splat(0.2), ANCHORED, false).expect("finite"), 1);
         let mut got = Vec::new();
         let walked = grid.walk_box(Vec3::splat(-far), Vec3::splat(far), 1, 8, ANCHORED, |entry| { got.push(entry); true });
         assert_eq!((got.as_slice(), walked.given), ([0].as_slice(), 1));
@@ -229,7 +235,7 @@ fn a_box_wider_than_the_world_walks_the_nodes_there_are() {
 #[test]
 fn a_cell_keeps_the_order_parts_came_in() {
     let mut grid = Grid::default();
-    let at = |x: f32, list: u8| Filing::of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
+    let at = |x: f32, list: u8| filing_of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
     let filings: Vec<Filing> = (0..5).map(|i| at(1.0 + i as f32, ANCHORED)).collect();
     for (entry, filing) in filings.iter().enumerate() {
         grid.file(entry as u32, filing, 1);
@@ -264,7 +270,7 @@ fn a_cell_keeps_the_order_parts_came_in() {
 fn the_top_level_comes_down_a_frame_late() {
     let mut grid = Grid::default();
     assert_eq!(grid.top(1), 5);
-    let six = Filing::of(&Affine3A::from_translation(Vec3::new(-20000.0, 1000.0, -20000.0)), Vec3::splat(2048.0), ANCHORED, false).expect("finite");
+    let six = filing_of(&Affine3A::from_translation(Vec3::new(-20000.0, 1000.0, -20000.0)), Vec3::splat(2048.0), ANCHORED, false).expect("finite");
     assert_eq!(six.level, 6);
     grid.file(0, &six, 1);
     assert_eq!(grid.top(1), 6);
@@ -292,7 +298,7 @@ fn the_walks_give_what_a_walk_of_every_cell_gives() {
             let size = if rng.next() < 0.04 { Vec3::splat(rng.log(600.0, 2048.0) as f32) } else { Vec3::new(rng.log(0.2, 80.0) as f32, rng.log(0.2, 80.0) as f32, rng.log(0.2, 80.0) as f32) };
             let at = center + Vec3::new(rng.range(-spread, spread) as f32, rng.range(-spread, spread) as f32, rng.range(-spread, spread) as f32);
             let list = if rng.next() < 0.3 { UNANCHORED } else { ANCHORED };
-            Filing::of(&turned(rng, at), size, list, false).expect("finite")
+            filing_of(&turned(rng, at), size, list, false).expect("finite")
         };
         for round in 0..6u64 {
             let frame = round + 1;
@@ -412,7 +418,7 @@ fn crowded_cell_preserves_swap_remove_order_and_releases_storage() {
     }
 
     // live Grid file/move_cells/unfile and box/ray walks across crowded level-0 cells
-    let cell = |x: f32, list: u8| Filing::of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
+    let cell = |x: f32, list: u8| filing_of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
     let (a_free, a_fix, b_free, b_fix) = (cell(4.0, UNANCHORED), cell(4.0, ANCHORED), cell(12.0, UNANCHORED), cell(12.0, ANCHORED));
     let ab_free = Filing { hi: [1, 0, 0], ..a_free };
     let (mut grid, mut held, mut order_a) = (Grid::default(), vec![None; 160], Vec::new());

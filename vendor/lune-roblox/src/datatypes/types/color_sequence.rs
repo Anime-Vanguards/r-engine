@@ -86,7 +86,6 @@ impl LuaExportsTable for ColorSequence {
                 keypoints[last].time = 1.0;
                 Ok(ColorSequence { keypoints })
             } else {
-                // Studio's message for a missing or non-table argument
                 Err(LuaError::RuntimeError(
                     // (with its full stop, as a playing client's: Studio 0.747, r-engine's datatype_errors.luau)
                     "ColorSequence.new(): table expected.".to_string(),
@@ -102,9 +101,7 @@ impl LuaExportsTable for ColorSequence {
 
 impl LuaUserData for ColorSequence {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("ColorSequence"));
-        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
         fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("ColorSequence"));
         // (a new table of new keypoints on every read)
         fields.add_field_method_get("Keypoints", |lua, this| {

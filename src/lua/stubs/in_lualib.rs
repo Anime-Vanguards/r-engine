@@ -214,10 +214,7 @@ pub fn add_joined_profile(lua: &Lua, engine: &Rc<Engine>, profile: Rc<crate::cli
 
 #[doc(hidden)]
 pub fn instance_of(value: &LuaValue) -> LuaResult<crate::InstanceId> {
-    match value {
-        LuaValue::UserData(ud) => raw::instance_of_ud(ud).ok_or_else(|| LuaError::runtime("Instance expected")),
-        _ => Err(LuaError::runtime("Instance expected")),
-    }
+    raw::instance_id(value).ok_or_else(|| LuaError::runtime("Instance expected"))
 }
 
 /// Asset-bearing HumanoidDescription properties checked by `Rigs.FromDescription`: offline none is loaded.
@@ -252,8 +249,7 @@ const DESCRIPTION_ASSETS: &[&str] = &[
 ];
 
 /// Registers native helpers for `rigs.luau` and `server.luau` character loads when `R.Rigs()` first runs:
-/// - `R.JointUpgraded()` and `R.StarterAvatarSettings()`: read StarterPlayer's rig settings cached by
-///   `StarterPlayer.version`, invalidated synchronously on any property write to StarterPlayer.
+/// - `R.JointUpgraded()` and `R.StarterAvatarSettings()`: read StarterPlayer's rig settings.
 /// - `R.DescriptionAssets(Description)`: scans pre-interned asset property `NameId`s directly from stored
 ///   instance properties instead of 27 Luau `RawGet` calls per `CreateHumanoidModelFromDescription`.
 #[doc(hidden)]
@@ -265,22 +261,13 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     let avatar_prop = engine.reflection.name_id("GameSettingsAvatar");
     let avatar_r6 = engine.reflection.enum_item("GameAvatarType", "R6");
     let appear_prop = engine.reflection.name_id("LoadCharacterAppearance");
-    #[derive(Clone, Copy)]
     struct StarterSettings {
-        version: u32,
         upgraded: bool,
         r6: bool,
         load_appearance: bool,
     }
-    let cache = Rc::new(std::cell::Cell::new(None::<StarterSettings>));
     let read_settings = Rc::new(move |engine: &Engine| -> StarterSettings {
         let state = engine.state.borrow();
-        let version = state.dom.at(starter_player).version;
-        if let Some(cached) = cache.get()
-            && cached.version == version
-        {
-            return cached;
-        }
         let upgraded = match (joint_prop, rollout_disabled) {
             (Some(prop), Some(disabled)) => !matches!(state.dom.raw_get(starter_player, prop), Some(crate::value::Value::EnumItem(item)) if *item == disabled),
             _ => true,
@@ -293,9 +280,7 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
             Some(prop) => !matches!(state.dom.raw_get(starter_player, prop), Some(crate::value::Value::Bool(false))),
             None => true,
         };
-        let current = StarterSettings { version, upgraded, r6, load_appearance };
-        cache.set(Some(current));
-        current
+        StarterSettings { upgraded, r6, load_appearance }
     });
     {
         let (e, read) = (engine.clone(), read_settings.clone());
@@ -341,17 +326,7 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
         "DescendantCount",
         super::super::lua_fn(lua, move |_, target: LuaValue| {
             let root = instance_of(&target)?;
-            let state = e.state.borrow();
-            let mut count = 0usize;
-            let mut stack: Vec<InstanceId> = state.dom.at(root).children.slice().to_vec();
-            while let Some(id) = stack.pop() {
-                count += 1;
-                let children = state.dom.at(id).children.slice();
-                if !children.is_empty() {
-                    stack.extend_from_slice(children);
-                }
-            }
-            Ok(count)
+            Ok(e.state.borrow().dom.descendants(root).len())
         })?,
     )?;
     let e = engine.clone();
@@ -412,11 +387,8 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
             let mut direct_parts: Vec<InstanceId> = Vec::new();
             let mut desc_count = 0usize;
             {
-                let mut state = e.state.borrow_mut();
+                let state = e.state.borrow();
                 let reflection = &e.reflection;
-                if state.dom.at(root).has(crate::dom::flags::LAZY_PENDING) {
-                    crate::project::materialize(&mut state, reflection, root);
-                }
                 if direct_only {
                     let children = state.dom.at(root).children.slice();
                     let mut stack: Vec<InstanceId> = Vec::with_capacity(children.len() * 2);
@@ -437,17 +409,11 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
                     }
                     while let Some(id) = stack.pop() {
                         desc_count += 1;
-                        let kids = state.dom.at(id).children.slice();
-                        if !kids.is_empty() {
-                            stack.extend_from_slice(kids);
-                        }
+                        stack.extend_from_slice(state.dom.at(id).children.slice());
                     }
                 } else {
                     let mut stack: Vec<InstanceId> = state.dom.at(root).children.slice().to_vec();
                     while let Some(id) = stack.pop() {
-                        if state.dom.at(id).has(crate::dom::flags::LAZY_PENDING) {
-                            crate::project::materialize(&mut state, reflection, id);
-                        }
                         let inst = state.dom.at(id);
                         if reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0
                             && let Some(cf_prop) = cframe_prop
@@ -459,10 +425,7 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
                             if lo_x < left { left = lo_x; }
                             if hi_x > right { right = hi_x; }
                         }
-                        let kids = state.dom.at(id).children.slice();
-                        if !kids.is_empty() {
-                            stack.extend_from_slice(kids);
-                        }
+                        stack.extend_from_slice(state.dom.at(id).children.slice());
                     }
                 }
             }
@@ -484,27 +447,8 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
         "PartCount",
         super::super::lua_fn(lua, move |_, target: LuaValue| {
             let root = instance_of(&target)?;
-            let mut state = e.state.borrow_mut();
-            let reflection = &e.reflection;
-            if state.dom.at(root).has(crate::dom::flags::LAZY_PENDING) {
-                crate::project::materialize(&mut state, reflection, root);
-            }
-            let mut count = 0usize;
-            let mut stack: Vec<InstanceId> = state.dom.at(root).children.slice().to_vec();
-            while let Some(id) = stack.pop() {
-                if state.dom.at(id).has(crate::dom::flags::LAZY_PENDING) {
-                    crate::project::materialize(&mut state, reflection, id);
-                }
-                let inst = state.dom.at(id);
-                if reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0 {
-                    count += 1;
-                }
-                let kids = inst.children.slice();
-                if !kids.is_empty() {
-                    stack.extend_from_slice(kids);
-                }
-            }
-            Ok(count)
+            let is_part = |inst: &crate::dom::Instance| e.reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0;
+            Ok(e.state.borrow().dom.descendants_where(root, is_part).len())
         })?,
     )?;
     Ok(())

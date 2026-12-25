@@ -29,11 +29,7 @@ pub struct Created {
     min: Vec3,
     max: Vec3,
     fidelity: Fidelity,
-    topology: OnceCell<Topology>,
-}
-
-struct Topology {
-    components: Vec<Component>,
+    topology: OnceCell<Vec<Component>>,
 }
 
 struct Component {
@@ -116,7 +112,7 @@ impl Created {
         Some(Bounds::Local { min: self.min, max: self.max })
     }
 
-    fn topology(&self) -> &Topology {
+    fn topology(&self) -> &[Component] {
         self.topology.get_or_init(|| {
             let mut parents: Vec<_> = (0..self.faces.len()).collect();
             let mut edges = FxHashMap::default();
@@ -142,7 +138,7 @@ impl Created {
             for &(i, count, winding) in edges.values() {
                 if count != 2 || winding != 0 { components[group_ids[&root(&mut parents, i)]].closed = false; }
             }
-            Topology { components }
+            components
         })
     }
 
@@ -151,7 +147,7 @@ impl Created {
         let origin = self.points.first()?.as_dvec3();
         let (mut volume, mut first, mut second) = (0.0, DVec3::ZERO, DMat3::ZERO);
         let outer = |v: DVec3| DMat3::from_cols(v * v.x, v * v.y, v * v.z);
-        for component in &self.topology().components {
+        for component in self.topology() {
             for &index in &component.faces {
                 let [a, b, c] = self.faces[index].map(|i| self.points[i].as_dvec3() - origin);
                 let total = a + b + c;
@@ -203,7 +199,7 @@ impl Created {
             Fidelity::Hull => Some(Piece::new(&self.points).into_iter().collect()),
             Fidelity::Default | Fidelity::Precise => {
                 let mut pieces = Vec::new();
-                for component in &self.topology().components {
+                for component in self.topology() {
                     let mut vertices: Vec<_> = component.faces.iter().flat_map(|&f| self.faces[f]).collect();
                     vertices.sort_unstable();
                     vertices.dedup();

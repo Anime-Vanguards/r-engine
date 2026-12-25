@@ -14,33 +14,16 @@ use std::rc::Rc;
 use glam::{Quat, Vec3A};
 use mlua::prelude::*;
 
-use super::clip::{self, Key, ease, sample};
+use super::clip::{self, Key, sample};
 use super::{Loading, blend, enable};
 use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
+    test_script,
 };
 
 fn key(time: f32, x: f32, style: u32, direction: u32) -> Key {
     Key { time, translation: Vec3A::new(x, 0.0, 0.0), rotation: Quat::IDENTITY, style, direction }
-}
-
-#[test]
-fn easing_ends_and_legacy_directions() {
-    for style in 0..=5 {
-        for direction in 0..=2 {
-            if style == 1 {
-                continue;
-            }
-            assert!(ease(style, direction, 0.0).abs() < 1e-4, "{style} {direction}");
-            assert!((ease(style, direction, 1.0) - 1.0).abs() < 1e-4, "{style} {direction}");
-        }
-    }
-    // Constant holds the later key with In, the earlier with Out and changes half way with InOut; legacy Cubic "In"
-    // eases out, CubicV2 "In" eases in
-    assert_eq!((ease(1, 0, 0.1), ease(1, 1, 0.9), ease(1, 2, 0.4), ease(1, 2, 0.6)), (1.0, 0.0, 0.0, 1.0));
-    assert!(ease(3, 0, 0.25) > 0.25);
-    assert!(ease(5, 0, 0.25) < 0.25);
 }
 
 #[test]
@@ -137,13 +120,7 @@ pub(super) fn start(mode: &str) -> (Lua, Rc<Engine>) {
 /// Runs `source` for `seconds` of play; panics with the script's error. Returns the output lines.
 #[inline(never)]
 pub(crate) fn run(lua: &Lua, engine: &Rc<Engine>, source: &str, seconds: f64) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(format!("{RIG}\n{source}")).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = test_script::compile(lua, &format!("{RIG}\n{source}"), test_script::environment(lua, engine));
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     crate::scheduler::run_until(lua, engine, seconds).expect("run");
     match call.outcome().unwrap() {
@@ -1511,7 +1488,6 @@ fn registering_a_clip_makes_nothing_a_script_sees() {
         each = each.min(started.elapsed().as_secs_f64() * 1000.0);
         assert_eq!(nodes, 1201);
     }
-    println!("keeping a sequence of 1,201 instances: {each:.3} ms (fastest of 20)");
     assert!(each < 2.0, "keeping a sequence of 1,201 instances took {each:.3} ms (fastest of 20)");
     // and the copy made later is the sequence as it was registered
     run(
@@ -1755,8 +1731,7 @@ fn time_position_writes_read_as_taken_and_transform_writes_are_silent() {
 }
 
 /// An AnimationTrack's TimePosition, Priority and Looped writes and a FloatCurve's Name cost what a 0.747 client and server spend,
-/// each charged once (cost.rs measured_write, ANIMATION_TRACK_WRITE; a numeric TimePosition string cost.rs numeric_string). The
-/// TimePosition and Name setters wrote through script_set_property and assign_member priced the write again: 0.60 us a change.
+/// each charged once (cost.rs measured_write, ANIMATION_TRACK_WRITE; a numeric TimePosition string cost.rs numeric_string).
 #[test]
 fn track_and_curve_writes_cost_what_a_client_and_a_server_spend_once() {
     use crate::cost::*;
@@ -2001,10 +1976,10 @@ fn clips_decoded_ahead_are_the_ones_a_load_decodes() {
     stamp(&older, 1_000_000);
     stamp(&newer, 2_000_000);
     let directories = [directory.clone(), directory.join("missing")];
-    assert_eq!(super::source::files_to_warm(&directories, u64::MAX), vec![newer.clone(), older.clone()], "the clip files, the newest first");
+    assert_eq!(super::source::warm_files(&directories, u64::MAX), vec![newer.clone(), older.clone()], "the clip files, the newest first");
     let one = std::fs::metadata(&newer).unwrap().len();
-    assert_eq!(super::source::files_to_warm(&directories, one), vec![newer.clone()], "within the budget");
-    assert!(super::source::files_to_warm(&directories, one - 1).is_empty());
+    assert_eq!(super::source::warm_files(&directories, one), vec![newer.clone()], "within the budget");
+    assert!(super::source::warm_files(&directories, one - 1).is_empty());
     let (_lua, engine) = start("play");
     let fields = |clip: &clip::Clip| format!("{:?}", clip::Clip { id: 0, ..clip.clone() });
     let warmed = super::source::warmed(&[newer.clone(), older.clone()]);

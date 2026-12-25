@@ -27,12 +27,6 @@ fn immutable_git_show_parser() {
 }
 
 #[test]
-fn sha1_matches_rfc3174() {
-    assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
-    assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
-}
-
-#[test]
 fn testing_clock_does_not_scan_the_queue_for_each_timer() -> LuaResult<()> {
     // Count VM interrupts (including loop back edges), not wall time. The clock needs none of the project libraries.
     let lua = Lua::new();
@@ -105,12 +99,22 @@ fn lune_testing_project_and_clock() {
     assert_eq!(out.output.trim(), "OK");
 }
 
+/// Runs `source` with `args` from a temporary folder of its own (`name`: tests run side by side) and checks what it prints
+fn check_script(name: &str, source: &str, args: Vec<String>, printed: &str) {
+    let dir = std::env::temp_dir().join(format!("r-engine-lune-{name}-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let script = dir.join("script.luau");
+    fs::write(&script, source).unwrap();
+    let out = run_one(&script.to_string_lossy(), args, true, false, None);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
+    assert_eq!(out.output.trim(), printed);
+}
+
 #[test]
 fn lune_runner_executes_native_vector3_and_serde() {
-    let dir = crate::test_temp::Temp::new("lune-test");
-    let script = dir.join("smoke.luau");
-    fs::write(
-        &script,
+    check_script(
+        "smoke",
         r#"
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
@@ -143,21 +147,17 @@ task.defer(function() ran = true end)
 assert(process.args[1] == "hello", "args")
 print("OK")
 "#,
-    )
-    .unwrap();
-    let out = run_one(&script.to_string_lossy(), vec!["hello".into()], true, false, None);
-    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), "OK");
+        vec!["hello".into()],
+        "OK",
+    );
 }
 
 /// `r-engine lune`'s native Vector3 table keeps `vector_methods`'s distinct lowercase `lerp` C function
 /// (named `"lerp"`, not `rawequal` to `Lerp`, naming `'lerp'` in dotted errors) matching the engine.
 #[test]
 fn lune_runner_vector3_lowercase_lerp_matches_client() {
-    let dir = crate::test_temp::Temp::new("lune-lerp-test");
-    let script = dir.join("lerp.luau");
-    fs::write(
-        &script,
+    check_script(
+        "lerp",
         r#"
 local roblox = require("@lune/roblox")
 local a = roblox.Vector3.new(0, 2, 4)
@@ -178,21 +178,17 @@ local c = roblox.Color3.new(0, 0.5, 1):lerp(roblox.Color3.new(1, 0.25, 0.25), 0.
 assert(math.abs(c.R - 0.5) < 1e-6 and math.abs(c.G - 0.375) < 1e-6 and math.abs(c.B - 0.625) < 1e-6, "Color3:lerp")
 print("OK")
 "#,
-    )
-    .unwrap();
-    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), "OK");
+        vec![],
+        "OK",
+    );
 }
 
 /// Lune's Enum.KeyCode.Unknown reads as in a 0.747 client: the legacy name of KeyCode's value 0, None, which rbx-dom's
 /// database 741 lists as None where 700 listed Unknown. The game's input code and its tools' tests read it.
 #[test]
 fn lune_enum_keycode_unknown_is_value_zero() {
-    let dir = crate::test_temp::Temp::new("lune-keycode-unknown");
-    let script = dir.join("unknown.luau");
-    fs::write(
-        &script,
+    check_script(
+        "keycode-unknown",
         r#"
 local Enum = require("@lune/roblox").Enum
 local unknown = Enum.KeyCode.Unknown
@@ -207,11 +203,9 @@ local ok, err = pcall(function() return Enum.KeyCode.NoSuchKey end)
 assert(not ok and string.find(tostring(err), "The enum item 'NoSuchKey' does not exist for enum 'KeyCode'", 1, true), tostring(err))
 print("OK")
 "#,
-    )
-    .unwrap();
-    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), "OK");
+        vec![],
+        "OK",
+    );
 }
 
 /// Lune's Enum answers every item name the engine's does (a 0.747 client's items and legacy names: data/reflection.json,
@@ -354,10 +348,8 @@ end
 /// back has no ColorMap, and reading it raises as it did with rbx_binary 2 (Lune has no default for it).
 #[test]
 fn lune_serializes_a_property_rbx_binary_cannot_write_by_leaving_it_out() {
-    let dir = crate::test_temp::Temp::new("lune-unwritable");
-    let script = dir.join("unwritable.luau");
-    fs::write(
-        &script,
+    check_script(
+        "unwritable",
         r#"
 local roblox = require("@lune/roblox")
 local decal = roblox.Instance.new("Decal")
@@ -367,11 +359,9 @@ decal.ColorMap = "rbxassetid://1"
 local back = roblox.deserializeModel(roblox.serializeModel({ decal }))[1]
 print(back.Name, back.Transparency, (pcall(function() return back.ColorMap end)))
 "#,
-    )
-    .unwrap();
-    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
-    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), "D\t0.5\tfalse");
+        vec![],
+        "D\t0.5\tfalse",
+    );
 }
 
 /// The codes and the order of what prints are Lune 0.10.2's, its release run on the same scripts
@@ -417,10 +407,8 @@ fn lune_an_error_nothing_caught_exits_1() {
 
 #[test]
 fn lune_runner_roblox_datatypes_instance_identity_and_env_isolation() {
-    let dir = crate::test_temp::Temp::new("lune-compat");
-    let script = dir.join("compat.luau");
-    fs::write(
-        &script,
+    check_script(
+        "compat",
         r#"
 local roblox = require("@lune/roblox")
 local luau = require("@lune/luau")
@@ -458,7 +446,7 @@ roblox.implementMethod("Instance", "QueryDescendants", function()
 end)
 assert(folder:QueryDescendants("Part")[1] == "override", "overridden QueryDescendants")
 
--- Enum fallback (GradientType)
+-- Enum.GradientType
 assert(roblox.Enum.GradientType ~= nil, "Enum.GradientType")
 
 -- ReflectionDatabase wrapper matches @lune/roblox API
@@ -495,11 +483,9 @@ assert(os.clock() ~= 9876.5, "child env mutation must not leak to globals")
 
 print("COMPAT_OK")
 "#,
-    )
-    .unwrap();
-    let out = run_one(&script.to_string_lossy(), vec![], true, false, None);
-    assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), "COMPAT_OK");
+        vec![],
+        "COMPAT_OK",
+    );
 }
 
 #[test]

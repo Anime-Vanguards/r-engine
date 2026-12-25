@@ -33,17 +33,11 @@ pub fn cast_name(engine: &Engine, value: &LuaValue) -> String {
 pub fn enum_arg(lua: &Lua, engine: &Engine, args: &super::super::Args, at: usize, enum_name: &str) -> Result<EnumItemId, Flow> {
     let value = args.get(at);
     if value.is_nil() {
-        return raise_plain(format!("Argument {at} missing or nil"));
+        return raise(format!("Argument {at} missing or nil"));
     }
     let item = engine.reflection.enum_id(enum_name).and_then(|id| convert::coerce_enum_arg(lua, engine, id, value));
     match item {
         Some(item) => Ok(item),
-        None => {
-            let other = match value {
-                LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LEnumItem>().ok().map(|item| engine.reflection.enum_item_type_name(item.0).to_string()),
-                _ => None,
-            };
-            raise_plain(format!("Unable to cast {} to {enum_name}", other.unwrap_or_else(|| cast_name(engine, value))))
-        }
+        None => raise(format!("Unable to cast {} to {enum_name}", cast_name(engine, value))),
     }
 }

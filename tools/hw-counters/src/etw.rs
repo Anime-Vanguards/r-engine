@@ -631,10 +631,6 @@ pub fn open_thread_of(process: u32, thread: u32) -> Option<Owned> {
 mod tests {
     use super::*;
 
-    fn values(counts: &[u64]) -> Vec<u64> {
-        counts.to_vec()
-    }
-
     /// A client's slices stop at the collector's limit, and its results say how many more were dropped
     #[test]
     fn a_client_keeps_at_most_its_limit_of_slices_and_is_told() {
@@ -642,8 +638,8 @@ mod tests {
         collector.max_slices = 3;
         collector.join(100, &[7], &[]);
         for step in 0..5i64 {
-            collector.switch(0, 10 * step, 7, 0, Some(&values(&[step as u64 * 10])));
-            collector.switch(0, 10 * step + 5, 0, 7, Some(&values(&[step as u64 * 10 + 4])));
+            collector.switch(0, 10 * step, 7, 0, Some(&[step as u64 * 10]));
+            collector.switch(0, 10 * step + 5, 0, 7, Some(&[step as u64 * 10 + 4]));
         }
         let results = collector.leave(100).unwrap();
         let seven = results.threads.iter().find(|thread| thread.id == 7).unwrap();
@@ -661,21 +657,21 @@ mod tests {
         // (before the counters were set: CPU 2's switches carry no values, and count as missing nothing)
         collector.switch(2, 5, 7, 0, None);
         collector.switch(2, 6, 0, 7, None);
-        collector.switch(0, 10, 7, 0, Some(&values(&[1000, 50])));
-        collector.switch(1, 12, 9, 0, Some(&values(&[5, 5])));
-        collector.switch(0, 20, 0, 7, Some(&values(&[1600, 80])));
+        collector.switch(0, 10, 7, 0, Some(&[1000, 50]));
+        collector.switch(1, 12, 9, 0, Some(&[5, 5]));
+        collector.switch(0, 20, 0, 7, Some(&[1600, 80]));
         // (another process's thread on CPU 1: no slice)
-        collector.switch(1, 25, 0, 9, Some(&values(&[50, 50])));
+        collector.switch(1, 25, 0, 9, Some(&[50, 50]));
         // a new thread of the process starts, runs on CPU 1
         collector.thread_started(100, 11);
         collector.thread_started(200, 12);
-        collector.switch(1, 30, 11, 0, Some(&values(&[(1 << 48) - 10, 0])));
-        collector.switch(1, 40, 0, 11, Some(&values(&[30, 4])));
+        collector.switch(1, 30, 11, 0, Some(&[(1 << 48) - 10, 0]));
+        collector.switch(1, 40, 0, 11, Some(&[30, 4]));
         // (another process's switch without values, on a counting CPU: none of ours missing)
         collector.switch(1, 45, 9, 0, None);
         // an event of ours without values breaks the CPU's chain: the next switch-out makes no slice, and it is counted
         collector.switch(0, 50, 7, 0, None);
-        collector.switch(0, 60, 0, 7, Some(&values(&[2000, 90])));
+        collector.switch(0, 60, 0, 7, Some(&[2000, 90]));
         let results = collector.leave(100).unwrap();
         assert_eq!((results.switches, results.without_counters), (11, 1));
         assert!(results.notes.is_empty(), "{:?}", results.notes);
@@ -705,15 +701,15 @@ mod tests {
         let mut collector = Collector::new(2);
         collector.join(100, &[7], &[7, 8]);
         // process 200's thread 21 is on CPU 1 before its client joins
-        collector.switch(1, 5, 21, 0, Some(&values(&[0, 0])));
-        collector.switch(0, 10, 7, 0, Some(&values(&[100, 10])));
-        collector.switch(0, 20, 8, 7, Some(&values(&[150, 20])));
+        collector.switch(1, 5, 21, 0, Some(&[0, 0]));
+        collector.switch(0, 10, 7, 0, Some(&[100, 10]));
+        collector.switch(0, 20, 8, 7, Some(&[150, 20]));
         collector.join(200, &[21], &[]);
         let joined_at = collector.switches;
-        collector.switch(1, 25, 0, 21, Some(&values(&[60, 6])));
-        collector.switch(0, 30, 21, 8, Some(&values(&[190, 25])));
+        collector.switch(1, 25, 0, 21, Some(&[60, 6]));
+        collector.switch(0, 30, 21, 8, Some(&[190, 25]));
         collector.thread_started(200, 22);
-        collector.switch(0, 40, 22, 21, Some(&values(&[250, 31])));
+        collector.switch(0, 40, 22, 21, Some(&[250, 31]));
         // (a switch of 200's thread without values, on a counting CPU: its process's stretch is missing, not 100's)
         collector.switch(0, 45, 0, 22, None);
         assert_eq!(collector.counted(), 2);
@@ -725,9 +721,9 @@ mod tests {
         assert!(slices(&two, 22).is_empty(), "its stretch lost its values");
         assert!(two.threads.iter().all(|thread| thread.id != 7 && thread.id != 8), "not the other process's");
         // 100 counts on, and 200's threads no longer count for anyone
-        collector.switch(0, 50, 7, 0, Some(&values(&[300, 40])));
-        collector.switch(0, 60, 21, 7, Some(&values(&[400, 50])));
-        collector.switch(0, 70, 0, 21, Some(&values(&[450, 55])));
+        collector.switch(0, 50, 7, 0, Some(&[300, 40]));
+        collector.switch(0, 60, 21, 7, Some(&[400, 50]));
+        collector.switch(0, 70, 0, 21, Some(&[450, 55]));
         assert_eq!(collector.counted(), 1);
         let one = collector.leave(100).unwrap();
         assert_eq!(slices(&one, 7), vec![(10, 20, 50), (50, 60, 100)]);
@@ -743,26 +739,26 @@ mod tests {
         let mut collector = Collector::new(1);
         collector.join(100, &[7], &[7, 8, 9]);
         collector.join(300, &[31], &[]);
-        collector.switch(0, 10, 8, 0, Some(&values(&[100])));
+        collector.switch(0, 10, 8, 0, Some(&[100]));
         // thread 8 ends on CPU 0, and is switched out for the last time
         collector.thread_ended(100, 8);
-        collector.switch(0, 20, 0, 8, Some(&values(&[130])));
+        collector.switch(0, 20, 0, 8, Some(&[130]));
         // an uncounted process's new thread gets id 8
-        collector.switch(1, 30, 8, 0, Some(&values(&[0])));
-        collector.switch(1, 40, 0, 8, Some(&values(&[500])));
+        collector.switch(1, 30, 8, 0, Some(&[0]));
+        collector.switch(1, 40, 0, 8, Some(&[500]));
         // (an end naming another process changes nothing: thread 7 is 100's)
         collector.thread_ended(200, 7);
-        collector.switch(0, 50, 7, 0, Some(&values(&[200])));
-        collector.switch(0, 60, 0, 7, Some(&values(&[260])));
+        collector.switch(0, 50, 7, 0, Some(&[200]));
+        collector.switch(0, 60, 0, 7, Some(&[260]));
         // thread 9 ends on CPU 2, and 100's client leaves before it is switched out
-        collector.switch(2, 65, 9, 0, Some(&values(&[1000])));
+        collector.switch(2, 65, 9, 0, Some(&[1000]));
         collector.thread_ended(100, 9);
         let hundred = collector.leave(100).unwrap();
-        collector.switch(2, 70, 0, 9, Some(&values(&[1010])));
+        collector.switch(2, 70, 0, 9, Some(&[1010]));
         // counted process 300 starts a thread that gets id 9
         collector.thread_started(300, 9);
-        collector.switch(2, 80, 9, 0, Some(&values(&[2000])));
-        collector.switch(2, 90, 0, 9, Some(&values(&[2600])));
+        collector.switch(2, 80, 9, 0, Some(&[2000]));
+        collector.switch(2, 90, 0, 9, Some(&[2600]));
         let three = collector.leave(300).unwrap();
         let slices = |results: &protocol::Results, id: u32| results.threads.iter().find(|thread| thread.id == id).map(|thread| thread.slices.iter().map(|slice| (slice.start, slice.end, slice.counts[0])).collect::<Vec<_>>()).unwrap_or_default();
         assert_eq!(slices(&hundred, 8), vec![(10, 20, 30)], "its last slice, and none of the id's next thread");
@@ -772,45 +768,62 @@ mod tests {
         assert!(collector.ending.is_empty() && collector.owners.is_empty());
     }
 
+    /// An ordinary real-time session with a provider of the test's own enabled in it
+    struct TestSession {
+        name: String,
+        handle: u64,
+        registration: u64,
+    }
+
+    impl TestSession {
+        /// None, saying so, where the account may not run a session
+        fn start(word: &str, provider: &ffi::Guid, enable_property: u32) -> Option<TestSession> {
+            let stamp = crate::client::qpc() as u64;
+            let name = format!("r-engine-hw-counters-{word}-{}-{stamp:x}", std::process::id());
+            let mut start = properties(Logger::System, &name);
+            // (the word's first letter: two tests may start at one reading of the clock)
+            start.properties.wnode.guid = ffi::Guid { data1: stamp as u32, data2: (stamp >> 32) as u16, data3: std::process::id() as u16, data4: [0x5e, 0x55, 0x10, 0x4e, 0xd2, 0xa1, 0x17, word.as_bytes()[0]] };
+            start.properties.log_file_mode = ffi::EVENT_TRACE_REAL_TIME_MODE;
+            start.properties.enable_flags = 0;
+            start.properties.minimum_buffers = 4;
+            start.properties.maximum_buffers = 16;
+            let wide = ffi::wide(&name);
+            let mut handle = 0u64;
+            let status = unsafe { ffi::StartTraceW(&mut handle, wide.as_ptr(), &mut start.properties) };
+            if status != 0 {
+                eprintln!("skipped: this account may not start a trace session (error {status})");
+                return None;
+            }
+            let mut registration = 0u64;
+            assert_eq!(unsafe { ffi::provider::EventRegister(provider, std::ptr::null_mut(), std::ptr::null_mut(), &mut registration) }, 0);
+            let session = TestSession { name, handle, registration };
+            let parameters = ffi::provider::EnableTraceParameters { version: ffi::provider::ENABLE_TRACE_PARAMETERS_VERSION_2, enable_property, control_flags: 0, source_id: ffi::Guid::default(), enable_filter_desc: std::ptr::null_mut(), filter_desc_count: 0 };
+            let enabled = unsafe { ffi::provider::EnableTraceEx2(handle, provider, ffi::provider::EVENT_CONTROL_CODE_ENABLE_PROVIDER, 5, u64::MAX, 0, 5000, &parameters) };
+            if enabled != 0 {
+                unsafe { ffi::provider::EventUnregister(registration) };
+                session.stop();
+                panic!("enabling the test's provider: error {enabled}");
+            }
+            Some(session)
+        }
+
+        fn stop(&self) -> u32 {
+            let mut stop = properties(Logger::System, &self.name);
+            unsafe { ffi::ControlTraceW(self.handle, std::ptr::null(), &mut stop.properties, ffi::EVENT_TRACE_CONTROL_STOP) }
+        }
+    }
+
     /// A drain flushes a running session and waits until its consumer has delivered everything it wrote: a provider of
     /// the test's own, under the kernel's thread events' GUID, writes thread starts of a process the collector counts
     /// into an ordinary real-time session (one this account may run), and once the drain returns every one of them has
     /// reached the collector, though the session runs on. Skipped where the account may not run a session.
     #[test]
     fn a_drain_delivers_what_a_session_that_goes_on_has_written() {
-        let stamp = crate::client::qpc() as u64;
-        let name = format!("r-engine-hw-counters-drain-{}-{stamp:x}", std::process::id());
-        let session_guid = ffi::Guid { data1: stamp as u32, data2: (stamp >> 32) as u16, data3: std::process::id() as u16, data4: [0x5e, 0x55, 0x10, 0x4e, 0xd2, 0xa1, 0x17, 0x28] };
-        let mut start = properties(Logger::System, &name);
-        start.properties.wnode.guid = session_guid;
-        start.properties.log_file_mode = ffi::EVENT_TRACE_REAL_TIME_MODE;
-        start.properties.enable_flags = 0;
-        start.properties.minimum_buffers = 4;
-        start.properties.maximum_buffers = 16;
-        let wide = ffi::wide(&name);
-        let mut handle = 0u64;
-        let status = unsafe { ffi::StartTraceW(&mut handle, wide.as_ptr(), &mut start.properties) };
-        if status != 0 {
-            eprintln!("skipped: this account may not start a trace session (error {status})");
-            return;
-        }
+        let Some(session) = TestSession::start("drain", &ffi::THREAD_GUID, 0) else { return };
         let collector = Arc::new(Mutex::new(Collector::new(2)));
         collector.lock().unwrap().join(4242, &[], &[]);
         let trace = Arc::new(Mutex::new(ffi::INVALID_PROCESSTRACE_HANDLE));
-        let consumer = spawn_consumer(&name, &collector, &trace).map_err(|(_, message)| message).unwrap();
-        let mut registration = 0u64;
-        assert_eq!(unsafe { ffi::provider::EventRegister(&ffi::THREAD_GUID, std::ptr::null_mut(), std::ptr::null_mut(), &mut registration) }, 0);
-        let parameters = ffi::provider::EnableTraceParameters { version: ffi::provider::ENABLE_TRACE_PARAMETERS_VERSION_2, enable_property: 0, control_flags: 0, source_id: ffi::Guid::default(), enable_filter_desc: std::ptr::null_mut(), filter_desc_count: 0 };
-        let stop = |handle: u64| {
-            let mut stop = properties(Logger::System, &name);
-            unsafe { ffi::ControlTraceW(handle, std::ptr::null(), &mut stop.properties, ffi::EVENT_TRACE_CONTROL_STOP) }
-        };
-        let enabled = unsafe { ffi::provider::EnableTraceEx2(handle, &ffi::THREAD_GUID, ffi::provider::EVENT_CONTROL_CODE_ENABLE_PROVIDER, 5, u64::MAX, 0, 5000, &parameters) };
-        if enabled != 0 {
-            unsafe { ffi::provider::EventUnregister(registration) };
-            stop(handle);
-            panic!("enabling the test's provider: error {enabled}");
-        }
+        let consumer = spawn_consumer(&session.name, &collector, &trace).map_err(|(_, message)| message).unwrap();
         // thread starts: opcode 1, ProcessId then TThreadId
         let descriptor = ffi::EventDescriptor { id: 1, version: 0, channel: 0, level: 4, opcode: 1, task: 0, keyword: 1 };
         // (round 0 is a new session's first flush, which returned before its buffer counted as written)
@@ -818,16 +831,16 @@ mod tests {
             for thread in 0..400u32 {
                 let payload = [4242u32, 10_000 * (round + 1) + thread];
                 let data = ffi::provider::EventDataDescriptor { ptr: payload.as_ptr() as u64, size: 8, reserved: 0 };
-                assert_eq!(unsafe { ffi::provider::EventWrite(registration, &descriptor, 1, &data) }, 0);
+                assert_eq!(unsafe { ffi::provider::EventWrite(session.registration, &descriptor, 1, &data) }, 0);
             }
             let since = std::time::Instant::now();
             let delivered = || collector.lock().map_or(0, |collector| collector.delivered);
-            assert!(drain(handle, Logger::System, &name, &delivered, since, DRAIN_TIMEOUT), "round {round}: the drain caught up");
+            assert!(drain(session.handle, Logger::System, &session.name, &delivered, since, DRAIN_TIMEOUT), "round {round}: the drain caught up");
             let tracked = collector.lock().unwrap().processes.get(&4242).map_or(0, |counted| counted.tracked.len());
             assert_eq!(tracked, 400 * (round as usize + 1), "round {round}: every start written reached the collector");
         }
-        unsafe { ffi::provider::EventUnregister(registration) };
-        assert_eq!(stop(handle), 0);
+        unsafe { ffi::provider::EventUnregister(session.registration) };
+        assert_eq!(session.stop(), 0);
         let _ = consumer.join();
     }
 
@@ -857,39 +870,11 @@ mod tests {
     /// ProcessTrace in the clock the client's readings use. Skipped where the account may not run a session.
     #[test]
     fn a_real_time_session_reads_back_through_the_consumers_layouts() {
-        let stamp = crate::client::qpc() as u64;
-        let name = format!("r-engine-hw-counters-test-{}-{stamp:x}", std::process::id());
-        let session_guid = ffi::Guid { data1: stamp as u32, data2: (stamp >> 32) as u16, data3: std::process::id() as u16, data4: [0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x17, 0x28] };
-        let provider = ffi::Guid { data1: (stamp >> 7) as u32 ^ 0x5a5a_5a5a, ..session_guid };
-        let mut start = properties(Logger::System, &name);
-        start.properties.wnode.guid = session_guid;
-        start.properties.log_file_mode = ffi::EVENT_TRACE_REAL_TIME_MODE;
-        start.properties.enable_flags = 0;
-        start.properties.minimum_buffers = 4;
-        start.properties.maximum_buffers = 16;
-        let wide = ffi::wide(&name);
-        let mut handle = 0u64;
-        let status = unsafe { ffi::StartTraceW(&mut handle, wide.as_ptr(), &mut start.properties) };
-        if status != 0 {
-            eprintln!("skipped: this account may not start a trace session (error {status})");
-            return;
-        }
-        let stop = |handle: u64| {
-            let mut stop = properties(Logger::System, &name);
-            unsafe { ffi::ControlTraceW(handle, std::ptr::null(), &mut stop.properties, ffi::EVENT_TRACE_CONTROL_STOP) }
-        };
-        let mut registration = 0u64;
-        assert_eq!(unsafe { ffi::provider::EventRegister(&provider, std::ptr::null_mut(), std::ptr::null_mut(), &mut registration) }, 0);
-        let parameters = ffi::provider::EnableTraceParameters { version: ffi::provider::ENABLE_TRACE_PARAMETERS_VERSION_2, enable_property: ffi::provider::EVENT_ENABLE_PROPERTY_SID, control_flags: 0, source_id: ffi::Guid::default(), enable_filter_desc: std::ptr::null_mut(), filter_desc_count: 0 };
-        let enabled = unsafe { ffi::provider::EnableTraceEx2(handle, &provider, ffi::provider::EVENT_CONTROL_CODE_ENABLE_PROVIDER, 5, u64::MAX, 0, 5000, &parameters) };
-        if enabled != 0 {
-            unsafe { ffi::provider::EventUnregister(registration) };
-            stop(handle);
-            panic!("enabling the test's provider: error {enabled}");
-        }
+        let provider = ffi::Guid { data1: crate::client::qpc() as u32 ^ 0x5a5a_5a5a, data2: 0, data3: std::process::id() as u16, data4: [0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x17, 0x28] };
+        let Some(session) = TestSession::start("test", &provider, ffi::provider::EVENT_ENABLE_PROPERTY_SID) else { return };
         // the consumer, as the service's
         let seen: Arc<Mutex<Vec<Seen>>> = Arc::new(Mutex::new(Vec::new()));
-        let (context, consumer_name) = (Arc::as_ptr(&seen) as usize, name.clone());
+        let (context, consumer_name) = (Arc::as_ptr(&seen) as usize, session.name.clone());
         let consumer = std::thread::spawn(move || {
             let mut name = ffi::wide(&consumer_name);
             let mut logfile: ffi::EventTraceLogfile = unsafe { std::mem::zeroed() };
@@ -908,13 +893,13 @@ mod tests {
         let before = crate::client::qpc();
         for value in 0u64..100 {
             let data = ffi::provider::EventDataDescriptor { ptr: &value as *const u64 as u64, size: 8, reserved: 0 };
-            assert_eq!(unsafe { ffi::provider::EventWrite(registration, &descriptor, 1, &data) }, 0);
+            assert_eq!(unsafe { ffi::provider::EventWrite(session.registration, &descriptor, 1, &data) }, 0);
         }
         let after = crate::client::qpc();
         let thread = crate::client::current_thread_id();
-        unsafe { ffi::provider::EventUnregister(registration) };
+        unsafe { ffi::provider::EventUnregister(session.registration) };
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(stop(handle), 0);
+        assert_eq!(session.stop(), 0);
         consumer.join().unwrap();
         let seen = seen.lock().unwrap();
         let ours: Vec<&Seen> = seen.iter().filter(|event| event.provider == provider && event.id == 7).collect();

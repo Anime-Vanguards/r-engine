@@ -1,6 +1,5 @@
 //! Patched Luau VM behaviour (patches/luau/, applied to luau0-src via [patch.crates-io]).
 //!
-//! Ported from the Lune-hosted runtime/tests/table_find.luau and runtime/tests/native_builtins.luau.
 //! The Luau sources live in tests/luau/ and run through mlua directly, so they exercise the same VM
 //! build the engine links.
 
@@ -189,11 +188,7 @@ fn fresh_environment(lua: &Lua, custom: &Table) -> Result<Table> {
     Ok(environment)
 }
 
-fn debug_name(options: &Table) -> Result<String> {
-    Ok(options.get::<Option<String>>("debugName")?.unwrap_or_else(|| "luau.load(...)".into()))
-}
-
-/// Global names reachable from `table` and its `__index` chain (tools/native-host/lune.patch).
+/// Global names reachable from `table` and its `__index` chain.
 fn collect_names(table: &Table, names: &mut std::collections::BTreeSet<String>, depth: usize) -> Result<()> {
     if depth > 16 {
         return Err(mlua::Error::runtime("environment chain too deep"));
@@ -214,30 +209,26 @@ fn collect_names(table: &Table, names: &mut std::collections::BTreeSet<String>, 
 }
 
 /// Installs the host globals native_builtins.luau used from Lune: Luau.compile / Luau.load /
-/// Luau.loadNative (mirroring load_native in tools/native-host/lune.patch), Serde.encode('json')
-/// and Process.env.R_INTERFACE_REQUIRE_NATIVE.
+/// Luau.loadNative and Serde.encode('json').
 fn install_host(lua: &Lua) -> Result<()> {
     let luau = lua.create_table()?;
     luau.set(
         "compile",
-        lua.create_function(|lua, (source, options): (mlua::String, Option<Table>)| {
-            let level = match &options {
-                Some(options) => options.get::<Option<u8>>("optimizationLevel")?.unwrap_or(1),
-                None => 1,
-            };
+        lua.create_function(|lua, (source, options): (mlua::LuaString, Table)| {
+            let level: u8 = options.get("optimizationLevel")?;
             let bytes = Compiler::new().set_optimization_level(level).compile(source.as_bytes())?;
             lua.create_string(bytes)
         })?,
     )?;
     luau.set(
         "load",
-        lua.create_function(|lua, (bytecode, options): (mlua::String, Table)| -> Result<Function> {
+        lua.create_function(|lua, (bytecode, options): (mlua::LuaString, Table)| -> Result<Function> {
             let custom: Table = options.get("environment")?;
-            assert!(!options.get::<Option<bool>>("injectGlobals")?.unwrap_or(true), "harness supports injectGlobals=false only");
+            assert!(!options.get::<bool>("injectGlobals")?, "harness supports injectGlobals=false only");
             let environment = fresh_environment(lua, &custom)?;
             lua.enable_jit(false);
             lua.load(bytecode.as_bytes().to_vec())
-                .set_name(debug_name(&options)?)
+                .set_name(options.get::<String>("debugName")?)
                 .set_environment(environment)
                 .into_function()
         })?,
@@ -245,10 +236,7 @@ fn install_host(lua: &Lua) -> Result<()> {
     if codegen_supported() {
         luau.set(
             "loadNative",
-            lua.create_function(|lua, (source, options): (mlua::String, Table)| -> Result<Function> {
-                if options.get::<Option<bool>>("injectGlobals")?.unwrap_or(true) {
-                    return Err(mlua::Error::runtime("native load requires injectGlobals=false"));
-                }
+            lua.create_function(|lua, (source, options): (mlua::LuaString, Table)| -> Result<Function> {
                 let custom: Table = options.get("environment")?;
                 let environment = fresh_environment(lua, &custom)?;
                 let mut names = std::collections::BTreeSet::new();
@@ -268,7 +256,7 @@ fn install_host(lua: &Lua) -> Result<()> {
                 lua.enable_jit(true);
                 let loaded = lua
                     .load(bytes)
-                    .set_name(debug_name(&options)?)
+                    .set_name(options.get::<String>("debugName")?)
                     .set_environment(environment)
                     .into_function();
                 unsafe {
@@ -293,14 +281,6 @@ fn install_host(lua: &Lua) -> Result<()> {
         })?,
     )?;
     lua.globals().set("Serde", serde)?;
-
-    let env = lua.create_table()?;
-    if let Ok(value) = std::env::var("R_INTERFACE_REQUIRE_NATIVE") {
-        env.set("R_INTERFACE_REQUIRE_NATIVE", value)?;
-    }
-    let process = lua.create_table()?;
-    process.set("env", env)?;
-    lua.globals().set("Process", process)?;
     Ok(())
 }
 

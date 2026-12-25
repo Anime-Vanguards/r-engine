@@ -42,10 +42,6 @@
 //!   Studio 0.748, a playing client: for a boolean, a Vector3, Vector2, CFrame, Color3, UDim2,
 //!   BrickColor, table, Instance, function, EnumItem, Enum, buffer, thread and newproxy alike; a
 //!   number and a string give none: convert::string_param).
-//!
-//! Not emulated: a curve that came whole (a clone, a model file) takes its channels by name when one
-//! of these members first looks at it or a child comes or goes, where Studio took them when it was
-//! made: a channel renamed in between differs.
 
 use std::cell::RefCell;
 
@@ -55,8 +51,8 @@ use mlua::prelude::*;
 use super::curve::{self, MarkerKey, Timed};
 use crate::{
     ClassId, Engine, InstanceId, NameId, State, instance as core,
-    lua::{Args, Flow, curve_keys::LRotationCurveKey, raise, typeof_value, values}, services::{Behaviors, method},
-    value::{Str, Value},
+    lua::{Args, Flow, curve_keys::LRotationCurveKey, raise, typeof_value, values},
+    services::{Behaviors, method}, value::{Str, Value},
 };
 
 
@@ -329,12 +325,7 @@ fn value_key_arg(engine: &Engine, args: &Args) -> Result<(), Flow> {
 /// GetKeyAtIndex, at any index, a new ValueCurveKey of time 0, value nil and Constant interpolation (a key ValueCurveKey.new
 /// cannot make). CompositeValueCurve:GetComponentCurves is an empty table and GetValueAtTime nil.
 #[doc(hidden)]
-pub fn install_value_curves(reflection: &crate::Reflection, behaviors: &mut Behaviors) {
-    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::services::MethodFn| {
-        if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
-            behaviors.add_method(class, name, function);
-        }
-    };
+pub fn install_value_curves(add: &dyn Fn(&mut Behaviors, &str, &str, crate::services::MethodFn), behaviors: &mut Behaviors) {
     let empty = |lua: &Lua| -> LuaResult<LuaMultiValue> { Ok(values([LuaValue::Table(lua.create_table()?)])) };
     add(behaviors, "ValueCurve", "GetKeyAtIndex", method(|lua, engine, _, args| {
         index_arg(lua, engine, args, 1)?;

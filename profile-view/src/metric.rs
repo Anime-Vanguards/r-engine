@@ -206,34 +206,6 @@ impl Metric {
         }
     }
 
-    /// A function's own figure, as the profile counted it
-    pub fn func_self(self, p: &Profile, func: usize) -> f64 {
-        let f = &p.funcs[func];
-        match self {
-            Metric::Work => f.own.work_ms,
-            Metric::Time => f.own.time_ms,
-            Metric::Insns => f.own.insns,
-            Metric::AllocBytes => f.own.alloc_bytes,
-            Metric::AllocCount => f.own.allocs,
-            Metric::CacheMisses => p.miss_funcs.get(&func).map_or(0.0, |m| m.0),
-            Metric::Counter(index) => p.counter_funcs.get(&func).and_then(|(own, _)| own.get(index as usize)).copied().unwrap_or(0.0),
-        }
-    }
-
-    /// A function's total, its callees' included, as the profile counted it
-    pub fn func_total(self, p: &Profile, func: usize) -> f64 {
-        let f = &p.funcs[func];
-        match self {
-            Metric::Work => f.total.work_ms,
-            Metric::Time => f.total.time_ms,
-            Metric::Insns => f.total.insns,
-            Metric::AllocBytes => f.total.alloc_bytes,
-            Metric::AllocCount => f.total.allocs,
-            Metric::CacheMisses => self.func_self(p, func),
-            Metric::Counter(index) => p.counter_funcs.get(&func).and_then(|(_, total)| total.get(index as usize)).copied().unwrap_or(0.0),
-        }
-    }
-
     /// A line's own figure
     pub fn line_self(self, fig: &LineFig) -> f64 {
         match self {

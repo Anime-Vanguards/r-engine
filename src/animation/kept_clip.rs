@@ -7,15 +7,10 @@ use glam::{Quat, Vec3A};
 
 use super::clip::{Clip, Ends, JointTrack, Key, Marker, ValueKey, ValueTrack};
 
-/// The layout's own version (the store's key also holds the digest of the code that decodes a clip:
-/// crates/r-engine-anim/build.rs)
-const MAGIC: &[u8; 8] = b"REECLIP5";
-
 /// `clip` as bytes ([`read`] gives it back).
 #[doc(hidden)]
 pub fn write(clip: &Clip) -> Vec<u8> {
     let mut out = Writer(Vec::with_capacity(64 + clip.joints.iter().map(|joint| 48 * joint.keys.len() + 32).sum::<usize>()));
-    out.0.extend_from_slice(MAGIC);
     out.flag(clip.uniform_times);
     out.f32(clip.length);
     out.flag(clip.looped);
@@ -76,7 +71,7 @@ pub fn write(clip: &Clip) -> Vec<u8> {
 /// The clip [`write`] wrote, with a new id; None for bytes it did not write whole.
 #[doc(hidden)]
 pub fn read(bytes: &[u8]) -> Option<Clip> {
-    let mut input = Reader(bytes.strip_prefix(MAGIC.as_slice())?);
+    let mut input = Reader(bytes);
     let mut clip = Clip {
         uniform_times: input.flag()?,
         length: input.f32()?,

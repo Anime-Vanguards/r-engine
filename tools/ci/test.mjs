@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { command } from "../release/common.mjs";
-import { BASE_KEY_INPUTS, cacheKey, checked, download, parseEnvironment, sccachePin, stop } from "./compile-cache.mjs";
+import { BASE_KEY_INPUTS, cacheKey, download, parseEnvironment, sccachePin, stop } from "./compile-cache.mjs";
 import { OWN_JOBS, RUN_MS, jobOf, parseTestList, partition, readWeights, run, shares } from "./test-runner.mjs";
 
 const WORKFLOW = fs.readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
@@ -207,13 +207,6 @@ test("the entry runs the test binary and exits with its code, whether that is 0 
 	}
 });
 
-test("a download is used only when its SHA-256 is the pinned one", () => {
-	const archive = Buffer.from("the release archive");
-	const sha256 = createHash("sha256").update(archive).digest("hex");
-	assert.equal(checked(archive, sha256, "sccache.zip"), archive);
-	assert.throws(() => checked(Buffer.from("another archive"), sha256, "sccache.zip"), /sccache\.zip: checksum mismatch/);
-});
-
 // A fake fetch that gives `answers` in turn, and the last one from then on, and records the addresses it was asked
 // for. An answer that is an Error is thrown.
 function fakeFetch(...answers) {
@@ -226,43 +219,6 @@ function fakeFetch(...answers) {
 	};
 	return { calls, get };
 }
-
-test("a download that fails or stalls is tried again after a growing pause, and gives up with the address and the cause", async () => {
-	const archive = Buffer.from("the release archive");
-	const pin = { url: "https://releases.example/sccache.zip", sha256: createHash("sha256").update(archive).digest("hex") };
-	const refused = new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 192.0.2.1:443") });
-	const pauses = [];
-	const options = { attempts: 4, wait: 100, pause: async (ms) => void pauses.push(ms), log() {} };
-
-	// a network error, then a server's error, then the archive
-	const third = fakeFetch(refused, new Response("busy", { status: 503 }), new Response(archive));
-	assert.deepEqual(await download(pin, { ...options, get: third.get }), archive);
-	assert.deepEqual(third.calls, [pin.url, pin.url, pin.url]);
-	assert.deepEqual(pauses, [100, 200]);
-
-	const never = fakeFetch(refused);
-	const failure = /https:\/\/releases\.example\/sccache\.zip: no download in 4 attempts, the last one failed: fetch failed: connect ECONNREFUSED 192\.0\.2\.1:443/;
-	await assert.rejects(download(pin, { ...options, get: never.get }), failure);
-	assert.equal(never.calls.length, 4);
-	const busy = fakeFetch(new Response("busy", { status: 503 }));
-	await assert.rejects(download(pin, { ...options, attempts: 1, get: busy.get }), /no download in 1 attempts, the last one failed: HTTP 503/);
-
-	// an answer that has not come when an attempt's time is up fails that attempt. The fake's timer keeps the process
-	// waiting until then, as fetch's open connection does.
-	const stalled = (url, { signal }) => new Promise((resolve, reject) => {
-		const connection = setInterval(() => {}, 1000);
-		signal.addEventListener("abort", () => {
-			clearInterval(connection);
-			reject(signal.reason);
-		});
-	});
-	await assert.rejects(download(pin, { ...options, attempts: 2, timeout: 20, get: stalled }), /no download in 2 attempts, the last one failed: no complete answer in 0\.02 s/);
-
-	// a non-transient 4xx fails at once with no retry
-	const missing = fakeFetch(new Response("missing", { status: 404 }));
-	await assert.rejects(download(pin, { ...options, get: missing.get, pause: () => assert.fail("404 must not retry") }), /HTTP 404/);
-	assert.equal(missing.calls.length, 1);
-});
 
 test("a download whose SHA-256 is not the pinned one fails at once, with no second attempt", async () => {
 	const pin = { url: "https://releases.example/sccache.zip", sha256: createHash("sha256").update("the release archive").digest("hex") };

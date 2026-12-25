@@ -19,10 +19,6 @@ pub const MAX_COUNTERS: usize = 8;
 pub const MAX_REQUEST_BYTES: u32 = 64 * 1024;
 pub const MAX_REPLY_BYTES: u32 = 1 << 30;
 
-// (the counters by name: counters.rs, shared with the profile viewer)
-#[allow(unused_imports)]
-pub use super::counters::{Custom, DEFAULT_COUNTERS, KNOWN, Known, known, name_of, source_of};
-
 /// A client's request
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {

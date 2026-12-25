@@ -315,7 +315,7 @@ impl PhysicsInMotion for Physics {
     fn around(&self, id: BodyId, moved: Vec3, reach: f32, ranges: &mut Ranges) {
         if !self.bodies.live(id) || self.bodies.inv_mass[id] == 0.0 { return; }
         for shape in &self.bodies.shapes[self.bodies.meta[id].shapes.clone()] {
-            let Bounds { lo, hi } = Bounds::of_collider(shape).swept(moved, reach);
+            let Bounds { lo, hi } = Bounds::of(shape).swept(moved, reach);
             ranges.add(lo, hi);
         }
     }

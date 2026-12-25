@@ -33,7 +33,7 @@ Build the default executable with `cargo build --release --locked`. The runner l
 Put a Luau file under `tools/physics/scenarios/<group>/`. The runner supplies `PH` to both engines. In the first comment, give the frame count and context. Optional tags are comma-separated. Create the scene in code. The run starts at a Heartbeat, samples the initial state at frame 0, and samples each subsequent frame at PostSimulation.
 
 ```luau
--- physics: frames=90 context=server tags=flight studio-version=0.747
+-- physics: frames=90 context=server tags=flight
 local brick = PH.part({ Name = "Brick", Position = Vector3.new(0, 40, 0), CanCollide = false })
 PH.trace(brick)
 PH.at(10, function() brick.AssemblyLinearVelocity = Vector3.new(12, 0, 0) end)

@@ -22,9 +22,9 @@ pub struct Parallel {
     /// Threads of running parallel phases: true while the thread is in the parallel part of its callback
     #[doc(hidden)]
     pub modes: FxHashMap<usize, bool>,
-    /// The phases running (a parallel handler can fire a signal with parallel handlers): the innermost last
+    /// The phase running, if one is (none starts inside another: a parallel handler's fire waits for the next round)
     #[doc(hidden)]
-    pub phases: Vec<Phase>,
+    pub phase: Option<Phase>,
     /// What the next parallel point runs, in the order it came
     #[doc(hidden)]
     pub pending: Vec<Work>,

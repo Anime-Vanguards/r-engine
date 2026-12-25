@@ -136,10 +136,10 @@ pub struct Listing(#[doc(hidden)] pub std::sync::Arc<ScanNode>);
 
 impl Listing {
     /// Whether the directory listed now is as it was: the same entries, of the same kinds, in the same
-    /// order, and the same stamps for every file but the Luau sources not in `read` (a source the run
-    /// did not read may change: the run reads it later, as it is then).
-    pub fn unchanged(&self, read: &FxHashSet<String>) -> bool {
-        same_listing(&self.0, &scan(self.0.path.clone()), read)
+    /// order, and the same stamps for every file but the Luau sources (a source the run did not read may
+    /// change: the run reads it later, as it is then; one it read is in [`crate::files::Noted`]).
+    pub fn unchanged(&self) -> bool {
+        same_listing(&self.0, &scan(self.0.path.clone()))
     }
 
     pub fn path(&self) -> &str {
@@ -147,15 +147,14 @@ impl Listing {
     }
 }
 
-fn same_listing(old: &ScanNode, new: &ScanNode, read: &FxHashSet<String>) -> bool {
+fn same_listing(old: &ScanNode, new: &ScanNode) -> bool {
     if old.entries != new.entries || old.stamps.len() != new.stamps.len() || old.dirs.len() != new.dirs.len() || old.loops != new.loops {
         return false;
     }
     for (index, entry) in old.entries.iter().enumerate() {
-        let path = format!("{}/{entry}", old.path);
         match (old.dirs.get(entry), new.dirs.get(entry)) {
             (Some(old_dir), Some(new_dir)) => {
-                if !same_listing(old_dir, new_dir, read) {
+                if !same_listing(old_dir, new_dir) {
                     return false;
                 }
             }
@@ -164,7 +163,7 @@ fn same_listing(old: &ScanNode, new: &ScanNode, read: &FxHashSet<String>) -> boo
             (None, None) => {
                 let (before, now) = (old.stamps.get(index).copied().flatten(), new.stamps.get(index).copied().flatten());
                 let source = ends_with_ignore_ascii_case(entry, ".luau") || ends_with_ignore_ascii_case(entry, ".lua");
-                if (!source || read.contains(&path)) && (before.is_none() || before != now) {
+                if !source && (before.is_none() || before != now) {
                     return false;
                 }
             }
@@ -815,9 +814,6 @@ pub fn parent_path(path: &str) -> String {
 
 fn batch_read_json(path: &str) -> Option<std::sync::Arc<serde_json::Value>> {
     use std::sync::{Arc, Mutex, OnceLock};
-    if let Some(raw) = crate::boot_pack::lookup_raw(path) {
-        return data_files::read_json(&raw).ok().map(Arc::new);
-    }
     static CACHE: OnceLock<Mutex<FxHashMap<String, Option<Arc<serde_json::Value>>>>> = OnceLock::new();
     let map = CACHE.get_or_init(|| crate::alloc::long_lived(Default::default));
     if let Some(found) = map.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
@@ -1097,14 +1093,8 @@ fn hash_file_128(path: &Path) -> Option<(u64, u64)> {
 
 /// Whether `stamp`'s mtime is recent enough relative to `now` that a same-length rewrite could share the same tick.
 fn stamp_is_recent_at(stamp: crate::files::Stamp, now: std::time::SystemTime) -> bool {
-    let Ok(since_epoch) = now.duration_since(std::time::UNIX_EPOCH) else {
-        return true;
-    };
-    #[cfg(windows)]
-    let (now, window) = ((since_epoch.as_nanos() / 100) as u64 + 116_444_736_000_000_000, 20_000_000u64);
-    #[cfg(not(windows))]
-    let (now, window) = (since_epoch.as_nanos() as u64, 2_000_000_000u64);
-    stamp.modified.abs_diff(now) < window
+    let window = if cfg!(windows) { 20_000_000u64 } else { 2_000_000_000u64 };
+    crate::files::ticks(now).is_none_or(|now| stamp.modified.abs_diff(now) < window)
 }
 
 /// Per-user cache root (`%LOCALAPPDATA%/r-engine`, `~/Library/Caches/r-engine`, `$XDG_CACHE_HOME/r-engine`, or
@@ -1467,12 +1457,6 @@ impl<'a> Above<'a> {
 #[doc(hidden)]
 pub fn may_be_directory(entry: &str) -> bool {
     !ends_with_ignore_ascii_case(entry, ".luau") && !ends_with_ignore_ascii_case(entry, ".lua")
-}
-
-/// Lists a directory tree (directories checked and scanned in parallel; listing order kept).
-#[doc(hidden)]
-pub fn scan_dir_tree(path: String) -> ScanNode {
-    scan(path)
 }
 
 /// Lists a directory tree (directories checked and scanned in parallel; listing order kept).
@@ -2601,11 +2585,7 @@ pub struct CachedDataRoot {
 }
 
 #[doc(hidden)]
-pub fn discover_data_roots(project_root: &str) -> CachedDataRoot {
-    project_data_roots(project_root)
-}
-
-fn project_data_roots(project_root: &str) -> CachedDataRoot {
+pub fn project_data_roots(project_root: &str) -> CachedDataRoot {
     if let Some(packed) = crate::boot_pack::lookup_data_roots(project_root) {
         return packed;
     }

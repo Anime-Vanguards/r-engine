@@ -392,7 +392,7 @@ pub struct Entered(#[doc(hidden)] pub *const Watch);
 /// Keeps the work the outermost resumption `epoch` of `watch` begins with: the engine calls' charges so far and what the VM's
 /// counters are, as much of them as their price reads (cost.rs `KeptCounters`: 1.9 KB of their 6.2 KB; pricing them is the
 /// watchdog's, for the few resumptions that run long). The first resumption of a resumption point begins the point too
-/// ([`point`]: its work is the point's start, kept once for both, where the whole struct was copied twice), and a later one of
+/// ([`point`]: its work is the point's start, kept once for both), and a later one of
 /// a point the watchdog armed is armed at once, so its first safepoint weighs the point's work. Under a limit below
 /// [`SHORT_LIMIT`] every resumption is armed here.
 #[doc(hidden)]
@@ -705,12 +705,7 @@ pub unsafe fn check(state: *mut lua_State) {
     }
     if watch.epoch.load(Ordering::Acquire) != due {
         // the resumption it was armed for has ended: back to no interrupt
-        set_eager(&watch, false);
-        let _slot = watch.slot.lock().unwrap_or_else(|poison| poison.into_inner());
-        let pointer = watch.callbacks.load(Ordering::Acquire);
-        if watch.due.compare_exchange(due, 0, Ordering::AcqRel, Ordering::Relaxed).is_ok() && !pointer.is_null() {
-            unsafe { clear_timeout_interrupt(pointer) };
-        }
+        disarm_if_stale(&watch, due);
         return;
     }
     let full = if watch.eager.load(Ordering::Relaxed) {

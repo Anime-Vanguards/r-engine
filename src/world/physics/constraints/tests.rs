@@ -68,11 +68,8 @@ fn a_rotate_holds_its_parts_as_a_hinge_about_its_z_axis() {
 
 #[test]
 fn articulated_pivots_update_the_contact_pair_before_the_next_step() {
-    use crate::{Engine, RunContext, lua, scheduler, world::tests::run};
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server,
-        local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    use crate::{RunContext, scheduler, world::tests::{run, scene}};
+    let (engine, vm) = scene(RunContext::Server);
     let edit = |source| run(&vm, &engine, source);
     edit(r#"
         game:GetService("Players").CharacterAutoLoads = false
@@ -121,11 +118,8 @@ fn articulated_pivots_update_the_contact_pair_before_the_next_step() {
 
 #[test]
 fn pivot_pairs_stay_in_the_broad_phase_as_held_pairs() {
-    use crate::{Engine, RunContext, lua, scheduler, world::tests::run};
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server,
-        local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
-    lua::start(&vm, &engine).unwrap();
+    use crate::{RunContext, scheduler, world::tests::{run, scene}};
+    let (engine, vm) = scene(RunContext::Server);
     run(&vm, &engine, r#"
         game:GetService("Players").CharacterAutoLoads = false
         for i, name in {"First", "Second"} do
@@ -593,14 +587,11 @@ fn articulated_slider_stops_keep_the_measured_pose_tolerance() {
 /// the solve; the model's own and the one with an end in it leave it.
 #[test]
 fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
-    use crate::{Engine, RunContext, world::tests::run};
+    use crate::{RunContext, world::tests::{run, scene}};
     let take = |reuse: &str| {
         let job = crate::env_track::Job::new([("R_ENGINE_DESTROY_CONSTRAINT_PASS", Some(reuse))]).unwrap();
         let _here = crate::env_track::enter(Some(job));
-        let engine = Engine::new(Options { physics: true, mode: "play".into(),
-            run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
-        crate::lua::start(&vm, &engine).unwrap();
+        let (engine, vm) = scene(RunContext::Server);
         run(&vm, &engine, r#"
             local function part(name, position, anchored, parent)
                 local p = Instance.new("Part")

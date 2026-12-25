@@ -206,8 +206,7 @@ fn cache_and_builtin_fallbacks_share_physical_work() {
     let cache = of_kind(&issues, "cache misses");
     let builtin = of_kind(&issues, "builtin declines");
 
-    // The lookup's price is its outcomes (the first touch stays); the builtin's is its decline less the fast path, with the
-    // lookup's outcomes taken out of it, since the cache issue already holds them
+    // The lookup's price is its outcomes (the first touch stays); the builtin's is its decline less the fast path
     let lookup_ms_per_frame = lookup_outcomes_us / 1000.0 / frames;
     let builtin_ms_per_frame = (decline_charged_us - fast_path_us) / 1000.0 / frames;
     close(cache.ms.unwrap(), lookup_ms_per_frame);
@@ -632,7 +631,7 @@ fn partial_comparator_overlap_intersects_nodes_and_preserves_outside_work() {
         let sort = of_kind(&issues, "sort calls");
         let decline = of_kind(&issues, "builtin declines");
         close(sort.ms.unwrap(), 0.5);
-        // (10.26 ms of declined calls over 120 frames, less the 0.3 ms of the sort-and-comparator work already in the sort)
+        // (10.26 ms of declined calls over 120 frames)
         close(decline.ms.unwrap(), 0.0855);
         let mut union = sort.work.clone();
         union.union(&decline.work);
@@ -951,9 +950,10 @@ fn a_site_hitch_uses_its_own_net_work_in_the_heavy_frame() {
     profile.as_object_mut().unwrap().remove("builtins");
     profile["luau_caches"] = parse_json(&format!(
         r#"{{"prices": {{"clock": "work"}}, "sites": [{{
-            "function": 0, "pc": {site_pc}, "node": {FIRST_FUNCTION_NODE}, "op": "SETTABLEKS",
+            "function": 0, "pc": {site_pc}, "op": "SETTABLEKS",
             "outcomes": {{"rehashed": 100000}}, "charged_work_us": 25000, "first_touch_us": 2500,
-            "outcome_charged_us": 22500, "presized_us": 2500, "extra_work_us": 0
+            "outcome_charged_us": 22500, "presized_us": 2500, "extra_work_us": 0,
+            "nodes": [{{"node": {FIRST_FUNCTION_NODE}, "outcomes": {{"rehashed": 100000}}, "first_touch_us": 2500, "outcome_charged_us": 22500, "presized_us": 2500}}]
         }}]}}"#
     ));
     profile["timeline"]["site_frames"][0][1] = Value::String("cache".into());

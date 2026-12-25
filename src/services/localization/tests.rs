@@ -2,52 +2,22 @@
 //! expected line is one a 0.747 playing client printed for the same script (tools/parity/expected/localization_*.txt).
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
-use mlua::prelude::*;
-
 use crate::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    Options, RunContext,
+    test_script::{run_script, start},
 };
-
-#[inline(never)]
-fn start(options: Options) -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
 
 /// Runs `source` as a script for a few frames: the output lines ("kind: message")
 #[inline(never)]
 fn run_with(options: Options, source: &str) -> Vec<String> {
     let (lua, engine) = start(options);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     // (its players load no characters: a character's lines are no translator's)
-    let function = lua.load(format!("{HELPERS}\ngame:GetService('Players').CharacterAutoLoads = false\n{source}")).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    scheduler::run_until(&lua, &engine, 0.2).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
-    engine.state.borrow().output.entries.iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect()
+    run_script(&lua, &engine, &format!("{HELPERS}\ngame:GetService('Players').CharacterAutoLoads = false\n{source}"), 0.2)
 }
 
 /// The lines a client script printed, without the "print: " before each (anything else it wrote fails the test)
@@ -88,7 +58,7 @@ local LS = game:GetService("LocalizationService")
 "#;
 
 /// A UI library's translator: a table of its own, a translator for the Roblox locale
-/// and one for en-us, FormatByKey with arguments in a pcall and LocaleId read when it fails. GetTranslator gave nil before.
+/// and one for en-us, FormatByKey with arguments in a pcall and LocaleId read when it fails.
 #[test]
 fn a_ui_library_translates_through_a_table_of_its_own() {
     let lines = printed(
@@ -563,8 +533,7 @@ fn templates_parse_and_numbers_write_as_printf_does() {
 
 /// The work clock's prices (cost.rs LOCALIZATION_* and method): what a 0.747 client spent, each within its measured range (two
 /// sessions: SetEntries of 100 entries with two values 259-295 us, GetEntries 175-213, FormatByKey of a key with no parameters
-/// 0.36-0.64, with two named arguments one a number 2.3-3.2, Translate 9.1-9.7 on a loaded machine). r-engine charged 0.07 us for
-/// each before.
+/// 0.36-0.64, with two named arguments one a number 2.3-3.2, Translate 9.1-9.7 on a loaded machine).
 #[test]
 fn localization_calls_cost_what_a_client_spends() {
     let lines = printed(

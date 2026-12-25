@@ -322,15 +322,6 @@ impl WorldIndex {
     }
 }
 
-/// What a property's write does ([`Spatial::watched`]): files the unit again (CFrame, CanCollide, CanTouch), that and, in a unit of
-/// several, its root (Size), its root (Massless, RootPriority, Name), its list and its assemblies (Anchored)
-#[doc(hidden)]
-pub const WATCH_GEOMETRY: u8 = 1;
-#[doc(hidden)]
-pub const WATCH_SIZE: u8 = 2;
-#[doc(hidden)]
-pub const WATCH_RANK: u8 = 3;
-
 /// What a write does to a part's unit, by the property written ([`stored`])
 #[derive(Clone, Copy, PartialEq)]
 #[doc(hidden)]
@@ -341,6 +332,7 @@ pub enum Change {
     Size,
     /// Massless, RootPriority, Name: the root of a unit of several parts
     Rank,
+    /// Anchored: its list and its assemblies
     Anchored,
 }
 

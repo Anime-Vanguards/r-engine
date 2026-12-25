@@ -356,8 +356,7 @@ pub struct Variant {
     pub slug: String,
     pub kind: String,
     pub source: Option<String>,
-    /// A version's file, as the variant file gives it and resolved
-    pub file: Option<String>,
+    /// A version's file, resolved
     pub path: Option<PathBuf>,
 }
 
@@ -368,7 +367,6 @@ pub struct Spec {
     pub about: Option<String>,
     pub sizes: Vec<f64>,
     pub frames: u32,
-    pub check: bool,
     /// How the results are checked: `function` (the file's check), `equality` (check = true), None (no check: by digest)
     pub check_kind: Option<String>,
     /// How many times a frame the game runs the code (`per_frame`, default 1): what makes a gap in a ms figure material
@@ -411,7 +409,7 @@ fn r_engine_run(options: &Options, args: &[String], timed: bool) -> Ran {
     for variable in UNSET {
         command.env_remove(variable);
     }
-    // (the harness is r-engine's own: its code is never the game's, nor a user's harness: report.rs tool_module)
+    // (the harness is r-engine's own: its code is never the game's, nor a user's harness: report.rs Names::tool)
     command.env(crate::profiler::report::TOOL_HARNESS_ENV, "1");
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
@@ -543,8 +541,7 @@ fn list(options: &Options) -> Result<Spec, String> {
     for entry in listed["variants"].as_array().into_iter().flatten() {
         let name = entry["name"].as_str().unwrap_or_default().to_string();
         let taken: Vec<String> = variants.iter().map(|variant| variant.slug.clone()).collect();
-        let file = entry["file"].as_str().map(str::to_string);
-        let path = file.as_ref().map(|file| {
+        let path = entry["file"].as_str().map(|file| {
             let path = Path::new(file);
             let path = if path.is_absolute() { path.to_path_buf() } else { folder.join(path) };
             std::path::absolute(&path).unwrap_or(path)
@@ -554,7 +551,7 @@ fn list(options: &Options) -> Result<Spec, String> {
                 return Err(format!("version {name}: {}: no such file", path.display()));
             }
         }
-        variants.push(Variant { slug: slug(&name, &taken), name, kind: entry["kind"].as_str().unwrap_or("function").to_string(), source: entry["source"].as_str().map(str::to_string), file, path });
+        variants.push(Variant { slug: slug(&name, &taken), name, kind: entry["kind"].as_str().unwrap_or("function").to_string(), source: entry["source"].as_str().map(str::to_string), path });
     }
     if let Some(wanted) = &options.variants {
         let mut chosen = Vec::new();
@@ -575,9 +572,7 @@ fn list(options: &Options) -> Result<Spec, String> {
         about: listed["about"].as_str().map(str::to_string),
         sizes,
         frames: options.frames.unwrap_or_else(|| listed["frames"].as_u64().unwrap_or(1).max(1) as u32),
-        // (a string names the kind; a harness from before said only whether the file had a check)
-        check: listed["check"].as_bool().unwrap_or(false) || listed["check"].is_string(),
-        check_kind: listed["check"].as_str().map(str::to_string).or_else(|| listed["check"].as_bool().filter(|check| *check).map(|_| "function".to_string())),
+        check_kind: listed["check"].as_str().map(str::to_string),
         per_frame: listed["per_frame"].as_f64().filter(|rate| rate.is_finite() && *rate > 0.0).unwrap_or(1.0),
         module: listed["module"].as_str().map(str::to_string),
         variants,
@@ -647,14 +642,7 @@ pub struct Hot {
 }
 
 fn mark<'a>(profile: &'a Json, phase: &str) -> Option<&'a Json> {
-    if phase == "end" {
-        return profile.get("end").filter(|end| !end.is_null());
-    }
     profile["marks"].as_array()?.iter().find(|mark| mark["phase"] == phase)
-}
-
-fn number(value: &Json) -> Option<f64> {
-    value.as_f64()
 }
 
 /// The figures between two marks of a profile, flows divided by `calls`
@@ -663,7 +651,7 @@ pub fn phase_figures(profile: &Json, from: &str, to: &str, calls: f64) -> Figure
     let (Some(a), Some(b)) = (mark(profile, from), mark(profile, to)) else { return figures };
     let calls = calls.max(1.0);
     let delta = |path: &[&str]| -> Option<f64> {
-        let read = |mark: &Json| -> Option<f64> { path.iter().try_fold(mark, |value, key| value.get(*key)).and_then(number) };
+        let read = |mark: &Json| -> Option<f64> { path.iter().try_fold(mark, |value, key| value.get(*key)).and_then(Json::as_f64) };
         Some(read(b)? - read(a)?)
     };
     let mut put = |key: &'static str, value: Option<f64>| {
@@ -683,13 +671,9 @@ pub fn phase_figures(profile: &Json, from: &str, to: &str, calls: f64) -> Figure
         put("gc_freed", delta(&["gc", "freed"]));
         put("gc_ms", delta(&["gc", "ms"]));
     }
-    if let (Some(cold_tables), Some(cold_closures), Some(cold_protos), Some(cold_code)) = (delta(&["vm", "cold_tables"]), delta(&["vm", "cold_closures"]), delta(&["vm", "cold_protos"]), delta(&["vm", "cold_code"])) {
+    if let (Some(cold_tables), Some(cold_ms)) = (delta(&["vm", "cold_tables"]), delta(&["cold_ms"])) {
         put("cold_tables", Some(cold_tables));
-        // (every cold and first-use charge the marks carry, the engine's too; an older profile's VM counts at their prices)
-        let cold_ms = delta(&["cold_ms"]).unwrap_or_else(|| {
-            use crate::cost::{LUAU_COLD_CLOSURE, LUAU_COLD_CODE, LUAU_COLD_PROTO, LUAU_COLD_TABLE};
-            (cold_tables * LUAU_COLD_TABLE + cold_closures * LUAU_COLD_CLOSURE + cold_protos * LUAU_COLD_PROTO + cold_code * LUAU_COLD_CODE) * 1e-6
-        });
+        // (every cold and first-use charge the marks carry, the engine's too)
         put("cold_ms", Some(cold_ms));
         if let Some(work) = delta(&["work_ms"]) {
             put("warm_ms", Some((work - cold_ms).max(0.0)));
@@ -840,28 +824,24 @@ pub fn hot_functions(profile: &Json, functions: &FxHashMap<i64, &Json>, top: usi
 }
 
 /// The work of the variant's own code in `phase` and its cold and first-use charges (ms, the run's total): each function's self work
-/// there less what it did for the harness, with cold charges split by the same caller side. None for a profile
-/// without the per-function split (before the work clock's rework).
+/// there less what it did for the harness, with cold charges split by the same caller side.
 #[doc(hidden)]
 pub fn own_work(profile: &Json, phase: &str) -> Option<(f64, f64)> {
     let functions = profile["functions"].as_array()?;
-    let (mut work, mut cold, mut split) = (0.0, 0.0, false);
+    let (mut work, mut cold) = (0.0, 0.0);
     for function in functions {
         let Some(figures) = function["phases"].get(phase) else { continue };
         let own = figures["self_work_ms"].as_f64().unwrap_or(0.0) - figures["harness_self_work_ms"].as_f64().unwrap_or(0.0);
         work += own.max(0.0);
-        if let Some(function_cold) = figures["cold_work_ms"].as_f64() {
-            split = true;
-            let harness_cold = figures["harness_cold_work_ms"].as_f64().unwrap_or(if function["harness"] == true { function_cold } else { 0.0 });
-            cold += (function_cold - harness_cold).max(0.0);
-        }
+        let own_cold = figures["cold_work_ms"].as_f64().unwrap_or(0.0) - figures["harness_cold_work_ms"].as_f64().unwrap_or(0.0);
+        cold += own_cold.max(0.0);
     }
-    split.then_some((work, cold.min(work)))
+    Some((work, cold.min(work)))
 }
 
 /// A profiled run's figures, read from its profile folder
 fn read_profile(dir: &Path, frames: f64, paths: &ModulePaths) -> Result<(Figures, Figures, Option<(f64, f64, f64)>, Option<TableSites>, Vec<Hot>), String> {
-    let profile = super::diff::load_profile(dir)?;
+    let profile = super::diff::load(dir)?;
     let functions: FxHashMap<i64, &Json> = profile["functions"].as_array().into_iter().flatten().filter_map(|function| Some((function["id"].as_i64()?, function))).collect();
     let setup = phase_figures(&profile, "setup", "run", 1.0);
     let mut run = phase_figures(&profile, "run", "after", frames);
@@ -890,11 +870,10 @@ fn read_profile(dir: &Path, frames: f64, paths: &ModulePaths) -> Result<(Figures
 /// The hardware counters of a run's hw profile, the run phase per call, and the core clock they ran at: the core cycles
 /// a ms of the run's own stretches (its marks' host time)
 fn read_hw(dir: &Path, frames: f64) -> Option<(Figures, Option<f64>)> {
-    let profile = super::diff::load_profile(dir).ok()?;
+    let profile = super::diff::load(dir).ok()?;
     let phases = profile["counters"]["phases"].as_array()?;
     let run = phases.iter().find(|phase| phase["phase"] == "run")?;
-    // (by the counters' names now: a profile from before the fills were renamed reads the same)
-    let counts: FxHashMap<String, f64> = run["counts"].as_object()?.iter().filter_map(|(name, value)| Some((super::hw::counters::canonical(name).to_string(), value.as_f64()?))).collect();
+    let counts: FxHashMap<String, f64> = run["counts"].as_object()?.iter().filter_map(|(name, value)| Some((name.clone(), value.as_f64()?))).collect();
     let mut figures = Figures::default();
     let calls = frames.max(1.0);
     for (counter, key) in [
@@ -932,7 +911,7 @@ fn read_hw(dir: &Path, frames: f64) -> Option<(Figures, Option<f64>)> {
 
 /// Whether the hardware counters are read here, and why not: from a probe's hw profile
 fn hw_available(dir: &Path) -> Result<(), String> {
-    let profile = super::diff::load_profile(dir)?;
+    let profile = super::diff::load(dir)?;
     if let Some(error) = profile["counters"]["error"].as_str() {
         return Err(error.to_string());
     }
@@ -1030,9 +1009,8 @@ pub struct Timing {
     pub twin_ms: FxHashMap<usize, Vec<Option<f64>>>,
     pub twin_cycles: FxHashMap<usize, Vec<Option<f64>>>,
     pub rounds: usize,
-    /// The sizes rounds were added at, and the variants (by size) that ran in them: a pair both of whose variants ran in
+    /// The variants (by size) that ran in added rounds: a pair both of whose variants ran in
     /// added rounds was looked at again, and its verdict clears the later level
-    pub extended: FxHashSet<usize>,
     pub added_arms: FxHashSet<(usize, usize)>,
     pub added: Vec<AddedRound>,
     pub note: Option<TimingNote>,
@@ -1179,26 +1157,16 @@ fn undecided_pairs(runs: &[Run], timing: &Timing, spec: &Spec) -> Vec<(usize, us
 
 /// The median and the relative interquartile range of some samples
 pub fn median_spread(samples: &[f64]) -> Option<(f64, f64)> {
-    let mut sorted: Vec<f64> = samples.iter().copied().filter(|value| value.is_finite()).collect();
-    if sorted.is_empty() {
-        return None;
-    }
-    crate::sort::by(&mut sorted, f64::total_cmp);
-    let at = |q: f64| -> f64 {
-        let position = q * (sorted.len() - 1) as f64;
-        let (low, high) = (position.floor() as usize, position.ceil() as usize);
-        sorted[low] + (sorted[high] - sorted[low]) * (position - low as f64)
-    };
-    let median = at(0.5);
-    let spread = if median > 0.0 { (at(0.75) - at(0.25)) / median } else { 0.0 };
+    let median = stats::quantile(samples, 0.5)?;
+    let spread = if median > 0.0 { (stats::quantile(samples, 0.75)? - stats::quantile(samples, 0.25)?) / median } else { 0.0 };
     Some((median, spread))
 }
 
-/// Which variant leads a metric at one size: (leader, value, runner-up, ratio, vs the baseline), or None for fewer than two
+/// Which variant leads a metric at one size: (leader, value, runner-up, ratio), or None for fewer than two
 /// figures. Tied leaders lead in the variants' order (the first), the runner-up at ratio 1: a tie names no winner, and
 /// every other variant still gets its verdict against the leader. `ratio` is None when the leader's figure is 0 and the
 /// runner-up's is not.
-pub fn winner(values: &[(usize, f64)], better_higher: bool, baseline: usize) -> Option<(usize, f64, usize, Option<f64>, Option<f64>)> {
+pub fn winner(values: &[(usize, f64)], better_higher: bool) -> Option<(usize, f64, usize, Option<f64>)> {
     let mut sorted: Vec<(usize, f64)> = values.iter().copied().filter(|(_, value)| value.is_finite()).collect();
     if sorted.len() < 2 {
         return None;
@@ -1212,9 +1180,7 @@ pub fn winner(values: &[(usize, f64)], better_higher: bool, baseline: usize) -> 
             (good > 0.0).then(|| other / good)
         }
     };
-    let base = values.iter().find(|(variant, _)| *variant == baseline).map(|(_, value)| *value);
-    let vs_baseline = base.and_then(|base| ratio(best.1, base));
-    Some((best.0, best.1, runner.0, ratio(best.1, runner.1), vs_baseline))
+    Some((best.0, best.1, runner.0, ratio(best.1, runner.1)))
 }
 
 /// The leader of host time's ranking: from the fastest round's leader, the variant the paired rounds put furthest ahead
@@ -1246,16 +1212,7 @@ pub fn show(value: f64, unit: &str) -> String {
                 format!("{:.0} ns", value * 1e6)
             }
         }
-        "bytes" => {
-            let abs = value.abs();
-            if abs >= 1024.0 * 1024.0 {
-                format!("{:.2} MB", value / (1024.0 * 1024.0))
-            } else if abs >= 1024.0 {
-                format!("{:.1} KB", value / 1024.0)
-            } else {
-                format!("{value:.0} B")
-            }
-        }
+        "bytes" => super::diff::bytes(value),
         "ratio" => {
             if value <= 1.0 && value >= 0.0 { format!("{:.1} %", value * 100.0) } else { format!("{value:.2}") }
         }
@@ -1269,14 +1226,7 @@ pub fn grouped(value: f64) -> String {
         return format!("{value:.1}");
     }
     let whole = value.round() as i64;
-    let digits = whole.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (index, c) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
+    let out = super::report::group_digits(whole.unsigned_abs());
     if whole < 0 { format!("-{out}") } else { out }
 }
 
@@ -1438,7 +1388,7 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
     // the check: every variant at every size in one engine, against the baseline's result
     // (`ok` only when something was checked)
     let mut check = CheckReportJson::NotRan { failures: Vec::new(), ran: false };
-    if options.check && spec.check {
+    if options.check && spec.check_kind.is_some() {
         eprintln!("r-engine profile try: checking every variant's result against {}'s", variants[0].name);
         let mut context = base_context(options, Some(&spec), "check");
         context.Variants = Some(variants.iter().map(|variant| variant.name.as_str()).collect());
@@ -1540,9 +1490,6 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
                 Ok(()) => {
                     eprintln!("r-engine profile try: reading the hardware counters, {HW_ROUNDS} rounds of {} runs", arms.len());
                     let mut rates: FxHashMap<(usize, usize), Vec<f64>> = FxHashMap::default();
-                    for run in runs.iter_mut() {
-                        run.hw_rounds = FxHashMap::default();
-                    }
                     for round in 0..HW_ROUNDS {
                         for (variant, size) in shuffled(&arms, 1000 + round as u64) {
                             let dir = dir_of(variant, size, round);
@@ -1591,10 +1538,6 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
             }
         }
         eprintln!("r-engine profile try: timing {} rounds of {} runs, one at a time (up to {} rounds for pairs still undecided)", options.rounds, arms.len(), options.max_rounds);
-        for run in runs.iter_mut() {
-            run.host_ms.clear();
-            run.host_cycles.clear();
-        }
         // one round of some arms: each round's figure per run, None where the arm did not run or its run failed, so rounds pair up
         let time_round = |runs: &mut Vec<Run>, timing: &mut Timing, which: &[(usize, usize, bool)]| {
             let round = timing.rounds;
@@ -1613,7 +1556,7 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
                 if timed_run(variant, size, "cpu", &dir).is_err() {
                     continue;
                 }
-                let Ok(profile) = super::diff::load_profile(&dir) else { continue };
+                let Ok(profile) = super::diff::load(&dir) else { continue };
                 let Some((ms, cycles)) = run_stretches(&profile) else { continue };
                 let calls = reps[size] as f64 * frames;
                 let (ms, cycles) = (ms / calls, cycles / calls);
@@ -1647,7 +1590,6 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
                         which.push(arm);
                     }
                 }
-                timing.extended.insert(size);
                 timing.added_arms.extend([(a, size), (b, size), (0, size)]);
             }
             let adding = ADDED_ROUNDS.min(options.max_rounds as usize - timing.rounds);
@@ -1697,14 +1639,14 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
     let mut fidelity = Json::Null;
     if let Some(largest) = sizes.len().checked_sub(1) {
         let base_dir = options.out.join("runs").join(&variants[0].slug).join(size_label(sizes[largest]));
-        if let Ok(base) = super::diff::load_profile(&base_dir) {
+        if let Ok(base) = super::diff::load(&base_dir) {
             fidelity = base.get("fidelity").filter(|value| value.is_object()).cloned().unwrap_or(Json::Null);
             for (variant, entry) in variants.iter().enumerate().skip(1) {
                 if !runs.iter().any(|run| run.variant == variant && run.size == largest && run.status == "ok") {
                     continue;
                 }
                 let dir = options.out.join("runs").join(&entry.slug).join(size_label(sizes[largest]));
-                let Ok(other) = super::diff::load_profile(&dir) else { continue };
+                let Ok(other) = super::diff::load(&dir) else { continue };
                 let out = options.out.join("diff").join(&entry.slug);
                 if super::diff::write(&base, &other, 20, &out).1.is_ok() {
                     diffs.push(DiffLinkJson { dir: format!("diff/{}", entry.slug), size: sizes[largest], variant: entry.name.clone() });
@@ -1815,7 +1757,6 @@ enum FunctionScalingJson {
         variant: String,
     },
     Unfitted {
-        exponent: Option<f64>,
         key: String,
         line: i64,
         module: String,
@@ -1842,8 +1783,8 @@ impl WriteJson for FunctionScalingJson {
                 o.field("segments", segments);
                 o.field("variant", variant);
             }
-            Self::Unfitted { exponent, key, line, module, name, points, variant } => {
-                o.field("exponent", exponent);
+            Self::Unfitted { key, line, module, name, points, variant } => {
+                o.field("exponent", &None::<f64>);
                 o.field("key", key);
                 o.field("line", line);
                 o.field("module", module);
@@ -1958,15 +1899,10 @@ json_struct! {
 
 enum BaselineEntryJson {
     Differing {
-        clear: bool,
-        differs: bool,
-        material: Option<bool>,
-        ratio: Option<f64>,
         variant: String,
     },
     Compared {
         clear: bool,
-        differs: bool,
         gap: f64,
         interval: Option<[f64; 2]>,
         material: bool,
@@ -1981,16 +1917,16 @@ impl WriteJson for BaselineEntryJson {
     fn write_json(&self, w: &mut JsonWriter) {
         let mut o = w.object();
         match self {
-            Self::Differing { clear, differs, material, ratio, variant } => {
-                o.field("clear", clear);
-                o.field("differs", differs);
-                o.field("material", material);
-                o.field("ratio", ratio);
+            Self::Differing { variant } => {
+                o.field("clear", &false);
+                o.field("differs", &true);
+                o.field("material", &None::<bool>);
+                o.field("ratio", &None::<f64>);
                 o.field("variant", variant);
             }
-            Self::Compared { clear, differs, gap, interval, material, ratio, rounds, variant } => {
+            Self::Compared { clear, gap, interval, material, ratio, rounds, variant } => {
                 o.field("clear", clear);
-                o.field("differs", differs);
+                o.field("differs", &false);
                 o.field("gap", gap);
                 o.field("interval", interval);
                 o.field("material", material);
@@ -2215,7 +2151,6 @@ fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: Check
                         variant: entry.name.clone(),
                     },
                     None => FunctionScalingJson::Unfitted {
-                        exponent: None,
                         key: hot.key.clone(),
                         line: hot.line,
                         module: hot.module.clone(),
@@ -2288,7 +2223,7 @@ fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: Check
         for metric in METRICS.iter().filter(|metric| metric.better != "none") {
             let all: Vec<(usize, f64)> = (0..variants.len()).filter_map(|variant| Some((variant, *run_of(variant, size).filter(|run| run.status == "ok")?.run.get(metric.key)?))).collect();
             let values: Vec<(usize, f64)> = all.iter().copied().filter(|(variant, _)| run_of(*variant, size).is_some_and(|run| !result_differs(run))).collect();
-            let Some((mut best, mut value, _, _, _)) = winner(&values, metric.better == "higher", 0) else { continue };
+            let Some((mut best, mut value, _, _)) = winner(&values, metric.better == "higher") else { continue };
             let host = matches!(metric.key, "host_ms" | "host_cycles");
             // (the most inline cache lookups any variant made at this size: a hit rate's floor is a share of them)
             let mut lookups = 0.0f64;
@@ -2411,12 +2346,11 @@ fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: Check
                     let (base, figure) = (base?, value_of(variant)?);
                     let differs = run_of(variant, size).is_some_and(result_differs);
                     if differs {
-                        Some(BaselineEntryJson::Differing { clear: false, differs: true, material: None, ratio: None, variant: variants[variant].name.clone() })
+                        Some(BaselineEntryJson::Differing { variant: variants[variant].name.clone() })
                     } else {
                         let v = verdict(0, base, variant, figure, true);
                         Some(BaselineEntryJson::Compared {
                             clear: v.clear,
-                            differs: false,
                             gap: v.gap,
                             interval: v.interval,
                             material: v.material,
@@ -2627,7 +2561,7 @@ pub fn notes(spec: &Spec, runs: &[Run], hw: &HwStatusJson) -> Vec<String> {
         let warm: Vec<(usize, f64)> = at.iter().filter_map(|run| Some((run.variant, *run.run.get("warm_ms")?))).collect();
         let full: Vec<(usize, f64)> = at.iter().filter_map(|run| Some((run.variant, *run.run.get("work_ms")?))).collect();
         let ranking = |values: &[(usize, f64)]| {
-            winner(values, false, 0).map(|(best, _, runner, ratio, _)| if ratio == Some(1.0) { format!("{} and {} level", variants[best].name, variants[runner].name) } else { format!("{} {} over {}", variants[best].name, ratio_text(ratio), variants[runner].name) })
+            winner(values, false).map(|(best, _, runner, ratio)| if ratio == Some(1.0) { format!("{} and {} level", variants[best].name, variants[runner].name) } else { format!("{} {} over {}", variants[best].name, ratio_text(ratio), variants[runner].name) })
         };
         let verdict = match (ranking(&full), ranking(&warm)) {
             (Some(full), Some(warm)) if full == warm => format!("the ranking is the same either way ({full})"),

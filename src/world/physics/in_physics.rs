@@ -42,7 +42,6 @@ pub trait PhysicsInPhysics: ::core::marker::Sized {
 impl PhysicsInPhysics for Physics {
     fn expand_deferred_bodies(&mut self, reflection: &crate::Reflection, state: &State, to_expand: &mut Vec<body::BodyId>) -> bool {
         if to_expand.is_empty() || self.bodies.deferred_count == 0 {
-            to_expand.clear();
             return false;
         }
         to_expand.sort_unstable();
@@ -96,7 +95,6 @@ impl PhysicsInPhysics for Physics {
             self.broad.fixed_body(&self.bodies, id);
             expanded = true;
         }
-        to_expand.clear();
         expanded
     }
 

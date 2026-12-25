@@ -182,11 +182,8 @@ pub fn to_variant(engine: &Engine, value: &Value, data_type: &DataType, refs: &d
         (VariantType::MaterialColors, Value::String(s)) => Variant::MaterialColors(dom::MaterialColors::decode(s.as_bytes()).ok()?),
         (VariantType::ContentId, Value::String(s)) => Variant::ContentId(s.to_str_lossy().as_ref().into()),
         (VariantType::ContentId, Value::Content(c)) => Variant::ContentId(c.uri().map(|u| u.to_str_lossy().into_owned()).unwrap_or_default().into()),
-        (VariantType::Content, Value::Content(c)) => Variant::Content(match c.location() {
-            Some(uri) if !uri.is_empty() => dom::Content::from_uri(uri.to_str_lossy().into_owned()),
-            _ => dom::Content::none(),
-        }),
-        (VariantType::Content, Value::String(s)) => Variant::Content(if s.is_empty() { dom::Content::none() } else { dom::Content::from_uri(s.to_str_lossy().into_owned()) }),
+        (VariantType::Content, Value::Content(c)) => c.location().map_or_else(|| Variant::Content(dom::Content::none()), content_uri_untyped),
+        (VariantType::Content, Value::String(s)) => content_uri_untyped(s),
         (VariantType::Vector3, Value::Vector3(v)) => Variant::Vector3(*v),
         (VariantType::Vector2, Value::Vector2(v)) => Variant::Vector2(*v),
         (VariantType::Color3, Value::Color3(c)) => Variant::Color3(*c),
@@ -249,10 +246,7 @@ pub fn untyped_variant(engine: &Engine, value: &Value, engine_type: crate::refle
         Value::NumberRange(r) => Variant::NumberRange(*r),
         Value::NumberSequence(s) => Variant::NumberSequence((**s).clone()),
         Value::ColorSequence(s) => Variant::ColorSequence((**s).clone()),
-        Value::Content(c) => Variant::Content(match c.location() {
-            Some(uri) if !uri.is_empty() => dom::Content::from_uri(uri.to_str_lossy().into_owned()),
-            _ => dom::Content::none(),
-        }),
+        Value::Content(c) => c.location().map_or_else(|| Variant::Content(dom::Content::none()), content_uri_untyped),
         Value::Dom(v) => (**v).clone(),
         _ => return None,
     })
@@ -263,9 +257,7 @@ pub fn untyped_variant(engine: &Engine, value: &Value, engine_type: crate::refle
 pub fn content_uri_to_variant(uri: &crate::value::Str, data_type: &DataType) -> Option<Variant> {
     let DataType::Value(kind) = data_type else { return None };
     match kind {
-        VariantType::ContentId => Some(Variant::ContentId(
-            if uri.is_empty() { String::new() } else { uri.to_str_lossy().into_owned() }.into(),
-        )),
+        VariantType::ContentId => Some(Variant::ContentId(uri.to_str_lossy().into_owned().into())),
         VariantType::Content => Some(content_uri_untyped(uri)),
         _ => None,
     }

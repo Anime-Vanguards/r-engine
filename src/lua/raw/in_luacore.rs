@@ -172,25 +172,20 @@ pub fn base_method(name: NameId) -> Option<Base> {
     MAP.iter().find(|(k, _)| *k as NameId == name).map(|(_, base)| *base)
 }
 
-/// GetChildren templates in a weak-valued Luau table (key `(instance, CHILDREN_KEY)`, version: its child_version).
-/// (Datatype property values are no longer kept: each read is a new userdata, as a client's is.)
+/// GetChildren templates in a weak-valued Luau table (key: the instance, version: its child_version).
 #[derive(Default)]
 #[doc(hidden)]
 pub struct ValueCache {
     #[doc(hidden)]
-    pub map: FxHashMap<(InstanceId, NameId), (u32, c_int)>,
+    pub map: FxHashMap<InstanceId, (u32, c_int)>,
     #[doc(hidden)]
     pub free: Vec<c_int>,
     next: c_int,
 }
 
-/// The value-cache key of an instance's GetChildren list (version: its child_version).
-#[doc(hidden)]
-pub const CHILDREN_KEY: NameId = NameId::MAX;
-
 impl ValueCache {
     #[doc(hidden)]
-    pub fn slot(&mut self, key: (InstanceId, NameId), version: u32) -> c_int {
+    pub fn slot(&mut self, key: InstanceId, version: u32) -> c_int {
         let slot = match self.map.get(&key) {
             Some(&(_, slot)) => slot,
             None => match self.free.pop() {

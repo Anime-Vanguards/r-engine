@@ -26,7 +26,6 @@ pub struct Node {
     pub total: f64,
     pub calls: u64,
     pub children: Vec<u32>,
-    pub depth: u16,
 }
 
 /// A function's figures in a tree: own, total (recursion counted once) and calls
@@ -48,7 +47,6 @@ pub struct Tree {
     pub nodes: Vec<Node>,
     /// The metric the values are (work's when the asked one has no stacks)
     pub metric: Metric,
-    pub scripts_only: bool,
     /// Whether the nodes carry call counts (the calling-context tree does; folded stacks do not)
     pub has_calls: bool,
     pub funcs: FxHashMap<u32, FuncStat>,
@@ -65,7 +63,7 @@ struct Builder {
 
 impl Builder {
     fn new() -> Builder {
-        Builder { nodes: vec![Node { parent: u32::MAX, frame: Frame::Root, own: 0.0, total: 0.0, calls: 0, children: Vec::new(), depth: 0 }], index: FxHashMap::default() }
+        Builder { nodes: vec![Node { parent: u32::MAX, frame: Frame::Root, own: 0.0, total: 0.0, calls: 0, children: Vec::new() }], index: FxHashMap::default() }
     }
 
     fn child(&mut self, parent: u32, frame: Frame) -> u32 {
@@ -73,8 +71,7 @@ impl Builder {
             return child;
         }
         let child = self.nodes.len() as u32;
-        let depth = self.nodes[parent as usize].depth + 1;
-        self.nodes.push(Node { parent, frame, own: 0.0, total: 0.0, calls: 0, children: Vec::new(), depth });
+        self.nodes.push(Node { parent, frame, own: 0.0, total: 0.0, calls: 0, children: Vec::new() });
         self.nodes[parent as usize].children.push(child);
         self.index.insert((parent, frame), child);
         child
@@ -111,10 +108,7 @@ impl Tree {
                 let mut map: Vec<u32> = vec![ROOT; raw.len()];
                 for (index, node) in raw.iter().enumerate() {
                     let value = if source == Metric::Insns { node.4 } else { node.3 / 1000.0 };
-                    let at = if index == 0 {
-                        let phase = node.5.as_deref().and_then(|label| p.raw.phases.iter().position(|phase| phase == label)).unwrap_or(0);
-                        b.child(ROOT, Frame::Phase(phase as u32))
-                    } else if node.1 == -1 {
+                    let at = if index == 0 || node.1 == -1 {
                         let phase = node.5.as_deref().and_then(|label| p.raw.phases.iter().position(|phase| phase == label)).unwrap_or(0);
                         b.child(ROOT, Frame::Phase(phase as u32))
                     } else {
@@ -153,7 +147,7 @@ impl Tree {
             });
             nodes[index].children = children;
         }
-        let mut tree = Tree { nodes, metric: source, scripts_only, has_calls, funcs: FxHashMap::default(), edges: FxHashMap::default() };
+        let mut tree = Tree { nodes, metric: source, has_calls, funcs: FxHashMap::default(), edges: FxHashMap::default() };
         tree.index();
         tree
     }

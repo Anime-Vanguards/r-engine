@@ -215,7 +215,7 @@ LUAI_FUNC void luaC_coldfreedcall(lua_State* L, Closure* cl);
 
 // Per-block cold-code tracking for work-clocked native code (shares instruction cold bits with interpreter).
 LUAI_FUNC void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count);
-LUAI_FUNC void luaC_unregistercoldblocks(lua_State* L, Proto* p);
+LUAI_FUNC void luaC_unregistercoldblocks(Proto* p);
 LUAI_FUNC void luaC_coldblock(lua_State* L, Closure* cl, Proto* p, uint32_t startPc, uint32_t endPc, uint32_t blkIdx);
 
 // Precomputed per-basic-block opcode histograms for deferred workops counting in luau_execute

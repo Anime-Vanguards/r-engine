@@ -65,19 +65,12 @@ fn sequence_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
         Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
         Found::Registered(registered) => {
             let made = {
-                let state = engine.state.borrow();
                 let slot = loader(engine).borrow();
                 // (of the clip as it was registered)
-                match slot.kept.get(uri.trim()).map(|(_, kept)| kept) {
-                    Some(kept) => {
-                        let tree = clip::KeptView { tree: kept, reflection: &engine.reflection };
-                        (tree.class(0) == "CurveAnimation").then(|| super::super::curve_clip::sequence(&tree, 0))
-                    }
-                    None => is_curve(engine, &state, registered).then(|| {
-                        let tree = EngineTree { state: &state, reflection: &engine.reflection };
-                        super::super::curve_clip::sequence(&tree, registered)
-                    }),
-                }
+                slot.kept.get(uri.trim()).and_then(|(_, kept)| {
+                    let tree = clip::KeptView { tree: kept, reflection: &engine.reflection };
+                    (tree.class(0) == "CurveAnimation").then(|| super::super::curve_clip::sequence(&tree, 0))
+                })
             };
             match made {
                 Some((dom, sequence)) => {

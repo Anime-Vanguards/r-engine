@@ -24,12 +24,7 @@ pub fn panel<'a>(theme: &Theme, title: &str, note: &str, focused: bool) -> Block
         spans.push(Span::styled(format!("  {note}"), Style::new().fg(theme.muted)));
     }
     spans.push(Span::raw(" "));
-    Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(if focused { theme.accent } else { theme.border }))
-        .style(Style::new().bg(theme.panel).fg(theme.ink))
-        .title(Line::from(spans))
-        .padding(Padding::horizontal(1))
+    panel_line(theme, Line::from(spans), focused)
 }
 
 /// A panel whose title is a line of its own (spans in several styles)
@@ -48,11 +43,6 @@ pub fn note_right<'a>(block: Block<'a>, theme: &Theme, note: &str) -> Block<'a> 
         return block;
     }
     block.title_top(Line::from(Span::styled(format!(" {note} "), Style::new().fg(theme.muted))).right_aligned())
-}
-
-/// A line along a panel's bottom border (a legend)
-pub fn bottom<'a>(block: Block<'a>, line: Line<'a>) -> Block<'a> {
-    block.title_bottom(line)
 }
 
 /// Draws a panel and returns its inside
@@ -239,6 +229,12 @@ pub fn diverging(fraction: f64, width: u16, theme: &Theme) -> Line<'static> {
         spans.push(Span::styled("█".repeat(cells), Style::new().fg(theme.more)));
     }
     Line::from(spans)
+}
+
+/// A diverging bar in no colour: the size of a gap that names nothing
+pub fn quiet_bar(fraction: f64, width: u16, theme: &Theme) -> Line<'static> {
+    let line = diverging(fraction, width, theme);
+    Line::from(line.spans.into_iter().map(|span| if span.content.contains('█') { Span::styled(span.content, Style::new().fg(theme.faint)) } else { span }).collect::<Vec<_>>())
 }
 
 /// A one-row sparkline: one value a column, in eighths of the row, each column coloured by `color`

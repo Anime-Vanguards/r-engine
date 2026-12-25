@@ -35,8 +35,6 @@ pub struct Time {
     outside: u32,
     /// Cycles a millisecond of the run thread's CPU time (0 when the thread's cycles cannot be read)
     pub cycles_per_ms: f64,
-    /// Ticks booked before the VM ran (none: the profile starts with it), kept for the first booking
-    pub base: u64,
 }
 
 impl Time {
@@ -45,7 +43,7 @@ impl Time {
         let cycles_per_ms = cpu::cycles_per_ms();
         let mut stacks = memory::Stacks::default();
         let outside = stacks.intern(&[(report::outside_function("r-engine engine: outside scripts"), -1)]);
-        Time { stacks, samples: FxHashMap::default(), pcs: FxHashMap::default(), seen_ticks: base, seen_cycles: cpu::thread_cycles(), last_stack: None, regions: Vec::new(), outside, cycles_per_ms, base }
+        Time { stacks, samples: FxHashMap::default(), pcs: FxHashMap::default(), seen_ticks: base, seen_cycles: cpu::thread_cycles(), last_stack: None, regions: Vec::new(), outside, cycles_per_ms }
     }
 
     /// The ticks and cycles since the last booking, and the booking's new start

@@ -32,8 +32,8 @@ pub mod layout {
         pub mod in_gui;
         pub use crate::gui::layout::record::in_gui::{absolute_position, rotation_about, compose};
     }
-    pub use crate::gui::layout::install::{displayed_roots, ensure, ensure_uncharged, ensure_with_state, invalidate, mark_changed, page_layout, pages, resize_screen, set_focused_box, set_track_churn, start, stats_snapshot, take_churn, topbar_moved, turn_page, turn_page_by, update_all};
     pub use crate::gui::layout::record::in_gui::absolute_position;
+    pub use crate::gui::layout::install::{displayed_roots, ensure, ensure_uncharged, ensure_with_state, invalidate, mark_changed, page_layout, pages, resize_screen, set_focused_box, start, stats_snapshot, topbar_moved, turn_page, turn_page_by, update_all};
     #[allow(unused_imports)]
     pub(crate) use crate::gui::layout::in_gui::{StickyProbe, elapsed};
     pub use crate::gui::layout::in_gui::profile_time;
@@ -43,7 +43,24 @@ pub mod layout {
 pub mod num;
 pub mod path2d_layout;
 pub mod rich_text;
-pub mod styled;
+pub mod styled {
+    pub use r_engine_engine::gui::styled::*;
+    #[doc(hidden)]
+    pub mod in_gui;
+    #[allow(unused_imports)]
+    pub(crate) use crate::gui::styled::in_gui::resolve;
+    pub use crate::gui::styled::in_gui::{part_get, seen_ref_get, PartRef};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::reflection::{ClassId, NameId};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::State;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)]
+    pub(crate) use crate::styles;
+}
 pub mod text {
     pub use r_engine_kinds::gui::text::*;
     #[doc(hidden)]

@@ -39,11 +39,8 @@ export function descriptor(truth, text) {
 }
 
 export function parseArchivedData(manifest, data, file) {
-	if (!Number.isSafeInteger(manifest.bytes) || manifest.bytes < 1 || !Number.isSafeInteger(manifest.count) || manifest.count < 2)
-		throw new Error("invalid full reference manifest");
-	const buf = Buffer.isBuffer(data) ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-	if (buf.length !== manifest.bytes || sha256(buf) !== manifest.sha256) throw new Error("Corrupt full physics reference at " + file);
-	const full = JSON.parse(buf);
+	if (data.length !== manifest.bytes || sha256(data) !== manifest.sha256) throw new Error("Corrupt full physics reference at " + file);
+	const full = JSON.parse(data);
 	if (full.format !== 3 || full.scenarioHash !== manifest.scenarioHash || full.preludeHash !== manifest.preludeHash ||
 		full.studio !== manifest.studio || full.takes?.length !== manifest.count) throw new Error("Archived reference identity differs from its manifest");
 	return full;

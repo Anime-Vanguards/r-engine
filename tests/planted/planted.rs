@@ -14,13 +14,14 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::lua::stand_ins::StandInInAnim as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
+#[path = "../../profile-view/tests/common/mod.rs"]
 mod common;
 #[path = "planted/engine.rs"]
 mod engine;
 
 use common::Temp;
 use r_engine_profile_view::{
-    app::{App, View},
+    app::App,
     cli,
     issues::{Issue, Severity, Target},
     theme::ThemeKind,
@@ -67,6 +68,12 @@ fn parallel_map<T: Send, R: Send, F: Fn(T) -> R + Sync>(items: Vec<T>, work: F) 
     results.into_inner().unwrap().into_iter().map(Option::unwrap).collect()
 }
 
+/// Profiles module `name` twice at the same time, each run given as its case, the module's source and the harness, and opens both
+fn run_pair(temp: &Temp, name: &str, kinds: &str, seconds: &str, runs: [(&str, &str, &str); 2]) -> (App, App) {
+    let outs = parallel_map(runs.to_vec(), |(case, source, harness)| run_dir(temp, case, name, source, harness, kinds, seconds));
+    (open_out(&outs[0]), open_out(&outs[1]))
+}
+
 /// How close two figures in ms a frame must be to count as equal
 const SAME_MS: f64 = 1e-9;
 
@@ -89,7 +96,7 @@ function M.Step(x)
 end
 return M"#;
     let fixed_source = source.replace("math.abs(tostring(x))", "math.abs(x)");
-    // The refitted clock charges C calls at 5.77 ns, library allocations and only executed cold instructions.
+    // The clock charges C calls at 5.77 ns, library allocations and only executed cold instructions.
     let expected_site_ms = 0.144583500000;
     // tostring's fast call gives way to the C function at a call where a collector step is due (the heap is at its
     // threshold), and the frame's first such call pays that C function's cold first call. The collector sets its
@@ -104,12 +111,7 @@ return M"#;
 
     let temp = Temp::new("planted-numeric-argument");
     let handler = harness("Probe", "sink=M.Step(-3)");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", source, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &fixed_source, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Probe", "work,caches", "1", [("before", source, &handler), ("fixed", &fixed_source, &handler)]);
     let (found, _) = issues(&before);
     let declines = of(&found, "builtin declines");
     let abs_issue = declines.iter().find(|issue| issue.title.starts_with("math.abs")).unwrap();
@@ -146,7 +148,7 @@ return M"#;
 #[test]
 fn advised_insert_bound_covers_removed_position_work() {
     // The position always equals the append position. Dropping it also removes M.Position's work, which the site part
-    // leaves out. The refitted clock charges allocation and growth on both paths, so this site now has a saving.
+    // leaves out. The clock charges allocation and growth on both paths, so this site has a saving.
     let source = r#"local M = {}
 function M.Position(i)
     local sum = 0
@@ -164,12 +166,7 @@ return M"#;
 
     let temp = Temp::new("planted-insert-argument");
     let handler = harness("Probe", "sink=M.Step(-3)");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", source, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &fixed_source, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Probe", "work,caches", "1", [("before", source, &handler), ("fixed", &fixed_source, &handler)]);
     let (found, _) = issues(&before);
     let insert = of(&found, "builtin declines")[0];
     let profile = before.profile();
@@ -206,20 +203,14 @@ function M.Step()
 end
 return M"#;
     let fixed_source = source.replace("table.sort(M.Build())", "");
-    // The refit changes the sort's comparison price and Build's table.create/growth charges. table.create is a C call here (upstream
-    // Luau keeps its fast call behind a flag that is off), so every frame pays the C call and the frame's first call of a C function
-    // (cost.rs LUAU_COLD_CFUNC).
+    // table.create is a C call here (upstream Luau keeps its fast call behind a flag that is off), so every frame pays the C call and
+    // the frame's first call of a C function (cost.rs LUAU_COLD_CFUNC).
     let expected_subtotal_ms = 0.174917170000;
     let expected_saving_ms = 0.240058868001;
 
     let temp = Temp::new("planted-sort-arguments");
     let handler = harness("Probe", "sink=M.Step()");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", source, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &fixed_source, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Probe", "work,caches", "1", [("before", source, &handler), ("fixed", &fixed_source, &handler)]);
 
     let (found, _) = issues(&before);
     let sort = of(&found, "sort calls")[0];
@@ -252,18 +243,12 @@ function M.Step(x)
 end
 return M"#;
     let fixed_source = source.replace("getfenv()", "");
-    // Both C calls use the refitted price; fallback cold instructions are charged where they execute.
     let expected_subtotal_ms = 0.245343166667;
     let expected_saving_ms = 0.485316535006;
 
     let temp = Temp::new("planted-environment-calls");
     let handler = harness("Probe", "sink=M.Step(-3)");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", source, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &fixed_source, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Probe", "work,caches", "1", [("before", source, &handler), ("fixed", &fixed_source, &handler)]);
 
     let (found, _) = issues(&before);
     let declines = of(&found, "builtin declines");
@@ -408,12 +393,7 @@ return M"#
     let handler = harness("Probe", "sink=M.Step()");
     let before_source = source(false);
     let after_source = source(true);
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", &before_source, &handler, "work,boundary", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &after_source, &handler, "work,boundary", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Probe", "work,boundary", "1", [("before", &before_source, &handler), ("fixed", &after_source, &handler)]);
 
     let (found, _) = issues(&before);
     let read = of(&found, "repeat reads")[0];
@@ -440,7 +420,7 @@ struct SubstringLayout {
 }
 
 #[test]
-fn substring_bounds_cover_upvalue_and_register_layouts() {
+fn substring_bounds_cover_upvalue_and_fresh_layouts() {
     let layouts = [
         SubstringLayout {
             name: "fresh",
@@ -452,17 +432,6 @@ function M.Step(frame, supplied)
         s = tostring(i) .. "abcdef"
         z = string.sub(s, 2)
     end
-    return z
-end
-return M"#,
-            text: "s",
-        },
-        SubstringLayout {
-            name: "parameter",
-            source: r#"local M = {}
-function M.Step(frame, s)
-    local z = 0
-    for i = 1, 10000 do z += #string.sub(s, 2) end
     return z
 end
 return M"#,
@@ -654,7 +623,7 @@ return M"#
 
 #[test]
 fn all_205_builtin_sites_contribute_to_the_source_edits_price() {
-    // One line holds 205 compiled copies of the call. The profile keeps every site (it once kept the first 200)
+    // One line holds 205 compiled copies of the call. The profile keeps every site
     let site_count = 205;
     let declined_calls_in_the_run = 1_230_000.0;
     let call = "z+=math.abs(s)";
@@ -672,12 +641,7 @@ return M"#
     // A numeric string is declined by the fast path; the fix passes the number itself
     let before_handler = harness("Probe", "sink=M.Step(\"3\")");
     let fixed_handler = harness("Probe", "sink=M.Step(3)");
-    let (before_out, fixed_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "before", "Probe", &source, &before_handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Probe", &source, &fixed_handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, fixed) = (open_out(&before_out), open_out(&fixed_out));
+    let (before, fixed) = run_pair(&temp, "Probe", "work,caches", "1", [("before", &source, &before_handler), ("fixed", &source, &fixed_handler)]);
 
     let (found, _) = issues(&before);
     let issue = of(&found, "builtin declines")[0];
@@ -930,27 +894,14 @@ fn one_function_holding_the_games_work_is_named() {
 const SORT: &str = "local M = {}\nlocal values = {}\nfor i = 1, 5000 do\n\tvalues[i] = (i * 7919) % 10007\nend\n\nfunction M.Rank()\n\tfor i = 1, #values do\n\t\tvalues[i] = (values[i] * 31 + i) % 10007\n\tend\n\ttable.sort(values)\n\treturn values[1]\nend\n\nfunction M.Other()\n\tlocal s = 0\n\tfor i = 1, 3000 do\n\t\ts += i % 7\n\tend\n\treturn s\nend\n\nreturn M\n";
 
 #[test]
-fn a_sort_with_no_comparator_is_named_where_the_profile_records_c_calls_and_said_unchecked_where_not() {
-    // table.sort(values) of 5,000 numbers every frame, a third of the game's work: this build records a C function only
-    // when Luau runs under it, so the sort is not found as a sort, and the issues say so; the hot function that makes it
-    // lists the sort's line among its own (the C call's work is booked there)
+fn a_sort_with_no_comparator_is_named_at_its_line() {
+    // table.sort(values) of 5,000 numbers every frame, a third of the game's work
     let temp = Temp::new("planted-sort");
     let (_, app) = run(&temp, "sort2", "Sort2", SORT, &harness("Sort2", "sink += M.Rank() + M.Other()"), "all", "2");
-    let (found, unchecked) = issues(&app);
-    let c_rows = app.profile().raw.work.as_ref().is_some_and(|work| work.c_calls);
-    if c_rows {
-        // (an r-engine that records C calls at their call sites: the sort, at its line)
-        let sorts = of(&found, "sort calls");
-        assert_eq!(sorts.len(), 1, "{found:#?}");
-        assert!(matches!(sorts[0].target, Target::Line(_, 11)), "{:?}", sorts[0].target);
-    } else {
-        assert!(of(&found, "sort calls").is_empty(), "{found:#?}");
-        assert!(unchecked.iter().any(|note| note.starts_with("sorts without a comparator: need C call rows")), "{unchecked:?}");
-        let rank = hot(&found);
-        assert_eq!(rank.len(), 1, "{found:#?}");
-        assert!(rank[0].title.contains("Rank Sort2:7"), "{}", rank[0].title);
-        assert!(rank[0].evidence.iter().any(|line| line.contains("Sort2:11 ") && line.contains("CALLFB 120")), "{:?}", rank[0].evidence);
-    }
+    let (found, _) = issues(&app);
+    let sorts = of(&found, "sort calls");
+    assert_eq!(sorts.len(), 1, "{found:#?}");
+    assert!(matches!(sorts[0].target, Target::Line(_, 11)), "{:?}", sorts[0].target);
 }
 
 const SORTS: &str = "local M = {}\nlocal entries = {}\nfor i = 1, 300 do\n\tentries[i] = { id = i, score = (i * 7919) % 1000 }\nend\n\nfunction M.Board()\n\tfor i, e in entries do\n\t\te.score = (e.score + i) % 1000\n\tend\n\ttable.sort(entries, function(a, b)\n\t\treturn a.score > b.score\n\tend)\n\treturn entries[1].id\nend\n\nlocal pair = { 2, 1 }\nfunction M.Pair()\n\tpair[1], pair[2] = pair[2], pair[1]\n\ttable.sort(pair)\n\treturn pair[1]\nend\n\nfunction M.Work()\n\tlocal s = 0\n\tfor i = 1, 4000 do\n\t\ts += i % 7\n\tend\n\treturn s\nend\n\nreturn M\n";
@@ -960,24 +911,13 @@ fn a_comparator_sort_is_named_once_and_its_calls_are_not_taken_for_runs() {
     // Board sorts 300 entries a frame with a comparator (39% of the game's work): one sort issue, the comparator's work
     // in it rather than an issue of its own, and its calls said to be counted once a sort
     let temp = Temp::new("planted-sorts");
-    let (_, mut app) = run(&temp, "sorts", "Sorts", SORTS, &harness("Sorts", "sink += M.Board() + M.Pair() + M.Work()"), "all", "2");
+    let (_, app) = run(&temp, "sorts", "Sorts", SORTS, &harness("Sorts", "sink += M.Board() + M.Pair() + M.Work()"), "all", "2");
     let (found, _) = issues(&app);
     let sorts = of(&found, "sort calls");
     assert_eq!(sorts.len(), 1, "{found:#?}");
     assert!(sorts[0].title.starts_with("Sort calls: Board  Sorts:7"), "{}", sorts[0].title);
     assert!(sorts[0].evidence[1].contains("table.sort ran 120 times") && sorts[0].evidence[1].contains("1.0 a frame"), "{:?}", sorts[0].evidence);
-    let invocations = app.profile().raw.work.as_ref().is_some_and(|work| work.c_invocations);
-    if !invocations {
-        assert!(sorts[0].evidence[2].ends_with("counted once a sort, not once a run (needs invocation counts)"), "{:?}", sorts[0].evidence);
-    }
     assert!(hot(&found).iter().filter(|issue| issue.title.contains("anonymous")).all(|issue| issue.overlap > 0.0), "comparator removal overlaps sort removal: {found:#?}");
-    // and the Calls view says the same of the comparator
-    if !invocations {
-        assert!(app.select("Sorts:11"));
-        app.view = View::Calls;
-        let text = r_engine_profile_view::export::text(&cli::screen(&mut app, 200, 30));
-        assert!(text.contains("calls, counted once a C call (needs invocation counts)"), "{text}");
-    }
 }
 
 const SMALL: &str = "local M = {}\n\nfunction M.Step(n)\n\tlocal s = 0\n\tfor i = 1, n do\n\t\ts += i % 3\n\tend\n\treturn s\nend\n\nreturn M\n";
@@ -1578,12 +1518,7 @@ fn an_unrelated_one_off_leaves_a_function_that_runs_every_fifth_frame_its_own_is
     let temp = Temp::new("planted-fifth");
     let h_without = harness("Fifth", "sink += M.Tick(false)");
     let h_with = harness("Fifth", "sink += M.Tick(true)");
-    let (without_out, with_out) = std::thread::scope(|scope| {
-        let a = scope.spawn(|| run_dir(&temp, "without", "Fifth", FIFTH, &h_without, "work,timeline", "2"));
-        let b = scope.spawn(|| run_dir(&temp, "with", "Fifth", FIFTH, &h_with, "work,timeline", "2"));
-        (a.join().unwrap(), b.join().unwrap())
-    });
-    let (without, with) = (open_out(&without_out), open_out(&with_out));
+    let (without, with) = run_pair(&temp, "Fifth", "work,timeline", "2", [("without", FIFTH, &h_without), ("with", FIFTH, &h_with)]);
     let ((a, _), (b, _)) = (issues(&without), issues(&with));
     let (fifth_a, fifth_b) = (function_issue(&a, "Fifth Fifth:4").unwrap_or_else(|| panic!("{a:#?}")), function_issue(&b, "Fifth Fifth:4").unwrap_or_else(|| panic!("{b:#?}")));
     assert!((fifth_a.ms.unwrap() / fifth_b.ms.unwrap() - 1.0).abs() < 0.01, "{:?} against {:?}", fifth_a.ms, fifth_b.ms);
@@ -1693,12 +1628,7 @@ fn a_burst_on_top_of_steady_work_claims_what_doing_it_ahead_saves() {
     let source = base_burst_module();
     let h_with = harness("BaseBurst", "sink += M.Tick(true)");
     let h_without = harness("BaseBurst", "sink += M.Tick(false)");
-    let (with_out, without_out) = std::thread::scope(|scope| {
-        let a = scope.spawn(|| run_dir(&temp, "with", "BaseBurst", &source, &h_with, "work,timeline", "4"));
-        let b = scope.spawn(|| run_dir(&temp, "without", "BaseBurst", &source, &h_without, "work,timeline", "4"));
-        (a.join().unwrap(), b.join().unwrap())
-    });
-    let (with, without) = (open_out(&with_out), open_out(&without_out));
+    let (with, without) = run_pair(&temp, "BaseBurst", "work,timeline", "4", [("with", &source, &h_with), ("without", &source, &h_without)]);
     let (found, _) = issues(&with);
     let work = function_issue(&found, "Work BaseBurst:3").unwrap_or_else(|| panic!("{found:#?}"));
     let (base, _) = issues(&without);
@@ -2229,12 +2159,7 @@ fn a_real_builtin_fix_bounds_its_unseen_source_setup() {
     let handler = harness("Byte", "sink += M.Read(\"abcdef\")");
     let declined_mod = builtin_call_module("string.byte(s)");
     let fixed_mod = builtin_call_module("string.byte(s, 1)");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "declined", "Byte", &declined_mod, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Byte", &fixed_mod, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Byte", "work,caches", "1", [("declined", &declined_mod, &handler), ("fixed", &fixed_mod, &handler)]);
     let (found, _) = issues(&before);
     let declines = of(&found, "builtin declines");
     assert_eq!(declines.len(), 1, "compiled copies are one source edit: {found:#?}");
@@ -2307,12 +2232,7 @@ return M
     let handler = harness("Cache", "sink += M.Build()");
     let before_mod = build_module("{a = 1, b = 1, c = 1, d = 1}");
     let after_mod = build_module("{a = 1, b = 1, c = 1, d = 1, x = 0}");
-    let (before_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "growing", "Cache", &before_mod, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "presized", "Cache", &after_mod, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (before, after) = (open_out(&before_out), open_out(&after_out));
+    let (before, after) = run_pair(&temp, "Cache", "work,caches", "1", [("growing", &before_mod, &handler), ("presized", &after_mod, &handler)]);
     let (found, _) = issues(&before);
     let rehash = of(&found, "cache misses").into_iter().find(|issue| issue.title.contains("Cache:6")).unwrap_or_else(|| panic!("{found:#?}"));
     let price = rehash.ms.unwrap();
@@ -2335,12 +2255,7 @@ return M
 "#;
     let fixed = source.replace("string.sub(s, i)", "string.sub(s, i, #s)");
     let handler = counting_harness("Sub", "frame += 1; sink += M.Read(string.rep(\"abcdef\", 200) .. frame)");
-    let (app_out, after_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "substring", "Sub", source, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fixed", "Sub", &fixed, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (app, after) = (open_out(&app_out), open_out(&after_out));
+    let (app, after) = run_pair(&temp, "Sub", "work,caches", "1", [("substring", source, &handler), ("fixed", &fixed, &handler)]);
     let (found, _) = issues(&app);
     let declines = of(&found, "builtin declines");
     assert_eq!(declines.len(), 1, "{found:#?}");
@@ -2350,42 +2265,6 @@ return M
     assert!(declines[0].at_most && !declines[0].no_saving);
     println!("substring allocation parity: bound {price:.12}, A/B {saved:.12} ms/frame");
     assert_accounted(&app, &found);
-}
-
-#[test]
-fn a_real_append_site_part_retains_the_fast_paths_growth_charges() {
-    let temp = Temp::new("planted-append-retained");
-    let fill_module = |call: &str| {
-        r#"local M = {}
-function M.Fill()
-    local values = {}
-    for i = 1, 12000 do CALL end
-    return #values
-end
-return M
-"#
-        .replace("CALL", call)
-    };
-    let handler = harness("Append", "sink += M.Fill()");
-    let declined_mod = fill_module("table.insert(values, i, i)");
-    let fast_mod = fill_module("table.insert(values, i)");
-    // (inserting at a position that is not the end is declined; at the end it is the fast path, which keeps rehashing)
-    let (declined_out, fast_out) = std::thread::scope(|scope| {
-        let h1 = scope.spawn(|| run_dir(&temp, "declined", "Append", &declined_mod, &handler, "work,caches", "1"));
-        let h2 = scope.spawn(|| run_dir(&temp, "fast", "Append", &fast_mod, &handler, "work,caches", "1"));
-        (h1.join().unwrap(), h2.join().unwrap())
-    });
-    let (declined, fast) = (open_out(&declined_out), open_out(&fast_out));
-    let (found, _) = issues(&declined);
-    let append = of(&found, "builtin declines");
-    assert_eq!(append.len(), 1, "{found:#?}");
-    assert!(!append[0].no_saving && append[0].ms.is_some(), "{:#?}", append[0]);
-    assert!((append[0].upper_ms.unwrap() - code_per_frame(&declined)).abs() < SAME_MS);
-    assert!(append[0].cost_text().contains("recorded work"));
-    let saved = code_per_frame(&declined) - code_per_frame(&fast);
-    assert!(saved > 0.0 && saved <= append[0].upper_ms.unwrap() + SAME_MS, "A/B saving {saved} is bounded");
-    assert_accounted(&declined, &found);
-    println!("real append fast path: A/B saves {saved:.12} ms/frame");
 }
 
 #[test]

@@ -10,8 +10,6 @@ pub(crate) use in_kinds::Ladder;
 struct WallSamples {
     origin: f32,
     spacing: f32,
-    first: u32,
-    last: u32,
     occupied: u32,
     face: Option<(f32, Ladder)>,
     mixed_faces: bool,
@@ -19,13 +17,13 @@ struct WallSamples {
 
 impl WallSamples {
     fn new(floor: f32, spacing: f32) -> Self {
-        Self { origin: floor + 0.2993, spacing, first: 4, last: 20, occupied: 0, face: None, mixed_faces: false }
+        Self { origin: floor + 0.2993, spacing, occupied: 0, face: None, mixed_faces: false }
     }
 
     fn cover(&mut self, low: f32, high: f32, distance: f32, face: Ladder, stationary: bool) {
         if self.mixed_faces { return; }
         let mut occupied = 0;
-        for k in self.first..=self.last {
+        for k in 4u32..=20 {
             let y = self.origin + k as f32 * self.spacing;
             if low <= y && y <= high { occupied |= 1 << k; }
         }

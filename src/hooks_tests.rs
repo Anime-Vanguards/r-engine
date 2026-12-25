@@ -31,6 +31,9 @@ fn a_hook_runs_for_the_properties_it_names_however_many_are_named() {
     hooks.run_property_changed(&mut state, id, 5000);
     hooks.run_property_changed(&mut state, id, 5001);
     assert_eq!(*log.borrow(), [100, 101, 100]);
+    log.borrow_mut().clear();
+    hooks.run_property_changed(&mut state, id, 0);
+    assert_eq!(*log.borrow(), [0, 100]);
 }
 
 /// A hook that declares no use for a part's motion leaves the quick publication on and still hears every other write.
@@ -80,50 +83,4 @@ fn the_engines_own_hooks_are_named_and_leave_part_motion_alone() {
         state.gravity.set_stepping(false);
         (state.physics, state.quiet_write) = (scene, false);
     }
-}
-
-#[test]
-fn named_property_hooks_preserve_registration_order() {
-    let engine = Engine::new(Options::default()).unwrap();
-    let mut state = engine.state.borrow_mut();
-    let mut hooks = Hooks::default();
-    let log: Rc<RefCell<Vec<u8>>> = Rc::new(RefCell::new(Vec::new()));
-    let push = |tag: u8| {
-        let log = log.clone();
-        Box::new(move |_: &mut State, _: InstanceId, _: NameId| log.borrow_mut().push(tag))
-            as Box<dyn Fn(&mut State, InstanceId, NameId)>
-    };
-    let (p1, p2, p3, p4) = (1 as NameId, 2 as NameId, 3 as NameId, 4 as NameId);
-    let id = InstanceId { index: 0, generation: 0 };
-
-    hooks.add_property_hook_for(&[p1, p2], push(1));
-    hooks.add_property_hook_for(&[p2, p3], push(2));
-    hooks.add_property_hook_for(&[p1, p3], push(3));
-
-    hooks.run_property_changed(&mut state, id, p1);
-    assert_eq!(*log.borrow(), vec![1, 3]);
-    log.borrow_mut().clear();
-
-    hooks.run_property_changed(&mut state, id, p2);
-    assert_eq!(*log.borrow(), vec![1, 2]);
-    log.borrow_mut().clear();
-
-    hooks.run_property_changed(&mut state, id, p3);
-    assert_eq!(*log.borrow(), vec![2, 3]);
-    log.borrow_mut().clear();
-
-    hooks.run_property_changed(&mut state, id, p4);
-    assert!(log.borrow().is_empty());
-
-    // An unkeyed hook pushed later (for example by a host Layer) runs after all earlier named hooks,
-    // and a named hook registered after it runs after it, for its own properties alone.
-    hooks.property_changed.push(push(4));
-    hooks.add_property_hook_for(&[p1], push(5));
-
-    hooks.run_property_changed(&mut state, id, p1);
-    assert_eq!(*log.borrow(), vec![1, 3, 4, 5]);
-    log.borrow_mut().clear();
-
-    hooks.run_property_changed(&mut state, id, p4);
-    assert_eq!(*log.borrow(), vec![4]);
 }

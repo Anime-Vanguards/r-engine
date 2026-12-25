@@ -565,11 +565,7 @@ fn a_worldmodels_index_matches_a_walk_of_its_world() {
     {
         let mut state = engine.state.borrow_mut();
         let new = state.dom.create(&engine.reflection, folder);
-        let children = std::mem::take(&mut state.dom.at_mut(f).children);
-        for &child in &children {
-            state.dom.at_mut(child).parent = Some(new);
-        }
-        state.dom.at_mut(new).children = children;
+        state.dom.hand_children(f, new);
         state.dom.replace_child(world, f, new);
     }
     query::model_index_matches_a_walk(&engine, world).expect("a child replaced");
@@ -615,11 +611,7 @@ fn a_worldmodels_index_matches_a_walk_of_its_world() {
         let mut state = engine.state.borrow_mut();
         let j = state.dom.find_child(world, b"J").expect("J");
         let new = state.dom.create(&engine.reflection, world_model);
-        let children = std::mem::take(&mut state.dom.at_mut(j).children);
-        for &child in &children {
-            state.dom.at_mut(child).parent = Some(new);
-        }
-        state.dom.at_mut(new).children = children;
+        state.dom.hand_children(j, new);
         state.dom.replace_child(world, j, new);
     }
     query::model_index_matches_a_walk(&engine, world).expect("a WorldModel put in place of a child, holding its parts");

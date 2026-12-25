@@ -66,9 +66,7 @@ pub mod gui {
     pub mod path2d_layout {
         pub use r_engine_kinds::gui::path2d_layout::in_kinds;
     }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::in_engine;
-    }
+    pub use r_engine_engine::gui::styled;
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
         pub use r_engine_engine::gui::text::in_engine::StudioText;
@@ -111,6 +109,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -150,7 +149,6 @@ pub mod lua {
     pub mod cfunction {
         pub use r_engine_engine::lua::cfunction::in_engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::cfunction::in_engine::charge_error_work;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::cfunction::in_engine::charge_raised;
         pub use r_engine_luacore::lua::cfunction::in_luacore;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::Kind;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::extra;
@@ -258,7 +256,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {

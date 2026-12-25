@@ -30,8 +30,6 @@ rect-outside-3-3 000000ff
 rect-green 00ff00ff
 rect-blue 0000ffff
 rect-transparent-alpha 00
-rect-lock-alpha-alpha 80
-rect-lock-color-color 000000
 draw-image-1-1 ff0000ff
 draw-image-2-1 00ff00ff
 draw-image-1-2 0000ffff

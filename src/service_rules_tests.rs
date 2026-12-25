@@ -5,8 +5,6 @@
 //! gui_members, topbar_inset, inset_area, collection_*).
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
@@ -14,31 +12,11 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
-use mlua::prelude::*;
-
 use super::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    Options,
+    client_rules_tests::{play, server},
+    test_script::{run_script, start},
 };
-
-#[inline(never)]
-fn start(options: Options) -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
-
-fn play() -> Options {
-    Options { mode: "play".into(), ..Options::default() }
-}
-
-fn server() -> Options {
-    Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }
-}
 
 /// A playing client with Roblox's top bar: a 58 px inset on a 1280 x 720 screen
 fn topbar() -> Options {
@@ -53,24 +31,7 @@ fn topbar() -> Options {
 #[inline(never)]
 fn printed(options: Options, source: &str, seconds: f64) -> Vec<String> {
     let (lua, engine) = start(options);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + seconds).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
-    let lines = engine.state.borrow().output.entries.iter().filter(|e| e.kind == "print").map(|e| e.message.to_string()).collect();
-    lines
+    run_script(&lua, &engine, source, seconds).iter().filter_map(|line| line.strip_prefix("print: ")).map(str::to_string).collect()
 }
 
 /// A client run with no server: Kick of its own player returns nothing and takes away what stands for the connection, its
@@ -109,8 +70,7 @@ end
 "#;
 
 /// A class whose New permit needs a capability a game script lacks is refused naming the first it lacks, three with words of their
-/// own; five services are made as plain instances, which go under no instance. r-engine made AuroraScript, Breakpoint, PluginAction and
-/// the rest, refused the five services and answered "Unable to create" for the classes rbx-dom does not know.
+/// own; five services are made as plain instances, which go under no instance.
 #[test]
 fn instance_new_refuses_what_a_game_script_may_not_make_and_makes_five_services() {
     let source = format!(
@@ -141,8 +101,7 @@ fn instance_new_refuses_what_a_game_script_may_not_make_and_makes_five_services(
 
 /// A game script cannot make a Player on a client or a server: refused for WritePlayer before the parent argument is looked at,
 /// a copy with Instance.fromExisting too, and Clone answers nil (measured in Roblox 0.747, identity 2 and 4:
-/// tools/parity/probes/player_new.luau). r-engine made one until its harnesses had Context.Join. The edit run context still makes
-/// one (Studio's edit mode is not measured).
+/// tools/parity/probes/player_new.luau). The edit run context still makes one (Studio's edit mode is not measured).
 #[test]
 fn a_game_script_cannot_make_a_player() {
     let refused = "error The current thread cannot create 'Player' (lacking capability WritePlayer)";
@@ -219,8 +178,7 @@ fn a_game_script_gets_the_services_a_client_gives_it() {
 }
 
 /// CoreGui is nil to a playing client's and a server's game script every way it can look (GetService, FindService, an index,
-/// FindFirstChildOfClass, GetChildren), and a play run makes none; a plugin's code, the edit run context, gets it. r-engine answered it
-/// in a play run too while r-interface's story host mounted play-mode stories there (r-interface H1 moved them to the local player's PlayerGui).
+/// FindFirstChildOfClass, GetChildren), and a play run makes none; a plugin's code, the edit run context, gets it.
 #[test]
 fn coregui_is_nil_to_a_game_script_and_there_for_a_plugin() {
     let source = format!(
@@ -259,7 +217,7 @@ fn a_text_channel_window_takes_few_children_and_faces_properties_cast() {
 }
 
 /// The Player members a game script reads that rbx-dom lacks, CoreGuiNavigationEnabled (true, writes ignored) and VoiceChatState
-/// (its own security error); r-engine raised "is not a valid member" for each.
+/// (its own security error).
 #[test]
 fn players_read_the_members_a_client_gives_them() {
     let source = format!(
@@ -417,15 +375,14 @@ fn a_collections_members_keep_slots_the_next_to_join_take() {
          Boxes[2].Parent = Root\n\
          task.wait()\n\
          print('back', H:GetCount())\n\
-         Root.P1:RemoveTag('T')\n\
+         Boxes[1].P1:RemoveTag('T')\n\
          task.wait()\n\
          print(table.concat(Log, ' '), H:GetCount())\n\
          table.clear(Log)\n\
          H:Destroy()\n\
          task.wait()\n\
          print(table.concat(Log, ' '))";
-    let source = source.replace("Root.P1:", "Boxes[1].P1:");
-    let lines = printed(play(), &source, 1.0);
+    let lines = printed(play(), source, 1.0);
     assert_eq!(lines, ["moved out 6", "P2 P5 P8 6", "back 9", "P1 8", "P4 P7 P2 P5 P8 P3 P6 P9"]);
 
     let wide = "local CS = game:GetService('CollectionService')\n\

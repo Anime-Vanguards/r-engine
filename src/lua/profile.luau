@@ -263,25 +263,20 @@ local function Answering(Class, Name, Kind, Answer)
 	end)
 end
 R.ProfileMethods = function()
-	local Ownership = {
-		assets = if Gives("assets") then true else nil,
-		subscriptions = if Gives("subscriptions") then true else nil,
-		badges = if Gives("badges") then true else nil,
-	}
 	if Gives("bundles") and not Added.PlayerOwnsBundleAsync then
 		Added.PlayerOwnsBundleAsync = true
 		Answering("MarketplaceService", "PlayerOwnsBundleAsync", "bundles", function(_, Player, BundleId)
 			return Owned("bundles", ProfileOf(Player), BundleId) == true
 		end)
 	end
-	if Ownership.assets ~= nil and not Added.PlayerOwnsAssetAsync then
+	if Gives("assets") and not Added.PlayerOwnsAssetAsync then
 		Added.PlayerOwnsAssetAsync = true
 		Answering("MarketplaceService", "PlayerOwnsAssetAsync", "assets", function(_, Player, AssetId)
 			return Owned("assets", ProfileOf(Player), AssetId) == true
 		end)
 	end
 	-- (an answer as Roblox's documentation gives it: IsSubscribed, IsRenewing; a listed subscription renews)
-	if Ownership.subscriptions ~= nil and not Added.GetUserSubscriptionStatusAsync then
+	if Gives("subscriptions") and not Added.GetUserSubscriptionStatusAsync then
 		Added.GetUserSubscriptionStatusAsync = true
 		Answering("MarketplaceService", "GetUserSubscriptionStatusAsync", "subscriptions", function(_, Player, SubscriptionId)
 			local Subscribed = Owned("subscriptions", ProfileOf(Player), SubscriptionId) == true
@@ -289,7 +284,7 @@ R.ProfileMethods = function()
 		end)
 	end
 	-- (the ids of BadgeIds the user has, in their order: Roblox's documentation)
-	if Ownership.badges ~= nil and not Added.CheckUserBadgesAsync then
+	if Gives("badges") and not Added.CheckUserBadgesAsync then
 		Added.CheckUserBadgesAsync = true
 		Answering("BadgeService", "CheckUserBadgesAsync", "badges", function(_, UserId, BadgeIds)
 			local Profile = ProfileOfUser(UserId)
@@ -337,14 +332,11 @@ R.ProfileMethods = function()
 			end)
 		end
 	end
-	if R.WebMethods then
-		R.WebMethods(Added)
-	end
+	R.WebMethods(Added)
 	if R.PromptMethods then
 		R.PromptMethods()
 	end
 end
-R.ProfileMethods()
 
 -- Social: the player's groups (rank and role), friends and their pages, its group list
 local function GroupOf(Profile, Id)

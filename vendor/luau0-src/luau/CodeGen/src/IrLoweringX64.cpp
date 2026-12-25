@@ -2703,7 +2703,7 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
             {
                 ScopedRegX64 coldReg{regs, SizeX64::qword};
                 build.mov64(coldReg.reg, int64_t(uintptr_t(function.coldBlocks)));
-                build.cmp(byte[coldReg.reg + int32_t(wb.coldBlockIdx)], 0);
+                build.cmp(byte[coldReg.reg + int32_t(uintOp(OP_A(inst)))], 0);
                 build.jcc(ConditionX64::NotZero, warm);
             }
 
@@ -2714,7 +2714,7 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
                 callWrap.addArgument(SizeX64::qword, rState);
                 callWrap.addArgument(SizeX64::dword, int32_t(wb.startPc));
                 callWrap.addArgument(SizeX64::dword, int32_t(wb.endPc));
-                callWrap.addArgument(SizeX64::dword, int32_t(wb.coldBlockIdx));
+                callWrap.addArgument(SizeX64::dword, int32_t(uintOp(OP_A(inst))));
                 callWrap.call(qword[rNativeContext + offsetof(NativeContext, coldBlockHit)]);
             }
 

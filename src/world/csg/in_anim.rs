@@ -49,12 +49,12 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
     let Some((placed, size, triangles)) = operate(operation, &main, &rest) else {
         // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
         // "it will fail")
-        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
+        engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
         return Err(Flow::Yield);
     };
     let result = make(engine, &ids, operation, id, (&placed, size), &triangles, &fidelities)?;
     // (the reference's methods yield: the result comes back on the next resumption)
-    engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
+    engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
     Err(Flow::Yield)
 }
 
@@ -87,7 +87,7 @@ fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation
     for (index, result) in results.into_iter().enumerate() {
         list.raw_set(index + 1, crate::lua::instance_value(lua, engine, result)?)?;
     }
-    engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
+    engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
     Err(Flow::Yield)
 }
 

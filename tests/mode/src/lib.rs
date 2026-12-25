@@ -10,8 +10,6 @@ pub extern "C" fn start() {
 mod tests {
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
     use std::path::Path;
 
     /// Members that use the library as people have it, with the switch off. Everything else that depends on r-engine and holds tests has it on.

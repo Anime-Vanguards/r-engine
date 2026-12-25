@@ -1,7 +1,5 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 fn id(index: u32) -> InstanceId {
@@ -22,9 +20,9 @@ fn the_threads_switch_turns_the_send_form_on() {
 fn one_view_sees_changes_at_once() {
     let mut ids = Ids::new(false);
     ids.pair(id(1), id(2));
-    assert_eq!(ids.view(Side::Server).to_server.get(id(2)), Some(id(1)));
+    assert_eq!(ids.to_server.get(id(2)), Some(id(1)));
     ids.forget_server(id(1));
-    assert_eq!(ids.view(Side::Client).to_client.get(id(1)), None);
+    assert_eq!(ids.to_client.get(id(1)), None);
 }
 
 /// A split pair's two bridges, as loopback/mod.rs link makes them at CLIENT_LATENCY=2
@@ -35,6 +33,17 @@ fn halves() -> (Bridge, Bridge) {
         half.ids.borrow_mut().journal = Some(Vec::new());
     }
     (server, client)
+}
+
+/// `side` starts a frame: how many messages are due for it now
+fn begin_frame(bridge: &Bridge, side: Side) -> Option<usize> {
+    let frame = bridge.frames[side.index()].get() + 1;
+    bridge.frames[side.index()].set(frame);
+    let due = bridge.streams[side.other().index()].borrow_mut().take_due_raw(frame, &mut crate::loopback::sendable::Making::new(None));
+    due.map(|due| match due {
+        Due::Owned(messages) => messages.len(),
+        _ => panic!("more than one batch due, or a shared one"),
+    })
 }
 
 /// A boundary: the server's bridge hands over first, then the client's (loopback/mod.rs boundary)
@@ -52,10 +61,10 @@ fn split_views_take_the_other_sides_changes_at_the_boundary() {
     }
     client.ids.borrow_mut().pair(id(1), id(2));
     server.ids.borrow_mut().forget_server(id(9));
-    assert_eq!(client.ids.borrow().view(Side::Client).to_server.get(id(2)), Some(id(1)));
-    assert_eq!(server.ids.borrow().view(Side::Server).to_server.get(id(2)), None);
-    assert_eq!(server.ids.borrow().view(Side::Server).to_client.get(id(9)), None);
-    assert_eq!(client.ids.borrow().view(Side::Client).to_client.get(id(9)), Some(id(9)));
+    assert_eq!(client.ids.borrow().to_server.get(id(2)), Some(id(1)));
+    assert_eq!(server.ids.borrow().to_server.get(id(2)), None);
+    assert_eq!(server.ids.borrow().to_client.get(id(9)), None);
+    assert_eq!(client.ids.borrow().to_client.get(id(9)), Some(id(9)));
     // (a client slot freed and made again in one frame: the server's view takes both, in order)
     client.ids.borrow_mut().forget_client(id(2));
     let again = InstanceId { index: 2, generation: 2 };
@@ -63,10 +72,9 @@ fn split_views_take_the_other_sides_changes_at_the_boundary() {
     boundary(&server, &client);
     for half in [&server, &client] {
         let ids = half.ids.borrow();
-        let view = ids.view(Side::Server);
-        assert_eq!(view.to_server.get(id(2)), None);
-        assert_eq!(view.to_server.get(again), Some(id(3)));
-        assert_eq!(view.to_client.get(id(9)), None);
+        assert_eq!(ids.to_server.get(id(2)), None);
+        assert_eq!(ids.to_server.get(again), Some(id(3)));
+        assert_eq!(ids.to_client.get(id(9)), None);
     }
 }
 
@@ -76,8 +84,8 @@ fn split_batches_are_due_as_in_one_bridge() {
     let (server, client) = halves();
     let message = || Msg::Destroy { id: id(5) };
     // (frame 1: each side takes what is due, the server sends, both seal)
-    assert!(server.begin_frame(Side::Server).is_none());
-    assert!(client.begin_frame(Side::Client).is_none());
+    assert!(begin_frame(&server, Side::Server).is_none());
+    assert!(begin_frame(&client, Side::Client).is_none());
     server.send(Side::Server, message());
     client.send(Side::Client, message());
     server.seal(Side::Server);
@@ -85,7 +93,7 @@ fn split_batches_are_due_as_in_one_bridge() {
     assert!(!boundary(&server, &client));
     // (frame 2: each takes the other's frame-1 batch)
     for (half, side) in [(&server, Side::Server), (&client, Side::Client)] {
-        assert_eq!(half.begin_frame(side).map(|messages| messages.len()), Some(1), "{side:?}");
+        assert_eq!(begin_frame(half, side), Some(1), "{side:?}");
     }
     for half in [&server, &client] {
         assert_eq!(half.stats.borrow().messages, [1, 1]);
@@ -107,8 +115,8 @@ fn split_cut_offs_cross_at_the_boundary() {
     assert!(client.cut.get());
     client.seal(Side::Client);
     server.arrive(client.depart(Side::Client));
-    assert!(client.begin_frame(Side::Client).is_some());
-    assert!(server.begin_frame(Side::Server).is_none());
+    assert!(begin_frame(&client, Side::Client).is_some());
+    assert!(begin_frame(&server, Side::Server).is_none());
 
     let (server, client) = halves();
     client.close();
@@ -117,6 +125,6 @@ fn split_cut_offs_cross_at_the_boundary() {
     client.arrive(server.depart(Side::Server));
     assert!(server.arrive(client.depart(Side::Client)));
     assert!(server.cut.get());
-    assert!(client.begin_frame(Side::Client).is_none());
+    assert!(begin_frame(&client, Side::Client).is_none());
     assert!(!boundary(&server, &client));
 }

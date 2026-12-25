@@ -123,7 +123,6 @@ impl Session {
             (Vec::new(), caches::Facts::default())
         };
         let cpu = state.cpu.finish();
-        let _ = &state.cpu_frame_started;
         let hw = state.hw.take().map(|session| session.finish(state.phase));
         let input = report::Input {
             config: &state.config,
@@ -142,6 +141,7 @@ impl Session {
             facts,
             cpu: &cpu,
             cpu_frames: &state.cpu_frames,
+            cpu_pass_skipped: state.cpu_pass_skipped.as_deref(),
             hw: hw.as_ref(),
             sources: &state.sources,
             end_work: state.end_work,
@@ -153,10 +153,7 @@ impl Session {
             price_scale: state.price_scale,
             device: &state.device,
         };
-        CPU_PASS_SKIPPED.with(|why| *why.borrow_mut() = state.cpu_pass_skipped.clone());
-        let written = report::write(&input);
-        CPU_PASS_SKIPPED.with(|why| why.borrow_mut().take());
-        written
+        report::write(&input)
     }
 }
 

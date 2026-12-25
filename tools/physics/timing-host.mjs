@@ -101,7 +101,7 @@ export function measureREngine(run) {
 	}
 }
 
-export function timingHost(samples, requireLane = false) {
+export function timingHost(samples) {
 	const runs = samples.map(s => s.host);
 	const loads = runs.map(r => r?.cpuBusyPercent).filter(Number.isFinite);
 	const schedulerModes = [...new Set(runs.flatMap(r => [r?.schedulerStart?.mode, r?.schedulerEnd?.mode]).filter(Boolean))];
@@ -113,7 +113,6 @@ export function timingHost(samples, requireLane = false) {
 	const clocks = runs.map(r => r?.clock?.ghz).filter(ghz => ghz > 0);
 	let status = "comparable";
 	if (reserved) status = !workers ? "unrecorded" : lanes.every(l => l.quiet) ? "comparable" : "lane-busy";
-	else if (requireLane) status = "lane-unreserved";
 	else if (cpuBusyRange && cpuBusyRange[1] >= heavyCpuPercent) status = "heavy-load";
 	else if (!workers || loads.length !== runs.length || !schedulerKnown) status = "unrecorded";
 	const lane = reserved ? { cpus: lanes[0].run ?? lanes[0].cpus, interruptPercent: Math.max(...lanes.map(l => l.runInterruptPct ?? 0)), siblingPercent: Math.max(...lanes.map(l => l.siblingBusyPct ?? 0)),
@@ -128,20 +127,8 @@ export function qualifyTiming(metric, host) {
 	return { ...metric, host, observedRatio, ratio: host.status === "comparable" ? observedRatio : null };
 }
 
-// Older scoreboards have the original samples but no observed host conditions.
-export function storedTiming(perf) {
-	if (!perf || perf.error || perf.host) return perf;
-	const host = timingHost([]);
-	const side = metric => qualifyTiming({ ...metric,
-		...(metric.cohorts ? { cohorts: metric.cohorts.map(c => qualifyTiming(c, host)) } : {}) }, host);
-	return { ...side(perf), ...(perf.bySide ? {
-		bySide: Object.fromEntries(Object.entries(perf.bySide).map(([name, value]) => [name, side(value)])),
-	} : {}) };
-}
-
 export function timingFlag(perf) {
 	if (!perf || perf.error) return null;
-	if (perf.host?.status === "lane-unreserved") return "Timing lane not reserved";
 	if (perf.host?.status === "lane-busy") return `Reserved core not quiet (${perf.host.lane.interruptPercent.toFixed(1)}% interrupts, ${perf.host.lane.siblingPercent.toFixed(1)}% other work on its sibling)`;
 	if (perf.host?.status === "heavy-load") return `High host load (${Math.round(perf.host.cpuBusyRange[1])}% CPU${perf.host.laneUnreserved ? ", timing lane not reserved" : ""})`;
 	if (perf.host?.status !== "comparable") return "Host conditions unavailable";

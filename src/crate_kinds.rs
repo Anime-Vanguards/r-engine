@@ -216,6 +216,7 @@ pub mod lua {
     pub mod holders {
         pub use r_engine_luacore::lua::holders::in_luacore;
     }
+    pub use r_engine_base::lua::in_base;
     pub use r_engine_luacore::lua::in_luacore;
     pub mod instance {
         pub use r_engine_luacore::lua::instance::in_luacore;

@@ -65,18 +65,18 @@ export function parseScenario(root, file, rawText) {
 	return { name, frames, perfFrom, cohorts, context, tags, hash: digest(text), text, ...(clients === 2 ? { clients } : {}) };
 }
 
+function visitDir(root, dir, out) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const file = path.join(dir, entry.name);
+		if (entry.isDirectory()) visitDir(root, file, out);
+		else if (entry.name.endsWith(".luau")) out.push(parseScenario(root, file, fs.readFileSync(file, "utf8")));
+	}
+}
+
 export function scenarios() {
 	const root = path.join(here, "scenarios");
 	const found = [];
-	function visit(dir) {
-		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-			const file = path.join(dir, entry.name);
-			if (entry.isDirectory()) { visit(file); continue; }
-			if (!entry.name.endsWith(".luau")) continue;
-			found.push(parseScenario(root, file, fs.readFileSync(file, "utf8")));
-		}
-	}
-	visit(root);
+	visitDir(root, root, found);
 	return found.sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
@@ -125,13 +125,6 @@ export function scenariosDirect(names) {
 	const root = path.join(here, "scenarios");
 	const seen = new Set();
 	const ordered = [];
-	function visitDir(dir, out) {
-		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-			const file = path.join(dir, entry.name);
-			if (entry.isDirectory()) visitDir(file, out);
-			else if (entry.name.endsWith(".luau")) out.push(parseScenario(root, file, fs.readFileSync(file, "utf8")));
-		}
-	}
 	for (const name of names) {
 		if (!name || name.startsWith("/") || name.endsWith("/") || name.includes("\\") || name.includes("..")) return null;
 		const rel = name.split("/").join(path.sep);
@@ -139,7 +132,7 @@ export function scenariosDirect(names) {
 		const dirPath = path.join(root, rel);
 		const hits = [];
 		try { hits.push(parseScenario(root, filePath, fs.readFileSync(filePath, "utf8"))); } catch {}
-		try { visitDir(dirPath, hits); } catch {}
+		try { visitDir(root, dirPath, hits); } catch {}
 		if (!hits.length) return null;
 		hits.sort((a, b) => a.name.localeCompare(b.name, "en"));
 		for (const item of hits) {
@@ -150,10 +143,6 @@ export function scenariosDirect(names) {
 		}
 	}
 	return ordered;
-}
-
-export async function scenariosDirectAsync(names) {
-	return scenariosDirect(names);
 }
 
 function section(text, side) {
@@ -235,7 +224,7 @@ export function rEngineRun(s, scratch, extra = [], repeats = 1, profiled = false
 		if (!observeSteps) return start + `scenario(write, false, ${phase})`;
 		return start + `local witness, release, constructors
 scenario(write, false, nil, function(PH)
-	witness, release, constructors = startBirthWitness(PH, ${s.frames}, ${Boolean(s.birthOnly)}, ${Number.isFinite(s.witnessHeight) ? s.witnessHeight : "nil"}, nil, ${Boolean(s.independentClock)})
+	witness, release, constructors = startBirthWitness(PH, ${s.frames}, nil, ${Number.isFinite(s.witnessHeight) ? s.witnessHeight : "nil"}, nil, ${Boolean(s.independentClock)})
 	return constructors
 end)
 waitHeartbeat()

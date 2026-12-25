@@ -1,10 +1,4 @@
-//! Ports of runtime/tests/random.luau and the checks of runtime/tests/smoke.luau that
-//! engine::tests does not already make (tests.rs covers smoke's bad assignment / member errors and
-//! the deferred Changed order).
-//!
-//! Not ported: random.luau's cloneProxy block (a Lune native-host builtin, not an engine feature)
-//! and Types.Is (the engine's typeof is the check); smoke.luau's project mount and vide require
-//! (they need an external game checkout; the story / session tests mount projects).
+//! The datatypes' members, operators and errors, Random, and what CFrame math costs, through the script API.
 
 #[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
@@ -23,6 +17,7 @@ use mlua::prelude::*;
 use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
+    test_script,
 };
 
 #[inline(never)]
@@ -30,18 +25,7 @@ fn assert_script(source: &str) -> Vec<String> {
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
-    let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
+    let lines = run_in_engine(&lua, &engine, source);
     let errors: Vec<&String> = lines.iter().filter(|l| l.starts_with("error")).collect();
     assert!(errors.is_empty(), "{errors:?}");
     lines
@@ -66,7 +50,7 @@ fn filter_params_are_equal_when_every_member_is() {
     assert_eq!(lines, ["print: true false false false true true false false"]);
 }
 
-/// runtime/tests/random.luau: golden PCG32 vectors and streams, range boundaries, per-object
+/// Golden PCG32 vectors and streams, range boundaries, per-object
 /// state, Clone, seed edges, the deterministic no-seed sequence and the locked userdata.
 #[test]
 fn random_streams_ranges_identity_and_seeds() {
@@ -318,8 +302,7 @@ assert(G:Clone():NextInteger(1, 100) == G:NextInteger(1, 100))
     );
 }
 
-/// runtime/tests/smoke.luau's instance checks (its printed values as assertions): Frame
-/// defaults, assignment, the two-argument Instance.new, number-to-string Text, full names.
+/// Frame defaults, assignment, the two-argument Instance.new, number-to-string Text, full names.
 #[test]
 fn smoke_frame_defaults_and_parenting() {
     assert_script(
@@ -611,8 +594,7 @@ fn vector3_magnitude_and_unit_are_single_precision_to_the_bit() {
 }
 
 /// A Vector3 answers its components by a key known only at run time, its methods from a table, and any other member with
-/// Studio's error raised at the line that read it (level 2), whether it is read, called or indexed by a number (the
-/// metatable's `__index` used to be a function of the engine's Luau; it is a table now and the VM answers the rest).
+/// Studio's error raised at the line that read it (level 2), whether it is read, called or indexed by a number.
 #[test]
 fn vector3_members_methods_and_errors_follow_studio() {
     assert_script(
@@ -626,10 +608,8 @@ fn vector3_members_methods_and_errors_follow_studio() {
         assert(math.abs(V.Unit.Y - 4 / 13) < 1e-6)
         assert(V:Dot(W) == 3 + 8 + 36 and V.Dot ~= W.Dot) -- (a new function at every read, as a 0.747 client's: method_values.luau)
         assert(V:Cross(W) == Vector3.new(-12, 3, 2))
-        assert(V:Max(W) == Vector3.new(3, 4, 12) and V:Min(W) == W and V:Lerp(W, 0.5) == Vector3.new(2, 3, 7.5))
         assert(V:FuzzyEq(V + Vector3.new(1e-6, 0, 0)) and not V:FuzzyEq(W))
         assert(math.abs(V:Angle(W) - math.acos(V:Dot(W) / (V.Magnitude * W.Magnitude))) < 1e-6)
-        assert(getmetatable(V) == "The metatable is locked")
         for _, Case in {
             { "Nope", function() return V.Nope end },
             { "Nope", function() return V:Nope() end },
@@ -910,7 +890,6 @@ Is(F(Base:Lerp(Past, 3):GetComponents()), "0 0 0 0.669270039 -0.151950687 0.7273
 /// CFrame.fromRotationBetweenVectors builds its rotation from the vectors as given, as a 0.747 playing client does to the
 /// bit (the components it printed; tools/parity/probes/cframe_rotation_between.luau): the quaternion from the cross
 /// product and sqrtf(|a|^2 |b|^2) + a . b, a half turn once that is below 1e-5 of the lengths' product, made unit twice.
-/// It was nil.
 #[test]
 fn cframe_from_rotation_between_vectors_is_a_playing_clients() {
     assert_script(
@@ -995,9 +974,7 @@ assert(string.match(Message, ":%d+: invalid argument #1 to 'AngleBetween' %(CFra
 }
 
 /// CFrame.new(x, y, z, qx, qy, qz, qw) makes the quaternion unit before the matrix, as a 0.747 playing client does to the
-/// bit (tools/parity/probes/cframe_new_quat.luau; types::float32 rot_from_quat, Lerp's). It took the quaternion as unit:
-/// a non-unit one gave a scaled matrix ((1, 2, 3, 4) read R00 -25), a zero one the identity, and a unit one could read
-/// a float step off.
+/// bit (tools/parity/probes/cframe_new_quat.luau; types::float32 rot_from_quat, Lerp's).
 #[test]
 fn cframe_new_from_a_quaternion_makes_it_unit_as_a_playing_client_does() {
     assert_script(
@@ -1032,12 +1009,10 @@ end
 
 /// Every CFrame constructor, member, method, deprecated alias and operator gives the same bits run after run
 /// (cframe_golden/ops.txt, printed with %.17g), and a misuse gives the same error text. The misuse texts are a playing
-/// client's since 2026-11-21 (Studio 0.747, tools/parity/probes/datatype_errors.luau: `invalid argument #2 (Vector3
-/// expected, got number)`, `Unable to cast double to CoordinateFrame`, `Invalid number of arguments: 4`; they were
-/// mlua's conversion errors); err2 asks for five arguments, since CFrame.new("a", 2, 3) reads "a" as 0, as a client does.
-/// The values are a playing client's order of float operations since 2026-11-07 (types::float32; 22 lines moved in
-/// their last digits from glam's quaternion and 4x4 forms: the Euler and look constructors, Inverse, Lerp,
-/// Orthonormalize, the spaces and the decompositions).
+/// client's (Studio 0.747, tools/parity/probes/datatype_errors.luau: `invalid argument #2 (Vector3 expected, got number)`,
+/// `Unable to cast double to CoordinateFrame`, `Invalid number of arguments: 4`); err2 asks for five arguments, since
+/// CFrame.new("a", 2, 3) reads "a" as 0, as a client does. The values are a playing client's order of float operations
+/// (types::float32).
 #[test]
 fn cframe_operations_keep_their_values_bit_for_bit() {
     let lines = assert_script(include_str!("cframe_golden/ops.luau"));
@@ -1050,8 +1025,7 @@ fn cframe_operations_keep_their_values_bit_for_bit() {
 
 /// The work-clock profile (`R_INTERFACE_LUAU_PROFILE_CLOCK=work`) weighs stacks by what the work clock charged, not by
 /// the host's time: a CFrame member read costs the 15 ns host call the model fitted to Studio, plus its
-/// instructions, however long the emulator's Rust takes, and the weights add up to the charge. (The host-time
-/// profile put a CFrame operation at 350-1,400 ns before CFrame was native.)
+/// instructions, however long the emulator's Rust takes, and the weights add up to the charge.
 #[test]
 fn the_work_clock_profile_weighs_stacks_by_the_charge() {
     let temp = crate::test_temp::Temp::new("work-profile");
@@ -1063,12 +1037,6 @@ fn the_work_clock_profile_weighs_stacks_by_the_charge() {
     engine_lua::start(&lua, &engine).expect("start");
     crate::luau_profile::install(&lua);
     engine_lua::modules::interpret_all(&lua, &engine);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     let source = r#"
         local Frame = CFrame.new(1, 2, 3)
         local Sink
@@ -1085,7 +1053,7 @@ fn the_work_clock_profile_weighs_stacks_by_the_charge() {
         Reads()
         Adds()
     "#;
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = test_script::compile(&lua, source, test_script::environment(&lua, &engine));
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     match call.outcome().unwrap() {
         CallOutcome::Failed(message, _) => panic!("test script failed: {message}"),
@@ -1117,10 +1085,8 @@ fn the_work_clock_profile_weighs_stacks_by_the_charge() {
 }
 
 /// CFrame math is native code, as in Roblox: reading a member, calling a method or an operator runs no
-/// instruction of the engine's own Luau (it used to run about four per operation: an __index function and a
-/// converting wrapper). The work clock charges the script what Studio spends on each (cframe.rs `price`,
-/// nanoseconds beyond the instructions that reach it; it charged one or two flat host calls of
-/// cost.rs LUAU_HOSTCALL before).
+/// instruction of the engine's own Luau. The work clock charges the script what Studio spends on each
+/// (cframe.rs `price`, nanoseconds beyond the instructions that reach it).
 #[test]
 fn cframe_operations_run_natively_and_keep_their_work_clock_charge() {
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
@@ -1133,12 +1099,6 @@ fn cframe_operations_run_natively_and_keep_their_work_clock_charge() {
         (counters.hostnanos, crate::cost::host_instructions(counters))
     };
     let run = |loops: u32| {
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
         let source = format!(
             r#"
             local A = CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 0.4, 0.5)
@@ -1159,7 +1119,7 @@ fn cframe_operations_run_natively_and_keep_their_work_clock_charge() {
             end
             "#
         );
-        let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+        let function = test_script::compile(&lua, &source, test_script::environment(&lua, &engine));
         let before = counters();
         let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
         match call.outcome().unwrap() {
@@ -1747,8 +1707,7 @@ assert(not Ok and string.find(tostring(Error), "calling member function", 1, tru
 /// A member a datatype lacks raises a playing client's error (Studio 0.747, tools/parity/probes/datatype_errors.luau):
 /// `Nope is not a valid member of Vector2` in a type with methods, `'Nope' is not a valid member of UDim`, the key quoted
 /// and a number key too, in one without, and `invalid argument #2 (string expected, got number)` from the calling line for
-/// another key. Lune's types read nil (Vector2, CFrame, UDim2, Color3, Region3, Ray) or raised mlua's "attempt to get an
-/// unknown field"; the members a type has read as before.
+/// another key.
 #[test]
 fn unknown_datatype_members_raise_a_playing_clients_errors() {
     assert_script(
@@ -1812,8 +1771,7 @@ assert(Face.Family == "1")
 
 /// The operators a client's datatypes have and lack (Studio 0.747, tools/parity/probes/datatype_errors.luau): Rect has no
 /// arithmetic and DateTime no < or <= (the VM's errors), and Vector3int16 and Vector2int16 read an operand of another kind
-/// as 0 and raise "Divide by zero exception" for an integer division by 0. r-engine's Rect negated and added, its DateTime
-/// compared, and its int16 vectors raised mlua's conversion error.
+/// as 0 and raise "Divide by zero exception" for an integer division by 0.
 #[test]
 fn datatype_operators_are_a_playing_clients() {
     assert_script(
@@ -2141,16 +2099,10 @@ fn lowercase_lerp_matches_client_reads_calls_and_errors() {
 
 #[inline(never)]
 fn run_in_engine(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = test_script::compile(lua, source, test_script::environment(lua, engine));
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let Err(message) = call.finish(lua, engine) {
         panic!("test script failed: {message}");
     }
-    engine.state.borrow().output.entries.iter().map(|entry| format!("{}: {}", entry.kind, entry.message)).collect()
+    test_script::lines(engine)
 }

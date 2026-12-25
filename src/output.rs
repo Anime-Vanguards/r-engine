@@ -1,5 +1,5 @@
 //! Captured script output (print / warn / error / engine diagnostics), mirrored to stderr when
-//! verbose. Port of `runtime/engine/output.luau`.
+//! verbose.
 
 use std::cell::RefCell;
 

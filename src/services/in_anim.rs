@@ -70,6 +70,8 @@ pub fn strings(params: &'static [StringParam], method: MethodFn) -> MethodFn {
         None => method(lua, engine, id, args),
     })
 }
-/// The first argument a string parameter
+/// The first argument a string parameter, read as a client reads it ([`strings`]; measured in a playing client and a server, Studio
+/// 0.747: tools/parity/probes/string_parameter_methods.luau): nil raises "Argument 1 missing or nil", a number is its `%.20g` text,
+/// anything else its text after the warning, and the method then answers as for that string.
 #[doc(hidden)]
 pub const FIRST: &[StringParam] = &[StringParam::at(1)];

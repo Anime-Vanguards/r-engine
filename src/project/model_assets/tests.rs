@@ -41,12 +41,10 @@ impl BundleSource for Files {
 fn cloning_and_enumerating_materialize_real_bundle_children() {
     use crate::{Options, lua};
     use rbx_dom_weak::{InstanceBuilder, types::Vector3};
-    let directory = crate::test_temp::Temp::new("model-mount");
+    let directory = scratch("model-mount");
     let model_file = directory.join("model.rbxm");
     let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Part").with_name("RealPart").with_property("Size", Vector3::new(2., 3., 4.))));
-    let mut bytes = Vec::new();
-    rbx_binary::to_writer(&mut bytes, &dom, dom.root().children()).unwrap();
-    std::fs::write(&model_file, bytes).unwrap();
+    write_model(&model_file, &dom);
     let engine = Engine::new(Options::default()).unwrap();
     let vm = mlua::Lua::new();
     lua::start(&vm, &engine).unwrap();
@@ -56,12 +54,7 @@ fn cloning_and_enumerating_materialize_real_bundle_children() {
         pending.insert(folder(&engine, root, name), vec![format!("Models/{name}")]);
     }
     engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(Box::new(Files(model_file))), project: directory.clone(), pending, ..Default::default() };
-    let module = {
-        let mut state = engine.state.borrow_mut();
-        core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
-    };
-    let env = lua::modules::environment(&vm, &engine, module).unwrap();
-    env.set("Models", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+    let (_, env) = script_env(&vm, &engine, "Models", root);
     vm.load(r#"
             local Copy = Models:FindFirstChild("Clone"):Clone()
             assert(Copy.RealPart.Size == Vector3.new(2, 3, 4))
@@ -98,6 +91,17 @@ fn write_model(file: &Path, dom: &WeakDom) {
     let mut bytes = Vec::new();
     rbx_binary::to_writer(&mut bytes, dom, dom.root().children()).unwrap();
     std::fs::write(file, bytes).unwrap();
+}
+
+/// A new ModuleScript and its script environment, with `root` as the global `name`
+fn script_env(vm: &mlua::Lua, engine: &Rc<Engine>, name: &str, root: InstanceId) -> (InstanceId, mlua::Table) {
+    let module = {
+        let mut state = engine.state.borrow_mut();
+        core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
+    };
+    let env = crate::lua::modules::environment(vm, engine, module).unwrap();
+    env.set(name, crate::lua::instance_value(vm, engine, root).unwrap()).unwrap();
+    (module, env)
 }
 
 /// A machine as uploaded: a Model with a PrimaryPart, attributes and tags.
@@ -196,12 +200,7 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
         let machines = state.dom.find_child(state.dom.find_child(root, b"Models").unwrap(), b"Machines").unwrap();
         state.dom.find_child(machines, b"Untouched").unwrap()
     };
-    let module = {
-        let mut state = engine.state.borrow_mut();
-        core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
-    };
-    let env = lua::modules::environment(&vm, &engine, module).unwrap();
-    env.set("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+    let (module, env) = script_env(&vm, &engine, "Assets", root);
     vm.load(r#"
             local Machines = Assets.Models.Machines
             local function Check(Machine, Name, Parent)
@@ -499,12 +498,7 @@ fn an_alias_is_a_copy_of_the_model_it_names() {
         aliases,
         ..Default::default()
     };
-    let module = {
-        let mut state = engine.state.borrow_mut();
-        core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
-    };
-    let env = lua::modules::environment(&vm, &engine, module).unwrap();
-    env.set("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+    let (_, env) = script_env(&vm, &engine, "Assets", root);
     vm.load(r#"
             assert(#Assets.Models:GetChildren() == 2, "a listing makes no alias or alias folder")
             local Racing = Assets.Models:FindFirstChild("Racing")
@@ -602,12 +596,7 @@ fn a_policy_module_withholds_the_aliases_it_calls_unavailable() {
             policy_setting: Some(policy.to_string()),
             ..Default::default()
         };
-        let module = {
-            let mut state = engine.state.borrow_mut();
-            core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
-        };
-        let env = lua::modules::environment(&vm, &engine, module).unwrap();
-        env.set("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+        let (_, env) = script_env(&vm, &engine, "Assets", root);
         let printed: Vec<String> = vm.load(script).set_environment(env).eval::<Vec<String>>().unwrap();
         let warned = engine.state.borrow().output.entries.iter().filter(|entry| entry.kind == "warn").map(|entry| format!("warn: {}", entry.message)).collect::<Vec<_>>();
         engine.state.borrow_mut().project.model_assets.source = None;
@@ -667,12 +656,7 @@ fn a_listed_placeholder_becomes_the_instance_when_touched() {
     let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
     let fetched = Rc::new(RefCell::new(Vec::new()));
     engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(Box::new(Uploaded(files, fetched.clone()))), shape: BundleShape::Uploaded, project: directory.clone(), pending, ..Default::default() };
-    let module = {
-        let mut state = engine.state.borrow_mut();
-        core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
-    };
-    let env = lua::modules::environment(&vm, &engine, module).unwrap();
-    env.set("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+    let (_, env) = script_env(&vm, &engine, "Assets", root);
     vm.load(r#"
             local Listed = {}
             for _, Child in Assets.Machines:GetChildren() do
@@ -834,18 +818,6 @@ fn manifest_lines_name_the_asset_version_they_pin() {
     assert_eq!(manifest.file_name("Models/Missing"), None);
 }
 
-/// The bundle file names r-interface's asset helper (cli/viewports.mjs) gives the same
-/// bundle: sha256 of JSON.stringify([project, key])
-#[test]
-fn bundle_files_are_named_as_the_asset_helper_names_them() {
-    use sha2::{Digest, Sha256};
-    let name = serde_json::to_string(&json!([Path::new("C:\\work\\game"), "Visuals/Hazards"])).unwrap();
-    assert_eq!(name, r#"["C:\\work\\game","Visuals/Hazards"]"#);
-    let digest: String = Sha256::digest(name.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
-    assert_eq!(digest, "ab9e9f3a7bb7da958fa8416ad3df4a07b625eb8f1f6c4ca0811c5fdc68a7760d");
-    assert_eq!(bundle_digest(Path::new("C:\\work\\game"), "Visuals/Hazards"), digest);
-}
-
 fn scratch(name: &str) -> crate::test_temp::Temp {
     crate::test_temp::Temp::new(name)
 }
@@ -859,9 +831,7 @@ fn write_manifest(project: &Path, entries: &[(&str, u64, u64)]) {
 
 /// A bundle file is named by the asset version its manifest line pins, as uploaded: a new version of
 /// one bundle is another file and the others keep theirs, every project folder pinning a version uses
-/// its one file, the catalog and files a worker wrote are used without it while the manifest holds,
-/// and a file of the children the worker's `bundle` command wrote is never read and goes once its
-/// bundle is used.
+/// its one file, and the catalog and files a worker wrote are used without it while the manifest holds.
 #[test]
 fn bundle_files_follow_their_manifest_entries() {
     let (project, other_project, repo) = (scratch("project"), scratch("other-project"), scratch("repo"));
@@ -876,16 +846,9 @@ fn bundle_files_follow_their_manifest_entries() {
     assert_eq!(worker.bundle_file(&other_project, "Visuals/Hazards").unwrap(), hazards, "one file for every checkout pinning the version");
     assert_eq!(Manifest::read(&project).unwrap().uri("Visuals/Hazards").as_deref(), Some("rbxassetid://1?version=3"));
     assert!(worker.cached(&project, "Visuals/Hazards").is_none(), "not written yet");
-    // (the children of the bundle's instance, as the worker's `bundle` command wrote them)
-    let entry = Manifest::read(&project).unwrap().entry("Visuals/Hazards").to_string();
-    let members = worker.directory().unwrap().join(format!("{}-{entry}.rbxm", bundle_digest(&project, "Visuals/Hazards")));
-    std::fs::write(&members, b"children").unwrap();
-    std::fs::write(shared_converted_path(&members), b"plan").unwrap();
-    assert!(worker.cached(&project, "Visuals/Hazards").is_none(), "the children's file is not the bundle");
     std::fs::write(&hazards, b"bundle").unwrap();
     assert_eq!(worker.cached(&project, "Visuals/Hazards").as_deref(), Some(hazards.as_path()));
     assert_eq!(worker.bundle(&project, "Visuals/Hazards").unwrap(), hazards, "a current file is used without the worker");
-    assert!(!members.exists() && !shared_converted_path(&members).exists(), "the children's file and its plan went");
 
     let catalog = worker.directory().unwrap().join(format!("catalog-{}.json", short_digest(&serde_json::to_string(&json!([project.path()])).unwrap())));
     std::fs::write(&catalog, json!({ "manifest": Manifest::read(&project).unwrap().digest, "bundles": ["Models/Units", "Visuals/Hazards"] }).to_string()).unwrap();
@@ -1039,9 +1002,8 @@ fn a_scene_decodes_ahead_what_its_last_run_imported() {
     assert!(one.is_some() && one != other && one != recent_file(&repo, &project, "M", &prefixes, None));
 }
 
-/// The owner's lobby decoded ahead what the app's 40 s first start after an update had imported, because that start
-/// replaced the list the visits before it left. The mount's list keeps its last three runs' imports, newest first, and
-/// a list from before (one key a line) reads as one run.
+/// A short start must not replace the list the visits before it left: the mount's list keeps its last three runs'
+/// imports, newest first, and a list from before (one key a line) reads as one run.
 #[test]
 fn a_short_run_adds_to_the_mount_list_instead_of_replacing_it() {
     let visit = "A\nB\nC\nD";
@@ -1175,7 +1137,7 @@ fn conversion_digest_matches_build_script_and_keys_plans() {
     let directory = scratch("digest-key");
     let file = directory.join("bundle.rbxm");
     std::fs::write(&file, b"payload").unwrap();
-    let stamp = file_stamp(&file).unwrap();
+    let stamp = crate::files::stamp(&file).unwrap();
     assert_eq!(converted_key(&file).unwrap(), format!("conversion {expected}|{}|{}", stamp.len, stamp.modified).into_bytes());
 }
 

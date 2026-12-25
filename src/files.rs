@@ -44,7 +44,7 @@ pub fn stamp(path: &Path) -> Option<Stamp> {
     if len > 240 {
         // (past MAX_PATH the plain call fails; std adds the \\?\ prefix)
         let metadata = std::fs::metadata(path).ok()?;
-        let since_1601 = metadata.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |time| (time.as_nanos() / 100) as u64 + 116_444_736_000_000_000);
+        let since_1601 = metadata.modified().ok().and_then(ticks).unwrap_or(0);
         return Some(Stamp { len: metadata.len(), modified: since_1601, directory: metadata.is_dir() });
     }
     wide[len] = 0;
@@ -63,7 +63,7 @@ pub fn stamp(path: &Path) -> Option<Stamp> {
 #[cfg(not(windows))]
 pub fn stamp(path: &Path) -> Option<Stamp> {
     let metadata = std::fs::metadata(path).ok()?;
-    let modified = metadata.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |time| time.as_nanos() as u64);
+    let modified = metadata.modified().ok().and_then(ticks).unwrap_or(0);
     Some(Stamp { len: metadata.len(), modified, directory: metadata.is_dir() })
 }
 
@@ -75,11 +75,7 @@ pub fn entry_stamp(entry: &std::fs::DirEntry) -> Option<Stamp> {
         return None;
     }
     let metadata = entry.metadata().ok()?;
-    let since_epoch = metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
-    #[cfg(windows)]
-    let modified = (since_epoch.as_nanos() / 100) as u64 + 116_444_736_000_000_000;
-    #[cfg(not(windows))]
-    let modified = since_epoch.as_nanos() as u64;
+    let modified = ticks(metadata.modified().ok()?)?;
     Some(Stamp { len: metadata.len(), modified, directory: metadata.is_dir() })
 }
 
@@ -133,14 +129,20 @@ impl FileStamp {
     }
 }
 
-/// The time now in the units of a stamp's times (100 ns ticks since 1601 on Windows, nanoseconds since the Unix epoch
-/// elsewhere); 0 when the clock reads before the epoch
-pub fn now_ticks() -> u64 {
-    let Ok(since_epoch) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else { return 0 };
+/// `time` in the units of a stamp's times (100 ns ticks since 1601 on Windows, nanoseconds since the Unix epoch elsewhere);
+/// None before the epoch
+#[doc(hidden)]
+pub fn ticks(time: std::time::SystemTime) -> Option<u64> {
+    let since_epoch = time.duration_since(std::time::UNIX_EPOCH).ok()?;
     #[cfg(windows)]
-    return (since_epoch.as_nanos() / 100) as u64 + 116_444_736_000_000_000;
+    return Some((since_epoch.as_nanos() / 100) as u64 + 116_444_736_000_000_000);
     #[cfg(not(windows))]
-    return since_epoch.as_nanos() as u64;
+    return Some(since_epoch.as_nanos() as u64);
+}
+
+/// The time now as [`ticks`]; 0 when the clock reads before the epoch
+pub fn now_ticks() -> u64 {
+    ticks(std::time::SystemTime::now()).unwrap_or(0)
 }
 
 #[cfg(windows)]
@@ -785,16 +787,12 @@ thread_local! {
 /// Why this thread's engine read something a prepared run could not check since [`forget_unchecked`]
 /// (a run that did so before its checkpoint cannot be prepared: record/prepare.rs would fail alike).
 pub fn unchecked() -> Option<String> {
-    UNCHECKED.with(|unchecked| unchecked.try_borrow().ok().and_then(|why| why.clone()))
+    UNCHECKED.with(|unchecked| unchecked.borrow().clone())
 }
 
 /// Starts [`unchecked`] over (an `r-engine serve` worker, before each job).
 pub fn forget_unchecked() {
-    UNCHECKED.with(|unchecked| {
-        if let Ok(mut why) = unchecked.try_borrow_mut() {
-            *why = None;
-        }
-    });
+    UNCHECKED.with(|unchecked| *unchecked.borrow_mut() = None);
 }
 
 /// Notes this thread's reads ([`note`], [`note_listing`], [`note_unchecked`]) until [`stop_noting`].
@@ -823,17 +821,15 @@ pub fn stop_noting() -> Noted {
 
 fn noting(f: impl FnOnce(&mut Noted)) {
     NOTING.with(|noting| {
-        if let Ok(mut noting) = noting.try_borrow_mut() {
-            if let Some(noted) = noting.as_mut() {
-                f(noted);
-            }
+        if let Some(noted) = noting.borrow_mut().as_mut() {
+            f(noted);
         }
     });
 }
 
 #[doc(hidden)]
 pub fn is_noting() -> bool {
-    NOTING.with(|noting| noting.try_borrow().is_ok_and(|noting| noting.is_some()))
+    NOTING.with(|noting| noting.borrow().is_some())
 }
 
 /// Notes that this thread's engine read file `path` (or found it missing, or checked whether it is
@@ -877,9 +873,7 @@ pub fn note_listing(path: &Path) {
 /// Notes that this thread's engine read something whose sameness later cannot be checked.
 pub fn note_unchecked(why: &str) {
     UNCHECKED.with(|unchecked| {
-        if let Ok(mut unchecked) = unchecked.try_borrow_mut() {
-            unchecked.get_or_insert_with(|| why.to_string());
-        }
+        unchecked.borrow_mut().get_or_insert_with(|| why.to_string());
     });
     noting(|noted| {
         noted.unchecked.get_or_insert_with(|| why.to_string());

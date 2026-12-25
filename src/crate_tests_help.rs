@@ -2,6 +2,8 @@
 #![allow(unused_imports)]
 
 pub use r_engine::*;
+pub mod test_harness;
+pub mod test_script;
 pub mod test_temp;
 pub mod test_wait;
 pub mod player_scripts {
@@ -36,10 +38,9 @@ use super::*;
 pub fn begin_for_test(engine: &Engine, mode: Mode, download: impl Fn(&str, &Path) -> Result<(), String> + Send + Sync + 'static) {
     prepare(engine);
     begin(engine, mode);
+    engine.set_asset_download(Arc::new(download));
     let mut slot = engine.extension::<Fetches>().unwrap().live.borrow_mut();
-    let live = slot.as_mut().unwrap();
-    live.download = Some(Arc::new(download));
-    live.fetchers = Arc::new(Fetchers::default());
+    slot.as_mut().unwrap().fetchers = Arc::new(Fetchers::default());
 }
 
 /// Takes arrivals until `count` files arrived
@@ -156,6 +157,15 @@ pub fn check_with_phase(options: Options, phase: Option<u8>, source: &str, secon
         CallOutcome::Pending => panic!("test script did not finish"),
         CallOutcome::Finished(_) => {}
     }
+}
+
+/// An engine with physics and no local player that plays in `context`
+#[inline(never)]
+pub fn scene(context: crate::RunContext) -> (Rc<Engine>, Lua) {
+    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).unwrap();
+    (engine, lua)
 }
 
 /// A playing client's engine (one Heartbeat a frame, a playing client's render step).

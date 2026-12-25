@@ -29,8 +29,6 @@
 
 use std::borrow::Cow;
 
-use rbx_dom_weak::types as _;
-
 use crate::{ClassId, InstanceId, Reflection, State, services::query::MAX_STEPS, value::Str};
 
 #[doc(hidden)]
@@ -555,22 +553,13 @@ pub(crate) fn nests(reflection: &Reflection, parent: ClassId, child: ClassId) ->
     matches!((named(parent), named(child)), ("UIStroke", "UIGradient")) || (named(parent) == "UIGridLayout" && constraint)
 }
 
-/// Where a pseudo segment may not be: followed by another segment, or holding a tag, a state or a query; the first such error
+/// Where a pseudo segment may not be: followed by another segment; the first such error
 fn pseudo_error(reflection: &Reflection, group: &Group) -> Option<Cow<'static, str>> {
     for (index, segment) in group.segments.iter().enumerate() {
         if segment.combinator != Combinator::Pseudo {
             continue;
         }
         let name = segment.class.map_or("", |class| &*reflection.class(class).name);
-        if let Some(tag) = segment.tags.first() {
-            return Some(Cow::Owned(format!("Pseudo-element `::{name}` cannot contain tags (.{tag}).")));
-        }
-        if segment.states != 0 {
-            return Some(Cow::Owned(format!("Pseudo-element `::{name}` cannot contain states (:).")));
-        }
-        if let Some(query) = segment.queries.first() {
-            return Some(Cow::Owned(format!("Pseudo-element `::{name}` cannot contain queries (@{query}).")));
-        }
         if let Some(next) = group.segments.get(index + 1) {
             if next.combinator == Combinator::Pseudo
                 && let (Some(parent), Some(child)) = (segment.class, next.class)

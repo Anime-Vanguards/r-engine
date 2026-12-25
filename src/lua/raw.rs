@@ -38,9 +38,9 @@ pub use r_engine_kinds::lua::raw::in_kinds;
 pub use in_base::INSTANCE_TAG;
 pub(crate) use in_luacore::BridgeSlot;
 use in_luacore::{
-    CHILDREN_KEY, EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc, KEPT_RECHECK_FRAMES, LEN_OFFSET, Member,
-    Moved, Out, REGISTRY, Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, guard, lua_settypeofnames, member_ic_key,
-    member_ic_slot, push_bytes, replaced_continue, replaced_value, write_refused_price,
+    EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc, KEPT_RECHECK_FRAMES, LEN_OFFSET, Member, Moved, Out,
+    REGISTRY, Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, guard, lua_settypeofnames, member_ic_key, member_ic_slot,
+    push_bytes, replaced_continue, replaced_value, write_refused_price,
 };
 #[doc(hidden)]
 pub use in_luacore::{Base, Call};
@@ -211,12 +211,6 @@ impl Api {
     }
 
     #[inline]
-    #[doc(hidden)]
-    pub fn engine_ref(&self) -> &Engine {
-        self.engine()
-    }
-
-    #[inline]
     fn instance_page_ref(&self, page_idx: usize) -> c_int {
         self.instance_pages.borrow().get(page_idx).map_or(0, |page| page.0)
     }
@@ -288,27 +282,6 @@ impl Api {
         let hit = read_slot(&table)?;
         self.instance_pages.borrow_mut()[page_idx].1 = Some(table);
         Ok(hit)
-    }
-
-    /// Pushes an mlua value onto `state` through the bridge table (zero Luau heap allocations, zero pcall).
-    ///
-    /// # Safety
-    /// `state` must be a live thread of this API's VM. Stack capacity for 3 slots is checked in-code.
-    #[must_use]
-    #[doc(hidden)]
-    pub unsafe fn push_bridged<V: mlua::IntoLua>(&self, state: *mut ffi::lua_State, value: V) -> bool {
-        // SAFETY: caller guarantees `state` belongs to this API's VM; `self.bridge` owns its registry key.
-        unsafe { self.bridge.push(state, value) }
-    }
-
-    /// Pops the top value from `state` as an mlua value through the bridge table (zero pcall).
-    ///
-    /// # Safety
-    /// `state` must be a live thread of this API's VM with at least 1 value on the stack. Stack capacity
-    /// for 1 free slot is checked in-code.
-    pub(crate) unsafe fn pop_bridged(&self, state: *mut ffi::lua_State) -> LuaResult<LuaValue> {
-        // SAFETY: caller guarantees `state` belongs to this API's VM and has at least 1 value on the stack.
-        unsafe { self.bridge.pop(state) }
     }
 
     /// Charges script work to the work clock (crate::cost).
@@ -385,7 +358,7 @@ impl Api {
     }
 
     #[doc(hidden)]
-    pub fn value_slot(&self, key: (InstanceId, NameId), version: u32) -> c_int {
+    pub fn value_slot(&self, key: InstanceId, version: u32) -> c_int {
         self.values.borrow_mut().slot(key, version)
     }
 
@@ -432,7 +405,7 @@ pub unsafe fn push_bridged<V: mlua::IntoLua>(state: *mut ffi::lua_State, engine:
     let refs = engine.lua.borrow();
     let Some(api) = refs.raw.as_deref() else { return false };
     // SAFETY: caller's contract
-    unsafe { api.push_bridged(state, value) }
+    unsafe { api.bridge.push(state, value) }
 }
 
 /// Pops the top value from `state` as an mlua value through the engine's raw bridge table (zero pcall).
@@ -445,7 +418,7 @@ pub unsafe fn pop_bridged(state: *mut ffi::lua_State, engine: &Engine) -> Option
     let refs = engine.lua.borrow();
     let api = refs.raw.as_deref()?;
     // SAFETY: caller's contract
-    Some(unsafe { api.pop_bridged(state) })
+    Some(unsafe { api.bridge.pop(state) })
 }
 
 /// Whether the instance has a live Luau userdata (and whether that userdata is anchored) (diagnostics:
@@ -708,11 +681,6 @@ pub unsafe fn stack_instance_is_a(state: *mut ffi::lua_State, index: c_int, clas
 /// The instance the stack value at `index` is, if any.
 #[doc(hidden)]
 pub unsafe fn stack_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
-    unsafe { arg_instance(state, index) }
-}
-
-#[doc(hidden)]
-pub unsafe fn arg_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
     unsafe {
         let payload = ffi::lua_touserdatatagged(state, index, INSTANCE_TAG) as *const Payload;
         if payload.is_null() {
@@ -971,17 +939,8 @@ pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_stat
 }
 
 #[doc(hidden)]
-pub fn class_name_is(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
-    wanted == Some(engine.reflection.class(class).name.as_bytes())
-}
-
-#[doc(hidden)]
-#[inline]
-pub fn is_a_bytes(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
-    match wanted.and_then(|w| std::str::from_utf8(w).ok()) {
-        Some(wanted) => engine.reflection.is_a(class, wanted),
-        None => false,
-    }
+pub fn class_name_is(engine: &Engine, class: ClassId, wanted: &[u8]) -> bool {
+    wanted == engine.reflection.class(class).name.as_bytes()
 }
 
 /// `typeof` (prelude.luau Typeof): a registered table / proxy type, Vector3 for native vectors,
@@ -1067,21 +1026,13 @@ pub unsafe fn sync_if_moved(state: *mut ffi::lua_State, api: &Api) {
 /// candidates).
 unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
     unsafe {
-        if api.moved.borrow().is_empty() {
-            return;
-        }
         let engine = api.engine();
         let Ok(dom_state) = engine.state.try_borrow() else {
             return;
         };
         let game = dom_state.collection.game;
         SYNC_MOVED.with(|moved_cell| {
-            let mut moved_guard = moved_cell.try_borrow_mut();
-            let mut fallback_moved = Vec::new();
-            let moved: &mut Vec<Moved> = match &mut moved_guard {
-                Ok(vec) => vec,
-                Err(_) => &mut fallback_moved,
-            };
+            let mut moved = moved_cell.borrow_mut();
             moved.clear();
             {
                 let mut src = api.moved.borrow_mut();
@@ -1089,12 +1040,7 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                 src.clear();
             }
             SYNC_WALK.with(|walk_cell| {
-                let mut walk_guard = walk_cell.try_borrow_mut();
-                let mut fallback_walk = Vec::new();
-                let walk: &mut Vec<InstanceId> = match &mut walk_guard {
-                    Ok(vec) => vec,
-                    Err(_) => &mut fallback_walk,
-                };
+                let mut walk = walk_cell.borrow_mut();
                 for &entry in moved.iter() {
                     if dom_state.dom.get(entry.id).is_none() {
                         continue;
@@ -1117,7 +1063,7 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                         }
                         if drop_children {
                             let mut cache = api.values.borrow_mut();
-                            if let Some((_, slot)) = cache.map.remove(&(node, CHILDREN_KEY)) {
+                            if let Some((_, slot)) = cache.map.remove(&node) {
                                 cache.free.push(slot);
                                 freed_slots.push(slot);
                             }
@@ -1248,10 +1194,7 @@ fn prune_children_lists(api: &Api, engine: &Engine) -> LuaResult<()> {
         let state = engine.state.borrow();
         let mut cache = api.values.borrow_mut();
         let mut stale = Vec::new();
-        cache.map.retain(|&(id, name), &mut (version, slot)| {
-            if name != CHILDREN_KEY {
-                return true;
-            }
+        cache.map.retain(|&id, &mut (version, slot)| {
             let current = state.dom.get(id).is_some_and(|i| i.child_version == version);
             if !current {
                 stale.push(slot);
@@ -1444,12 +1387,7 @@ fn find_garbage(engine: &Engine, api: &Api, state: &State, dead: &[u32], orphans
     for id in referenced {
         keep(id, &mut candidate_root, &mut pending);
     }
-    for index in 0..state.dom.slot_count() as u32 {
-        let Some(id) = state.dom.id_at_slot(index) else { continue };
-        // (only instances that ever stored a reference can hold one)
-        if !state.dom.at(id).has(flags::HOLDS_REFS) || candidate_root.contains_key(&id) {
-            continue;
-        }
+    let mut keep_targets = |id: InstanceId, candidate_root: &mut FxHashMap<InstanceId, InstanceId>, pending: &mut Vec<InstanceId>| {
         let mut targets = Vec::new();
         for (_, value) in state.dom.at(id).props().iter() {
             value.visit_instances(&mut |target| targets.push(target));
@@ -1459,20 +1397,19 @@ fn find_garbage(engine: &Engine, api: &Api, state: &State, dead: &[u32], orphans
             value.visit_instances(&mut |target| targets.push(target));
         }
         for target in targets {
-            keep(target, &mut candidate_root, &mut pending);
+            keep(target, candidate_root, pending);
         }
+    };
+    for index in 0..state.dom.slot_count() as u32 {
+        let Some(id) = state.dom.id_at_slot(index) else { continue };
+        // (only instances that ever stored a reference can hold one)
+        if !state.dom.at(id).has(flags::HOLDS_REFS) || candidate_root.contains_key(&id) {
+            continue;
+        }
+        keep_targets(id, &mut candidate_root, &mut pending);
     }
     while let Some(id) = pending.pop() {
-        let mut targets = Vec::new();
-        for (_, value) in state.dom.at(id).props().iter() {
-            value.visit_instances(&mut |target| targets.push(target));
-        }
-        for (_, value) in state.dom.at(id).cold().attributes.iter() {
-            value.visit_instances(&mut |target| targets.push(target));
-        }
-        for target in targets {
-            keep(target, &mut candidate_root, &mut pending);
-        }
+        keep_targets(id, &mut candidate_root, &mut pending);
     }
     // (a tree kept by a property or queued work has no userdata and no pin to signal the day that goes:
     // `collect` offers it again)
@@ -1486,7 +1423,7 @@ fn forget(api: &Api, engine: &Engine, garbage: &[InstanceId], signals: &[u32]) -
     let slots: Vec<c_int> = {
         let mut cache = api.values.borrow_mut();
         let mut slots = Vec::new();
-        cache.map.retain(|(id, _), &mut (_, slot)| {
+        cache.map.retain(|id, &mut (_, slot)| {
             if freed.contains(id) {
                 slots.push(slot);
                 false

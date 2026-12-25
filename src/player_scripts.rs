@@ -78,7 +78,7 @@ fn load(root: &Path) -> Result<Defaults, String> {
     for (file, name) in [("OldPlayerScripts.rbxp", "PlayerModule"), ("PlayerScriptsLoader.rbxp", "PlayerScriptsLoader"), ("PlayerScriptsCommon.rbxp", "RbxCharacterSounds")] {
         let path = scripts.join(file);
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
-        let project = parse_jsonc(&text).map_err(|error| format!("{file}: {error}"))?;
+        let project = crate::project::data_files::read_json(text.as_bytes()).map_err(|error| format!("{file}: {error}"))?;
         let node = project
             .pointer(&format!("/instanceHierarchy/tree/StarterPlayer/StarterPlayerScripts/{name}"))
             .ok_or_else(|| format!("{file}: no StarterPlayer.StarterPlayerScripts.{name}"))?;
@@ -92,24 +92,6 @@ fn load(root: &Path) -> Result<Defaults, String> {
         animate_r15: animate(&["humanoidAnimateR15_DEPRECATED_20260813.rbxm", "humanoidAnimateR15.lua"]),
         animate_r6: animate(&["humanoidAnimatePlayEmote.rbxm"]),
     })
-}
-
-/// JSONC text (comments and trailing commas) as JSON
-fn parse_jsonc(text: &str) -> Result<serde_json::Value, String> {
-    fn convert(value: jsonc_parser::ast::Value) -> serde_json::Value {
-        use jsonc_parser::ast::Value;
-        match value {
-            Value::Object(object) => serde_json::Value::Object(object.properties.into_iter().map(|property| (property.name.into_string(), convert(property.value))).collect()),
-            Value::Array(array) => serde_json::Value::Array(array.elements.into_iter().map(convert).collect()),
-            Value::StringLit(text) => serde_json::Value::String(text.value.into_owned()),
-            Value::BooleanLit(flag) => serde_json::Value::Bool(flag.value),
-            Value::NumberLit(number) => number.value.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map_or(serde_json::Value::Null, serde_json::Value::Number),
-            Value::NullKeyword(_) => serde_json::Value::Null,
-        }
-    }
-    let collect = jsonc_parser::CollectOptions { comments: jsonc_parser::CommentCollectionStrategy::Off, tokens: false };
-    let parsed = jsonc_parser::parse_to_ast(text, &collect, &Default::default()).map_err(|error| format!("JSONC parse error ({error})"))?;
-    parsed.value.map(convert).ok_or_else(|| "no JSON value".into())
 }
 
 /// A project node (Rojo's form: `$className`, `$path` as a file, a folder or both, other keys its children) as a [`Node`]

@@ -23,7 +23,6 @@ pub struct Run {
     pub frames: u64,
     pub seconds: f64,
     pub fps: f64,
-    pub elapsed: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -31,14 +30,13 @@ pub struct Run {
 pub struct Mark {
     pub phase: String,
     pub frame: u64,
-    pub seconds: f64,
     pub work_ms: f64,
     /// What the scripts had asked the engine to do so far, each count by name (r-engine 64fb6e6: cloned, created,
     /// destroyed, entered, writes, changed, geometry, toggles, pivots, bulk_moved, emits, queries)
     pub engine: Option<BTreeMap<String, f64>>,
 }
 
-/// A function's figures (self or total)
+/// A function's own figures
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Figures {
@@ -64,13 +62,9 @@ pub struct RawFunction {
     pub code_hash: Option<String>,
     pub source_hash: Option<String>,
     pub kind: String,
-    pub native: bool,
-    pub native_entries: u64,
-    pub native_work_ms: f64,
     pub calls: u64,
     #[serde(rename = "self")]
     pub own: Figures,
-    pub total: Figures,
     /// The harness's own code (its module under ReplicatedStorage.RInterfaceFixtures); absent before r-engine c692e40
     pub harness: Option<bool>,
     /// r-engine's own code (its r-interface.* and r-engine.* chunks, a what-if run's harness), never the game's or a user's harness (a
@@ -78,7 +72,7 @@ pub struct RawFunction {
     pub tool: Option<bool>,
     /// The module's short name, qualified where two would read the same (a newer r-engine's)
     pub short: Option<String>,
-    /// Per phase, by name: self and total work, calls, self instructions, and the self work done for the harness
+    /// Per phase, by name: self work, calls, self instructions, and the self work done for the harness
     pub phases: Option<BTreeMap<String, PhaseFigures>>,
 }
 
@@ -87,7 +81,6 @@ pub struct RawFunction {
 #[serde(default)]
 pub struct PhaseFigures {
     pub self_work_ms: f64,
-    pub total_work_ms: f64,
     pub calls: f64,
     pub insns: f64,
     /// The part of the self work done for the harness's code: all of a harness function's, and a C function's, the
@@ -107,7 +100,6 @@ pub struct RawScope {
     pub phases: Vec<String>,
     pub game_self_ms: f64,
     pub harness_self_ms: f64,
-    pub harness_folder: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -121,10 +113,6 @@ pub struct RawLine {
     pub total_insns: f64,
     pub time_ms: f64,
     pub total_time_ms: f64,
-    /// (not read: a line's allocations here add its own to what its calls allocated, and count the allocating line
-    /// twice; the views take a line's own allocations from the allocation stacks, sites.rs)
-    pub alloc_bytes: f64,
-    pub allocs: f64,
     pub ops: BTreeMap<String, u64>,
     /// Its figures per phase, by name (a newer r-engine's; before, a line's figures were the whole run's)
     pub phases: Option<BTreeMap<String, LinePhase>>,
@@ -135,18 +123,6 @@ pub struct RawLine {
 #[serde(default)]
 pub struct LinePhase {
     pub work_ms: f64,
-    pub total_work_ms: f64,
-    pub insns: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Edge {
-    pub caller: i64,
-    pub callee: i64,
-    pub calls: u64,
-    pub work_ms: f64,
-    pub insns: f64,
 }
 
 /// A call-tree row: `[parent, function, calls, self work us, self instructions, label]`; older builds appended the calling line.
@@ -156,67 +132,29 @@ pub struct TreeNode(pub i64, pub i64, pub u64, pub f64, pub f64, #[serde(default
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Opcode {
-    pub op: String,
-    pub count: u64,
-    pub work_ms: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct NativeFunction {
-    pub name: String,
-    pub module: String,
-    pub line: i64,
-    pub entries: u64,
-    pub work_ms: f64,
-}
-
-/// The work clock's price of one count of what an issue prices (ns), profile.json `work.prices`
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Prices {
-    pub object_ns: f64,
-    pub stored_byte_ns: f64,
-    pub rehashed_key_ns: f64,
-    /// A byte the scripts' work allocated, and the collector's work for it (a newer work clock's; 0 where not priced)
-    pub allocated_byte_ns: f64,
-    pub collector_byte_ns: f64,
-    pub c_call_ns: f64,
-    pub sort_compare_ns: f64,
-    pub sort_call_ns: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct Work {
     pub total_ms: f64,
     pub outside_instructions_ms: f64,
-    pub per_second_ms: f64,
     pub per_frame_ms: f64,
     pub fidelity: String,
     pub script_insns: f64,
     pub engine_insns: f64,
-    pub native_functions: Vec<NativeFunction>,
-    pub opcodes: Vec<Opcode>,
     /// C functions are recorded by name at their call sites, whether or not Luau runs under them (a newer r-engine's): a
     /// `table.sort` with no comparator is a node of the call tree, and no C function in it means none was called
     pub c_calls: bool,
     /// A Luau function a C function calls (a sort's comparator) counts a call per entry from C, not one per C call
     pub c_invocations: bool,
-    pub prices: Option<Prices>,
     /// What the collector's work added to the work clock (a newer r-engine's), already in every work figure
     pub collector_ms: Option<f64>,
     /// The units the run's clock ran in (a newer r-engine's): a phone run's work figures are desktop prices times `scale`
     pub units: Option<Units>,
 }
 
-/// The work clock's units (profile.json `work.units`): the device it priced for and what it multiplied desktop prices by.
+/// The work clock's units (profile.json `work.units`): what it multiplied desktop prices by.
 /// The profile's work figures are in them already; a price in ns (`work.prices`, boundary.json's costs) is a desktop one
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Units {
-    pub device: String,
     pub scale: f64,
 }
 
@@ -228,7 +166,6 @@ pub struct CacheKind {
     pub hits: f64,
     pub misses: f64,
     pub slow: f64,
-    pub other: f64,
     /// What each lookup did as the interpreter ran it, by outcome (version 2)
     pub outcomes: BTreeMap<String, f64>,
     /// The work clock's charge at the sites past their dispatch, and the uncharged outcomes' work at the committed prices, in
@@ -264,7 +201,6 @@ impl CacheKind {
 #[serde(default)]
 pub struct CacheSite {
     pub nodes: Option<Vec<CacheContext>>,
-    pub node: Option<usize>,
     pub function: i64,
     pub line: i64,
     pub pc: i64,
@@ -304,7 +240,6 @@ pub struct CacheSite {
     /// (a newer r-engine's)
     pub key: Option<String>,
     pub harness: Option<bool>,
-    pub tool: Option<bool>,
 }
 
 /// What a cache outcome means and what removes it (profile.json `luau_caches.outcome_info`, a newer r-engine's)
@@ -369,7 +304,6 @@ pub struct CachePrices {
     /// Each cache kind's outcomes, saying which the work clock already charged
     pub kinds: BTreeMap<String, CachePriceKind>,
     pub clock: Option<String>,
-    pub units: String,
 }
 
 /// One cache kind's outcome prices: the VM declares which outcomes the work clock already charged
@@ -388,8 +322,6 @@ pub struct CacheOutcomePrice {
     pub charged: bool,
     /// The price is within its measurement noise, so it is left out of sums
     pub within_noise: bool,
-    /// The committed price over a hit (ns)
-    pub ns: Option<f64>,
     /// The calibration's lowest and highest price over a hit (ns): the spread of the estimate, not a clock charge
     pub low_ns: Option<f64>,
     pub high_ns: Option<f64>,
@@ -401,11 +333,9 @@ pub struct CacheOutcomePrice {
 pub struct CacheContext {
     pub node: usize,
     pub outcomes: Option<BTreeMap<String, f64>>,
-    pub charged_work_us: Option<f64>,
     pub first_touch_us: Option<f64>,
     pub outcome_charged_us: Option<f64>,
     pub presized_us: Option<f64>,
-    pub extra_work_us: Option<f64>,
 }
 
 /// A builtin's call site (profile.json `builtins[].sites`)
@@ -426,8 +356,6 @@ pub struct BuiltinSite {
     pub decline_charged_us: Option<f64>,
     pub function: i64,
     pub line: i64,
-    pub calls: f64,
-    pub fast: f64,
     pub declines: BTreeMap<String, f64>,
 }
 
@@ -436,8 +364,6 @@ pub struct BuiltinSite {
 pub struct BuiltinContext {
     pub fix_instructions_us: Option<f64>,
     pub node: usize,
-    pub calls: f64,
-    pub fast: f64,
     pub declines: BTreeMap<String, f64>,
     pub decline_charged_us: Option<f64>,
     pub fast_equivalent_us: Option<f64>,
@@ -462,8 +388,6 @@ impl BuiltinSite {
                 // (the cold code is the whole prototype's, not any one context's)
                 fix_cold_us: None,
                 fix_unpriced: self.fix_unpriced.clone(),
-                calls: context.calls,
-                fast: context.fast,
                 declines: context.declines.clone(),
                 decline_charged_us: context.decline_charged_us,
                 fast_equivalent_us: context.fast_equivalent_us,
@@ -479,15 +403,10 @@ impl BuiltinSite {
 pub struct Builtin {
     pub fast_equivalent_us: Option<f64>,
     pub name: String,
-    pub calls: f64,
-    pub fast: f64,
     /// Declines by reason (args, types, results, gc_debt, unsafe_env, values)
     pub declines: BTreeMap<String, f64>,
-    /// The measured host time one declined call costs over a fast one (ns), None when not calibrated
-    pub decline_extra_ns: Option<f64>,
-    /// A newer r-engine's (version 2): what the work clock charged a declined call (ns) and the declines in the reported phases
-    /// (us): part of the work of the functions that made them
-    pub decline_charged_ns: Option<f64>,
+    /// A newer r-engine's (version 2): what the work clock charged the declines in the reported phases (us), part of the work
+    /// of the functions that made them
     pub decline_charged_us: Option<f64>,
     /// Its call sites (a newer r-engine's): the function and line, and their declines by reason
     pub sites: Vec<BuiltinSite>,
@@ -544,9 +463,7 @@ pub struct CountBytes {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Unswept {
-    pub count: f64,
     pub bytes: f64,
-    pub by_type: Vec<TypeAmount>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -558,7 +475,6 @@ pub struct Held {
     pub size: f64,
     pub retained: f64,
     pub path: String,
-    pub stack: Option<Vec<(i64, i64)>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -566,9 +482,6 @@ pub struct Held {
 pub struct Snapshot {
     pub label: String,
     pub frame: u64,
-    pub seconds: f64,
-    pub gcinfo_kb: f64,
-    pub total_bytes: f64,
     pub objects: f64,
     pub object_bytes: f64,
     pub reachable: Option<CountBytes>,
@@ -579,9 +492,6 @@ pub struct Snapshot {
     pub allocated_since: CountBytes,
     pub biggest: Vec<Held>,
     pub by_stack: Vec<StackAmount>,
-    /// Fields a newer r-engine adds (table shapes and the like), read by name where the views know them
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 impl Snapshot {
@@ -781,18 +691,14 @@ impl Columns {
 pub struct CounterRun {
     pub counts: BTreeMap<String, f64>,
     pub rates: BTreeMap<String, f64>,
-    pub seconds: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct CounterFunction {
     pub id: i64,
-    pub key: String,
-    pub name: String,
     #[serde(rename = "self")]
     pub own: BTreeMap<String, f64>,
-    pub total: BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -808,17 +714,15 @@ pub struct CounterLine {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Counters {
-    pub source: String,
     pub names: Vec<String>,
     /// What each counter counts (a profile from before the field: none)
     pub about: Vec<Option<String>>,
     pub error: Option<String>,
-    pub notes: Vec<String>,
     /// Seconds captured before the service reached its slice limit
     pub cut_short: Option<f64>,
     /// How counts reached functions: `{"method": "calls", "version": 2, ...}` from readings around sampled calls (a
-    /// line's figures are then what the calls made from it cost; no version: one call drawn of each run of calls, and
-    /// threads' switches not read); none for a profile from before, whose stacks are 1 ms samples'
+    /// line's figures are then what the calls made from it cost); none for a profile from before, whose stacks are 1 ms
+    /// samples'
     pub attribution: Option<serde_json::Value>,
     pub run: CounterRun,
     pub frames: Columns,
@@ -842,7 +746,6 @@ impl Counters {
         }
         for row in &mut self.functions {
             map(&mut row.own);
-            map(&mut row.total);
         }
         for row in &mut self.lines {
             map(&mut row.own);
@@ -860,7 +763,6 @@ impl Counters {
         let attribution = self.attribution.as_ref();
         match (attribution.and_then(|a| a["method"].as_str()), attribution.and_then(|a| a["version"].as_u64())) {
             (Some("calls"), Some(2..)) => "readings around sampled calls, each drawn on its own, and where threads switch",
-            (Some("calls"), _) => "readings around sampled calls, one drawn of each run of calls, threads' switches not read",
             _ => "1 ms samples, each booked to the stack the next reading found",
         }
     }
@@ -888,7 +790,6 @@ pub struct Listing {
 #[serde(default)]
 pub struct Raw {
     pub version: u32,
-    pub tool: String,
     pub kinds: Vec<String>,
     pub run: Run,
     pub phases: Vec<String>,
@@ -896,7 +797,6 @@ pub struct Raw {
     pub warnings: Vec<String>,
     pub functions: Vec<RawFunction>,
     pub lines: Vec<RawLine>,
-    pub edges: Vec<Edge>,
     pub tree: Vec<TreeNode>,
     /// Calling lines parallel to the six-element tree rows.
     #[serde(default)]
@@ -913,11 +813,9 @@ pub struct Raw {
     pub cpu: Option<serde_json::Value>,
     pub counters: Option<Counters>,
     pub builtins: Option<Vec<Builtin>>,
-    pub phase_timing: Option<String>,
     pub boundary: Option<String>,
     pub listings: BTreeMap<String, Listing>,
     pub source_hashes: BTreeMap<String, String>,
-    pub summary: String,
     pub scope: Option<RawScope>,
     /// The run's end, with the counts so far as a mark carries them
     pub end: Option<Mark>,
@@ -930,14 +828,12 @@ pub struct BoundarySite {
     pub script: String,
     pub function: String,
     pub line: i64,
-    pub kind: String,
     pub member: String,
     pub count: f64,
     pub per_s: f64,
     pub cost_ms_per_s: f64,
     pub unchanged_writes: f64,
     pub repeat_reads: f64,
-    pub repeat_reads_per_s: f64,
     /// A newer r-engine's split of the repeats (a read that saw the value an earlier read in the frame saw): in the same call,
     /// in a later call of the same function (`repeat_reads` is the two), and in another function (not in `repeat_reads`)
     pub repeat_same_call: Option<f64>,
@@ -951,31 +847,10 @@ pub struct BoundarySite {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct BoundaryMember {
-    pub member: String,
-    pub kind: String,
-    pub count: f64,
-    pub per_s: f64,
-    pub cost_ms_per_s: f64,
-    pub call_sites: f64,
-    pub reads_per_frame: f64,
-    pub distinct_per_frame: f64,
-    pub same_function_repeats_per_frame: f64,
-    pub cross_function_repeats_per_frame: f64,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct Boundary {
-    pub phase: String,
-    pub emulated_seconds: f64,
     pub frames: f64,
-    pub crossings: f64,
-    pub crossings_per_s: f64,
-    pub cost_ms_per_s: f64,
     pub by_site_count: Vec<BoundarySite>,
     pub by_site_cost: Vec<BoundarySite>,
-    pub by_member: Vec<BoundaryMember>,
     pub repeat_reads: Vec<BoundarySite>,
     /// Every site with writes that changed nothing, most first (a newer r-engine's; before, only the site tables had them)
     pub unchanged_writes: Vec<BoundarySite>,
@@ -1011,10 +886,8 @@ pub struct Func {
     pub code_hash: Option<String>,
     pub source_hash: Option<String>,
     pub kind: Kind,
-    pub native: bool,
     pub calls: u64,
     pub own: Figures,
-    pub total: Figures,
     /// The harness's own code: a Luau function whose module is under [`HARNESS_FOLDER`] (a C function, the engine's
     /// Luau and mlua's helpers are never the harness's themselves: their work goes with their caller's side)
     pub harness: bool,
@@ -1117,8 +990,8 @@ pub struct Profile {
     pub line_alloc_complete: bool,
     /// Every line with figures, by (function index, line)
     pub lines: BTreeMap<(usize, i64), LineFig>,
-    /// Hardware counters by function index: (self, total), in `counters.names` order
-    pub counter_funcs: FxHashMap<usize, (Vec<f64>, Vec<f64>)>,
+    /// Hardware counters by function index: its own counts, in `counters.names` order
+    pub counter_funcs: FxHashMap<usize, Vec<f64>>,
     /// Luau inline cache misses (the lookups a table serves but the hits) and those lookups, by function index
     pub miss_funcs: FxHashMap<usize, (f64, f64)>,
 }
@@ -1181,13 +1054,12 @@ impl Profile {
         if let Ok(text) = std::fs::read_to_string(dir.join("boundary.json")) {
             profile.boundary = serde_json::from_str(&text).ok();
         }
-        // (again, with the folded stacks' allocations)
         profile.index();
         Ok(profile)
     }
 
-    /// A profile from its parsed JSON (tests build them this way)
-    pub fn from_raw(dir: PathBuf, mut raw: Raw) -> Profile {
+    /// A profile from its parsed JSON, its lines not indexed yet ([`Profile::index`])
+    fn from_raw(dir: PathBuf, mut raw: Raw) -> Profile {
         if raw.r_engine_caches.is_none() {
             raw.r_engine_caches = raw.emulator.as_ref().map(|emulator| emulator.caches.clone());
         }
@@ -1244,17 +1116,14 @@ impl Profile {
                 code_hash: function.code_hash.clone(),
                 source_hash: function.source_hash.clone(),
                 kind,
-                native: function.native,
                 calls: function.calls,
                 own: function.own,
-                total: function.total,
                 harness,
                 tool,
                 phases,
             });
         }
         profile.raw.functions = functions;
-        profile.index();
         profile
     }
 
@@ -1304,12 +1173,12 @@ impl Profile {
                 entry.1 += site.lookups();
             }
         }
-        let mut counter_funcs: FxHashMap<usize, (Vec<f64>, Vec<f64>)> = FxHashMap::default();
+        let mut counter_funcs: FxHashMap<usize, Vec<f64>> = FxHashMap::default();
         if let Some(c) = &self.raw.counters {
             let read = |map: &BTreeMap<String, f64>| -> Vec<f64> { c.names.iter().map(|name| map.get(name).copied().unwrap_or(0.0)).collect() };
             for row in &c.functions {
                 if let Some(func) = self.func_of_id(row.id) {
-                    counter_funcs.insert(func, (read(&row.own), read(&row.total)));
+                    counter_funcs.insert(func, read(&row.own));
                 }
             }
             // (from readings around sampled calls a line's own code is its function's: its figure is what the calls made
@@ -1376,7 +1245,7 @@ impl Profile {
         let id = -3_000_000_000 - self.funcs.len() as i64;
         let harness = kind == Kind::Script && harness_module(&module);
         let tool = kind == Kind::Script && (module.starts_with("r-interface.") || module.starts_with("r-engine."));
-        self.push_func(Func { id, key: frame.to_string(), short: short_module(&module).to_string(), module, name, line, last_line: line, code_hash: None, source_hash: None, kind, native: false, calls: 0, own: Figures::default(), total: Figures::default(), harness, tool, phases: BTreeMap::new() })
+        self.push_func(Func { id, key: frame.to_string(), short: short_module(&module).to_string(), module, name, line, last_line: line, code_hash: None, source_hash: None, kind, calls: 0, own: Figures::default(), harness, tool, phases: BTreeMap::new() })
     }
 
     /// Parses a folded file: `phase;outermost;...;innermost @line weight`
@@ -1414,17 +1283,14 @@ impl Profile {
         let folded = self.folded.contains_key("alloc");
         let covered: f64 = alloc.by_stack.iter().map(|stack| stack.bytes).sum();
         let sites = crate::sites::alloc_sites(self);
-        let mut unplaced = 0.0;
         for site in &sites {
             if site.func == crate::sites::ENGINE || site.line < 0 {
-                unplaced += site.bytes;
                 continue;
             }
             let entry = self.line_alloc.entry((site.func as usize, site.line)).or_default();
             entry.0 += site.bytes;
             entry.1 += site.count;
         }
-        let _ = unplaced;
         self.line_alloc_complete = folded || alloc.bytes <= 0.0 || covered >= alloc.bytes * 0.999;
     }
 

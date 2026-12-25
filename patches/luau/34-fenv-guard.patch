@@ -12,13 +12,13 @@
 #
 # Why upstream lacks it: upstream has no host that runs code of different trust in one VM's environments.
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 8884f69..32cf71b 100644
+index 2789787..8e4ca7d 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -401,6 +401,16 @@ LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);
+@@ -399,6 +399,16 @@ typedef struct lua_WorkCounters
+ LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);
+ // marks the Luau function at idx and every function defined in it as the host's own (not counted as script work)
  LUA_API void lua_setworkexempt(lua_State* L, int idx);
- // counts host calls for the script below the native function that asks, as if it had called exempt functions (a datatype operation served natively)
- LUA_API void lua_workhostcalls(lua_State* L, int calls);
 +// whether the value at idx is a Luau function a host marked as its own (lua_setworkexempt)
 +LUA_API int lua_isworkexempt(lua_State* L, int idx);
 +
@@ -33,10 +33,10 @@ index 8884f69..32cf71b 100644
  // the instructions that called it already count more than Studio spent on the whole operation)
  LUA_API void lua_workhostnanos(lua_State* L, int nanos);
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 9d5ff4a..f897b96 100644
+index 9a915e8..b70a1bd 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
-@@ -1620,6 +1620,12 @@ void lua_setworkexempt(lua_State* L, int idx)
+@@ -1610,6 +1610,12 @@ void lua_setworkexempt(lua_State* L, int idx)
      setworkexempt(L, clvalue(o)->l.p);
  }
  
@@ -46,9 +46,9 @@ index 9d5ff4a..f897b96 100644
 +    return isLfunction(o) && (clvalue(o)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) != 0;
 +}
 +
- void lua_workhostcalls(lua_State* L, int calls)
+ void lua_workhostnanos(lua_State* L, int nanos)
  {
-     if (L->global->workoff)
+     // (also for a constructor the engine's wrapper calls for a script: the host's work for a script)
 diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
 index d8b746f..a211e5b 100644
 --- a/luau/VM/src/lbaselib.cpp

@@ -4,7 +4,6 @@ use super::*;
 use crate::lua::convert;
 use crate::lua::curve_keys::LFloatCurveKey;
 use crate::lua::curve_keys;
-use crate::lua::instance_value;
 use crate::services::getter;
 use glam::Affine3A;
 use mlua::prelude::*;
@@ -13,6 +12,7 @@ use std::rc::Rc;
 use super::super::clip::EngineTree;
 use super::super::curve::FloatKey;
 use super::super::curve::RotationKey;
+use crate::lua::instance_value;
 
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
@@ -286,5 +286,5 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(values([convert::to_lua(lua, engine, &crate::world::frame::cframe_value(&rotation))?]))
     }));
 
-    install_value_curves(&reflection, behaviors);
+    install_value_curves(&add, behaviors);
 }

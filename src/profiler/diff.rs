@@ -16,7 +16,8 @@ use serde_json::Value as Json;
 
 use super::json_writer::{JsonWriter, json_struct};
 
-fn load(dir: &Path) -> Result<Json, String> {
+/// A profile directory's profile.json (or the file itself)
+pub(crate) fn load(dir: &Path) -> Result<Json, String> {
     let path = if dir.is_file() { dir.to_path_buf() } else { dir.join("profile.json") };
     let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
@@ -34,7 +35,7 @@ fn change(before: f64, after: f64) -> String {
     format!("{:+.1} %", delta / before * 100.0)
 }
 
-fn bytes(value: f64) -> String {
+pub(crate) fn bytes(value: f64) -> String {
     let sign = if value < 0.0 { "-" } else { "" };
     let value = value.abs();
     if value >= 1024.0 * 1024.0 {
@@ -78,7 +79,6 @@ impl Figure {
         match self.unit {
             "bytes" => bytes(value),
             "ms" => format!("{value:.3} ms"),
-            "%" => format!("{value:.1} %"),
             "ratio" => format!("{value:.2}"),
             "share" => format!("{:.1} %", value * 100.0),
             _ => format!("{value:.0}"),
@@ -492,15 +492,9 @@ fn last_snapshot(profile: &Json) -> Option<&Json> {
     profile["heap"]["snapshots"].as_array().and_then(|snapshots| snapshots.last())
 }
 
-/// A snapshot's reachable heap and its garbage not swept yet: (reachable bytes, reachable objects, garbage bytes, whether
-/// the profile counted them apart). A profile from before has only its walk's unreachable objects, which counted the
-/// names only function prototypes hold as garbage: its reachable heap is estimated as the rest.
-fn heap_split(snapshot: &Json) -> (f64, f64, f64, bool) {
-    if snapshot["reachable"].is_object() {
-        return (num(&snapshot["reachable"]["bytes"]), num(&snapshot["reachable"]["count"]), num(&snapshot["unswept"]["bytes"]), true);
-    }
-    let unreachable = &snapshot["unreachable"];
-    (num(&snapshot["object_bytes"]) - num(&unreachable["bytes"]), num(&snapshot["objects"]) - num(&unreachable["count"]), num(&unreachable["bytes"]), false)
+/// A snapshot's reachable heap and its garbage not swept yet: (reachable bytes, reachable objects, garbage bytes)
+fn heap_split(snapshot: &Json) -> (f64, f64, f64) {
+    (num(&snapshot["reachable"]["bytes"]), num(&snapshot["reachable"]["count"]), num(&snapshot["unswept"]["bytes"]))
 }
 
 /// A timeline's work a frame (mean, worst), host time a frame (mean; None when a kind slowed the run and no cpu pass filled it in)
@@ -784,11 +778,6 @@ fn diff_headline(before: &Json, after: &Json, versions: (u64, u64), same_version
     }
     if let (Some(b), Some(a)) = (last_snapshot(before), last_snapshot(after)) {
         let (b_heap, a_heap) = (heap_split(b), heap_split(a));
-        for (side, split) in [("before", &b_heap), ("after", &a_heap)] {
-            if !split.3 {
-                notes.push(format!("the {side} profile is from an r-engine that did not count reachable memory apart: its reachable heap is estimated, and its own objects and heap by type hold garbage"));
-            }
-        }
         // (the reachable heap is what a full collection keeps; the garbage not swept yet depends on where the collector's
         // cycle stood when the run ended, so it is shown apart and never added in)
         add("reachable heap at the end", b_heap.0, a_heap.0, "bytes");
@@ -855,8 +844,7 @@ fn diff_headline(before: &Json, after: &Json, versions: (u64, u64), same_version
     if before["run"]["frames"] != after["run"]["frames"] {
         let _ = writeln!(text, "note: the runs ran {} and {} frames; compare per-frame figures", before["run"]["frames"], after["run"]["frames"]);
     }
-    // (by the harness's contents: two copies of one harness in other folders are the same harness)
-    // (by content where both profiles hashed it, else by the files' names)
+    // (by content where both profiles hashed it, so copies in two folders are one harness, else by the files' names)
     let name = |profile: &Json| profile["run"]["harness"].as_str().map(|path| Path::new(path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()).unwrap_or_default();
     let differ = match (harness_identity(before), harness_identity(after)) {
         (Some((true, b)), Some((true, a))) => (b != a).then_some("their contents differ"),
@@ -1037,9 +1025,9 @@ fn diff_lines(before: &Json, after: &Json, same_version: bool, top: usize, text:
 #[inline(never)]
 fn diff_caches_and_types(before: &Json, after: &Json, same_version: bool, top: usize, text: &mut String) -> (Vec<(&'static str, String, f64, f64, f64, f64)>, Vec<(&'static str, String, f64, f64)>) {
     // caches
-    // (r-engine's own caches are profile.json's emulator.caches; a profile before that has them as r_engine_caches)
+    // (r-engine's own caches are profile.json's emulator.caches)
     let rates = |profile: &Json, path: &str| -> FxHashMap<String, (f64, f64)> {
-        let rows = if path == "r_engine_caches" && profile["emulator"]["caches"].is_array() { &profile["emulator"]["caches"] } else { &profile[path] };
+        let rows = if path == "emulator" { &profile[path]["caches"] } else { &profile[path] };
         rows.as_array()
             .or_else(|| rows["by_kind"].as_array())
             .into_iter()
@@ -1059,7 +1047,7 @@ fn diff_caches_and_types(before: &Json, after: &Json, same_version: bool, top: u
             .collect()
     };
     let mut cache_rows: Vec<(&'static str, String, f64, f64, f64, f64)> = Vec::new();
-    let cache_groups: &[(&str, &str)] = if same_version { &[("Luau inline caches", "luau_caches"), ("r-engine's own caches (the emulator's)", "r_engine_caches")] } else { &[] };
+    let cache_groups: &[(&str, &str)] = if same_version { &[("Luau inline caches", "luau_caches"), ("r-engine's own caches (the emulator's)", "emulator")] } else { &[] };
     for &(title, path) in cache_groups {
         let (b, a) = (rates(before, path), rates(after, path));
         let mut names: Vec<&String> = b.keys().chain(a.keys()).collect();
@@ -1179,11 +1167,6 @@ pub fn write(before: &Json, after: &Json, top: usize, out: &Path) -> (String, Re
     (text, written)
 }
 
-/// A profile directory's profile.json (or the file itself)
-pub fn load_profile(dir: &Path) -> Result<Json, String> {
-    load(dir)
-}
-
 /// `r-engine profile report <dir>`: the summary of a profile directory printed again, and its report page rewritten from its
 /// profile.json (a page made by an older build gets this build's page)
 pub fn report_cli(args: &[String]) -> i32 {
@@ -1248,8 +1231,7 @@ fn html(data: &str) -> String {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>r-engine profile diff</title>
 <style>
 :root { color-scheme: light; --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781; --grid: #e1e0d9; --ring: rgba(11,11,11,0.10); --less: #2a78d6; --more: #e34948; --mid: #f0efec; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a; --ring: rgba(255,255,255,0.10); --less: #3987e5; --more: #e66767; --mid: #383835; } }
-:root[data-theme="dark"] { color-scheme: dark; --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a; --ring: rgba(255,255,255,0.10); --less: #3987e5; --more: #e66767; --mid: #383835; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a; --ring: rgba(255,255,255,0.10); --less: #3987e5; --more: #e66767; --mid: #383835; } }
 * { box-sizing: border-box; } body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; } h1 { font-size: 20px; margin: 0 0 6px; } h2 { font-size: 16px; margin: 26px 0 8px; }
 .lead { color: var(--ink-2); margin: 0 0 10px; } .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 10px; overflow-x: auto; }

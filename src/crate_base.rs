@@ -72,6 +72,8 @@ pub mod launch {
     #[allow(unused_imports)] pub(crate) use crate::launch::in_base::absolute;
 }
 pub mod lua {
+    #[doc(hidden)]
+    pub mod in_base;
     pub mod modules {
         #[doc(hidden)]
         pub mod in_base;
@@ -87,6 +89,7 @@ pub mod lua {
         pub mod in_base;
         #[allow(unused_imports)] pub(crate) use crate::lua::raw::in_base::INSTANCE_TAG;
     }
+    #[allow(unused_imports)] pub(crate) use crate::lua::in_base::script_frame;
 }
 pub mod luau_profile;
 pub mod lune_json;
@@ -125,6 +128,10 @@ pub mod scheduler {
     #[allow(unused_imports)] pub(crate) use crate::value::Value;
 }
 pub mod services {
+    pub mod encoding {
+        #[doc(hidden)]
+        pub mod digest;
+    }
     pub mod reflection_data {
         #[doc(hidden)]
         pub mod in_base;

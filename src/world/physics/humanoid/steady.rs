@@ -23,9 +23,9 @@ pub struct Rider {
     pub turning: Option<usize>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Default, PartialEq)]
 #[doc(hidden)]
-pub enum Mode { Ordinary, Advance, Verify }
+pub enum Mode { Ordinary, #[default] Advance, Verify }
 
 #[derive(Clone, Copy)]
 #[doc(hidden)]
@@ -44,6 +44,7 @@ impl BodyState {
     }
 }
 
+#[derive(Default)]
 #[doc(hidden)]
 pub struct Steady {
     #[doc(hidden)]
@@ -59,15 +60,6 @@ pub struct Steady {
 }
 
 impl Steady {
-    pub fn new() -> Self {
-        let mode = match crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_STEADY).as_deref() {
-            Some("0" | "off") => Mode::Ordinary,
-            Some("verify") => Mode::Verify,
-            _ => Mode::Advance,
-        };
-        Self { mode, frame: None, riders: Vec::new(), expected: Vec::new(), verified_frames: 0 }
-    }
-
     pub fn first_emission(&mut self, frame: u64) -> bool {
         if self.mode == Mode::Ordinary || self.frame == Some(frame) { return false; }
         self.frame = Some(frame);

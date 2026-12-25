@@ -193,17 +193,15 @@ pub fn install(engine: &Rc<Engine>) {
 
     // Attachment: the old axis methods are the Axis and SecondaryAxis properties; GetConstraints the constraints that name it
     for (text, property) in [("GetAxis", "Axis"), ("GetSecondaryAxis", "SecondaryAxis")] {
-        let key = property;
         add(attachment, text, method(move |lua, engine, id, _| {
-            let key = LuaValue::String(lua.create_string(key)?);
+            let key = LuaValue::String(lua.create_string(property)?);
             Ok(values([crate::lua::instance::get(lua, engine, id, &key)?]))
         }));
     }
     for (text, property) in [("SetAxis", "Axis"), ("SetSecondaryAxis", "SecondaryAxis")] {
-        let key = property;
         add(attachment, text, method(move |lua, engine, id, args| {
             vector_argument(engine, args, 1)?;
-            let key = LuaValue::String(lua.create_string(key)?);
+            let key = LuaValue::String(lua.create_string(property)?);
             crate::lua::instance::assign(lua, engine, id, &key, args.get(1))?;
             Ok(none())
         }));
@@ -236,7 +234,7 @@ pub fn install(engine: &Rc<Engine>) {
     // tools/parity/probes/studio_attachment_reads.luau): each end's part is the BasePart its attachment hangs in, through any Bones between them, and its C the attachment's
     // frame in that part's space (an attachment at -1 in a Bone at 4 reads C1.X 3); with no attachment there, nil and the
     // identity ([`attachment_end`]).
-    if let (Some(animation), Some(cframe), true) = (class("AnimationConstraint"), name("CFrame"), animation_reads()) {
+    if let (Some(animation), Some(cframe)) = (class("AnimationConstraint"), name("CFrame")) {
         for (part, offset, attachment) in [("Part0", "C0", "Attachment0"), ("Part1", "C1", "Attachment1")] {
             let (Some(part), Some(offset), Some(attachment)) = (name(part), name(offset), name(attachment)) else { continue };
             behaviors.add_getter(animation, part, getter(move |lua, engine, id| {

@@ -14,7 +14,7 @@ use std::rc::Rc;
 ///   again included (measured, a 0.747 client and server: tools/parity/probes/callback_threads.luau);
 /// - with the memory category of the thread that set the callback, as that thread has it now, at every run;
 /// - an error it raises before it first yields is logged as an uncaught error is, with its own frames as the stack (scheduler.rs
-///   report_callback_error, charged), and one raised after a yield is not.
+///   report_callback_error_on, charged), and one raised after a yield is not.
 ///
 /// Its outcome, packed as `table.pack(xpcall(...))` packs one, goes to `Finished`: now when it returns or raises without
 /// yielding, else when its thread ends (scheduler.rs ThreadEnd::Invoke). A callback that coroutine.yields never ends, so its
@@ -50,7 +50,7 @@ fn start_own(
         (held, began, kept_thread)
     };
     let reused = kept_thread.and_then(|thread| super::super::globals::reuse_thread(lua, &thread, callback).then_some(thread));
-    let categories_active = super::super::globals::memory_categories_active();
+    let categories_active = super::super::globals::memory_categories_set();
     let thread = match reused {
         Some(thread) => {
             if categories_active {
@@ -85,13 +85,12 @@ fn start_own(
     Ok((held, began, thread, crossed, ran))
 }
 
-#[allow(clippy::too_many_arguments)]
 #[doc(hidden)]
-pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFunction, finished: LuaFunction, args: LuaMultiValue, nested: bool, current: &dyn Fn() -> bool) -> LuaResult<()> {
-    let (held, began, thread, crossed, ran) = start_own(lua, engine, &target, &callback, args, nested)?;
+pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFunction, finished: LuaFunction, args: LuaMultiValue, current: &dyn Fn() -> bool) -> LuaResult<()> {
+    let (held, began, thread, _, ran) = start_own(lua, engine, &target, &callback, args, false)?;
     match ran {
         crate::scheduler::Ran::Yielded => {
-            engine.state.borrow_mut().sched.await_end(&thread, crate::scheduler::ThreadEnd::Invoke { finished, crossed });
+            engine.state.borrow_mut().sched.await_end(&thread, crate::scheduler::ThreadEnd::Invoke { finished });
             Ok(())
         }
         outcome => {
@@ -103,7 +102,7 @@ pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFu
                     unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
                 }
             }
-            finished.call(crate::scheduler::pack_outcome_for(lua, outcome, crossed)?)
+            finished.call(crate::scheduler::pack_outcome_for(lua, outcome)?)
         }
     }
 }

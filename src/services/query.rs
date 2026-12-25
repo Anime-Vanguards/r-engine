@@ -18,7 +18,7 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Behaviors, method, values};
-use crate::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise_plain, typeof_value}, project};
+use crate::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise, typeof_value}, project};
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::query::in_kinds;
@@ -788,7 +788,7 @@ pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, li
     project::materialize_deep(engine, scope);
     let mut result = match query_descendants(lua, engine, scope, list) {
         Ok((result, _)) => result,
-        Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
+        Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise(message),
         Err(error) => return Err(error.into()),
     };
     let mut seen = rustc_hash::FxHashSet::default();
@@ -824,34 +824,29 @@ pub(super) fn compared(list: &[Selector]) -> (bool, Vec<String>, Vec<String>) {
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(base) = reflection.class_id("Instance") else { return };
-    let cache: Rc<RefCell<crate::value::TextMap<Vec<u8>, Rc<Query>>>> = Rc::default();
-    let query = {
-        let cache = cache.clone();
-        move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
-            project::materialize_deep(engine, id);
-            let cached = cache.borrow().get(text).cloned();
-            let query = match cached {
-                Some(query) => query,
-                None => {
-                    let query = match Query::parse_bytes(text) {
-                        Ok(query) => Rc::new(query),
-                        Err(error) => return raise_plain(error.message),
-                    };
-                    cache.borrow_mut().insert(text.to_vec(), query.clone());
-                    query
-                }
-            };
-            match query_descendants(lua, engine, id, &query.selectors) {
-                Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
-                // (a comparison Studio does not support raises its own text, with no position)
-                Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
-                Err(error) => Err(error.into()),
+    let cache: RefCell<crate::value::TextMap<Vec<u8>, Rc<Query>>> = RefCell::default();
+    let query = move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
+        project::materialize_deep(engine, id);
+        let cached = cache.borrow().get(text).cloned();
+        let query = match cached {
+            Some(query) => query,
+            None => {
+                let query = match Query::parse_bytes(text) {
+                    Ok(query) => Rc::new(query),
+                    Err(error) => return raise(error.message),
+                };
+                cache.borrow_mut().insert(text.to_vec(), query.clone());
+                query
             }
+        };
+        match query_descendants(lua, engine, id, &query.selectors) {
+            Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
+            // (a comparison Studio does not support raises its own text, with no position)
+            Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise(message),
+            Err(error) => Err(error.into()),
         }
     };
-    let query = Rc::new(query);
     if let Some(name) = reflection.name_id("QueryDescendants") {
-        let query = query.clone();
         behaviors.add_method(base, name, method(move |lua, engine, id, args| {
             let text = selector(lua, engine, args)?;
             // (the call's own touch of the root says whether it was cold)

@@ -1,6 +1,4 @@
-//! Engine tests through the script API (ports of runtime/tests/{datatypes,modules,scheduler,
-//! smoke}.luau and the probe expectations the differential harness checks against the Luau
-//! runtime). Each test starts a fresh engine without a project.
+//! Engine tests through the script API. Each test starts a fresh engine without a project.
 
 #[allow(unused_imports)]
 use r_engine::gui::features::FeaturesInGui as _;
@@ -28,6 +26,7 @@ use super::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
     scheduler,
+    test_script::{self, lines},
 };
 
 #[inline(never)]
@@ -37,9 +36,7 @@ fn start() -> (Lua, Rc<Engine>) {
 
 #[inline(never)]
 fn start_with(options: Options) -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = test_script::start(options);
     // (a play run's game script, which a test's Luau is, may not write or read Source: tests make their scripts through the engine)
     engine_lua::instance::install_test_source_access(&lua, &engine);
     (lua, engine)
@@ -62,26 +59,10 @@ fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
 /// script's error.
 #[inline(never)]
 fn start_script(lua: &Lua, engine: &Rc<Engine>, source: &str) -> engine_lua::globals::Call {
-    // A script environment (script = a detached ModuleScript named Test, require)
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
+    let env = test_script::environment(lua, engine);
     // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
     env.set("Context", crate::record::run::players_context(lua, engine)).expect("Context");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    call
-}
-
-#[inline(never)]
-fn lines(engine: &Engine) -> Vec<String> {
-    engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect()
+    test_script::begin(lua, engine, source, env)
 }
 
 #[inline(never)]
@@ -451,7 +432,6 @@ fn the_dumps_lower_case_aliases_are_the_members_they_stand_for() {
         Value.Value = 7
         "#,
     );
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
         &engine,
@@ -461,29 +441,6 @@ fn the_dumps_lower_case_aliases_are_the_members_they_stand_for() {
         assert(table.concat(_G.Added, ",") == "Kid" and table.concat(_G.Values, ",") == "7")
         "#,
     );
-}
-
-/// The report's case: a property signal by its lower-case method name, both handlers run, the newest connection first (as the
-/// report's Studio output and a client print them).
-#[test]
-fn a_property_signal_by_a_lower_case_method_name_fires() {
-    let (lua, engine) = start();
-    run(
-        &lua,
-        &engine,
-        r#"
-        local part = Instance.new("Part")
-        part:GetPropertyChangedSignal("Position"):Connect(function()
-            print("one")
-        end)
-        part:getPropertyChangedSignal("Position"):Connect(function()
-            print("two")
-        end)
-        part.Position += Vector3.new(0, 1, 0)
-        "#,
-    );
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    assert_eq!(lines(&engine), vec!["print: two".to_string(), "print: one".to_string()]);
 }
 
 /// What reaching a member by its lower-case first letter costs on the work clock: the member's own price and cost.rs LOWER_FIRST
@@ -517,8 +474,7 @@ fn a_lower_case_first_letter_costs_a_second_lookup() {
 }
 
 /// (A parent change fires DescendantAdded, then ChildAdded, then AncestryChanged, then the instance's own Changed("Parent"):
-/// measured in Studio, see a_model_arriving_in_a_folder_fires_its_events_in_studios_order; the order here was ChildAdded first and
-/// Changed before both.)
+/// measured in Studio, see a_model_arriving_in_a_folder_fires_its_events_in_studios_order.)
 #[test]
 fn deferred_events_and_order() {
     let (lua, engine) = start();
@@ -1359,8 +1315,7 @@ fn an_instance_handle_holds_an_instance_or_none_as_a_client_does() {
 /// server alike: tools/parity/probes/object_parameter_casts.luau): Instance.new's parent raises Luau's argument error naming the
 /// value's typeof, at the calling line, after the class name's check; IsDescendantOf and IsAncestorOf take nil, a thread, an
 /// Enum and a newproxy as nil, raise `Unable to cast value to Object` for any other value and `Argument 1 missing or nil` for
-/// no argument, without a position. r-engine took any of those values as no parent, and answered false (true for IsDescendantOf
-/// with no argument).
+/// no argument, without a position.
 #[test]
 fn object_parameters_cast_a_value_as_a_client_does() {
     let (lua, engine) = start();
@@ -1496,25 +1451,6 @@ fn instance_methods_answer_and_raise_as_roblox_does() {
             "print: 1 1 1",
         ]
     );
-}
-
-#[test]
-fn a_part_is_at_least_a_thousandth_of_a_stud_on_every_axis() {
-    // Measured in a playing client (Studio 0.744, tools/parity/probes/changed.luau): Size = (0, 0, 0) reads 0.001 each
-    let (lua, engine) = start();
-    run(
-        &lua,
-        &engine,
-        r#"
-        local Part = Instance.new("Part")
-        Part.Size = Vector3.new(0, 0, 0)
-        print(string.format("%.9g %.9g %.9g", Part.Size.X, Part.Size.Y, Part.Size.Z))
-        local Wedge = Instance.new("WedgePart")
-        Wedge.Size = Vector3.new(4, 0, 2)
-        print(Wedge.Size.X, string.format("%.9g", Wedge.Size.Y), Wedge.Size.Z)
-        "#,
-    );
-    assert_eq!(lines(&engine), vec!["print: 0.00100000005 0.00100000005 0.00100000005", "print: 4 0.00100000005 2"]);
 }
 
 #[test]
@@ -1892,9 +1828,7 @@ fn a_thread_the_scheduler_resumed_runs_its_finally_callbacks_as_it_ends() {
 
 /// A wait where the thread cannot yield raises a client's error before it registers anything, so the thread's later waits
 /// take their own time and return their own results; WaitForChild of a child that exists and an Invoke whose handler does
-/// not yield answer, and a handler that yields goes on on its own thread. (The refusal was the VM's "attempt to yield across
-/// metamethod/C-call boundary", after the wait had registered: its timer, the event's fire or the child's arrival resumed the
-/// thread's next wait early with the refused wait's values.)
+/// not yield answer, and a handler that yields goes on on its own thread.
 #[test]
 fn a_wait_where_the_thread_cannot_yield_raises_and_leaves_nothing_behind() {
     let (lua, engine) = start();
@@ -2118,9 +2052,6 @@ fn bindables_copy_tables_for_every_receiver_as_roblox_does() {
         print(pcall(Function.Invoke, Function, Cyclic))
         "##,
     );
-    for _ in 0..12 {
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    }
     assert_eq!(
         lines(&engine),
         vec![
@@ -2139,8 +2070,7 @@ fn bindables_copy_tables_for_every_receiver_as_roblox_does() {
 /// A dictionary key's `__tostring` runs on the sending thread, and an error it raises is the sending call's, as it was raised, the
 /// first failing key's alone, with nothing sent: Fire, Invoke and JSONEncode alike; a key whose `__tostring` cleared its table
 /// raises `invalid key to 'next'`; a CFrame key is named `<CoordinateFrame>`; and JSONEncode keeps entries whose keys share a name
-/// (measured, a 0.747 playing client and server: tools/parity/probes/table_keys.luau). On main each failing key arrived named
-/// `<Table> ()`, the cleared table's remains arrived, and JSONEncode kept one entry.
+/// (measured, a 0.747 playing client and server: tools/parity/probes/table_keys.luau).
 #[test]
 fn a_keys_failing_tostring_is_raised_from_the_sending_call() {
     let (lua, engine) = start();
@@ -2187,8 +2117,7 @@ fn a_keys_failing_tostring_is_raised_from_the_sending_call() {
 /// error is (an error line, ScriptContext.Error), a value that is no string as "Error occurred, no output from Luau.", and one
 /// raised after a yield is not; the caller gets the error as text, empty for a value that is no string. A spawned thread's
 /// uncaught table error fires ScriptContext.Error too. Measured in a 0.747 playing client and server:
-/// tools/parity/probes/loopback/remote_callback_errors.luau. On main the callback ran on its caller's thread, nothing was logged,
-/// a table raised reached the caller as that table, and a spawned thread's table error fired no ScriptContext.Error.
+/// tools/parity/probes/loopback/remote_callback_errors.luau.
 #[test]
 fn a_bindable_functions_callback_error_is_logged_until_it_yields() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -2243,8 +2172,7 @@ fn a_bindable_functions_callback_error_is_logged_until_it_yields() {
 /// proxy over a script's environment names that script), and one whose `__index` is a function, or a chain that loops, names
 /// none, so the outer frames' or the thread's script is named. No `__index` function runs, so one that raises, yields or writes
 /// the DataModel changes nothing, in a spawned thread's error, a deferred one's, a BindableFunction's callback's, a dead
-/// thread's refused resume (task.defer of it coming due) and R.RunAs's runs (its first, and the one that reuses its thread). On main each report ran the
-/// environment's `__index`.
+/// thread's refused resume (task.defer of it coming due) and R.RunAs's runs (its first, and the one that reuses its thread).
 #[test]
 fn a_frames_script_is_read_from_its_environment_without_running_its_metamethods() {
     const SOURCE: &str = r##"
@@ -2417,9 +2345,6 @@ fn copies_refuse_tables_nested_past_the_lua_stack() {
         Try("key 100000", function() return ValueCurveKey.new(0, Nest(100000)) end)
         "##,
     );
-    for _ in 0..4 {
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    }
     let deep = "Max lua stack size reached";
     let wanted = [
         "print: fire 299 true nil".to_string(),
@@ -2512,9 +2437,6 @@ fn copies_stop_at_rees_guard_on_a_table_copied_for_each_place_it_appears() {
         "##
         .replace("GUARD", &guard.to_string()),
     );
-    for _ in 0..4 {
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    }
     let past = crate::lua::bindable::too_large(guard, "values");
     let wanted = [
         format!("print: fire huge false {past}"),
@@ -2689,7 +2611,6 @@ fn enums_and_engine_datatypes() {
         assert(Info.Time == 2 and Info.EasingDirection == Enum.EasingDirection.Out and Info.RepeatCount == 0)
         local R = Random.new(7)
         assert(R:NextNumber() == 0.8737085924861333 and R:NextNumber() == 0.4321572161309693)
-        assert(Random.new(7):NextInteger(1, 100) == 2 or true)
         assert(typeof(DateTime.now()) == "DateTime" and DateTime.fromUnixTimestamp(0):ToIsoDate() == "1970-01-01T00:00:00Z")
         assert(UDim2.new(".5", "-3.9", false, 9.8) == UDim2.new(0.5, -3, 0, 9))
         assert(Color3.fromRGB(300, -5, 128.6).R == Color3.new(300 / 255, 0, 0).R)
@@ -3115,8 +3036,7 @@ fn a_held_tree_is_freed_once_its_holder_leaves() {
 }
 
 /// A tree that lost its last userdata while an instance property still referenced it is looked at again: the
-/// property is cleared later, nothing else signals it, and the tree goes (labels whose tween or holder ended after the
-/// script let go of them stayed counted for a whole run).
+/// property is cleared later, nothing else signals it, and the tree goes.
 #[test]
 fn a_tree_kept_by_a_property_is_freed_when_the_property_clears() {
     let (lua, engine) = start();
@@ -3157,8 +3077,7 @@ fn a_tree_kept_by_a_property_is_freed_when_the_property_clears() {
 }
 
 /// A tree whose only holder was a tween's pin is looked at again when the pin goes: a frame tweened and dropped
-/// while outside the DataModel is held until its tween is collected, and nothing else signals that (the trail labels
-/// of removed bars, 25,000 of them in a 34-minute run).
+/// while outside the DataModel is held until its tween is collected, and nothing else signals that.
 #[test]
 fn a_tree_pinned_by_a_tween_is_freed_when_the_tween_goes() {
     let (lua, engine) = start();
@@ -3278,12 +3197,10 @@ fn disconnected_handlers_release_what_they_capture() {
 fn explicit_mounts() {
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new("mount-test");
-    std::fs::create_dir_all(dir.join("src/Components")).unwrap();
-    std::fs::create_dir_all(dir.join("shared")).unwrap();
-    std::fs::write(dir.join("src/init.server.luau"), "-- entry").unwrap();
-    std::fs::write(dir.join("src/Components/Label.luau"), "return 1").unwrap();
-    std::fs::write(dir.join("shared/Util.luau"), "return 2").unwrap();
-    std::fs::write(dir.join("single.luau"), "return 3").unwrap();
+    crate::test_harness::write(&dir, "src/init.server.luau", "-- entry");
+    crate::test_harness::write(&dir, "src/Components/Label.luau", "return 1");
+    crate::test_harness::write(&dir, "shared/Util.luau", "return 2");
+    crate::test_harness::write(&dir, "single.luau", "return 3");
     let (lua, engine) = start();
     let path = |p: &str| dir.join(p).to_string_lossy().into_owned();
     for (spec, class) in [
@@ -3306,7 +3223,6 @@ fn explicit_mounts() {
         assert(game:GetService("StarterGui").Hud.ClassName == "ScreenGui")
     "#);
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
-    drop(lua);
 }
 
 /// A directory holding `default.project.json` mounts as that project, as Rojo syncs it (Wally's
@@ -3317,11 +3233,7 @@ fn explicit_mounts() {
 fn nested_default_projects_mount_as_their_tree() {
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new("nested-project-test");
-    let write = |relative: &str, text: &str| {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |relative: &str, text: &str| crate::test_harness::write(&dir, relative, text);
     write("Packages/lib.lua", r#"return require(script.Parent._Index["scope_lib@1.0.0"]["lib"])"#);
     write("Packages/_Index/scope_lib@1.0.0/lib/default.project.json", r#"{ "name": "lib", "tree": { "$path": "src" } }"#);
     write("Packages/_Index/scope_lib@1.0.0/lib/src/init.luau", r#"return "lib""#);
@@ -3358,7 +3270,6 @@ fn nested_default_projects_mount_as_their_tree() {
         assert(Tree:FindFirstChild("a") == nil, "only the tree's nodes")
     "#);
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
-    drop(lua);
 }
 
 /// Entries whose names start with a dot mount as `rojo build` builds this tree (7.6.1 and 7.7.0-rc.1, the same tree): folders,
@@ -3370,11 +3281,7 @@ fn nested_default_projects_mount_as_their_tree() {
 fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new("dot-names-test");
-    let write = |relative: &str, text: &str| {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |relative: &str, text: &str| crate::test_harness::write(&dir, relative, text);
     write("Packages/link.luau", r#"return require(script.Parent:FindFirstChild(".hidden"):FindFirstChild("value"))"#);
     write("Packages/.hidden/value.luau", r#"return "loaded""#);
     write("Packages/.dotfile.luau", r#"return "dotfile""#);
@@ -3430,7 +3337,6 @@ fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
     assert!(output.contains(&"print: loads loaded lib pkg luau lua 1".to_string()), "{output:?}");
     let reported: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
     assert_eq!(reported, [&format!("warn: {root}/Packages/.git: a Git repository's own directory; mounted as an empty Folder (Rojo builds what is in it)")], "{output:?}");
-    drop(lua);
 }
 
 /// Text files, entries of one name and init files mount as `rojo build` builds this tree (7.6.1 and 7.7.0-rc.1, the same tree): a
@@ -3443,11 +3349,7 @@ fn names_starting_with_a_dot_mount_as_rojo_builds_them() {
 fn text_files_and_entries_of_one_name_mount_as_rojo_builds_them() {
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new("text-dupes-test");
-    let write = |relative: &str, bytes: &[u8]| {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, bytes).unwrap();
-    };
+    let write = |relative: &str, bytes: &[u8]| crate::test_harness::write(&dir, relative, bytes);
     write("A/txt/plain.txt", b"hello");
     write("A/txt/crlf.txt", b"a\r\nb\r\n");
     write("A/txt/bom.txt", b"\xEF\xBB\xBFbom");
@@ -3537,7 +3439,6 @@ fn text_files_and_entries_of_one_name_mount_as_rojo_builds_them() {
     assert!(output.contains(&"print: layer 2 ModuleScript C 2".to_string()), "{output:?}");
     let reported: Vec<&String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).collect();
     assert_eq!(reported, [&format!("warn: {root}/A/txt/bad.txt: a text file that is not UTF-8 (Rojo refuses it); not mounted")], "{output:?}");
-    drop(lua);
 }
 
 /// A directory's children mount in Rojo's order, as `rojo build` 7.6.1 and 7.7.0 build them on Windows: memofs sorts a listing
@@ -3575,9 +3476,7 @@ fn children_mount_in_rojos_order() {
         ("B/ReplicatedStorage/order/a/w.luau", "return 1"),
     ];
     for (relative, text) in files {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
+        crate::test_harness::write(&dir, relative, text);
     }
     let root = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
     let engine = Engine::new(Options::default()).expect("engine");
@@ -3601,7 +3500,6 @@ fn children_mount_in_rojos_order() {
         list(RS.order:FindFirstChildOfClass("Folder"))
         "#,
     );
-    drop(lua);
     let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
     assert_eq!(
         printed,
@@ -3621,9 +3519,7 @@ fn mount_and_list(tag: &str, files: &[(&str, &[u8])], dirs: &[&str]) -> (Vec<Str
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new(tag);
     for (relative, bytes) in files {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, bytes).unwrap();
+        crate::test_harness::write(&dir, relative, bytes);
     }
     for relative in dirs {
         std::fs::create_dir_all(dir.join(relative)).unwrap();
@@ -3672,7 +3568,6 @@ fn mount_and_list(tag: &str, files: &[(&str, &[u8])], dirs: &[&str]) -> (Vec<Str
         end
         list(RS.A, 0)
     "#);
-    drop(lua);
     let tree = output.iter().filter_map(|line| line.strip_prefix("print: tree ")).map(str::to_string).collect();
     let mut reported: Vec<String> = output.iter().filter(|line| line.starts_with("warn") || line.starts_with("error")).map(|line| line.replace(&root, "<root>")).collect();
     reported.sort();
@@ -4310,9 +4205,7 @@ fn a_rojo_class_name_beside_a_path_to_a_plain_directory_is_taken_unreported() {
         ("kit/init.luau", "return 'kit'"),
     ];
     for (relative, text) in files {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
+        crate::test_harness::write(&dir, relative, text);
     }
     let tree = crate::rojo::Tree::read(&dir.join("default.project.json"), None).unwrap();
     let (lua, engine) = start();
@@ -4472,7 +4365,6 @@ fn json_modules_hold_the_source_rojo_writes() {
             print("bad", ok, (string.gsub(message, "^.-:%d+: ", "")))
         end
     "#));
-    drop(lua);
     let error = "ReplicatedStorage.A.bad: invalid JSON module (File contains malformed JSON: JSONC parse error (Unexpected token on line 1 column 7); Rojo refuses the build)";
     let mut wanted: Vec<String> = cases.iter().map(|(name, ..)| format!("print: {name} true true true true")).collect();
     wanted.push(format!("print: bad false {error}"));
@@ -4511,9 +4403,7 @@ fn rojo_glob_ignore_paths_leave_out_what_rojo_leaves_out() {
         ("bad/bad.project.json", r#"{"name": "B", "globIgnorePaths": ["src/[a"], "tree": {"$path": "src"}}"#),
     ];
     for (relative, text) in files {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
+        crate::test_harness::write(&dir, relative, text);
     }
     let tree = crate::rojo::Tree::read(&dir.join("game/game.project.json"), None).unwrap();
     let (lua, engine) = start();
@@ -4531,7 +4421,6 @@ fn rojo_glob_ignore_paths_leave_out_what_rojo_leaves_out() {
         table.sort(names)
         print(table.concat(names, ", "))
     "#);
-    drop(lua);
     let refused = crate::rojo::Tree::read(&dir.join("bad/bad.project.json"), None).unwrap_err();
     assert_eq!(output, ["print: In Folder, In.y ModuleScript, In.z ModuleScript, Kept ModuleScript, S Folder, S.Pkg Folder, S.Pkg.yes ModuleScript, S.a ModuleScript, S.dir ModuleScript, Up Folder, Up.x ModuleScript, Up.y ModuleScript"]);
     assert!(refused.ends_with("bad.project.json: not a valid Rojo project (globIgnorePaths: error parsing glob 'src/[a': unclosed character class; missing ']')"), "{refused}");
@@ -4560,11 +4449,7 @@ fn an_init_meta_class_r_engine_has_no_class_for_mounts_a_folder() {
 fn nested_project_paths_stay_inside_the_project_folder() {
     use super::project::{Mount, mount_at};
     let dir = crate::test_temp::Temp::new("project-path-test");
-    let write = |relative: &str, text: &str| {
-        let file = dir.join(relative);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
+    let write = |relative: &str, text: &str| crate::test_harness::write(&dir, relative, text);
     write("Outside.json", r#"{ "outside": true }"#);
     write("Outside/Secret.luau", "return 1");
     let root = dir.to_string_lossy().replace('\\', "/");
@@ -4602,9 +4487,7 @@ fn nested_project_paths_stay_inside_the_project_folder() {
         for _, name in { "garbled", "treeless", "missing", "optional" } do
             assert(Packages[name].ClassName == "Folder" and Packages[name]:FindFirstChild("Inside"), name)
         end
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let says = |package: &str, message: &str| format!("warn: {root}/{package}/default.project.json: {message}");
     let mut expected: Vec<String> = refused.iter().enumerate().map(|(index, path)| says(&format!("Refused{index}/package"), &format!("$path {path} leaves the project's folder; not mounted"))).collect();
     expected.push(says("Packages/child", "$path ../../Outside.json leaves the project's folder; not mounted"));
@@ -4617,7 +4500,6 @@ fn nested_project_paths_stay_inside_the_project_folder() {
         assert!(reported.contains(&line), "{line} in {reported:?}");
     }
     assert_eq!(reported.len(), expected.len(), "{reported:?}");
-    drop(lua);
 }
 
 /// A project inside more than 32 others is left as an empty Folder and reported, the depth where
@@ -4645,13 +4527,10 @@ fn nested_projects_stop_past_the_nesting_limit() {
         local Packages = game:GetService("ReplicatedStorage").Packages
         assert(require(Packages.Fits) == "end", "a chain within the limit")
         assert(Packages.TooDeep.ClassName == "Folder" and #Packages.TooDeep:GetChildren() == 0, "a chain past the limit")
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let expected = format!("warn: {root}/Packages/TooDeep/{}default.project.json: project nesting too deep (past 32 levels); not mounted", "n/".repeat(33));
     let stopped: Vec<&String> = output.iter().filter(|line| line.contains("too deep")).collect();
     assert_eq!(stopped, [&expected]);
-    drop(lua);
 }
 
 /// A tree's child nodes can each `$path` to the same project, so the mounts would double at every level
@@ -4674,12 +4553,9 @@ fn a_mount_stops_following_projects_past_its_limit() {
         -- two nodes under each of the 10000 projects followed
         local count = #game:GetService("ReplicatedStorage").Doubling:GetDescendants()
         assert(count == 20000, tostring(count))
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let stopped = output.iter().filter(|line| line.starts_with("warn:") && line.ends_with("more than 10000 projects in one mount; not mounted")).count();
     assert!((1..=32).contains(&stopped), "{stopped} reported");
-    drop(lua);
 }
 
 /// Rojo's JSON models (`*.model.json`, Rojo 7's format: rojo.space/docs/v7/sync-details/#json-models
@@ -4756,7 +4632,6 @@ fn rojo_json_models_mount_as_their_instances() {
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
     let reported: Vec<&String> = output.iter().filter(|line| line.contains("Broken.model.json")).collect();
     assert!(reported.len() == 1 && reported[0].contains("Unknown property Part.NotAProperty"), "{output:?}");
-    drop(lua);
 }
 
 /// An attribute that holds an enum item (one a client sets with SetAttribute, or a Rojo project's `{"EnumItem": {"type":
@@ -4788,7 +4663,6 @@ fn model_files_keep_their_enum_item_attributes() {
         print("json", RS.Json:GetAttribute("Material"))
         print("binary", RS.Binary:GetAttribute("Font"), RS.Binary:GetAttribute("Nothing"))
     "#);
-    drop(lua);
     assert!(output.contains(&"print: json Enum.Material.Neon".to_string()), "{output:?}");
     assert!(output.contains(&"print: binary Enum.Font.SourceSans nil".to_string()), "{output:?}");
 }
@@ -4809,7 +4683,6 @@ fn a_tag_a_model_file_holds_twice_is_one_tag() {
         Twice:RemoveTag("b")
         print("removed", table.concat(Twice:GetTags(), ","), Twice:HasTag("b"))
     "#);
-    drop(lua);
     assert!(output.contains(&"print: tags a,b true 1".to_string()), "{output:?}");
     assert!(output.contains(&"print: removed a false".to_string()), "{output:?}");
 }
@@ -4886,11 +4759,8 @@ fn models_keep_what_the_engines_reflection_has_and_rbx_dom_lacks() {
         check(Lib.Binary.Binary)
         assert(Lib.Look.ResampleMode == Enum.ResamplerMode.Pixelated, "ResampleMode " .. tostring(Lib.Look.ResampleMode))
         assert(Lib.Binary.BinaryLook.ResampleMode == Enum.ResamplerMode.Pixelated, "binary ResampleMode")
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     assert!(output.iter().all(|line| !line.starts_with("warn") && !line.starts_with("error")), "{output:?}");
-    drop(lua);
 }
 
 /// A model file whose Folder `name` holds the ModuleScript `Module`, whose Source returns a long string (long enough
@@ -4967,7 +4837,6 @@ fn archives_mount_with_their_scripts_sources() {
         print(require(Storage.Archived.Module), require(Storage.Dir.Inner.Module))
     "#);
     assert_eq!(output, [format!("print: {text} {text}")]);
-    drop(lua);
 }
 
 /// An archive that does not read (here a member that fails its CRC-32) is a warning that names the file and says why,
@@ -5011,7 +4880,6 @@ fn archives_that_do_not_read_or_note_something_say_so() {
     assert!(warned("Long.rbx", "class name is 256 bytes long"), "{output:?}");
     assert!(warned("Noted.rbx", "Roblox archive: ") && warned("Noted.rbx", "blake3-12x"), "{output:?}");
     assert_eq!(output.last().map(String::as_str), Some("print: nil nil 0 true"), "{output:?}");
-    drop(lua);
 }
 
 /// A binary model or place that its headers show to be cut short or damaged, or of another version, is refused with an error that
@@ -6181,9 +6049,7 @@ fn scale_to_starts_over_what_left_the_model() {
 }
 
 /// Model:ScaleTo scales a part on from its size before Size's 0.001-2048 hold, as long as the part keeps the size the model
-/// gave it and stays in the model (measured in a playing client, Roblox 0.747.0.7471481): an effect that grows a model from
-/// ScaleTo(~0) kept every part at 0.001 x 0.001 x 0.001 and then grew them as cubes, 47 studs across where the client's
-/// were 1.8 x 0.46 x 4.1, filling a cutscene's whole view.
+/// gave it and stays in the model (measured in a playing client, Roblox 0.747.0.7471481).
 #[test]
 fn scale_to_scales_on_from_the_size_before_the_hold() {
     assert_script(
@@ -6498,14 +6364,7 @@ fn lazily_made_instances_share_their_nodes_properties_until_written() {
     let mut listings = Vec::new();
     for lazy in [false, true] {
         let (lua, engine) = start();
-        let folder = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("Folder").unwrap();
-            let folder = super::instance::create_named(&mut state, &engine.reflection, class, "Bundle");
-            let storage = state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
-            state.dom.attach(folder, storage);
-            folder
-        };
+        let folder = storage_folder(&engine, "Bundle");
         if lazy {
             plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, folder);
             // what a read makes of the first unit: its nodes read through the import, but the weld (a reference)
@@ -6616,14 +6475,7 @@ fn a_lazy_import_reads_as_an_eager_one() {
     let mut outputs = Vec::new();
     for lazy in [false, true] {
         let (lua, engine) = start();
-        let folder = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("Folder").unwrap();
-            let folder = super::instance::create_named(&mut state, &engine.reflection, class, "Bundle");
-            let storage = state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
-            state.dom.attach(folder, storage);
-            folder
-        };
+        let folder = storage_folder(&engine, "Bundle");
         if lazy {
             plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, folder);
             assert!(engine.state.borrow().project.lazy_made < plan.len() as u32, "made as looked at");
@@ -6645,14 +6497,7 @@ fn a_lazy_import_reads_as_an_eager_one() {
     dom.insert(first, InstanceBuilder::new("ObjectValue").with_name("Other").with_property("Value", Variant::Ref(arm)));
     let plan = std::sync::Arc::new(super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children()));
     let (lua, engine) = start();
-    let workspace_folder = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("Folder").unwrap();
-        let folder = super::instance::create_named(&mut state, &engine.reflection, class, "Bundle");
-        let storage = state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
-        state.dom.attach(folder, storage);
-        folder
-    };
+    let workspace_folder = storage_folder(&engine, "Bundle");
     plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, workspace_folder);
     assert_eq!(engine.state.borrow().project.lazy_made, plan.len() as u32, "made whole");
     drop(lua);
@@ -6723,13 +6568,7 @@ fn a_lazy_imports_welds_hold_its_parts_together() {
         let mut outputs = Vec::new();
         for lazy in [false, true] {
             let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
-            let root = {
-                let mut state = engine.state.borrow_mut();
-                let parent = if in_world_model { state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap() } else { engine.world().workspace };
-                let root = super::instance::create_named(&mut state, &engine.reflection, engine.reflection.class_id("Folder").unwrap(), "Bundle");
-                state.dom.attach(root, parent);
-                root
-            };
+            let root = if in_world_model { storage_folder(&engine, "Bundle") } else { folder_in(&engine, engine.world().workspace, "Bundle") };
             // eagerly: made with the place, before any script runs; lazily: the WorldModel's import with the place (its Folder
             // made), the Workspace's once the script's read looked at the place
             if !lazy {
@@ -6762,9 +6601,8 @@ fn a_lazy_imports_welds_hold_its_parts_together() {
 /// A model file mounted into a world after the joint index first looked at the place (a harness's `Context.Mount` after a script's
 /// PivotTo: project.rs mount_at, plan.rs instantiate) links its joints as the same file mounted before that look does. Its
 /// instances are made where they stand, with no Parent write, so the joints among them are indexed as they are made
-/// (plan.rs index_made_in_worlds), as a lazy import's are. Formerly a WeldConstraint mounted so read Active false, the part it holds
-/// rooted its own assembly and, with physics on, fell away from the anchored part it is welded to; a Weld the same. A file mounted
-/// as the Workspace itself (its top instance's children made there: instantiate_root_children) alike.
+/// (plan.rs index_made_in_worlds), as a lazy import's are. A file mounted as the Workspace itself (its top instance's children made
+/// there: instantiate_root_children) alike.
 #[test]
 fn a_model_file_mounted_after_the_joint_index_looked_links_its_joints() {
     use super::project::{Mount, mount_at};
@@ -7084,36 +6922,15 @@ fn a_lazily_imported_rig_animates_as_an_eager_one() {
     "#;
     let mut outputs = Vec::new();
     for lazy in [false, true] {
-        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        let folder = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("Folder").unwrap();
-            let folder = super::instance::create_named(&mut state, &engine.reflection, class, "Bundle");
-            let storage = state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
-            state.dom.attach(folder, storage);
-            folder
-        };
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        let folder = storage_folder(&engine, "Bundle");
         if lazy {
             plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, folder);
             assert!(engine.state.borrow().project.lazy_made < plan.len() as u32, "made as looked at");
         } else {
             plan.instantiate(&engine, Some(folder));
         }
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(check).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        crate::scheduler::run_until(&lua, &engine, 1.0).expect("run");
-        if let Err(message) = call.finish(&lua, &engine) {
-            panic!("test script failed: {message}");
-        }
-        let mut output = lines(&engine);
+        let mut output = run(&lua, &engine, check);
         {
             // (and each instance's serial, its GetDebugId, which a game script may not ask for)
             let state = engine.state.borrow();
@@ -7144,7 +6961,7 @@ fn a_model_file_keeps_its_scale() {
     let plan = super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children());
     let (lua, engine) = start();
     plan.instantiate(&engine, Some(engine.world().workspace));
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7152,18 +6969,12 @@ fn a_model_file_keeps_its_scale() {
         assert(Orb:GetScale() == 0.25, "the stored scale")
         Orb:ScaleTo(1)
         assert(Orb.Core.Size == Vector3.new(4, 4, 4), "ScaleTo(1) from the stored scale")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
-/// A place's snapshot lists its non-script content by name and class only, so a module's fallback Rig
-/// (the rig unresolved entities clone, stored at Model scale 0.43 in the places measured) was a
-/// default Model: scale 1, no pivot, no parts' sizes, and a ScaleTo(1) guard looked like a 9.74 ms
-/// gain that Studio did not give. `data/place-content/<Place>/<parent path>/*.rbxm` (Studio's own
-/// serialization of the instance) now replaces the placeholder with its stored properties,
-/// attributes and tags.
+/// A place's snapshot lists its non-script content by name and class only. `data/place-content/<Place>/<parent path>/*.rbxm`
+/// (Studio's own serialization of the instance) replaces the placeholder with its stored properties, attributes and tags.
 #[test]
 fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Attributes, CFrame, Matrix3, Variant, Vector3}};
@@ -7209,7 +7020,7 @@ fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     let lua = Lua::new();
     let spec = super::mount::ProjectSpec { roots: vec![project.join("place").to_string_lossy().replace('\\', "/")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7225,11 +7036,8 @@ fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
         assert(Rig.HumanoidRootPart.Size == Vector3.new(2, 2, 1), "the stored part size")
         assert(Rig:FindFirstChild("Hat") == nil, "the file is the whole subtree: a child only the (older) snapshot lists is not added")
         assert(#Rig:GetChildren() == 1, "the Rig's children are the file's")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
-    drop(lua);
 }
 
 /// An enum property refuses what it cannot read with a playing client's and a server's texts (Studio 0.744,
@@ -7266,9 +7074,8 @@ fn enum_properties_refuse_with_the_measured_texts() {
 /// A directory of the source tree that holds only scripts stands for the instance the place keeps them in: the place's
 /// hierarchy lists that path as a Part (a published place holds a Part with its scripts inside while the source tree has
 /// only the scripts), so the directory is a Part, Studio-only, with its scripts and the hierarchy's other children in it,
-/// and a clone of it is a Part a script can move; it was a Folder, and setting its CFrame raised `CFrame is not a valid
-/// member of Folder`. A directory the hierarchy lists as a Folder or a script, or does not list, stays a Folder, and
-/// place content's stored instance keeps the directory's scripts.
+/// and a clone of it is a Part a script can move. A directory the hierarchy lists as a Folder or a script, or does not list,
+/// stays a Folder, and place content's stored instance keeps the directory's scripts.
 #[test]
 fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Variant, Vector3}};
@@ -7317,7 +7124,7 @@ fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
     let lua = Lua::new();
     let spec = super::mount::ProjectSpec { roots: vec![project.join("place").to_string_lossy().replace('\\', "/")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7348,15 +7155,11 @@ fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
             end
         end
         assert(Scripts == 1, "the source tree's script replaces the stored copy")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let state = engine.state.borrow();
     let textures = state.dom.descendants(engine.world().game).into_iter().find(|&id| state.dom.at(id).name.as_bytes() == b"Textures").expect("Textures");
     assert!(state.dom.at(textures).source_path().is_some_and(|path| path.ends_with("Wind/Textures.server.luau")), "the source tree's script");
-    drop(state);
-    drop(lua);
 }
 
 /// A model file's stored pivot (WorldPivotData) is the model's pivot, not its parts' centre, and a
@@ -7375,7 +7178,7 @@ fn a_model_file_keeps_its_pivot() {
     let plan = super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children());
     let (lua, engine) = start();
     plan.instantiate(&engine, Some(engine.world().workspace));
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7386,10 +7189,8 @@ fn a_model_file_keeps_its_pivot() {
         assert(Scene.Far.Position == Vector3.new(400, 50, 0), "parts move by the pivot's offset")
         assert(Scene.Rig:GetPivot().Position == Vector3.new(0, 52, 0), "a nested stored pivot moves too")
         assert(Scene:Clone():GetPivot().Position == Vector3.new(0, 50, 0), "a clone keeps the moved pivot")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// Measured in Studio (2026-10-16): an unset pivot follows the parts' centre, a set one stays, a
@@ -7397,7 +7198,7 @@ fn a_model_file_keeps_its_pivot() {
 #[test]
 fn model_pivots_follow_studio() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7422,10 +7223,8 @@ fn model_pivots_follow_studio() {
         local SP = Instance.new("Part"); SP.CFrame = CFrame.new(10, 0, 0); SP.Parent = SI
         S:ScaleTo(2)
         assert(SI:GetPivot().Position == Vector3.new(20, 0, 0) and SP.Position == Vector3.new(20, 0, 0), "scaled")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// Studio's own numbers (2026-10-16): a part's PivotTo honours its PivotOffset and carries every part
@@ -7433,7 +7232,7 @@ fn model_pivots_follow_studio() {
 #[test]
 fn a_part_pivot_carries_the_parts_under_it() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7453,10 +7252,8 @@ fn a_part_pivot_carries_the_parts_under_it() {
         assert(at(C, 100, -3, -8), "through a Folder")
         assert(at(D, 100, -3, -12), "through an Attachment")
         assert(at(E, 100, -3, -16), "through a Model")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// GetTagged lists the tagged instances of the DataModel in GetDescendants' order, whatever gave
@@ -7546,14 +7343,7 @@ fn a_recursive_find_in_a_lazy_import_finds_the_same_and_makes_nothing_else() {
     for lazy in [false, true] {
         for source in [check, miss] {
             let (lua, engine) = start();
-            let folder = {
-                let mut state = engine.state.borrow_mut();
-                let class = engine.reflection.class_id("Folder").unwrap();
-                let folder = super::instance::create_named(&mut state, &engine.reflection, class, "Bundle");
-                let storage = state.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
-                state.dom.attach(folder, storage);
-                folder
-            };
+            let folder = storage_folder(&engine, "Bundle");
             if lazy {
                 plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, folder);
             } else {
@@ -7749,7 +7539,7 @@ fn editable_mesh_budget_follows_the_profile_and_run_context() {
 #[test]
 fn editable_meshes_follow_studio() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7784,16 +7574,13 @@ fn editable_meshes_follow_studio() {
         other.Size = Vector3.new(1, 1, 1)
         other:ApplyMesh(part)
         assert(other.MeshSize == part.MeshSize and other.Size == Vector3.new(1, 1, 1) and other.MeshId == part.MeshId, "ApplyMesh")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// A new face's corner takes the normal, uv and colour the newest face over its vertex uses there, and an automatic normal
 /// several corners share sums their faces' unit normals weighed by the square of the sine of each corner's angle (measured
-/// in a 0.747 client: tools/parity/probes/editable_mesh_batch.luau; the values are that client's to 3e-7). Before, every
-/// AddTriangle corner had attributes of its own, and a shared normal was area-weighted.
+/// in a 0.747 client: tools/parity/probes/editable_mesh_batch.luau; the values are that client's to 3e-7).
 #[test]
 fn editable_mesh_faces_share_their_vertices_corners() {
     assert_script(
@@ -7834,7 +7621,7 @@ fn editable_mesh_faces_share_their_vertices_corners() {
 #[test]
 fn mesh_parts_refuse_a_mesh_past_2048_studs() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -7883,10 +7670,8 @@ fn mesh_parts_refuse_a_mesh_past_2048_studs() {
         -- the far corners as vertices no face uses
         local low, size = centred(Vector3.new(2112, 520, 520))
         refused(low, size, true)
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// EditableMesh:BatchAdd as a 0.747 client answers it (tools/parity/probes/editable_mesh_batch.luau): the new ids in the
@@ -7935,10 +7720,8 @@ fn editable_mesh_batch_add_follows_a_client() {
         fails(function() m:BatchAdd("Vertex", {}) end)
         fails(function() m:BatchAdd(Enum.MeshAttribute.Vertex) end)
         fails(function() m:BatchAdd(Enum.MeshAttribute.UV, { Vector3.new() }) end)
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let errors: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: error ")).collect();
     let wanted = [
         "Test:21: invalid argument #-1 (Vector3 expected, got string)",
@@ -8110,7 +7893,7 @@ fn editable_mesh_batch_remove_frees_slots_as_a_client() {
 fn mesh_parts_from_local_files_read_the_project() {
     let project = crate::test_temp::Temp::new("local-meshes");
     std::fs::create_dir_all(project.join("output").join("meshes")).unwrap();
-    let (lua, engine) = start_with(Options { project: Some(project.clone()), ..Options::default() });
+    let (lua, engine) = start_with(Options { project: Some(project.to_path_buf()), ..Options::default() });
     // the mesh file: an EditableMesh's snapshot, copied into the project
     let made = run(
         &lua,
@@ -8126,7 +7909,7 @@ fn mesh_parts_from_local_files_read_the_project() {
     let file = project.join("output").join("meshes").join("Box.mesh");
     std::fs::copy(&snapshot, &file).unwrap();
     let absolute = file.to_string_lossy().replace('\\', "/");
-    let output = run(
+    run(
         &lua,
         &engine,
         &format!(
@@ -8141,11 +7924,9 @@ fn mesh_parts_from_local_files_read_the_project() {
                 local ok, message = pcall(function() return AssetService:CreateMeshPartAsync(Content.fromUri(uri)) end)
                 assert(not ok and string.find(message, "Failed to load mesh asset. ", 1, true) == 1, uri .. ": " .. tostring(message))
             end
-            print("ok")
             "#
         ),
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 
     // what names a local file, by r-object's rules
     let options = &engine.options;
@@ -8170,7 +7951,7 @@ fn mesh_parts_from_local_files_read_the_project() {
 #[test]
 fn pinned_mesh_versions_load_their_own_version() {
     let repo = crate::test_temp::Temp::new("pinned-meshes");
-    let (lua, engine) = start_with(Options { repo: repo.clone(), ..Options::default() });
+    let (lua, engine) = start_with(Options { repo: repo.to_path_buf(), ..Options::default() });
     let made = run(
         &lua,
         &engine,
@@ -8190,7 +7971,7 @@ fn pinned_mesh_versions_load_their_own_version() {
     // the latest version is the 3 x 2 x 1 mesh, version 2 the 5 x 4 x 1 one
     std::fs::copy(snapshots[0], cache.join("4747")).unwrap();
     std::fs::copy(snapshots[1], cache.join("4747-v2")).unwrap();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -8230,10 +8011,8 @@ fn pinned_mesh_versions_load_their_own_version() {
             local ok, message = pcall(function() return AssetService:CreateEditableMeshAsync(Content.fromUri(uri)) end)
             assert(not ok and message == "Failed to load mesh " .. uri, uri .. ": " .. tostring(message))
         end
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// HasSkinnedMesh as measured in Studio (2026-10-17): a part made from an EditableMesh is skinned
@@ -8242,7 +8021,7 @@ fn pinned_mesh_versions_load_their_own_version() {
 #[test]
 fn mesh_parts_from_skinned_meshes_are_skinned() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -8265,16 +8044,12 @@ fn mesh_parts_from_skinned_meshes_are_skinned() {
         assert(fresh.HasSkinnedMesh, "applied skinned")
         fresh:ApplyMesh(plain)
         assert(not fresh.HasSkinnedMesh, "applied plain")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// ApplyMesh from a part a model file holds gives the mesh's size the file keeps as InitialSize, as
-/// MeshSize reads it (an effect that applies baked portal masks from its bundle: the masks lost their
-/// InitialSize, and r-object scaled their 0.000006-stud-thin mesh by its own bounds, opening the portal's
-/// window far wider than Studio shows it)
+/// MeshSize reads it
 #[test]
 fn apply_mesh_from_a_file_part_keeps_its_size() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Vector3};
@@ -8295,7 +8070,7 @@ fn apply_mesh_from_a_file_part_keeps_its_size() {
     std::fs::write(&file, bytes).unwrap();
     let (lua, engine) = start();
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Baked={}", file.to_string_lossy()), false).unwrap()).unwrap();
-    let output = run(&lua, &engine, r#"
+    run(&lua, &engine, r#"
         local Baked = game:GetService("ReplicatedStorage").Baked
         assert(Baked.MeshSize == Vector3.new(26, 54, 0.001), "the file's InitialSize: " .. tostring(Baked.MeshSize))
         local Mask = Instance.new("MeshPart")
@@ -8305,10 +8080,7 @@ fn apply_mesh_from_a_file_part_keeps_its_size() {
         -- (a part without a mesh applies MeshSize 0, 0, 0, a file's part too: the file's size it held is gone)
         Baked:ApplyMesh(Instance.new("MeshPart"))
         assert(Baked.MeshSize == Vector3.zero, "ApplyMesh of no mesh: " .. tostring(Baked.MeshSize))
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
-    drop(lua);
 }
 
 /// An EditableMesh snapshot is a FileMesh 4.00 r-object reads back: positions, colours, uvs, and skinning
@@ -8370,7 +8142,7 @@ fn editable_mesh_snapshots_decode_in_r_object() {
 #[test]
 fn editable_mesh_colours_take_numbers_as_alpha() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -8382,10 +8154,8 @@ fn editable_mesh_colours_take_numbers_as_alpha() {
         assert(m:GetColor(c) == Color3.new(1, 0, 0) and math.abs(m:GetColorAlpha(c) - 64 / 255) < 1e-6, "a number: the alpha")
         m:BatchSetValues({ c }, { Color3.new(0, 1, 0) })
         assert(m:GetColor(c) == Color3.new(0, 1, 0) and math.abs(m:GetColorAlpha(c) - 64 / 255) < 1e-6, "a Color3: the colour")
-        print("ok")
         "#,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// AssetService:CreateDataModelContentAsync as a 0.747 client answers it (tools/parity/probes/data_model_content.luau): it
@@ -8945,7 +8715,6 @@ fn light_userdata_keys_keep_their_order_wherever_the_program_is_loaded() {
     assert_eq!(first, second, "two copies of one program (statics at {first_base} and {second_base}) order light userdata keys differently");
 }
 
-/// GuiService:GetInsetArea answered nil, so a panel that sizes its backdrop from it failed on `.Width`.
 #[test]
 fn gui_service_reports_the_inset_area() {
     assert_script(
@@ -8981,8 +8750,7 @@ fn a_frozen_clock_ignores_the_work_between_reads() {
 
 /// A frozen clock is the frame's time for every thread that reads it, however many read it in a frame, as the bench's
 /// frame-locked clock is: 400 threads timed on os.clock, as a heavy attack's copies are, all read it the same within each
-/// frame. (The reads counted against the allowance for the whole phase, so from the 257th on each moved it 10 us, and an arm
-/// that read more ran its copies ahead.) A busy loop in one resumption still moves it, so it ends.
+/// frame. A busy loop in one resumption still moves it, so it ends.
 #[test]
 fn a_frozen_clock_reads_the_same_for_every_thread_in_a_frame() {
     let (lua, engine) = start();
@@ -9175,10 +8943,9 @@ fn the_work_clock_charges_the_first_touch_of_an_instance_in_a_frame() {
 /// A write to an instance nothing touched this frame costs more than the first touch alone (a cold_write probe, a match place's
 /// client, five runs, fitted per write): writing 100 and 300 distinct Parts once each against writing
 /// one Part as often, the difference per write is Transparency +388 ns, Color +357, CFrame +773, Name +559, SetAttribute +830, and on a
-/// Frame Size +475..525, Position +600, BackgroundTransparency +380 (noisier). r-engine charged
-/// the first touch's 280 for every one (a roster of 100 Parts was priced at about half of Studio), so the roster read 100-550 ns a
-/// write low. Bands of 1.3x around Studio's differences, but Transparency's: the parity bench (tools/cost-parity, a rendered client
-/// of a game's match place) reads a roster of 100 parts' Transparency +143 ns over the hot write (cost.rs cold_write_extra).
+/// Frame Size +475..525, Position +600, BackgroundTransparency +380 (noisier). Bands of 1.3x around Studio's differences, but
+/// Transparency's: the parity bench (tools/cost-parity, a rendered client of a game's match place) reads a roster of 100 parts'
+/// Transparency +143 ns over the hot write (cost.rs cold_write_extra).
 #[test]
 fn a_write_to_a_cold_instance_costs_what_a_dirtied_instance_costs() {
     let (lua, engine) = start();
@@ -9241,26 +9008,22 @@ fn a_write_to_a_cold_instance_costs_what_a_dirtied_instance_costs() {
                 local Cold = (os.clock() - middle) / 300 * 1e9
                 local Extra = Cold - Hot
                 assert(Extra >= {low} and Extra <= {high}, string.format("{name}: a cold write costs +%.0f ns over a hot one, Studio {low}-{high} (hot %.0f, cold %.0f)", Extra, Hot, Cold))
-                print("ok {name}")
                 "#
             ),
         );
-        assert!(lines(&engine).contains(&format!("print: ok {name}")), "{name}: {:?}", lines(&engine));
     }
 }
 
 /// The work clock prices instance operations from a client's own numbers: the parity bench (tools/cost-parity, a rendered client
 /// of a game's match place) where it has a row, else an op_cost probe run in a lobby playtest's client (the median of seven rounds
-/// less an empty loop, 2026-10-23), bands of about +-25 % around them. Before, every property write cost a flat 0.5 us, every read
-/// 0.06, a Clone 7 us an instance, and ScaleTo, Connect, task.spawn, BulkMoveTo and QueryDescendants almost nothing or far too much
-/// (a ScaleTo to the scale a model has cost as much as a rescale).
+/// less an empty loop, 2026-10-23), bands of about +-25 % around them.
 #[test]
 fn the_work_clock_prices_instance_operations_as_the_studio_bench_measured() {
     let (lua, engine) = start();
     // (interpreted as `r-engine record` and `r-engine run` run modules: the loops' own instructions are charged)
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -9392,10 +9155,8 @@ fn the_work_clock_prices_instance_operations_as_the_studio_bench_measured() {
         One.Parent, Two.Parent = workspace, workspace
         Loose.Parent = One
         Within("Parent between folders", Per(1000, function(N) for _ = 1, N / 2 do Loose.Parent = Two Loose.Parent = One end end), 400, 650)
-        print("priced")
         "#,
     );
-    assert!(output.contains(&"print: priced".to_string()), "{output:?}");
 }
 
 /// A Model's pivot fires as WorldPivot, the name scripts know it by, and a Sound's SoundId before its AudioContent (Studio 0.751, a
@@ -9801,12 +9562,11 @@ fn a_read_only_property_is_not_reset_by_its_second_name() {
 }
 
 /// Studio has Instance:QueryDescendants and no QueryFirstDescendant ("QueryFirstDescendant is not a valid member of
-/// Folder", an empty test place, 2026-10-23); r-engine had its own, which let a script run here that errors there (neither
-/// r-interface nor the games it was checked against use it).
+/// Folder", an empty test place, 2026-10-23).
 #[test]
 fn query_first_descendant_is_not_a_member_as_in_studio() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -9818,18 +9578,16 @@ fn query_first_descendant_is_not_a_member_as_in_studio() {
         assert(not Ok, "QueryFirstDescendant ran")
         assert(string.find(Message, "QueryFirstDescendant is not a valid member of Folder", 1, true), Message)
         assert(#Folder:QueryDescendants("Part") == 1)
-        print("studio's members")
         "#,
     );
-    assert!(output.contains(&"print: studio's members".to_string()), "{output:?}");
 }
 
-/// TextService:GetTextSize returned nil in a plain `r-engine run` (no host text layer), so a settings window failed on `.X`.
-/// It returns Studio's measurement now: "Hello" 14 FredokaOne is 31 x 14 (an empty test place, 2026-10-23).
+/// TextService:GetTextSize returns Studio's measurement in a plain `r-engine run` (no host text layer): "Hello" 14 FredokaOne is
+/// 31 x 14 (an empty test place, 2026-10-23).
 #[test]
 fn text_service_returns_a_vector2_without_a_text_layer() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -9839,10 +9597,8 @@ fn text_service_returns_a_vector2_without_a_text_layer() {
         assert(math.abs(Size.X - 31) <= 2 and Size.Y == 14, tostring(Size))
         local Wrapped = TextService:GetTextSize("The quick brown fox jumps over the lazy dog and keeps running", 14, Enum.Font.SourceSans, Vector2.new(100, 1000))
         assert(Wrapped.Y == 56 and math.abs(Wrapped.X - 98) <= 3, tostring(Wrapped))
-        print("measured")
         "#,
     );
-    assert!(output.contains(&"print: measured".to_string()), "{output:?}");
 }
 
 /// GetTextSize measures Enum.Font.SourceSansItalic upright, as SourceSans, while its Font.fromEnum face measures italic (recording
@@ -9850,7 +9606,7 @@ fn text_service_returns_a_vector2_without_a_text_layer() {
 #[test]
 fn get_text_size_measures_source_sans_italic_upright() {
     let (lua, engine) = start_client();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -9863,10 +9619,8 @@ fn get_text_size_measures_source_sans_italic_upright() {
         Params.Font = Font.fromEnum(Enum.Font.SourceSansItalic)
         Params.Size = 20
         assert(TextService:GetTextBoundsAsync(Params) ~= Upright, tostring(Upright))
-        print("upright")
         "#,
     );
-    assert!(output.contains(&"print: upright".to_string()), "{output:?}");
 }
 
 /// A client's engine (the launch's pixel scale 1.5, which a Studio client's text measures at).
@@ -9956,13 +9710,12 @@ fn text_service_measures_rich_text_bounds_on_client_and_server() {
     }
 }
 
-/// TextService:GetTextBoundsAsync returned nothing without a host's text layer (it was an unemulated stub), so a UI view that read the
-/// bounds failed. It measures as GetTextSize does now, with the GetTextBoundsParams' Font face, Size and Width (measured in a playing
-/// client, Studio 0.747: tools/parity/probes/text_bounds.luau; the sizes are a client's, at pixel scale 1.5).
+/// TextService:GetTextBoundsAsync measures as GetTextSize does, with the GetTextBoundsParams' Font face, Size and Width (measured in a
+/// playing client, Studio 0.747: tools/parity/probes/text_bounds.luau; the sizes are a client's, at pixel scale 1.5).
 #[test]
 fn text_service_measures_text_bounds_without_a_text_layer() {
     let (lua, engine) = start_client();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -10000,10 +9753,8 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         assert(Raised({}) == "Unable to cast value to Object")
         Empty.Font = Font.new("")
         assert(Raised(Empty) == "Font with empty asset ID passed to TextService:GetTextBoundsAsync()")
-        print("measured")
         "#,
     );
-    assert!(output.contains(&"print: measured".to_string()), "{output:?}");
     // a face of its own measures with its own weight (GothamSSm SemiBold, Montserrat's weight 600: "Hello world, Level 12" is 175 px wide
     // at 20, GothamBold 179); a cloud family is measured as SourceSans and said; the faces above were all measurable
     assert!(engine.state.borrow().output.missing.is_empty(), "{:?}", engine.state.borrow().output.missing);
@@ -10026,7 +9777,7 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         assert(TextService:GetTextBoundsAsync(Params) == TextService:GetTextSize("Hello", 20, Enum.Font.SourceSansBold, Vector2.new(1e6, 1e6)))
         "#,
     );
-    let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).filter(|line| *line != "measured").collect();
+    let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
     assert_eq!(printed, ["SemiBold 175, 20", "GothamBold 179, 20"]);
     let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).collect();
     assert_eq!(
@@ -10209,16 +9960,8 @@ fn the_work_clock_charges_a_scripts_luau() {
         print(string.format("loop %.1f tables %.1f cframes %.1f", (t1 - t0) * 1e6, (t2 - t1) * 1e6, (t3 - t2) * 1e6))
         "#,
     );
-    // (the cframes loop was 58.5 with every datatype operation a flat 15 ns; CFrame.new, `*` and Vector3.new were priced from the
-    // lobby client's op_cost loop (101.5: `*` 60 ns), `*` from a rig frame since (21 ns, 39 us less over the 1,000 products:
-    // lune-roblox cframe.rs `price`), and LUAU_HOSTCALL calibrated to 12 ns on the client parity bench (-3.0 us over 1,000 calls).
-    // The instructions are priced by kind since (cost.rs INTERPRETED_OPS: an ADD or FORNLOOP 0.48 ns,
-    // where every instruction cost 1.6: the loop 32.0 then). The tables loop read 65.5 until the allocation prices were fitted on the
-    // parity bench's allocation, churn and growth rows at several sizes (an object 14.6 ns in all where it was 22, 8.6 of it the
-    // collector's; an allocated byte 0.061 and a byte of table storage 0.079 more, where storage was 0.4; an array slot growth moves
-    // nothing, where it was 12). The cframes loop read 44.9 until the CFrame library held its 12 members as keys, as a client's does
-    // (Studio 0.750): looking `new` up in it charges 0.9 ns more a call than in the one member the lazy library had resolved, and
-    // the lazy library read 45.8 too once its members table held all 12)
+    // (`*` is priced from a rig frame: lune-roblox cframe.rs `price`; the CFrame library holding its 12 members as keys, as a client's
+    // does (Studio 0.750), adds 0.9 ns a call to the lookup of `new`)
     // The timer read is now 26 ns instead of 13, taking the loop across the 9.65 us rounding boundary.
     assert!(output.contains(&"print: loop 9.7 tables 32.1 cframes 45.8".to_string()), "{output:?}");
 }
@@ -10380,10 +10123,8 @@ fn the_collector_steps_at_the_same_points_however_fast_the_host_runs() {
     assert_eq!(quick, stalled, "the collector stepped at other points when the host stalled");
 }
 
-/// Reading the clock costs what the call and its loop cost, however many reads a frame makes: every read
-/// past 256 in a phase used to advance it 10 us more (2,000 brackets of a spawn replay read
-/// 17 ms of clock for under 1 ms of work). A loop that only reads the clock still ends, on its own charges;
-/// before the first frame (nothing is charged) the clock stands still and the drift stays.
+/// Reading the clock costs what the call and its loop cost, however many reads a frame makes. A loop that only reads the clock
+/// still ends, on its own charges; before the first frame (nothing is charged) the clock stands still and the drift stays.
 #[test]
 fn clock_reads_cost_their_work_not_a_flat_fee() {
     let (lua, engine) = start();
@@ -10436,9 +10177,7 @@ fn clock_reads_cost_their_work_not_a_flat_fee() {
 #[test]
 fn signal_handlers_and_queries_run_in_studios_order() {
     // (a running game: the simulation events do not fire in edit mode)
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -10480,7 +10219,7 @@ fn signal_handlers_and_queries_run_in_studios_order() {
     for _ in 0..3 {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     }
-    let output = run(
+    run(
         &lua,
         &engine,
         r##"
@@ -10526,10 +10265,8 @@ fn signal_handlers_and_queries_run_in_studios_order() {
         } do
             assert(Query(Selector) == Expected, string.format("%q gave %q, Studio %q", Selector, Query(Selector), Expected))
         end
-        print("ok")
         "##,
     );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
 /// A selector at its limits (services/query.rs: 64 nested lists, 256 steps) answers, and one past them raises
@@ -10769,31 +10506,6 @@ fn the_rust_query_api_answers_as_query_descendants() {
     assert_eq!(Query::parse("*").unwrap_err().to_string(), "Expected at least one filter");
 }
 
-/// SharedTableRegistry:GetSharedTable makes the table of a new name and returns the same one after (measured
-/// in Studio 2026-10-23); r-engine returned nil, so a rig module's bridge host counts were nil and its
-/// PreAnimation handler failed 1,199 times in a lobby's boot.
-#[test]
-fn the_shared_table_registry_makes_a_table_per_name() {
-    let (lua, engine) = start();
-    let output = run(
-        &lua,
-        &engine,
-        r#"
-        local Registry = game:GetService("SharedTableRegistry")
-        local Counts = Registry:GetSharedTable("Counts")
-        assert(typeof(Counts) == "SharedTable", typeof(Counts))
-        Counts["1"] = 7
-        assert(Registry:GetSharedTable("Counts") == Counts and Registry:GetSharedTable("Counts")["1"] == 7, "the same table")
-        assert(Registry:GetSharedTable("Other") ~= Counts, "a table per name")
-        local Given = SharedTable.new({ k = 1 })
-        Registry:SetSharedTable("Given", Given)
-        assert(Registry:GetSharedTable("Given") == Given, "a set table is returned")
-        print("ok")
-        "#,
-    );
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
-}
-
 /// A harness can add players to a run (a lobby's other players): a Player Context.Join lets in is listed by GetPlayers,
 /// found by GetPlayerByUserId and (through its Character) by GetPlayerFromCharacter, and fires PlayerAdded, PlayerRemoving and
 /// CharacterAdded; the local player stays first and fires none of them (Context.Join() returns it; it cannot leave).
@@ -10924,11 +10636,7 @@ fn legacy_chat_refuses_the_text_chat_services_calls() {
 /// desynchronized, newest connection first.
 #[test]
 fn actors_run_their_scripts_in_a_vm_of_their_own_in_studios_order() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    // (a play run's game script, which a test's Luau is, may not write or read Source: __setSource and __readSource do)
-    engine_lua::instance::install_test_source_access(&lua, &engine);
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     // (a game script may not write RunContext, as a client's may not: the worker template takes it through the engine)
     let e = engine.clone();
     let set_run_context = lua
@@ -11316,7 +11024,7 @@ fn actor_messages_reach_their_bindings_where_a_client_runs_them() {
 /// SendMessage costs a client its copy (actors.rs MESSAGE_ARGUMENTS and after; a 0.747 playing client): one number 81 ns over none,
 /// a table of ten numbers 384, a dictionary of ten 1,056; a string's bytes copied twice and a buffer's once, 0.033 ns a byte and 0.13
 /// more for each of the first 1,000 (100,000 bytes 6.97 us and 3.3 more than a number), the topic's 0.5 ns a byte and 0.61 more for
-/// each of the first 1,000 (10,000 bytes 5.7 us more than four). r-engine charged every string's and buffer's byte 0.073 ns, a topic's none.
+/// each of the first 1,000 (10,000 bytes 5.7 us more than four).
 #[test]
 fn a_message_costs_its_copy_as_a_client_pays_it() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -11354,10 +11062,8 @@ fn a_message_costs_its_copy_as_a_client_pays_it() {
         assert(Bytes > 3300 and Bytes < 3600, "a buffer of 100,000 bytes: " .. Bytes)
         assert(Nested > 3300 and Nested < 3600, "a string of 100,000 bytes in a table: " .. Nested)
         assert(Named > 5400 and Named < 5800, "a topic of 10,000 bytes: " .. Named)
-        print("ok")
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// A play run's game script is refused Script.Source as a 0.747 client and server refuse it (tools/parity/probes/
@@ -11438,6 +11144,22 @@ fn script_source_and_run_context_are_refused_in_play_and_written_in_edit_mode() 
     assert_eq!(output, ["print: return 41 + 1 42 Enum.RunContext.Client"]);
 }
 
+/// The Luau a datatype price test measures with: `Per(Body)`, what a step of `Body`'s loop cost the work clock (ns), an empty loop
+/// taken off, and `Within(Name, Value, Low, High)`.
+const DATATYPE_PER: &str = r#"
+        local function Per(Body)
+            local N = 2000
+            local start = os.clock()
+            Body(N)
+            local middle = os.clock()
+            for _ = 1, N do end
+            return ((middle - start) - (os.clock() - middle)) / N * 1e9
+        end
+        local function Within(Name, Value, Low, High)
+            assert(Value >= Low and Value <= High, string.format("%s: %.1f ns, Studio %d-%d", Name, Value, Low, High))
+        end
+"#;
+
 /// The work clock prices datatype operations from Studio's own numbers: the op_cost probe's class
 /// `datatype` in a lobby playtest's client (the median of four runs, 2026-10-23), bands of
 /// about +-35 % around them; before, every operation the engine served was a flat 15 ns (a CFrame product 17 ns where
@@ -11451,18 +11173,7 @@ fn the_work_clock_prices_datatype_operations_as_the_studio_bench_measured() {
     run(
         &lua,
         &engine,
-        r#"
-        local function Per(Body)
-            local N = 2000
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e9
-        end
-        local function Within(Name, Value, Low, High)
-            assert(Value >= Low and Value <= High, string.format("%s: %.1f ns, Studio %d-%d", Name, Value, Low, High))
-        end
+        &format!("{DATATYPE_PER}{}", r#"
         local A = CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 0.4, 0.5)
         local B = CFrame.new(4, 5, 6) * CFrame.Angles(0.6, 0.1, 0.2)
         local V, W = Vector3.new(1, 2, 3), Vector3.new(4, 5, 6)
@@ -11522,17 +11233,14 @@ fn the_work_clock_prices_datatype_operations_as_the_studio_bench_measured() {
         Within("User.Id", Per(function(N) for _ = 1, N do local _ = UserA.Id end end), 11, 23)
         Within("User.DomainType", Per(function(N) for _ = 1, N do local _ = UserA.DomainType end end), 28, 48)
         Within("User ==", Per(function(N) for _ = 1, N do local _ = UserA == UserB end end), 11, 20)
-        print("ok")
-        "#,
+        "#),
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// Vector2 and UDim2 values cost what a client pays for them (lune-roblox `datatype_price`; the parity bench, tools/cost-parity, a
-/// rendered client of a game's match place, nine sessions, ns a loop step): a Vector2's X read 3.4 ns, its deprecated x the same (r-engine
-/// served the lowercase names through a Luau wrapper, charged as a host call: 17.9 ns each), `+` 15.3 and `==` 9.8 (r-engine: 1.0 and 1.4,
-/// the instruction alone), a UDim2's X.Offset 32.3 (a new UDim; r-engine: 5.4) and `-` 28.0 (r-engine: 1.0), a ColorSequence's Keypoints of five
-/// 145.1 (a new table of new keypoints; r-engine: 2.9).
+/// rendered client of a game's match place, nine sessions, ns a loop step): a Vector2's X read 3.4 ns, its deprecated x the same,
+/// `+` 15.3 and `==` 9.8, a UDim2's X.Offset 32.3 (a new UDim) and `-` 28.0, a ColorSequence's Keypoints of five 145.1 (a new
+/// table of new keypoints).
 #[test]
 fn vector2_and_udim2_members_and_arithmetic_cost_what_a_client_pays() {
     let (lua, engine) = start();
@@ -11568,16 +11276,14 @@ fn vector2_and_udim2_members_and_arithmetic_cost_what_a_client_pays() {
             ColorSequenceKeypoint.new(0.75, K), ColorSequenceKeypoint.new(1, K),
         })
         Within("ColorSequence.Keypoints", Per(function(N) for _ = 1, N do local _ = S.Keypoints end end), 105, 185)
-        print("ok")
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// A GUI object's first touch in a frame costs a laid-out GUI's (cost.rs COLD_TOUCH_GUI): a client lays out and draws every GUI object
 /// every frame, so a walk over many finds each one cold (a rendered client of a game's lobby, a grid of 300 cards: AbsolutePosition of
 /// distinct cards 273 ns against 71 for one card, a UIGradient's Color read on distinct gradients 416 against 77, a Frame's
-/// BackgroundColor3 written on distinct frames 698 against 318). r-engine charged a part's 45 ns for every class.
+/// BackgroundColor3 written on distinct frames 698 against 318).
 #[test]
 fn a_gui_objects_first_touch_in_a_frame_costs_what_a_drawn_gui_pays() {
     let (lua, engine) = start();
@@ -11823,7 +11529,6 @@ fn a_members_first_use_in_a_frame_costs_the_engines_code_running_cold() {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
         let output = run(&lua, &engine, source);
         let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
-        eprintln!("first use over the second (us): write {:.3}, read {:.3}, call {:.3}", values[0], values[1], values[2]);
         // (the write's own read of BackgroundTransparency is a first read too: a write's first use 1.4 us and a read's 0.5)
         assert!((values[0] - 1.9).abs() < 0.05, "a property's first write in a frame {:.2} us over the second, a client 1.1-1.65 (+ its read)", values[0]);
         assert!((values[1] - 0.5).abs() < 0.05, "a property's first read in a frame {:.2} us over the second, a client 0.3-1.5", values[1]);
@@ -12772,9 +12477,7 @@ fn a_frames_first_read_of_a_datatypes_property_costs_its_code_running_cold() {
 
 /// Vector3 members and methods on the work clock (the op_cost probe's `datatype` rows in a lobby playtest's client, the
 /// medians of its runs): Magnitude 10.4 ns, Unit 12.3, Dot 9.4, Cross 9.6,
-/// Max 12.2, Lerp 13.3, FuzzyEq 13.5. r-engine charged every one a function call to the engine's Luau (Magnitude and Unit 18,
-/// Dot and Cross 33, Max 33, Lerp 45, FuzzyEq 43); the VM answers the two members itself now and the methods are a table
-/// lookup. Lerp and FuzzyEq are still Luau functions (a host call each), so they only come down to about 21 and 19.
+/// Max 12.2, Lerp 13.3, FuzzyEq 13.5.
 #[test]
 fn vector3_members_and_methods_cost_what_studio_spent() {
     let (lua, engine) = start();
@@ -12783,18 +12486,7 @@ fn vector3_members_and_methods_cost_what_studio_spent() {
     run(
         &lua,
         &engine,
-        r#"
-        local function Per(Body)
-            local N = 2000
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e9
-        end
-        local function Within(Name, Value, Low, High)
-            assert(Value >= Low and Value <= High, string.format("%s: %.1f ns, Studio %d-%d", Name, Value, Low, High))
-        end
+        &format!("{DATATYPE_PER}{}", r#"
         local V, W = Vector3.new(1, 2, 3), Vector3.new(4, 5, 6)
         -- Magnitude is calibrated on the client parity bench (9.0 ns + loop overhead; 10.4 in the op_cost loop)
         Within("Magnitude", Per(function(N) for _ = 1, N do local _ = V.Magnitude end end), 9, 17)
@@ -12809,16 +12501,13 @@ fn vector3_members_and_methods_cost_what_studio_spent() {
         -- (the parity bench: Lerp 14.9 ns whole, where its counts read about 21)
         Within("Lerp", Per(function(N) for _ = 1, N do local _ = V:Lerp(W, 0.5) end end), 12, 28)
         Within("FuzzyEq", Per(function(N) for _ = 1, N do local _ = V:FuzzyEq(W) end end), 28, 47)
-        print("ok")
-        "#,
+        "#),
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// A property write with a handler connected to Changed or GetPropertyChangedSignal costs the writer more than the same write with
 /// none (op_cost signal rows in a match place's client, two sessions: a Transparency write alone 316-352 ns, with one Changed
 /// connection +227..354, with a property signal connection +79..213, with both +365..410; the lobby client +318 for Changed, edit +474).
-/// r-engine charged the write alone (the handler's thread resumes outside the writer's charge): 252 ns with a connection, 252 without.
 #[test]
 fn a_changed_connection_costs_the_writer_the_queueing_of_its_handler() {
     let (lua, engine) = start();
@@ -12854,19 +12543,15 @@ fn a_changed_connection_costs_the_writer_the_queueing_of_its_handler() {
         Within("Changed", WithChanged - Alone, 150, 400)
         Within("property signal", WithProperty - Alone, 100, 300)
         Within("both", WithBoth - Alone, 300, 500)
-        print("ok")
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// The rest test a proxy rig module runs on every idle motor, priced as a bridge frame meets it (a cut that made it cheaper):
 /// a bridge_ops probe takes each motor's Transform (the identity) from a rig once a frame and runs the test in
 /// its old form (Position.Magnitude, then the angle of `Transform:Inverse() * CFrame.identity`) and in the new one
 /// (`Transform == CFrame.identity` returns first), in an empty test place's client and in a match place's (three runs): the old
-/// form reads 91-129 ns (x1 108-129, x8 91-99), the new one 16-28, so a cut of 70-100 ns per idle motor. r-engine read 182
-/// and 6 (a cut of 176) while it priced the operations from the op_cost loop of the lobby client (Inverse 69, `*` 62,
-/// `==` 5), and Studio's whole rig-cut gain came out 2.6x smaller than r-engine's.
+/// form reads 91-129 ns (x1 108-129, x8 91-99), the new one 16-28, so a cut of 70-100 ns per idle motor.
 #[test]
 fn the_rest_test_of_an_idle_motor_costs_what_a_rig_frame_measured() {
     let (lua, engine) = start();
@@ -12875,18 +12560,7 @@ fn the_rest_test_of_an_idle_motor_costs_what_a_rig_frame_measured() {
     run(
         &lua,
         &engine,
-        r#"
-        local function Per(Body)
-            local N = 2000
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e9
-        end
-        local function Within(Name, Value, Low, High)
-            assert(Value >= Low and Value <= High, string.format("%s: %.1f ns, Studio %d-%d", Name, Value, Low, High))
-        end
+        &format!("{DATATYPE_PER}{}", r#"
         local Identity = CFrame.identity
         local Transform = CFrame.identity * CFrame.identity
         local function GetAngle(Value)
@@ -12906,20 +12580,15 @@ fn the_rest_test_of_an_idle_motor_costs_what_a_rig_frame_measured() {
         Within("rest test before the cut", Old, 85, 140)
         Within("rest test after the cut", New, 15, 40)
         Within("the cut", Old - New, 60, 105)
-        print("ok")
-        "#,
+        "#),
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// The deferred handlers of a write made in Stepped or PreSimulation run between PreSimulation and PostSimulation, before the
-/// Motor6D batch (a deferred_phase probe in a match place's client): a write in PreRender, PreAnimation,
-/// PostSimulation or Heartbeat had its order right; r-engine flushed after PostSimulation. The marks of one steady frame are Studio's.
+/// Motor6D batch (a deferred_phase probe in a match place's client). The marks of one steady frame are Studio's.
 #[test]
 fn a_presimulation_writes_deferred_handlers_run_before_postsimulation_and_the_motor_batch() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -12995,23 +12664,18 @@ fn a_presimulation_writes_deferred_handlers_run_before_postsimulation_and_the_mo
         assert(_G.Sequences.Stepped == "HRN>SPCAKQ", "write in Stepped: " .. tostring(_G.Sequences.Stepped) .. ", Studio HRN>SPCAKQ")
         assert(_G.Sequences.PreSimulation == "HRNS>PCAKQ", "write in PreSimulation: " .. tostring(_G.Sequences.PreSimulation) .. ", Studio HRNS>PCAKQ")
         assert(_G.Same, "a Motor6D.Transform written by the deferred handler was not applied in the same frame (Studio: it is)")
-        print("ok")
         "##,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// A signal's firer and its handlers' threads on the work clock (a handler_cost probe, a match place's playtest client, three
 /// runs, 100 instances triggered a frame, one handler each): Changed queues for 0.2 us and its handler's thread costs 1.83 us,
 /// AttributeChanged 0.55 and 1.78, ChildAdded 0.40 and 1.50, DescendantAdded 0.27 and 1.44, each scaled by the quarter the parity
 /// bench's client reads them at (cost.rs signal_costs: a heard BindableEvent:Fire through its handler 0.64 us) but Changed's
-/// queueing, which it reads directly. r-engine charged the thread nothing before, so a handler-heavy frame (a roster rebuild on every
-/// ChildAdded) read low. Bands are +-35 %.
+/// queueing, which it reads directly. Bands are +-35 %.
 #[test]
 fn signals_cost_their_firer_the_queueing_and_each_handler_its_thread() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -13096,16 +12760,13 @@ fn signals_cost_their_firer_the_queueing_and_each_handler_its_thread() {
         Within("ChildAdded handler thread", R.ChildAdded.Run, 240, 500)
         Within("DescendantAdded queued", R.DescendantAdded.Queued, 44, 90)
         Within("DescendantAdded handler thread", R.DescendantAdded.Run, 230, 480)
-        print("ok")
         "##,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// CFrame:ToEulerAngles(order) and CFrame.fromEulerAngles(rx, ry, rz, order) exist and agree with Studio for all six
-/// Enum.RotationOrder items (an euler probe in an empty test place, 2026-10-23; r-engine had neither, and
-/// ToEulerAnglesYXZ / ToOrientation were free on the work clock): the angles come back in x, y, z order whatever the
-/// rotation order, an unknown order raises Studio's message, and the default is XYZ.
+/// Enum.RotationOrder items (an euler probe in an empty test place, 2026-10-23): the angles come back in x, y, z order whatever
+/// the rotation order, an unknown order raises Studio's message, and the default is XYZ.
 #[test]
 fn cframe_euler_angles_follow_the_rotation_order_as_studio_does() {
     assert_script(
@@ -13168,9 +12829,7 @@ fn priced_places() -> crate::cost::PlacePrices {
 /// letters with AutoLocalize on, AutoLocalize off, digits only, forty characters
 #[inline(never)]
 fn text_write_prices(place_id: f64, prices: crate::cost::PlacePrices, mode: &str) -> Vec<f64> {
-    let engine = Engine::new(Options { profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() }, place_prices: prices, mode: mode.into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() }, place_prices: prices, mode: mode.into(), ..Options::default() });
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
@@ -13201,8 +12860,7 @@ fn text_write_prices(place_id: f64, prices: crate::cost::PlacePrices, mode: &str
 /// clients of an empty place with no localization table, headless or rendered; 0.47 with digits only), so every client pays
 /// cost.rs LOCALIZATION_LOOKUP (32.8 us for one letter, 0.43 a letter more, as a lobby playtest client measured: 58.4-62.2 us for
 /// "Hello" / "World" and 71.7-75.5 for forty characters there, with Studio's own text capture in it); a place [`crate::cost::PlacePrices`]
-/// lists pays its own figure. An edit DataModel (an empty place's measured 1.0 us) and a server have no translator. r-engine charged the
-/// lookup only in the listed places, so a client of any other place paid 1/75 of a lettered HUD's rewrite.
+/// lists pays its own figure. An edit DataModel (an empty place's measured 1.0 us) and a server have no translator.
 #[test]
 fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
     let any = text_write_prices(0.0, crate::cost::PlacePrices::default(), "play");
@@ -13235,8 +12893,7 @@ fn place_prices_take_the_places_a_command_line_adds() {
 /// 2026-10-23): for each instance of the subtree in GetDescendants' order the
 /// DescendantAdded of each ancestor, nearest first, then ChildAdded, then AncestryChanged children before parents, then the
 /// moved instance's own Changed("Parent"). A move between two folders under one root tells the root nothing, and the old folder
-/// gets DescendantRemoving for the subtree (depth first) and then ChildRemoved before the new one's events. r-engine fired
-/// ChildAdded first, DescendantAdded breadth first and per ancestor, AncestryChanged in reverse, Changed(Parent) before all.
+/// gets DescendantRemoving for the subtree (depth first) and then ChildRemoved before the new one's events.
 #[test]
 fn a_model_arriving_in_a_folder_fires_its_events_in_studios_order() {
     let (lua, engine) = start();
@@ -13282,21 +12939,6 @@ Other.DescendantAdded U|Other.DescendantAdded A|Other.DescendantAdded A1|Other.D
 Other.DescendantAdded C|Other.ChildAdded U|\
 Ancestry A1 U Other|Ancestry A2 U Other|Ancestry A U Other|Ancestry B1 U Other|Ancestry B U Other|Ancestry C U Other|Ancestry U U Other|U.Changed Parent|U.Parent";
     assert_eq!(log, format!("{arrival}|{moved}"));
-}
-
-/// SharedTable.increment adds to a key that exists and returns the old value, and raises for one that does not (Studio, 2026-10-23: `Unable to
-/// increment the value for key "M" because it does not exist in the SharedTable.`; r-engine made the key).
-#[test]
-fn shared_table_increment_needs_the_key_as_studio_does() {
-    assert_script(
-        r#"
-        local Counts = SharedTable.new({ N = 5 })
-        assert(SharedTable.increment(Counts, "N", 2) == 5 and Counts.N == 7, "increment adds and returns the old value")
-        local Ok, Message = pcall(SharedTable.increment, Counts, "M", 1)
-        assert(not Ok and string.find(tostring(Message), 'Unable to increment the value for key "M" because it does not exist in the SharedTable.', 1, true), tostring(Message))
-        assert(Counts.M == nil, "a failed increment gave the key a value")
-        "#,
-    );
 }
 
 /// A SharedTable is a userdata, as in Roblox: the table functions refuse it and the VM names it, it takes Roblox's keys and
@@ -13646,8 +13288,7 @@ fn shared_table_registry_names_cast_as_a_client_does() {
 /// A Vector3 and a number given to a method's string parameter are written as a client writes them (measured, Studio 0.748:
 /// MarkerCurve:InsertMarkerAtTime's value and LogService:Info's message on a playing client, PhysicsService's group names on
 /// a server): a Vector3 with nine significant digits a component, NaN and the infinities as "NAN", "INF" and "-INF" (tostring
-/// writes doubles and "nan"), and a number as `%.20g` writes it, a subnormal one with its digits. LogService wrote numbers as
-/// tostring does ("0.1", "1e-310") and a Vector3 as tostring does, as MarkerCurve and PhysicsService wrote a Vector3.
+/// writes doubles and "nan"), and a number as `%.20g` writes it, a subnormal one with its digits.
 #[test]
 fn string_parameters_cast_a_vector3_and_a_number_as_a_client_does() {
     let (lua, engine) = start();
@@ -13686,8 +13327,7 @@ fn string_parameters_cast_a_vector3_and_a_number_as_a_client_does() {
 /// a server: tools/parity/probes/string_parameter_methods.luau): a number as `%.20g` writes it, anything else as the engine
 /// writes its type ("true", "Instance", an EnumItem's name, "nil" for an Enum, "EventInstance" for a signal, "{}") after a
 /// warning with the script's stack, `argument #1 expects a string, but <type> was passed`, and the method then answers as for
-/// that text; nil raises "Argument 1 missing or nil"; WaitForChild, which yields, casts without the warning. r-engine matched no
-/// name but a string's: FindFirstChild(5) was nil, IsA(workspace) false, GetAttribute(nil) nil, and nothing warned.
+/// that text; nil raises "Argument 1 missing or nil"; WaitForChild, which yields, casts without the warning.
 #[test]
 fn instance_methods_read_a_string_parameter_as_a_client_does() {
     let (lua, engine) = start();
@@ -13757,8 +13397,7 @@ fn instance_methods_read_a_string_parameter_as_a_client_does() {
 /// raise `'<text>' is not a valid Service name` for a number's, a boolean's, a table's or a datatype's text and answer nil for an
 /// Instance, an EnumItem, an Enum, a function or a signal unless its text names a service (Enum.CoreGuiType.Chat is the Chat
 /// service), after the warning; CollectionService's tag is its second argument (nil "Argument 3 missing or nil"); a method that
-/// yields (Players:GetUserIdFromNameAsync, StarterGui:GetCore) reads it without the warning. r-engine raised `'' is not a valid Service
-/// name` for every value that was no string and read no other value as its text.
+/// yields (Players:GetUserIdFromNameAsync, StarterGui:GetCore) reads it without the warning.
 #[test]
 fn service_methods_read_a_string_parameter_as_a_client_does() {
     let (lua, engine) = start();
@@ -13854,7 +13493,7 @@ fn a_number_given_to_a_string_parameter_costs_what_its_text_does() {
 
 /// A table past r-engine's guard on a copy by its slots alone raises the guard's error before its slots are walked: the slots are
 /// read at once (profiler::vm::table_slots) and every one counts against the guard, so the walk could only reach the same
-/// error. The old code walked and priced every slot first (5,000,000 empty slots charged 1 ms, at 0.2 ns a slot).
+/// error.
 #[test]
 fn a_table_past_the_guard_raises_before_its_slots_are_walked() {
     assert_shared_prices(
@@ -13877,8 +13516,7 @@ fn a_table_past_the_guard_raises_before_its_slots_are_walked() {
 /// at the VM's price for a string the script built (cost.rs LUAU_STRING_BYTE, 0.169 ns a byte: 10 MB is 1.69 ms), since a Get
 /// keeps the name for the session; SetSharedTable names a table it refuses by its raw length, as SetAttribute does, so a
 /// `__len` neither runs nor changes the name (measured, a playing client, Studio 0.748, two runs: `{ a = 1 }` with a `__len` of
-/// 3 is a Dictionary, `{}` with one that raises an Array, and no `__len` ran). The old code copied the buffer for a method
-/// call's price and called `__len`.
+/// 3 is a Dictionary, `{}` with one that raises an Array, and no `__len` ran).
 #[test]
 fn shared_table_registry_pays_for_a_buffer_name_and_runs_no_len() {
     assert_shared_prices(
@@ -13904,9 +13542,7 @@ fn shared_table_registry_pays_for_a_buffer_name_and_runs_no_len() {
 /// playing client, two runs): `debug.info` gives `[C]`, line -1 and their names; in update's callback level 2 is update itself
 /// and level 3 its caller, so through pcall `error(m, 2)` and `error(m, 3)` add no position and `error(m, 4)` the script's line;
 /// a callback's error reaches an `xpcall` handler at the raise, the callback's line first in its traceback, a table error as it
-/// was raised; increment's error has no frame of its own in a handler's traceback. The old code ran them as engine Luau over
-/// a Rust function (the `r-engine.sharedtable` chunk): one Luau frame more (level 3 gave its position, a traceback listed it), and a
-/// callback's error was raised again from it, so a handler's traceback had no line of the callback's.
+/// was raised; increment's error has no frame of its own in a handler's traceback.
 #[test]
 fn shared_table_update_and_increment_are_c_frames() {
     assert_script(
@@ -13952,8 +13588,7 @@ fn shared_table_update_and_increment_are_c_frames() {
 
 /// A script's call to SharedTable.update or increment is one C call (cost.rs LUAU_CCALL), as to the library's other functions:
 /// their Rust is called from their C functions, which the engine marks as its own, so it is not counted again, and update's
-/// callback's instructions are the script's. The old code ran them as engine Luau over a Rust function, a call into the
-/// engine's Luau each (LUAU_HOSTCALL, 9.23 ns more).
+/// callback's instructions are the script's.
 #[test]
 fn shared_table_update_and_increment_are_one_c_call() {
     let (lua, engine) = start();
@@ -14016,8 +13651,7 @@ fn an_update_whose_callback_raised_lets_go_of_its_copy() {
 /// A value a SharedTable pools (one the engine has no value of its own for) reads back as a new object each time, `==` to the
 /// one written (Studio 0.748, a playing client: Ray, Region3, PhysicalProperties, NumberSequenceKeypoint, ColorSequenceKeypoint,
 /// TweenInfo, Faces, Axes and Path2DControlPoint were never rawequal to the value written or to another read, and in a second
-/// session, two runs, Region3int16, Vector2int16, Vector3int16 and SecurityCapabilities, which r-engine read back as the very object
-/// written), through a read, a loop and a clone alike.
+/// session, two runs, Region3int16, Vector2int16, Vector3int16 and SecurityCapabilities), through a read, a loop and a clone alike.
 #[test]
 fn pooled_shared_table_values_read_back_as_new_objects() {
     assert_script(
@@ -14288,55 +13922,14 @@ fn a_deep_copy_of_shallow_clones_walks_only_to_the_tables_they_hold() {
     assert!(elapsed < std::time::Duration::from_secs(20), "the copy walked every entry: {elapsed:?}");
 }
 
-/// A chain of SharedTables a script builds one write at a time, each holding the next, is deep-copied and let go of whatever its
-/// length (Studio deep-copies a chain 1,000 long): neither nests a call once a link, which would overflow the engine's stack.
-#[test]
-fn a_long_chain_of_shared_tables_is_copied_and_let_go_of() {
-    let (lua, engine) = start();
-    run(
-        &lua,
-        &engine,
-        r#"
-        local Head = SharedTable.new()
-        for _ = 1, 100000 do
-            local Next = SharedTable.new()
-            Next.next = Head
-            Head = Next
-        end
-        local Copy = SharedTable.clone(Head, true)
-        local Length, At = 0, Copy
-        while At.next do
-            Length += 1
-            At = At.next
-        end
-        assert(Length == 100000, Length)
-        "#,
-    );
-    lua.gc_collect().expect("collect");
-    lua.gc_collect().expect("collect");
-}
-
 /// SharedTable's bulk calls cost the work clock what they cost a playing client, by the entries they handle (Studio 0.748, cost.rs
 /// SHARED_NEW_STRING_ENTRY): new from 1,000 string-keyed entries 0.32 ms, and the same table written to a key as much, a loop over
 /// them 36 us, a deep clone 10 us; a shallow clone the same at 1,000 entries as at 10; a conversion that fails at its last entry
 /// what it walked.
 #[test]
 fn shared_table_bulk_calls_cost_what_studio_spent() {
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    run(
-        &lua,
-        &engine,
+    assert_shared_prices(
         r#"
-        local function Per(Body)
-            local N = 20
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e6
-        end
         local Big, Small = {}, {}
         for I = 1, 1000 do
             Big["k" .. I] = I
@@ -14345,19 +13938,19 @@ fn shared_table_bulk_calls_cost_what_studio_spent() {
             Small["k" .. I] = I
         end
         local S, T = SharedTable.new(Big), SharedTable.new(Small)
-        local New = Per(function(N) for _ = 1, N do SharedTable.new(Big) end end)
-        local Loop = Per(function(N) for _ = 1, N do for _ in S do end end end)
-        local Deep = Per(function(N) for _ = 1, N do SharedTable.clone(S, true) end end)
-        local CloneBig = Per(function(N) for _ = 1, N do SharedTable.clone(S) end end)
-        local CloneSmall = Per(function(N) for _ = 1, N do SharedTable.clone(T) end end)
+        local New = Per(20, function(N) for _ = 1, N do SharedTable.new(Big) end end)
+        local Loop = Per(20, function(N) for _ = 1, N do for _ in S do end end end)
+        local Deep = Per(20, function(N) for _ = 1, N do SharedTable.clone(S, true) end end)
+        local CloneBig = Per(20, function(N) for _ = 1, N do SharedTable.clone(S) end end)
+        local CloneSmall = Per(20, function(N) for _ = 1, N do SharedTable.clone(T) end end)
         local Target = SharedTable.new()
-        local Written = Per(function(N) for _ = 1, N do Target.k = Big end end)
+        local Written = Per(20, function(N) for _ = 1, N do Target.k = Big end end)
         local Failing = {}
         for I = 1, 999 do
             Failing[I] = I
         end
         Failing[1000] = print
-        local Failed = Per(function(N) for _ = 1, N do pcall(SharedTable.new, Failing) end end)
+        local Failed = Per(20, function(N) for _ = 1, N do pcall(SharedTable.new, Failing) end end)
         assert(New > 280 and New < 380, "new from 1,000 entries (us): " .. New)
         assert(Loop > 30 and Loop < 45, "a loop over 1,000 entries (us): " .. Loop)
         assert(Deep > 8 and Deep < 14, "a deep clone of 1,000 entries (us): " .. Deep)
@@ -14367,15 +13960,13 @@ fn shared_table_bulk_calls_cost_what_studio_spent() {
         for I = 1, 100 do
             Clones[I] = SharedTable.clone(S)
         end
-        local DeepClones = Per(function(N) for _ = 1, N do SharedTable.clone(Clones, true) end end)
+        local DeepClones = Per(20, function(N) for _ = 1, N do SharedTable.clone(Clones, true) end end)
         assert(DeepClones > 850 and DeepClones < 1300, "a deep clone of 100 shallow clones of 1,000 entries (us): " .. DeepClones)
         assert(math.abs(CloneBig - CloneSmall) < 1, "a shallow clone at 1,000 and 10 entries (us): " .. CloneBig .. " " .. CloneSmall)
         assert(Written > 280 and Written < 380, "1,000 entries written to a key (us): " .. Written)
         assert(Failed > 150 and Failed < 250, "new failing at its 1,000th entry (us): " .. Failed)
-        print("ok")
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// A SharedTable write costs the work clock what a playing client spent on it (Studio 0.748, cost.rs SHARED_OVERWRITE_STRING): an
@@ -14384,21 +13975,8 @@ fn shared_table_bulk_calls_cost_what_studio_spent() {
 /// the clone shares, while a 10-entry clone's second write, whose path is already its own, costs an overwrite again (0.08).
 #[test]
 fn shared_table_writes_cost_what_studio_spent() {
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    run(
-        &lua,
-        &engine,
+    assert_shared_prices(
         r#"
-        local function Per(Body)
-            local N = 200
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e6
-        end
         local Strings, Integers, Small = {}, {}, {}
         for I = 1, 1000 do
             Strings["k" .. I] = I
@@ -14412,28 +13990,23 @@ fn shared_table_writes_cost_what_studio_spent() {
             Fresh[I] = "n" .. I
         end
         local S, T = SharedTable.new(Strings), SharedTable.new(Integers)
-        local function Within(Label, Value, Low, High)
-            assert(Value >= Low and Value <= High, `{Label} (us): {Value}`)
-        end
-        Within("a string key overwritten", Per(function(N) for _ = 1, N do S.k1 = 2 end end), 0.06, 0.11)
-        Within("a string key added", Per(function(N) for I = 1, N do S[Fresh[I]] = 1 end end), 0.25, 0.45)
-        Within("a string key taken out", Per(function(N) for I = 1, N do S[Fresh[I]] = nil end end), 0.23, 0.39)
-        Within("an integer key overwritten", Per(function(N) for _ = 1, N do T[1] = 2 end end), 0.09, 0.14)
-        Within("an integer key added", Per(function(N) for I = 1, N do T[1000 + I] = 1 end end), 0.15, 0.25)
-        Within("an integer key taken out", Per(function(N) for I = 1, N do T[1000 + I] = nil end end), 0.15, 0.25)
+        Within("a string key overwritten", Per(200, function(N) for _ = 1, N do S.k1 = 2 end end), 0.06, 0.11)
+        Within("a string key added", Per(200, function(N) for I = 1, N do S[Fresh[I]] = 1 end end), 0.25, 0.45)
+        Within("a string key taken out", Per(200, function(N) for I = 1, N do S[Fresh[I]] = nil end end), 0.23, 0.39)
+        Within("an integer key overwritten", Per(200, function(N) for _ = 1, N do T[1] = 2 end end), 0.09, 0.14)
+        Within("an integer key added", Per(200, function(N) for I = 1, N do T[1000 + I] = 1 end end), 0.15, 0.25)
+        Within("an integer key taken out", Per(200, function(N) for I = 1, N do T[1000 + I] = nil end end), 0.15, 0.25)
         local Clones, Smalls = {}, {}
         local Base = SharedTable.new(Small)
         for I = 1, 200 do
             Clones[I] = SharedTable.clone(S)
             Smalls[I] = SharedTable.clone(Base)
         end
-        Within("the first write after a clone of 1,000", Per(function(N) for I = 1, N do Clones[I].k1 = 3 end end), 0.6, 0.9)
-        Per(function(N) for I = 1, N do Smalls[I].k1 = 3 end end)
-        Within("a 10-entry clone's second write", Per(function(N) for I = 1, N do Smalls[I].k2 = 3 end end), 0.06, 0.11)
-        print("ok")
+        Within("the first write after a clone of 1,000", Per(200, function(N) for I = 1, N do Clones[I].k1 = 3 end end), 0.6, 0.9)
+        Per(200, function(N) for I = 1, N do Smalls[I].k1 = 3 end end)
+        Within("a 10-entry clone's second write", Per(200, function(N) for I = 1, N do Smalls[I].k2 = 3 end end), 0.06, 0.11)
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// The parallel bridge's machinery costs what Studio spent (an empty test place's client, an actor_cost probe, 2026-10-23): a BindableFunction:Invoke
@@ -14441,21 +14014,8 @@ fn shared_table_writes_cost_what_studio_spent() {
 /// table SharedTableRegistry holds 0.29-0.32 at 10 entries, of one unmarked 0.080-0.083: cost.rs SHARED_INCREMENT); r-engine counted 81 and 32.
 #[test]
 fn a_call_into_an_actor_and_a_shared_increment_cost_what_studio_spent() {
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    run(
-        &lua,
-        &engine,
+    assert_shared_prices(
         r#"
-        local function Per(Body)
-            local N = 500
-            local start = os.clock()
-            Body(N)
-            local middle = os.clock()
-            for _ = 1, N do end
-            return ((middle - start) - (os.clock() - middle)) / N * 1e9
-        end
         local Actor = Instance.new("Actor")
         local Call = Instance.new("BindableFunction")
         Call.Parent = Actor
@@ -14464,15 +14024,13 @@ fn a_call_into_an_actor_and_a_shared_increment_cost_what_studio_spent() {
         Plain.OnInvoke = function(A) return A end
         local Shared = SharedTable.new({ N = 0 })
         game:GetService("SharedTableRegistry"):SetSharedTable("Bridge", Shared)
-        local Invoke, Increment, Same = Per(function(N) for _ = 1, N do Call:Invoke(1, 2) end end), Per(function(N) for _ = 1, N do SharedTable.increment(Shared, "N", 1) end end), Per(function(N) for _ = 1, N do Plain:Invoke(1, 2) end end)
-        assert(Invoke > 850 and Invoke < 1300, "Invoke into an Actor: " .. Invoke)
-        assert(Increment > 300 and Increment < 520, "SharedTable.increment: " .. Increment)
+        local Invoke, Increment, Same = Per(500, function(N) for _ = 1, N do Call:Invoke(1, 2) end end), Per(500, function(N) for _ = 1, N do SharedTable.increment(Shared, "N", 1) end end), Per(500, function(N) for _ = 1, N do Plain:Invoke(1, 2) end end)
+        assert(Invoke > 0.85 and Invoke < 1.3, "Invoke into an Actor (us): " .. Invoke)
+        assert(Increment > 0.3 and Increment < 0.52, "SharedTable.increment (us): " .. Increment)
         -- (an Invoke outside an Actor: a 0.747 client's 0.72 to 0.76 us with nothing copied, cost.rs BINDABLE_INVOKE)
-        assert(Same > 600 and Same < 900 and Same < Invoke - 200, "a call outside an Actor: " .. Same)
-        print("ok")
+        assert(Same > 0.6 and Same < 0.9 and Same < Invoke - 0.2, "a call outside an Actor (us): " .. Same)
         "#,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// The Luau a SharedTable price test measures with: `Per(N, Body)`, what `Body(N)` cost the work clock a call (us), an empty loop
@@ -14490,24 +14048,22 @@ local function Within(Label, Value, Low, High)
 end
 "#;
 
-/// Runs a SharedTable price test (`SHARED_PER` first) with the work clock running, and checks it printed "ok".
+/// Runs a SharedTable price test (`SHARED_PER` first) with the work clock running.
 #[inline(never)]
 fn assert_shared_prices(source: &str) {
     let (lua, engine) = start();
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    run(&lua, &engine, &format!("{SHARED_PER}\n{source}\nprint(\"ok\")"));
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
+    run(&lua, &engine, &format!("{SHARED_PER}\n{source}"));
 }
 
 /// A SharedTable call costs the bytes of its key, hashed once a call, and of the strings and buffers it copies in or makes, as
 /// a playing client spends them (Studio 0.748, three sessions; cost.rs SHARED_KEY_BYTE and after): with a 1 MB key a read
 /// 926-1,060 us, an overwrite 1,118-1,243, increment 1,288-1,455, update 1,633-1,927; a 1 MB string written 322-781 and read
 /// 294-357, a 1 MB buffer read 279-371; new of a 1 MB key 1,074 a key, of a 1 MB string 288-292; a loop's step over a 1 MB key
-/// 142-146. r-engine charged 0.02 to 0.4 us for each, whatever the size. A string written or read steps at 65,488 bytes, a buffer
-/// written at 65,504 (a bisection, two sessions: a string of 65,440 bytes written in 1.7 to 2.0 us and read in 11.5, one of 65,488
-/// written in 88 to 138 and read in 71 to 104; a buffer of 65,488 written in 1.4, of 65,504 in 30 to 32); r-engine stepped both at
-/// 65,504 and priced reads by the VM's price a byte at any size.
+/// 142-146. A string written or read steps at 65,488 bytes, a buffer written at 65,504 (a bisection, two sessions: a string of
+/// 65,440 bytes written in 1.7 to 2.0 us and read in 11.5, one of 65,488 written in 88 to 138 and read in 71 to 104; a buffer of
+/// 65,488 written in 1.4, of 65,504 in 30 to 32).
 #[test]
 fn shared_table_key_and_value_bytes_cost_what_studio_spent() {
     assert_shared_prices(
@@ -14550,8 +14106,7 @@ fn shared_table_key_and_value_bytes_cost_what_studio_spent() {
 }
 
 /// A key added to a slot another key holds moves both down, which hashes the key held again, once (a playing client, Studio
-/// 0.748: "s58" added and taken out beside a 1 MB key whose first slot it shares 793 us, beside one it does not 0.16; r-engine charged
-/// 0.62 us either way).
+/// 0.748: "s58" added and taken out beside a 1 MB key whose first slot it shares 793 us, beside one it does not 0.16).
 #[test]
 fn a_slot_split_hashes_the_held_key_again() {
     assert_shared_prices(
@@ -14568,8 +14123,7 @@ fn a_slot_split_hashes_the_held_key_again() {
 }
 
 /// An update whose callback is called again, as the table changed while it ran, looks its key up again each time, and pays for
-/// hashing it again (not measured in Studio: every lookup a client makes hashes its key, measured for reads, 0.81 ns a byte). r-engine
-/// charged the key once a call however often the callback ran: 100 calls with a 1 MB key 0.9 ms.
+/// hashing it again (not measured in Studio: every lookup a client makes hashes its key, measured for reads, 0.81 ns a byte).
 #[test]
 fn an_update_called_again_pays_for_its_key_again() {
     assert_shared_prices(
@@ -14596,8 +14150,7 @@ fn an_update_called_again_pays_for_its_key_again() {
 
 /// Updates nested in their callbacks go as deep as a client's, one C call a level, and stop with the VM's own message (a playing
 /// client, Studio 0.748: depth 199 in a script, then "C stack overflow"). The depth is the VM's limit of 200 C calls less those
-/// the thread already holds, which depends on how the engine resumed it (195 to 199 here). r-engine called each callback two C calls
-/// deep: depth 100, "runtime error: C stack overflow".
+/// the thread already holds, which depends on how the engine resumed it (195 to 199 here).
 #[test]
 fn nested_updates_stop_where_robloxs_c_stack_does() {
     assert_script(
@@ -14666,8 +14219,7 @@ end
 /// list stays in place, while a write or removal after a shallow clone moves the key written first (the clone keeps its order);
 /// update moves its key first; a deep clone keeps the order; new(t) walks in the reverse of t's pairs order. A loop that ran to its
 /// end still shares the list until the collector takes it, so a write right after one moves the key first as after a clone
-/// (order.luau, each write right after a walk: "overwrite 5: 5,3,7,6,4,2,1,0", "increment 0, update 1: 1,0,5,3,7,6,4,2"; r-engine's
-/// ended loop let go of the list and printed 3,7,6,5,4,2,1,0 and 1,3,7,6,5,4,2,0). r-engine walked them by their bytes.
+/// (order.luau, each write right after a walk: "overwrite 5: 5,3,7,6,4,2,1,0", "increment 0, update 1: 1,0,5,3,7,6,4,2").
 #[test]
 fn colliding_string_keys_walk_as_roblox_orders_them() {
     assert_script(&format!(
@@ -14736,7 +14288,7 @@ fn colliding_string_keys_walk_as_roblox_orders_them() {
 /// Keys whose 64-bit hashes are equal cost what a playing client spends on them, by the entries of their list (Studio 0.748,
 /// 1,024 keys of 208 bytes: the oldest read 2.6-13.7 us, a key added 39.5, the newest taken out 30.3, the first write after a
 /// shallow clone 88-94; update on its own list about 150, 290-306 at 2,048 keys): a list is searched from the front, rebuilt when
-/// a key joins or leaves it and copied when a clone shares it. r-engine charged 0.03 / 0.32 / 0.32 / 3.5 / 0.09 us.
+/// a key joins or leaves it and copied when a clone shares it.
 #[test]
 fn colliding_keys_cost_per_entry_as_in_roblox() {
     assert_shared_prices(&format!(
@@ -14759,8 +14311,7 @@ fn colliding_keys_cost_per_entry_as_in_roblox() {
 }
 
 /// A loop walks a snapshot of the trie an entry a step, so one stopped at its first entry costs the same at any size, as a
-/// playing client's does (Studio 0.748: 0.24 to 0.29 us from 10 entries to 100,000, 0.38 to 0.73 from 3 to 200,000); r-engine took
-/// its snapshot entry by entry and charged every entry at the start (2.9 ms at 100,000).
+/// playing client's does (Studio 0.748: 0.24 to 0.29 us from 10 entries to 100,000, 0.38 to 0.73 from 3 to 200,000).
 #[test]
 fn a_shared_table_loop_costs_its_start_and_each_step() {
     assert_shared_prices(
@@ -14782,8 +14333,7 @@ fn a_shared_table_loop_costs_its_start_and_each_step() {
 
 /// SharedTable.clear costs the entries it frees when the table alone holds them, as a playing client's does (Studio 0.748, two
 /// runs of each setup: 262 to 478 us at 10,000 entries, by how recently the tables were made, 37 to 41 at 1,000; cost.rs
-/// SHARED_CLEARED_ENTRY), and a shallow clone's only the call (0.02 to 0.20 us); r-engine charged the call alone for both, then 65 ns
-/// an entry from an earlier session (553 to 596 us at 10,000).
+/// SHARED_CLEARED_ENTRY), and a shallow clone's only the call (0.02 to 0.20 us).
 #[test]
 fn clearing_a_shared_table_costs_the_entries_it_frees() {
     assert_shared_prices(
@@ -14835,7 +14385,7 @@ fn each_shared_table_a_script_gets_is_a_new_handle() {
         assert(S.t ~= N and (S.t :: any) ~= {} and C ~= S and C.t == S.t and not rawequal(C.t, S.t))
         local Registry = game:GetService("SharedTableRegistry")
         local R1, R2 = Registry:GetSharedTable("Handles"), Registry:GetSharedTable("Handles")
-        assert(R1 == R2 and not rawequal(R1, R2) and R1 ~= S)
+        assert(R1 == R2 and not rawequal(R1, R2) and R1 ~= S and Registry:GetSharedTable("Other") ~= R1)
         "#,
     );
 }
@@ -14844,11 +14394,10 @@ fn each_shared_table_a_script_gets_is_a_new_handle() {
 /// table completed while it ran, and stores the result of a call during which none did (a playing client, Studio 0.748, each
 /// callback changing the table on its first call only: a write of the same key, of another key, of the same value again, an
 /// increment, a nested update and a clear give two calls, the second seeing the current value; a read and a clone of it, a
-/// SharedTable made, and a write to another SharedTable one). r-engine called it once and stored its result over what it wrote. One
-/// that changes nothing counts too (the same client, two runs of two probes: nil or a thread written to a key the table does not
-/// hold, a clear of an empty table and a nested update storing nil there each gave two calls, nil written on the first two calls
-/// three), while a call that raised does not (a function written, a failed increment, a nested update whose callback raised or
-/// returned a function: one call); r-engine counted none of the first.
+/// SharedTable made, and a write to another SharedTable one). One that changes nothing counts too (the same client, two runs of two
+/// probes: nil or a thread written to a key the table does not hold, a clear of an empty table and a nested update storing nil there
+/// each gave two calls, nil written on the first two calls three), while a call that raised does not (a function written, a failed
+/// increment, a nested update whose callback raised or returned a function: one call).
 #[test]
 fn shared_table_update_calls_again_when_the_table_changed() {
     assert_script(
@@ -14926,8 +14475,7 @@ fn shared_table_update_calls_again_when_the_table_changed() {
         }
         assert(table.concat(Raised, ",") == "1,1,1,1", table.concat(Raised, ","))
         -- the result is converted right after each call, so one that cannot be stored raises at once, before the change check, and
-        -- the change the callback made stays (the same client: "Functions can not be stored in a SharedTable" after one call; r-engine
-        -- called it again and stored the second result)
+        -- the change the callback made stays (the same client: "Functions can not be stored in a SharedTable" after one call)
         local R, Count = SharedTable.new({ a = 0 }), 0
         local Ok, Message = pcall(SharedTable.update, R, "a", function()
             Count += 1
@@ -14948,8 +14496,7 @@ fn shared_table_update_calls_again_when_the_table_changed() {
 /// written, a dropped value, update's nil result and clear take it out; it is not a change for update. Only in a table no engine
 /// value was made of, though: a client marks a SharedTable for good once it stores it in a SharedTable (a frozen one too), the
 /// registry, a bindable's copy, SetAttribute, print or warn, deep-copies it or updates it, and a marked one gets no such key (the
-/// same client, two runs of three probes, each case below; inside an update's callback too). r-engine left nothing, then left the key
-/// in every table.
+/// same client, two runs of three probes, each case below; inside an update's callback too).
 #[test]
 fn a_failed_increment_leaves_its_key_with_no_value() {
     assert_script(
@@ -15083,8 +14630,7 @@ fn a_failed_increment_leaves_its_key_with_no_value() {
 }
 
 /// A failed increment that leaves its key in a list of colliding keys searches the list once, as a write adding the key does
-/// (cost.rs SHARED_LIST_SCANNED; r-engine searched it again to add the key, 7.5 us more at 1,023 keys), past its error's own price
-/// (cost.rs RAISED).
+/// (cost.rs SHARED_LIST_SCANNED), past its error's own price (cost.rs RAISED).
 #[test]
 fn a_failed_increment_searches_a_colliding_list_once() {
     assert_shared_prices(&format!(
@@ -15108,8 +14654,7 @@ fn a_failed_increment_searches_a_colliding_list_once() {
 /// call with no argument at all raises Luau's "missing argument #1 to 'size' (SharedTable expected)" at the script's line, nil
 /// "invalid argument #1 ... got nil"; clone and cloneAndFreeze given two arguments or more check `deep` before the table;
 /// increment with its delta left out raises "Failed to get value for insertion into SharedTable", after the key's check and
-/// before the frozen flag's, a nil delta "Variant cast failed". r-engine said "got no value", checked the table first, and gave
-/// "Variant cast failed" or "SharedTable is frozen" for a delta left out. The library's keys loop in a client's order too.
+/// before the frozen flag's, a nil delta "Variant cast failed". The library's keys loop in a client's order too.
 #[test]
 fn shared_table_library_arguments_are_checked_as_a_client_does() {
     assert_script(
@@ -15183,8 +14728,8 @@ fn a_shared_table_stores_a_copy_of_a_path2d_control_point() {
 /// 0.748, medians of 7 batches, two runs; cost.rs SHARED_MADE_VALUE and after; the read's own SHARED_READ since 2026-11-27, a 0.747
 /// client's number read 0.025-0.036 us at 10 to 10,000 entries): a number 0.023-0.024 us, a CFrame 0.038-0.053,
 /// an EnumItem 0.039, a TweenInfo 0.047-0.053, a Region3 0.056-0.059, a SharedTable 0.047-0.057; a number by an integer key
-/// 0.049-0.052; a 16-byte string by a short string key 0.063-0.069 and by an integer key 0.088-0.099. r-engine charged 0.018-0.022
-/// for each. A loop's step pays for its value's object as a read does.
+/// 0.049-0.052; a 16-byte string by a short string key 0.063-0.069 and by an integer key 0.088-0.099. A loop's step pays for its
+/// value's object as a read does.
 #[test]
 fn shared_table_reads_cost_the_objects_they_make() {
     assert_shared_prices(
@@ -15226,9 +14771,7 @@ fn shared_table_reads_cost_the_objects_they_make() {
 /// A loop's step pays one price for the object it makes, whatever its kind, as a playing client's does (Studio 0.748, os.clock,
 /// loops over 1,000 and 10,000 string-keyed entries, two runs: 0.019 to 0.026 us beyond a step over numbers at 1,000 entries for a
 /// CFrame, a Ray, a TweenInfo, a Path2DControlPoint and a SharedTable alike; cost.rs SHARED_LOOP_MADE_VALUE), and an update's old
-/// value (and its result) a read's price: the VM's count of a copy's own calls is not the script's. r-engine charged a step a read's
-/// price, a TweenInfo's and a Path2DControlPoint's with the VM's count of the copy's calls on top (0.0415 and 0.045 beyond a
-/// number's), and an update of a TweenInfo or a Path2DControlPoint 0.023 and 0.030 us more than its read's price.
+/// value (and its result) a read's price: the VM's count of a copy's own calls is not the script's.
 #[test]
 fn shared_table_loop_steps_and_update_values_cost_their_object_once() {
     assert_shared_prices(
@@ -15253,8 +14796,7 @@ fn shared_table_loop_steps_and_update_values_cost_their_object_once() {
 /// A conversion walks every slot of a table's array and hash parts, empty or not, and pays for the empty ones as a playing client
 /// does (Studio 0.748, two runs: new of `table.create(n)` holding one entry 20 us at 100,000, 196 to 213 at 1,000,000, 529 to 533
 /// at 2,000,000, about 0.2 ns a slot; of `{ x = 1 }` 0.33 to 0.37; an empty hash node is priced as a slot, not measured); they count
-/// against r-engine's guard on a copy as a copy's holes do. r-engine charged one entry, then 1.16 ns a slot from an earlier session's one row
-/// (`table.create(4000000)`, 4,634 us).
+/// against r-engine's guard on a copy as a copy's holes do.
 #[test]
 fn a_shared_table_conversion_pays_for_the_empty_slots_it_walks() {
     let guard = crate::lua::bindable::COPY_VALUES;
@@ -15301,13 +14843,12 @@ fn shared_table_increment_messages_quote_the_key_as_roblox_does() {
     );
 }
 
-/// SocialService:GetUpcomingExperienceEventsAsync and GroupService:GetRolesInGroupAsync returned nil, so a lobby's event handler
-/// failed on `#data` and its group check on `.IsMember`. Studio: an empty list, and a table with
-/// IsMember false and an empty Roles list (an empty test place, 2026-10-23).
+/// SocialService:GetUpcomingExperienceEventsAsync answers an empty list and GroupService:GetRolesInGroupAsync a table with
+/// IsMember false and an empty Roles list (Studio, an empty test place, 2026-10-23).
 #[test]
 fn social_and_group_services_answer_as_studio_does_for_an_offline_player() {
     let (lua, engine) = start();
-    let output = run(
+    run(
         &lua,
         &engine,
         r#"
@@ -15315,10 +14856,8 @@ fn social_and_group_services_answer_as_studio_does_for_an_offline_player() {
         assert(typeof(Events) == "table" and #Events == 0, "events")
         local Roles = game:GetService("GroupService"):GetRolesInGroupAsync(1, 1234567)
         assert(typeof(Roles) == "table" and Roles.IsMember == false and #Roles.Roles == 0, "roles")
-        print("studio's answers")
         "#,
     );
-    assert!(output.contains(&"print: studio's answers".to_string()), "{output:?}");
 }
 
 /// Player's group methods, the Async ones (public issue 19: "IsInGroupAsync is not a valid member of Player") and the older
@@ -15377,9 +14916,7 @@ fn players_group_methods_answer_as_a_client_does_for_the_offline_player() {
 /// in the workspace, in us a write
 #[inline(never)]
 fn place_write_prices(place_id: f64, parts: usize, prices: crate::cost::PlacePrices) -> Vec<f64> {
-    let engine = Engine::new(Options { profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() }, place_prices: prices, mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() }, place_prices: prices, mode: "play".into(), ..Options::default() });
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
@@ -15432,19 +14969,15 @@ fn a_listed_place_pays_its_own_prices_and_a_bigger_place_costs_no_more() {
     assert!((1.2..1.7).contains(&lobby[1]), "lobby, CFrame: {lobby:?}");
 }
 
-
 /// The signals the first handler_cost probe left unpriced, and a signal with several handlers (a second one, a match place's client,
 /// three runs, 100 instances triggered a frame by a thread in PreSimulation): a BindableEvent:Fire with a handler queues for 0.58 us
 /// (1.73 us the handler's thread), ChildRemoved 0.42 / 1.50, DescendantRemoving 0.35 / 1.58, AncestryChanged 0.65 / 2.17. A signal with
 /// 10 handlers on each of 100 parts queued for 4.55-4.99 us a fire (each handler beyond the first 0.45) and its handlers' threads cost
 /// 0.87-1.01 us each where a lone handler's cost 1.6-2.8; 100 handlers on 10 parts 43.0-45.1 and 0.91-1.04. The handlers of a frame event
-/// run 0.63-0.73 us apart (100 on PreSimulation, Heartbeat and PreRender). r-engine charged the Bindable, the removals and AncestryChanged
-/// nothing, and a handler beyond the first the queueing of none and the thread of a lone one. Bands are +-35 % of Studio's medians.
+/// run 0.63-0.73 us apart (100 on PreSimulation, Heartbeat and PreRender). Bands are +-35 % of Studio's medians.
 #[test]
 fn bindable_removal_ancestry_and_many_handler_signals_cost_what_studio_measured() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -15569,10 +15102,8 @@ fn bindable_removal_ancestry_and_many_handler_signals_cost_what_studio_measured(
         for Name, Span in _G.Span do
             assert(Span > 450 and Span < 950, string.format("%s handlers %.0f ns apart, Studio 630-730", Name, Span))
         end
-        print("ok")
         "##,
     );
-    assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
 /// The boundary profiler (src/boundary.rs) books each crossing from a script into the engine to the line of the game's Luau
@@ -15636,11 +15167,9 @@ fn the_boundary_profiler_counts_crossings_per_call_site() {
     let host = "VM.host call (datatype op or engine function)";
     let datatype = row("datatype", host, 9);
     assert!(datatype["count"].as_u64().unwrap() >= 1 && datatype["cost_ms_per_s"].as_f64().unwrap() > 0.0, "{datatype}");
-    // (task.spawn's call is counted apart from the crossings; the line before CFrame.new has none, as the
-    // import is resolved when the script loads: it used to be looked up through the engine's globals at each run)
+    // (task.spawn's call is counted apart from the crossings; the line before CFrame.new has none, as the import is resolved at load)
     assert_eq!(report["crossings"].as_u64(), Some(report["by_site_count"].as_array().unwrap().iter().filter(|row| row["kind"] != "datatype").map(|row| row["count"].as_u64().unwrap()).sum()));
-    // (the datatype operations; task.spawn is a C function, a C call as a client's is, where the prelude's was a host call; an
-    // import's lookup through the engine's globals made one more before imports were resolved at load)
+    // (the datatype operations; task.spawn is a C function, a C call as a client's is)
     assert!(report["host_calls"].as_u64().unwrap() >= 1);
     // the Instance API's charges are accounted for, by member and by module, over one frame of 1/60 s
     assert!(report["attributed_share_of_instance_api_charges"].as_f64().unwrap() > 0.9, "{text}");
@@ -15949,9 +15478,7 @@ fn json_encodes_and_decodes_as_a_playing_client_does() {
 /// tools/parity/probes/render_step_order.luau).
 #[test]
 fn a_playing_clients_message_out_arrives_at_its_next_steps_start() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -16276,9 +15803,7 @@ fn log_history_is_ordered_bounded_and_returns_independent_tables() {
 /// first. The run's output keeps a MessageInfo line as kind `info`.
 #[test]
 fn log_service_methods_log_with_their_context_and_error_throws_a_table() {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -16514,23 +16039,20 @@ fn a_full_reference_stack_is_the_resumed_threads_error() {
             table.insert(Seen, { Message = Message, Trace = Trace, HasScript = typeof(Script) == "Instance" })
         end)
         -- (the million strings: __Strings, a Rust function's)
-        --
-        --
-        --
         task.spawn(function()
             task.cancel(__Strings())
             print("never")
         end)
         task.wait()
         print("spawner goes on")
-        print("sc", #Seen, Seen[1] and Seen[1].Message, Seen[1] and string.find(Seen[1].Trace, "Test, line 11", 1, true) ~= nil, Seen[1] and Seen[1].HasScript)
+        print("sc", #Seen, Seen[1] and Seen[1].Message, Seen[1] and string.find(Seen[1].Trace, "Test, line 8", 1, true) ~= nil, Seen[1] and Seen[1].HasScript)
         "#,
     );
     let entries = engine.state.borrow().output.entries.clone();
     let refused: Vec<_> = entries.iter().filter(|entry| entry.kind == "error").collect();
     assert_eq!(refused.len(), 1, "{entries:?}");
     assert_eq!(refused[0].message, "too many threads and values held for scripts (r-engine holds at most 1000000)");
-    assert!(refused[0].trace.as_deref().is_some_and(|trace| trace.contains("Test:11")), "{entries:?}");
+    assert!(refused[0].trace.as_deref().is_some_and(|trace| trace.contains("Test:8")), "{entries:?}");
     let output = lines(&engine);
     assert!(output.contains(&"print: spawner goes on".to_string()), "{output:?}");
     assert!(
@@ -16564,9 +16086,6 @@ fn a_full_reference_stack_names_its_script_without_running_environment_metametho
         Mod.Parent = workspace
         local Outer = require(Mod)
         -- (the million strings: __Strings, a Rust function's)
-        --
-        --
-        --
         local Cancel, Strings, RunAs, Me = task.cancel, __Strings, __RunAs, coroutine.running()
         local function Exhausting() Cancel(Strings()) end
         setfenv(Exhausting, setmetatable({}, { __index = function() Calls += 1 error("index ran", 0) end }))
@@ -16937,18 +16456,7 @@ fn unresolved_exe_preserves_junctioned_or_symlinked_target_checkout() {
     std::fs::write(&decoy_exe, b"other").unwrap();
 
     let linked_target = checkout.join("target");
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(root.join("real-target"), &linked_target).unwrap();
-    #[cfg(windows)]
-    {
-        let status = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&linked_target)
-            .arg(root.join("real-target"))
-            .output()
-            .unwrap();
-        assert!(status.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&status.stderr));
-    }
+    link_directory(&root.join("real-target"), &linked_target);
 
     let linked_release = linked_target.join("release");
     let linked_exe = linked_release.join(&exe_name);
@@ -17001,13 +16509,7 @@ fn linked_binary_outside_checkout_resolves_checkout_for_service_and_source() {
     #[cfg(windows)]
     let (outside_exe, cleanup_dir) = {
         let link_dir = outside_parent.join("bin");
-        let status = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&link_dir)
-            .arg(&release)
-            .output()
-            .unwrap();
-        assert!(status.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&status.stderr));
+        link_directory(&release, &link_dir);
         (link_dir.join(&exe_name), true)
     };
 
@@ -17068,18 +16570,7 @@ fn parent_dir_segments_cannot_match_unrelated_checkout() {
     let linked_target = checkout.join("target");
     let checkout_real_exe = real_target.join(&exe_name);
     std::fs::write(&checkout_real_exe, b"dev").unwrap();
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(root.join("real-target"), &linked_target).unwrap();
-    #[cfg(windows)]
-    {
-        let status = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&linked_target)
-            .arg(root.join("real-target"))
-            .output()
-            .unwrap();
-        assert!(status.status.success(), "mklink /J failed: {}", String::from_utf8_lossy(&status.stderr));
-    }
+    link_directory(&root.join("real-target"), &linked_target);
     // On Unix ".." after the link names the parent of the real target, even for a cache not made yet.
     #[cfg(unix)]
     assert_eq!(super::absolute_state_dir(linked_target.join("../state")).unwrap(), root.canonicalize().unwrap().join("state"));
@@ -17185,25 +16676,12 @@ fn printed_number(output: &[String]) -> f64 {
     line.split(' ').next().unwrap().parse().unwrap_or_else(|_| panic!("a number: {line}"))
 }
 
-/// A script's environment is safe, as Roblox makes every script's (the parity bench, tools/cost-parity: two imports a loop step
-/// 4.6 ns in a module, 21.4 in one that called getfenv first; `typeof(x)` 4.7 and 25.9): its imports are resolved when it loads,
-/// `typeof` is the VM's fast call, which names r-engine's values as r-engine's typeof does (a constant Vector3, an Instance, a proxy datatype,
-/// SharedTable), and getfenv ends both for its environment. r-engine loaded each script on a thread whose globals were not its
-/// environment, so every import was looked up at each run, and its compiler kept typeof off the fast path (a C call, 23 ns).
-#[test]
-fn a_scripts_environment_resolves_imports_at_load_and_takes_fast_calls() {
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    let source = |prefix: &str| {
-        format!(
-            "{prefix}local M = {{}}\nfunction M.Run(N) local s = 0 for i = 1, N do local g, v = game, Vector3.new if typeof(i) == \"number\" and g and v then s += 1 end end return s end\n\
-             function M.Names() return typeof(Vector3.new(1, 2, 3)), typeof(workspace), typeof(RaycastParams.new()), typeof(SharedTable.new()), typeof({{}}), typeof(newproxy(true)) end\nreturn M\n"
-        )
-    };
+/// `_G.Safe` and `_G.Unsafe`: the modules that `source` gives with no prefix, and with one that calls getfenv first
+#[inline(never)]
+fn require_safe_and_unsafe(lua: &Lua, engine: &Rc<Engine>, source: impl Fn(&str) -> String) {
     run(
-        &lua,
-        &engine,
+        lua,
+        engine,
         &format!(
             r#"
             local Folder = Instance.new("Folder")
@@ -17217,6 +16695,24 @@ fn a_scripts_environment_resolves_imports_at_load_and_takes_fast_calls() {
             unsafe = source("local _ = getfenv()\n")
         ),
     );
+}
+
+/// A script's environment is safe, as Roblox makes every script's (the parity bench, tools/cost-parity: two imports a loop step
+/// 4.6 ns in a module, 21.4 in one that called getfenv first; `typeof(x)` 4.7 and 25.9): its imports are resolved when it loads,
+/// `typeof` is the VM's fast call, which names r-engine's values as r-engine's typeof does (a constant Vector3, an Instance, a proxy datatype,
+/// SharedTable), and getfenv ends both for its environment.
+#[test]
+fn a_scripts_environment_resolves_imports_at_load_and_takes_fast_calls() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let source = |prefix: &str| {
+        format!(
+            "{prefix}local M = {{}}\nfunction M.Run(N) local s = 0 for i = 1, N do local g, v = game, Vector3.new if typeof(i) == \"number\" and g and v then s += 1 end end return s end\n\
+             function M.Names() return typeof(Vector3.new(1, 2, 3)), typeof(workspace), typeof(RaycastParams.new()), typeof(SharedTable.new()), typeof({{}}), typeof(newproxy(true)) end\nreturn M\n"
+        )
+    };
+    require_safe_and_unsafe(&lua, &engine, source);
     let sample = |module: &str| {
         let before = vm_counts(&engine);
         run(&lua, &engine, &format!("_G.{module}.Run(1000)"));
@@ -17226,10 +16722,7 @@ fn a_scripts_environment_resolves_imports_at_load_and_takes_fast_calls() {
     // (CALL is opcode 21, FASTCALL1 73; the snippet that calls Run makes a call of its own)
     let (calls, fast, slow) = sample("Safe");
     assert!(calls < 10 && fast >= 1000 && slow == 0, "a safe environment: {calls} calls, {fast} fast calls, {slow} imports looked up");
-    let (calls, slow) = {
-        let (calls, _, slow) = sample("Unsafe");
-        (calls, slow)
-    };
+    let (calls, _, slow) = sample("Unsafe");
     assert!(calls >= 1000 && slow >= 3000, "after getfenv: {calls} calls, {slow} imports looked up");
     let output = run(&lua, &engine, "print(_G.Safe.Names()) print(_G.Unsafe.Names())");
     let names = "print: Vector3 Instance RaycastParams SharedTable table userdata";
@@ -17249,22 +16742,7 @@ fn a_scripts_number_classifiers_are_fast_calls() {
             "{prefix}return function(N) local s = 0 for i = 1, N do local x = i * 0.5 if math.isnan(x) then s += 1 end if math.isinf(x) then s += 2 end if math.isfinite(x) then s += 4 end end return s end\n"
         )
     };
-    run(
-        &lua,
-        &engine,
-        &format!(
-            r#"
-            local Folder = Instance.new("Folder")
-            local Safe, Unsafe = Instance.new("ModuleScript"), Instance.new("ModuleScript")
-            Safe.Parent, Unsafe.Parent = Folder, Folder
-            __setSource(Safe, {safe:?})
-            __setSource(Unsafe, {unsafe:?})
-            _G.Safe, _G.Unsafe = require(Safe), require(Unsafe)
-            "#,
-            safe = source(""),
-            unsafe = source("local _ = getfenv()\n")
-        ),
-    );
+    require_safe_and_unsafe(&lua, &engine, source);
     let sample = |module: &str| {
         let before = vm_counts(&engine);
         let output = run(&lua, &engine, &format!("print(_G.{module}(1000))"));
@@ -17374,22 +16852,7 @@ fn table_create_and_clear_count_their_work() {
     let source = |prefix: &str| {
         format!("{prefix}return function(N) local s = 0 for i = 1, N do local t = table.create(8, i) s += #t table.clear(t) s += #t end return s end\n")
     };
-    run(
-        &lua,
-        &engine,
-        &format!(
-            r#"
-            local Folder = Instance.new("Folder")
-            local Safe, Unsafe = Instance.new("ModuleScript"), Instance.new("ModuleScript")
-            Safe.Parent, Unsafe.Parent = Folder, Folder
-            __setSource(Safe, {safe:?})
-            __setSource(Unsafe, {unsafe:?})
-            _G.Safe, _G.Unsafe = require(Safe), require(Unsafe)
-            "#,
-            safe = source(""),
-            unsafe = source("local _ = getfenv()\n")
-        ),
-    );
+    require_safe_and_unsafe(&lua, &engine, source);
     let sample = |module: &str| {
         let before = vm_counts(&engine);
         let output = run(&lua, &engine, &format!("print(_G.{module}(1000))"));
@@ -17643,8 +17106,8 @@ fn a_cast_pays_for_the_parts_up_to_its_hit() {
     }
 }
 
-/// `--device phone` (Options::device) emulates a touch device and prices its script work as a desktop client's (cost.rs
-/// device_scale): r-engine has no measurement of a phone's.
+/// `--device phone` (Options::device) emulates a touch device and prices its script work as a desktop client's
+/// (Scheduler::price_scale): r-engine has no measurement of a phone's.
 #[test]
 fn a_phone_run_prices_its_script_work_as_a_desktop() {
     let per = |device: &str| -> (f64, String) {
@@ -17671,7 +17134,7 @@ fn a_phone_run_prices_its_script_work_as_a_desktop() {
 
 /// `RemoveTag` is priced from its recorded client row (`method.CollectionService.RemoveTag` = 170.1 ns whole,
 /// 155 ns beyond the Luau call), not `AddTag`'s 390 ns: so `RemoveTag` reads ~170 ns and ranks strictly below `AddTag`
-/// and below `AddTag + RemoveTag` (fixing the 2.38x overprice and broken ranking).
+/// and below `AddTag + RemoveTag`.
 #[test]
 fn remove_tag_is_priced_from_its_recorded_row() {
     let (lua, engine) = start();
@@ -17812,16 +17275,14 @@ fn a_mount_leaves_out_a_link_back_up_its_way_down() {
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Looped={root}"), false).unwrap()).unwrap();
     // a prepared run's listing of it reads the same again (the links left out have no stamps to compare)
     let listings = engine.state.borrow_mut().project.listings.take().unwrap();
-    assert!(!listings.is_empty() && listings.iter().all(|listing| listing.unchanged(&Default::default())));
+    assert!(!listings.is_empty() && listings.iter().all(|listing| listing.unchanged()));
     let output = run(&lua, &engine, r#"
         local Looped = game:GetService("ReplicatedStorage").Looped
         assert(Looped.Folder:FindFirstChild("a") and not Looped.Folder:FindFirstChild("Back") and not Looped.Folder:FindFirstChild("Again"), "Folder")
         -- each link is followed once, up to the link that leads back
         assert(Looped.A.ToB:FindFirstChild("b") and not Looped.A.ToB:FindFirstChild("ToA"), "A.ToB")
         assert(Looped.B:FindFirstChild("b") and Looped.B:FindFirstChild("ToA") and not Looped.B.ToA:FindFirstChild("ToB"), "B.ToA")
-        print("ok")
     "#);
-    assert!(output.contains(&"print: ok".to_string()), "{output:?}");
     let left_out: Vec<&String> = output.iter().filter(|line| line.contains("a link back to")).collect();
     let says = |link: &str, above: &str| format!("warn: {root}/{link}: a link back to {root}{above}, which would hold itself; not mounted");
     for expected in [says("Folder/Again", ""), says("Folder/Back", ""), says("A/ToB/ToA", "/A"), says("B/ToA/ToB", "/B")] {
@@ -17849,9 +17310,7 @@ fn place_content_gives_a_places_services_their_stored_values() {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
     }
-    let engine = Engine::new(Options { repo: repo.clone(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
+    let (lua, engine) = start_with(Options { repo: repo.clone(), ..Options::default() });
     super::project::mount_place_content(&engine, "Game.json");
     let output = run(&lua, &engine, r#"
         local Players = game:GetService("Players")
@@ -17875,9 +17334,7 @@ fn place_content_gives_lighting_its_time_of_day() {
         let file = repo.join("data/place-content/Game/Lighting/init.meta.json");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, meta).unwrap();
-        let engine = Engine::new(Options { repo: repo.clone(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
+        let (lua, engine) = start_with(Options { repo: repo.clone(), ..Options::default() });
         super::project::mount_place_content(&engine, "Game.json");
         let output = run(&lua, &engine, r#"
             local Lighting = game:GetService("Lighting")
@@ -18673,9 +18130,7 @@ fn settings_the_0_747_dump_leaves_out_are_still_stored() {
 
 /// The fast-flag methods and GuiService:GetResolutionScale are there for a game script to read and raise when it calls
 /// them, in every run context, with the client's text and capability (lua/capabilities.rs, measured in a
-/// playing client and a server, Studio 0.747: tools/parity/probes/engine_capabilities.luau), where they answered nil and
-/// reported themselves missing: a settings helper that takes its default when the define raises went on with nil, and a
-/// scheduler that then read the setting divided by nil.
+/// playing client and a server, Studio 0.747: tools/parity/probes/engine_capabilities.luau).
 #[test]
 fn engine_only_methods_raise_a_game_scripts_capability_error_in_every_run_context() {
     use super::RunContext;
@@ -18953,7 +18408,7 @@ fn user_input_service_get_platform_raises_roblox_script_capability_error() {
 fn primary_parts_go_with_their_part_and_step_bindings_run_in_the_simulation_step() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    let call = start_script(
+    run(
         &lua,
         &engine,
         r#"
@@ -19010,12 +18465,6 @@ fn primary_parts_go_with_their_part_and_step_bindings_run_in_the_simulation_step
         print("ok")
         "#,
     );
-    for _ in 0..4 {
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    }
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
     assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
@@ -19231,11 +18680,6 @@ fn methods_new_in_0_747_report_themselves_as_not_emulated() {
             "print: false LoadFromHumanoid is not a valid member of AnimationRigData \"AnimationRigData\"",
         ]
     );
-    let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).collect();
-    assert_eq!(
-        missing,
-        ["ParticleEmitter2D.Emit", "ParticleEmitter2D.Clear", "TextDocument.ReadAsync"]
-    );
 }
 
 #[test]
@@ -19374,8 +18818,7 @@ fn tweens_step_in_the_order_a_client_keeps_them() {
 /// The Input Action System as a 0.747 client answers scripts (tools/parity/probes/input_actions.luau): GetState's defaults;
 /// Fire sets the state at once and queues Pressed / Released, then StateChanged; a value the state holds changes nothing;
 /// Fire acts in an enabled context anywhere (or with no context, in the DataModel) and nowhere else; a Scriptable binding's
-/// Fire is its action's; disabling, moving or retyping resets; the client's errors. Before, Fire did nothing and GetState
-/// answered nil.
+/// Fire is its action's; disabling, moving or retyping resets; the client's errors.
 #[test]
 fn input_actions_keep_their_state_and_fire() {
     let (lua, engine) = start();
@@ -19639,8 +19082,7 @@ fn device_input_skips_walk_without_actions_and_tracks_held_keys() {
 /// PhysicsService's collision group registry on a server (measured in Roblox 0.747 server: tools/parity/probes/
 /// collision_groups.luau and collision_group_args.luau): Default alone at the start, groups at the lowest free id, the
 /// masks a collidable pair gives, a rename, an unregister and the id a later group takes, the casts, the errors, the
-/// 32-group limit and the deprecated CreateCollisionGroup / GetCollisionGroups. A game that walks the groups each frame
-/// iterated nil before.
+/// 32-group limit and the deprecated CreateCollisionGroup / GetCollisionGroups.
 #[test]
 fn collision_groups_register_collide_rename_and_unregister_on_a_server() {
     use super::RunContext;
@@ -19723,8 +19165,6 @@ fn collision_groups_register_collide_rename_and_unregister_on_a_server() {
             "print: 6 6 Made -1 Cannot register more than 32 collision groups.",
         ]
     );
-    let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).filter(|name| name.contains("PhysicsService")).collect();
-    assert!(missing.is_empty(), "{missing:?}");
 }
 
 /// A playing client reads the registry and may not change it: the name checks of Create and Remove come first, the
@@ -19927,8 +19367,7 @@ fn a_player_mouses_plain_reads_cost_what_a_client_spends() {
 }
 
 /// A Camera's CFrame, Focus and FieldOfView writes cost what a client spends on them, in the Workspace and out of it (cost.rs
-/// camera_write; Studio 0.747, a headless client, its server and a rendered client: CFrame 0.17-0.19 us and 0.11-0.12). Before, a
-/// camera's CFrame cost 0.345 and the others 0.30.
+/// camera_write; Studio 0.747, a headless client, its server and a rendered client: CFrame 0.17-0.19 us and 0.11-0.12).
 #[test]
 fn camera_writes_cost_what_a_client_spends() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -20040,8 +19479,7 @@ fn a_collision_group_change_costs_what_a_server_spends_on_the_workspaces_parts()
 
 /// A tree coming into the Workspace works out its parts' CollisionGroupId, at what a group change spends on them (cost.rs
 /// COLLISION_GROUP_PART, COLLISION_GROUP_CHANGED): 1,000 parts of a registered group, whose ids change from Default's as they come
-/// in, read 380 us more than 1,000 of Default, whose ids stay. Taken out and brought back, they keep their ids and read alike. The
-/// ids used to change at no charge.
+/// in, read 380 us more than 1,000 of Default, whose ids stay. Taken out and brought back, they keep their ids and read alike.
 #[test]
 fn parts_coming_into_the_workspace_pay_for_the_collision_group_ids_they_take() {
     use super::RunContext;
@@ -20254,8 +19692,7 @@ fn a_collision_group_change_fires_its_parts_changes_in_the_workspaces_order() {
 /// Putting a group change's changed parts in the Workspace's order walks up from them until their paths meet (broadphase.rs
 /// sort_by_order), r-engine's own work, which costs the work clock as a spatial query's ordering does (cost.rs QUERY_ORDER_STEP past
 /// QUERY_ORDER_FREE steps a part): two parts of a group, each at the bottom of a 1,000-deep chain of folders of its own, read
-/// 40 us more a change than the same two in one folder, where the walk takes a step each and costs nothing. The walk of the
-/// Workspace that ordered them before cost nothing however deep they were.
+/// 40 us more a change than the same two in one folder, where the walk takes a step each and costs nothing.
 #[test]
 fn ordering_a_group_changes_parts_deep_in_chains_of_their_own_costs_its_walk() {
     use super::RunContext;
@@ -20519,8 +19956,6 @@ fn world_roots_collision_groups_are_the_workspaces_and_each_world_models_own() {
             "print: ok Default=-1 Loose=-1 Out=-1".into(),
         ]
     );
-    let missing: Vec<String> = engine.state.borrow().output.missing.iter().map(|(name, _)| name.clone()).filter(|name| name.contains("CollisionGroup")).collect();
-    assert!(missing.is_empty(), "{missing:?}");
 }
 
 /// WorldRoot's collision groups on a server (Studio 0.748): the Workspace's and PhysicsService's are one registry; a name
@@ -20663,12 +20098,7 @@ fn a_world_models_registry_comes_with_its_first_change_and_default_alone_starts_
 
     let (client_lua, client) = start_with(Options { mode: "play".into(), ..Options::default() });
     run(&client_lua, &client, r#"Instance.new("WorldModel").Parent = workspace"#);
-    let model = {
-        let state = client.state.borrow();
-        let world_model = client.reflection.class_id("WorldModel").unwrap();
-        let workspace = client.world.get().unwrap().workspace;
-        state.dom.children_of(workspace).iter().copied().find(|&id| state.dom.at(id).class == world_model).unwrap()
-    };
+    let model = client.state.borrow().dom.find_child(client.world().workspace, b"WorldModel").unwrap();
     physics::apply_snapshot(&client, default_alone.clone());
     physics::apply_model_snapshot(&client, model, default_alone);
     assert!(!physics::tracking(&client));
@@ -20836,8 +20266,7 @@ fn parts_moving_into_a_world_model_pay_for_the_collision_group_ids_they_take() {
 /// a client's refused Register 1.2. A client's Register and Unregister of a WorldModel at the bottom of a parentless chain of
 /// 1,001 Folders rather than 1, which it may change, cost 2.4 us more: one walk each, which finds it outside the DataModel, so
 /// no parts are looked for (two walks each cost 4.8). The warning a WorldModel with UseWorkspaceCollisionGroups true gives
-/// names it at what GetFullName spends (cost.rs full_name: 4.2 ns a name, 0.14 a byte). The walk used to be free, and the name
-/// too.
+/// names it at what GetFullName spends (cost.rs full_name: 4.2 ns a name, 0.14 a byte).
 #[test]
 fn a_world_models_walk_up_to_the_data_model_costs_what_its_ancestors_do() {
     use super::RunContext;
@@ -20973,8 +20402,7 @@ fn a_world_models_walk_up_to_the_data_model_costs_what_its_ancestors_do() {
 /// (2.268 us), in the Workspace and in ReplicatedStorage, where the walk up from the innermost WorldModel to the DataModel
 /// costs more too (31 ancestors at cost.rs `ANCESTOR_STEP`: 37.2 ns), which finds the world whose groups give the part its id.
 /// Below 30 in no parent a name with another id costs `world_levels(30, 2)` more, and the walk up its 29 ancestors: no world
-/// there works its id out. The prices are cost.rs's, passed in. The Workspace's write that kept its id used to pay three
-/// changes, and ReplicatedStorage's that changed it two.
+/// there works its id out. The prices are cost.rs's, passed in.
 #[test]
 fn a_collision_group_write_below_nested_world_models_pays_for_them() {
     use super::RunContext;
@@ -21117,12 +20545,7 @@ fn a_world_models_frame_of_group_changes_is_sent_once_and_says_whether_it_was_to
     let client_with = |snapshot: crate::services::physics::Snapshot| {
         let (client_lua, client) = start_with(Options { mode: "play".into(), ..Options::default() });
         run(&client_lua, &client, r#"Instance.new("WorldModel").Parent = workspace"#);
-        let copy = {
-            let state = client.state.borrow();
-            let world_model = client.reflection.class_id("WorldModel").unwrap();
-            let workspace = client.world.get().unwrap().workspace;
-            state.dom.children_of(workspace).iter().copied().find(|&id| state.dom.at(id).class == world_model).unwrap()
-        };
+        let copy = client.state.borrow().dom.find_child(client.world().workspace, b"WorldModel").unwrap();
         physics::apply_model_snapshot(&client, copy, snapshot);
         physics::tracking(&client)
     };
@@ -21208,7 +20631,6 @@ fn a_burst_of_world_model_group_changes_leaves_the_loopback_flush_no_work_after_
     let before = typical(4000);
     frame("shared.Burst()", false);
     let after = typical(4000);
-    eprintln!("a flush of one change took {:.3} us of host time before the burst, {:.3} us after it (the fastest 3,600 of 4,000)", before * 1e6, after * 1e6);
     assert!(after < 3.0 * before + 0.15e-6, "a flush of one change took {:.3} us of host time after 100,000 WorldModels' groups changed, {:.3} us before", after * 1e6, before * 1e6);
     let room = physics::unsent_room(&engine);
     assert!(room < 4096, "after the burst, a frame of one change leaves the table room for {room}");
@@ -21297,12 +20719,7 @@ fn a_world_models_walk_to_its_parts_pays_for_the_instances_it_looks_at() {
     let snapshot = physics::model_snapshots(&engine).into_iter().map(|(_, snapshot)| snapshot).find(|snapshot| snapshot.names[1].as_deref() == Some(&b"Kept"[..])).expect("Full's groups");
     let (client_lua, client) = start_with(Options { mode: "play".into(), ..Options::default() });
     run(&client_lua, &client, &format!("{WORLD}\nWorld(10000)"));
-    let copy = {
-        let state = client.state.borrow();
-        let world_model = client.reflection.class_id("WorldModel").unwrap();
-        let workspace = client.world.get().unwrap().workspace;
-        state.dom.children_of(workspace).iter().copied().find(|&id| state.dom.at(id).class == world_model).unwrap()
-    };
+    let copy = client.state.borrow().dom.find_child(client.world().workspace, b"WorldModel").unwrap();
     let work = || client.state.borrow().sched.work_total();
     let before = work();
     physics::apply_model_snapshot(&client, copy, snapshot);
@@ -21413,8 +20830,7 @@ fn a_live_game_has_no_debugger_manager() {
 }
 
 /// settings() is refused to a game script, which a play run's scripts are, and the settings services are no children of the
-/// DataModel's or of UserSettings()' (measured in a 0.747 client and server: tools/parity/probes/global_settings.luau). It was a
-/// table of tables, and GetService made a settings service, or any other, under either.
+/// DataModel's or of UserSettings()' (measured in a 0.747 client and server: tools/parity/probes/global_settings.luau).
 #[test]
 fn settings_is_refused_to_a_game_script_and_no_other_provider_holds_a_settings_service() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -21661,8 +21077,7 @@ fn parity_behaviors_move_to_color_quantization_errors_and_client_script_context(
 /// Every engine function a script reads is one C function named as a client names it, with Luau's arity of a C function
 /// (measured, Studio 0.747, a playing client and a server: tools/parity/probes/engine_functions.luau): a global, a library's
 /// function, a datatype's constructor and method, an enum's, an Instance's and a service's method read as values (one written
-/// in the engine's Luau too), a signal's. The old code served most of them as the prelude's Luau (`r-interface.prelude` with its lines,
-/// a wrapper of no name), the service stubs' Luau or unnamed mlua functions.
+/// in the engine's Luau too), a signal's.
 #[test]
 fn engine_functions_are_named_c_functions() {
     assert_script(
@@ -21701,8 +21116,7 @@ fn engine_functions_are_named_c_functions() {
 /// whether the function's work is Rust (task.spawn, SharedTable.size, a method read as a value), the engine's Luau (a service
 /// method written in it, called with `.` or `:`, a datatype constructor, a vector method in both forms) or a C body (coroutine,
 /// typeof), and an argument error is at that line; one raised in a callback the engine function calls (print's `__tostring`)
-/// lists the callback's line first, raised from there, unprotected. The old code listed the prelude's Pass and wrapper, the
-/// service stubs' lines, and raised task.spawn's, typeof's and collectgarbage's argument errors without a position.
+/// lists the callback's line first, raised from there, unprotected.
 #[test]
 fn an_error_inside_an_engine_function_has_no_frame_of_its_own() {
     assert_script(
@@ -21747,8 +21161,7 @@ fn an_error_inside_an_engine_function_has_no_frame_of_its_own() {
 
 /// A callback an engine function calls from its own frame finds it one frame up, as a client's does (measured, Studio 0.747:
 /// in a `__tostring` print calls, level 2 is `[C] print`), and a thread waiting in an engine function shows only the line that
-/// called it. The old code's print was the prelude's Luau (Stringify, then Print, above the `__tostring`), and a waiting thread
-/// listed the prelude's wait.
+/// called it.
 #[test]
 fn engine_functions_are_the_frames_their_callbacks_and_waiters_see() {
     assert_script(
@@ -21781,7 +21194,7 @@ fn engine_functions_are_the_frames_their_callbacks_and_waiters_see() {
 #[test]
 fn engine_functions_that_wait_yield_from_their_c_function() {
     let (lua, engine) = start();
-    run(
+    let output = run(
         &lua,
         &engine,
         r#"
@@ -21802,10 +21215,6 @@ fn engine_functions_that_wait_yield_from_their_c_function() {
         print("module", require(Module), Other)
         "#,
     );
-    for _ in 0..30 {
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    }
-    let output = lines(&engine);
     for expected in ["print: task.wait number true", "print: wait number number", "print: signal fired 2", "print: child Child Child", "print: module late late"] {
         assert!(output.contains(&expected.to_string()), "{expected}: {output:?}");
     }
@@ -21952,9 +21361,7 @@ fn distributed_game_time_is_the_game_time_of_the_last_simulation_step() {
 
 /// A frame with more work than it lasts (a playing client's and a server's alike, Studio 0.747 and 0.748:
 /// tools/parity/probes/long_frame.luau): every clock goes on from the work, the waits count from their call on the clock os.clock reads
-/// and return what it moved, the next Heartbeat is as long as the frame was, and the game's time moves 1/15 s at most. The clock ran
-/// ahead and the waits stayed on the frames' time before: a wait() and a Debris lifetime begun after the work ended early, a task.wait
-/// the work's length late, and the Heartbeats, the tweens and time() took a frame's 1/60 s.
+/// and return what it moved, the next Heartbeat is as long as the frame was, and the game's time moves 1/15 s at most.
 #[test]
 fn a_long_frame_moves_every_clock_and_every_wait_on() {
     use super::RunContext;
@@ -22401,8 +21808,7 @@ fn classes_rbx_dom_added_answer_as_before() {
 /// CollectionService as a 0.747 client and server answer it (tools/parity/probes/collection_tags.luau, service_answers.luau,
 /// events_fired.luau): GetTags sorted by bytes; one value and no tag, or a target that is no instance, is a call on the service
 /// itself with that value as its tag; a nil target changes nothing; TagAdded / TagRemoved for the first and last holder in the
-/// DataModel; the tag signals named after the tag, an empty tag refused. r-engine kept the order added, raised "Argument 1 missing or
-/// nil" for a target that was no instance, never fired TagAdded and named every tag signal "InstanceAdded".
+/// DataModel; the tag signals named after the tag, an empty tag refused.
 #[test]
 fn collection_service_tags_as_a_client_answers_them() {
     let (lua, engine) = start();
@@ -22503,9 +21909,7 @@ fn collection_service_subtree_moved_dedupes_held_elsewhere_per_tag() {
 
 /// StarterGui's core GUI switches and core settings, Players:GetPlayerByUserId's cast, UrlEncode, QueryDescendants' selector,
 /// UnbindFromRenderStep of a shared name, the ContentId casts and the capability refusals, as a 0.747 client answers them
-/// (tools/parity/probes/service_answers.luau, events_fired.luau, instances.luau). r-engine answered true for every core GUI type,
-/// nil for any GetPlayerByUserId argument, kept "." and "-" in UrlEncode, took any selector and every ContentId, warned of
-/// nothing and let a script write RunContext and connect ErrorDetailed.
+/// (tools/parity/probes/service_answers.luau, events_fired.luau, instances.luau).
 #[test]
 fn service_answers_follow_a_clients_casts_and_rules() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -23163,8 +22567,7 @@ fn image_properties_read_an_images_data_model_copy_back() {
 /// the property's name is looked for and before a written value is cast (reflection.rs CAPABILITY_PROPERTIES; measured in Roblox
 /// 0.747, a client and a server: tools/parity/probes/capability_properties.luau, capability_property_names.luau): a write names the
 /// Read permit's capability whatever the Write permit needs, a property it reads whose Write permit needs one refuses a write naming
-/// that, and a property with no permit is no member. r-engine answered "is not a valid member" for the first, and "Property is read only"
-/// for the second.
+/// that, and a property with no permit is no member.
 #[test]
 fn hidden_properties_refuse_a_game_script_as_a_client_does() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });

@@ -247,7 +247,7 @@ fn client_process(pipe: &Owned, allowed: &Sid) -> Result<u32, String> {
         return Err(format!("opening the client's process {process}: error {}", unsafe { ffi::GetLastError() }));
     }
     let user = Sid::of_process(handle.0)?;
-    if !user.equals(allowed) {
+    if user != *allowed {
         return Err(format!("process {process} runs as {}, not the account the service serves", user.text()));
     }
     Ok(process)
@@ -419,9 +419,6 @@ impl Counting {
         }
         let current = shared.as_mut().expect("a session runs");
         let order = admit(&current.sources, counters)?;
-        if current.processes.contains(&process) {
-            return Err(format!("process {process} is already counting"));
-        }
         if !current.processes.is_empty() {
             notes.push(format!("counting beside {} other client(s) in one trace session (it counts {})", current.processes.len(), current.sources.join(", ")));
         }

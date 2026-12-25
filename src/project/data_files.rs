@@ -339,9 +339,8 @@ pub fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
 #[doc(hidden)]
 pub fn yaml_module_source(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "File was not valid UTF-8".to_string())?;
-    let text = text.to_string();
-    on_deep_stack(true, move || crate::lua::float_mode::default_mode(|| {
-        let mut documents = yaml_rust2::YamlLoader::load_from_str(&text).map_err(|error| error.to_string())?;
+    on_deep_stack(true, || crate::lua::float_mode::default_mode(|| {
+        let mut documents = yaml_rust2::YamlLoader::load_from_str(text).map_err(|error| error.to_string())?;
         let document = documents.pop().ok_or("all YAML documents must contain a document")?;
         if !documents.is_empty() {
             return Err("Rojo does not currently support multiple documents in a YAML file".to_string());

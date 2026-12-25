@@ -3,8 +3,6 @@
 //! core_services.luau.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
@@ -12,11 +10,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
-};
+use super::{Engine, Options, RunContext, lua as engine_lua, test_script};
 
 /// Runs `source` as a script of a fresh engine with `options`, then its clock for a second: the lines it printed.
 #[inline(never)]
@@ -44,27 +38,12 @@ fn run_with_base(options: Options, source: &str) -> Vec<String> {
 
 #[inline(never)]
 fn script_with(lua: &Lua, engine: &Rc<Engine>, source: &str, base: bool) -> Vec<String> {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
+    let env = test_script::environment(lua, engine);
     if base {
         let globals = engine.lua.borrow().shared.clone().expect("globals");
         env.raw_set("Base", globals).expect("Base");
     }
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(lua, engine, now + 1.0).unwrap();
-    // (then to the script's end: what follows a wait past the second is checked too)
-    if let Err(message) = call.finish(lua, engine) {
-        panic!("test script failed: {message}");
-    }
+    test_script::run_script_in(lua, engine, source, env, 1.0);
     let entries = &engine.state.borrow().output.entries;
     let errors: Vec<String> = entries.iter().filter(|e| e.kind == "error").map(|e| e.message.to_string()).collect();
     assert!(errors.is_empty(), "{errors:?}");
@@ -559,32 +538,11 @@ fn loadmodule_without_native_loads_each_chunk_in_its_own_environment() {
     check(&lines, &["script reads cost as required true true true", "environments false The metatable is locked false cannot change a protected metatable"]);
 }
 
-/// What follows a wait in a test script runs and is checked: the helper steps frames until the script ends (an assert after a
-/// wait past the helper's second used to pass unchecked, the call left waiting).
+/// What follows a wait in a test script runs and is checked: the helper steps frames until the script ends.
 #[test]
 #[should_panic(expected = "checked after the wait")]
 fn a_test_script_is_checked_after_it_waits() {
     run(Options::default(), "task.wait(2) assert(false, 'checked after the wait')");
-}
-
-/// Where a VM's start goes, over many starts in one process, as a command's profile prints it
-/// (`cargo test --release --lib start_phases -- --ignored --nocapture`).
-#[test]
-#[ignore]
-fn start_phases() {
-    // (the process's own first start: the reflection, the engine's bytecode)
-    let _ = run(Options::default(), "print(1)");
-    super::timing::begin(std::time::Instant::now());
-    for _ in 0..300 {
-        let engine = super::timing::time("bench: Engine::new", || Engine::new(Options::default()).expect("engine"));
-        let lua = super::timing::time("bench: Lua::new", Lua::new);
-        super::timing::time("bench: start", || engine_lua::start(&lua, &engine).expect("start"));
-        super::timing::time("bench: drop", move || {
-            drop(lua);
-            drop(engine);
-        });
-    }
-    println!("{}", super::timing::finish().unwrap_or_default());
 }
 
 /// Requiring a file-backed ModuleScript pins the first text read on the instance so overwriting the file mid-run never
@@ -661,8 +619,7 @@ fn require_pins_first_read_source_for_source_property_clones_and_actors() {
 /// function's environment, whatever table that is, the scripts' shared builtins table included (the engine's own Luau runs in it
 /// too), and never the harness's: the loader finds the code that called by the mark the engine gave its own Luau as it loaded it
 /// (lua/builtins.rs calling_environment), not by its environment. The chunk is inert (`return 1`); its environment is read before
-/// it runs. Before, a function whose environment was the builtins table was taken for the engine's and passed over, the harness's
-/// function found instead, and the chunk got the harness's environment.
+/// it runs.
 #[test]
 fn a_chunk_a_game_function_loads_on_the_harnesss_thread_takes_the_game_functions_environment() {
     let engine = Engine::new(server(true)).expect("engine");

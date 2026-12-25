@@ -21,13 +21,6 @@ pub enum Goal {
 #[doc(hidden)]
 pub const RESPONSE_FLOOR: f32 = 5.0;
 
-/// R_ENGINE_ALIGN_RESPONSE_FLOOR=0: a soft AlignPosition drives at its Responsiveness however low, as before.
-#[doc(hidden)]
-pub fn response_floor() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_ALIGN_RESPONSE_FLOOR, &ON, |value| value != Some("0"))
-}
-
 #[doc(hidden)]
 pub fn position_axes(radial: Vec3) -> [Vec3; 3] {
     let a = radial.abs();

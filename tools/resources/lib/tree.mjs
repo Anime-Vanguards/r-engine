@@ -98,7 +98,6 @@ async function measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, totals,
 	if (!fs.existsSync(totals)) throw new Error(`tools/resources: jobwatch ended (exit ${code}) without its figures`);
 	const raw = JSON.parse(fs.readFileSync(totals, "utf8"));
 	return {
-		platform: "win32",
 		exitCode: raw.exitCode,
 		wallMs: raw.wallMs,
 		cpuMs: raw.cpuUserMs + raw.cpuKernelMs,
@@ -109,7 +108,6 @@ async function measureWindows({ argv, cwd, env, log, toolsDir, lingerMs, totals,
 		peakWorkingSetMax: raw.peakWorkingSetMax,
 		peakWorkingSetSum: raw.peakWorkingSetSum,
 		peakPrivateSum: raw.peakPrivateSum,
-		peakPrivateMax: raw.peakPrivateMax,
 		peakHandlesMax: raw.peakHandlesMax,
 		ioReadBytes: raw.ioReadBytes,
 		ioWriteBytes: raw.ioWriteBytes,
@@ -166,7 +164,6 @@ function readTotals(file, ended) {
 
 async function measureLinux({ argv, cwd, env, log, totals }) {
 	const ticks = Number(spawnSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).stdout.trim()) || 100;
-	const pageSize = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout.trim()) || 4096;
 	const out = fs.openSync(log, "w");
 	const started = performance.now();
 	// The shell's own stat and io, read once its command has been waited for: they then include the whole waited tree.
@@ -175,10 +172,10 @@ async function measureLinux({ argv, cwd, env, log, totals }) {
 	const script = '"$@"; status=$?; { cat /proc/$$/stat; echo; cat /proc/$$/io; } > "$RESOURCES_TOTALS" 2>/dev/null; exit $status';
 	const child = spawn("/bin/sh", ["-c", script, "resources", ...argv], { cwd, env: { ...env, RESOURCES_TOTALS: totals }, stdio: ["ignore", out, out] });
 	const seen = new Map();
-	let peakSum = 0, peakFds = 0, peakLive = 0, peakSumFds = 0;
+	let peakSum = 0, peakFds = 0, peakLive = 0;
 	const sample = () => {
 		const tree = descendants(child.pid);
-		let sum = 0, sumFds = 0;
+		let sum = 0;
 		for (const pid of tree) {
 			const status = readProc(pid, "status");
 			if (!status) continue;
@@ -195,10 +192,8 @@ async function measureLinux({ argv, cwd, env, log, totals }) {
 			entry.fds = Math.max(entry.fds, fds);
 			seen.set(pid, entry);
 			sum += rss;
-			sumFds += fds;
 		}
 		peakSum = Math.max(peakSum, sum);
-		peakSumFds = Math.max(peakSumFds, sumFds);
 		peakLive = Math.max(peakLive, tree.length);
 	};
 	const timer = setInterval(sample, INTERVAL_MS);
@@ -213,7 +208,6 @@ async function measureLinux({ argv, cwd, env, log, totals }) {
 	const cpuUser = (num(11) + num(13)) / ticks * 1000, cpuKernel = (num(12) + num(14)) / ticks * 1000;
 	for (const entry of seen.values()) peakFds = Math.max(peakFds, entry.fds);
 	return {
-		platform: "linux",
 		exitCode: code ?? (signal ? 128 : 1),
 		wallMs,
 		cpuMs: cpuUser + cpuKernel,
@@ -228,10 +222,8 @@ async function measureLinux({ argv, cwd, env, log, totals }) {
 		// wchar/rchar: every byte passed to write()/read(), the same thing Windows' I/O accounting counts
 		ioReadBytes: ioField(text, "rchar"),
 		ioWriteBytes: ioField(text, "wchar"),
-		ioStorageWriteBytes: ioField(text, "write_bytes"),
 		leftRunning: endLeftovers(seen),
 		missing: ["peakPrivateSum"],
-		pageSize,
 	};
 }
 
@@ -313,7 +305,6 @@ async function measureMac({ argv, cwd, env, log, totals }) {
 	const value = label => Number((text.match(new RegExp(`(\\d+)\\s+${label}`)) || [0, 0])[1]);
 	const seconds = label => Number((text.match(new RegExp(`([\\d.]+)\\s+${label}`)) || [0, 0])[1]) * 1000;
 	return {
-		platform: "darwin",
 		exitCode: code ?? (signal ? 128 : 1),
 		wallMs,
 		cpuMs: seconds("user") + seconds("sys"),
@@ -327,8 +318,6 @@ async function measureMac({ argv, cwd, env, log, totals }) {
 		peakHandlesMax: null,
 		ioReadBytes: null,
 		ioWriteBytes: null,
-		blockReads: value("block input operations"),
-		blockWrites: value("block output operations"),
 		leftRunning: [...seen].filter(pid => spawnSync("ps", ["-p", String(pid)], { encoding: "utf8" }).status === 0).length,
 		missing: ["peakPrivateSum", "peakHandlesMax", "ioReadBytes", "ioWriteBytes"],
 	};

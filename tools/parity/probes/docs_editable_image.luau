@@ -1,7 +1,7 @@
 -- EditableImage as Roblox's reference states it (expected/docs_editable_image.txt names the pages): CreateEditableImage's
 -- 512x512 default and its Size option up to 1024x1024, Size refusing a write, ReadPixelsBuffer's RGBA buffer of
--- Size.X * Size.Y * 4 bytes, WritePixelsBuffer's bytes read back, DrawRectangle's colour and alpha (transparency 1 is alpha 0,
--- the alpha-lock modes), DrawImage's AlphaBlend and Overwrite and its partly-outside positions, DrawImageTransformed's
+-- Size.X * Size.Y * 4 bytes, WritePixelsBuffer's bytes read back, DrawRectangle's colour and alpha (transparency 1 is alpha 0),
+-- DrawImage's AlphaBlend and Overwrite and its partly-outside positions, DrawImageTransformed's
 -- pivot, scale and 180-degree turn (nearest-neighbour sampling), DrawLine's one-pixel thickness and DrawCircle's coverage
 -- with an off-canvas centre allowed, the draw methods' stated default arguments, and Destroy returning nothing
 -- (the draw calls' defaults and the canvas locks: docs_editable_image_conflict.luau)
@@ -104,15 +104,7 @@ print("region-right-unchanged " .. px(Small, 3, 1))
 print("region-read " .. hex(Small:ReadPixelsBuffer(Vector2.new(1, 1), Vector2.new(2, 1))))
 Small:Destroy()
 
--- the draw calls below pass every argument; the defaults the pages give are checked on their own, each on a 1x1 opaque
--- black canvas, as the pixel the call leaves (or its error)
 local OW, AB, AT, AAOff = Enum.ImageCombineType.Overwrite, Enum.ImageCombineType.AlphaBlend, Enum.ImageAlphaType.Default, Enum.AntiAliasing.Disabled
-local function defaults(Label, Call)
-	local Canvas = fill(make(1, 1), 0, 0, 0, 255)
-	local Ok, Message = pcall(Call, Canvas)
-	print(Label .. " " .. (if Ok then px(Canvas, 0, 0) else "error " .. P.err(Message)))
-	Canvas:Destroy()
-end
 
 -- DrawRectangle: size in pixels from the top-left position
 local Canvas = fill(make(4, 4), 0, 0, 0, 255)
@@ -129,10 +121,6 @@ print("rect-blue " .. px(Canvas, 3, 3))
 -- transparency 1 is "fully transparent": Overwrite leaves alpha 0
 try(function() Canvas:DrawRectangle(Vector2.new(0, 3), Vector2.new(1, 1), Red, 1, OW, AT) end)
 print("rect-transparent-alpha " .. string.sub(px(Canvas, 0, 3), 7, 8))
--- LockCanvasAlpha: "The alpha values of the image will not be modified"; LockCanvasColor: "The color values of the image will not be modified"
-fill(Canvas, 0, 0, 0, 128)
-print("rect-lock-alpha-alpha " .. string.sub(px(Canvas, 0, 0), 7, 8))
-print("rect-lock-color-color " .. string.sub(px(Canvas, 1, 0), 1, 6))
 Canvas:Destroy()
 
 -- DrawImage: AlphaBlend with an opaque source covers the destination

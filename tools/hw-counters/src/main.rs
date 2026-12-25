@@ -116,10 +116,6 @@ fn main() {
             print!("{}", register::profile());
             0
         }
-        Some("version") => {
-            println!("r-engine-hw-counters {} (protocol {})", env!("CARGO_PKG_VERSION"), protocol::VERSION);
-            0
-        }
         _ => {
             eprintln!("{USAGE}");
             2

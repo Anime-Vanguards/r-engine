@@ -362,8 +362,6 @@ pub fn begin_step() -> StepGuard {
                 let countdown = tls.refresh_countdown.get();
                 if countdown == 0 {
                     let budget = effective_budget();
-                    tls.max_workers.set(budget.0);
-                    tls.eco.set(budget.1);
                     tls.refresh_countdown.set(BUDGET_REFRESH_FRAMES - 1);
                     budget
                 } else {
@@ -598,12 +596,6 @@ pub fn set_job_tokens(total: usize) {
     let _ = TOKENS.set(Tokens { total: total.max(1), used: AtomicUsize::new(0), pools: Mutex::new(Vec::new()) });
 }
 
-/// `R_ENGINE_JOB_PARALLEL_TOKENS=0` keeps every stream job on its own thread
-fn tokens_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("R_ENGINE_JOB_PARALLEL_TOKENS").is_none_or(|value| value != "0"))
-}
-
 #[doc(hidden)]
 pub struct JobTls {
     /// The thread's stream job's `maxThreads` (0: no job)
@@ -629,9 +621,9 @@ pub struct JobThreads {
 /// Runs this thread's physics as a stream job's until the returned guard drops: on its own thread, with up to
 /// `max_threads - 1` helpers of a pool of its own while the process's tokens ([`set_job_tokens`]) have them free. A job
 /// takes free tokens as a step starts and gives back, at its next step, what jobs that started since lack.
-/// `R_ENGINE_JOB_PARALLEL_TOKENS=0` keeps it on its own thread. Its result bits are the same at any count (the module's doc).
+/// Its result bits are the same at any count (the module's doc).
 pub fn enter_job(max_threads: usize) -> JobThreads {
-    let max = if tokens_on() { max_threads.clamp(1, MAX_WORKERS) } else { 1 };
+    let max = max_threads.clamp(1, MAX_WORKERS);
     let tokens = TOKENS.get_or_init(|| {
         let total = std::thread::available_parallelism().map_or(1, |count| count.get());
         Tokens { total, used: AtomicUsize::new(0), pools: Mutex::new(Vec::new()) }

@@ -39,7 +39,7 @@ use super::{Behaviors, method, values};
 use crate::{
     Engine, InstanceId, cost,
     instance as core,
-    lua::{Args, Flow, Ret, bindable, convert::{integer_i64, leading_number}, instance_value, none, raise, raise_plain},
+    lua::{Args, Flow, Ret, bindable, convert::{integer_i64, leading_number}, instance_value, none, raise},
     scheduler::{IdleHook, Phase},
     value::Value,
     world::{
@@ -340,7 +340,7 @@ fn agent_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Agent, Flow>
             }
         }
         if let Some(key) = wrong {
-            return raise_plain(format!("The cost for {} should be a number.", String::from_utf8_lossy(&key)));
+            return raise(format!("The cost for {} should be a number.", String::from_utf8_lossy(&key)));
         }
     }
     if let Some(value) = entry("WaypointSpacing")? {

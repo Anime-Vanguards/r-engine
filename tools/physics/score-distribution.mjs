@@ -80,9 +80,7 @@ function stats(points) {
 // (row-file.mjs: a row in a board's row store carries its grid key already worked out)
 const rowMeta = Symbol.for("r-engine.physics.rowMeta");
 
-export const distributionGrid = row => grid(row);
-
-function grid(row) {
+export function distributionGrid(row) {
 	return Object.entries(row.roles ?? row.sides ?? {}).sort(([a],[b]) => a.localeCompare(b)).map(([role, side]) => {
 		const a = side.alignment ?? side;
 		const seconds = a.commonSeconds ?? a.seconds;
@@ -107,7 +105,7 @@ function pairedStats(points) {
 	return { matchedCases:pairs.length, current, previous, delta };
 }
 
-export function scoreDistributions(rows, reference, {fromV2=false} = {}) {
+export function scoreDistributions(rows, reference) {
 	const baseline = new Map((reference.rows ?? []).map(r => [r.name,r]));
 	const groups = new Map(), worst = [];
 	function add(kind, name, point) {
@@ -121,11 +119,8 @@ export function scoreDistributions(rows, reference, {fromV2=false} = {}) {
 		const scopes = originalScopes?.length ? originalScopes : defaultPackages(row);
 		const cohort = row.cohort ?? old?.cohort ?? (row.name.startsWith("fuzz-work/") ? "FUZZ originals" : row.name.startsWith("mesh-measured/") ? "mounted mesh" : "published");
 		const point = measurements(row);
-		if (fromV2) {
-			const d = row.fromV2;
-			if (d?.sameGrid) point.prior = measurements({timeCoverage:row.timeCoverage ?? row.coverage,status:d.prior,max:{position:d.priorPeak},first:{frame:d.priorFirstPH}});
-		} else if (old && row.source && row.fixture && row.source === old.source &&
-			fixtureKey(row) === fixtureKey(old) && (row[rowMeta]?.grid ?? JSON.stringify(grid(row))) === JSON.stringify(grid(old))) {
+		if (old && row.source && row.fixture && row.source === old.source &&
+			fixtureKey(row) === fixtureKey(old) && (row[rowMeta]?.grid ?? JSON.stringify(distributionGrid(row))) === JSON.stringify(distributionGrid(old))) {
 			point.prior = measurements(old);
 		}
 		add("total","All scenarios",point);
@@ -137,7 +132,7 @@ export function scoreDistributions(rows, reference, {fromV2=false} = {}) {
 	const order = ["total","corpus","package"];
 	summaries.sort((a,b) => order.indexOf(a.kind)-order.indexOf(b.kind) || a.name.localeCompare(b.name,"en"));
 	worst.sort((a,b) => b.peak-a.peak || a.name.localeCompare(b.name,"en"));
-	return {limits,previousSource:fromV2 ? reference.previousSource : reference.source,groups:summaries,largest:worst.slice(0,10)};
+	return {limits,previousSource:reference.source,groups:summaries,largest:worst.slice(0,10)};
 }
 
 export function distributionMarkdown(distribution) {

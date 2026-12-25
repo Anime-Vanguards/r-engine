@@ -19,7 +19,7 @@ pub use r_engine::*;
 pub(crate) mod fetches_tests;
 pub(crate) mod loading_tests;
 pub(crate) mod rojo_tests;
-pub use r_engine_test_help::test_temp;
+pub use r_engine_test_help::{test_harness, test_script, test_temp};
 pub mod gui {
     pub use r_engine::gui::*;
     pub mod layout {
@@ -31,7 +31,6 @@ pub mod gui {
             pub use r_engine::Engine;
             pub use r_engine::gui::layout::install::*;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)] use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)] use r_engine::world::physics::terrain::GroundInWorld as _;
 #[allow(unused_imports)] use r_engine::world::physics::terrain::RangesInMotion as _;
@@ -117,9 +116,13 @@ pub mod animation {
 }
 pub mod record {
     pub use ::serde_json::json;
+    pub use ::glam::Affine3A;
+    pub use ::rbx_dom_weak::WeakDom;
     pub use ::rbx_dom_weak::ustr;
+    pub use ::std::rc::Rc;
     pub use r_engine::record::*;
     pub use r_engine::record::encode::to_json;
+    pub use r_engine::world;
     pub use r_engine::world::frame;
     pub(crate) mod tests;
     pub(crate) mod sound_log_tests;

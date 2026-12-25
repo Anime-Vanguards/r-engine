@@ -1,9 +1,6 @@
 --!nocheck
--- Rust engine: the service stubs of runtime/engine/services.luau that return script data (Players
--- lookups, 3D model helpers, humanoid stand-ins, EditableImage, HttpService
--- JSON, ContentProvider, marketplace / policy / social stubs, remotes). Kept in
--- Luau: they build script tables, may yield, and raise their errors at script level exactly as
--- the Luau runtime's do. Hot behaviours (DataModel, RunService, TweenService, ...) are Rust.
+-- The service methods that build script tables, may yield, or raise their errors at script level, which is why they are Luau. Hot
+-- behaviours (DataModel, RunService, TweenService, ...) are Rust.
 --
 -- Runs with the shared script globals; R holds engine primitives (see lua/stubs.rs).
 
@@ -82,13 +79,8 @@ local function EmptyPages()
 	}
 end
 
-local function EnumItem(EnumName, ItemName)
-	return R.GetEnumItem(EnumName, ItemName)
-end
-
-local function LocalPlayer()
-	return R.LocalPlayer()
-end
+local EnumItem = R.GetEnumItem
+local LocalPlayer = R.LocalPlayer
 
 -- Players
 
@@ -489,11 +481,8 @@ Method("Model", "TranslateBy", function(Self, Offset)
 	R.TranslateModel(Self, Offset) -- (each part's position by the offset; no pivot moves: R.TranslateModel)
 end)
 
--- Humanoid's state machine lives in world/humanoid.rs. The avatar builder owns its attachment geometry.
-local RebuildRig = if R.HumanoidPhysics then function(Self) R.Rigs().RebuildStandingHeight(Self) end else nil
-
-for _, Name in { "ApplyDescription", "ApplyDescriptionAsync", "ApplyDescriptionReset", "ApplyDescriptionResetAsync", "BuildRigFromAttachments" } do -- (a description's scales and colours: rigs.luau ApplyDescription)
-	Method("Humanoid", Name, if Name ~= "BuildRigFromAttachments" then function(Self, Description) R.Rigs().ApplyDescription(Self, Description, Name) end else RebuildRig or function() Missing("Humanoid", Name) end)
+for _, Name in { "ApplyDescription", "ApplyDescriptionAsync", "ApplyDescriptionReset", "ApplyDescriptionResetAsync" } do -- (a description's scales and colours: rigs.luau ApplyDescription)
+	Method("Humanoid", Name, function(Self, Description) R.Rigs().ApplyDescription(Self, Description, Name) end)
 end
 Method("Humanoid", "GetAccessories", function(Self)
 	local Result = {}
@@ -509,9 +498,8 @@ Method("Humanoid", "GetAppliedDescription", function(Self)
 end)
 
 -- Path2D: its control points, their errors and the curve queries are the engine's (path2d.rs), where a host's
--- layout reads the points. (These lines keep the count of the stubs that stood here, so the lines below keep
--- their numbers in recorded traces.)
---
+-- layout reads the points.
+
 -- What is kept of an EditableImage (its pixels) and of an instance that shows one (Shown, the images) lives as long as the
 -- instance does (stubs.rs R.Kept), not as long as its userdata, which the collector takes once no script holds it. Nothing
 -- in it may lead back to its instance, which would never be freed (a service never is): what a script gives another to hold is Extra's
@@ -524,14 +512,6 @@ local function ImageData(Instance_)
 	end
 	return Found
 end
---
---
---
---
---
---
---
---
 
 -- EditableImage: RGBA pixels (images/rs: an image loaded from an asset holds the asset's, decoded; a new
 -- one starts transparent black). One never written keeps its asset's id, so a SurfaceAppearance built
@@ -611,10 +591,10 @@ end
 -- The rows of a Position/Size rectangle inside the image: (x, y, width, height), clipped.
 local function Rectangle(Image, Position, Size)
 	local Width, Height = ImageSize(Image)
-	local X = math.clamp(math.floor(if Position then Position.X else 0), 0, Width)
-	local Y = math.clamp(math.floor(if Position then Position.Y else 0), 0, Height)
-	local W = math.clamp(math.floor(if Size then Size.X else Width), 0, Width - X)
-	local H = math.clamp(math.floor(if Size then Size.Y else Height), 0, Height - Y)
+	local X = math.clamp(math.floor(Position.X), 0, Width)
+	local Y = math.clamp(math.floor(Position.Y), 0, Height)
+	local W = math.clamp(math.floor(Size.X), 0, Width - X)
+	local H = math.clamp(math.floor(Size.Y), 0, Height - Y)
 	return X, Y, W, H, Width
 end
 
@@ -854,6 +834,9 @@ Method("EditableImage", "DrawCircle", function(Self, Center, Radius, Color, Tran
 	Written(Self)
 end)
 
+-- (a Vector3's component is a float32)
+local function F32(Value) return Vector3.new(Value, 0, 0).X end
+
 -- DrawLine: from the pixel each end lies in (an end under 0 "EditableImage:DrawLine expects p1 to be greater than or equal to 0, 0"); smoothed, Xiaolin Wu's line (measured in a 0.747 client, 15 lines: each end's pixels at half, a pixel plotted twice combined twice); not smoothed, one pixel a step along its longer axis, the nearest
 Method("EditableImage", "DrawLine", function(Self, P1, P2, Color, Transparency, CombineType, AntiAliasing, AlphaBlendType)
 	CombineType = CombineOr(CombineType, "Overwrite")
@@ -863,8 +846,7 @@ Method("EditableImage", "DrawLine", function(Self, P1, P2, Color, Transparency, 
 	local Steep = math.abs(Y1 - Y0) > math.abs(X1 - X0)
 	if Steep then X0, Y0, X1, Y1 = Y0, X0, Y1, X1 end
 	if X0 > X1 then X0, X1, Y0, Y1 = X1, X0, Y1, Y0 end
-	-- (in single precision, as a client steps it: a Vector3's component is a float32)
-	local function F32(Value) return Vector3.new(Value, 0, 0).X end
+	-- (in single precision, as a client steps it)
 	local Gradient = if X1 == X0 then 1 else F32((Y1 - Y0) / (X1 - X0))
 	local function Put(X, Y, Cover) if Steep then Plot(Self, Y, X, Kind, Colour, Cover) else Plot(Self, X, Y, Kind, Colour, Cover) end end
 	if not Smooth(AntiAliasing) then
@@ -917,34 +899,6 @@ Method("EditableImage", "DrawImageTransformed", function(Self, Position, Scale, 
 		Written(Self)
 	end
 end)
--- (These lines keep the count of the Luau pixel loops that stood above, now Rust's, so the lines below keep their numbers in
--- recorded traces and parity lines.)
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
 
 -- (measured in a 0.747 client: a destroyed image reads as one transparent pixel, its Size 1, 1, and draws go on)
 Method("EditableImage", "Destroy", function(Self)
@@ -1002,8 +956,7 @@ Method("EditableImage", "WritePixelsBuffer", function(Self, ...)
 	Within(Self, "WritePixelsBuffer", Position, Size)
 	local X, Y, W, H, Stride = Rectangle(Self, Position, Size)
 	local Pixels = ImagePixels(Self)
-	local Rows = math.min(H, buffer.len(Source) // math.max(W * 4, 1))
-	for Row = 0, Rows - 1 do
+	for Row = 0, H - 1 do
 		buffer.copy(Pixels, ((Y + Row) * Stride + X) * 4, Source, Row * W * 4, W * 4)
 	end
 	Written(Self)
@@ -1128,6 +1081,11 @@ local IMAGE_CONTENT = {
 	ParticleEmitter = { TextureContent = "Texture" },
 	Beam = { TextureContent = "Texture" },
 	Trail = { TextureContent = "Texture" },
+	-- (a Content.fromObject written to either of these two reads back as that Content: a Studio 0.751 play test's client, recording
+	-- eng-api-2/studio-untested/parity/studio_untested_client; the pages say "Only asset URIs are supported", which Studio does not
+	-- enforce on a write)
+	BackpackItem = { TextureContent = "TextureId" },
+	ClickDetector = { CursorIconContent = "CursorIcon" },
 }
 local function ShownImage(Self, Key) local Held = Images[Self] or R.Kept(Self) return Held and Held.Shown and Held.Shown[Key] end
 local function Unshow(Self, Sibling)
@@ -1204,11 +1162,7 @@ Method("Lighting", "GetMoonDirection", function(Self)
 	return Vector3.new(-Sun.X, -Sun.Y, Sun.Z)
 end)
 -- Lighting's GetMinutesAfterMidnight and SetMinutesAfterMidnight are services/clock.rs's, with TimeOfDay
--- and ClockTime: one second of the day (measured in Roblox 0.747, a server and a client). These lines keep
--- the count of the two methods that stood here, so the lines below keep their numbers in recorded traces.
---
---
---
+-- and ClockTime: one second of the day (measured in Roblox 0.747, a server and a client).
 
 -- Player
 Method("Player", "GetMouse", function()
@@ -1238,16 +1192,10 @@ end)
 -- RequestStreamAroundAsync and GetCameraState raise on a client and on a server as a play test does when streaming is off and Workspace.AuthorityMode is not Server (recorded with our own automation tool, RUI-KEYS's api_calls_client and api_calls_server); RequestStreamAroundAsync returns immediately in a run with the whole place already loaded; a streaming server's waits while what is around the place goes to the player's client (world/gravity.rs request_focus). Under Server Authority GetCameraState answers a new table each call (world/camera_state.rs); a client asking of another player, or a server before a client's camera came, is not measured.
 Method("Player", "RequestStreamAroundAsync", function(Self, Position) if not workspace.StreamingEnabled then error("Workspace.StreamingEnabled is false, cannot RequestStreamAroundAsync", 0) end if R.Side == "server" and typeof(Position) == "Vector3" then R.StreamAround(Self, Position) task.wait() task.wait() task.wait() end end) do local CameraStateBefore = R.Unemulated("Player", "GetCameraState") Method("Player", "GetCameraState", function(Self, ...) if workspace.AuthorityMode ~= Enum.AuthorityMode.Server then error("GetCameraState requires Server Authority to be enabled", 0) end local At, FieldOfView, Size = R.CameraState(Self) if At then return { CFrame = At, FieldOfView = FieldOfView, ViewportSize = Size } end return CameraStateBefore(Self, ...) end) end
 -- Player:Kick on a client: its own player's connection closes at once and the client goes on alone (loopback/mod.rs kicked_itself); another player is refused, and a message that is no string warns (measured: tools/parity/probes/loopback/own_kick.luau). A server's is server.luau's; an edit run's reports itself.
-Method("Player", "Kick", function(Self, Message) if R.Side ~= "client" then Missing("Player", "Kick") return end if not R.IsLocalPlayer(Self) then error("Cannot kick a non-local Player from a LocalScript", 0) end if Message ~= nil then StringParam.Read(Message, 1) end R.CloseConnection() end)
--- (DistanceFromCharacter is at this file's end, after the casts it uses:
--- the lines here keep their place, since warning traces name them)
---
+Method("Player", "Kick", function(Self, Message) if R.Side ~= "client" then Missing("Player", "Kick") return end if Self ~= R.LocalPlayer() then error("Cannot kick a non-local Player from a LocalScript", 0) end if Message ~= nil then StringParam.Read(Message, 1) end R.CloseConnection() end)
 Method("Player", "GetJoinData", function()
 	return {}
 end)
--- (GetFriendsOnline and GetFriendsOnlineAsync are with the friends methods at this file's end: the local player's online
--- friends, after the count's cast, the warning past 200 friends, the local player check and the wait for the web's answer;
--- the lines here keep their place)
 Method("Player", "IsVerified", function() if not game:GetService("RunService"):IsServer() then error("isVerified() can only be called by the backend server", 0) end
 	return false
 end)
@@ -1256,7 +1204,7 @@ end)
 -- the Players.LocalPlayer", the recording's words on another player)
 Method("Player", "ClearCachedAvatarAppearance", function() end)
 Method("Player", "PromptAgeCheck", function(Self)
-	if R.Side == "client" and not R.IsLocalPlayer(Self) then
+	if R.Side == "client" and Self ~= R.LocalPlayer() then
 		error("Player:PromptAgeCheck() must prompt the LocalPlayer when called from a local script.", 0)
 	end
 end)
@@ -1435,8 +1383,6 @@ local InsetArea -- GuiService:GetInsetArea(insets): the area a ScreenGui of thos
 -- from it).
 Method("GuiService", "GetInsetArea", function(_, Insets)
 	return InsetArea(Insets)
-	-- (the method keeps its place: the lines below it are named by warnings' traces)
-	-- (see InsetArea)
 end)
 
 -- Marketplace / Policy / social stubs (LocalizationService, LocalizationTable and Translator are services/localization.rs)
@@ -1719,22 +1665,7 @@ local function LogContext(Given)
 	return Out
 end
 
--- The message as text, read as any string parameter is (StringParam: measured, Studio 0.748, a playing client: 0.1 is
--- "0.10000000000000000555", 1e-310 "9.9999999999999694493e-311"; a boolean, a table, an Instance, a function, an Enum and a
--- Vector3 warn with the script's stack, "argument #1 expects a string, but boolean was passed", and are written "true", "{}",
--- "Instance", "function", "nil" and "0.100000001, 0.333333343, 2")
-local function LogMessage(Message, Argument)
-	return StringParam.Read(Message, Argument)
-end
-
-local function LogSelf(Self, Member)
-	if typeof(Self) ~= "Instance" or not Self:IsA("LogService") then
-		error(`Expected ':' not '.' calling member function {Member}`, 0)
-	end
-end
-
-Method("LogService", "GetLogHistory", function(Self)
-	LogSelf(Self, "GetLogHistory")
+Method("LogService", "GetLogHistory", function()
 	return R.LogHistory()
 end)
 
@@ -1752,7 +1683,11 @@ local function LogLine(Kind, Message, Given, Position, Quiet)
 	if Message == nil then
 		error(`Argument {Position} missing or nil`, 0)
 	end
-	local Template = LogMessage(Message, Position - 1)
+	-- (the message as text, read as any string parameter is (StringParam: measured, Studio 0.748, a playing client: 0.1 is
+	-- "0.10000000000000000555", 1e-310 "9.9999999999999694493e-311"; a boolean, a table, an Instance, a function, an Enum and a
+	-- Vector3 warn with the script's stack, "argument #1 expects a string, but boolean was passed", and are written "true", "{}",
+	-- "Instance", "function", "nil" and "0.100000001, 0.333333343, 2"))
+	local Template = StringParam.Read(Message, Position - 1)
 	local Context = if type(Given) == "table" then Given else nil
 	local Text = if Context then LogRender(Template, Context) else Template
 	if not Quiet then
@@ -1781,12 +1716,10 @@ end
 
 for Member, Kind in { Output = "print", Info = "info", Warn = "warn" } do
 	Method("LogService", Member, Priced(function(Self, Message, Context)
-		LogSelf(Self, Member)
 		LogLine(Kind, Message, Context, 2)
 	end))
 end
 Method("LogService", "Error", Priced(function(Self, Message, Context)
-	LogSelf(Self, "Error")
 	LogError(Message, Context, 2)
 end))
 -- Log(messageType, message, context): an EnumItem of MessageType, its name or its value (measured: "MessageInfo" and 1 are
@@ -1806,7 +1739,6 @@ local function LogType(MessageType)
 	error(`Unable to cast {Name} to MessageType`, 0)
 end
 Method("LogService", "Log", Priced(function(Self, MessageType, Message, Context)
-	LogSelf(Self, "Log")
 	local Item = LogType(MessageType)
 	if Item.Name == "MessageError" then
 		LogError(Message, Context, 3)
@@ -1818,8 +1750,7 @@ end))
 -- xpcall packs it (lua/bindable.rs run_own: no level above the callback, the thread reused while its runs return, its memory
 -- category the setting thread's, an error raised before it first yields logged as an uncaught error is, with its own stack).
 -- The caller gets the error as text: a string's own, any other value's empty. Measured in a 0.747 playing client and server:
--- tools/parity/probes/loopback/remote_callback_errors.luau (its BindableFunction rows), engine_threads.luau. (Here at the end:
--- the stubs above keep their line numbers.)
+-- tools/parity/probes/loopback/remote_callback_errors.luau (its BindableFunction rows), engine_threads.luau.
 local RunOwn = R.RunOwn
 local function Finish(Ok, ...)
 	if Ok then
@@ -1893,8 +1824,7 @@ Method("InsertService", "CreateMeshPartAsync", function(_, MeshId, CollisionFide
 end)
 
 
--- Model methods, measured in a Studio 0.747 playing client and its server (tools/parity/probes/model_methods.luau). The lines
--- above refer to these through R, so no line above moved (engine Luau line numbers are in traces scripts see).
+-- Model methods, called above through R, measured in a Studio 0.747 playing client and its server (tools/parity/probes/model_methods.luau).
 
 -- A model's pivot while unset (GetPivotInner, and WorldPivot): the bounding box about its PrimaryPart (weld_model_moves_last.luau), else
 -- about the part whose box across the world's axes covers the most ground (its X by Z extent; the first of equal ones), oriented as that part: 26 models of two and three
@@ -1995,10 +1925,6 @@ R.PivotBegin = function(Self, Pivot)
 end
 R.PivotPlace = function(Self, Item, Target, Pivot, Current)
 	local Kept = PivotOffsets[Self]
-	if not Kept then
-		Kept = setmetatable({}, { __mode = "k" })
-		PivotOffsets[Self] = Kept
-	end
 	local Entry = Kept[Item]
 	local Offset = if Entry and Entry.At == Current then Entry.Offset else Pivot:ToObjectSpace(Current)
 	Kept[Item] = { Offset = Offset, Placed = true }
@@ -2509,9 +2435,6 @@ end
 local function OnServer()
 	return not game:GetService("RunService"):IsClient()
 end
-local function Float32(Value)
-	return (string.unpack("f", string.pack("f", Value)))
-end
 
 -- ContentProvider's encryption keys and encrypted assets: taken and forgotten (ListEncryptedAssets lists none, even after a
 -- register); ids are ContentIds, keys strings. Preload (deprecated) fetches nothing here.
@@ -2833,17 +2756,14 @@ end)
 -- A Tool's Activate and Deactivate fire Activated and Deactivated when it is equipped (in a model with a Humanoid that holds it:
 -- services/tools.rs) and enabled (ManualActivationOnly does not stop them; a disabled tool's Activate fires nothing, its Deactivate
 -- taken alike, not measured); unequipped, in the Workspace or in a model whose Humanoid cannot hold it, nothing.
-local function Equipped(Tool)
-	-- (equipped in a model with a Humanoid, services/tools.rs; R.ToolActivate looks at Enabled too, and fires on a server's client)
-	return R.ToolEquipped(Tool)
-end
+-- (R.ToolActivate looks at Enabled too, and fires on a server's client)
 Method("Tool", "Activate", function(Self)
-	if Equipped(Self) then
+	if R.ToolEquipped(Self) then
 		R.ToolActivate(Self, "Activated")
 	end
 end)
 Method("Tool", "Deactivate", function(Self)
-	if Equipped(Self) then
+	if R.ToolEquipped(Self) then
 		R.ToolActivate(Self, "Deactivated")
 	end
 end)
@@ -2902,7 +2822,6 @@ Method("WireframeHandleAdornment", "AddText", function(Self, ...)
 	local C = Self.Color3; R.WireframeText(Self, Point.X, Point.Y, Point.Z, Text, Size, C.R, C.G, C.B, Self.Transparency)
 end)
 Method("WireframeHandleAdornment", "Clear", function(Self) R.WireframeClear(Self) end)
--- (a Beam's texture offset is drawn too)
 Method("Beam", "SetTextureOffset", function(_, ...)
 	CastAll({ { "float", 0 } }, ...)
 end)
@@ -2969,7 +2888,7 @@ Method("CustomEvent", "SetValue", function(Self, Value)
 	if Value == nil then error("Argument 1 missing or nil", 0) end
 	Value = if type(Value) == "boolean" then (if Value then 1 else 0) else Cast.float(Value, 1)
 	if Value == Value then Value = math.clamp(Value, 0, 1) end
-	Value = Float32(Value)
+	Value = F32(Value)
 	local Before = EventValue(Self)
 	R.Kept(Self, true).Value = Value
 	if Value ~= Before then
@@ -3220,9 +3139,7 @@ end)
 -- this place to the web to access DataStore." once their arguments pass, and the memory structures' "You must publish this place to use
 -- MemoryStoreService.", on a client too.
 -- (a store's or a memory structure's name: server.luau's memory stores read theirs the same way)
-local function StoreText(Value, Argument)
-	return StringParam.Read(Value, Argument)
-end
+local StoreText = StringParam.Read
 R.StoreText = StoreText
 R.CastAll = CastAll
 
@@ -3333,7 +3250,6 @@ local Budgets = {
 	StandardRemove = { 60, 40 },
 	OrderedRead = { 60, 40 },
 	OrderedWrite = { 30, 5 },
-	OrderedList = { 5, 2 },
 	OrderedRemove = { 30, 5 },
 }
 -- (the most SetRateLimitForRequestType takes: Roblox's documentation; UpdateAsync and OnUpdate take none)
@@ -3480,14 +3396,8 @@ local function FriendQuestion(Self, Kind)
 		Question.Waiting = false
 	end
 end
-local function FriendSelf(Self, Name)
-	if typeof(Self) ~= "Instance" or not Self:IsA("Player") then
-		error(`Expected ':' not '.' calling member function {Name}`, 0)
-	end
-end
 for _, Name in { "IsFriendsWith", "IsFriendsWithAsync" } do
 	Method("Player", Name, function(Self, UserId)
-		FriendSelf(Self, Name)
 		if UserArg(UserId) < 0 then
 			return false
 		end
@@ -3497,7 +3407,6 @@ for _, Name in { "IsFriendsWith", "IsFriendsWithAsync" } do
 end
 for _, Name in { "GetFriendsOnline", "GetFriendsOnlineAsync" } do
 	Method("Player", Name, function(Self, MaxFriends)
-		FriendSelf(Self, Name)
 		local Count = FriendCount(MaxFriends)
 		if Count > FriendsOnlineCap then
 			R.LogLine("warn", `GetFriendsOnline only returns a maximum of {FriendsOnlineCap} friends`, nil)
@@ -3512,12 +3421,10 @@ for _, Name in { "GetFriendsOnline", "GetFriendsOnlineAsync" } do
 	end)
 end
 Method("Player", "GetFriendsInServerAsync", function(Self)
-	FriendSelf(Self, "GetFriendsInServerAsync")
 	FriendQuestion(Self, "friends")
 	return {}
 end)
 Method("Player", "GetFriendsInUniverseAsync", function(Self)
-	FriendSelf(Self, "GetFriendsInUniverseAsync")
 	if Self ~= R.LocalPlayer() then
 		error("GetFriendsInUniverse must be invoked on the Local Player", 0)
 	end
@@ -3785,7 +3692,6 @@ do
 	end)
 end
 
--- (below every line a warning's trace names, so those lines stay where they were: client_profile_script_tests.rs)
 -- A client that did not arrive by a teleport has no arriving GUI: nil, at once, a SetTeleportGui of its own not taken for one
 -- (measured, a 0.747 playing client: tools/parity/probes/teleport_arriving.luau). Not measured on a server: reported there.
 Method("TeleportService", "GetArrivingTeleportGui", function()
@@ -4496,15 +4402,8 @@ do
 
 end
 
--- Player:DistanceFromCharacter: "the distance between the character's head and the given Vector3 point, or 0 if the player has no
--- Character"; Player:ClearCharacterAppearance "removes all Accessory, Shirt, Pants, CharacterMesh, and BodyColors ... it also removes
+-- Player:ClearCharacterAppearance "removes all Accessory, Shirt, Pants, CharacterMesh, and BodyColors ... it also removes
 -- the T-Shirt Decal on the player's torso" (Player.yaml)
-R.DistanceFromCharacter = function(Self, ...)
-	local Point = CastAll({ { "Vector3" } }, ...)
-	local Character = Self.Character
-	local Head = if Character then Character:FindFirstChild("Head") else nil
-	return if Head and Head:IsA("BasePart") then (Head.Position - Point).Magnitude else 0
-end
 Method("Player", "ClearCharacterAppearance", function(Self)
 	local Character = Self.Character
 	if not Character then
@@ -4565,12 +4464,7 @@ do
 		end
 	end
 	local function AddUser(Channel, UserId)
-		local Player
-		for _, Present in game:GetService("Players"):GetPlayers() do
-			if Present.UserId == UserId then
-				Player = Present
-			end
-		end
+		local Player = game:GetService("Players"):GetPlayerByUserId(UserId)
 		if not Player then
 			return nil, false
 		end
@@ -4653,96 +4547,12 @@ do
 		Change(Self, Kept)
 	end)
 end
--- The clips a script makes of an animated image's frames (AnimationClipProvider), as Roblox's documentation states them: by the content's
--- URI, each clip by its name, "only on the client or server that created it". The clips an asset itself has are the web's: a
--- content no clip was made of reports itself. Studio 0.751 has the feature off: the first call raises "AnimatedImage is not enabled"
--- (no position), on a play test's client and its server (docs_animated_image_clips.luau, recordings
--- parity/docs_animated_image_clips/2026-12-18-203150-f4644a and parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76), so
--- every member raises it while AnimatedImageEnabled is off.
-do
-	local AnimatedImageEnabled = false
-	local function Gate()
-		if not AnimatedImageEnabled then
-			error("AnimatedImage is not enabled", 0)
-		end
-	end
-	local Made, Signals = {}, {}
-	local function Key(Content)
-		return if typeof(Content) == "Content" then (Content.Uri or Content.Object or "") else tostring(Content)
-	end
-	local function Names(Content)
-		local List = {}
-		for _, Clip in Made[Key(Content)] or {} do
-			table.insert(List, Clip.Name)
-		end
-		return List
-	end
-	local function Clip(Content, Name, Member)
-		for _, Found in Made[Key(Content)] or {} do
-			if Found.Name == Name then
-				return Found
-			end
-		end
-		Missing("AnimationClipProvider", Member)
-		return nil
-	end
-	local function Frames(List)
-		local Copy = {}
-		for Index, Frame in List do
-			Copy[Index] = { FrameName = Frame.FrameName, Duration = Frame.Duration }
-		end
-		return Copy
-	end
-	Method("AnimationClipProvider", "AddAnimatedImageClipAsync", function(_, Content, Name, List)
-		Gate()
-		local Id = Key(Content)
-		Made[Id] = Made[Id] or {}
-		local Kept
-		for _, Found in Made[Id] do
-			if Found.Name == Name then
-				Kept = Found
-			end
-		end
-		if Kept then
-			Kept.Frames = Frames(List)
-		else
-			table.insert(Made[Id], { Name = Name, Frames = Frames(List) })
-		end
-		if Signals[Id] then
-			R.FireSignal(Signals[Id], Names(Content))
-		end
-	end)
-	Method("AnimationClipProvider", "GetAnimatedImageClipsAsync", function(_, Content)
-		Gate()
-		if not Made[Key(Content)] then
-			Missing("AnimationClipProvider", "GetAnimatedImageClipsAsync")
-		end
-		return Names(Content)
-	end)
-	Method("AnimationClipProvider", "GetAnimatedImageClipFramesAsync", function(_, Content, Name)
-		Gate()
-		local Found = Clip(Content, Name, "GetAnimatedImageClipFramesAsync")
-		return if Found then Frames(Found.Frames) else {}
-	end)
-	Method("AnimationClipProvider", "GetAnimatedImageClipsChangedSignal", function(_, Content)
-		Gate()
-		local Id = Key(Content)
-		Signals[Id] = Signals[Id] or R.NewSignal("AnimatedImageClipsChanged")
-		return Signals[Id]
-	end)
-	-- (the frame a time falls in, from 1; a time past the end keeps the last: the docs say neither)
-	Method("AnimationClipProvider", "GetAnimatedImageFrameIndexAtTimeAsync", function(_, Content, Name, Time)
-		Gate()
-		local Found = Clip(Content, Name, "GetAnimatedImageFrameIndexAtTimeAsync")
-		local List = if Found then Found.Frames else {}
-		local Ends = 0
-		for Index, Frame in List do
-			Ends += Frame.Duration
-			if Time < Ends then
-				return Index
-			end
-		end
-		return math.max(#List, 1)
+-- The clips a script makes of an animated image's frames (AnimationClipProvider): Studio 0.751 has the feature off, and the first call
+-- raises "AnimatedImage is not enabled" (no position), on a play test's client and its server (docs_animated_image_clips.luau, recordings
+-- parity/docs_animated_image_clips/2026-12-18-203150-f4644a and parity-server/docs_animated_image_clips/2026-12-18-091550-dd3e76)
+for _, Name in { "AddAnimatedImageClipAsync", "GetAnimatedImageClipsAsync", "GetAnimatedImageClipFramesAsync", "GetAnimatedImageClipsChangedSignal", "GetAnimatedImageFrameIndexAtTimeAsync" } do
+	Method("AnimationClipProvider", Name, function()
+		error("AnimatedImage is not enabled", 0)
 	end)
 end
 -- (whom the web counts as having played is a profile's to say, profile.luau: "If no friends have played this game, the method returns
@@ -4809,22 +4619,14 @@ do
 		end)
 	end
 	-- (a function argument as a client casts it: tools/parity/probes/argument_checks_members.luau)
-	local function Callback(Value, Index)
-		if Value == nil then
-			error(`Argument {Index} missing or nil`, 0)
-		elseif type(Value) ~= "function" then
-			error(`Unable to cast {CastName(Value)} to Function`, 0)
-		end
-		return Value
-	end
 	Method("DragDetector", "SetDragStyleFunction", function(Self, Function)
-		Of(Self).Style = Callback(Function, 1)
+		Of(Self).Style = Cast.Function(Function, 1)
 	end)
 	Method("DragDetector", "SetPermissionPolicyFunction", function(Self, Function)
-		Of(Self).Permission = Callback(Function, 1)
+		Of(Self).Permission = Cast.Function(Function, 1)
 	end)
 	Method("DragDetector", "AddConstraintFunction", function(Self, Priority, Function)
-		Callback(Function, 2)
+		Cast.Function(Function, 2)
 		-- (a connection of its own to a signal nothing fires: Disconnect takes the function out of the chain)
 		local Constraints = Of(Self).Constraints
 		local Connection = R.Connection()
@@ -5321,12 +5123,6 @@ Getter("Players", "BubbleChat", function()
 	return ChatStyle[2]
 end)
 
--- BackpackItem.TextureContent and ClickDetector.CursorIconContent take an image as the IMAGE_CONTENT properties above do: a
--- Content.fromObject written to either reads back as that Content (a Studio 0.751 play test's client, recording
--- eng-api-2/studio-untested/parity/studio_untested_client; the pages say "Only asset URIs are supported", which Studio does not
--- enforce on a write). Here at the end, so no line above moves.
-TakesImages("BackpackItem", { TextureContent = "TextureId" })
-TakesImages("ClickDetector", { CursorIconContent = "CursorIcon" })
 -- Player:LoadCharacterWithAvatarRulesAsync: "It can only be called from the server." (Player's reference page; a server loads, server.luau)
 Method("Player", "LoadCharacterWithAvatarRulesAsync", function()
 	if R.Side == "client" then
@@ -5610,13 +5406,7 @@ Method("AssetService", "GetGamePlacesAsync", function()
 		error("thread is not yieldable", 0)
 	end
 	task.wait(WebAnswerWait)
-	return {
-		IsFinished = true,
-		GetCurrentPage = function()
-			return {}
-		end,
-		AdvanceToNextPageAsync = function() end,
-	}
+	return EmptyPages()
 end)
 
 -- A teleport a Studio play test's client asks for itself: refused there, as an error line and no error, with the events of a failed

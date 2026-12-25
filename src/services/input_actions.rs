@@ -62,7 +62,7 @@ use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 
-use super::{Behaviors, getter, method, values};
+use super::{Behaviors, cast_write, getter, in_data_model, method, set_property, values};
 use crate::{
     ClassId, Engine, InstanceId, NameId, State,
     instance as core,
@@ -336,23 +336,11 @@ fn key(state: &State, id: InstanceId, name: NameId) -> Option<EnumItemId> {
     }
 }
 
-/// The nearest InputContext above `id`.
-fn context_of(state: &State, names: &Names, id: InstanceId) -> Option<InstanceId> {
+/// The nearest `class` (InputContext or InputAction) above `id`.
+fn nearest(state: &State, class: ClassId, id: InstanceId) -> Option<InstanceId> {
     let mut at = state.dom.parent_of(id);
     while let Some(parent) = at {
-        if class_of(state, parent) == Some(names.context) {
-            return Some(parent);
-        }
-        at = state.dom.parent_of(parent);
-    }
-    None
-}
-
-/// The nearest InputAction above `id`.
-fn action_of(state: &State, names: &Names, id: InstanceId) -> Option<InstanceId> {
-    let mut at = state.dom.parent_of(id);
-    while let Some(parent) = at {
-        if class_of(state, parent) == Some(names.action) {
+        if class_of(state, parent) == Some(class) {
             return Some(parent);
         }
         at = state.dom.parent_of(parent);
@@ -361,18 +349,7 @@ fn action_of(state: &State, names: &Names, id: InstanceId) -> Option<InstanceId>
 }
 
 fn is_below(state: &State, id: InstanceId, ancestor: InstanceId) -> bool {
-    let mut at = Some(id);
-    while let Some(here) = at {
-        if here == ancestor {
-            return true;
-        }
-        at = state.dom.parent_of(here);
-    }
-    false
-}
-
-fn in_data_model(state: &State, id: InstanceId) -> bool {
-    state.collection.game.is_some_and(|game| is_below(state, id, game))
+    id == ancestor || state.dom.is_descendant_of(id, ancestor)
 }
 
 /// Whether Fire acts on `action` (measured): enabled, with its nearest context enabled, or with none and in the DataModel.
@@ -380,7 +357,7 @@ fn fire_reaches(state: &State, names: &Names, action: InstanceId) -> bool {
     if !flag(state, action, names.enabled) {
         return false;
     }
-    match context_of(state, names, action) {
+    match nearest(state, names.context, action) {
         Some(context) => flag(state, context, names.enabled),
         None => in_data_model(state, action),
     }
@@ -439,15 +416,11 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // -1 reads 0, 1.5 reads 1 and 100 reads 10; r-interface's recording parity/play_probe_111 of 2026-12-19)
     if let Some(pointer_index) = name("PointerIndex") {
         behaviors.add_setter(n.binding, pointer_index, Rc::new(move |lua, engine, id, value| {
-            let class = engine.state.borrow().dom.at(id).class;
-            let Some(info) = engine.reflection.class_property(class, pointer_index).cloned() else { return Ok(()) };
-            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
+            let Value::Number(number) = cast_write(lua, engine, id, pointer_index, &value)? else { return Ok(()) };
             if number.is_nan() {
                 return Ok(());
             }
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            core::raw_set(&mut state, &engine.reflection, &hooks, id, pointer_index, Value::Number(number.trunc().clamp(0.0, 10.0)));
+            set_property(engine, id, pointer_index, Value::Number(number.trunc().clamp(0.0, 10.0)));
             Ok(())
         }));
     }
@@ -467,7 +440,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
             let (scriptable, action) = {
                 let state = engine.state.borrow();
-                (key(&state, id, names.kind) == Some(names.scriptable), action_of(&state, &names, id))
+                (key(&state, id, names.kind) == Some(names.scriptable), nearest(&state, names.action, id))
             };
             if !scriptable {
                 return raise("InputBinding:Fire() can only be called when Type is Scriptable");
@@ -599,7 +572,7 @@ fn changed(state: &mut State, input: &InputActions, names: &Names, id: InstanceI
             crate::sort::by_key(&mut actions, |action| (action.index, action.generation));
             actions.dedup();
             for action in actions {
-                if context_of(state, names, action) == Some(id) {
+                if nearest(state, names.context, action) == Some(id) {
                     reset(state, input, names, action);
                 }
             }
@@ -1124,10 +1097,7 @@ fn press(state: &mut State, input: &InputActions, names: &Names, pressed: EnumIt
                         };
                         match value {
                             Some(value) if code == pressed && modifiers_down => {
-                                let mut holds = input.holds.borrow_mut();
-                                holds.retain(|hold| hold.binding != binding);
-                                holds.push(Hold { action, binding, keys: vec![pressed], button: None });
-                                drop(holds);
+                                hold(input, action, binding, vec![pressed], None);
                                 set_state(state, input, names, action, kind, value);
                                 true
                             }

@@ -16,8 +16,6 @@
 	},
 	"standalone": {
 		"standalone_checks_accept_linked_and_canonical_temporary_folders": 123.6,
-		"asset_workers_keep_the_clients_paths_through_the_service": 41,
-		"installed_jobs_keep_standalone_state_with_an_input_repo": 17.2,
 		"an_installed_binary_and_its_service_use_only_the_redirected_user_cache": 10.4
 	}
 }

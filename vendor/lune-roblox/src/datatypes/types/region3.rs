@@ -8,8 +8,8 @@ use lune_utils::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
-use super::{super::*, CFrame, Vector3, VectorArg, native_vector};
-use crate::datatypes::script_error::{invalid_argument, reflected_arg, reflected_float_arg, MethodMembers};
+use super::{super::*, CFrame, Vector3, cframe::optional_vector_arg, native_vector};
+use crate::datatypes::script_error::{reflected_arg, reflected_float_arg, MethodMembers};
 
 /**
     An implementation of the [Region3](https://create.roblox.com/docs/reference/engine/datatypes/Region3)
@@ -30,16 +30,8 @@ impl LuaExportsTable for Region3 {
         // (two Vector3s checked as a client's Luau checks them, naming the constructor; one not passed is the zero vector:
         // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
         let region3_new = |lua: &Lua, args: LuaMultiValue| {
-            let vector_at = |index: usize| -> LuaResult<Vec3> {
-                match args.get(index - 1) {
-                    None => Ok(Vec3::ZERO),
-                    Some(value) => VectorArg::from_lua(value.clone(), lua)
-                        .map(|v| v.0)
-                        .map_err(|_| invalid_argument(index, Some("new"), "Vector3", value)),
-                }
-            };
-            let min = vector_at(1)?;
-            let max = vector_at(2)?;
+            let min = optional_vector_arg(lua, &args, 1, "new")?.unwrap_or(Vec3::ZERO);
+            let max = optional_vector_arg(lua, &args, 2, "new")?.unwrap_or(Vec3::ZERO);
             Ok(Region3 { min, max })
         };
 
@@ -51,9 +43,7 @@ impl LuaExportsTable for Region3 {
 
 impl LuaUserData for Region3 {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Region3"));
-        // (a member it lacks raises as a client's does, and `:` resolves methods only: datatypes::script_error::MethodMembers)
         let members = MethodMembers::new("Region3");
         fields.add_meta_field("__index", members.index());
         fields.add_meta_field("__namecall", members.namecall());

@@ -108,7 +108,7 @@ fn id_of_number(n: f64) -> i64 {
     if n.is_nan() || n >= 9_223_372_036_854_775_808.0 || n < -9_223_372_036_854_775_808.0 { i64::MIN } else { n as i64 }
 }
 
-const KIND_NAMES: [&str; 8] = ["", "Vertex", "Normal", "Color", "UV", "Face", "Bone", "Unknown"];
+const KIND_NAMES: [&str; 8] = ["Unknown", "Vertex", "Normal", "Color", "UV", "Face", "Bone", "Unknown"];
 
 /// The client's error for `id` where an id of `kind` was expected (measured: kind 7 is "Unknown", kind 0 no id at all).
 fn wrong_kind(kind: u64, id: i64) -> Flow {
@@ -1288,21 +1288,8 @@ fn ids_of(value: &LuaValue) -> Vec<i64> {
 fn one_kind(ids: &[i64]) -> Result<(), Flow> {
     let Some(first) = ids.first().map(|&id| parts(id).0) else { return Ok(()) };
     match ids.iter().map(|&id| parts(id).0).find(|&kind| kind != first) {
-        Some(other) => Err(err(format!("Unexpected EditableMesh id type. Expected {} id, received {} id", kind_name(first), kind_name(other)))),
+        Some(other) => Err(err(format!("Unexpected EditableMesh id type. Expected {} id, received {} id", KIND_NAMES[first as usize], KIND_NAMES[other as usize]))),
         None => Ok(()),
-    }
-}
-
-/// An id's kind as EditableMesh's errors name it
-fn kind_name(kind: u64) -> &'static str {
-    match kind {
-        VERTEX => "Vertex",
-        NORMAL => "Normal",
-        COLOR => "Color",
-        UV => "UV",
-        FACE => "Face",
-        BONE => "Bone",
-        _ => "Unknown",
     }
 }
 
@@ -1637,11 +1624,7 @@ fn bind(engine: &Engine, part: InstanceId, mesh: Option<InstanceId>) {
     }
     if let Some(mesh) = mesh {
         ext.bound.borrow_mut().insert(part, mesh);
-        let mut users = ext.users.borrow_mut();
-        let list = users.entry(mesh).or_default();
-        if !list.contains(&part) {
-            list.push(part);
-        }
+        ext.users.borrow_mut().entry(mesh).or_default().push(part);
     }
 }
 
@@ -1911,15 +1894,6 @@ fn bool_arg(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
     }
 }
 
-/// A CFrame argument as a client casts one: nil "Argument <at> missing or nil", anything else that is no CFrame "Unable to
-/// cast <type> to CoordinateFrame".
-fn cframe_arg(engine: &Engine, args: &Args, at: usize) -> Result<[f32; 12], Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        value => cframe_of(value).ok_or_else(|| err(format!("Unable to cast {} to CoordinateFrame", crate::services::tween::cast_name(engine, value)))),
-    }
-}
-
 /// An array argument as a client casts one: nil "Argument <at> missing or nil", anything else that is no table "Unable to cast
 /// <type> to Array".
 fn array_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec<LuaValue>, Flow> {
@@ -2184,9 +2158,6 @@ fn pose_values(lua: &Lua, engine: &Engine, m: &Mesh, pose: Option<&Vec<(u32, [f3
     Ok(LuaMultiValue::from_iter([LuaValue::Table(ids), LuaValue::Table(frames)]))
 }
 
-/// A method's second argument a string parameter (services::strings)
-const SECOND: &[crate::services::StringParam] = &[crate::services::StringParam::at(2)];
-
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     if engine.options.physics {
         crate::meshes_collision::install(engine);
@@ -2314,7 +2285,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         };
         let wait = if first { crate::cost::MESH_FETCH } else { mesh.positions.count() as f64 * crate::cost::MESH_DECODE_VERTEX };
         let value = new_mesh_id(engine, mesh, Some(fixed_size))?.map_or(Value::Nil, Value::Instance);
-        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
+        engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
         Err(Flow::Yield)
     }));
     add("AssetService", "CreateMeshPartAsync", method(|lua, engine, _, args| {
@@ -2736,9 +2707,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let name = with_mesh(engine, id, false, |m| Ok(m.bones.get(m.bones.at(BONE, b)?).map(|b| b.name.clone()).unwrap_or_default()))?;
         Ok(values([LuaValue::String(lua.create_string(&name)?)]))
     }));
-    // SetBoneName(bone, name): the name read as a client reads a string parameter (services::strings: nil "Argument 2 missing
+    // SetBoneName(bone, name): the name read as a client reads a string parameter (lua/arguments.rs: nil "Argument 2 missing
     // or nil", a number or another value as its text), then as bone_name takes it (a bone keeps its own name)
-    add("SetBoneName", strings(SECOND, method(|lua, engine, id, args| {
+    add("SetBoneName", method(|lua, engine, id, args| {
         let name = args.string(2).map(|s| s.as_bytes().to_vec()).ok_or_else(|| err("Argument 2 missing or nil"))?;
         let b = id_arg(lua, engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
@@ -2747,7 +2718,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             m.bones.get_mut(slot).expect("live").name = name;
             Ok(none())
         })
-    })));
+    }));
     add("GetBoneParent", method(|lua, engine, id, args| {
         let b = id_arg(lua, engine, args, 1, BONE)?;
         let parent = with_mesh(engine, id, false, |m| {
@@ -2787,7 +2758,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(values([convert::to_lua(lua, engine, &cframe_value(&c))?]))
     }));
     add("SetBoneCFrame", method(|lua, engine, id, args| {
-        let c = cframe_arg(engine, args, 2)?;
+        let c = cframe_of(args.get(2)).ok_or_else(|| err("Argument 2 missing or nil"))?;
         let b = id_arg(lua, engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
@@ -3147,8 +3118,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             _ => Err(err(format!("{METHOD}: element {} of attributeIdArrays is not an array", index + 1))),
         };
         let attribute = |face: usize, corner: usize, value: &LuaValue| element_id(lua, value, METHOD, "attributeId", 0).map_err(|_| err(format!("{METHOD}: attributeId at face {face} corner {corner} is not a number")));
-        let Some(first) = arrays.first() else { return Ok(none()) };
-        let _ = first;
+        if arrays.is_empty() {
+            return Ok(none());
+        }
         let kind = match array(0)?.first() {
             Some(value) => parts(attribute(1, 1, value)?).0,
             None => 0,
@@ -3375,13 +3347,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         with_mesh(engine, id, true, |m| {
             let mut faces = Vec::with_capacity(items.len());
             for item in &items {
-                let number = match item {
-                    LuaValue::Integer(n) => *n as f64,
-                    LuaValue::Number(n) => *n,
-                    LuaValue::String(_) => lua.coerce_number(item.clone()).ok().flatten().unwrap_or(0.0),
-                    _ => 0.0,
-                };
-                let f = id_of_number(number);
+                let f = loose_id(lua, item);
                 if parts(f).0 != FACE {
                     return Err(wrong_kind(FACE, f));
                 }
@@ -3575,10 +3541,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     // GetBoneByName(name): the name read as a client reads a string parameter (services::strings); one no bone has raises 'No
     // bone named "<name>"' (measured in a 0.747 client)
-    add("GetBoneByName", strings(FIRST, method(|lua, engine, id, args| {
+    add("GetBoneByName", strings(FIRST, method(|_, engine, id, args| {
         let name = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
         let found = with_mesh(engine, id, false, |m| Ok(m.bones.live().find(|(_, b)| b.name == name).map(|(i, _)| m.bones.id(BONE, i))))?;
-        let _ = lua;
         Ok(values([LuaValue::Number(found.ok_or_else(|| err(format!("No bone named \"{name}\"")))?)]))
     })));
     // RemoveBone: its children lose their parent, its vertices its weights, the FACS poses the bone
@@ -3640,7 +3605,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("SetFacsBonePose", method(|lua, engine, id, args| {
-        let frame = cframe_arg(engine, args, 3)?;
+        let frame = cframe_of(args.get(3)).ok_or_else(|| err("Argument 3 missing or nil"))?;
         let bone = int64_arg(lua, engine, args, 2)?;
         let action = facs_unit(lua, engine, args.get(1), 1)?;
         refuse_fixed(engine, id)?;

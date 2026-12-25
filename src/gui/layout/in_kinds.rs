@@ -408,20 +408,6 @@ pub struct Stats {
 }
 
 impl Stats {
-    pub fn add(&mut self, other: &Stats) {
-        self.time += other.time;
-        self.passes += other.passes;
-        self.computed += other.computed;
-        self.memo += other.memo;
-        self.measures += other.measures;
-        self.stored += other.stored;
-        self.skipped += other.skipped;
-        self.moved += other.moved;
-        self.texts += other.texts;
-        self.scroll_passes += other.scroll_passes;
-        self.scroll_moved += other.scroll_moved;
-    }
-
     pub fn delta_since(&self, before: &Stats) -> Stats {
         Stats {
             time: (self.time - before.time).max(0.0),
@@ -437,18 +423,6 @@ impl Stats {
             scroll_moved: self.scroll_moved.saturating_sub(before.scroll_moved),
         }
     }
-}
-
-/// Per-instance layout churn counters recorded when `Layout::track_churn` is enabled (`r-interface cost`).
-/// `stored` and `moved` hold fractional attributed shares when an ancestor's record is shared by
-/// multiple changed descendants in the same pass.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ObjectChurn {
-    pub stored: f64,
-    pub ancestor_stored: f64,
-    pub moved: f64,
-    pub scroll_passes: u64,
-    pub scroll_moved: u64,
 }
 
 /// How many reads of one object's layout properties lay a changed GUI out in a frame: all its properties and all scripts' reads

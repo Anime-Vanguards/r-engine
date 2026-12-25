@@ -430,8 +430,6 @@ inline bool canMoveAcrossWorkBlock(IrCmd cmd)
     case IrCmd::FLOAT_TO_VEC:
     case IrCmd::MULADD_VEC:
     case IrCmd::NOT_ANY:
-    case IrCmd::CMP_ANY: // excluded below (kept explicit by omitting)
-        return cmd != IrCmd::CMP_ANY;
     case IrCmd::CMP_INT:
     case IrCmd::CMP_INT64:
     case IrCmd::CMP_SPLIT_TVALUE:
@@ -536,7 +534,6 @@ inline void coalesceAndPrepareWorkBlocks(IrBuilder& ir, const std::vector<uint32
                 {
                     uint32_t newIdx = uint32_t(compacted.size());
                     IrWorkBlock copy = cur;
-                    copy.coldBlockIdx = newIdx;
                     compacted.push_back(std::move(copy));
                     OP_A(inst) = ir.constUint(newIdx);
                     prevInstIdx = index;

@@ -4,13 +4,13 @@
 -- one who "isn't in the server"; SetDirectChatRequester sets DirectChatRequester and adds them to a channel with no TextSource;
 -- and DisplaySystemMessage's message on the client is sent by nobody
 -- members: TextChannel:AddUserAsync, TextChannel:SetDirectChatRequester, TextChatMessage.TextSource, TextChatMessage.Timestamp
---- server
-local Player = P.player()
 -- one line per check: a member the engine lacks prints an error on its own line and the rest still run
 local function Show(Label, Function)
 	local Ok, Value = pcall(Function)
 	print(Label .. " " .. (if Ok then tostring(Value) else "error " .. P.err(Value)))
 end
+--- server
+local Player = P.player()
 local Channel = Instance.new("TextChannel")
 Channel.Name = "DocsChannel"
 Channel.Parent = game:GetService("TextChatService")
@@ -33,11 +33,6 @@ Show("direct-chat-requester", function()
 end)
 P.meet("done")
 --- client
--- one line per check: a member the engine lacks prints an error on its own line and the rest still run
-local function Show(Label, Function)
-	local Ok, Value = pcall(Function)
-	print(Label .. " " .. (if Ok then tostring(Value) else "error " .. P.err(Value)))
-end
 P.meet("ready")
 local Channel = game:GetService("TextChatService"):WaitForChild("DocsChannel", 5)
 Show("system-message", function()

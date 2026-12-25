@@ -124,7 +124,7 @@ impl Runner {
     fn level_tile(&self, b: &Bodies, piece: &physics::body::Collider) -> bool {
         if !tiles() { return false; }
         let Shape::Box { half } = &piece.shape else { return false };
-        let under = Bounds::of_collider(piece);
+        let under = Bounds::of(piece);
         let floor = self.origin.y + self.half.y;
         let top = piece.pose.pos.y + half.y;
         // (the rider stands on the mean of its five walk rays, which a lower box under any of them brings down)

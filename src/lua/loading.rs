@@ -29,7 +29,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Args, Ret, modules, raise_plain, values};
+use super::{Args, Ret, modules, raise, values};
 use crate::{Engine, scheduler, value::Value};
 
 
@@ -45,15 +45,6 @@ fn load_string_enabled(engine: &Engine) -> bool {
     let Some(service) = crate::services::find_service(engine, engine.world().game, "ServerScriptService") else { return false };
     let Some(property) = engine.reflection.name_id("LoadStringEnabled") else { return false };
     matches!(engine.state.borrow().dom.raw_get(service, property), Some(Value::Bool(true)))
-}
-
-/// The environment of the script that called the engine function now running: the nearest Luau function up the stack that is
-/// not the engine's own (the prelude's wrapper around this function), by the mark the engine gave its own Luau as it loaded it
-/// (lua/builtins.rs calling_environment), not by its environment, which a script's function may share. Roblox gives a loaded
-/// chunk the calling thread's globals, which there are the script's environment (as the VM's getfenv answers them:
-/// patches/luau/18-script-thread-globals.patch).
-fn caller_environment(lua: &Lua, _engine: &Engine) -> Option<LuaTable> {
-    super::builtins::calling_environment(lua)
 }
 
 /// An argument Luau's `luaL_checklstring` takes: a string, or a number as its text.
@@ -74,22 +65,22 @@ fn until_nul(mut bytes: Vec<u8>) -> Vec<u8> {
 
 pub fn loadstring(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
     if !load_string_enabled(engine) {
-        return raise_plain("loadstring() is not available");
+        return raise("loadstring() is not available");
     }
     let count = args.len();
     let args = Args::new(args);
     if count == 0 {
-        return raise_plain("missing argument #1 to 'loadstring' (string expected)");
+        return raise("missing argument #1 to 'loadstring' (string expected)");
     }
     let Some(source) = text(lua, args.get(0)) else {
-        return raise_plain(format!("invalid argument #1 to 'loadstring' (string expected, got {})", args.get(0).type_name()));
+        return raise(format!("invalid argument #1 to 'loadstring' (string expected, got {})", args.get(0).type_name()));
     };
     let source = until_nul(source);
     let name = match args.get(1) {
         LuaValue::Nil => source.clone(),
         value => match text(lua, value) {
             Some(name) => until_nul(name),
-            None => return raise_plain(format!("invalid argument #2 to 'loadstring' (string expected, got {})", value.type_name())),
+            None => return raise(format!("invalid argument #2 to 'loadstring' (string expected, got {})", value.type_name())),
         },
     };
     // (the running thread's globals, as a client's chunk runs in them: a module's function on a script's thread loads in the
@@ -98,17 +89,17 @@ pub fn loadstring(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
     // harness's thread, which the harness called, loads in its caller's environment)
     let env = match crate::scripts::thread_globals(lua) {
         Some(globals) if modules::is_harness_env(lua, &globals) => {
-            let caller = caller_environment(lua, engine);
+            let caller = super::builtins::calling_environment(lua);
             if caller.as_ref().is_some_and(|env| modules::is_harness_env(lua, env)) {
                 globals
             } else {
                 match caller {
                     Some(env) => env,
-                    None => return raise_plain("'loadstring' cannot reach the harness's environment"),
+                    None => return raise("'loadstring' cannot reach the harness's environment"),
                 }
             }
         }
-        globals => match globals.or_else(|| caller_environment(lua, engine)) {
+        globals => match globals.or_else(|| super::builtins::calling_environment(lua)) {
             Some(env) => env,
             None => lua.globals(),
         },

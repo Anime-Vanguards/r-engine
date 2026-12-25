@@ -5,12 +5,9 @@
 local out = {}
 local function S(v) if type(v) == "number" then return string.format("%.9g", v) elseif type(v) == "table" then local t = {} for i, x in v do t[#t+1] = S(x) end local n = 0 for _ in v do n += 1 end return "{" .. table.concat(t, ", ") .. "}" .. (n ~= #v and "#" .. n or "") else return tostring(v) end end
 local function P(...) local t = table.pack(...) for i = 1, t.n do t[i] = S(t[i]) end table.insert(out, table.concat(t, " ")) end
-local function try(f, ...) local r = table.pack(pcall(f, ...)) if r[1] then local t = {} for i = 2, r.n do t[#t+1] = S(r[i]) end return "ok(" .. table.concat(t, ", ") .. ")" else return "E(" .. tostring(r[2]) .. ")" end end
 local L, C, K = Enum.KeyInterpolationMode.Linear, Enum.KeyInterpolationMode.Constant, Enum.KeyInterpolationMode.Cubic
 local function FK(t, v, m, lt, rt) local k = FloatCurveKey.new(t, v, m) if lt then k.LeftTangent = lt end if rt then k.RightTangent = rt end return k end
-local function curve(keys) local f = Instance.new("FloatCurve") f:SetKeys(keys) return f end
 local ACP, KSP = game:GetService("AnimationClipProvider"), game:GetService("KeyframeSequenceProvider")
-local function CF(cf) if typeof(cf) ~= "CFrame" then return tostring(cf) end local t = {cf:GetComponents()} for i = 1, 12 do t[i] = S(t[i]) end return "[" .. table.concat(t, ",") .. "]" end
 local function fc(name, keys, parent) local f = Instance.new("FloatCurve") f.Name = name f:SetKeys(keys) f.Parent = parent return f end
 local function folder(name, parent) local f = Instance.new("Folder") f.Name = name f.Parent = parent return f end
 local function rig()
@@ -35,17 +32,13 @@ local function load(animator, clip)
 	return track, id
 end
 local function posX(parent, keys) local p = Instance.new("Vector3Curve") p.Name = "Position" p.Parent = parent fc("X", keys, p) return p end
-local function eulerX(parent, keys) local r = Instance.new("EulerRotationCurve") r.Name = "Rotation" r.Parent = parent fc("X", keys, r) return r end
-local function angX(cf) local _, _, _, _, _, _, _, m11, m12, _, m21, m22 = cf:GetComponents() return math.atan2(m21, m11) end
 local function scene(label, body)
 	local model, animator, j1, j2, bone = rig()
 	local ok, problem = pcall(function() model.Parent = workspace body(animator, j1, j2, bone) end)
 	model:Destroy()
 	if not ok then P(label, "FAILED", problem) end
 end
-do
-local fb = buffer.create(4)
-local function f32(x) buffer.writef32(fb, 0, x) return buffer.readf32(fb, 0) end
+for _, case in {{0, 75, 1}, {226, 300, 4}} do
 scene("grid", function(animator, j1)
 	local c = Instance.new("CurveAnimation") c.Loop = false
 	local p = Instance.new("Vector3Curve") p.Name = "Position" p.Parent = folder("Arm", folder("Root", c))
@@ -58,28 +51,8 @@ scene("grid", function(animator, j1)
 	P("length", t.Length)
 	t:Play(0, 1, 0)
 	local function at(tp) t.TimePosition = tp animator:StepAnimations(0) local tr = j1.Transform return S(t.TimePosition) .. " " .. S(tr.X) .. " " .. S(tr.Y) .. " " .. S(tr.Z) end
-	for k = 0, 75 do P("k", k, at(k / 30)) P("m", k, at((k + 0.5) / 30)) end
-	local rng = Random.new(1)
-	for i = 1, 60 do P("r", i, at(rng:NextNumber(0, 10))) end
-end)
-end
-do
-local fb = buffer.create(4)
-local function f32(x) buffer.writef32(fb, 0, x) return buffer.readf32(fb, 0) end
-scene("grid", function(animator, j1)
-	local c = Instance.new("CurveAnimation") c.Loop = false
-	local p = Instance.new("Vector3Curve") p.Name = "Position" p.Parent = folder("Arm", folder("Root", c))
-	fc("X", {FK(0, 0, L), FK(10, 100, L)}, p)
-	fc("Y", {FK(1, 10, L), FK(2, 20, L), FK(10, 37, L)}, p)
-	local zig = {}
-	for k = 0, 300 do table.insert(zig, FK((80 * k - 40) / 2400, -1000, L)) table.insert(zig, FK((80 * k + 39) / 2400, 975, L)) end
-	fc("Z", zig, p)
-	local t = load(animator, c)
-	P("length", t.Length)
-	t:Play(0, 1, 0)
-	local function at(tp) t.TimePosition = tp animator:StepAnimations(0) local tr = j1.Transform return S(t.TimePosition) .. " " .. S(tr.X) .. " " .. S(tr.Y) .. " " .. S(tr.Z) end
-	for k = 226, 300 do P("k", k, at(k / 30)) P("m", k, at((k + 0.5) / 30)) end
-	local rng = Random.new(4)
+	for k = case[1], case[2] do P("k", k, at(k / 30)) P("m", k, at((k + 0.5) / 30)) end
+	local rng = Random.new(case[3])
 	for i = 1, 60 do P("r", i, at(rng:NextNumber(0, 10))) end
 end)
 end

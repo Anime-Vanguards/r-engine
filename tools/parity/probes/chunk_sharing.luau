@@ -10,7 +10,6 @@ Folder.Parent = ReplicatedStorage
 local function Make(Name, Source, Parent)
 	local Module = P.script("ModuleScript", Source)
 	Module.Name = Name
-	-- (its Source is its template's: P.script)
 	Module.Parent = Parent or Folder
 	return Module
 end

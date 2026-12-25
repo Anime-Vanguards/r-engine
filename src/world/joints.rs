@@ -1058,13 +1058,6 @@ fn joined_centre(
     Some(centre_from_joint_frames(state, setup, assembly, member))
 }
 
-/// A move of `part` (world/gravity.rs: the physics step's) ended: its component's centres of mass read since the last move are
-/// worked out again ([`refresh_centres`]).
-pub fn moved(state: &mut State, part: InstanceId) {
-    let (Some(found), Some(setup)) = (state.joints.components.get(&part).cloned(), state.joints.setup.clone()) else { return };
-    refresh_centres(state, &setup, &found);
-}
-
 /// An assembly read of `part` (AssemblyMass with `centre` false, AssemblyCenterOfMass, ApplyImpulseAtPosition) after a link change
 /// of its assembly in this frame pays for working its body out again, as a client's first such read does, once a change (cost.rs
 /// BODY_REBUILT_PART, each part of `found`, its component, or the part alone): a client keeps an assembly's mass up as its links
@@ -2957,8 +2950,7 @@ fn relist_moved(state: &mut State, reflection: &Reflection, setup: &Setup, id: I
             continue;
         };
         for joint in changing {
-            let refreshed = refresh_attached(state, reflection, setup, joint, Some(&moving));
-            if let Some(parts) = refreshed.left {
+            if let Some(parts) = refresh_attached(state, reflection, setup, joint, Some(&moving)) {
                 out.joint(parts);
             }
         }

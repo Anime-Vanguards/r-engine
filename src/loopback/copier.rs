@@ -19,13 +19,8 @@ pub use in_anim::rebuild_table;
 /// A value whose capture mlua finishes (an object's slot in the side table)
 const PENDING: u32 = u32::MAX;
 
-/// Captures the tables among `values` (the rest as wire.rs captures them) into wire values, tables starting above the call's
-/// frame of `height` values (wire.rs `capture_all`), the call's copy counted against r-engine's guard (bindable.rs [`Tally`])
-pub fn capture_all(lua: &Lua, engine: &Engine, values: &[LuaValue], height: usize) -> Result<Box<[Wire]>, Refused> {
-    capture_iter(lua, engine, values.iter(), height)
-}
-
-/// [`capture_all`] from borrowed values directly (no intermediate `Vec<LuaValue>` or `LuaValue` clones)
+/// The arguments of a call, captured (its tables here, the rest as wire.rs captures them), tables starting above the call's frame
+/// of `height` values (wire.rs's notes), the call's copy counted against r-engine's guard (bindable.rs [`Tally`])
 #[doc(hidden)]
 pub fn capture_iter<'a>(lua: &Lua, engine: &Engine, values: impl ExactSizeIterator<Item = &'a LuaValue>, height: usize) -> Result<Box<[Wire]>, Refused> {
     let mut out = Vec::with_capacity(values.len());
@@ -40,7 +35,6 @@ pub fn capture_iter<'a>(lua: &Lua, engine: &Engine, values: impl ExactSizeIterat
     Ok(out.into_boxed_slice())
 }
 
-/// What a raw walk found: the tree with objects left as `Wire::Pending`-like placeholders, and those objects' order
 struct Walk<'a> {
     error: Option<String>,
     objects: u32,

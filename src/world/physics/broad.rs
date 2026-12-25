@@ -205,7 +205,17 @@ impl Broad {
 
     #[inline]
     pub fn wake_neighbours(&mut self, bodies: &Bodies, body: BodyId) {
-        self.wake_at(bodies, bodies, body);
+        let m = &bodies.meta[body];
+        for shape in &bodies.shapes[m.shapes.clone()] {
+            let bounds = Bounds::of(shape).swept(Vec3::ZERO, 0.05);
+            self.resting.overlaps(bounds, |index| {
+                let other = &bodies.shapes[index];
+                if shape.collidable && other.collidable && bodies.meta[other.body].world == m.world
+                    && shape.allows(other) && !self.exclusions.contains(shape.part, other.part) && !self.pivots.contains(shape.part, other.part) {
+                    self.wake.push(other.body);
+                }
+            });
+        }
     }
 
     /// The parts of what sleeps where the shapes of `body` are, CanCollide or not, each once a shape
@@ -221,7 +231,7 @@ impl Broad {
 
     pub fn has_resting_shapes(&self) -> bool { self.resting.root != NONE }
 
-    /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_at's 0.05).
+    /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_neighbours' 0.05).
     pub fn has_resting_overlap(&self, bodies: &Bodies, body: BodyId) -> bool {
         if !self.has_resting_shapes() { return false; }
         let m = &bodies.meta[body];
@@ -264,20 +274,6 @@ impl Broad {
             }
         }
         self.touch_pairs.sort_unstable_by_key(|p| p.touch_key(bodies));
-    }
-
-    pub fn wake_at(&mut self, resting: &Bodies, scene: &Bodies, body: BodyId) {
-        let m = &scene.meta[body];
-        for shape in &scene.shapes[m.shapes.clone()] {
-            let bounds = Bounds::of(shape).swept(Vec3::ZERO, 0.05);
-            self.resting.overlaps(bounds, |index| {
-                let other = &resting.shapes[index];
-                if shape.collidable && other.collidable && resting.meta[other.body].world == m.world
-                    && shape.allows(other) && !self.exclusions.contains(shape.part, other.part) && !self.pivots.contains(shape.part, other.part) {
-                    self.wake.push(other.body);
-                }
-            });
-        }
     }
 
     /// An impulse or positional correction can carry a shape beyond the free-flight sweep made at the frame boundary.

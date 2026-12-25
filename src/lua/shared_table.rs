@@ -37,14 +37,10 @@
 //!   not frozen; given two arguments or more, `deep` is checked before the table), `isFrozen`, `size`, `clear`,
 //!   `increment(S, key, delta)` (returns the old value; a delta left out raises "Failed to get value for insertion into
 //!   SharedTable" after the key's check and before the frozen flag's; a key it does not find is left in the table with no
-//!   value ([`Stored::Nil`]) before it raises, but only in a table no engine value was made of: a client marks a SharedTable
-//!   for good once it stores it in a SharedTable, the registry, a bindable's copy, SetAttribute, print or warn, deep-copies it
-//!   or updates it, and a marked one gets no such key ([`Shared::mark`], measured); its messages quote the key up to its first
+//!   value ([`Stored::Nil`]) before it raises, but only in a table no engine value was made of ([`Shared::mark`], measured); its messages quote the key up to its first
 //!   NUL, a message at most [`MESSAGE_LIMIT`] bytes) and `update(S, key, callback)` (the callback gets the old value and
 //!   returns the new one, which is converted at once, so one that cannot be stored raises then; the callback is called again
-//!   with the value then current whenever a write, increment, clear or update of the table completed while it ran, even one
-//!   that changed nothing (nil written to a key the table does not hold, a clear of an empty table), not a call that raised, a
-//!   read, a clone or a write to another table ([`Shared::version`]); it runs one C call deep, where it cannot yield, so
+//!   with the value then current whenever a change of the table completed while it ran ([`Shared::version`]); it runs one C call deep, where it cannot yield, so
 //!   updates nest up to the VM's limit of 200 C calls, less those the thread holds (199 deep in a client's script), before
 //!   "C stack overflow", and an error it raises passes through update as raised). update and increment are one C function
 //!   each, as a client's are ([`update_c`], [`increment_c`]: `debug.info` gives `[C]` and their names, a callback's level 2 is
@@ -61,10 +57,8 @@
 //! pays for the path it copies (measured: 0.47 to 1.16 us for the first write after cloning 10 to 10,000 string-keyed entries,
 //! where an overwrite takes 0.08). Keys whose 64-bit hashes are all equal share a list past the trie's last level, kept as
 //! Roblox keeps it (measured with real FNV-1a collisions; a client kept 8,192 keys of one hash and read them back, no cap up to
-//! there, and r-engine sets none): the newest written first, searched from the front; a key added goes first and a removal keeps the
-//! others' order; an overwrite or increment in a list the table alone holds stays in place, while a write in a list a shallow
-//! copy (or a loop, [`Walk`]) shares copies the list and moves the key written first (a removal there keeps the others'
-//! order); `update` always moves its key first, as it holds a copy of the table while it runs; a deep copy keeps the order,
+//! there, and r-engine sets none): the newest written first, searched from the front ([`insert_into`] and [`remove_from`]: what
+//! a write and a removal move; a loop shares its list as a shallow copy does, [`Walk`]); `update` always moves its key first, as it holds a copy of the table while it runs; a deep copy keeps the order,
 //! `new(t)` adds t's keys in its `pairs` order (so they walk the other way), and a list left with one key moves back up. A
 //! marked SharedTable ([`Shared::mark`]) writes as one a copy shares at every write: each overwrite or increment copies its path
 //! and moves a key of a list first ([`node_mut`]; measured, Studio 0.747, tools/parity/probes/shared_table_marked.luau). A deep copy shares the nodes that hold no SharedTable with the table it copied
@@ -329,8 +323,8 @@ fn split<K: TrieKey>(kept: (K, u64, Stored), new: (K, u64, Stored), level: u32) 
     Rc::new(node)
 }
 
-/// [`Trie::remove`] at a node `level` deep: the key's value, or None (and nothing taken) when the node does not hold it.
-/// `found`: the key's place in a list, already found. A subnode left with one entry and no subnode gives the entry back to its
+/// [`Trie::remove`] at a node `level` deep, which holds the key (it was looked for first): the key's value.
+/// `found`: the key's place when it is in a list. A subnode left with one entry and no subnode gives the entry back to its
 /// parent, which keeps the trie canonical.
 #[doc(hidden)]
 pub fn remove<K: TrieKey>(node: &mut Rc<Node<K>>, key: &K::Ref, bits: u64, level: u32, found: Option<usize>, work: &mut Work) -> Option<Stored> {
@@ -345,7 +339,7 @@ fn remove_from<K: TrieKey>(node: &mut Node<K>, shared: bool, key: &K::Ref, bits:
     let Some(slot) = K::slot(bits, level) else {
         // (the others keep their order, in a list the table holds, rebuilt, as in one a copy shared, copied without the key:
         // measured)
-        let at = found.or_else(|| find(&node.entries, key, work))?;
+        let at = found?;
         if !shared {
             work.rebuilt += node.entries.len();
         }
@@ -354,14 +348,9 @@ fn remove_from<K: TrieKey>(node: &mut Node<K>, shared: bool, key: &K::Ref, bits:
     let bit = 1 << slot;
     if node.entry_slots & bit != 0 {
         let at = below(node.entry_slots, bit);
-        if !K::compare(node.entries[at].0.view(), key).0 {
-            return None;
-        }
+        debug_assert!(K::compare(node.entries[at].0.view(), key).0, "the slot holds the key Trie::remove found");
         node.entry_slots &= !bit;
         return Some(node.entries.remove(at).1);
-    }
-    if node.node_slots & bit == 0 {
-        return None;
     }
     let at = below(node.node_slots, bit);
     let old = remove(&mut node.nodes[at], key, bits, level + 1, found, work)?;
@@ -482,6 +471,19 @@ impl Drop for Store {
 }
 
 impl Store {
+    #[doc(hidden)]
+    pub fn new(lua: &Lua) -> LuaResult<Store> {
+        Ok(Store {
+            pool: lua.create_table()?,
+            released: Rc::default(),
+            free: RefCell::default(),
+            next: Cell::new(0),
+            tables: RefCell::default(),
+            tables_kept: Cell::new(1024),
+            copy_proxy: RefCell::default(),
+        })
+    }
+
     /// A new SharedTable, listed for the engine's end.
     #[doc(hidden)]
     pub fn table(&self, entries: Entries, frozen: bool) -> Rc<Shared> {
@@ -1207,20 +1209,19 @@ fn put(engine: &Engine, entries: &mut Entries, key: &Probe, value: Option<Stored
     replaced
 }
 
-/// Writes `value` at `key` (the key already checked; `spent` its hash): [`convert_value`], then [`put`], a change for update
+/// Writes `value` at `key` (the key already checked): [`convert_value`], then [`put`], a change for update
 /// whatever it stored or took out ([`Shared::version`]). A table value is converted before the frozen flag is looked at, so its
 /// conversion's errors come first and the SharedTables it reaches are marked, and a SharedTable value is marked before it, while
 /// any other value is checked after it (measured, Studio 0.748, a playing client, two runs: on a frozen table `{ print }` raises
 /// "Functions can not be stored in a SharedTable", a cyclic table the cyclic message, `{ S }` and `S` mark S and raise "SharedTable
 /// is frozen", and `print` raises "SharedTable is frozen"; a frozen table's conversion is charged as any other, not measured).
-#[allow(clippy::too_many_arguments)]
-fn write(lua: &Lua, engine: &Engine, store: &Store, shared: &Shared, key: &Probe, value: &LuaValue, height: usize, spent: f64) -> Result<(), Flow> {
+fn write(lua: &Lua, engine: &Engine, store: &Store, shared: &Shared, key: &Probe, value: &LuaValue) -> Result<(), Flow> {
     if shared.is_frozen() && !matches!(value, LuaValue::Table(_)) {
         mark_value(value);
-        charge(engine, spent);
+        charge(engine, key.price());
         return raise(FROZEN);
     }
-    let value = convert_value(lua, engine, store, value, height, spent)?;
+    let value = convert_value(lua, engine, store, value, 3, key.price())?;
     if shared.is_frozen() {
         return raise(FROZEN);
     }
@@ -1334,11 +1335,7 @@ unsafe fn library<'a>(state: *mut ffi::lua_State) -> &'a Library {
 /// comment at the callback's call in [`update_c`]), so update lets go of its copy as it leaves, as a client's does.
 ///
 /// Roblox calls the callback again, with the value then current, whenever a write, increment, clear or update of the table
-/// completed while it ran, and stores the result only of a call during which none did (measured in a playing client, Studio
-/// 0.748, a callback that changes the table on its first call only: a write of the same key, of another key, of the same value
-/// again, of nil or a thread to a key the table does not hold, an increment, a nested update (one storing nothing too) and a
-/// clear (of an empty table too) each give two calls, the second seeing the value then current; a read, a clone, a write to
-/// another SharedTable and a call that raised one: [`Shared::version`]). Its result is converted right after the call, so one
+/// completed while it ran, and stores the result only of a call during which none did ([`Shared::version`], measured). Its result is converted right after the call, so one
 /// that cannot be stored raises before that check, and the change the callback made stays (measured: a callback that wrote the
 /// table and returned a function raised "Functions can not be stored in a SharedTable" after one call). A callback that
 /// changes the table on every call is called again and again (a client hung on one); here the run's script timeout ends it,
@@ -1486,17 +1483,14 @@ pub unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int
         if let Step::Raise(message, level) = step {
             raise_bytes(state, message, level)
         }
-        // (false and the old value, or true, the problem and its level)
-        for slot in 1..=3 {
+        // (false and the old value, or true and the problem)
+        for slot in 1..=2 {
             bridge_take(state, slot);
         }
-        if ffi::lua_toboolean(state, -3) == 0 {
-            ffi::lua_pop(state, 1);
+        if ffi::lua_toboolean(state, -2) == 0 {
             return 1;
         }
-        let level = ffi::lua_tointeger(state, -1) as c_int;
-        ffi::lua_pop(state, 1);
-        raw::raise_top(state, level)
+        raw::raise_top(state, 0)
     }
 }
 
@@ -1517,7 +1511,7 @@ fn library_closure(lua: &Lua, engine: &Rc<Engine>, store: &Rc<Store>, function: 
 }
 
 /// SharedTable.increment: adds `delta` to the number at `key` and returns the old one, as (false, old); a missing or
-/// non-number entry gives (true, message, 0), the message made of the key's own bytes for [`increment_c`] to raise as it
+/// non-number entry gives (true, message), the message made of the key's own bytes for [`increment_c`] to raise as it
 /// is. Its checks, in a client's order (measured, Studio 0.748, a playing client): the key, a delta left out (not passed at
 /// all, as against nil), the frozen flag, the delta's type, then the entry.
 fn increment(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
@@ -1556,7 +1550,7 @@ fn increment(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, F
             // (the message quotes the key, a string made for the script)
             let message = increment_message(&key, reason);
             charge(engine, work.price(key.is_string()) + made_string(message.len()));
-            return Ok(values([LuaValue::Boolean(true), LuaValue::String(lua.create_string(&message)?), LuaValue::Integer(0)]));
+            return Ok(values([LuaValue::Boolean(true), LuaValue::String(lua.create_string(&message)?)]));
         }
     };
     // (a key in a list is written at the place found, the list searched once; in a marked table as after a shallow copy: node_mut)
@@ -1570,18 +1564,10 @@ fn increment(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, F
 
 /// Registers the SharedTable type and its library (types.rs).
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let store = Rc::new(Store {
-        pool: lua.create_table()?,
-        released: Rc::default(),
-        free: RefCell::default(),
-        next: Cell::new(0),
-        tables: RefCell::default(),
-        tables_kept: Cell::new(1024),
-        copy_proxy: RefCell::default(),
-    });
+    let store = Rc::new(Store::new(lua)?);
 
     let (e, s) = (engine.clone(), store.clone());
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let shared = this(&args)?;
         let key = key_of(args.get(1))?;
@@ -1589,11 +1575,11 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(values([read(lua, &e, &s, &shared.entries.borrow(), &key)?]))
     })?;
     let (e, s) = (engine.clone(), store.clone());
-    let newindex = wrapped(lua, engine, "__newindex", move |lua, args| {
+    let newindex = wrapped(lua, "__newindex", move |lua, args| {
         let args = Args::new(args);
         let shared = this(&args)?;
         let key = key_of(args.get(1))?;
-        write(lua, &e, &s, &shared, &key, args.get(2), 3, key.price())?;
+        write(lua, &e, &s, &shared, &key, args.get(2))?;
         Ok(none())
     })?;
     let (e, s) = (engine.clone(), store.clone());

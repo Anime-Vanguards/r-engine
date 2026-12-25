@@ -25,3 +25,4 @@ unexpected_cfgs = "deny"
 r-engine = { path = "../.." }
 mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
+serde_json = { workspace = true }

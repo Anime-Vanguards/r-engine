@@ -24,7 +24,7 @@ use super::{Side, wire::Wire};
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::bridge::in_kinds;
 use in_kinds::{Flags, client_latency};
-pub use in_kinds::{IdMap, Ids, Stats, ToolAct, View};
+pub use in_kinds::{IdMap, Ids, Stats, ToolAct};
 #[doc(hidden)]
 pub use in_kinds::{Edit, crosses};
 
@@ -153,18 +153,6 @@ impl Batch {
         }
         self
     }
-
-    /// The batch's messages for its receiver: a shared list's are its client's, moved out of the list when this was the last
-    /// stream that held it, else copied
-    fn take(self) -> Vec<Msg> {
-        let Some((shared, bit)) = self.shared else { return self.messages };
-        let mut out = self.messages;
-        match std::rc::Rc::try_unwrap(shared) {
-            Ok(list) => out.extend(list.into_iter().filter(|(mask, _)| mask & bit != 0).map(|(_, message)| message)),
-            Err(list) => out.extend(list.iter().filter(|(mask, _)| mask & bit != 0).map(|(_, message)| message.clone())),
-        }
-        out
-    }
 }
 
 /// One direction: the sender's open batch and the sealed batches on their way.
@@ -192,23 +180,9 @@ impl Stream {
         self.sealed.push_back(Batch { due, messages, shared: None, crossing });
     }
 
-    /// The batches due by the receiver's frame `frame`, oldest first
-    fn take_due(&mut self, frame: u64) -> Option<Vec<Msg>> {
-        if self.sealed.front().is_none_or(|batch| batch.due > frame) {
-            return None;
-        }
-        let mut making = super::sendable::Making::new(None);
-        let mut out = self.sealed.pop_front().map(|batch| batch.arrive(&mut making).take()).unwrap_or_default();
-        while self.sealed.front().is_some_and(|batch| batch.due <= frame) {
-            if let Some(batch) = self.sealed.pop_front() {
-                out.append(&mut batch.arrive(&mut making).take());
-            }
-        }
-        Some(out)
-    }
-
     /// The batches due by the receiver's frame `frame`, oldest first, without cloning shared server lists
-    fn take_due_raw(&mut self, frame: u64, making: &mut super::sendable::Making<'_>) -> Option<Due> {
+    #[doc(hidden)]
+    pub fn take_due_raw(&mut self, frame: u64, making: &mut super::sendable::Making<'_>) -> Option<Due> {
         if self.sealed.front().is_none_or(|batch| batch.due > frame) {
             return None;
         }
@@ -231,11 +205,6 @@ impl Stream {
             }
         }
         Some(Due::Batches(batches))
-    }
-
-    pub fn pending(&self) -> usize {
-        let shared = |batch: &Batch| batch.shared.as_ref().map_or(0, |(list, bit)| list.iter().filter(|(mask, _)| mask & bit != 0).count());
-        self.sealed.iter().map(|batch| batch.messages.len() + batch.crossing.len() + shared(batch)).sum::<usize>() + self.open.len() + self.unreliable.len()
     }
 }
 
@@ -289,10 +258,8 @@ pub struct Bridge {
     /// Frames each way: a batch sealed at a frame's end is delivered at the receiver's frame start this many frames on (1:
     /// its next frame, the measured minimum of a local session)
     pub latency: u32,
-    /// Frames from the client to the server: [`Bridge::latency`] unless `R_ENGINE_LOOPBACK_CLIENT_LATENCY` names more (2: the
-    /// pair steps ahead, [`Bridge::ahead`]; an app's choice, never parity's)
-    pub client_latency: u32,
-    /// [`Bridge::ahead`]: `client_latency` above `latency`, in a pair of one client
+    /// [`Bridge::ahead`]: `R_ENGINE_LOOPBACK_CLIENT_LATENCY` above `latency`, in a pair of one client (an app's choice, never
+    /// parity's)
     ahead: Cell<bool>,
     /// [`Bridge::split`]: this is one side's bridge of a pair that steps ahead
     split: Cell<bool>,
@@ -306,9 +273,11 @@ pub struct Bridge {
     /// reach it through here
     pub server: RefCell<Option<(mlua::WeakLua, std::rc::Weak<crate::Engine>)>>,
     /// [server to client, client to server]
-    streams: [RefCell<Stream>; 2],
+    #[doc(hidden)]
+    pub streams: [RefCell<Stream>; 2],
     /// Frames each side started (its receive points so far)
-    frames: [Cell<u64>; 2],
+    #[doc(hidden)]
+    pub frames: [Cell<u64>; 2],
     pub ids: RefCell<Ids>,
     /// The loopback player: (the server's, the client's)
     pub player: Cell<Option<(InstanceId, InstanceId)>>,
@@ -335,9 +304,6 @@ pub struct Bridge {
     pub filter: RefCell<Option<std::rc::Rc<super::replicate::Filter>>>,
     /// When each server instance came into the replicated containers, until the join's copy (the order it lists them in)
     pub ranks: RefCell<super::replicate::Ranks>,
-    /// A session of several clients: the server's instances out of this client's view (another player's PlayerGui), by why
-    /// (replicate.rs [`super::replicate::Hidden`]); empty when there is one client
-    pub hidden: RefCell<rustc_hash::FxHashMap<InstanceId, super::replicate::Hidden>>,
     /// The client engine (the server's way to it: a bundle the server imports goes to the client's copy at once, lazy.rs)
     pub client: RefCell<std::rc::Weak<crate::Engine>>,
     /// Bundle imports at server instances whose client copies are on their way (in a tree sealed before the import): by the
@@ -375,11 +341,9 @@ pub struct Deferred {
 
 impl Bridge {
     pub fn new(latency: u32) -> Bridge {
-        let client_latency = client_latency(latency.max(1));
-        let ahead = client_latency > latency.max(1);
+        let ahead = client_latency(latency.max(1)) > latency.max(1);
         Bridge {
             latency: latency.max(1),
-            client_latency,
             ahead: Cell::new(ahead),
             split: Cell::new(false),
             closed: Cell::new(false),
@@ -402,7 +366,6 @@ impl Bridge {
             stats: Default::default(),
             filter: Default::default(),
             ranks: Default::default(),
-            hidden: Default::default(),
             client: RefCell::new(std::rc::Weak::new()),
             deferred: Default::default(),
             receiving: Cell::new(false),
@@ -566,7 +529,6 @@ impl Bridge {
     pub fn seal_shared(&self, shared: &std::rc::Rc<Shared>, count: usize) {
         let due = self.frames[Side::Client.index()].get() + u64::from(self.latency);
         let mut stream = self.streams[Side::Server.index()].borrow_mut();
-        // (a session's server sends its reliable messages through the shared list: its own open list stays empty)
         let open = std::mem::take(&mut stream.open);
         let unreliable = std::mem::take(&mut stream.unreliable);
         let total = count + open.len() + unreliable.len();
@@ -584,23 +546,11 @@ impl Bridge {
         }
     }
 
-    /// `side` starts a frame: the messages due for it now, in order (none: one compare, no allocation)
-    pub fn begin_frame(&self, side: Side) -> Option<Vec<Msg>> {
-        let frame = self.frames[side.index()].get() + 1;
-        self.frames[side.index()].set(frame);
-        self.streams[side.other().index()].borrow_mut().take_due(frame)
-    }
-
     /// `side` starts a frame: the messages due for it now without cloning shared server lists (none: one compare, no allocation)
     #[doc(hidden)]
     pub fn take_due(&self, side: Side, state: &crate::State) -> Option<Due> {
         let frame = self.frames[side.index()].get() + 1;
         self.frames[side.index()].set(frame);
         self.streams[side.other().index()].borrow_mut().take_due_raw(frame, &mut super::sendable::Making::new(Some(state)))
-    }
-
-    /// Messages on their way, both ways (tests)
-    pub fn in_flight(&self) -> usize {
-        self.streams.iter().map(|stream| stream.borrow().pending()).sum()
     }
 }

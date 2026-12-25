@@ -92,18 +92,17 @@ pub fn install(engine: &Rc<Engine>) {
             }
         });
         derive(&mut views, class_name, "TextWrap", "TextWrapped", ViewEvents::None, identity, write);
-        color_view(&mut derive_wrapper(&mut views, &mut derive), class_name, "TextColor", "TextColor3", &reflection, nearest_brick_color);
+        color_view(&mut views, &mut derive, class_name, "TextColor", "TextColor3", &reflection, nearest_brick_color);
     }
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "GuiObject", "BackgroundColor", "BackgroundColor3", &reflection, nearest_brick_color);
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "GuiObject", "BorderColor", "BorderColor3", &reflection, nearest_brick_color);
+    color_view(&mut views, &mut derive, "GuiObject", "BackgroundColor", "BackgroundColor3", &reflection, nearest_brick_color);
+    color_view(&mut views, &mut derive, "GuiObject", "BorderColor", "BorderColor3", &reflection, nearest_brick_color);
     // A part's BrickColor is the nearest palette colour to its Color, and writing it sets Color (measured in a playing
     // client, Studio 0.744: either write fires BrickColor's events and then Color's, tools/parity/probes/changed.luau and
-    // derived_changed.luau; r-engine kept the two apart, so a BrickColor write never reached the part's colour).
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "BasePart", "BrickColor", "Color", &reflection, part_brick_color);
+    // derived_changed.luau).
+    color_view(&mut views, &mut derive, "BasePart", "BrickColor", "Color", &reflection, part_brick_color);
     // A BodyColors' brick colours are views of its Color3s, as a GUI object's are (measured, a 0.747 server offline: the stand-in
     // avatar's Body Colors, its Color3s set from the description, reads Bright yellow, Bright blue and Br. yellowish green,
-    // tools/parity/probes/loopback/character_appearance_offline.luau; r-engine kept the two apart, so a brick colour stayed the class
-    // default, Cool yellow for the head)
+    // tools/parity/probes/loopback/character_appearance_offline.luau)
     // (a write "will also set" the Color3: the BrickColor's Color as BrickColor.Color reads it, n * (1 / 255))
     for limb in BODY_LIMBS {
         let source = name_of(&format!("{limb}Color3"));
@@ -118,20 +117,12 @@ pub fn install(engine: &Rc<Engine>) {
 
     // A Sound's Pitch is its PlaybackSpeed's deprecated name, which Roblox's RbxCharacterSounds writes (measured, a 0.747 client:
     // tools/parity/probes/sound_pitch.luau): it reads PlaybackSpeed; a write of either name stores PlaybackSpeed, held to 0..20 as a
-    // float32 (a number's text counts, other text and nil change nothing), and fires PlaybackSpeed's events, then Pitch's (a Studio
+    // float32 (a number's text counts, other text and nil store 0: not measured), and fires PlaybackSpeed's events, then Pitch's (a Studio
     // 0.751 play test's client and server, where 0.747's client fired Pitch's first).
     let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
     let speed = name_of("PlaybackSpeed");
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let number = match &value {
-            Value::Number(number) => *number,
-            Value::String(text) => match std::str::from_utf8(text.as_bytes()).ok().and_then(|text| text.trim().parse::<f64>().ok()) {
-                Some(number) => number,
-                None => return,
-            },
-            _ => return,
-        };
-        if let (Some(speed), false) = (speed, number.is_nan()) {
+        if let (Some(speed), Value::Number(number)) = (speed, value) && !number.is_nan() {
             raw_set(state, reflection, hooks, id, speed, Value::Number(f64::from(number.clamp(0.0, 20.0) as f32)));
         }
     });
@@ -297,7 +288,7 @@ pub fn install(engine: &Rc<Engine>) {
     // the other three read, and a write of any (that changes it) fires TextureContent's events, Texture's, ColorMap's and then
     // ColorMapContent's, each Changed with its property's signal; a write of what it holds fires none, and a clone holds the four
     // as its template did (measured in Roblox 0.747, a client and a server: a Decal and a Texture, each of the four written a
-    // string or a Content; tools/parity/probes/decal_color_map.luau). r-engine kept ColorMap apart.
+    // string or a Content; tools/parity/probes/decal_color_map.luau).
     let texture = name_of("Texture");
     let color_map: ReadFn = Rc::new(|value| value.cloned().filter(|value| !value.is_nil()).unwrap_or_else(|| Value::String(Str::default())));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {

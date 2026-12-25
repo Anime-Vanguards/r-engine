@@ -95,11 +95,6 @@ pub fn parse(args: &[String]) -> Option<Config> {
     Some(Config { out, top: value("--profile-top").and_then(|top| top.parse().ok()).unwrap_or(30), phase: value("--profile-phase") })
 }
 
-/// Whether `--profile` in `args` is the timing profile (not `--profile boundary`)
-pub fn timing_requested(args: &[String]) -> bool {
-    args.iter().enumerate().any(|(index, arg)| arg == "--profile" && args.get(index + 1).map(String::as_str) != Some("boundary"))
-}
-
 thread_local! {
     static ACTIVE: Cell<bool> = const { Cell::new(false) };
     /// The Lua thread of the metamethod now running (set by `enter`, only while profiling)
@@ -151,6 +146,19 @@ impl Stat {
     }
 }
 
+impl std::ops::AddAssign for Stat {
+    fn add_assign(&mut self, other: Stat) {
+        self.count += other.count;
+        self.cost += other.cost;
+        self.unchanged += other.unchanged;
+        self.repeat_cost += other.repeat_cost;
+        self.unchanged_cost += other.unchanged_cost;
+        self.same_call += other.same_call;
+        self.later_call += other.later_call;
+        self.other_function += other.other_function;
+    }
+}
+
 #[derive(Default, Clone, Copy)]
 struct MemberStat {
     reads: u64,
@@ -159,6 +167,16 @@ struct MemberStat {
     same_call: u64,
     later_call: u64,
     other_function: u64,
+}
+
+impl std::ops::AddAssign for MemberStat {
+    fn add_assign(&mut self, other: MemberStat) {
+        self.reads += other.reads;
+        self.distinct += other.distinct;
+        self.same_call += other.same_call;
+        self.later_call += other.later_call;
+        self.other_function += other.other_function;
+    }
 }
 
 #[derive(Default, Clone)]
@@ -452,17 +470,13 @@ fn with(body: impl FnOnce(&mut Recorder)) {
 /// The Instance API charged `seconds` to the work clock (Api::charge, Scheduler::charge)
 #[inline]
 pub fn charged(seconds: f64) {
-    if active() {
-        with(|recorder| recorder.phases[recorder.current].charged += seconds);
-    }
+    with(|recorder| recorder.phases[recorder.current].charged += seconds);
 }
 
 /// The engine charged `seconds` for delivering events to handlers (the scheduler resuming a handler's thread, a signal queued)
 #[inline]
 pub fn dispatched(seconds: f64) {
-    if active() {
-        with(|recorder| recorder.phases[recorder.current].dispatched += seconds);
-    }
+    with(|recorder| recorder.phases[recorder.current].dispatched += seconds);
 }
 
 /// A read value's mark: the instance's version (every change of its own properties, by a script or the engine, moves it) and the
@@ -755,6 +769,11 @@ impl Recorder {
         format!("{name}:{}", function.defined)
     }
 
+    fn member_name(&self, member: u32) -> String {
+        let member = &self.members[member as usize];
+        format!("{}.{}", member.class, member.member)
+    }
+
     /// The phase to report: the ones asked for (`--profile-phase a,b`, or `all`; their crossings and seconds added), else `steady`
     /// when the harness named one, else the one with the most frames
     fn reported(&self) -> Phase {
@@ -784,23 +803,10 @@ impl Recorder {
             merged.attributed += phase.attributed;
             merged.dispatched += phase.dispatched;
             for (&key, stat) in &phase.stats {
-                let into = merged.stats.entry(key).or_default();
-                into.count += stat.count;
-                into.cost += stat.cost;
-                into.unchanged += stat.unchanged;
-                into.repeat_cost += stat.repeat_cost;
-                into.unchanged_cost += stat.unchanged_cost;
-                into.same_call += stat.same_call;
-                into.later_call += stat.later_call;
-                into.other_function += stat.other_function;
+                *merged.stats.entry(key).or_default() += *stat;
             }
             for (&key, stat) in &phase.members {
-                let into = merged.members.entry(key).or_default();
-                into.reads += stat.reads;
-                into.distinct += stat.distinct;
-                into.same_call += stat.same_call;
-                into.later_call += stat.later_call;
-                into.other_function += stat.other_function;
+                *merged.members.entry(key).or_default() += *stat;
             }
         }
         merged
@@ -813,31 +819,17 @@ impl Recorder {
         // (a phase in which no virtual time passed, a boot that runs inside one frame: its figures are per run, not per second)
         let zero_time = phase.seconds <= 0.0;
         let seconds = if zero_time { 1.0 } else { phase.seconds };
-        let ms = |cost: f64| cost / seconds * 1e3;
 
         // (a member read through different classes of instance, Part.CFrame and MeshPart.CFrame, is one: BasePart.CFrame)
         let mut canonical: FxHashMap<(u8, &str, &str), u32> = FxHashMap::default();
         let canon: Vec<u32> = self.members.iter().enumerate().map(|(id, member)| *canonical.entry((member.kind as u8, &member.class, &member.member)).or_insert(id as u32)).collect();
         let mut merged: FxHashMap<(u32, u32), Stat> = FxHashMap::default();
         for (&(site, member), stat) in &phase.stats {
-            let into = merged.entry((site, canon[member as usize])).or_default();
-            into.count += stat.count;
-            into.cost += stat.cost;
-            into.unchanged += stat.unchanged;
-            into.repeat_cost += stat.repeat_cost;
-            into.unchanged_cost += stat.unchanged_cost;
-            into.same_call += stat.same_call;
-            into.later_call += stat.later_call;
-            into.other_function += stat.other_function;
+            *merged.entry((site, canon[member as usize])).or_default() += *stat;
         }
         let mut extras: FxHashMap<u32, MemberStat> = FxHashMap::default();
         for (&member, stat) in &phase.members {
-            let into = extras.entry(canon[member as usize]).or_default();
-            into.reads += stat.reads;
-            into.distinct += stat.distinct;
-            into.same_call += stat.same_call;
-            into.later_call += stat.later_call;
-            into.other_function += stat.other_function;
+            *extras.entry(canon[member as usize]).or_default() += *stat;
         }
 
         let all_sites: Vec<_> = merged.iter().map(|(&(site, member), stat)| (site, member, *stat)).collect();
@@ -898,7 +890,6 @@ impl Recorder {
             phase, zero_time, seconds, frames, crossings, priced, host_calls, host_cost, coverage,
             &extras, &sites, &by_cost, &host_sites, &member_rows, &script_rows, &repeats, &unchanged,
         );
-        let _ = ms;
         (report, text)
     }
 
@@ -925,10 +916,6 @@ impl Recorder {
         repeats: &[(u32, u32, Stat)],
         unchanged: &[(u32, u32, Stat)],
     ) -> Json {
-        let member_name = |member: u32| {
-            let member = &self.members[member as usize];
-            format!("{}.{}", member.class, member.member)
-        };
         let ms = |cost: f64| cost / seconds * 1e3;
         let site_json = |(site, member, stat): &(u32, u32, Stat)| {
             let info = &self.sites[*site as usize];
@@ -937,7 +924,7 @@ impl Recorder {
                 "function": self.function_label(info.function),
                 "line": info.line,
                 "kind": self.members[*member as usize].kind.label(),
-                "member": member_name(*member),
+                "member": self.member_name(*member),
                 "count": stat.count,
                 "per_s": stat.count as f64 / seconds,
                 "cost_ms_per_s": ms(stat.cost),
@@ -956,7 +943,7 @@ impl Recorder {
         let member_json = |(member, (count, cost, call_sites)): &(u32, (u64, f64, u64))| {
             let extra = extras.get(member).copied().unwrap_or_default();
             json!({
-                "member": member_name(*member),
+                "member": self.member_name(*member),
                 "kind": self.members[*member as usize].kind.label(),
                 "count": count,
                 "per_s": *count as f64 / seconds,
@@ -1033,10 +1020,6 @@ impl Recorder {
         repeats: &[(u32, u32, Stat)],
         unchanged: &[(u32, u32, Stat)],
     ) -> String {
-        let member_name = |member: u32| {
-            let member = &self.members[member as usize];
-            format!("{}.{}", member.class, member.member)
-        };
         let ms = |cost: f64| cost / seconds * 1e3;
         let top = self.config.top;
         let mut text = format!(
@@ -1065,7 +1048,7 @@ impl Recorder {
                     ms(stat.cost),
                     stat.repeats() as f64 / seconds,
                     self.members[*member as usize].kind.label(),
-                    member_name(*member),
+                    self.member_name(*member),
                     self.scripts[info.script as usize],
                     info.line,
                     self.function_label(info.function)
@@ -1087,7 +1070,7 @@ impl Recorder {
                 (extra.same_call + extra.later_call + extra.other_function) as f64 / frames,
                 row.1.2,
                 self.members[row.0 as usize].kind.label(),
-                member_name(row.0)
+                self.member_name(row.0)
             ));
         }
         text.push_str(&format!("\nby module\n{:>10} {:>10}  {}\n", "per s", "ms/s", "script"));
@@ -1106,7 +1089,7 @@ impl Recorder {
                 stat.later_call as f64 / seconds,
                 stat.other_function as f64 / seconds,
                 stat.count as f64 / seconds,
-                member_name(*member),
+                self.member_name(*member),
                 self.scripts[info.script as usize],
                 info.line,
                 self.function_label(info.function)
@@ -1119,7 +1102,7 @@ impl Recorder {
                 "{:>10.1} {:>10.1}  {:<44} {}:{} {}\n",
                 stat.unchanged as f64 / seconds,
                 stat.count as f64 / seconds,
-                member_name(*member),
+                self.member_name(*member),
                 self.scripts[info.script as usize],
                 info.line,
                 self.function_label(info.function)

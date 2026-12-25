@@ -18,6 +18,7 @@ fn clipping_carries_heights() {
 /// A 4 x 1 x 4 block on another joins by its bottom, and not across a 0.0101 gap, at 0.12 of overlap but not 0.1.
 #[test]
 fn flush_blocks_touch_by_the_rules() {
+    let touching = |listed: &Body, other: &Body| touching_faces(listed, other).map(|(face, _)| face);
     let below = block([0.0, 0.5, 0.0], [4.0, 1.0, 4.0]);
     assert_eq!(touching(&block([0.0, 1.5, 0.0], [4.0, 1.0, 4.0]), &below), Some(Face { axis: 1, side: -1 }));
     assert_eq!(touching(&block([0.0, 1.5101, 0.0], [4.0, 1.0, 4.0]), &below), None);

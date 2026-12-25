@@ -66,19 +66,6 @@ pub fn native_vector(v: Vec3) -> LuaValue {
 }
 
 unsafe extern "C-unwind" {
-    fn lua_workhostcalls(state: *mut mlua::ffi::lua_State, calls: std::ffi::c_int);
-}
-
-/**
-    Counts `calls` host calls for the script that called the running native function: the work clock
-    charges a script for each call into the host's own Luau (the patched VM's `lua_workhostcalls`), and a
-    datatype operation served natively costs it what the Luau that served it did.
-*/
-pub fn charge_host_calls(lua: &Lua, calls: i32) {
-    unsafe { lua_workhostcalls(lua.exec_raw_lua(|raw| raw.state()), calls) }
-}
-
-unsafe extern "C-unwind" {
     fn lua_workhostnanos(state: *mut mlua::ffi::lua_State, nanos: std::ffi::c_int);
 }
 
@@ -86,7 +73,7 @@ unsafe extern "C-unwind" {
     Charges `nanos` nanoseconds to the script that called the running native function: what Studio's
     operation costs beyond the instructions that reached it (the call, the loads, the loop around it),
     which the work clock counts on their own. Negative when Studio spends less on the whole operation
-    than those instructions count. Priced per operation in `price` below.
+    than those instructions count. Priced per operation in `datatype_price` below.
 */
 pub fn charge_host_nanos(lua: &Lua, nanos: i32) {
     if nanos != 0 {

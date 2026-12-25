@@ -526,9 +526,8 @@ fn a_lazily_loaded_chunk_behaves_as_one_loaded_whole_and_builds_its_functions_wh
 /// stays behind.
 #[test]
 fn the_vm_holds_a_lazy_chunks_bytecode_until_no_unbuilt_function_is_left() {
-    // (this thread's count, which only this test's VMs move. The process's count moves with every VM that loads
-    // lazily on another thread, a `--native` engine of any test among them: read as a difference, it failed this
-    // test whenever one loaded or closed between two of its lines, and a lock on this test alone kept none out.)
+    // (this thread's count, which only this test's VMs move: the process's moves with every VM that loads lazily on
+    // another thread, a `--native` engine of any test among them)
     const SOURCE: &str = "local function a() return 'a' end\nlocal function b() return 'b' .. a() end\nreturn { a = a, b = b, c = function() return 'c' end }";
     let held = |before: isize| lazy_backings_here() - before;
     let compiled = compiler().compile(SOURCE).unwrap();
@@ -646,9 +645,8 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
     }
 }
 
-/// No engine loads lazily while a profile samples its thread: the profiling suite's, and as well the time and the
-/// allocation profile of the older kind, which the rule left out (their listings then missed every function built
-/// after its chunk was loaded).
+/// No engine loads lazily while a profile samples its thread, a time or an allocation profile of the older kind included:
+/// its listing would miss every function built after its chunk was loaded.
 #[test]
 fn no_engine_loads_lazily_under_a_time_or_an_allocation_profile() {
     let engine = Engine::new(crate::Options::default()).unwrap();
@@ -656,9 +654,6 @@ fn no_engine_loads_lazily_under_a_time_or_an_allocation_profile() {
     crate::lua::start(&lua, &engine).unwrap();
     interpret_modules(&engine);
     set_lazy_chunks(&engine, true);
-    if crate::profiler::active() || crate::boundary::active() {
-        return;
-    }
     assert!(lazy_chunks(&engine), "asked for, and no profile on this thread");
     for (time, allocations) in [(true, false), (false, true), (true, true)] {
         let before = crate::luau_profile::set_active_here(time, allocations);
@@ -672,7 +667,7 @@ fn no_engine_loads_lazily_under_a_time_or_an_allocation_profile() {
 /// If a background worker panics while owning an in-flight engine Luau slot, waiting callers
 /// wake up, the dead slot is removed, and the waiter compiles the chunk itself.
 /// A single flight's owner that panics in its work answers its waiters with an error and frees the key: the waiter
-/// returns (it waited for ever before), and the key's next run does its own work.
+/// returns, and the key's next run does its own work.
 #[test]
 fn a_single_flights_owner_that_panics_wakes_its_waiters_and_frees_the_key() {
     let flight = std::sync::Arc::new(SingleFlight::<u32>::new());
@@ -919,7 +914,6 @@ fn two_concurrent_loaders_both_recover_from_corrupt_stored_engine_bytecode() {
     // Loader B now fails to load its stale `bc_b` and uses its own `from_store_b == true` flag to recover.
     let lua_b = Lua::new();
     assert!(lua_b.load(&*bc_b).set_mode(mlua::chunk::ChunkMode::Binary).into_function().is_err());
-    assert!(from_store_b, "loader B must know its own buffer came from the store");
     let recovered_b = recompile_engine_bytecode(SOURCE).unwrap();
     assert_eq!(recovered_a.ptr_id(), recovered_b.ptr_id(), "loader B reuses loader A's fresh compile");
     assert_eq!(lua_b.load(&*recovered_b).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap(), 42);

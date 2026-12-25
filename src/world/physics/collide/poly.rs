@@ -247,7 +247,6 @@ fn local_normal(shape: &Shape, i: usize) -> DVec3 {
             3 => DVec3::new(-f64::from(half.y), half.x.into(), 0.0).normalize(),
             _ => DVec3::new(0.0, half.z.into(), half.y.into()).normalize(),
         },
-        Shape::Hull { hull, scale } if scale.x == scale.y && scale.y == scale.z => hull.normals[i],
         Shape::Hull { hull, scale } => {
             let s = scale.as_dvec3();
             (hull.normals[i] * DVec3::new(s.y * s.z, s.z * s.x, s.x * s.y)).normalize()

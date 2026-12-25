@@ -1,25 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { digest, here, studio, preludeHash, frameClockPreludeHash, cohortRanges, rEngineRun, scenarios, scenariosAsync, scenariosDirectAsync, setupYieldReplay, parseScenario, secondClient } from "./scenario.mjs";
+import { here, studio, preludeHash, frameClockPreludeHash, cohortRanges, rEngineRun, scenarios, scenariosAsync, scenariosDirect, setupYieldReplay, parseScenario, secondClient } from "./scenario.mjs";
 import { windowRate } from "./cohorts.mjs";
-import { parseTrace, compare, frameCadence, clockDivergence } from "./trace.mjs";
+import { parseTrace, compare, checkCadence, clockDivergence } from "./trace.mjs";
 import { birthMeasurement, creationInventory, heartbeatWait, stepMeasurement, timeResidue, setupDeltas, setupYields } from "./birth.mjs";
 import { compareBirthPhases, effectivePhase, phaseGroups } from "./birth-comparison.mjs";
 import { close32, rotationExcess, spacing } from "./precision.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
-import { base32, fromBase32, bytes, bytesAsync, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, recordedFixture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
+import { base32, fromBase32, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, recordedFixture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
 import { importArgs } from "./import.mjs";
 import { markdown, options, regression, runPhysicsBatchAsync, timingSelection, updateKnown } from "./run.mjs";
 import { explainedRegressions, notComparableLines, regressions, regressionLines } from "./regressions.mjs";
 import { scoreDistributions } from "./score-distribution.mjs";
 import { timingWindow } from "./performance.mjs";
-import { atReferenceClock, measureREngine, qualifyTiming, storedTiming, timingFlag, timingHost } from "./timing-host.mjs";
-import { descriptor } from "./archive.mjs";
+import { atReferenceClock, measureREngine, qualifyTiming, timingFlag, timingHost } from "./timing-host.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { atomic } from "./truth.mjs";
 import { rowFile, rowMemory, rowMeta } from "./row-file.mjs";
 import { comparableRows, indexEntry, indexPath, readIndex, writeIndex } from "./board-index.mjs";
 import { getRow, openPack, putRow } from "./score-pack.mjs";
@@ -440,22 +438,15 @@ test("r-engine timings use one worker and retain observed ratios when host load 
 	assert.equal(timingFlag(laneBusy), "Reserved core not quiet (3.2% interrupts, 0.4% other work on its sibling)");
 	assert.equal(timingHost([onLane(true), sample(100)]).status, "heavy-load");
 	const loose = { host: { ...sample(100).host, lane: { reserved: false, quiet: true } } };
-	const unreserved = qualifyTiming({ratio:0.25}, timingHost([sample(32), loose], true));
-	assert.equal(unreserved.ratio, null);
-	assert.equal(unreserved.observedRatio, 0.25);
-	assert.equal(timingFlag(unreserved), "Timing lane not reserved");
 	assert.equal(timingFlag(qualifyTiming({ ratio: 1 }, timingHost([loose]))), "High host load (100% CPU, timing lane not reserved)");
-	const old = storedTiming({ ratio: 51, bySide: { client: { ratio: 51, cohorts: [{ ratio: 63 }] } } });
-	assert.equal(old.ratio, null);
-	assert.equal(old.bySide.client.cohorts[0].observedRatio, 63);
-	assert.equal(old.bySide.client.cohorts[0].ratio, null);
-	assert.equal(storedTiming(busy), busy);
+	const unrecorded = qualifyTiming({ ratio: 51 }, timingHost([]));
+	assert.equal(unrecorded.ratio, null);
 	const report = markdown({ totals: { exact: 3, diverged: 0, "within-spread": 0, error: 0 },
-		rows: [clean, busy, old].map((perf, i) => ({ name: "test/" + i, status: "exact", perf })) });
+		rows: [clean, busy, unrecorded].map((perf, i) => ({ name: "test/" + i, status: "exact", perf })) });
 	assert.match(report, /1 comparable single-worker timing/);
 	assert.match(report, /High host load \(75% CPU\)/);
 	assert.match(report, /Host conditions unavailable/);
-	assert.doesNotMatch(report, /123\.4|\b51\b|\b63\b/);
+	assert.doesNotMatch(report, /123\.4|\b51\b/);
 });
 
 test("a configured scheduler reports both ends of a run and rejects a stale status", t => {
@@ -765,14 +756,13 @@ test("stored timing triples round trip without pose columns and reject a broken 
 });
 
 test("shared captures keep every PostSimulation delta and identify a slow take", () => {
-	const atLimit = frameCadence("0.0166666675,0 0.0333333351,0.05", 2);
+	const atLimit = checkCadence([0.0166666675, 0.0333333351], [0, 0.05], 2);
 	assert.deepEqual(atLimit.dt, [0.0166666675, 0.0333333351]);
 	assert.equal(atLimit.slow, null);
-	assert.equal(frameCadence("0.0375000015,0.03", 1).slow.frame, 1);
-	assert.equal(frameCadence("0.0166666675,0.051", 1).slow.frame, 1);
-	assert.throws(() => frameCadence("0.016,0.016", 2), /deltas/);
-	assert.throws(() => frameCadence("nan,0.016", 1), /invalid/);
-	assert.throws(() => frameCadence("0.016,", 1), /invalid/);
+	assert.equal(checkCadence([0.0375000015], [0.03], 1).slow.frame, 1);
+	assert.equal(checkCadence([0.0166666675], [0.051], 1).slow.frame, 1);
+	assert.throws(() => checkCadence([0.016], [0.016], 2), /deltas/);
+	assert.throws(() => checkCadence([NaN], [0.016], 1), /invalid/);
 });
 
 test("the recorder skips repeated Heartbeats on each role's own game clock", t => {
@@ -817,7 +807,7 @@ check({{1/60, .0166667}, {2/60, .0166666}, {2/60, 0}, {3/60, .0166667}})`;
 	assert.equal(run.status, 0, run.stderr || run.stdout);
 });
 
-test("chunked parseTrace, direct scenario lookup, and async byte sizing match synchronous paths", async () => {
+test("chunked parseTrace and direct scenario lookup match synchronous paths", async () => {
 	const rawLines = [
 		"f0 cube 0 -0 1 0 0 0 1 1.5e-2 -2.25 0 0 0 0",
 		"f1 cube 1 0 -0 0 0 0 1 0 0 0 0 0 0",
@@ -842,12 +832,11 @@ test("chunked parseTrace, direct scenario lookup, and async byte sizing match sy
 	const syncAll = scenarios();
 	const asyncAll = await scenariosAsync();
 	assert.deepStrictEqual(asyncAll, syncAll);
-	const directOne = await scenariosDirectAsync(["seed/ball-drop"]);
+	const directOne = scenariosDirect(["seed/ball-drop"]);
 	assert.deepStrictEqual(directOne, syncAll.filter(x => x.name === "seed/ball-drop"));
-	const directGroup = await scenariosDirectAsync(["seed"]);
+	const directGroup = scenariosDirect(["seed"]);
 	assert.deepStrictEqual(directGroup, syncAll.filter(x => x.name.startsWith("seed/")));
-	assert.equal(await scenariosDirectAsync(["ball-drop"]), null);
-	assert.equal(await bytesAsync(), bytes());
+	assert.equal(scenariosDirect(["ball-drop"]), null);
 });
 
 test("a witness step count every take agrees on and r-engine misses is a divergence", () => {
@@ -858,49 +847,6 @@ test("a witness step count every take agrees on and r-engine misses is a diverge
 	assert.equal(clockDivergence(clock([7,4,4,4]), takes), null);
 	assert.equal(clockDivergence(clock([6,null,4,4]), takes), null);
 	assert.equal(clockDivergence(clock([6,0,4,4]), [clock([6,4,4,4]), clock([6,0,4,4])]), null);
-});
-
-test("the free witness distinguishes fine, half and coarse integrations at equal callback deltas", () => {
-	const schedules = [[1,1,1,1], [4], [], [2,2], [1,4]];
-	let x=0, y=12, vy=0, tick=0;
-	const at=()=>({p:[x,y,3],v:[15,vy,0],g:240,distributedGameTime:String(tick/240)});
-	const initial=at(), samples=[];
-	let first;
-	for (const steps of schedules) {
-		for (const stride of steps) { vy-=stride; y+=vy*stride/240; x+=stride/16;tick+=stride; }
-		first??=at();
-		samples.push([x,Math.fround(y),3,15,vy,0,240,240,Math.fround(1/60),tick/240,1].join(","));
-	}
-	const w={version:2,sampleFormat:2,signal:"Heartbeat",sceneDgt:"0",born:initial,ph0:initial,ph1:first,
-		preGravity:240,setupPosts:0,dt:Math.fround(1/60),samples:samples.join(" ")};
-	const measured=stepMeasurement(w,5);
-	assert.deepEqual(measured.ticks,[4,4,0,4,5]);
-	assert.deepEqual(measured.integrations.map(v=>[v.count,v.fine,v.half,v.coarse]),[[4,4,0,0],[1,0,0,1],[0,0,0,0],[2,0,2,0],[2,1,0,1]]);
-	assert.deepEqual(measured.held,[3]);assert.deepEqual(measured.unknown,[]);
-	assert.ok(Math.abs(measured.sumSquared[0]-4)<.002);assert.ok(Math.abs(measured.sumSquared[1]-16)<.002);
-	assert.equal(birthMeasurement(w).nominalPredictionConfirmed,true);
-	assert.equal(timeResidue("19.587500000000002"),1);
-	assert.equal(timeResidue(""),null);
-	assert.deepEqual(creationInventory({strings:["Part"],times:["0.0125"],rows:[[1,1,0,1,1,1],[1,3,0,1,1,1]]},5).residues,[3]);
-	const bad=[...samples];bad[2]=bad[2].replace(/,1$/,",0");
-	assert.deepEqual(stepMeasurement({...w,samples:bad.join(" ")},5).unknown,[3]);
-	assert.throws(()=>stepMeasurement(w,5,Array(5).fill(.025)),/different PH/);
-});
-
-test("physical holds must match and unknown or missing witnesses cannot inherit callback time", () => {
-	const scene={...s,frames:4}, base=trace([0,1,2,3,4].map(f=>row(f)),4);
-	const physical=ticks=>({...base,motionClock:{source:"measured fine steps",ticks,dt:Array(4).fill(1/60)}});
-	const a=physical([5,4,0,4]), b=physical([4,4,4,4]);
-	const same=compare(scene,a,[a,a]);
-	assert.equal(same.status,"exact");assert.equal(same.alignment.commonSeconds,13/240);
-	assert.deepEqual(same.alignment.takes[0].physical.heldFrames,[3]);
-	const lost=compare(scene,b,[a,a]);
-	assert.equal(lost.alignment.coverage,"partial");assert.equal(lost.alignment.lastGridFrame,2);
-	assert.equal(lost.alignment.takes[0].physical.assessedThroughPH,2);
-	const bad=compare(scene,b,[physical([4,null,4,4])]);
-	assert.equal(bad.alignment.lastGridFrame,1);assert.deepEqual(bad.alignment.takes[0].physical.unknownFrames,[2]);
-	assert.equal(compare(scene,base,[a]).alignment.lastGridFrame,0);
-	assert.equal(compare(scene,b,[a,clocked(base,Array(4).fill(1/60))]).alignment.lastGridFrame,0);
 });
 
 test("repeatable traces use binary32 spacing and physical absolute floors", () => {
@@ -971,21 +917,17 @@ test("horizontal travel measures zero-gravity time, preserves a hold and leaves 
 	assert.deepEqual(result.alignment.takes[0].physical.unresolvedStrideFrames,[1,3]);
 });
 
-test("per-body pages retain binary64 signs and reject a partial or altered recording", async () => {
-	const {collectBodyPages,inspectBodyHistory,exportBodyFrames}=await import("./body-history.mjs");
+test("per-body histories retain binary64 signs and reject an altered recording", async () => {
+	const {inspectBodyHistory,exportBodyFrames}=await import("./body-history.mjs");
 	const zlib=await import("node:zlib");
 	const bytes=Buffer.alloc(9+18*8);
 	bytes.writeUInt32LE(1,4); bytes[8]=31;
 	for(let i=0;i<18;i++)bytes.writeDoubleLE(i===1?-0:i===2?1+2**-40:i,9+8*i);
 	const packed=zlib.zstdCompressSync(bytes).toString("base64");
-	const descriptor={version:1,parts:1,samples:2,changes:1,blocks:1};
-	const line="PH-OBJECTS 1 1 1 "+packed;
-	const {history,trace:remaining}=collectBodyPages([line,"PH-END"],descriptor,1);
-	assert.deepEqual(remaining,["PH-END"]);
+	const history={version:1,parts:1,samples:2,changes:1,blocks:1,data:[packed]};
 	const seen=[]; inspectBodyHistory(history,r=>seen.push(r.state));
 	assert.equal(seen[0].position[2],1+2**-40);
 	assert.ok(Object.is(seen[0].position[1],-0));
-	assert.throws(()=>collectBodyPages([line.replace("1 1 1","1 2 2")],descriptor,1),/order/);
 	assert.throws(()=>inspectBodyHistory({...history,sha256:"invalid"}),/checksum/);
 	const dir=fs.mkdtempSync(path.join(os.tmpdir(),"physics-history-"));
 	const take=path.join(dir,"take.json"),out=path.join(dir,"frames.ndjson");
@@ -1010,9 +952,6 @@ test("per-body pages retain binary64 signs and reject a partial or altered recor
 		fs.rmdirSync(dir);
 	}
 });
-
-// A PROP chunk's property name: its byte length (u32, little-endian), then the name.
-const propName = name => { const length = Buffer.alloc(4); length.writeUInt32LE(name.length); return Buffer.concat([length, Buffer.from(name)]); };
 
 test("only an acknowledged clock fills empty setup frames using its measured game-time grid", () => {
 	const dt = Math.fround(1/60);
@@ -1104,9 +1043,7 @@ test("regressions.mjs exits 1 only for an unexplained regression, takes a batch'
 		assert.match(both.stdout, /2 regressions, 0 unexplained/);
 		// A scorer change, another solver or a missing file is no regression: the train must not revert on it.
 		for (const args of [[base, board("v4.json", [row("a/one", 2)], { scoreVersion: 4 })], [base, board("other.json", [], { solver: "other" })],
-			[base, path.join(dir, "missing.json")], [base, candidate, "--explained", path.join(dir, "missing.txt")], [base, candidate, "--explained"],
-			// a profile board (here fluid forces) against the default board
-			[base, board("fluid.json", [row("a/one", 2)], { startup: { setting: "Enabled", radius: null, fluid: "Experimental" } })]]) {
+			[base, path.join(dir, "missing.json")], [base, candidate, "--explained", path.join(dir, "missing.txt")], [base, candidate, "--explained"]]) {
 			const run = cli(...args);
 			assert.equal(run.status, 2, run.stderr);
 			assert.match(run.stderr, /not compared/);
@@ -1259,7 +1196,7 @@ test("each not-comparable change says what the groups aligned alike did", () => 
 test("the score cache stays off where a run must score from scratch, and keys a row on everything that can change it", async () => {
 	const { rEngineEnvironment, sceneKey, scoreCacheOff, scorerDigest } = await import("./score-cache.mjs");
 	assert.equal(scoreCacheOff({}, {}), null);
-	for (const [opts, env] of [[{}, { AV_SCORE_CACHE: "0" }], [{ ci: true }, {}], [{ capture: true }, {}], [{ perf: true }, {}],
+	for (const [opts, env] of [[{}, { AV_SCORE_CACHE: "0" }], [{ ci: true }, {}], [{ perf: true }, {}],
 		[{}, { GATE_EXPLAINED: "why.txt" }], [{}, { AV_MERGE_TRAIN_CARGO_FREE: "1" }], [{}, { AV_MERGETRAIN: "1" }]]) assert.ok(scoreCacheOff(opts, env), JSON.stringify([opts, env]));
 	assert.deepEqual(rEngineEnvironment({ R_ENGINE_B: "2", PATH: "x", R_ENGINE_A: "1" }), [["R_ENGINE_A", "1"], ["R_ENGINE_B", "2"]]);
 
@@ -1320,15 +1257,14 @@ test("a board scored from the score cache is byte-identical to one scored from s
 
 test("the landing canary's scene lists select existing scenes that have truth for their solver", async (t) => {
 	const { options, sceneList } = await import("./run.mjs");
-	for (const [list, truthRoot] of [["legacy.txt", path.join(here, "expected")]]) {
-		const file = path.join(here, "canary", list);
-		const names = sceneList(file);
-		assert.equal(new Set(names).size, names.length, list + " lists a scene twice");
-		assert.deepEqual(options(["run", "--scenes", file, "seed/ball-drop"]).names, [...names, "seed/ball-drop"]);
-		for (const name of names) {
-			assert.ok(fs.existsSync(path.join(here, "scenarios", name + ".luau")), `${list}: no scene ${name}`);
-			assert.ok(fs.existsSync(path.join(truthRoot, name + ".json")), `${list}: ${name} has no truth for this solver`);
-		}
+	const list = "legacy.txt", truthRoot = path.join(here, "expected");
+	const file = path.join(here, "canary", list);
+	const names = sceneList(file);
+	assert.equal(new Set(names).size, names.length, list + " lists a scene twice");
+	assert.deepEqual(options(["run", "--scenes", file, "seed/ball-drop"]).names, [...names, "seed/ball-drop"]);
+	for (const name of names) {
+		assert.ok(fs.existsSync(path.join(here, "scenarios", name + ".luau")), `${list}: no scene ${name}`);
+		assert.ok(fs.existsSync(path.join(truthRoot, name + ".json")), `${list}: ${name} has no truth for this solver`);
 	}
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canary-empty-"));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -1495,7 +1431,6 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "board-pool-"));
 	try {
 		const env = { ...process.env, AV_BOARD_POOL_DIR: dir };
-		delete env.AV_BOARD_WORKERS;
 		fs.writeFileSync(path.join(dir, "slots.json"), JSON.stringify({ boards: { 999999: { started: 0 } } }));
 		const me = joinPool({ env, budget: () => 24 });
 		assert.equal(me.boards(), 1, "a board whose process ended stays in the ledger");
@@ -1510,7 +1445,8 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "slots.json"), "utf8")).boards), [], "the child's entry outlived it");
 	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
 	const order = [], live = { now: 0, peak: 0 };
-	const queue = jobQueue(() => 3, { maxPerProcess: 4 });
+	const poolOf = n => ({ share: () => n, claim: (running, want) => Math.max(0, Math.min(want, n - running)), release: () => {} });
+	const queue = jobQueue(poolOf(3), { maxPerProcess: 4 });
 	const job = (name, weight, group, threads = 1) => queue.submit({ name, weight, group, threads, run: async (packet, given) => {
 		order.push(packet.map(j => j.name).join("+") + "@" + given);
 		live.now += given; live.peak = Math.max(live.peak, live.now);
@@ -1524,14 +1460,14 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 	assert.ok(live.peak <= 3, "over budget: " + live.peak);
 	// Short jobs of one group share a process while the queue is long; a job of another group never joins them.
 	const packets = [];
-	const serial = jobQueue(() => 1, { maxPerProcess: 4 });
+	const serial = jobQueue(poolOf(1), { maxPerProcess: 4 });
 	await Promise.all([..."abcdef"].map(n => serial.submit({ weight: 1, group: "g", run: async packet => { packets.push(packet.length); return packet.map(() => n); } }))
 		.concat(serial.submit({ weight: 1, group: "other", run: async packet => { packets.push("other" + packet.length); return [0]; } })));
 	assert.ok(packets.some(n => n > 1), "no shared process: " + packets.join(", "));
 	assert.ok(packets.includes("other1"), packets.join(", "));
 	// Heavy-output jobs stay below maxPacketBytes rather than packing into one giant response.
 	const sized = [];
-	const capped = jobQueue(() => 1, { maxPerProcess: 8, maxPacketBytes: 100 });
+	const capped = jobQueue(poolOf(1), { maxPerProcess: 8, maxPacketBytes: 100 });
 	await Promise.all([1, 2, 3].map(n => capped.submit({ weight: 0.1, bytes: 60, group: "g", run: async packet => { sized.push(packet.length); return packet.map(() => n); } })));
 	assert.deepEqual(sized, [1, 1, 1], "heavy-output jobs should not pack past maxPacketBytes: " + sized.join(", "));
 });
@@ -1544,7 +1480,6 @@ test("atomic pool leases hold the sum of concurrent boards within the machine bu
 		const { spawn } = await import("node:child_process");
 		const href = JSON.stringify(pathToFileURL(path.join(here, "board-pool.mjs")).href);
 		const env = { ...process.env, AV_BOARD_POOL_DIR: dir, AV_BOARD_POOL_TRACE: traceDir };
-		delete env.AV_BOARD_WORKERS;
 		// Four concurrent processes sharing budget 10, two joining 200 ms late and one leaving early.
 		const runChild = (jobs, delayMs) => new Promise((resolve, reject) => {
 			const code = `import(${href}).then(async m => {

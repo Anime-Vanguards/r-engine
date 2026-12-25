@@ -1,15 +1,14 @@
 --!nocheck
--- Rust engine prelude (native/src/engine/lua): the Luau side of the engine's script API.
+-- Rust engine prelude: the Luau side of the engine's script API.
 --
 -- 1. The call protocol: Rust functions return values normally, or SIGNAL followed by
 --    (1, message, level) to raise a string error (level 1: the position of the script line that
 --    called the engine function, 0: none) or (2) to yield the calling coroutine (the Rust side has
---    already registered its resumption). `wrap` turns such a function into a script function.
+--    already registered its resumption). EngineFunction turns such a function into a script function.
 -- 2. typeof with registered proxy types.
--- 3. Script libraries over Lune's datatypes (port of runtime/engine/datatypes.luau ScriptLibrary,
---    constructor overrides and extras) and the small proxy types datatypes.luau implements in Luau
---    (Faces, Axes, Path2DControlPoint, parameter objects).
--- 4. Pieces of the shared global environment that are plain Luau (runtime/engine/globals.luau).
+-- 3. Script libraries over Lune's datatypes (constructor overrides and extras) and the small proxy
+--    types implemented in Luau (Faces, Axes, Path2DControlPoint, parameter objects).
+-- 4. Pieces of the shared global environment that are plain Luau.
 
 local R, Roblox = ...
 local SIGNAL, EngineFunction = R.SIGNAL, R.EngineFunction -- (EngineFunction: a script's engine function, lua/cfunction.rs)
@@ -18,50 +17,6 @@ local error = error
 local select = select
 local yield = coroutine.yield
 local NativeTypeof = typeof
-
--- (exactly the values the engine function returned: one that returns nothing returns no values, as Roblox's do,
--- `select("#", Instance.ClearAllChildren(Part))` is 0)
-local function Pass(...)
-	local First = ...
-	if First == SIGNAL then
-		local _, Kind, Message, Level = ...
-		if Kind == 1 then
-			if Level == 0 then
-				error(Message, 0)
-			end
-			-- 1 = Pass, 2 = the wrapper, 3 = its caller
-			error(Message, Level + 2)
-		end
-		return yield()
-	end
-	return ...
-end
-
-local function Wrap(Function)
-	return function(...)
-		return Pass(Function(...))
-	end
-end
-
--- Instance __index / __newindex: fixed-arity Rust functions returning (value, message, level)
-local function WrapIndex(Function)
-	return function(Self, Key)
-		local Value, Message, Level = Function(Self, Key)
-		if Message then
-			error(Message, if Level == 0 then 0 else Level + 1)
-		end
-		return Value
-	end
-end
-
-local function WrapNewIndex(Function)
-	return function(Self, Key, Value)
-		local Message, Level = Function(Self, Key, Value)
-		if Message then
-			error(Message, if Level == 0 then 0 else Level + 1)
-		end
-	end
-end
 
 -- typeof
 
@@ -119,11 +74,11 @@ end
 
 local Color3 = Datatypes.Color3
 local Vector2 = Datatypes.Vector2
-local ToLune, ToNative, In, Out, VectorLibraries, VectorLibrary = R.Vector3(R, Datatypes, NativeTypeof) -- (lua/vector3.luau)
+local VectorLibrary = R.Vector3(R, NativeTypeof) -- (lua/vector3.luau)
 local UDim = Datatypes.UDim
 local UDim2 = Datatypes.UDim2
 
--- Lune's two-value sequence constructors reuse the first value for the end keypoint (this block keeps its 12 lines: traces name the lines below)
+-- Lune's two-value sequence constructors reuse the first value for the end keypoint
 do
 	local LuneColorSequence, LuneNumberSequence = Datatypes.ColorSequence, Datatypes.NumberSequence
 	local function Within(C) -- (from colours a client keeps each component within 0 to 1, NaN as it is: Roblox 0.747)
@@ -196,19 +151,9 @@ local function Int32(Value)
 	return if Number >= 0 then math.floor(Number) else math.ceil(Number)
 end
 
-local function VectorParts(Value)
-	if NativeTypeof(Value) == "vector" then
-		return Value.x, Value.y, Value.z
-	end
-	return Value.X, Value.Y, Value.Z
-end
-
 -- CFrame has no override here: Lune's CFrame takes and returns native vectors itself (vendor patch:
 -- VectorArg, native_vector; CFrame.new(from, to) looks at the target), so a script's CFrame math
 -- runs as native code, as in Roblox, and the library wrapper below only translates its errors.
--- (These comment lines stand where the CFrame.new override was: the prelude's line numbers, which
--- script error traces name, stay as they were.)
---
 --
 -- The other overrides pass a default or clamp what Lune's constructors would reject or wrap
 -- (Float, Int32; the Roblox rules are in the constructors test of lua/datatype_tests.rs):
@@ -265,37 +210,13 @@ local LibraryExtras = {
 			return Color:ToHSV()
 		end,
 	},
-	Vector3 = {
-		FromNormalId = function(Item)
-			local Name = EnumItemName(Item)
-			local Directions = {
-				Right = vector.create(1, 0, 0),
-				Left = vector.create(-1, 0, 0),
-				Top = vector.create(0, 1, 0),
-				Bottom = vector.create(0, -1, 0),
-				Back = vector.create(0, 0, 1),
-				Front = vector.create(0, 0, -1),
-			}
-			return Directions[Name or ""] or vector.zero
-		end,
-		FromAxis = function(Item)
-			local Name = EnumItemName(Item)
-			return if Name == "X" then vector.create(1, 0, 0) elseif Name == "Y" then vector.create(0, 1, 0) elseif Name == "Z" then vector.create(0, 0, 1) else vector.zero
-		end,
-	},
-	CFrame = {
-		lookAlong = function(...) -- (what it was given: an up passed as nil is no Vector3, none is the default)
-			return Datatypes.CFrame.lookAlong(...)
-		end,
-	},
 	BrickColor = {
 		Random = function()
 			return Datatypes.BrickColor.random()
 		end,
 	},
 }
-LibraryExtras.Vector3.fromNormalId = LibraryExtras.Vector3.FromNormalId
-LibraryExtras.Vector3.fromAxis = LibraryExtras.Vector3.FromAxis; for Key, Value in VectorLibrary do ConstructorOverrides.Vector3[Key] = Value end -- (native zero, one, axes, min, max)
+for Key, Value in VectorLibrary do ConstructorOverrides.Vector3[Key] = Value end -- (native zero, one, axes, min, max)
 
 local ScriptLibraries, EngineNames = {}, { PhysicalProperties = { new = "newPhysicalPropertiesWithClampedMsgClosure" } } -- (a client's name: engine_functions.luau)
 
@@ -307,7 +228,6 @@ local function ScriptLibrary(Name)
 	local Library = Datatypes[Name]
 	local Extras = LibraryExtras[Name] or {}
 	local Overrides = ConstructorOverrides[Name] or {}
-	local Wrapped, Converts = {}, VectorLibraries[Name]
 	local function Resolve(_, Key)
 		local Value = Overrides[Key]
 		if Value ~= nil then
@@ -320,21 +240,15 @@ local function ScriptLibrary(Name)
 		if type(Value) ~= "function" then
 			return Value
 		end
-		local Cached = Wrapped[Key]
-		if Cached == nil then
-			Cached = if Converts then function(...) return Out(PassResults(Key, pcall(Value, In(...)))) end else function(...)
-				return PassResults(Key, pcall(Value, ...))
-			end
-			Cached = EngineFunction(Key, true, true, Cached); Wrapped[Key] = Cached
-		end
-		return Cached
+		return EngineFunction(Key, true, true, function(...)
+			return PassResults(Key, pcall(Value, ...))
+		end)
 	end
 	-- A library is a frozen plain table holding its members as keys, with no metatable, as in a client (Studio 0.750):
 	-- pairs, next and rawget find every member (`for k, v in pairs(BrickColor)` gives its 13, `rawget(Vector3, "new")` is
 	-- Vector3.new), getmetatable is nil, and an assignment is "attempt to modify a readonly table" (also Studio 0.747,
 	-- datatype_errors.luau). Its members are what the lazy lookup answered before: Lune's library, the extras and the
 	-- overrides, an override first. (A script that copies a library with `for k, v in Library` gets every member.)
-	-- (The block keeps the line count it had, so the prelude's line numbers, which error traces name, stay as they were.)
 	local Result = {}
 	for _, Source in { Library, Extras, Overrides } do
 		for Key in Source do
@@ -343,9 +257,6 @@ local function ScriptLibrary(Name)
 			end
 		end
 	end
-	--
-	--
-	--
 	table.freeze(Result)
 	ScriptLibraries[Name] = Result
 	return Result
@@ -451,25 +362,11 @@ local Axes = FlagSet("Axes", { "X", "Y", "Z", "Top", "Bottom", "Left", "Right", 
 	return {}
 end, { "X", "Y", "Z" })
 
--- datatypes.luau replaces Lune's Faces / Axes with these before the script libraries wrap them
+-- These replace Lune's Faces / Axes before the script libraries wrap them
 Datatypes.Faces = Faces
 Datatypes.Axes = Axes
 
 local Path2DControlPoint = {}
--- (Path2DControlPoint.new and its values are defined below the traced functions, beside the other
--- additions; these lines keep the count of the ones that built it here: r-interface's golden traces record
--- prelude line numbers.)
---
---
---
---
---
---
---
---
---
---
---
 
 local function ParamsType(TypeName, Defaults, ReadOnly, Meta, Casts) -- (Defaults has every member; its key, quoted, for any other key; Casts a member's write)
 	return {
@@ -498,7 +395,7 @@ local function InertLibrary(TypeName)
 	}
 end
 
--- Shared environment pieces (globals.luau)
+-- Shared environment pieces
 
 local function MakeStubTree(Name)
 	local Cache = {}
@@ -578,8 +475,7 @@ Utf8Table.graphemes = function(Text, First, Last)
 end
 -- (Rust, lua/normalize.rs: nfc composes each code point with the one before it in the output only, nfd writes full
 -- canonical decompositions in place, unordered, a U+0000 after a singleton's; measured in a 0.747 client and server,
--- tools/parity/probes/utf8_normalize.luau. As many lines as the identity stubs had: the lines below keep their
--- numbers, which tracebacks through the prelude record)
+-- tools/parity/probes/utf8_normalize.luau)
 Utf8Table.nfcnormalize = EngineFunction("nfcnormalize", false, false, R.NfcNormalize); Utf8Table.graphemes = EngineFunction("graphemes", false, true, Utf8Table.graphemes)
 Utf8Table.nfdnormalize = EngineFunction("nfdnormalize", false, false, R.NfdNormalize)
 
@@ -610,49 +506,16 @@ local Task = {
 	-- (a parallel handler's thread leaves the phase: actors.rs)
 	synchronize = EngineFunction("synchronize", false, false, R.Synchronize),
 	desynchronize = EngineFunction("desynchronize", false, false, R.Desynchronize),
-	--
-	--
-	--
-	--
-	--
-	--
-	--
-	--
-	--
-	--
 }
 
 -- (wait and Wait: lua/globals.rs, over ScheduleLegacyWait)
 local LegacyWait = ScheduleLegacyWait
---
---
 
 local function Traceback(Thread)
 	return debug.traceback(Thread)
 end
 
--- print / warn (output.luau Stringify)
-local Output, MarkSharedTable = R.Output, R.MarkSharedTable
-local function Stringify(...)
-	local Count = select("#", ...)
-	local Parts = table.create(Count)
-	for Index = 1, Count do
-		local Value = select(Index, ...)
-		if NativeTypeof(Value) == "SharedTable" then
-			MarkSharedTable(Value) -- (a SharedTable printed or warned is marked, as a client's is: lua/shared_table.rs `Shared::mark`)
-		end
-		Parts[Index] = tostring(Value)
-	end
-	return table.concat(Parts, " ")
-end
-local function Print(...)
-	Output("print", Stringify(...))
-end
-local function Warn(...)
-	Output("warn", Stringify(...))
-end
-
--- require (modules.luau Require): the Rust side keeps the module records and runs a module's chunk on a thread of its own
+-- require: the Rust side keeps the module records and runs a module's chunk on a thread of its own
 -- (modules.rs require_run), as a client does; a module may yield while it loads. RequireBegin answers
 --   0, value            the module's (cached) result
 --   1, message, level   an error (level 1: the requiring script's line, 0: none)
@@ -703,21 +566,6 @@ end
 
 -- (a script's environment, and an Actor's _G: lua/modules.rs environment_in; the scripts' one require: lua/builtins.rs
 -- require_function, over RequireBegin and RequireRun as Require is)
---
---
---
---
---
---
---
---
---
---
---
---
---
---
---
 
 -- RaycastParams / OverlapParams, as a 0.747 playing client and server take them (tools/parity/probes/query_params.luau;
 -- below the traced functions: r-interface's goldens record prelude lines). The queries read what is stored through ParamsData, one
@@ -990,7 +838,6 @@ end
 -- coroutine.create / wrap make a thread, which Studio charges the script for as task.spawn does (cost.rs THREAD): C functions
 -- of the engine's own over the VM's (lua/builtins.rs coroutine_function, set by lua/globals.rs)
 local Coroutine = table.clone(coroutine)
---
 
 -- tostring of the parameter objects as a playing client prints them (Studio 0.744): Roblox's fields in its order, an
 -- instance list as {Name} for one instance and {N instances...} for more, a list of enum items as their values joined by
@@ -1197,7 +1044,7 @@ end
 local ResultMembers = { Instance = true, Position = true, Normal = true, Distance = true, Material = true }
 local ResultData = setmetatable({}, { __mode = "k" })
 local function Digits9(Vector)
-	local X, Y, Z = VectorParts(Vector)
+	local X, Y, Z = Vector.x, Vector.y, Vector.z
 	return `{string.format("%.9g", X)}, {string.format("%.9g", Y)}, {string.format("%.9g", Z)}`
 end
 local ResultMeta = {
@@ -1683,18 +1530,10 @@ return {
 	ProxyFields = ProxyFields,
 	ProxyFromFields = ProxyFromFields,
 	CopyProxy = CopyProxy,
-	Wrap = Wrap,
-	WrapIndex = WrapIndex,
-	WrapNewIndex = WrapNewIndex,
-	Pass = Pass,
-	Typeof = Typeof,
 	Register = Register,
 	TypeRegistry = Registry,
-	Proxy = Proxy,
 	ScriptLibrary = ScriptLibrary,
 	Datatypes = Datatypes,
-	Faces = Faces,
-	Axes = Axes,
 	Path2DControlPoint = EngineLibrary(Path2DControlPoint),
 	Path2DPoints = Path2DPoints,
 	RaycastParams = EngineLibrary(FilterParamsType("RaycastParams", { FilterDescendantsInstances = {}, IgnoreWater = false, RespectCanCollide = false, CollisionGroup = "Default",
@@ -1719,13 +1558,7 @@ return {
 	Task = Task,
 	LegacyWait = LegacyWait,
 	Traceback = Traceback,
-	VectorParts = VectorParts,
-	GetEnumItem = GetEnumItem,
-	Print = Print,
-	Warn = Warn,
-	Stringify = Stringify,
 	Require = Require,
-	--
 	CallBody = CallBody,
 	CapabilityOrder = CapabilityOrder,
 	CapabilityMask = CapabilityMask,

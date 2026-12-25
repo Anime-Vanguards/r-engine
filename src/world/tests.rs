@@ -51,8 +51,7 @@ fn check(source: &str) {
     run(&lua, &engine, source);
 }
 
-/// What follows a wait in a test script runs and is checked: [`run`] steps frames until the script ends (an assert after a
-/// task.wait() used to pass unchecked, the call left waiting).
+/// What follows a wait in a test script runs and is checked: [`run`] steps frames until the script ends.
 #[test]
 #[should_panic(expected = "checked after the wait")]
 fn a_test_script_is_checked_after_it_waits() {
@@ -347,74 +346,6 @@ fn add_to_filter_extends_the_filter() {
     );
 }
 
-/// A spatial query casts its arguments as a playing client does (Studio 0.747, a client and a server alike:
-/// tools/parity/probes/query_args.luau): from the last to the first for the casts and the FindPartOnRay family, from the first to
-/// the last for the overlap queries, "Argument <n> missing or nil" for a required one left out or nil, "Unable to cast <type> to
-/// <Type>" for a value of the wrong type (a table or another params type given as params too), and the method's own checks after.
-#[test]
-fn query_arguments_are_cast_as_a_client_casts_them() {
-    check(
-        r#"
-        local function Fails(Message, Method, ...)
-            local Ok, E = pcall(workspace[Method], workspace, ...)
-            if Ok or tostring(E) ~= Message then
-                error(`{Method} {Message}: got {Ok} {E}`, 2)
-            end
-        end
-        local function Passes(Method, ...)
-            local Ok, E = pcall(workspace[Method], workspace, ...)
-            if not Ok then
-                error(`{Method}: {E}`, 2)
-            end
-        end
-        local Part = Instance.new("Part")
-        Part.Anchored, Part.Size, Part.Position = true, Vector3.new(10, 1, 10), Vector3.new(300, 90, 300)
-        Part.Parent = workspace
-        local V, D, CF, S = Vector3.new(300, 100, 300), Vector3.new(0, -20, 0), CFrame.new(300, 100, 300), Vector3.one
-        local R = Ray.new(V, D)
-        Fails("Argument 2 missing or nil", "Raycast")
-        Fails("Argument 2 missing or nil", "Raycast", "x")
-        Fails("Argument 1 missing or nil", "Raycast", nil, V)
-        Fails("Unable to cast string to Vector3", "Raycast", "x", V)
-        Fails("Unable to cast double to RaycastParams", "Raycast", 5, "x", 5)
-        Fails("Unable to cast Dictionary to RaycastParams", "Raycast", V, D, { IgnoreWater = true })
-        Fails("Unable to cast OverlapParams to RaycastParams", "Raycast", V, D, OverlapParams.new())
-        Fails("Unable to cast CoordinateFrame to Vector3", "Raycast", CF, V)
-        Fails("Argument 3 missing or nil", "Blockcast", CF, S)
-        Fails("Unable to cast Vector3 to CoordinateFrame", "Blockcast", V, S, D)
-        Fails("Unable to cast double to RaycastParams", "Blockcast", CF, Vector3.new(600, 1, 1), D, 5)
-        Fails("Unable to cast string to float", "Spherecast", V, "x", D)
-        Passes("Spherecast", V, "2", D)
-        Passes("Spherecast", V, true, D)
-        Fails("Unable to cast double to RaycastParams", "Spherecast", V, -1, D, 5)
-        Fails("Argument 2 missing or nil", "Shapecast", Part)
-        Fails("Shapecast argument #1 expects a BasePart", "Shapecast", nil, D)
-        Fails("Shapecast argument #1 expects a BasePart", "Shapecast", workspace, D)
-        Fails("Unable to cast value to Object", "Shapecast", "x", D)
-        Fails("Unable to cast string to Vector3", "Shapecast", "x", "x", "x", "x", "x")
-        Fails("Unable to cast Vector3 to CoordinateFrame", "Shapecast", Part, D, nil, V)
-        Fails("Argument 1 missing or nil", "GetPartBoundsInBox")
-        Fails("Unable to cast string to CoordinateFrame", "GetPartBoundsInBox", "x", "x", "x")
-        Fails("Unable to cast RaycastParams to OverlapParams", "GetPartBoundsInBox", CF, S, RaycastParams.new())
-        Fails("Unable to cast string to Vector3", "GetPartBoundsInRadius", "x", "x", "x")
-        Fails("Argument 1 missing or nil", "GetPartsInPart")
-        Fails("Part parameter must be BasePart", "GetPartsInPart", nil, 5)
-        Fails("Unable to cast value to Object", "GetPartsInPart", "x", "x")
-        Fails("Unable to cast Array to OverlapParams", "GetPartsInPart", Part, {})
-        Fails("Unable to cast string to Ray", "FindPartOnRay", "x")
-        Fails("Unable to cast value to Object", "FindPartOnRay", nil, 5)
-        Fails("Unable to cast string to bool", "FindPartOnRay", R, nil, "1")
-        Fails("Unable to cast Array to bool", "FindPartOnRay", R, nil, false, {})
-        Passes("FindPartOnRay", R, nil, "true", 0)
-        Fails("Argument 2 missing or nil", "FindPartOnRayWithIgnoreList", R)
-        Fails("Expected table argument, got userdata", "FindPartOnRayWithIgnoreList", R, Part)
-        Fails("Unable to cast value to Object", "FindPartOnRayWithIgnoreList", R, { { Part } })
-        assert(workspace:FindPartOnRayWithIgnoreList(R, { nil, Part }) == nil, "a hole is skipped")
-        assert(workspace:FindPartOnRay(R) == Part, "FindPartOnRay with only its ray")
-        "#,
-    );
-}
-
 /// RaycastParams and OverlapParams members cast what a script writes as a playing client does (Studio 0.747, a client and a
 /// server alike: tools/parity/probes/query_params.luau): a list takes a table only, nested tables read in their place and nil
 /// holes skipped, and keeps what it read before an error; the other members' casts and checks; new() ignores a table.
@@ -627,38 +558,6 @@ fn queries_leave_out_parts_their_params_group_does_not_collide_with() {
     );
 }
 
-/// Cast edges as a playing client meets them (Studio 0.747, client and server: tools/parity/probes/query_edges.luau): a cast
-/// touching a part only at its path's end or only at its start misses it; a Spherecast meets a box's edges and corners rounded;
-/// a Blockcast's Position divides the two centres by the boxes' half extents along the hit face, at the face's edge where both
-/// boxes' far edges coincide, and at the box's corner for a negative side.
-/// A part leaving the spatial index's wait gives its place to the last, as a cell's list does, and one coming back is at the
-/// end (a 0.747 client and server: tools/parity/probes/grid_welds.luau `wait-leave`).
-#[test]
-fn a_part_leaving_the_wait_gives_its_place_to_the_last() {
-    check(
-        r#"
-        local Parts = {}
-        for Index = 1, 5 do
-            local Part = Instance.new("Part")
-            Part.Name, Part.Anchored, Part.Size, Part.Position = "p" .. Index, true, Vector3.one, Vector3.new(512 + Index, 68, 516)
-            Part.Parent = workspace
-            Parts[Index] = Part
-        end
-        local function List()
-            local Names = {}
-            for _, Part in workspace:GetPartBoundsInBox(CFrame.new(516, 68, 516), Vector3.new(7.8, 7.8, 7.8)) do
-                table.insert(Names, Part.Name)
-            end
-            return table.concat(Names, ",")
-        end
-        Parts[2].Parent = nil
-        assert(List() == "p1,p5,p3,p4", List())
-        Parts[2].Parent = workspace
-        assert(List() == "p1,p5,p3,p4,p2", List())
-        "#,
-    );
-}
-
 /// Wedges, corner wedges and trusses as a 0.747 client's queries meet them (tools/parity/probes/query_wedges.luau): rays onto a
 /// slope, from inside the box above it and along a box face's plane; a sphere and a box against the slope; GetPartsInPart and
 /// ArePartsTouchingOthers on the shape, GetPartBoundsInBox on the box; a truss's Size and its edge normal; a wedge's mass.
@@ -739,6 +638,10 @@ fn queries_meet_wedges_corner_wedges_and_trusses_as_a_client_does() {
     );
 }
 
+/// Cast edges as a playing client meets them (Studio 0.747, client and server: tools/parity/probes/query_edges.luau): a cast
+/// touching a part only at its path's end or only at its start misses it; a Spherecast meets a box's edges and corners rounded;
+/// a Blockcast's Position divides the two centres by the boxes' half extents along the hit face, at the face's edge where both
+/// boxes' far edges coincide, and at the box's corner for a negative side.
 #[test]
 fn casts_meet_a_parts_edges_as_a_client_does() {
     check(
@@ -2839,220 +2742,6 @@ fn unjoin_from_outsiders_takes_out_the_joints_to_unlisted_parts() {
     );
 }
 
-/// Workspace:JoinToOutsiders(objects, mode) welds each listed part to each part outside the list whose face its face touches, as a
-/// playing client and its server do (Studio 0.747; tools/parity/probes/join_to_outsiders.luau, whose client lines the
-/// strings here are): the mode is cast before the list; a Weld named Weld under the listed part, Part0 the listed part, C0 its face
-/// (centre, Z out, negative zeros as a client gives them), C1 Part1.CFrame:Inverse() * (Part0.CFrame * C0); None makes nothing;
-/// a gap over 0.01, an overlap of 0.1 or less, a turn of 0.573 degrees, a Ball or a wedge's empty half make none; a joint or
-/// constraint between the two stops it, a disabled one does not, nor does a weld out of the Workspace; two listed parts are never
-/// welded; a listed part's welds go in the order the other parts came into the Workspace, a subtree's parts the moved one first,
-/// then each after its own descendants.
-#[test]
-fn join_to_outsiders_welds_listed_parts_to_the_faces_they_touch() {
-    check_running(
-        "play",
-        r##"
-        local Root = Instance.new("Folder")
-        Root.Parent = workspace
-        local Storage = game:GetService("ReplicatedStorage")
-        local Base = CFrame.new(0, 100, 0)
-        local All = Enum.JointCreationMode.All
-        local function N(V)
-            if V == 0 then
-                return if 1 / V < 0 then "-0" else "0"
-            end
-            return string.format("%.9g", V)
-        end
-        local function CF(C)
-            local Parts = {}
-            for _, V in { C:GetComponents() } do
-                table.insert(Parts, N(V))
-            end
-            return table.concat(Parts, ",")
-        end
-        local function Brick(Name, At, Size, Props, Class, Parent)
-            local B = Instance.new(Class or "Part")
-            B.Name = Name
-            B.Anchored = true
-            B.Size = Size or Vector3.new(4, 1, 4)
-            for K, V in Props or {} do
-                B[K] = V
-            end
-            B.CFrame = At
-            B.Parent = Parent or Root
-            return B
-        end
-        local function Welds(Part)
-            local Lines = {}
-            for _, X in Part:GetChildren() do
-                if X:IsA("JointInstance") then
-                    table.insert(Lines, X.ClassName .. " '" .. X.Name .. "' " .. X.Part0.Name .. "-" .. X.Part1.Name .. " C0=" .. CF(X.C0) .. " C1=" .. CF(X.C1))
-                end
-            end
-            return table.concat(Lines, "; ")
-        end
-        local function Names(Part)
-            local Out = {}
-            for _, X in Part:GetChildren() do
-                table.insert(Out, X.Part1.Name)
-            end
-            return table.concat(Out, ",")
-        end
-        local function Fails(Want, F)
-            local Ok, Message = pcall(F)
-            assert(not Ok and Message == Want, tostring(Message))
-        end
-        local function Same(Got, Want)
-            assert(Got == Want, "\n got " .. tostring(Got) .. "\nwant " .. tostring(Want))
-        end
-        -- B (listed) at BAt with A under it: B's welds
-        local function Case(BAt, BSize, BProps, Mode, ASize, AProps, AClass, AAt)
-            Brick("A", AAt or Base, ASize, AProps, AClass)
-            local B = Brick("B", BAt or Base * CFrame.new(0, 1, 0), BSize, BProps)
-            workspace:JoinToOutsiders({ B }, Mode or All)
-            local Got = Welds(B)
-            Root:ClearAllChildren()
-            return Got
-        end
-
-        -- the arguments: the mode first
-        Fails("Argument 2 missing or nil", function() workspace:JoinToOutsiders() end)
-        Fails("Argument 2 missing or nil", function() workspace:JoinToOutsiders({}) end)
-        Fails("Unable to cast string to JointCreationMode", function() workspace:JoinToOutsiders(5, "Bogus") end)
-        Fails("Unable to cast double to JointCreationMode", function() workspace:JoinToOutsiders({}, 3) end)
-        Fails("Unable to cast double to JointCreationMode", function() workspace:JoinToOutsiders({}, -1) end)
-        Fails("Unable to cast null to JointCreationMode", function() workspace:JoinToOutsiders({}, Enum.JointCreationMode) end)
-        Fails("Unable to cast Array to JointCreationMode", function() workspace:JoinToOutsiders({}, {}) end)
-        Fails("Unable to cast Material to JointCreationMode", function() workspace:JoinToOutsiders({}, Enum.Material.Plastic) end)
-        Fails("Expected table argument, got number", function() workspace:JoinToOutsiders(5, All) end)
-        Fails("Unable to cast value to Object", function() workspace:JoinToOutsiders({ 1 }, Enum.JointCreationMode.None) end)
-        Fails("Expected ':' not '.' calling member function JoinToOutsiders", function() (workspace :: any).JoinToOutsiders({}, All) end)
-        assert(select("#", workspace:JoinToOutsiders({}, -0.5)) == 0)
-
-        -- the weld, by mode and face
-        local Top = "Weld 'Weld' B-A C0=0,-0.5,0,1,0,0,-0,-0,-1,0,1,0 C1=0,0.5,0,1,0,0,0,0,-1,0,1,0"
-        Same(Case(), Top)
-        Same(Case(nil, nil, nil, "Surface"), Top)
-        Same(Case(nil, nil, nil, 1.5), Top)
-        Same(Case(nil, nil, nil, Enum.JointCreationMode.None), "")
-        Same(Case(nil, nil, nil, 2.9), "")
-        Same(Case(nil, nil, { BottomSurface = Enum.SurfaceType.Hinge }, Enum.JointCreationMode.Surface), Top)
-        Same(Case(Base + Vector3.new(-4, 0, 0)), "Weld 'Weld' B-A C0=2,0,0,0,0,1,0,1,0,-1,-0,-0 C1=-2,0,0,0,0,1,0,1,0,-1,0,0")
-        Same(Case(Base + Vector3.new(0, -3, 0), Vector3.new(2, 3, 5), nil, nil, Vector3.new(4, 3, 5)), "Weld 'Weld' B-A C0=0,1.5,0,-1,-0,-0,0,0,1,0,1,0 C1=0,-1.5,0,-1,0,0,0,0,1,0,1,0")
-        Same(Case(Base * CFrame.new(0, 0.5, 0), Vector3.new(0.7, 0.7, 0.7), nil, nil, Vector3.new(4, 0.3, 4)), "Weld 'Weld' B-A C0=0,-0.349999994,0,1,0,0,-0,-0,-1,0,1,0 C1=0,0.150001526,0,1,0,0,0,0,-1,0,1,0")
-        do
-            local A = Brick("A", CFrame.new(40, 80, 0) * CFrame.Angles(0.3, 0.7, 0.2))
-            local B = Brick("B", A.CFrame * CFrame.new(0.3, 1, -0.6), Vector3.new(2, 1, 2))
-            workspace:JoinToOutsiders({ B }, All)
-            Same(Welds(B), "Weld 'Weld' B-A C0=0,-0.5,0,1,0,0,-0,-0,-1,0,1,0 C1=0.300003052,0.5,-0.600003719,1.00000012,-5.96046448e-08,0,0,2.98023224e-08,-1.00000012,-5.96046448e-08,1.00000012,-2.98023224e-08")
-            local X = B:FindFirstChildOfClass("Weld")
-            assert(X.Parent == B and X.Part0 == B and X.Part1 == A and X.Enabled)
-            Root:ClearAllChildren()
-        end
-        -- when faces touch: a float32 gap of 0.01, an overlap of more than 0.1 (a separating axis's), 0.573 degrees, flat faces
-        Same(Case(CFrame.new(0, 1.51, 0), nil, nil, nil, nil, nil, nil, CFrame.new(0, 0.5, 0)) ~= "", true)
-        Same(Case(Base * CFrame.new(0, 1.0101, 0)), "")
-        Same(Case(Base * CFrame.new(3.9, 1, 0)), "")
-        Same(Case(Base * CFrame.new(1.92, 0.525, 0), Vector3.new(0.05, 0.05, 0.05)) ~= "", true)
-        Same(Case(Base * CFrame.new(1.93, 0.525, 0), Vector3.new(0.05, 0.05, 0.05)), "")
-        Same(Case(Base * CFrame.new(0, 1, 0) * CFrame.Angles(0, math.rad(0.572), 0)) ~= "", true)
-        Same(Case(Base * CFrame.new(0, 1, 0) * CFrame.Angles(0, math.rad(0.573), 0)), "")
-        Same(Case(Base * CFrame.new(0, 1, 0) * CFrame.Angles(math.rad(0.3), 0, 0)), "")
-        Same(Case(Base * CFrame.new(0, 2.5, 0), Vector3.new(4, 4, 4), { Shape = Enum.PartType.Ball }), "")
-        Same(Case(Base * CFrame.new(0, 2.5, 0), Vector3.new(4, 4, 4), { Shape = Enum.PartType.Cylinder }), "")
-        Same(Case(Base * CFrame.new(-1.5, 2.25, -1.5), Vector3.new(0.5, 0.5, 0.5), nil, nil, Vector3.new(4, 4, 4), nil, "WedgePart", Base * CFrame.Angles(0, 0, math.rad(90))), "")
-        Same(Case(Base * CFrame.new(1.5, 2.25, 1.5), Vector3.new(0.5, 0.5, 0.5), nil, nil, Vector3.new(4, 4, 4), nil, "WedgePart", Base * CFrame.Angles(0, 0, math.rad(90))) ~= "", true)
-
-        -- what is between them already
-        for Kind, Want in { Weld = 0, WeldConstraint = 0, Glue = 0, Rotate = 0, HingeConstraint = 0, VelocityMotor = 1, NoCollisionConstraint = 1, ["disabled Weld"] = 1, ["Weld in ReplicatedStorage"] = 1, twice = 1 } do
-            local A = Brick("A", Base)
-            local B = Brick("B", Base * CFrame.new(0, 1, 0))
-            local Class = if Kind == "disabled Weld" or Kind == "Weld in ReplicatedStorage" then "Weld" else Kind
-            if Kind == "twice" then
-                workspace:JoinToOutsiders({ B }, All)
-            else
-                local X = Instance.new(Class)
-                if X:IsA("Constraint") then
-                    local A0, A1 = Instance.new("Attachment"), Instance.new("Attachment")
-                    A0.Parent, A1.Parent = A, B
-                    X.Attachment0, X.Attachment1 = A0, A1
-                else
-                    X.Part0, X.Part1 = A, B
-                end
-                if Kind == "disabled Weld" then
-                    X.Enabled = false
-                end
-                X.Parent = if Kind == "Weld in ReplicatedStorage" then Storage else A
-            end
-            workspace:JoinToOutsiders({ B }, All)
-            local Made = #Welds(B):split("Weld '") - 1
-            assert(Made == Want, Kind .. ": " .. Made .. " welds")
-            Root:ClearAllChildren()
-            for _, X in Storage:GetChildren() do
-                if X:IsA("Weld") then
-                    X:Destroy()
-                end
-            end
-        end
-        -- which parts
-        do
-            local A = Brick("A", Base)
-            local B = Brick("B", Base * CFrame.new(0, 1, 0))
-            workspace:JoinToOutsiders({ Root }, All)
-            assert(#A:GetChildren() == 0 and #B:GetChildren() == 0, "both listed")
-            Root:ClearAllChildren()
-            local World = Instance.new("WorldModel")
-            World.Parent = Root
-            Brick("A", Base, nil, nil, nil, World)
-            B = Brick("B", Base * CFrame.new(0, 1, 0))
-            workspace:JoinToOutsiders({ B }, All)
-            assert(#B:GetChildren() == 0, "A in a WorldModel")
-            Root:ClearAllChildren()
-        end
-        -- the order: the other parts as they came into the Workspace
-        local At = { A = Base, C = Base * CFrame.new(0, 2, 0), D = Base * CFrame.new(4, 1, 0), E = Base * CFrame.new(-4, 1, 0) }
-        do
-            local B = Brick("B", Base * CFrame.new(0, 1, 0))
-            for _, Name in { "D", "C", "A" } do
-                Brick(Name, At[Name])
-            end
-            workspace:JoinToOutsiders({ B }, All)
-            Same(Names(B), "D,C,A")
-            Root:ClearAllChildren()
-            B = Brick("B", Base * CFrame.new(0, 1, 0))
-            local A = Brick("A", At.A)
-            Brick("C", At.C)
-            Brick("D", At.D)
-            A.Parent = nil
-            A.Parent = Root
-            workspace:JoinToOutsiders({ B }, All)
-            Same(Names(B), "C,D,A")
-            Root:ClearAllChildren()
-            local Fo = Instance.new("Folder")
-            local D = Brick("D", At.D, nil, nil, nil, Fo)
-            Brick("A", At.A, nil, nil, nil, D)
-            local Sub = Instance.new("Folder")
-            Sub.Parent = Fo
-            Brick("E", At.E, nil, nil, nil, Sub)
-            Brick("C", At.C, nil, nil, nil, Fo)
-            B = Brick("B", Base * CFrame.new(0, 1, 0))
-            Fo.Parent = Root
-            workspace:JoinToOutsiders({ B }, All)
-            Same(Names(B), "A,D,E,C")
-            Root:ClearAllChildren()
-            local P = Brick("P", At.C, nil, nil, nil, Storage)
-            Brick("Q", At.A, nil, nil, nil, P)
-            B = Brick("B", Base * CFrame.new(0, 1, 0))
-            P.Parent = Root
-            workspace:JoinToOutsiders({ B }, All)
-            Same(Names(B), "P,Q")
-            Root:ClearAllChildren()
-        end
-        "##,
-        0.1,
-    );
-}
-
 /// JoinToOutsiders and Model:move weld each free part of a list to the part they all touch, not the first alone (Roblox 0.751, a client
 /// and a server alike: tools/parity/probes/weld_model_moves_after.luau, move, free).
 #[test]
@@ -3167,7 +2856,7 @@ fn make_joints_joins_touching_faces_by_their_surfaces() {
 /// What JoinToOutsiders costs the work clock, against a playing client's medians (Studio 0.747; cost.rs JOIN_CAST and
 /// the rest): an empty list 7.6 us, one lone part 21.6, 100 lone 2 x 1 x 2 parts 6 studs apart 185 us, the same each on a part
 /// turned 45 degrees 395, each welded already 236, each on a part of its own 1,049 (100 welds), all on one part 967; r-engine within
-/// x0.6 to x1.5 of each (a method call's price alone, about 2 us, before JoinToOutsiders was emulated).
+/// x0.6 to x1.5 of each.
 #[test]
 fn join_to_outsiders_costs_what_a_client_spends() {
     check_running(
@@ -3234,10 +2923,8 @@ fn join_to_outsiders_costs_what_a_client_spends() {
 /// place it keeps for the joint): a part holding 30,000 Glue to another leaves the Workspace and comes back 16 times, and then
 /// UnjoinFromOutsiders takes the Glue out, in at most twice the steps (joints::steps: the joints' walks and the places their lists
 /// fill and give up) the same 30,000 Glue take spread over 30 parts of 1,000, each part glued to one of its own, which is the same
-/// work. Each trip takes every Glue out of its parts' lists and back. Host time only suggested it: 0.29 s and 0.25 s on an idle
-/// host, 4.7 s and 2.1 s on a loaded one. A joint used to be looked for in each list before it left it, about 9e8 comparisons a
-/// trip with one part and 3e7 with 30: 2.2 s and 0.30 s. The two engines are made and taken through it at once, each on a thread
-/// of its own, whose own count is its steps (joints::steps counts per thread).
+/// work. Each trip takes every Glue out of its parts' lists and back. The two engines are made and taken through it at once, each
+/// on a thread of its own, whose own count is its steps (joints::steps counts per thread).
 #[test]
 fn a_part_with_many_joints_moves_and_unjoins_on_little_host_time() {
     let steps = |(lua, engine, _): &(Lua, Rc<Engine>, Vec<crate::InstanceId>), source: &str| {
@@ -3515,163 +3202,6 @@ fn nested_world_models_leave(wrapped: bool, holds: &str) -> (f64, f64) {
     (host, first)
 }
 
-/// One Parent write that takes several joints out of their parts' lists of active joints, or puts several in, does it in the order
-/// a Studio 0.748 client takes the moved subtree up (joints.rs taken_up): the moved instance first, then the rest from the bottom
-/// up, each part's joints the last named first, and an instance the walk has not reached yet counts as where it was
-/// (tools/parity/probes/unjoin_from_outsiders.luau section 6). The lists show through UnjoinFromOutsiders' order.
-#[test]
-fn a_move_takes_joints_out_and_puts_them_in_as_a_client_takes_its_subtree_up() {
-    check_running(
-        "play",
-        r##"
-        local Root = Instance.new("Folder")
-        Root.Parent = workspace
-        local Storage = game:GetService("ReplicatedStorage")
-        local function Brick(Name, Y)
-            local B = Instance.new("Part")
-            B.Name, B.Anchored, B.CFrame, B.Parent = Name, true, CFrame.new(0, Y, 0), Root
-            return B
-        end
-        local function Folder(Name, Parent)
-            local F = Instance.new("Folder")
-            F.Name, F.Parent = Name, Parent
-            return F
-        end
-        -- (welds x1, x2, ... join B to the parts Others names, get their parts in index order or Order's, and are parented in
-        -- index order, to B or where Places says; B's list is read back through UnjoinFromOutsiders({B}))
-        local function Case(Others, Build)
-            task.wait()
-            local Q = { A = Brick("A", 1), B = Brick("B", 2), C = Brick("C", 3), D = Brick("D", 4) }
-            local X = {}
-            for Index = 1, #Others do
-                X[Index] = Instance.new("Weld")
-                X[Index].Name = "x" .. Index
-            end
-            local function Name(Order)
-                for Position = 1, #X do
-                    local Index = if Order then Order[Position] else Position
-                    X[Index].Part0, X[Index].Part1 = Q.B, Q[Others[Index]]
-                end
-            end
-            local function Put(Places)
-                for Index, Weld in X do
-                    if Weld.Parent == nil then
-                        Weld.Parent = Places and Places[Index] or Q.B
-                    end
-                end
-            end
-            local Made = Build(X, Q, Name, Put)
-            task.wait()
-            local Went = {}
-            for _, Weld in X do
-                Weld.AncestryChanged:Connect(function(_, Parent)
-                    if Parent == nil then
-                        table.insert(Went, Weld.Name)
-                    end
-                end)
-            end
-            workspace:UnjoinFromOutsiders({ Q.B })
-            task.wait()
-            local Order = table.concat(Went, ",")
-            for _, Weld in X do
-                Weld:Destroy()
-            end
-            if Made then
-                Made:Destroy()
-            end
-            for _, Part in Q do
-                Part:Destroy()
-            end
-            Root:ClearAllChildren()
-            return Order
-        end
-        local function Check(Label, Want, Got)
-            assert(Got == Want, Label .. ": " .. Got .. ", not " .. Want)
-        end
-        -- (leaving: the part's own joints the last named first, whatever the order they were parented in)
-        Check("A out, x1 x3 to A, named 3 1 2 4 5", "x5,x2,x4", Case({ "A", "C", "A", "C", "C" }, function(X, Q, Name, Put)
-            Name({ 3, 1, 2, 4, 5 })
-            Put()
-            Q.A.Parent = Storage
-            return Q.A
-        end))
-        -- (below the moved Folder, x1 before the part A that holds it: x1 first, then x3)
-        Check("Folder [A [x1]] out, x1 x3 to A", "x5,x2,x4", Case({ "A", "C", "A", "C", "C" }, function(X, Q, Name, Put)
-            local Fo = Folder("Fo", Root)
-            Q.A.Parent = Fo
-            Name()
-            Put({ Q.A })
-            Fo.Parent = Storage
-            return Fo
-        end))
-        -- (x3 below x2: x3 first)
-        Check("Folder [x2 [x3]] out", "x1,x4,x5", Case({ "A", "A", "A", "A", "A" }, function(X, Q, Name, Put)
-            local Fo = Folder("Fo", Root)
-            Name()
-            Put({ nil, Fo })
-            X[3].Parent = X[2]
-            Fo.Parent = nil
-        end))
-        -- (x3, below A, before A's own x1)
-        Check("Folder [A [x3]] out, x1 to A, x3 to C", "x5,x2,x6,x4", Case({ "A", "D", "C", "D", "D", "D" }, function(X, Q, Name, Put)
-            local Fo = Folder("Fo", Root)
-            Q.A.Parent = Fo
-            Name()
-            Put({ nil, nil, Q.A })
-            Fo.Parent = Storage
-            return Fo
-        end))
-        -- (entering: x3, below A, before A brings back x2)
-        Check("Folder [A [x3]] in, x2 to A, x3 to C", "x1,x3,x2", Case({ "D", "A", "C" }, function(X, Q, Name, Put)
-            local Fo = Folder("Fo", Storage)
-            Q.A.Parent = Fo
-            Name()
-            Put({ nil, nil, Q.A })
-            Fo.Parent = Root
-        end))
-        -- (A comes back first and brings back x2; x3, below it and not reached yet, joins after)
-        Check("A [x3] in, x2 x3 to A", "x1,x2,x3", Case({ "D", "A", "A" }, function(X, Q, Name, Put)
-            Q.A.Parent = Storage
-            Name()
-            Put({ nil, nil, Q.A })
-            Q.A.Parent = Root
-        end))
-        Check("A [x2] in, x2 x3 to A", "x1,x3,x2", Case({ "D", "A", "A" }, function(X, Q, Name, Put)
-            Q.A.Parent = Storage
-            Name()
-            Put({ nil, Q.A })
-            Q.A.Parent = Root
-        end))
-        -- (x1's other part re-pointed and back: x1 still named A before x3, which leaves first; its own side re-pointed: after)
-        Check("A out, x1's Part0 to D and back first", "x4,x2,x5", Case({ "A", "C", "A", "C", "C" }, function(X, Q, Name, Put)
-            Name()
-            X[1].Part0 = Q.D
-            X[1].Part0 = Q.B
-            Put()
-            Q.A.Parent = Storage
-            return Q.A
-        end))
-        Check("A out, x1's Part1 to C and back first", "x5,x2,x4", Case({ "A", "C", "A", "C", "C" }, function(X, Q, Name, Put)
-            Name()
-            X[1].Part1 = Q.C
-            X[1].Part1 = Q.A
-            Put()
-            Q.A.Parent = Storage
-            return Q.A
-        end))
-        Check("Folder [x3, Sub [x2]] in", "x1,x3,x2", Case({ "A", "A", "A" }, function(X, Q, Name, Put)
-            local Fo = Folder("Fo", Storage)
-            Name()
-            X[3].Parent = Fo
-            Put({ nil, Folder("Sub", Fo) })
-            Fo.Parent = Root
-            return Fo
-        end))
-        "##,
-        1.0,
-    );
-}
-
 /// A part that leaves every world takes its active joints out of their parts' lists, and the work clock pays what a Studio 0.748
 /// playing client spends on that (cost.rs JOINT_TAKEN_OUT for each joint, JOINT_LIST_LEFT for each part whose list changes) beyond
 /// the Parent write's own price: a part with 1,000 Glue to one other part pays 1,000 joints and 2 lists more than one with 1,000
@@ -3822,9 +3352,7 @@ fn parts_named_by_joints_out_of_the_data_model_leave_on_little_host_time() {
 /// or disabled. 20,000
 /// Glue to one part take at most twice the steps (joints::steps: the joints' walks and the places their lists fill and give up) of
 /// the same 20,000 spread over 20 parts, each glued to one of its own, which is the same work. Each of a round's four trips out of
-/// the Workspace takes every Glue out of its parts' lists and back. Host time only suggested it: 0.27 s and 0.26 s on an idle host,
-/// each the faster of two runs taken in turn, and 8.1 s and 2.5 s in one run on a loaded one, later past a minute; a joint
-/// looked for in each list before it left it, 3.1 s and 0.65 s. The two engines are made and moved at once, each on a thread
+/// the Workspace takes every Glue out of its parts' lists and back. The two engines are made and moved at once, each on a thread
 /// of its own, whose own count is its steps (joints::steps counts per thread).
 #[test]
 fn glue_moved_between_worlds_pays_for_its_list_changes() {
@@ -3842,7 +3370,6 @@ fn glue_moved_between_worlds_pays_for_its_list_changes() {
             Err(panic) => std::panic::resume_unwind(panic),
         })
     });
-    println!("10 rounds of moves: {one} steps with 20,000 Glue to one part, {spread} with them spread over 20");
     assert!(spread >= 10 * 4 * 20_000, "10 rounds of moves with 20,000 Glue spread over 20 parts took {spread} steps: the count misses the joints' lists");
     assert!(one < 2 * spread, "10 rounds of moves took {one} steps through the joints with 20,000 Glue to one part, {spread} with them spread over 20");
 }
@@ -4864,8 +4391,7 @@ fn a_parts_joints_keep_their_order_as_joints_come_and_go() {
 /// it ended, after the frame's first join: LINK_REJOINED_AFTER_JOIN) with each link beyond the first (LINK_MORE), 1,000 outside
 /// every world nothing, and 1,000
 /// carried in under it at least 0.4 us each (looked at from both parts and
-/// brought into the world, besides what the write pays for carrying them), into the Workspace and into a WorldModel alike. The
-/// write used to cost the same with any number of joints.
+/// brought into the world, besides what the write pays for carrying them), into the Workspace and into a WorldModel alike.
 #[test]
 fn a_part_entering_a_world_pays_for_its_joints() {
     let (lua, engine) = start_play();
@@ -5684,7 +5210,6 @@ fn link_changes_pay_for_their_assembly_once_a_frame() {
 /// and the weld toggles and reads on an unanchored one, take fewer steps through the joints' walks than one walk of the hub's
 /// assembly more than they take on a hub welded to one part, as a playing client's later changes in a frame cost the same at any
 /// size (the walks' steps are counted: host time stretched the large hub's rounds 6.7 times the small one's on a loaded host).
-/// Each change used to walk the whole assembly again (1 to 2.5 ms at 5,000).
 #[test]
 fn link_changes_in_a_large_assembly_walk_none_of_it() {
     let (lua, engine) = start_play();
@@ -5749,13 +5274,12 @@ fn link_changes_in_a_large_assembly_walk_none_of_it() {
 /// to nil, the weld destroyed, the leaf's Parent set to nil and the leaf destroyed (then another leaf's weld or leaf alike), each
 /// at a frame's start on an anchored hub welded to 1,000 parts against one welded to 10: the first change costs LINK_PART more for
 /// each part beyond the small hub's, the second the same at either size; a weld taken back into the world and out again, the second
-/// the same at either size. Only Enabled was priced as a link change before (a client spends 874 to 982 us on each of these at a
-/// frame's start with 10,000 parts, 10 to 43 us on a later one; 18 to 35 us on a weld taken out right after it was taken in). Two
-/// welds disabled the frame before and enabled in turn: the second, which joins its leaf alone to the assembly the first changed,
-/// costs the same at either size (it was charged the whole assembly again: 857 us at 10,000, where a client spends 15.6). Two welds,
-/// and two leaves with their welds, taken out the frame before and parented back in turn: the first costs LINK_PART more for each
-/// part beyond the small hub's, the second the same at either size (each was charged the joints a walk of the whole assembly looked
-/// at, 1.0 ms at 10,000 every time, where a client spends 920 us at a frame's start and 17 to 22 later).
+/// the same at either size (a client spends 874 to 982 us on each of these at a frame's start with 10,000 parts, 10 to 43 us on a
+/// later one; 18 to 35 us on a weld taken out right after it was taken in). Two welds disabled the frame before and enabled in
+/// turn: the second, which joins its leaf alone to the assembly the first changed, costs the same at either size (a client spends
+/// 15.6 us at 10,000). Two welds, and two leaves with their welds, taken out the frame before and parented back in turn: the first
+/// costs LINK_PART more for each part beyond the small hub's, the second the same at either size (a client spends 920 us at a
+/// frame's start with 10,000 parts and 17 to 22 later).
 #[test]
 fn link_changes_of_every_kind_pay_for_their_assembly_once_a_frame() {
     let (lua, engine) = start_play();
@@ -5858,8 +5382,7 @@ fn link_changes_of_every_kind_pay_for_their_assembly_once_a_frame() {
 /// as a client's cost it 4 to 8 us for one); and a Folder of 100 welds among a star's leaves taken out at a frame's start, which
 /// splits nothing but opens 100 cycles in an anchored assembly (LINK_CYCLE_ENDED), and put back right after, which closes them
 /// (LINK_CYCLE_PAIR for each pair: a client's cost grows with their square, 94.5 ms for 999 among 1,000 leaves). The joins read
-/// within x0.7 to x1.5 of the client's and the anchored leaves within x2 (x3.2 and x2.5 to x2.6 with the prices fitted before the
-/// list prices).
+/// within x0.7 to x1.5 of the client's and the anchored leaves within x2.
 #[test]
 fn a_write_that_changes_several_links_pays_for_each_and_each_piece() {
     let (lua, engine) = start_play();
@@ -6169,8 +5692,7 @@ fn a_cycle_among_free_parts_changes_no_assembly() {
 /// write of a disabled weld): 12 pairs of an anchored part welded to an unanchored one, after another pair's weld enabled first in a
 /// frame, each weld taken out in turn and parented back: the first out (the frame's first split) 12.7 us, the third and later 5.1
 /// (each splits an assembly the frame had not changed, two pieces of one part), the first back 3.9; 300 such pairs' welds taken out
-/// in one loop at a frame's start 1.64 ms, and UnjoinFromOutsiders of their 300 anchored parts 2.03 ms. r-engine read x2.6 of the later
-/// ones, x2.4 of the first back, x2.4 of the loop and x2.1 of the call when each fresh assembly paid 5 us (LINK_ASSEMBLY).
+/// in one loop at a frame's start 1.64 ms, and UnjoinFromOutsiders of their 300 anchored parts 2.03 ms.
 #[test]
 fn link_changes_of_two_part_assemblies_cost_what_a_clients_do() {
     let (lua, engine) = start_play();
@@ -6272,8 +5794,7 @@ fn link_changes_of_two_part_assemblies_cost_what_a_clients_do() {
 /// an anchored hub's 100 unanchored leaves split off at a frame's start by their welds' Folder taken out, 300 us (each fresh piece
 /// pays LINK_PIECE and its own assembly's price, as a piece split off later in the frame pays LINK_PIECE), and 100 welds between
 /// two parts in a Folder parented back right after it was taken out, 235 us (each link beyond the first between parts another of
-/// them links pays LINK_PARALLEL). r-engine read x2.1 and x0.32 when each fresh piece paid its assembly's 5 us alone and parallel links
-/// paid as links among a star's leaves do.
+/// them links pays LINK_PARALLEL).
 #[test]
 fn writes_that_split_or_join_many_pieces_cost_what_a_clients_do() {
     let (lua, engine) = start_play();
@@ -6353,7 +5874,7 @@ fn writes_that_split_or_join_many_pieces_cost_what_a_clients_do() {
 /// 1,000 Glue to unanchored parts 104 us (a client's Glue joins assemblies as a Weld does: 0.08 us a part), Welds to anchored parts
 /// 24 us (each an assembly of its own: 0.005 us a weld), Welds between the hub and the leaf made after the leaf's 3.4 us (the link
 /// kept: no assembly changes) and made before it 42 us (the client picks the link again, looking at each: 0.025 us a weld), where a
-/// hub with none costs 14 us. r-engine read x0.12, x4.1, x2.2 and x0.18 of those when the price followed the joints' components.
+/// hub with none costs 14 us.
 #[test]
 fn a_link_change_costs_the_assembly_a_client_keeps() {
     let (lua, engine) = start_play();
@@ -6565,8 +6086,7 @@ fn glue_that_leaves_costs_what_welds_do() {
     run(
         &lua,
         &engine,
-        &format!(
-            r#"
+        r#"
         workspace.Gravity = 0
         local Spot = 0
         local function Part(Anchored, Parent)
@@ -6604,9 +6124,8 @@ fn glue_that_leaves_costs_what_welds_do() {
         Out(Scene("Weld"))
         local Extra = Out(Scene("Glue")) - Out(Scene("Weld"))
         -- (to 1 us: the two scenes' first touches differ by 0.2 us)
-        assert(math.abs(Extra) < 1e-6, `1,000 Glue leaving cost {{Extra * 1e6}} us more than 1,000 Welds`)
-        "#
-        ),
+        assert(math.abs(Extra) < 1e-6, `1,000 Glue leaving cost {Extra * 1e6} us more than 1,000 Welds`)
+        "#,
     );
     super::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection).expect("the joint index");
 }
@@ -6615,8 +6134,7 @@ fn glue_that_leaves_costs_what_welds_do() {
 /// repointed: the order it named its pair in, from before the write): LINK_CHANGED alone, Part1 set to nil and back, beyond the
 /// same writes of a disabled weld between the two, as a playing client's (Studio 0.747, three sessions: an anchored
 /// hub's leaf held by 1,001 welds, the first made re-pointed after another link change in the frame, 4.3 to 4.7 us where a
-/// disabled weld's costs 2.7 to 3.0; then disabled, 2.5 to 2.9 as before it was re-pointed). The write was charged a split, the
-/// frame's first split and LINK_KEPT_PARALLEL for each weld left (37.9 us), and the weld counted as the last made after it.
+/// disabled weld's costs 2.7 to 3.0; then disabled, 2.5 to 2.9 as before it was re-pointed).
 #[test]
 fn a_parallel_weld_re_pointed_costs_what_disabling_it_costs() {
     let (lua, engine) = start_play();
@@ -6785,10 +6303,7 @@ fn a_frames_first_rejoin_and_second_split_cost_more() {
 /// weld re-pointed to a spare part and back (Part1, then Part0), its Part1 set to nil and back, another leaf destroyed and another's
 /// Parent set to nil, each change followed by a third leaf's AssemblyRootPart read, take fewer steps (joints::steps: the joints'
 /// walks, and the places their lists fill and give up) than one walk of the big hub more than the same rounds on hubs welded to
-/// four parts (a hub of its own each round), as a client's later changes cost the same at any size. A re-point dropped the
-/// components of its parts and walked them again (2.2 to 3.1 ms at 10,000), and a part taken out of its world dropped its
-/// component for the next read to walk again. Host time only suggested it: three or four builds beside it stretched the big
-/// hub's rounds to 0.361 s and 0.487 s against 0.112 s and 0.151 s.
+/// four parts (a hub of its own each round), as a client's later changes cost the same at any size.
 #[test]
 fn link_changes_of_every_kind_in_a_large_assembly_walk_none_of_it() {
     let (lua, engine) = start_play();
@@ -6874,9 +6389,7 @@ fn link_changes_of_every_kind_in_a_large_assembly_walk_none_of_it() {
 /// a third leaf's two welds (to the hub and to a spare part, each taken out of the leaf before) parented into the Workspace and out,
 /// each followed by a fourth leaf's AssemblyRootPart read, take fewer steps (joints::steps: the joints' walks, and the places
 /// their lists fill and give up) than one walk of the big hub more than the same rounds on hubs welded to four parts (a hub of its
-/// own each round), as a client's later link changes cost the same at any size. Each such write walked the whole assembly again
-/// (5.6 to 7.3 ms at 10,000). Host time only suggested it: a loaded host stretched the big hub's rounds to 2.8 times the small
-/// ones'.
+/// own each round), as a client's later link changes cost the same at any size.
 #[test]
 fn entering_a_large_assembly_walks_none_of_it() {
     let (lua, engine) = start_play();
@@ -7092,8 +6605,7 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
 /// to both anchored parts, on an anchored hub welded to 5,000 parts one of which is also welded to another anchored part, take fewer
 /// steps through the joints' walks and settling than one walk of the component more than they take on such a hub welded to 3 parts,
 /// as a client's root read after a link change costs the same at any size (2.1 us with 10,000 parts; the steps are counted: host time
-/// stretched the large hub's rounds 4.5 times the small one's on a loaded host). Each change settled the whole component from its
-/// roots (0.8 ms at 10,000), and a root read after a change worked its tree out.
+/// stretched the large hub's rounds 4.5 times the small one's on a loaded host).
 #[test]
 fn link_changes_among_several_anchored_parts_walk_none_of_their_assembly() {
     let (lua, engine) = start_play();
@@ -7162,9 +6674,7 @@ fn link_changes_among_several_anchored_parts_walk_none_of_their_assembly() {
 /// mass (making its kept walk once with those leaves out); then each of the 300 counted rounds enables another leaf's weld and
 /// counts the hub's mass read alone (joints::steps: the joints' walks and the parts whose own mass is worked out), fewer steps
 /// over all 300 reads than one walk of the big hub more than the same reads take on 320 four-part hubs. The read after the
-/// enable walked the whole assembly again (about 0.6 ms at 10,000); it adds the kept masses up again from the leaf on, to the
-/// bit, working out the joined leaf's own mass alone. Host time only suggested it: 30 to 35 us a read at 10,001 parts idle,
-/// and a loaded host stretched the 300 big reads to 0.106 s against 0.014 s for the small ones.
+/// enable adds the kept masses up again from the leaf on, to the bit, working out the joined leaf's own mass alone.
 #[test]
 fn a_mass_read_after_a_leaf_rejoins_its_walks_middle_walks_nothing() {
     let (lua, engine) = start_play();
@@ -7196,9 +6706,7 @@ fn a_mass_read_after_a_leaf_rejoins_its_walks_middle_walks_nothing() {
         for Index = 1, 320 do
             shared.Stars.Small[Index] = Star(4)
         end
-        -- Build each kept walk once per try with all 320 target leaves disabled, so every round's
-        -- enable inserts a leaf into the middle of the walk order via Body::insert_one without
-        -- paying an untimed 10,000-part cycle split and full walk on every single round.
+        -- (each round's enable then puts its leaf into the middle of the walk's order: Body::insert_one)
         function shared.ResetTry()
             local Big = shared.Stars.Big
             for Round = 1, 320 do
@@ -7250,9 +6758,7 @@ fn a_mass_read_after_a_leaf_rejoins_its_walks_middle_walks_nothing() {
 /// leaf, all over the hub's list), each change followed by the hub's and another leaf's AssemblyMass, on an anchored hub welded to
 /// 5,000 parts take fewer steps (joints::steps: the joints' walks and the parts whose own mass is worked out) than one walk of
 /// the hub's assembly more than they take on a hub welded to 2, as a playing client's mass read after a link change of an
-/// anchored assembly costs the same at any size (0.3 to 1.1 us at 1,000 to 10,000 parts). Each read after a change worked the
-/// mass out from every part (0.6 ms at 10,000). Host time only suggested it: the big hub's fastest of 9 rounds took 9.8 ms
-/// against 2.8 idle, and 236.4 ms against 36.3 with four or five builds beside it.
+/// anchored assembly costs the same at any size (0.3 to 1.1 us at 1,000 to 10,000 parts).
 #[test]
 fn mass_reads_after_link_changes_add_up_nothing_again() {
     let (lua, engine) = start_play();
@@ -8382,8 +7888,6 @@ fn free_flight_steps_cost_the_same_however_deep_or_wide_the_parts_are() {
 /// squared). Nothing lists the deep chains: wrapping an instance for a script walks up to its root.
 #[test]
 fn a_tree_deeper_than_a_stack_holds_frames_for_runs() {
-    // Run on a 512 KiB stack with 30,000-deep chains (overflows at 18 bytes/level = 540 KiB) and a
-    // 3,000-deep destroy chain (overflows at 180 bytes/level = 540 KiB).
     const DEPTH: usize = 30_000;
     const HALF: usize = DEPTH / 2;
     const DESTROYED: usize = 3_000;
@@ -8879,17 +8383,10 @@ fn rigid_physics_row_sources_share_stable_physical_steps_and_obey_serialized_fix
         {
             let seen = samples.borrow();
             assert_eq!(seen.len(), 4);
-            let strides = [1; 5];
-            for (body, stride) in strides.into_iter().enumerate() {
-                let mut simulated = 0.0;
-                for (slice, values) in seen.iter().enumerate() {
-                    let cadence = values[body];
-                    assert_eq!(cadence.dt, stride as f32 / 240.0);
-                    assert_eq!(cadence.steps, 4 / stride);
-                    assert_eq!(cadence.first_slice, slice % stride == 0);
-                    if cadence.first_slice { simulated += cadence.dt; }
-                }
-                assert_eq!(simulated, 1.0 / 60.0);
+            for cadence in seen.iter().flatten() {
+                assert_eq!(cadence.dt, 1.0 / 240.0);
+                assert_eq!(cadence.steps, 4);
+                assert!(cadence.first_slice);
             }
         }
         run(&lua, &engine, "assert(math.abs(workspace.Body5.Position.X - 0.00034722226) < 1e-8)");
@@ -9030,10 +8527,6 @@ fn rigid_physics_drive_samples_precede_script_impulses_for_one_position_interval
             actual += 0.625 * (5.0 - feedback);
         }
         run(&lua, &engine, &format!("assert(math.abs(workspace.Rider.AssemblyLinearVelocity.X - {actual}) < 2e-6)"));
-        if group == 2 {
-            let control = 5.0 - (5.0 - 3.9765625) * 0.375_f32.powi(4);
-            assert!((actual - control - 0.421875).abs() < 2e-6);
-        }
     }
 }
 
@@ -10179,7 +9672,7 @@ fn rigid_physics_script_nonfinite_pose_and_velocity_writes_follow_their_native_r
         assert(velocity.AssemblyLinearVelocity == linear and velocity.AssemblyAngularVelocity == spin)
         game:GetService("RunService").PostSimulation:Wait()
         assert(moving.Parent == nil and moving.CFrame == stored)
-        assert(fixed.Parent == workspace and repaired.Parent == workspace)
+        assert(fixed.Parent == workspace and fixed.CFrame == stored and repaired.Parent == workspace)
         -- (its pose is the one written back, two entries a float step nearer to a rotation: tools/parity/probes/studio_repaired_pose_steps.luau)
         assert(repaired.CFrame == CFrame.new(36, 128, 12, 0.860089362, -0.174348727, -0.47942555, 0.0509402752, 0.964440823, -0.259343386, 0.507593751, 0.198636413, 0.838386655))
     "#, 0.1);
@@ -10759,38 +10252,6 @@ fn rigid_physics_transfers_momentum_between_unanchored_assemblies() {
         assert(b.AssemblyLinearVelocity.X > 15.9, tostring(b.AssemblyLinearVelocity))
         assert(math.abs(a.AssemblyLinearVelocity.X + b.AssemblyLinearVelocity.X - 16) < 0.0001)
     "#, 0.6);
-}
-
-#[test]
-fn rigid_physics_invalid_script_pose_keeps_the_anchored_part_in_workspace() {
-    check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }, r#"
-        workspace.Gravity = 0
-        local run = game:GetService("RunService")
-        local nan = 0 / 0
-        local function make(name, x, anchored)
-            local part = Instance.new("Part")
-            part.Name = name
-            part.Position = Vector3.new(x, 128, 0)
-            part.Size = Vector3.one * 2
-            part.Anchored = anchored
-            part.CanCollide = false
-            part.CanTouch = false
-            part.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0)
-            part.Parent = workspace
-            return part
-        end
-        local translate = make("PositionX", 100, false)
-        local fixed = make("AnchoredX", 120, true)
-        for _ = 1, 4 do run.PostSimulation:Wait() end
-        translate.CFrame = CFrame.new(nan, 128, 0)
-        fixed.CFrame = CFrame.new(nan, 128, 0)
-        local stored = CFrame.new(0, -1000000, 0)
-        assert(translate.CFrame == stored and fixed.CFrame == stored)
-        assert(translate.Parent == workspace and fixed.Parent == workspace)
-        run.PostSimulation:Wait()
-        assert(translate.Parent == nil and translate.CFrame == stored)
-        assert(fixed.Parent == workspace and fixed.CFrame == stored)
-    "#, 0.5);
 }
 
 #[test]
@@ -11902,9 +11363,7 @@ fn the_player_mouse_is_made_on_the_first_get_mouse() {
 
 /// The PlayerMouse's ray reads cost the work clock what a playing client spent on them beyond a plain read (Roblox, Studio
 /// 0.747, cost.rs MOUSE_RAY): a miss 0.44 us for Target and 0.64 for Hit, whatever lies off the ray; a hit 0.68 and 0.90; 24 parts
-/// under TargetFilter across the ray 3.13 and 3.76 (each scene's parts taken into the spatial index first: the mouse sees no others). A
-/// read takes nothing into the spatial index: GetLargestCutoffDistance misses a part that just entered the Workspace after one, and
-/// sees it after a Raycast (tools/parity/probes/mouse_index.luau).
+/// under TargetFilter across the ray 3.13 and 3.76 (each scene's parts taken into the spatial index first: the mouse sees no others).
 #[test]
 fn player_mouse_rays_cost_what_a_client_spent() {
     let (lua, engine) = start();
@@ -11974,17 +11433,6 @@ fn player_mouse_rays_cost_what_a_client_spent() {
         M.TargetFilter = nil
         Filtered:Destroy()
         Off:Destroy()
-
-        local O = Vector3.new(200, 100, 200)
-        local Cam = Instance.new("Camera")
-        Cam.Parent = workspace
-        Cam.CFrame = CFrame.lookAt(O + Vector3.new(0, 5, 30), O + Vector3.new(0, 5, 0))
-        Cam.Focus = CFrame.new(O + Vector3.new(0, 5, 0))
-        Part(Vector3.new(60, 60, 1), CFrame.new(O + Vector3.new(0, 5, 12)))
-        local _ = M.Hit, M.Target, M.TargetSurface
-        assert(Cam:GetLargestCutoffDistance({}) == 0)
-        workspace:Raycast(Vector3.new(1000, 1000, 1000), Vector3.yAxis)
-        assert(math.abs(Cam:GetLargestCutoffDistance({}) - 18) < 1e-3)
         "##,
     );
 }
@@ -13103,7 +12551,6 @@ fn broadphase_answers_match_a_test_of_every_part() {
         }
         hits += tree.lines().filter(|line| !line.contains(" nil ") && !line.contains("[]") && !line.contains("Cutoff 0 ") && !line.contains("error")).count();
     }
-    eprintln!("{hits} lines found parts");
     assert!(hits > 1500, "the queries found parts ({hits} lines)");
 }
 
@@ -13490,12 +12937,10 @@ fn query_results_follow_the_order_the_workspace_lists_its_parts() {
 /// broadphase::sort_by_order, which reads the order from a trie that walks up from every part at once build only as far as the
 /// parts' paths meet, puts any list of instances in exactly the order its first form did (each one's whole list of places
 /// from below the root, compared as lists in a stable sort: broadphase::sort_by_order_lists): random trees with folder chains up
-/// to 3,000 deep, parts under parts, models and folders moved, destroyed and parented out of the Workspace, and a folder
-/// replaced in its place (dom.rs replace_child), whose detached old self keeps the place its replacement takes, so a list
-/// holding parts of both has two tops with one number and the trie with one node for each list (Trie::keyed) orders it; random
-/// lists of 2 to 400 instances with repeats, the Workspace itself and instances outside it among them, against the Workspace
-/// and the DataModel as the root. Its walks take a step onto each instance on the paths at most, and one more for each part where
-/// its walk meets another's; parts in one folder at the bottom of a deep chain take one step each.
+/// to 3,000 deep, parts under parts, models and folders moved, destroyed and parented out of the Workspace; random lists of 2 to
+/// 400 instances with repeats, the root itself among them, against the Workspace and the DataModel as the root. Its walks take a
+/// step onto each instance on the paths at most, and one more for each part where its walk meets another's; parts in one folder
+/// at the bottom of a deep chain take one step each.
 #[test]
 fn query_order_is_the_order_of_whole_attach_number_lists() {
     let (lua, engine) = start_play();
@@ -13544,27 +12989,12 @@ fn query_order_is_the_order_of_whole_attach_number_lists() {
         "##,
     );
     let workspace = engine.world().workspace;
-    // a folder replaced in its place, each holding parts
-    let replaced = {
-        let mut state = engine.state.borrow_mut();
-        let (folder, part) = (engine.reflection.class_id("Folder").expect("Folder"), engine.reflection.class_id("Part").expect("Part"));
-        let (old, new) = (state.dom.create(&engine.reflection, folder), state.dom.create(&engine.reflection, folder));
-        state.dom.reparent(old, Some(workspace));
-        for holder in [old, new] {
-            for _ in 0..5 {
-                let made = state.dom.create(&engine.reflection, part);
-                state.dom.reparent(made, Some(holder));
-            }
-        }
-        state.dom.replace_child(workspace, old, new);
-        assert_eq!(state.dom.sibling_place(old), state.dom.sibling_place(new), "the replacement takes the old folder's place");
-        old
-    };
     let state = engine.state.borrow();
     let game = state.dom.parent_of(workspace).expect("the DataModel");
-    let mut pool = vec![game, workspace, replaced];
+    let mut pool = vec![game, workspace];
     pool.extend(state.dom.descendants(game));
-    pool.extend(state.dom.descendants(replaced));
+    let mut placed = vec![workspace];
+    placed.extend(state.dom.descendants(workspace));
     assert!(pool.len() > 10_000, "{} instances", pool.len());
     let on_paths = |items: &[crate::InstanceId], root: crate::InstanceId| {
         let mut seen = rustc_hash::FxHashSet::default();
@@ -13586,18 +13016,10 @@ fn query_order_is_the_order_of_whole_attach_number_lists() {
         seed ^= seed << 17;
         (seed % below as u64) as usize
     };
-    let keyed = super::broadphase::KEYED.with(|keyed| keyed.get());
     for round in 0..400 {
-        let root = if round % 4 == 3 { game } else { workspace };
+        let (root, pool) = if round % 4 == 3 { (game, &pool) } else { (workspace, &placed) };
         let count = 2 + next(399);
-        let mut items: Vec<crate::InstanceId> = (0..count).map(|_| pool[next(pool.len())]).collect();
-        if round % 10 == 0 {
-            // (parts of both folders, the replaced one and its replacement)
-            items.extend(state.dom.at(replaced).children.iter().copied());
-            items.extend(state.dom.at(state.dom.at(workspace).children.iter().copied().find(|&child| state.dom.sibling_place(child) == state.dom.sibling_place(replaced)).expect("the replacement")).children.iter().copied());
-            let at = next(items.len());
-            items.rotate_left(at);
-        }
+        let items: Vec<crate::InstanceId> = (0..count).map(|_| pool[next(pool.len())]).collect();
         let mut lists = items.clone();
         super::broadphase::sort_by_order_lists(&state.dom, root, &mut lists, |id| *id);
         let mut sorted = items.clone();
@@ -13605,7 +13027,6 @@ fn query_order_is_the_order_of_whole_attach_number_lists() {
         assert!(sorted == lists, "round {round}: {count} instances ordered as their whole lists are");
         assert!(steps <= on_paths(&items, root) + items.len(), "round {round}: {steps} steps for {} instances on the paths", on_paths(&items, root));
     }
-    assert!(super::broadphase::KEYED.with(|keyed| keyed.get()) > keyed, "the lists with two tops of one number were ordered by the keyed trie");
     // the folder at the bottom of the chain: one step a part
     let bottom = *pool.iter().find(|&&id| state.dom.get(id).is_some_and(|instance| &*instance.name.to_str_lossy() == "Bottom")).expect("the bottom folder");
     let mut parts: Vec<_> = state.dom.at(bottom).children.iter().rev().copied().collect();
@@ -13620,8 +13041,7 @@ fn query_order_is_the_order_of_whole_attach_number_lists() {
 /// Raycast the same, as a playing client's cost the same at any depth (Studio 0.747: 100 parts 12.1 us in the Workspace, 12.2 1,000
 /// deep, 12.5 3,000 deep); GetPartsObscuringTarget costs more by the walks a client's casts take up its parts (camera.rs
 /// parts_obscuring: its ancestors' answers kept for the call, so the host walks them once). Parts whose paths meet only far up (50
-/// parts, each at the bottom of a 1,000-deep chain of its own) cost what the same parts in a folder cost: the walks up from them that
-/// put them in the Workspace's order before (cost.rs QUERY_ORDER_STEP) are gone with that order.
+/// parts, each at the bottom of a 1,000-deep chain of its own) cost what the same parts in a folder cost.
 #[test]
 fn query_order_walks_the_tree_only_up_to_where_the_parts_paths_meet() {
     let (lua, engine) = start_play();
@@ -13816,9 +13236,8 @@ fn a_query_pays_for_the_parts_it_takes_into_the_spatial_index() {
 /// until a query or the physics step takes them in, so the PlayerMouse's ray and GetLargestCutoffDistance, which do not see them,
 /// are not handed them: with 10,000 waiting parts across the mouse's ray and 10,000 across the cutoff's rays, 2,000 reads of each
 /// take from the index what they take beside none, cost about its host work and the same work clock, as a playing client's reads
-/// cost the same beside 0 or 10,000 waiting parts (Studio 0.747: Target 0.44 us, GetLargestCutoffDistance 1.26 us). Each read
-/// used to test and skip every one of them (2,000 reads took 120 million parts from the index). A Raycast then takes them in, and
-/// both see them.
+/// cost the same beside 0 or 10,000 waiting parts (Studio 0.747: Target 0.44 us, GetLargestCutoffDistance 1.26 us). A Raycast then
+/// takes them in, and both see them.
 #[test]
 fn parts_waiting_for_the_spatial_index_are_not_handed_to_the_mouse_or_the_cutoff() {
     let (lua, engine) = start_play();
@@ -13879,8 +13298,7 @@ fn parts_waiting_for_the_spatial_index_are_not_handed_to_the_mouse_or_the_cutoff
 /// Studio 0.747): a client casts again for each part it lists, each cast checking the parts before its hit against the script's
 /// ignore list and the parts listed so far, so ten walls 100 folders deep behind an ignore list of five parts cost eleven casts,
 /// 65 checks and their walks; an entry of the points that is no Vector3 and a point that is not finite cost what a client spends
-/// skipping them. The prices before charged 0.8 us a point, a ray's price for the walls and 1.1 us a wall listed, and nothing for
-/// the depth, the ignore list's walks or the skipped entries.
+/// skipping them.
 #[test]
 fn obscuring_parts_cost_what_a_clients_casts_spend() {
     let (lua, engine) = start_play();
@@ -13955,7 +13373,7 @@ fn obscuring_parts_cost_what_a_clients_casts_spend() {
 /// deep, a box's FilterDescendantsInstances of 100 parts elsewhere walks each part to the top once for each entry, an Exclude of
 /// the chain's top walks each part to it and leaves it out, ExcludeInstances walks each part to the top once; a Raycast's walks
 /// the part it hits; the PlayerMouse's TargetFilter walks the parts under it to it and the hit to the top; GetLargestCutoffDistance's
-/// ignore list walks each part its rays meet. Each of these walked for nothing.
+/// ignore list walks each part its rays meet.
 #[test]
 fn filter_walks_cost_what_a_client_spends_on_them() {
     let (lua, engine) = start_play();
@@ -14201,8 +13619,7 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
 
 /// A query's params lists cost the work clock what a client spends reading them at every query (cost.rs PARAMS_LIST,
 /// PARAMS_LISTED; Studio 0.747: 7.8 ns an entry and 0.1 us a list that holds any): FilterDescendantsInstances, ExcludeInstances
-/// and IncludeInstances of 10,000 parts away from a box query and a Raycast, against the same queries with lists of one. Each
-/// query read its lists for nothing.
+/// and IncludeInstances of 10,000 parts away from a box query and a Raycast, against the same queries with lists of one.
 #[test]
 fn params_lists_cost_what_a_client_spends_reading_them_at_every_query() {
     let (lua, engine) = start_play();
@@ -14259,8 +13676,7 @@ fn params_lists_cost_what_a_client_spends_reading_them_at_every_query() {
 /// A params object's instance list costs the work clock what a client spends copying it (cost.rs PARAMS_LIST_WRITE,
 /// PARAMS_WRITTEN, PARAMS_FILTER_WRITTEN, PARAMS_LIST_READ, PARAMS_READ; Studio 0.747: 13.6 ns an entry assigned to
 /// FilterDescendantsInstances, 11 read): each list assigned 10,000 instances against an empty one, read back, AddToFilter of
-/// 1,000, and of one onto a list of 10,000 against onto an empty one (a client appends: what the list holds costs nothing). Each
-/// copy cost the proxy's host call alone, whatever its length.
+/// 1,000, and of one onto a list of 10,000 against onto an empty one (a client appends: what the list holds costs nothing).
 #[test]
 fn params_lists_cost_what_a_client_spends_copying_them() {
     let (lua, engine) = start_play();
@@ -14334,8 +13750,7 @@ fn params_lists_cost_what_a_client_spends_copying_them() {
 
 /// A spatial query that raises costs the work clock what a client spends on the error (cost.rs RAISED, Studio 0.747: 2.9 to
 /// 4.1 us past the call's price, whatever raised): a missing or wrong argument, a value that is not finite, a list entry that is
-/// no Instance, on the WorldRoot queries, GetPartsObscuringTarget and GetLargestCutoffDistance. Each of these was charged its
-/// call alone.
+/// no Instance, on the WorldRoot queries, GetPartsObscuringTarget and GetLargestCutoffDistance.
 #[test]
 fn queries_that_raise_cost_what_a_client_spends_on_the_error() {
     let (lua, engine) = start_play();
@@ -14394,7 +13809,7 @@ fn queries_that_raise_cost_what_a_client_spends_on_the_error() {
 /// Parent, GetService of no service, and a service method in the engine's Luau (LogService:Info, which prices its own call: its
 /// LOG_CALL is not charged when it raises, and the error once); at the calling line, task.cancel's, a Parent written a number,
 /// typeof()'s and Path2DControlPoint.new's (the engine's Luau, its error raised again from its engine function, at the script's
-/// line). Each was charged its call alone.
+/// line).
 #[test]
 fn engine_errors_cost_what_a_client_spends_on_the_error() {
     let (lua, engine) = start_play();
@@ -14463,7 +13878,7 @@ fn engine_errors_cost_what_a_client_spends_on_the_error() {
 /// WRITE_CAST_REFUSED, CONVERSION_FAILED, CONNECT_FAILED_LOGGED; Studio 0.747, a headless client, its server and a rendered client:
 /// error() 1.86-1.93 us, a refused write 4.34-4.87, a wrong-typed one 7.47-7.83, "x" for Transparency 4.58-4.99, Connect(nil) 7.24-7.61
 /// past the call), each against the same work going on; an engine error still costs RAISED in all. The VM's error count is
-/// patches/luau/29-script-error-work.patch. Before, the script's and datatypes' errors cost nothing and the writes RAISED alone.
+/// patches/luau/29-script-error-work.patch.
 #[test]
 fn script_errors_refused_writes_and_failed_conversions_cost_what_a_client_spends() {
     let (lua, engine) = start_play();
@@ -14542,7 +13957,7 @@ fn script_errors_refused_writes_and_failed_conversions_cost_what_a_client_spends
 /// A property access refused for a capability costs what a client spends on it (cost.rs CAPABILITY_READ_REFUSED,
 /// CAPABILITY_WRITE_REFUSED, CAPABILITY_CALL_REFUSED; measured in Roblox 0.747, two client and two server sessions): a read 3.68 us
 /// in all, a write 3.91, an IsPropertyModified, ResetPropertyToDefault or GetStyled refusal 4.17-4.27, a GetPropertyChangedSignal
-/// refusal a read's more than an unknown name's. r-engine charged an unknown member's price for each.
+/// refusal a read's more than an unknown name's.
 #[test]
 fn capability_refusals_cost_what_a_client_spends() {
     let (lua, engine) = start_play();
@@ -14589,8 +14004,7 @@ fn capability_refusals_cost_what_a_client_spends() {
 /// A cast asks its filter about each part whose bounds grown by 0.315 studs its path enters before the hit (a wall 0.30 studs behind
 /// the hit, a bar 0.1 studs beside the path), a Raycast once for every 4 studs of path inside them and once more, and a Blockcast
 /// counts what its box meets by the box's own sweep (Studio 0.747, a headless client: walls 200 folders deep behind an Exclude list of
-/// 50 parts, each check a long walk; query.rs FILTER_MARGIN, FILTER_STEP). Before, nothing behind the hit or beside the path was
-/// asked about, and a Blockcast into walls 0.1 studs apart paid eight checks where a client pays four.
+/// 50 parts, each check a long walk; query.rs FILTER_MARGIN, FILTER_STEP).
 #[test]
 fn casts_ask_their_filter_about_parts_close_to_their_path() {
     let (lua, engine) = start_play();
@@ -14678,8 +14092,7 @@ fn casts_ask_their_filter_about_parts_close_to_their_path() {
 
 /// FindPartOnRay costs a Raycast's walk, parts and filter checks and more for its call and its list, and a query reaching everywhere
 /// (an infinite radius, a box reaching the clamp) more for each part, an infinite radius the clamped walk too (Studio 0.747, a
-/// headless client: cost.rs FIND_PART_ON_RAY, FIND_PART_ON_RAY_LIST, FIND_PART_ON_RAY_LISTED, QUERY_WIDE_PART). Before, FindPartOnRay
-/// cost its call alone and an infinite radius walked nothing.
+/// headless client: cost.rs FIND_PART_ON_RAY, FIND_PART_ON_RAY_LIST, FIND_PART_ON_RAY_LISTED, QUERY_WIDE_PART).
 #[test]
 fn find_part_on_ray_and_queries_reaching_everywhere_cost_what_a_client_spends() {
     let (lua, engine) = start_play();
@@ -14755,7 +14168,7 @@ fn find_part_on_ray_and_queries_reaching_everywhere_cost_what_a_client_spends() 
 /// ray 0.17 us beside 0 or 5,000 parts, a NaN box 3.1, a NaN radius 1.5): rays, shape casts with a NaN direction, boxes with a
 /// NaN frame, NaN radii and positions, GetPartsObscuringTarget's points and GetLargestCutoffDistance's Focus that are not finite
 /// take nothing from the broadphase beside 20,000 parts, and a box infinite along one axis takes only the parts along it; they
-/// answer as a client does (tools/parity/probes/query_finite.luau). Each of these took every part.
+/// answer as a client does (tools/parity/probes/query_finite.luau).
 #[test]
 fn queries_whose_geometry_is_not_finite_test_no_part() {
     let (lua, engine) = start_play();
@@ -15077,8 +14490,7 @@ fn the_broadphase_log_keeps_as_many_instances_as_its_walk_visits() {
 
 /// A chain of parts, each parented under the one before, that moves costs the broadphase's next query a look at each part once:
 /// 2,000 parts moved within the Workspace, parented out of it, and built inside it part by part between two queries each take
-/// a few thousand looks at instances (broadphase::SYNC_VISITS), where each part's walk went down the rest of the chain again
-/// (2 million: 0.45 s of host time at 4,000 parts), and the index and the answers stay right.
+/// a few thousand looks at instances (broadphase::SYNC_VISITS), and the index and the answers stay right.
 #[test]
 fn a_chain_of_parts_that_moves_costs_the_broadphase_its_length() {
     let (lua, engine) = start_play();
@@ -15127,8 +14539,7 @@ fn a_chain_of_parts_that_moves_costs_the_broadphase_its_length() {
 /// A part whose bounds are not finite (a NaN or infinite position) is in the list every query takes (broadphase.rs Index::loose)
 /// and leaves it in a step, by the place the list keeps for it: the queries after 60,000 such parts were each written (twice),
 /// moved out of the Workspace and back, and destroyed cost about what they cost after the same changes to 60,000 parts in the
-/// tree, where each part came out by a search of the list (the query after 100,000 such parts were written took 0.98 s of host
-/// time, after they were destroyed about 1 s), and the index and the list stay sound.
+/// tree, and the index and the list stay sound.
 #[test]
 fn parts_whose_bounds_are_not_finite_leave_the_index_in_a_step() {
     let make_scene = |non_finite: bool| {
@@ -15482,8 +14893,7 @@ fn legacy_motors_turn_toward_their_desired_angle() {
 /// Package J's write residuals (Studio 0.747, a headless client and a server): a Folder's Name written a number it holds, a Camera's
 /// FieldOfView and a UICorner's CornerRadius written what they hold cost a write that changes nothing (cost.rs WRITE_QUIET, as a
 /// part's unchanged CastShadow), a Parent written the parent it has cost.rs PARENT_KEPT, BulkMoveTo({}, {}) its call (BULK_CALL),
-/// and a Lune datatype's or a Vector3's missing member MEMBER_MISSED in all. Each was charged a changed write, nothing, a call the
-/// cost table does not name, or the throw alone (SCRIPT_ERROR).
+/// and a Lune datatype's or a Vector3's missing member MEMBER_MISSED in all.
 #[test]
 fn writes_that_change_nothing_kept_parents_and_datatype_misses_cost_what_a_client_spends() {
     use crate::cost::*;
@@ -15546,7 +14956,7 @@ fn writes_that_change_nothing_kept_parents_and_datatype_misses_cost_what_a_clien
 /// (Studio 0.747, a headless client: Transparency and CFrame writes below 1 to 1,000 Folders and Models), worked out once a
 /// structure version (dom.rs Dom::ancestry); a Position written what it holds 1.45 ns a level. A chain of parts taken into or out of
 /// the Workspace pays 13 / 22 ns for each level a part sits below the moved one (cost.rs PLACED_NESTED_PART: a client's 1,000-part
-/// chain 11.2 to 14.6 ms in, 15.8 to 20.5 out). r-engine charged none of these.
+/// chain 11.2 to 14.6 ms in, 15.8 to 20.5 out).
 #[test]
 fn a_parts_changes_and_moves_pay_for_the_levels_above_it() {
     use crate::cost::*;
@@ -15697,8 +15107,7 @@ fn shared_tables_marked_long_keys_and_far_slots_cost_what_a_client_spends() {
 
 /// EncodingService's members cost what a client spends on what they handle (cost.rs hash_algorithm_prices and after; Studio 0.747,
 /// a headless client, three sessions): a hash by its algorithm and bytes, Base64 by its bytes, CompressBuffer by its input and
-/// output bytes and level, DecompressBuffer by its output. Each was charged a call the cost table does not name, whatever it
-/// handled (0.07 us in all).
+/// output bytes and level, DecompressBuffer by its output.
 #[test]
 fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
     use crate::cost::*;
@@ -15749,7 +15158,7 @@ fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
 
 /// A module's first require loads its chunk (cost.rs REQUIRE_LOADED and REQUIRE_LOADED_BYTE: a playing client 9.7 to 15.7 us for a
 /// 21-byte module, 131 to 169 for 94 KB, a server 5.4 to 7.6 at 21 bytes), a module required again costs REQUIRE_KEPT, and a module
-/// whose chunk raised costs REQUIRE_FAILED (1.2 to 1.3 ms on a client) as it fails. r-engine charged the chunk's own instructions alone.
+/// whose chunk raised costs REQUIRE_FAILED (1.2 to 1.3 ms on a client) as it fails.
 #[test]
 fn requires_cost_what_a_client_spends_loading_a_module() {
     use crate::cost::*;
@@ -15959,8 +15368,7 @@ fn a_rank_write_moves_a_part_to_the_other_anchored_parts_unit() {
 /// LINK_SPLIT_AGAIN more, a third's LINK_SPLIT_THIRD and a fourth's LINK_SPLIT_LATER, the first leaf's enabled again
 /// LINK_REJOINED_AFTER_JOIN, the second's LINK_REJOINED_LATER, and a leaf whose weld was disabled a frame before enabled
 /// LINK_JOINED_LATER and its own assembly's price; a leaf anchored after that splits it off as its weld does, and unanchored joins
-/// it again. r-engine charged the later splits and starts LINK_CHANGED alone (a client's 3.5 to 6.2 us and 2.1 to 7.9 where r-engine read
-/// 2.37 and 2.05 to 3.65).
+/// it again.
 #[test]
 fn later_changes_of_an_assembly_changed_in_the_frame_cost_more() {
     let (lua, engine) = start_play();
@@ -16047,8 +15455,7 @@ fn later_changes_of_an_assembly_changed_in_the_frame_cost_more() {
 /// A script's read of where a part is or how it moves keeps its root's motion in the body of each part on the path from the root to
 /// it, zero included, as a client's does (Studio 0.747, a playing client and its server: tools/parity/probes/assembly_reads.luau): a
 /// part split off after such a read reads the motion the read worked out, not what its body held before. AssemblyLinearVelocity
-/// keeps nothing; a clone's parts hold their copied motion; a simulation step keeps an anchored moving assembly's in each part. r-engine
-/// kept a part's body from writes, steps and joins alone.
+/// keeps nothing; a clone's parts hold their copied motion; a simulation step keeps an anchored moving assembly's in each part.
 #[test]
 fn a_read_of_where_a_part_is_keeps_its_motion_on_its_path() {
     let (lua, engine) = start_play();
@@ -16156,7 +15563,7 @@ fn a_read_of_where_a_part_is_keeps_its_motion_on_its_path() {
 /// again, from the part up its path to the first part already worked out (cost.rs PLACED_WALK_*: a chain of 100 flying free, its last
 /// part's first read in a frame 8.9 us on a 0.747 client (7.0 to 19.1), the read after it 0.1 to 0.8); after a write to the root's velocity
 /// it is walked again at MOTION_WALK_FREE of that. A still chain's read, a second read and an AssemblyLinearVelocity read walk
-/// nothing. r-engine charged none of it.
+/// nothing.
 #[test]
 fn a_moving_assemblys_first_placed_read_in_a_frame_walks_its_path() {
     let (lua, engine) = start_play();

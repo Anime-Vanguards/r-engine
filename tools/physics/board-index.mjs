@@ -2,7 +2,7 @@
 // each row's verdict (regressions.mjs, the merge train's gates, the paired solver board) reads a few hundred kilobytes
 // instead of parsing the whole board. scoreboard.json itself is unchanged, byte for byte.
 //
-// { version: 1, scoreboard: { size, mtimeMs, sha256 }, build, solver, studio, scoreVersion, flagFile, startup, scope, totals,
+// { version: 1, scoreboard: { size, mtimeMs, sha256 }, build, solver, studio, scoreVersion, flagFile, scope, totals,
 //   rows: [{ name, context, status, error, first, max, final, spread, bitExact, timeCoverage,
 //            scoringClass, missing, fixture, source, rowSha256, offset, length,
 //            referenceSha256, referenceCoverage, remoteBand, groups }] }
@@ -15,8 +15,7 @@
 // (AV_BOARD_FAST=0 also stops run.mjs writing it).
 import fs from "node:fs";
 import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 
 export const INDEX_VERSION = 1;
 
@@ -55,7 +54,7 @@ export function writeIndex(file, report, written, entries) {
 	const stat = fs.statSync(file);
 	if (stat.size !== written.size) throw new Error("the scoreboard changed while its index was written");
 	const header = JSON.parse(JSON.stringify({ build: report.build, solver: report.solver, studio: report.studio, scoreVersion: report.scoreVersion,
-		flagFile: report.flagFile, startup: report.startup, scope: report.scope, totals: report.totals }));
+		flagFile: report.flagFile, scope: report.scope, totals: report.totals }));
 	const index = { version: INDEX_VERSION, scoreboard: { size: stat.size, mtimeMs: stat.mtimeMs, sha256: written.sha256 }, ...header,
 		rows: entries.map(({ entry, sha256 }, i) => ({ ...entry, rowSha256: sha256, offset: written.spans[i][0], length: written.spans[i][1] })) };
 	const target = indexPath(file), temp = target + "." + randomUUID() + ".tmp";
@@ -101,29 +100,3 @@ export function rowGroups(row) {
 }
 
 rowGroups.known = Symbol.for("r-engine.physics.rowGroups");
-
-
-// The index of a board written without one (before run.mjs wrote them): every row is checked against the board's own
-// bytes before the index is written.
-export function indexBoard(file) {
-	const buf = fs.readFileSync(file);
-	const report = JSON.parse(buf.toString("utf8"));
-	const head = Buffer.from('"rows":[');
-	let offset = buf.indexOf(head);
-	if (offset < 0 || !Array.isArray(report.rows)) throw new Error(file + " has no rows");
-	offset += head.length;
-	const spans = [], entries = [];
-	for (const row of report.rows) {
-		const bytes = Buffer.from(JSON.stringify(row), "utf8");
-		if (!buf.subarray(offset, offset + bytes.length).equals(bytes)) throw new Error(`${file}: row ${row.name} is not where the board's layout puts it`);
-		spans.push([offset, bytes.length]);
-		entries.push({ entry: indexEntry(row), sha256: createHash("sha256").update(bytes).digest("hex") });
-		offset += bytes.length + 1;
-	}
-	return writeIndex(file, report, { size: buf.length, sha256: createHash("sha256").update(buf).digest("hex"), spans }, entries);
-}
-
-// node tools/physics/board-index.mjs <scoreboard.json>...: writes each board's scoreboard.index.json.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	for (const file of process.argv.slice(2)) console.log(indexBoard(fs.statSync(file).isDirectory() ? path.join(file, "scoreboard.json") : file));
-}

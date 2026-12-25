@@ -38,6 +38,8 @@ use crate::{
 
 #[doc(hidden)]
 pub use r_engine_engine::world::parts::in_engine;
+#[doc(hidden)]
+pub use r_engine_physics::world::parts::in_physics;
 pub(crate) use in_engine::no_collision_ends;
 
 
@@ -81,18 +83,6 @@ pub fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Fl
         LuaValue::Integer(number) => Ok(*number != 0),
         LuaValue::String(_) => raise("Unable to cast string to bool"),
         other => raise(format!("Unable to cast {} to bool", camera::cast_name(engine, other))),
-    }
-}
-
-/// An Instance argument: nil is None; a value that is no instance raises "Unable to cast value to Object".
-#[doc(hidden)]
-pub fn object_argument(args: &Args, at: usize) -> Result<Option<InstanceId>, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Ok(None),
-        _ => match args.instance(at) {
-            Some(id) => Ok(Some(id)),
-            None => raise("Unable to cast value to Object"),
-        },
     }
 }
 
@@ -746,14 +736,6 @@ fn closest_on_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
     a + ab * (vb * denominator) + ac * (vc * denominator)
 }
 
-/// R_ENGINE_ANIM_CONSTRAINT_READS=0: an AnimationConstraint's Part0 / Part1 / C0 / C1 read what is stored (nil and the identity), as
-/// before.
-#[doc(hidden)]
-pub fn animation_reads() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_ANIM_CONSTRAINT_READS, &ON, |value| value != Some("0"))
-}
-
 /// One end of an AnimationConstraint: the part its attachment (`end`) hangs in and the attachment's frame in that part's space, the
 /// stored CFrames of the attachment and the Attachments (Bones) above it up to the first BasePart, composed. None with no
 /// attachment there, or with another kind of instance above it before a part.
@@ -895,19 +877,11 @@ pub fn int_argument(engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow
 
 /// How deep the resized box may overlap a part that can collide before Resize refuses. The whole resized box counts, not
 /// only the added slab, and a part that overlapped the box before the resize counts too; a touching part and one that cannot
-/// collide never refuse. Pending: tools/parity/probes/studio_resize_overlap.luau is to be recorded again. Its takes of
-/// 2026-12-18 (automation/server/studio_resize_overlap/20261218T165540Z-a93a and
-/// automation/client/studio_resize_overlap/20261218T171416Z-9a0c) came from places that held two probes, quarantined on
-/// 2026-12-19, so until then these figures are unverified: a 2-stud box sunk 0.01 into its floor (0.00999999 in float32)
-/// grows away from it, grows sideways and shrinks, and one sunk 0.02 refuses all three; a box grown 0.005 into a lid
-/// succeeds and one grown 0.01 into it (0.0100002) refuses.
+/// collide never refuse. Measured (Studio 0.751, a server and a client, two sessions each:
+/// tools/parity/probes/studio_resize_overlap.luau): a 2-stud box sunk 0.01 into its floor (0.00999999 in float32) grows
+/// away from it, grows sideways and shrinks, and one sunk 0.02 refuses all three; a box grown 0.005 into a lid succeeds and
+/// one grown 0.01 into it (0.0100002) refuses.
 const RESIZE_OVERLAP: f32 = 0.01;
-
-/// Whether Resize uses [`RESIZE_OVERLAP`] (`R_ENGINE_RESIZE_OVERLAP=0`: any overlap or touch refuses, as before).
-fn resize_overlap() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_RESIZE_OVERLAP, &ON, |value| value != Some("0"))
-}
 
 /// Whether the box (`frame`, `size`) in `world` overlaps a part other than `id` that can collide by more than
 /// [`RESIZE_OVERLAP`] (Resize's check), by the world's index as a spatial query reads it (taking in what came in first:
@@ -919,13 +893,8 @@ pub fn box_blocked(engine: &Engine, world: InstanceId, id: InstanceId, frame: &A
     let half = size * 0.5;
     let extent = m.x_axis.abs() * half.x + m.y_axis.abs() * half.y + m.z_axis.abs() * half.z;
     let center = frame::translation(frame);
-    let tolerant = resize_overlap();
     super::query::walk_box(engine, index, center - extent, center + extent, 0, |near, _| {
-        near.iter().any(|(other, entry)| *other != id && entry.can_collide && if tolerant {
-            super::query::overlaps_box_by(&entry.solid, frame, size, RESIZE_OVERLAP)
-        } else {
-            super::query::overlaps_box(&entry.solid, frame, size)
-        })
+        near.iter().any(|(other, entry)| *other != id && entry.can_collide && super::query::overlaps_box_by(&entry.solid, frame, size, RESIZE_OVERLAP))
     })
 }
 

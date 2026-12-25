@@ -26,17 +26,14 @@ pub mod derived {
     #[doc(hidden)]
     pub mod in_world;
     #[allow(unused_imports)] pub(crate) use crate::derived::in_world::color_view;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::raw_set;
     #[allow(unused_imports)] pub(crate) use crate::derived::in_world::shown_brick_color;
     #[allow(unused_imports)] pub(crate) use crate::instance as core;
+    #[allow(unused_imports)] pub(crate) use crate::instance::in_world::raw_set;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::brick_color3;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
@@ -93,9 +90,7 @@ pub mod gui {
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::in_engine;
-    }
+    pub use r_engine_engine::gui::styled;
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
         pub use r_engine_engine::gui::text::in_engine::StudioText;
@@ -150,6 +145,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -288,7 +284,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -557,7 +552,6 @@ pub mod styles {
     #[allow(unused_imports)] pub(crate) use crate::styles::in_world::before_changed;
     #[allow(unused_imports)] pub(crate) use crate::styles::in_world::gui_state_changing;
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;

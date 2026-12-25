@@ -17,14 +17,7 @@ pub fn by<T>(slice: &mut [T], mut cmp: impl FnMut(&T, &T) -> Ordering) {
 /// Sorts `slice` stably by `key` without monomorphizing `slice::sort_by_key` per `(T, F)`.
 #[doc(hidden)]
 pub fn by_key<T, K: Ord>(slice: &mut [T], mut key: impl FnMut(&T) -> K) {
-    if slice.len() <= 1 {
-        return;
-    }
-    let order = sort_indices(slice.len(), &mut |a, b| key(&slice[a]).cmp(&key(&slice[b])));
-    // SAFETY: same as [`by`].
-    unsafe {
-        apply_permutation_raw(slice.as_mut_ptr().cast::<u8>(), std::mem::size_of::<T>(), order);
-    }
+    by(slice, |a, b| key(a).cmp(&key(b)));
 }
 
 #[inline(never)]

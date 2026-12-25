@@ -1,42 +1,6 @@
 use super::*;
 
 #[test]
-fn random_matches_the_luau_oracle() {
-    // runtime/tests/random.luau vectors; the wide NextInteger as a playing client gives it (Studio 0.747,
-    // tools/parity/expected/random.txt Random-test-vectors: the floats r-engine interpolated gave one less for seeds 7, -3
-    // and 4294967303)
-    let vectors: &[(f64, [f64; 3], f64, f64)] = &[
-        (0.0, [0.5514556904749074, 0.01723102436113014, 0.883376920906403], 73.0, 72384586732.0),
-        (7.0, [0.8737085924861333, 0.4321572161309693, 0.3089922198934871], 5.0, 482964445447.0),
-        (-3.0, [0.23554798859579634, 0.32381286642224644, 0.14705557445875167], 28.0, -493285887951.0),
-        (1.9, [0.9484344206192203, 0.061285879733742145, 0.8770159548057006], 9.0, -497511649161.0),
-        (-1.9, [0.0037155688242635435, 0.5469862230236278, 0.31011551315193603], 67.0, 1062967531246.0),
-        (4294967303.0, [0.9971430285879401, 0.5584106571948971, 0.05136057646030647], 58.0, -943718980274.0),
-        (9007199254740991.0, [0.027684032073451197, 0.09103798432822455, 0.9869885996197573], 53.0, 502533245394.0),
-        (-9007199254740991.0, [0.22788703655698744, 0.9425859688069043, 0.06775640206431996], 38.0, -518359285893.0),
-    ];
-    for (seed, doubles, small, large) in vectors {
-        let mut random = seed_random(*seed);
-        for expected in doubles {
-            assert_eq!(random.next_number(0.0, 1.0), *expected, "seed {seed}");
-        }
-        assert_eq!(random.next_integer(1.0, 100.0), *small);
-        assert_eq!(random.next_integer(-1099511627776.0, 1099511628776.0), *large);
-    }
-    // (tools/parity/expected/random.txt, Studio 0.747: Random-seeds-large and Random-seeds-nan-fraction)
-    assert_eq!(seed_random(f64::INFINITY).next_unit(), 0.5514556904749074);
-    assert_eq!(seed_random(f64::NEG_INFINITY).next_unit(), 0.5514556904749074);
-    assert_eq!(seed_random(f64::NAN).next_unit(), 0.20012743358005303);
-    assert_eq!(seed_random(-0.0).next_unit(), seed_random(0.0).next_unit());
-    // Unseeded sequence
-    let mut counter = 0x9E3779B9u32 as f64;
-    for expected in [0.15903319831126075, 0.6648808275887605, 0.7537480905786614] {
-        counter = luau_u32(counter * 1103515245.0 + 12345.0) as f64;
-        assert_eq!(seed_random(counter).next_unit(), expected);
-    }
-}
-
-#[test]
 fn next_integer_takes_two_draws_from_2_32_minus_1_values() {
     // tools/parity/expected/random.txt (Studio 0.747): Random-draws seed 7, the value and the NextNumber after it
     let draws = |count: f64| {

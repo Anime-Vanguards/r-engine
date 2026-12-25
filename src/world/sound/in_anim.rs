@@ -288,9 +288,7 @@ fn complete_load(engine: &Rc<Engine>, names: &Names, uri: &Str, now: f64, id: In
 /// client's from its first job: S02 kit P1-P8), else it loads when it comes in.
 #[doc(hidden)]
 pub fn state_of(engine: &Rc<Engine>, names: &Names, id: InstanceId) -> Option<Load> {
-    if !engine.state.borrow().sounds.kept.contains_key(&id) {
-        resolve(engine, id);
-    }
+    resolve(engine, id);
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     if !state.sounds.kept.contains_key(&id) {

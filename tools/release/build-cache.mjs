@@ -20,8 +20,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { packageFields } from "./common.mjs";
+import { isMain, packageFields } from "./common.mjs";
 
 const OWN_VERSION = "0.0.0";
 
@@ -91,15 +90,6 @@ function readOrNull(file) {
 	}
 }
 
-// Started as the script, compared by real path so that a start through a linked folder counts too
-function startedAsScript() {
-	try {
-		return Boolean(process.argv[1]) && fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(fileURLToPath(import.meta.url));
-	} catch {
-		return false;
-	}
-}
-
 // Whether `HEAD` changed Cargo.toml's [package].version compared to `HEAD^` (e.g. a "Release vX.Y.Z" commit).
 // Fails closed to true (clean build, no cache) when the parent commit or manifest cannot be read.
 export function isReleaseCommit(root = process.cwd(), git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })) {
@@ -115,7 +105,7 @@ export function isReleaseCommit(root = process.cwd(), git = (args) => execFileSy
 
 const USAGE = "usage: build-cache.mjs <file>...\n       build-cache.mjs --prune <profile folder>... --names <name>,...\n       build-cache.mjs --is-release-commit";
 
-if (startedAsScript()) {
+if (isMain(import.meta.url)) {
 	const args = process.argv.slice(2);
 	if (args[0] === "--is-release-commit" && args.length === 1) {
 		console.log(isReleaseCommit() ? "true" : "false");

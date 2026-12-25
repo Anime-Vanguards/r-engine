@@ -18,7 +18,7 @@ fn frame_profile(source: &str) -> serde_json::Value {
     engine_lua::modules::interpret_all(&lua, &engine);
     engine.state.borrow_mut().sched.frozen_clock = false;
     let profile_dir = crate::test_temp::Temp::new("cold-frames");
-    let config = Config { print: false, ..Config::new(Kinds::WORK, profile_dir.join("out")) };
+    let config = Config::new(Kinds::WORK, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
@@ -388,6 +388,22 @@ fn errors_charge_the_body_before_the_handler_runs() {
     );
 }
 
+/// Probe runs its body in a generic loop whose iterator waits
+const GENERIC_ITERATOR: &str = r#"
+local M = {}
+function M.Iter()
+	task.wait()
+	return true
+end
+function M.Probe()
+	local X = 0
+	for _ in M.Iter do
+		$body
+	end
+end
+task.spawn(M.Probe)
+"#;
+
 #[test]
 fn a_yielding_coroutine_and_generic_iterator_keep_the_bodys_charge() {
     let yielding_coroutine = r#"
@@ -404,23 +420,9 @@ game:GetService("RunService").Heartbeat:Connect(function()
 	coroutine.resume(Co)
 end)
 "#;
-    let generic_iterator = r#"
-local M = {}
-function M.Iter()
-	task.wait()
-	return true
-end
-function M.Probe()
-	local X = 0
-	for _ in M.Iter do
-		$body
-	end
-end
-task.spawn(M.Probe)
-"#;
     run_parallel(vec![
         Box::new(|| check(yielding_coroutine, [1; FRAMES as usize])),
-        Box::new(|| check(generic_iterator, [1; FRAMES as usize])),
+        Box::new(|| check(GENERIC_ITERATOR, [1; FRAMES as usize])),
     ]);
 }
 
@@ -448,9 +450,8 @@ end
 $start
 "#;
 
-#[test]
-fn suspended_threads_never_charge_the_branch_between_them() {
-    let resume_both = r#"
+/// Starts [`SUSPENDED_PROBES`]' threads as coroutines and resumes both from every Heartbeat
+const RESUME_BOTH: &str = r#"
 local A, B = coroutine.create(M.Probe), coroutine.create(M.Probe)
 coroutine.resume(A, 1)
 coroutine.resume(B, 2)
@@ -459,8 +460,11 @@ game:GetService("RunService").Heartbeat:Connect(function()
 	coroutine.resume(B)
 end)
 "#;
+
+#[test]
+fn suspended_threads_never_charge_the_branch_between_them() {
     run_parallel(
-        [("task.wait()", "task.spawn(M.Probe, 1)\ntask.spawn(M.Probe, 2)"), ("coroutine.yield()", resume_both)]
+        [("task.wait()", "task.spawn(M.Probe, 1)\ntask.spawn(M.Probe, 2)"), ("coroutine.yield()", RESUME_BOTH)]
             .into_iter()
             .map(|(wait, start)| {
                 Box::new(move || {
@@ -536,65 +540,12 @@ fn two_coroutines_share_the_same_executed_code_once_a_frame() {
 #[test]
 fn large_bodies_keep_their_work_and_dead_branches_keep_none() {
     const LARGE_BODY: usize = 30_000;
-    let caught_error = r#"
-local M = {}
-function M.Handler()
-	return 1
-end
-function M.Probe()
-	local X = 0
-	$body
-	error("expected")
-end
-game:GetService("RunService").Heartbeat:Connect(function()
-	xpcall(M.Probe, M.Handler)
-end)
-"#;
-    let generic_iterator = r#"
-local M = {}
-function M.Iter()
-	task.wait()
-	return true
-end
-function M.Probe()
-	local X = 0
-	for _ in M.Iter do
-		$body
-	end
-end
-task.spawn(M.Probe)
-"#;
-    let dead_branch = r#"
-local M = {}
-function M.Sleep()
-	coroutine.yield()
-end
-function M.Probe(Mode)
-	local X = 0
-	if Mode == 1 then
-		while true do
-			M.Sleep()
-		end
-	elseif Mode == 3 then
-		$body
-	else
-		while true do
-			M.Sleep()
-		end
-	end
-end
-local A, B = coroutine.create(M.Probe), coroutine.create(M.Probe)
-coroutine.resume(A, 1)
-coroutine.resume(B, 2)
-game:GetService("RunService").Heartbeat:Connect(function()
-	coroutine.resume(A)
-	coroutine.resume(B)
-end)
-"#;
+    let caught_error = FAILING_PROBE.replace("$raise", "error(\"expected\")").replace("$call", "xpcall(M.Probe, M.Handler)");
+    let dead_branch = SUSPENDED_PROBES.replace("$wait", "coroutine.yield()").replace("$start", RESUME_BOTH);
     run_parallel(vec![
-        Box::new(|| check_body(caught_error, [1; FRAMES as usize], LARGE_BODY)),
-        Box::new(|| check_body(generic_iterator, [1; FRAMES as usize], LARGE_BODY)),
-        Box::new(|| check_body(dead_branch, [0; FRAMES as usize], LARGE_BODY)),
+        Box::new(move || check_body(&caught_error, [1; FRAMES as usize], LARGE_BODY)),
+        Box::new(|| check_body(GENERIC_ITERATOR, [1; FRAMES as usize], LARGE_BODY)),
+        Box::new(move || check_body(&dead_branch, [0; FRAMES as usize], LARGE_BODY)),
     ]);
 }
 

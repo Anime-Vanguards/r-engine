@@ -53,7 +53,7 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
             // before the Heartbeat handlers. A server resumes them at its frame's start as well (Studio 0.747,
             // tools/parity/probes/resumption_time.luau). All of this reads the last frame's time(), and the deadlines the
             // frame's own time: a wait() that took two frames returns their length
-            run_timers(lua, engine, true, None, TimerFlush::AfterAll)?;
+            run_timers(lua, engine, true, None)?;
             // (a loopback side's unreliable events that found no handler at the receive point: loopback/remotes.rs)
             crate::loopback::remotes::release_held(engine);
         }
@@ -81,7 +81,7 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
             state.sched.beat = beat;
             beat
         };
-        run_timers(lua, engine, false, limit, TimerFlush::OncePass)?;
+        run_timers(lua, engine, false, limit)?;
         // A server has no render step: it steps its tweens after the task.wait resumptions and before the Heartbeat
         // handlers (measured, a Studio 0.744 server's game script: tools/parity/probes/tween.luau; a tween played at a
         // resumption point has moved by the first Heartbeat and a 0.09 s tween ends at the sixth, a frame before a
@@ -106,8 +106,8 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     // queue before the Heartbeat handlers (a task.defer chain begun there runs its first step there, the rest after them; a
     // ScriptContext.Error handler queued by a deferred handler's error runs after them). An edit session has no simulation
     // step: these open each of its Heartbeats, several to a render step
-    run_timers(lua, engine, true, None, TimerFlush::AfterAll)?;
-    run_timers(lua, engine, false, limit, TimerFlush::OncePass)
+    run_timers(lua, engine, true, None)?;
+    run_timers(lua, engine, false, limit)
 }
 
 /// One Heartbeat at virtual time `at` with delta `delta` (float32).
@@ -271,7 +271,7 @@ fn step_frame(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResul
         let delta = duration.unwrap_or(sched.frame_duration);
         sched.step_beside(delta);
         let display = sched.display_beat_clock.is_some() && sched.recorded.is_none();
-        let beats = if !display && sched.edit_mode && sched.heartbeat_rate.is_some() {
+        let beats = if !display && sched.edit_mode {
             let index = sched.display_interval_index.unwrap_or(sched.frame);
             Some(sched.frame_beats(delta, index))
         } else {
@@ -331,7 +331,7 @@ pub fn step_display_duration(lua: &Lua, engine: &Rc<Engine>, duration: f64) -> L
         let first = sched.now;
         sched.step_beside(duration);
         sched.begin_frame_work();
-        let clock = if sched.edit_mode && sched.heartbeat_rate.is_some() {
+        let clock = if sched.edit_mode {
             Some(match sched.display_beat_clock.take() {
                 Some(clock) => clock,
                 None => {

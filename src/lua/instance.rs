@@ -1,4 +1,4 @@
-//! Instance userdata: `__index` / `__newindex` (port of instance.luau InstanceMeta), the base
+//! Instance userdata: `__index` / `__newindex`, the base
 //! Instance behaviours (Methods, Getters, Setters of class Instance) and the operations that run
 //! scripts (Destroy, WaitForChild).
 
@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, State, dom::flags, instance as core, instance::{Member, WriteGate},
-    project, scheduler, services::{Behaviors, GetterFn, MethodFn, SetterFn, StringParam, strings},
+    project, scheduler, services::{Behaviors, FIRST, GetterFn, MethodFn, QUIET_FIRST, SetterFn, method, strings},
     value::{Str, Value},
 };
 
@@ -31,10 +31,7 @@ pub use in_luacore::WritePlan;
 pub use in_sound::set_property;
 pub(crate) use in_anim::read_property;
 pub use in_anim::copied_datatype;
-pub(crate) use in_services::{
-    object_arg, stored_cframe,
-    unimplemented_function,
-};
+pub(crate) use in_services::{object_arg, refused_named, stored_cframe, unimplemented_function};
 use in_services::{
     behavior_method, charge_work, checked, copy, finite, get_member, key_text, lua_method,
     make_starting, part_stored, pays_siblings, permitted, reveal_arguments, stand_in_signature,
@@ -42,7 +39,6 @@ use in_services::{
 pub use in_services::{class_name, clone, destroy, destroy_leaving, find_first_child, find_first_child_counting, find_first_child_plain, fire_immediate, fire_immediate_costing, full_name, get, materialize, not_a_member_message, pivot_cold, reveal_bundle, set_parent, write_source};
 #[doc(hidden)]
 pub use in_services::write_plan;
-pub use in_guiserv::defer_thread;
 
 /// [`full_name`] as bytes, the names' as they are (what GetFullName returns: a Name cut inside a character stays so).
 pub fn full_name_bytes(engine: &Engine, id: InstanceId) -> Vec<u8> {
@@ -340,18 +336,15 @@ pub fn cframe_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Va
 /// `size`: (nan, inf, -inf) leaves 2048, 2048, 2047.9 as it was); a TrussPart's as [`truss_size`] keeps it.
 #[doc(hidden)]
 pub fn size_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value) -> Value {
-    if name != K::Size as NameId {
-        return value;
-    }
     let Value::Vector3(size) = &value else { return value };
     let nan = size.x.is_nan() || size.y.is_nan() || size.z.is_nan();
     let state = engine.state.borrow();
     let class = state.dom.at(id).class;
     let flags = engine.reflection.class(class).flags;
-    if nan && flags & crate::reflection::class_flags::BASE_PART != 0 {
+    if nan {
         return state.dom.raw_get(id, name).cloned().unwrap_or(value);
     }
-    if !nan && flags & crate::reflection::class_flags::TRUSS_PART != 0 {
+    if flags & crate::reflection::class_flags::TRUSS_PART != 0 {
         let [x, y, z] = truss_size([size.x, size.y, size.z]);
         return Value::Vector3(rbx_dom_weak::types::Vector3::new(x, y, z));
     }
@@ -583,8 +576,7 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
 /// ([`changed_levels`]), beyond the reparenting's price.
 /// A script's Parent write of the parent the instance has (cost.rs PARENT_KEPT): it changes nothing
 pub fn charge_parent_kept(engine: &Engine) {
-    engine.state.borrow().sched.charge(crate::cost::PARENT_KEPT);
-    crate::boundary::add_cost(crate::cost::PARENT_KEPT);
+    charge_work(engine, crate::cost::PARENT_KEPT);
 }
 
 /// Instance.fromExisting's copy ([`core::clone_alone`]): `id` without what is below it, Archivable or not
@@ -596,22 +588,10 @@ fn name_equals(state: &State, id: InstanceId, name: Option<&[u8]>) -> bool {
     name == Some(state.dom.at(id).name.as_bytes())
 }
 
-/// A string argument (other types match no name).
-fn name_arg(value: &LuaValue) -> Option<LuaString> {
-    match value {
-        LuaValue::String(s) => Some(s.clone()),
-        _ => None,
-    }
-}
-
 /// What a script's FindFirstChild pays for the instances it looked at beyond the call's price (cost.rs FIND_CHILD past the first
 /// child, FIND_NODE for each node of a recursive find)
 pub fn charge_find(engine: &Engine, looked: usize, recursive: bool) {
-    let seconds = if recursive { looked as f64 * crate::cost::FIND_NODE } else { looked.saturating_sub(1) as f64 * crate::cost::FIND_CHILD };
-    if seconds > 0.0 {
-        engine.state.borrow().sched.charge(seconds);
-        crate::boundary::add_cost(seconds);
-    }
+    charge_work(engine, if recursive { looked as f64 * crate::cost::FIND_NODE } else { looked.saturating_sub(1) as f64 * crate::cost::FIND_CHILD });
 }
 
 #[inline]
@@ -624,7 +604,7 @@ fn class_is_target(engine: &Engine, class: ClassId, target: Option<ClassId>) -> 
     target.is_some_and(|id| engine.reflection.class(class).is_a(id))
 }
 
-fn class_is_a(engine: &Engine, class: ClassId, name: Option<&[u8]>) -> bool {
+pub(crate) fn class_is_a(engine: &Engine, class: ClassId, name: Option<&[u8]>) -> bool {
     class_is_target(engine, class, resolve_class_id(engine, name))
 }
 
@@ -846,7 +826,7 @@ fn wait_for_child(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -
     if timeout.is_some_and(|timeout| timeout <= 0.0 || timeout.is_nan()) {
         return raise("illegal argument #2 (timeOut must be greater than 0)");
     }
-    let name_string = name_arg(name);
+    let name_string = args.string(1);
     let name_bytes = name_string.as_ref().map(|s| s.as_bytes());
     if let Some(existing) = find_first_child(engine, id, name_bytes.as_deref(), false) {
         return optional_instance(lua, engine, Some(existing));
@@ -856,14 +836,9 @@ fn wait_for_child(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -
     if matches!(name, LuaValue::String(_))
         && let Some(bytes) = name_bytes.as_deref()
     {
-        // (services port: the yieldable lookup runs a pending r-interface.json clientGui mount first; one that cannot yield is an
+        // (the yieldable lookup runs a pending r-interface.json clientGui mount first; one that cannot yield is an
         // index's, globals::missing_child)
-        let found = if yieldable {
-            super::globals::missing_child_yieldable(lua, engine, id, bytes)?
-        } else {
-            super::globals::missing_child(lua, engine, id, bytes)?
-        };
-        if let Some(child) = found {
+        if let Some(child) = super::globals::missing_child(engine, id, bytes, yieldable)? {
             return optional_instance(lua, engine, Some(child));
         }
     }
@@ -878,22 +853,6 @@ fn wait_for_child(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -
     Err(Flow::Yield)
 }
 
-/// The Instance metatable is locked when it is installed (kept for Engine.Start's call order).
-pub fn lock(_lua: &Lua, _engine: &Engine, _sample: InstanceId) -> LuaResult<()> {
-    Ok(())
-}
-
-fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Ret + 'static) -> MethodFn {
-    Rc::new(f)
-}
-
-/// The base methods' one string parameter, the first, read as a client reads it (services::strings; measured in a playing client
-/// and a server, Studio 0.747: tools/parity/probes/string_parameter_methods.luau): nil raises "Argument 1 missing or nil", a number
-/// is its `%.20g` text, anything else its text after the warning, and the method then answers as for that string.
-const NAME: &[StringParam] = &[StringParam::at(1)];
-/// [`NAME`] of WaitForChild, which yields: a client casts its name without the warning.
-const QUIET_NAME: &[StringParam] = &[StringParam::quiet(1)];
-
 /// A search by name with a recursive flag, FindFirstChild's and FindFirstChildWhichIsA's: the flag is cast before the name, as a
 /// client casts the arguments from the last, none or nil false and a value that is no bool "Unable to cast Array to bool"
 /// (measured, Studio 0.747, a client and a server: tools/parity/probes/argument_checks_emulated.luau)
@@ -903,7 +862,7 @@ fn searching(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args, bool) -> Ret + 'st
             LuaValue::Nil => false,
             flag => crate::services::bool_param(engine, flag, 2)?,
         };
-        let cast = crate::services::cast_strings(lua, engine, args, NAME)?;
+        let cast = crate::services::cast_strings(lua, engine, args, FIRST)?;
         f(lua, engine, id, cast.as_ref().unwrap_or(args), recursive)
     })
 }
@@ -1022,10 +981,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
                 touched.count(|ops| ops.queries += 1);
                 touched.first_path(crate::cost::Path::Descendants)
             };
-            if first > 0.0 {
-                state.sched.charge(first);
-                crate::boundary::add_cost(first);
-            }
+            charge_work(engine, first);
         }
         charge_work(engine, descendants.len() as f64 * crate::cost::LISTED);
         instance_list(lua, engine, &descendants)
@@ -1033,7 +989,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // A missing name raises (measured in a playing client, Studio 0.744, tools/parity/probes/instances.luau; no position):
     // FindFirstChild(nil) is a script's bug in Roblox, not a miss
     let find_first_child_method = searching(|lua, engine, id, args, recursive| {
-        let name = name_arg(args.get(1));
+        let name = args.string(1);
         let mut looked = 0;
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, &mut looked, hidden.as_deref());
@@ -1042,7 +998,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     });
     behaviors.add_method(base, K::FindFirstChild as NameId, find_first_child_method.clone());
     behaviors.add_method(base, K::findFirstChild as NameId, find_first_child_method);
-    behaviors.add_method(base, K::FindFirstChildOfClass as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::FindFirstChildOfClass as NameId, strings(FIRST, method(|lua, engine, id, args| {
         materialize(engine, id);
         let wanted = args.string(1).map(|s| s.to_string_lossy());
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
@@ -1050,18 +1006,18 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstChildWhichIsA as NameId, searching(|lua, engine, id, args, recursive| {
-        let name = name_arg(args.get(1));
+        let name = args.string(1);
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, hidden.as_deref());
         optional_instance(lua, engine, found)
     }));
     // (not enabled in Roblox: measured likewise, `FindFirstDescendant is not enabled`, once its name is read)
-    behaviors.add_method(base, K::FindFirstDescendant as NameId, strings(NAME, method(|_, _, _, _| raise("FindFirstDescendant is not enabled"))));
-    behaviors.add_method(base, K::FindFirstAncestor as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::FindFirstDescendant as NameId, strings(FIRST, method(|_, _, _, _| raise("FindFirstDescendant is not enabled"))));
+    behaviors.add_method(base, K::FindFirstAncestor as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let (found, steps) = {
             let state = engine.state.borrow();
             let mut current = state.dom.at(id).parent;
-            let wanted = name_arg(args.get(1));
+            let wanted = args.string(1);
             let wanted = wanted.as_ref().map(|s| s.as_bytes());
             let mut steps = 0;
             while let Some(node) = current {
@@ -1076,7 +1032,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         charge_ancestors(engine, steps);
         optional_instance(lua, engine, found)
     })));
-    behaviors.add_method(base, K::FindFirstAncestorOfClass as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::FindFirstAncestorOfClass as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let (found, steps) = {
             let state = engine.state.borrow();
             let wanted = args.string(1).map(|s| s.to_string_lossy());
@@ -1094,16 +1050,16 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         charge_ancestors(engine, steps);
         optional_instance(lua, engine, found)
     })));
-    behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(NAME, method(|lua, engine, id, args| {
-        let wanted = name_arg(args.get(1));
+    behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(FIRST, method(|lua, engine, id, args| {
+        let wanted = args.string(1);
         let wanted = wanted.as_ref().map(|s| s.as_bytes());
         let (found, steps) = find_first_ancestor_which_is_a(engine, id, wanted.as_deref());
         charge_ancestors(engine, steps);
         optional_instance(lua, engine, found)
     })));
-    let is_a = strings(NAME, method(|_, engine, id, args| {
+    let is_a = strings(FIRST, method(|_, engine, id, args| {
         let class = engine.state.borrow().dom.at(id).class;
-        let wanted = name_arg(args.get(1));
+        let wanted = args.string(1);
         let wanted = wanted.as_ref().map(|s| s.as_bytes());
         Ok(values([LuaValue::Boolean(class_is_a(engine, class, wanted.as_deref()))]))
     }));
@@ -1199,8 +1155,8 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         }
         Ok(none())
     }));
-    behaviors.add_method(base, K::WaitForChild as NameId, strings(QUIET_NAME, method(wait_for_child)));
-    behaviors.add_method(base, K::GetPropertyChangedSignal as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::WaitForChild as NameId, strings(QUIET_FIRST, method(wait_for_child)));
+    behaviors.add_method(base, K::GetPropertyChangedSignal as NameId, strings(FIRST, method(|lua, engine, id, args| {
         // (what the call costs, its errors' included, as raw.rs base_call charges it where it does not reach this)
         charge_work(engine, crate::cost::PROPERTY_SIGNAL);
         let name = signal_property(lua, engine, id, args, Some(K::GetPropertyChangedSignal as NameId))?;
@@ -1210,7 +1166,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // GetStyledPropertyChangedSignal: a signal of its own the style pass fires (styles/resolve.rs), for the names
     // GetPropertyChangedSignal takes, with its errors (not measured apart: the Luau stand-in measured them as its)
     if let Some(styled) = reflection.name_id("GetStyledPropertyChangedSignal") {
-        behaviors.add_method(base, styled, strings(NAME, method(|lua, engine, id, args| {
+        behaviors.add_method(base, styled, strings(FIRST, method(|lua, engine, id, args| {
             let name = signal_property(lua, engine, id, args, None)?;
             let signal = core::styled_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
             Ok(values([signal_value(lua, engine, signal)?]))
@@ -1218,7 +1174,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }
     // (a number names the attribute of its text, as SetAttribute takes it: measured likewise, GetAttribute(5) reads what
     // SetAttribute(5, 1) set)
-    behaviors.add_method(base, K::GetAttribute as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::GetAttribute as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let Some(name) = string_arg(args, 1) else { return Ok(values([LuaValue::Nil])) };
         let value = engine.state.borrow().dom.at(id).attribute(name.as_bytes()).cloned();
         Ok(values([match value {
@@ -1228,9 +1184,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     })));
     behaviors.add_method(base, K::GetAttributes as NameId, method(|lua, engine, id, _| {
         let attributes = engine.state.borrow().dom.at(id).cold().attributes.as_slice().to_vec();
-        let listed = attributes.len() as f64 * crate::cost::ATTRIBUTE_LISTED;
-        engine.state.borrow().sched.charge(listed);
-        crate::boundary::add_cost(listed);
+        charge_work(engine, attributes.len() as f64 * crate::cost::ATTRIBUTE_LISTED);
         let table = lua.create_table()?;
         for (name, value) in attributes {
             table.raw_set(lua.create_string(name.as_bytes())?, attribute_to_lua(lua, engine, &value)?)?;
@@ -1239,7 +1193,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     // (the name is read before the value is checked: a boolean's warning comes before "Function is not a supported attribute
     // type", as a client casts its arguments before the method runs)
-    behaviors.add_method(base, K::SetAttribute as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::SetAttribute as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let value = args.get(2);
         // (an Instance, or an InstanceHandle, is kept by reference: Studio 0.744 takes both; a handle of none is kept as such
         // and reads back as one, listed by GetAttributes and copied by Clone, measured in a 0.748 client and server:
@@ -1282,12 +1236,12 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         set_attribute(engine, id, name, converted);
         Ok(none())
     })));
-    behaviors.add_method(base, K::GetAttributeChangedSignal as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::GetAttributeChangedSignal as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let name = string_arg(args, 1).unwrap_or_default();
         let signal = core::attribute_signal(&mut engine.state.borrow_mut(), id, &name);
         Ok(values([signal_value(lua, engine, signal)?]))
     })));
-    behaviors.add_method(base, K::AddTag as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::AddTag as NameId, strings(FIRST, method(|_, engine, id, args| {
         if let Some(tag) = string_arg(args, 1) {
             core::add_tag(&mut engine.state.borrow_mut(), id, tag);
         }
@@ -1297,7 +1251,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         }
         Ok(none())
     })));
-    behaviors.add_method(base, K::RemoveTag as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::RemoveTag as NameId, strings(FIRST, method(|_, engine, id, args| {
         if let Some(tag) = string_arg(args, 1) {
             core::remove_tag(&mut engine.state.borrow_mut(), id, &tag);
         }
@@ -1307,7 +1261,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         }
         Ok(none())
     })));
-    behaviors.add_method(base, K::HasTag as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::HasTag as NameId, strings(FIRST, method(|_, engine, id, args| {
         let has = string_arg(args, 1).is_some_and(|tag| engine.state.borrow().dom.at(id).cold().tags.contains(&tag));
         Ok(values([LuaValue::Boolean(has)]))
     })));
@@ -1326,11 +1280,11 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let actor = super::actors::actor_of(engine, id);
         optional_instance(lua, engine, actor)
     }));
-    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
         Ok(values([LuaValue::Boolean(property_modified(lua, engine, id, name)?)]))
     })));
-    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "ResetPropertyToDefault")?);
         reset_property(lua, engine, id, name)?;
         Ok(none())
@@ -1344,7 +1298,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // client and a server: tools/parity/probes/style_modified.luau, style_values.luau, style_signals.luau. GetStyled(name, selector)
     // reads a pseudo-instance's (`::UICorner`) or, for blank text, the instance's own, with the errors styles/pseudo.rs lists
     // (style_pseudo.luau, style_extras.luau).
-    behaviors.add_method(base, K::GetStyled as NameId, strings(NAME, method(|lua, engine, id, args| {
+    behaviors.add_method(base, K::GetStyled as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let selector = match args.get(2) {
             LuaValue::Nil => None,
             LuaValue::String(text) => Some(text.as_bytes().to_vec()),
@@ -1417,8 +1371,7 @@ fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, 
         _ => (member, false),
     };
     if let Some(capability) = capability_property(engine, class, &text).filter(|_| !granted) {
-        charge_work(engine, crate::cost::CAPABILITY_READ_REFUSED);
-        return raise(format!("The current thread cannot read '{shown}' (lacking capability {capability})"));
+        return refused_named(engine, false, &shown, capability);
     }
     let (Member::Property { .. }, Some(name)) = (member, name) else {
         // (and a property a client hides with no permit at all, Instance.Tags: reflection.rs CAPABILITY_PROPERTIES)

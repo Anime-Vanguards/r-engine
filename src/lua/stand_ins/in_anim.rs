@@ -6,9 +6,9 @@ use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::Ret;
 use super::super::convert;
-use super::super::instance_value;
 use super::super::none;
 use super::super::values;
+use super::super::instance_value;
 
 /// A frame's start (scheduler.rs heartbeat_timers): the calls made since the last one resume with their answers, in their order.
 /// Nothing waiting: one compare.

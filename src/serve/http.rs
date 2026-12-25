@@ -10,14 +10,7 @@ use std::{
 pub struct Request {
     pub method: String,
     pub path: String,
-    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
-}
-
-impl Request {
-    pub fn header(&self, name: &str) -> Option<&str> {
-        header_of(&self.headers, name)
-    }
 }
 
 fn header_of<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -46,13 +39,13 @@ impl Head<'_> {
 
     /// The request, its body read (at most [`MAX_BODY`] bytes).
     pub fn read_body(self) -> Result<Request, String> {
-        let Head { method, path, headers, length, mut reader } = self;
+        let Head { method, path, length, mut reader, .. } = self;
         if length > MAX_BODY {
             return Err("request body too large".into());
         }
         let mut body = vec![0; length];
         reader.read_exact(&mut body).map_err(|e| format!("body: {e}"))?;
-        Ok(Request { method, path, headers, body })
+        Ok(Request { method, path, body })
     }
 }
 

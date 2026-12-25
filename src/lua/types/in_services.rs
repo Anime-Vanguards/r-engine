@@ -9,20 +9,20 @@ use std::rc::Rc;
 use super::super::Ret;
 use super::super::enum_item_value;
 use super::super::enum_value;
-use super::super::named;
 use super::super::none;
 use super::super::values;
 use super::super::wrapped;
+use super::super::named;
 
 /// The `__newindex` of a read-only datatype of the engine's own ([`assign_member`]).
 pub(crate) fn read_only_members(lua: &Lua, engine: &Rc<Engine>, type_name: &'static str, properties: &'static [&'static str]) -> LuaResult<LuaFunction> {
     let e = engine.clone();
-    wrapped(lua, engine, "__newindex", move |_, args| assign_member(&e, Args::new(args).get(1), type_name, properties))
+    wrapped(lua, "__newindex", move |_, args| assign_member(&e, Args::new(args).get(1), type_name, properties))
 }
 
 #[doc(hidden)]
-pub fn read_only(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
-    wrapped(lua, engine, "__newindex", |_, args| {
+pub fn read_only(lua: &Lua) -> LuaResult<LuaFunction> {
+    wrapped(lua, "__newindex", |_, args| {
         let args = Args::new(args);
         raise(format!("{} cannot be assigned to", key_text(args.get(1))))
     })
@@ -65,7 +65,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
                 };
                 match timeout {
                     None => raise_at_caller(format!("invalid argument #2 (number expected, got {})", typeof_value(&e, args.get(1)))),
-                    Some(Some(timeout)) if timeout.is_nan() || timeout <= 0.0 => raise_plain("illegal argument #2 (timeOut must be greater than 0)"),
+                    Some(Some(timeout)) if timeout.is_nan() || timeout <= 0.0 => raise("illegal argument #2 (timeOut must be greater than 0)"),
                     Some(_) => match target.filter(|id| e.state.borrow().dom.get(*id).is_some()) {
                         Some(id) => super::super::instance_value(lua, &e, id).map(|value| values([value])).map_err(Flow::from),
                         None => Ok(values([LuaValue::Nil])),
@@ -76,7 +76,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
     }))?;
     let e = engine.clone();
     let (dotted, dotted_wait) = (get.clone(), wait.clone());
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         if let LuaValue::String(key) = args.get(1) {
             let member = match &*key.as_bytes() {
@@ -123,15 +123,15 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
     let library = lua.create_table()?;
     library.set(
         "new",
-        wrapped(lua, engine, "new", move |lua, args| {
+        wrapped(lua, "new", move |lua, args| {
             let args = Args::new(args);
             let target = match args.get(0) {
                 LuaValue::Nil => None,
                 LuaValue::UserData(ud) => match super::super::raw::instance_of_ud(ud) {
                     Some(id) => Some(id),
-                    None => return raise_plain(HANDLE_NEW_EXPECTS),
+                    None => return raise(HANDLE_NEW_EXPECTS),
                 },
-                _ => return raise_plain(HANDLE_NEW_EXPECTS),
+                _ => return raise(HANDLE_NEW_EXPECTS),
             };
             Ok(values([instance_handle(lua, &e, target)?]))
         })?,
@@ -153,11 +153,10 @@ pub fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             _ => false,
         }))
     }))?)?;
-    engine.lua.borrow_mut().enum_item_is_a = Some(is_a.clone());
     let e = engine.clone();
     // (an Enum's, an EnumItem's and the Enum global's __index have no name, as a client's: `debug.info(f, "n")` is "", measured in
     // Studio 0.750)
-    let item_index = wrapped(lua, engine, "", move |lua, args| {
+    let item_index = wrapped(lua, "", move |lua, args| {
         let args = Args::new(args);
         let Some(item) = enum_item_of(args.get(0)) else { return raise("invalid EnumItem") };
         let info = e.reflection.enum_item_info(item);
@@ -181,8 +180,8 @@ pub fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let engine = engine_of(lua);
         Ok(engine.reflection.enum_item_path(item.borrow::<LEnumItem>()?.0))
     })?;
-    let newindex = read_only(lua, engine)?;
-    let item_newindex = wrapped(lua, engine, "__newindex", |_, args| {
+    let newindex = read_only(lua)?;
+    let item_newindex = wrapped(lua, "__newindex", |_, args| {
         let args = Args::new(args);
         raise(format!("{} is not a valid member of EnumItem", key_text(args.get(1))))
     })?;
@@ -255,9 +254,8 @@ pub fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             }]))
         })?,
     )?;
-    engine.lua.borrow_mut().enum_members = Some(members.clone());
     let e = engine.clone();
-    let enum_index = wrapped(lua, engine, "", move |lua, args| {
+    let enum_index = wrapped(lua, "", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid Enum") };
         let id = ud.borrow::<LEnum>()?.0;
@@ -294,7 +292,7 @@ pub fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(table)
     })?)?;
     let e = engine.clone();
-    let global_index = wrapped(lua, engine, "", move |lua, args| {
+    let global_index = wrapped(lua, "", move |lua, args| {
         let args = Args::new(args);
         if let LuaValue::String(key) = args.get(1) {
             if &*key.as_bytes() == b"GetEnums" {
@@ -332,7 +330,7 @@ pub fn register_enums(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 #[doc(hidden)]
 pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let Some(font) = font_of(args.get(0)) else { return raise("invalid Font") };
         if let LuaValue::String(key) = args.get(1) {
@@ -349,7 +347,7 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         unknown_member(&e, args.get(1), "Font", true)
     })?;
     let e = engine.clone();
-    let newindex = wrapped(lua, engine, "__newindex", move |lua, args| {
+    let newindex = wrapped(lua, "__newindex", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid Font") };
         let font = ud.borrow::<LFont>()?;
@@ -435,7 +433,7 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "new",
-        wrapped(lua, engine, "new", move |lua, args| {
+        wrapped(lua, "new", move |lua, args| {
             let args = Args::new(args);
             let family = family_arg(lua, &e, &args, "new")?;
             let font = FontValue {
@@ -449,23 +447,19 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromEnum",
-        wrapped(lua, engine, "fromEnum", move |lua, args| {
+        wrapped(lua, "fromEnum", move |lua, args| {
             let args = Args::new(args);
             // Only an item of Enum.Font: another enum's item raises `Invalid type 'Material' for enum 'Font'`, anything
             // else (a number, a name, nil, nothing) `Invalid value for enum 'Font'`, and Enum.Font.Unknown `Enum.Font.Unknown
             // can't be passed to Font.fromEnum` from the calling line (Studio 0.747, tools/parity/probes/datatype_edges.luau
             // and datatype_edges_more.luau `font-`)
-            let item = match args.get(0) {
-                LuaValue::UserData(ud) => ud.borrow::<LEnumItem>().ok().map(|item| item.0),
-                _ => None,
-            };
-            let Some(item) = item else {
-                return raise_plain("Invalid value for enum 'Font'");
+            let Some(item) = enum_item_of(args.get(0)) else {
+                return raise("Invalid value for enum 'Font'");
             };
             let info = e.reflection.enum_item_info(item);
             let enum_name = &e.reflection.enums[info.enum_type as usize].name;
             if &**enum_name != "Font" {
-                return raise_plain(format!("Invalid type '{enum_name}' for enum 'Font'"));
+                return raise(format!("Invalid type '{enum_name}' for enum 'Font'"));
             }
             if &*info.name == "Unknown" {
                 return raise_at_caller("Enum.Font.Unknown can't be passed to Font.fromEnum");
@@ -476,13 +470,13 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromName",
-        wrapped(lua, engine, "fromName", move |lua, args| {
+        wrapped(lua, "fromName", move |lua, args| {
             let args = Args::new(args);
             let name = family_arg(lua, &e, &args, "fromName")?;
             // (an empty name, or one with a space, raises this without a position: Studio 0.751, a play test's client and our own
             // automation tool's server, tools/parity/probes/studio_cframe_color_edges.luau `font-from-name-`)
             if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-') {
-                return raise_plain("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.");
+                return raise("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.");
             }
             let font = FontValue {
                 family: Str::from(format!("rbxasset://fonts/families/{name}.json")),
@@ -495,7 +489,7 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromId",
-        wrapped(lua, engine, "fromId", move |lua, args| {
+        wrapped(lua, "fromId", move |lua, args| {
             let args = Args::new(args);
             let id = match args.get(0) {
                 _ if args.is_empty() => return raise_at_caller("missing argument #1 to 'fromId' (number expected)"),
@@ -522,7 +516,7 @@ pub fn register_font(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 #[doc(hidden)]
 pub fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let Some(content) = content_of(args.get(0)) else { return raise("invalid Content") };
         if let LuaValue::String(key) = args.get(1) {
@@ -599,10 +593,10 @@ pub fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromAssetId",
-        wrapped(lua, engine, "fromAssetId", move |lua, args| {
+        wrapped(lua, "fromAssetId", move |lua, args| {
             let args = Args::new(args);
             if args.is_empty() {
-                return raise_plain("Invalid number of arguments.");
+                return raise("Invalid number of arguments.");
             }
             let value = args.get(0);
             let number = match value {
@@ -615,7 +609,7 @@ pub fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 return raise_at_caller(format!("invalid argument #1 to 'fromAssetId' (number expected, got {})", super::super::typeof_value(&e, value)));
             };
             if !number.is_finite() {
-                return raise_plain("Invalid id. Expected a finite value.");
+                return raise("Invalid id. Expected a finite value.");
             }
             const LIMIT: f64 = 9_223_372_036_854_775_808.0;
             let rounded = number.round();
@@ -634,14 +628,14 @@ pub fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     library.set(
         "fromObject",
-        wrapped(lua, engine, "fromObject", move |lua, args| {
+        wrapped(lua, "fromObject", move |lua, args| {
             let args = Args::new(args);
             if args.is_empty() {
-                return raise_plain("Invalid number of arguments.");
+                return raise("Invalid number of arguments.");
             }
             let value = args.get(0);
             let object = match value {
-                LuaValue::Nil => return raise_plain("Expected Object, got nil."),
+                LuaValue::Nil => return raise("Expected Object, got nil."),
                 LuaValue::UserData(ud) => super::super::raw::instance_of_ud(ud).filter(|&id| {
                     let state = e.state.borrow();
                     state.dom.get(id).is_some_and(|instance| !e.reflection.is_a(instance.class, "Instance"))
@@ -665,7 +659,7 @@ pub fn register_content(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 #[doc(hidden)]
 pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid TweenInfo") };
         let info = ud.borrow::<LTweenInfo>()?;
@@ -673,7 +667,7 @@ pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             match &*key.as_bytes() {
                 b"Time" => return Ok(values([info.time.clone()])),
                 b"EasingStyle" => return Ok(values([enum_item_value(lua, &e, info.easing_style)?])),
-                b"EasingDirection" if info.no_direction => return raise_plain("Invalid value for enum EasingDirection"),
+                b"EasingDirection" if info.no_direction => return raise("Invalid value for enum EasingDirection"),
                 b"EasingDirection" => return Ok(values([enum_item_value(lua, &e, info.easing_direction)?])),
                 b"RepeatCount" => return Ok(values([info.repeat_count.clone()])),
                 b"Reverses" => return Ok(values([LuaValue::Boolean(info.reverses)])),
@@ -735,7 +729,7 @@ pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // once the style is known, before the direction is looked at. A seventh argument is ignored.
     library.set(
         "new",
-        wrapped(lua, engine, "new", move |lua, args| {
+        wrapped(lua, "new", move |lua, args| {
             let args = Args::new(args);
             let count = args.len();
             let number = |index: usize| match args.get(index) {
@@ -756,14 +750,14 @@ pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let time = match number(0) {
                 Some(time) => time,
                 None if count == 0 => 1.0,
-                None => return raise_plain("TweenInfo.new first argument expects a number for time."),
+                None => return raise("TweenInfo.new first argument expects a number for time."),
             };
             let easing_style = if count > 1 {
                 let Some(style) = item("EasingStyle", args.get(1)) else {
-                    return raise_plain("TweenInfo.new second argument expects Enum.EasingStyle input");
+                    return raise("TweenInfo.new second argument expects Enum.EasingStyle input");
                 };
                 if matches!(&*e.reflection.enum_item_info(style).name, "Spring" | "Bezier") {
-                    return raise_plain("TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier");
+                    return raise("TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier");
                 }
                 style
             } else {
@@ -771,7 +765,7 @@ pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             };
             let easing_direction = if count > 2 {
                 let Some(direction) = item("EasingDirection", args.get(2)) else {
-                    return raise_plain("TweenInfo.new third argument expects Enum.EasingDirection input");
+                    return raise("TweenInfo.new third argument expects Enum.EasingDirection input");
                 };
                 direction
             } else {
@@ -780,17 +774,17 @@ pub fn register_tween_info(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let repeat_count = match number(3) {
                 Some(count) => repeat_count(count),
                 None if count <= 3 => 0.0,
-                None => return raise_plain("TweenInfo.new fourth arg should be a number for RepeatCount."),
+                None => return raise("TweenInfo.new fourth arg should be a number for RepeatCount."),
             };
             let reverses = match args.get(4) {
                 LuaValue::Boolean(reverses) => *reverses,
                 _ if count <= 4 => false,
-                _ => return raise_plain("TweenInfo.new fifth arg should be a boolean for Reverses."),
+                _ => return raise("TweenInfo.new fifth arg should be a boolean for Reverses."),
             };
             let delay_time = match number(5) {
                 Some(delay) => delay,
                 None if count <= 5 => 0.0,
-                None => return raise_plain("TweenInfo.new sixth arg should be a number for DelayTime."),
+                None => return raise("TweenInfo.new sixth arg should be a number for DelayTime."),
             };
             let info = LTweenInfo {
                 time: LuaValue::Number(time),
@@ -821,7 +815,7 @@ fn random_method(
     method: fn(&Lua, &Engine, &Args, RandomCall) -> Ret,
 ) -> LuaResult<()> {
     let owner = engine.clone();
-    dotted.raw_set(name, wrapped(lua, engine, name, move |lua, args| method(lua, &owner, &Args::new(args), RandomCall { name, dotted: true }))?)?;
+    dotted.raw_set(name, wrapped(lua, name, move |lua, args| method(lua, &owner, &Args::new(args), RandomCall { name, dotted: true }))?)?;
     let owner = engine.clone();
     let raw = super::super::create_boxed_fn(lua, Box::new(move |lua, args: LuaMultiValue| super::super::encode(lua, method(lua, &owner, &Args::new(args), RandomCall { name, dotted: false }))))?;
     called.raw_set(name, raw)
@@ -857,8 +851,7 @@ pub fn register_random(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     random_method(lua, engine, tables, "NextUnitVector", |_, engine, args, call| {
         let random = call.this(engine, args)?;
         // Two 32-bit draws in float arithmetic: the angle from the first, z from the second (measured in a playing
-        // client, Studio 0.744, tools/parity/probes/random.luau: every component for 10 seeds; r-engine drew two
-        // 64-bit numbers, which also moved every draw after it)
+        // client, Studio 0.744, tools/parity/probes/random.luau: every component for 10 seeds)
         let mut state = random.get();
         let (first, second) = (state.next_u32(), state.next_u32());
         random.set(state);
@@ -878,7 +871,7 @@ pub fn register_random(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         // (measured likewise: Shuffle({1, nil, 3}) raises this, without a position, and draws nothing)
         for index in 1..=length {
             if list.get::<LuaValue>(index)?.is_nil() {
-                return raise_plain("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.");
+                return raise("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.");
             }
         }
         let mut index = length;
@@ -901,7 +894,7 @@ pub fn register_random(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?;
     let e = engine.clone();
     // (a method read as a value is a new function at every read, as a client's: cfunction::copy)
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
+    let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let member: LuaValue = match args.get(1) {
             LuaValue::String(key) => methods.raw_get(key.clone())?,
@@ -949,7 +942,7 @@ pub fn register_random(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 /// its own, which starts as the game VM's does: its draws leave the game's sequence as it was.
 pub(crate) fn random_constructor(lua: &Lua, engine: &Rc<Engine>, studio: bool) -> LuaResult<LuaFunction> {
     let seeded = engine.clone();
-    wrapped(lua, engine, "new", move |lua, args| {
+    wrapped(lua, "new", move |lua, args| {
         let args = Args::new(args);
         let seed = match args.get(0) {
             LuaValue::Nil => {
@@ -982,7 +975,7 @@ pub fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let add_cast = |name: &'static str, f: fn(&Lua, f64) -> Ret| -> LuaResult<()> {
         methods.set(
             name,
-            wrapped(lua, engine, name, move |lua, args| f(lua, this_millis(&Args::new(args))?))?,
+            wrapped(lua, name, move |lua, args| f(lua, this_millis(&Args::new(args))?))?,
         )?;
         calls.raw_set(
             name,
@@ -1017,12 +1010,12 @@ pub fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
     };
     for (name, parts) in [("FormatUniversalTime", universal_parts as fn(f64) -> Parts), ("FormatLocalTime", local_parts as fn(f64) -> Parts)] {
-        methods.set(name, wrapped(lua, engine, name, format(Some(name), parts, engine.clone()))?)?;
+        methods.set(name, wrapped(lua, name, format(Some(name), parts, engine.clone()))?)?;
         let call = format(None, parts, engine.clone());
         calls.raw_set(name, super::super::create_boxed_fn(lua, Box::new(move |lua, args: LuaMultiValue| super::super::encode(lua, call(lua, args))))?)?;
     }
     let e = engine.clone();
-    let index = wrapped(lua, engine, "__index", move |_, args| {
+    let index = wrapped(lua, "__index", move |_, args| {
         let args = Args::new(args);
         let millis = date_time_of(args.get(0)).unwrap_or(0.0);
         if let LuaValue::String(key) = args.get(1) {
@@ -1082,13 +1075,13 @@ pub fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let value = date_time_number(lua, &engine, &args, 0, name)?.unwrap_or(0.0).trunc();
             let millis = value * scale;
             if !(DATE_TIME_MIN_MILLIS..=DATE_TIME_MAX_MILLIS).contains(&millis) {
-                return raise_plain(out_of_range);
+                return raise(out_of_range);
             }
             Ok(values([make_date_time(lua, millis)?]))
         }
     };
-    library.set("fromUnixTimestamp", wrapped(lua, engine, "fromUnixTimestamp", timestamp("fromUnixTimestamp", 1000.0, TIMESTAMP_OUT_OF_RANGE, engine.clone()))?)?;
-    library.set("fromUnixTimestampMillis", wrapped(lua, engine, "fromUnixTimestampMillis", timestamp("fromUnixTimestampMillis", 1.0, TIMESTAMP_MILLIS_OUT_OF_RANGE, engine.clone()))?)?;
+    library.set("fromUnixTimestamp", wrapped(lua, "fromUnixTimestamp", timestamp("fromUnixTimestamp", 1000.0, TIMESTAMP_OUT_OF_RANGE, engine.clone()))?)?;
+    library.set("fromUnixTimestampMillis", wrapped(lua, "fromUnixTimestampMillis", timestamp("fromUnixTimestampMillis", 1.0, TIMESTAMP_MILLIS_OUT_OF_RANGE, engine.clone()))?)?;
     // (the units are checked from the last one passed to the first, as a client does: fromUniversalTime(Vector3.one, "x")
     // raises for argument #2; Studio 0.747, datatype_errors.luau)
     let from_units = |name: &'static str, instant: fn(f64) -> f64, engine: Rc<Engine>| {
@@ -1100,17 +1093,17 @@ pub fn register_date_time(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             }
             match date_time_millis(fields) {
                 Ok(millis) => Ok(values([make_date_time(lua, instant(millis))?])),
-                Err(message) => raise_plain(message),
+                Err(message) => raise(message),
             }
         }
     };
-    library.set("fromUniversalTime", wrapped(lua, engine, "fromUniversalTime", from_units("fromUniversalTime", |millis| millis, engine.clone()))?)?;
-    library.set("fromLocalTime", wrapped(lua, engine, "fromLocalTime", from_units("fromLocalTime", local_instant, engine.clone()))?)?;
+    library.set("fromUniversalTime", wrapped(lua, "fromUniversalTime", from_units("fromUniversalTime", |millis| millis, engine.clone()))?)?;
+    library.set("fromLocalTime", wrapped(lua, "fromLocalTime", from_units("fromLocalTime", local_instant, engine.clone()))?)?;
     // (no argument at all answers nil, as text that is no date does; nil passed raises: Studio 0.747, datatype_errors.luau)
     let e = engine.clone();
     library.set(
         "fromIsoDate",
-        wrapped(lua, engine, "fromIsoDate", move |lua, args| {
+        wrapped(lua, "fromIsoDate", move |lua, args| {
             let args = Args::new(args);
             if args.is_empty() {
                 return Ok(values([LuaValue::Nil]));

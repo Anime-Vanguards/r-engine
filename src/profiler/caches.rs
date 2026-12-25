@@ -4,7 +4,7 @@
 //! ahead) counts too, but for a batch's job, whose process runs other jobs ([`own_thread_only`]). A host counts its own caches (r-interface's layout) through [`named`].
 //!
 //! The caches measure how fast r-engine runs, not what the game costs (the summary lists them under "emulator"); three of them
-//! say something a client does too, and [`facts`] gives those as the game's: the instances its scripts touched (a userdata
+//! say something a client does too, and [`Facts`] gives those as the game's: the instances its scripts touched (a userdata
 //! made for each, as a client makes one), the modules that ran, and the datatype property reads (a client makes a value for
 //! each read; r-engine hands back the one it made while the property is unchanged).
 
@@ -224,6 +224,7 @@ pub fn bg_counts(index: usize) -> Counts {
     BG_COUNTS.get(index).map_or_else(Counts::default, |slot| Counts { hits: slot[0].load(Ordering::Relaxed), misses: slot[1].load(Ordering::Relaxed), evictions: slot[2].load(Ordering::Relaxed) })
 }
 
+/// Every cache's counts (name, what it is, counts), the engine's then the host's.
 fn build_snapshot(slots: &[[u64; 3]; SLOTS]) -> Vec<(&'static str, &'static str, Counts)> {
     let at = |index: usize| Counts { hits: slots[index][0], misses: slots[index][1], evictions: slots[index][2] };
     let mut rows: Vec<(&'static str, &'static str, Counts)> = Cache::ALL.iter().map(|cache| (cache.name(), cache.about(), at(*cache as usize))).collect();
@@ -249,35 +250,6 @@ fn build_facts(slots: &[[u64; 3]; SLOTS], touched: u64) -> Facts {
         datatype_reads: values.hits + values.misses,
         datatype_reads_reused: values.hits,
     }
-}
-
-fn collect_current() -> ([[u64; 3]; SLOTS], u64) {
-    let sessions = sessions();
-    let include_bg = !sessions.concurrent;
-    LOCAL.with(|local| {
-        let local = local.borrow();
-        let mut slots = local.counts;
-        let mut touched = local.touched.len() as u64;
-        if include_bg {
-            for (index, slot) in slots.iter_mut().enumerate() {
-                let bg = bg_counts(index);
-                slot[0] += bg.hits;
-                slot[1] += bg.misses;
-                slot[2] += bg.evictions;
-            }
-            let bg_touched = BG_TOUCHED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            if let Some(bg) = bg_touched.as_ref() {
-                touched += bg.iter().filter(|id| !local.touched.contains(id)).count() as u64;
-            }
-        }
-        (slots, touched)
-    })
-}
-
-/// Every cache's counts (name, what it is, counts), the engine's then the host's.
-pub fn snapshot() -> Vec<(&'static str, &'static str, Counts)> {
-    let (slots, _) = collect_current();
-    build_snapshot(&slots)
 }
 
 /// A userdata was made for the instance (index, generation): one the scripts touched
@@ -318,12 +290,6 @@ pub struct Facts {
     /// reads that handed a kept value back, stays 0)
     pub datatype_reads: u64,
     pub datatype_reads_reused: u64,
-}
-
-/// The game's facts the caches counted (the counts since the profile began)
-pub fn facts() -> Facts {
-    let (slots, touched) = collect_current();
-    build_facts(&slots, touched)
 }
 
 fn reset_bg() {

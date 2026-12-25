@@ -303,7 +303,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                     (ScriptType::Boolean, ffi::LUA_TNIL) => Value::Bool(false),
                     (ScriptType::String, ffi::LUA_TSTRING) => Value::String(super::super::convert::property_text(arg_bytes(state, 3).unwrap_or_default())),
                     (ScriptType::Instance, ffi::LUA_TNIL) => Value::Nil,
-                    (ScriptType::Instance, ffi::LUA_TUSERDATA) => match arg_instance(state, 3) {
+                    (ScriptType::Instance, ffi::LUA_TUSERDATA) => match stack_instance(state, 3) {
                         // (an Instance of a class the property does not take: the fallback raises, convert.rs cast_instance)
                         Some(target) if info.instance_class.is_none_or(|class| linstance::is_of(engine, target, class)) => Value::Instance(target),
                         _ => return Out::Slow,
@@ -354,7 +354,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
             Write::Parent => {
                 let parent = match kind {
                     ffi::LUA_TNIL => None,
-                    _ => match arg_instance(state, 3) {
+                    _ => match stack_instance(state, 3) {
                         Some(parent) => Some(parent),
                         None => return Out::Slow,
                     },

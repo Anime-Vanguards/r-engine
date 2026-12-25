@@ -1,13 +1,12 @@
-//! Engine datatypes as userdata (ports of `runtime/engine/enums.luau`, `signal.luau` and the
-//! Font / Content / TweenInfo / Random / DateTime parts of `datatypes.luau`): interned
-//! Enum / EnumItem, RBXScriptSignal / RBXScriptConnection and the values Lune does not provide.
+//! Engine datatypes as userdata: interned Enum / EnumItem, RBXScriptSignal / RBXScriptConnection and
+//! the values Lune does not provide (Font / Content / TweenInfo / Random / DateTime).
 //! Every type has Roblox's locked metatable and string errors.
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 use mlua::prelude::*;
 
-use super::{Args, Flow, lock_metatable, raise, raise_at_caller, raise_plain, typeof_value};
+use super::{Args, Flow, lock_metatable, raise, raise_at_caller, typeof_value};
 use crate::{
     Engine, reflection::EnumItemId, scheduler, signal::{ConnectionId, SignalId},
     value::{ContentValue, FontValue, Str, TweenInfoValue},
@@ -100,12 +99,7 @@ pub struct LDateTime(pub f64);
 
 pub struct LRandom(pub Rc<Cell<RandomState>>);
 
-/// A Random that continues from `state`, registered in `engine` (a loopback run's remote argument: loopback/wire.rs)
-#[doc(hidden)]
-pub fn random_with_state(engine: &Engine, state: RandomState) -> LRandom {
-    new_random(engine, state)
-}
-
+/// A Random that continues from `state`, registered in `engine` (also a loopback run's remote argument: loopback/wire.rs)
 #[doc(hidden)]
 pub fn new_random(engine: &Engine, state: RandomState) -> LRandom {
     let cell = Rc::new(Cell::new(state));
@@ -337,7 +331,7 @@ pub fn font_to_enum(engine: &Engine, font: &FontValue) -> Option<EnumItemId> {
         .filter(|(_, (family, w, s))| family.as_bytes() == font.family.as_bytes() && &**w == weight && &**s == style)
         .map(|(name, _)| &**name)
         .collect();
-    // The Luau runtime takes the first in table order; prefer a stable choice
+    // (font_enum_faces is a hash map: prefer a stable choice)
     crate::sort::ord(&mut matches);
     match matches.first() {
         Some(name) => reflection.enum_item("Font", name),
@@ -944,9 +938,9 @@ pub fn date_time_self_cast(value: &LuaValue) -> Result<f64, Flow> {
         return Ok(millis);
     }
     match value {
-        LuaValue::Nil => raise_plain("Argument 1 missing or nil"),
+        LuaValue::Nil => raise("Argument 1 missing or nil"),
         LuaValue::String(text) => Ok(leading_number(&text.as_bytes())),
-        other => raise_plain(format!("Unable to cast {} to DateTime", lune_roblox::datatypes::script_error::cast_name(other))),
+        other => raise(format!("Unable to cast {} to DateTime", lune_roblox::datatypes::script_error::cast_name(other))),
     }
 }
 

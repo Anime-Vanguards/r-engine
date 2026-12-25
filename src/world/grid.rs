@@ -5,7 +5,7 @@
 //!
 //! - **Levels** 0 to 7, level L's cells cubes of `8 * 2^L` studs aligned to the origin, cell `floor(x / s)` on each axis.
 //! - **A part's filed box** is its box grown by 0.3 studs on every side in its own axes, then the world box of that
-//!   ([`Filing::of`], float32 at the part's position), and its **level** the smallest L with `prod(G + 16) <= 51200 * 8^L` (G
+//!   ([`filed_box`], float32 at the part's position), and its **level** the smallest L with `prod(G + 16) <= 51200 * 8^L` (G
 //!   the filed box's size: the box grown by 8 more studs a side fits in 100 cells of the level), at most 7 (this float32 model
 //!   gives the 16 level boundaries bisected on a client to the bit). It is filed in the cells of its level its filed box meets
 //!   ([`cells`]): below level 5 both sides are taken one float32 step nearer the origin, the high side stops short of a cell
@@ -81,12 +81,6 @@ pub struct Filing {
 }
 
 impl Filing {
-    /// The filing of a part whose frame is `frame` (unit axes) and size `size`, in `list`: None when its box is not finite.
-    pub fn of(frame: &Affine3A, size: Vec3, list: u8, off: bool) -> Option<Filing> {
-        let (lo, hi) = filed_box(frame, size)?;
-        Filing::of_box(lo, hi, list, off)
-    }
-
     /// The filing of a filed box `lo`..`hi` (a part's, or the union of an assembly's parts' filed boxes: world/broadphase.rs), in
     /// `list`: on that box's level, in the cells it meets ([`cells`]). None for a non-finite box or one that asks for more than
     /// [`MAX_FILED_CELLS`] (its part goes to the loose list, as a part with a non-finite box does).
@@ -509,7 +503,6 @@ pub struct Grid {
     walk: u32,
     stack: Vec<(u8, Key)>,
     roots: Vec<Key>,
-    passed: Vec<Passed>,
 }
 
 impl Grid {
@@ -524,11 +517,6 @@ impl Grid {
             self.frame = frame;
             self.top = (0..LEVELS).rev().find(|&level| self.counts[level] > 0).map_or(0, |level| level as u8).max(TOP_FLOOR);
         }
-    }
-
-    /// How many parts are filed on each level
-    pub fn counts(&self) -> [u32; LEVELS] {
-        self.counts
     }
 
     /// Files `entry` at the end of its list in each of `filing`'s cells.
@@ -793,8 +781,6 @@ impl Grid {
         let level = (LEVELS - 1) as u8;
         let range = touched(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level);
         let root = cast_root(lo, top);
-        let mut found = std::mem::take(&mut self.passed);
-        found.clear();
         let mut stack = std::mem::take(&mut self.stack);
         stack.clear();
         let map = &self.levels[level as usize];
@@ -821,7 +807,7 @@ impl Grid {
             let Some(enter) = segment_enters(o, d, level, key) else { continue };
             let Some(node) = self.levels[level as usize].get(&key) else { continue };
             if node.holds_parts() && level <= top {
-                found.push(Passed { level, enter, key });
+                passed.push(Passed { level, enter, key });
             }
             if level > 0 {
                 for m in 0..8u8 {
@@ -832,8 +818,8 @@ impl Grid {
             }
         }
         self.stack = stack;
-        found.sort_by(compare_passed);
-        for (index, cell) in found.iter().enumerate() {
+        passed.sort_by(compare_passed);
+        for (index, cell) in passed.iter().enumerate() {
             let node = &self.levels[cell.level as usize][&cell.key];
             for list in [ANCHORED, UNANCHORED] {
                 for &entry in node.lists[list as usize].as_slice() {
@@ -845,8 +831,6 @@ impl Grid {
                 }
             }
         }
-        passed.extend_from_slice(&found);
-        self.passed = found;
     }
 
     /// Whether every node is linked from its parent, every parent's mask names exactly its children, no node is empty, and the

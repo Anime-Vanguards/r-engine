@@ -142,13 +142,6 @@ export function unknownOwners(views) {
 	return { frames: Object.values(bodies).reduce((a, b) => a + b, 0), bodies };
 }
 
-// Lags at frames where the remote view moves (holds excluded), by direction: "server" = the server's view trails.
-export function measuredLags(views) {
-	const out = { server: [], client: [] };
-	for (const perTake of Object.values(views.labels)) for (const take of perTake) for (const l of take?.lags ?? []) if (l.measured) out[l.remote].push(l.lag);
-	return out;
-}
-
 // One solver's section of remote-band.json: { server, client }, each { lo, hi, ... } or null (no lags measured).
 const bands = new Map();
 export function readBand(solverName, file = bandFile) {
@@ -277,29 +270,27 @@ export function bandFromLags(lags) {
 // node tools/physics/remote-band.mjs measure: remote-band.json from every loopback scene's truth, per solver.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	if (process.argv[2] !== "measure") { console.error("Usage: node tools/physics/remote-band.mjs measure"); process.exit(2); }
-	const { useSolver, scenarios } = await import("./scenario.mjs");
-	const { readTruth, decode, cacheDirectory, truthPath, atomic, useExpected } = await import("./truth.mjs");
+	const { scenarios } = await import("./scenario.mjs");
+	const { readTruth, decode, cacheDirectory, truthPath, atomic } = await import("./truth.mjs");
 	const out = { rule: "lags at frames where the remote view moves and the owner travels at least " + measureStep + " stud a frame; lo/hi = p5 - 1 and p95 + 1; server = the server's view trails (client-owned bodies), client = the client's view trails, in each side's own frames, as Studio counts them (its client case starts about 3 frames after the server's; r-engine starts both together until it has a receive buffer); scenes: each take's measured lags as min-median-max" };
-	for (const solverName of ["legacy"]) {
-		const lags = { server: [], client: [] }, scenes = {};
-		for (const s of scenarios().filter(x => x.context === "loopback" && fs.existsSync(truthPath(x)))) {
-			let truth;
-			try { truth = readTruth(s); } catch { continue; } // (stale or archive-only without the archive: not scored either)
-			const views = remoteViews(s, { server: decode(s, truth, "server", cacheDirectory()), client: decode(s, truth, "client", cacheDirectory()) });
-			const perTake = { server: [], client: [] };
-			for (const take of Object.values(views.labels)) take.forEach((t, i) => {
-				for (const l of t?.lags ?? []) if (l.measured) (perTake[l.remote][i] ??= []).push(l.lag);
-			});
-			for (const side of ["server", "client"]) {
-				const takes = perTake[side].map(v => v ? `${Math.min(...v)}-${median(v)}-${Math.max(...v)}` : "-");
-				if (takes.some(v => v !== "-")) (scenes[s.name] ??= {})[side] = takes.join(" ");
-				lags[side].push(...perTake[side].flat().filter(v => v != null));
-			}
+	const lags = { server: [], client: [] }, scenes = {};
+	for (const s of scenarios().filter(x => x.context === "loopback" && fs.existsSync(truthPath(x)))) {
+		let truth;
+		try { truth = readTruth(s); } catch { continue; } // (stale or archive-only without the archive: not scored either)
+		const views = remoteViews(s, { server: decode(s, truth, "server", cacheDirectory()), client: decode(s, truth, "client", cacheDirectory()) });
+		const perTake = { server: [], client: [] };
+		for (const take of Object.values(views.labels)) take.forEach((t, i) => {
+			for (const l of t?.lags ?? []) if (l.measured) (perTake[l.remote][i] ??= []).push(l.lag);
+		});
+		for (const side of ["server", "client"]) {
+			const takes = perTake[side].map(v => v ? `${Math.min(...v)}-${median(v)}-${Math.max(...v)}` : "-");
+			if (takes.some(v => v !== "-")) (scenes[s.name] ??= {})[side] = takes.join(" ");
+			lags[side].push(...perTake[side].flat().filter(v => v != null));
 		}
-		out[solverName] = { server: bandFromLags(lags.server), client: bandFromLags(lags.client), scenes };
 	}
+	out.legacy = { server: bandFromLags(lags.server), client: bandFromLags(lags.client), scenes };
 	atomic(bandFile, JSON.stringify(out, null, "\t") + "\n");
-	for (const solverName of ["legacy"]) console.log(solverName, JSON.stringify({ server: out[solverName].server, client: out[solverName].client }));
+	console.log("legacy", JSON.stringify({ server: out.legacy.server, client: out.legacy.client }));
 }
 
 function median(v) { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; }

@@ -194,11 +194,9 @@ pub struct Issue {
     pub host_time: bool,
     /// The estimate of work the clock did not charge, ms a frame. It is kept apart from `ms`, the claims and the totals
     pub uncharged: f64,
-    /// For an event: its frame, that frame's work (ms), and how many frames it stands for (a hitch: the frames that
-    /// overrun)
+    /// For an event: its frame and that frame's work (ms)
     pub once: Option<f64>,
     pub frame_ms: Option<f64>,
-    pub recurs: usize,
     /// For a function active once: its total work in that frame, beside its honest mean rate
     pub total_ms: Option<f64>,
     /// The charged saving by script function, derived from its node/site set. These explain ownership, not overlap
@@ -497,16 +495,6 @@ impl Scoped<'_> {
         (0..phases.len()).filter(|&row| self.scope.covers(phases[row] as u32)).collect()
     }
 
-    /// A site's allocation a frame in the reported phases: (bytes, count), its figures in those phases over their frames
-    /// (zero when the profile keeps a site's figures over the run only). (For the memory checks the memory rework is
-    /// rewriting on it.)
-    #[allow(dead_code)]
-    pub(crate) fn site_per_frame(&self, site: &AllocSite) -> (f64, f64) {
-        let Some(frames) = self.frames.filter(|frames| *frames > 0.0) else { return (0.0, 0.0) };
-        let (bytes, count) = site.phases.iter().filter(|(phase, _)| self.scope.covers(**phase)).fold((0.0, 0.0), |sum, (_, (bytes, count))| (sum.0 + bytes, sum.1 + count));
-        (bytes / frames, count / frames)
-    }
-
     /// The reported phases' frames as a divisor: at least one, so a profile that cannot count them divides by one
     fn frame_count(&self) -> f64 {
         self.frames.unwrap_or(1.0).max(1.0)
@@ -729,7 +717,7 @@ pub fn detect(p: &Profile, work: Option<&Tree>, sites: &[AllocSite]) -> (Vec<Iss
         None => unchecked.push("repeat reads and unchanged writes: need boundary".into()),
     }
     if !what_if && work.is_some() {
-        hot_code(&s, frame_work.as_ref(), &mut issues, &mut unchecked);
+        hot_code(&s, frame_work.as_ref(), &mut issues);
     }
     if !what_if && p.per_frame_unchecked().is_none() {
         match &frame_work {
@@ -779,7 +767,6 @@ fn finalize(s: &Scoped, frames: Option<&FrameWork>, issues: &mut Vec<Issue>) {
     if let Some(frames) = frames {
         grade_by_hitch_share(s, frames, issues);
     }
-    let largest_price = largest_clock_price(issues);
     set_saving_ceilings(issues);
     issues.retain(|issue| is_listed(s, issue));
     rank(issues);
@@ -787,20 +774,9 @@ fn finalize(s: &Scoped, frames: Option<&FrameWork>, issues: &mut Vec<Issue>) {
         let priced = clock_priced_indexes(issues);
         note_overlaps(s, work, &priced, issues);
         let union = count_union(s, work, &priced, issues);
-        issues.push(closing_row(s, work, &union, largest_price));
+        issues.push(closing_row(s, work, &union));
     }
     finish(issues);
-}
-
-/// The largest price among the issues the work clock priced (host time is another clock's)
-fn largest_clock_price(issues: &[Issue]) -> f64 {
-    let mut largest: f64 = 0.0;
-    for issue in issues {
-        if let Some(ms) = issue.ms && !issue.host_time {
-            largest = largest.max(ms);
-        }
-    }
-    largest
 }
 
 /// The positions of the issues the work clock priced
@@ -914,14 +890,13 @@ fn count_union(s: &Scoped, work: &Work, priced: &[usize], issues: &mut [Issue]) 
 }
 
 /// The row that accounts for the code's work no listed issue holds
-fn closing_row(s: &Scoped, work: &Work, listed: &WorkSet, ceiling: f64) -> Issue {
+fn closing_row(s: &Scoped, work: &Work, listed: &WorkSet) -> Issue {
     let rest = (s.code_work - listed.total(&work.amounts)).max(0.0) / s.frame_count();
     Issue {
         kind: CLOSING_ROW_KIND,
         title: format!("Work below listing floor: {} a frame (floor {} a frame)", fmt::ms(rest), fmt::ms(LIST_FLOOR_MS)),
         ms: Some(rest),
         counted_ms: rest,
-        saving_ceiling: ceiling,
         ..Default::default()
     }
 }
@@ -1162,7 +1137,7 @@ fn list_frames(frames: &[f64]) -> String {
 
 /// Removing a function's computation saves all of its owned nodes. A hot line is a navigation aid; cadence only
 /// changes the description and advice.
-fn hot_code(s: &Scoped, fw: Option<&FrameWork>, issues: &mut Vec<Issue>, _unchecked: &mut Vec<String>) {
+fn hot_code(s: &Scoped, fw: Option<&FrameWork>, issues: &mut Vec<Issue>) {
     let Some(work) = &s.work else { return };
     let raw = s.p.raw_nodes();
     for (&func, owned) in &work.functions {
@@ -1321,7 +1296,6 @@ fn hitches(s: &Scoped, fw: &FrameWork, issues: &mut Vec<Issue>) {
             target: Target::Frame(fw.row_of.get(&frame).copied().unwrap_or(0)),
             once: Some(frame as f64),
             frame_ms: Some(frame_ms),
-            recurs: all.len(),
             weight: frame_ms,
             ..Default::default()
         });
@@ -1341,11 +1315,7 @@ fn legacy_spikes(s: &Scoped, issues: &mut Vec<Issue>, unchecked: &mut Vec<String
     }
     let frame_of = |row: usize| timeline.value(row, "frame").unwrap_or(row as f64);
     let what = frame_what(s);
-    let values = match (timeline.values("game_ms"), timeline.values("harness_ms")) {
-        (Some(game), _) if s.harness_out => game,
-        (Some(game), Some(harness)) => game.iter().zip(&harness).map(|(a, b)| a + b).collect(),
-        _ => timeline.values("work_ms").unwrap_or_default(),
-    };
+    let values: Vec<f64> = (0..timeline.rows.len()).map(|row| code_work_of_row(s, timeline, row)).collect();
     let all: f64 = rows.iter().map(|&row| values[row]).sum();
     let others = |row: usize| (all - values[row]) / (rows.len() - 1) as f64;
     let standing: Vec<usize> = rows.iter().copied().filter(|&row| values[row] - BURST * others(row) >= SPIKE_FLOOR * s.budget).collect();
@@ -1376,7 +1346,6 @@ fn legacy_spikes(s: &Scoped, issues: &mut Vec<Issue>, unchecked: &mut Vec<String
         target: Target::Frame(worst),
         once: Some(frame_of(worst)),
         frame_ms: Some(values[worst]),
-        recurs: standing.len(),
         unpriced: Some(format!("what made it, so what doing it ahead saves, is not in this profile ({hint}); its severity is its hitch")),
         weight: values[worst],
         ..Default::default()
@@ -1450,7 +1419,6 @@ fn sorts(s: &Scoped, issues: &mut Vec<Issue>, unchecked: &mut Vec<String>) {
             // which can run in other functions' nodes, so the complete edit is bounded by all the code's work.
             upper_ms: Some(s.code_work / frames),
             bound_reason: "the caller's instructions and the evaluation of its arguments",
-            claims: site.work_by_function.iter().map(|(&func, &work)| (func as u32, work / frames)).collect(),
             work: WorkSet { nodes: site.nodes, ..WorkSet::default() },
             weight: work,
             ..Default::default()
@@ -1496,9 +1464,7 @@ fn sorts_by_site(s: &Scoped) -> BTreeMap<(usize, i64), SortsAtSite> {
     by_site
 }
 
-// The memory checks below read the steady phase (`Profile::steady_phase`) as they did before the framework read the
-// reported phases; the memory rework (rework/memory-profiling) is rewriting them on `Scoped`'s frames, rows and per-site
-// figures (`Scoped::frames`, `Scoped::rows`, `Scoped::site_per_frame`) and prices, through `Scoped::priced`
+// The memory checks below read the steady phase (`Profile::steady_phase`), not the reported phases
 
 /// `the 240 frames`, `the 150 frames of the steady phase`
 fn steady_words(p: &Profile, steady: Option<(u32, u64)>) -> String {
@@ -1649,10 +1615,6 @@ fn gc_spikes(s: &Scoped, issues: &mut Vec<Issue>) {
     let phases = timeline.values("phase").unwrap_or_default();
     let later = phases.iter().any(|phase| *phase > 0.0);
     let kept = |i: usize| !later || phases.get(i).is_some_and(|phase| *phase > 0.0);
-    let list = |rows: &[usize]| {
-        let shown = rows.iter().take(8).map(|&i| format!("{}", frame(i))).collect::<Vec<_>>().join(", ");
-        if rows.len() > 8 { format!("{shown} and {} more", rows.len() - 8) } else { shown }
-    };
     // (by the collector's steps, which are the same every run of the same code: its milliseconds are host time)
     if let (Some(gc), Some(freed), Some(steps)) = (timeline.values("gc_ms"), timeline.values("gc_freed"), timeline.values("gc_steps")) {
         let typical = median(&(0..steps.len()).filter(|&i| kept(i)).map(|i| steps[i]).collect::<Vec<_>>());
@@ -1665,7 +1627,7 @@ fn gc_spikes(s: &Scoped, issues: &mut Vec<Issue>) {
                 title: format!("Collector spikes: {}, worst {} steps (frame {})", counted(spikes.len() as f64, "frame", "frames"), fmt::grouped(steps[worst]), frame(worst)),
                 evidence: vec![
                     format!("frame {}: {} collector steps, {} freed, {} of host time; a frame's median is {} steps", frame(worst), fmt::grouped(steps[worst]), fmt::bytes(freed[worst]), fmt::ms(gc[worst]), fmt::grouped(typical)),
-                    format!("frames of {} steps or more: {}", fmt::grouped(floor), list(&spikes)),
+                    format!("frames of {} steps or more: {}", fmt::grouped(floor), list_frames(&spikes.iter().map(|&i| frame(i)).collect::<Vec<_>>())),
                 ],
                 advice: "The collector works off what was allocated: see the allocation issues".into(),
                 target: Target::Frame(worst),
@@ -1868,38 +1830,11 @@ fn charged_cache_saving_ms(site: &crate::model::CacheSite, frames: f64) -> Optio
 fn cache_context_work(site: &crate::model::CacheSite) -> Option<WorkSet> {
     let key = format!("cache:{}:{}", site.function, site.pc);
     let mut work = WorkSet::default();
-    if let Some(contexts) = &site.nodes {
-        for context in contexts {
-            let saving_us = ChargeSplit::of_context(context).saving_us()?;
-            work.sites.push(SiteWork { node: context.node, key: key.clone(), saving: saving_us / 1000.0, ..SiteWork::default() });
-        }
-    } else {
-        let node = site.node?;
-        let saving_us = ChargeSplit::of_site(site).saving_us()?;
-        work.sites.push(SiteWork { node, key, saving: saving_us / 1000.0, ..SiteWork::default() });
+    for context in site.nodes.as_ref()? {
+        let saving_us = ChargeSplit::of_context(context).saving_us()?;
+        work.sites.push(SiteWork { node: context.node, key: key.clone(), saving: saving_us / 1000.0, ..SiteWork::default() });
     }
     Some(work)
-}
-
-// The cost over hits of the outcomes the work clock did not charge at a cache site, ms a frame: the profile's own figure,
-/// else the committed price of each outcome the VM says is uncharged and not within its noise
-fn uncharged_cache_work_ms(site: &crate::model::CacheSite, caches: &crate::model::LuauCaches, frames: f64) -> Option<f64> {
-    if let Some(ms) = per_frame_ms(site.extra_work_us_per_frame, site.extra_work_us, frames) {
-        return Some(ms);
-    }
-    let kind = caches.prices.as_ref()?.kinds.get(&site.kind)?;
-    let outcomes = site.outcomes.as_ref()?;
-    let mut total_ns = 0.0;
-    for (name, count) in outcomes {
-        let Some(price) = kind.outcomes.get(name) else { continue };
-        if price.charged || price.within_noise {
-            continue;
-        }
-        if let Some(ns) = price.ns {
-            total_ns += ns * count;
-        }
-    }
-    Some(total_ns / 1e6 / frames)
 }
 
 /// The calibration's low and high for the uncharged work at a cache site, ms a frame. This is the spread of an estimate,
@@ -1946,9 +1881,10 @@ fn outcome_prices<'a>(site: &crate::model::CacheSite, kind: &'a crate::model::Ca
 }
 
 /// A cache site's price on the work clock as (charged, uncharged) ms a frame, or None when it cannot be priced
-fn work_clock_cache_price(site: &crate::model::CacheSite, caches: &crate::model::LuauCaches, frames: f64) -> Option<(f64, f64)> {
+fn work_clock_cache_price(site: &crate::model::CacheSite, frames: f64) -> Option<(f64, f64)> {
     let charged = charged_cache_saving_ms(site, frames);
-    let uncharged = uncharged_cache_work_ms(site, caches, frames);
+    // (the cost over hits of the outcomes the work clock did not charge)
+    let uncharged = per_frame_ms(site.extra_work_us_per_frame, site.extra_work_us, frames);
     let has_unsplit_charge = site.charged_work_us.unwrap_or(0.0) > 0.0;
     match (charged, uncharged) {
         // Only an unsplit charge: a newer profile is needed to say what fixing the site saves
@@ -1956,27 +1892,6 @@ fn work_clock_cache_price(site: &crate::model::CacheSite, caches: &crate::model:
         (None, None) => None,
         _ => Some((charged.unwrap_or(0.0), uncharged.unwrap_or(0.0))),
     }
-}
-
-/// The outcome a cache site's lookups had most often besides a hit, with its count (a newer r-engine names what happened at each
-/// lookup and what removes it). Lookups on a value that is not a table, or on a read-only one, are not misses to fix.
-fn commonest_miss_outcome(site: &crate::model::CacheSite) -> Option<(String, f64)> {
-    let outcomes = site.outcomes.as_ref()?;
-    let mut commonest: Option<(&String, f64)> = None;
-    for (name, &count) in outcomes {
-        if matches!(name.as_str(), "hit" | "not_table" | "readonly") || count <= 0.0 {
-            continue;
-        }
-        // (the larger count wins; equal counts go to the alphabetically earlier name)
-        let beats = match commonest {
-            None => true,
-            Some((best_name, best_count)) => count.total_cmp(&best_count).then(best_name.cmp(name)).is_gt(),
-        };
-        if beats {
-            commonest = Some((name, count));
-        }
-    }
-    commonest.map(|(name, count)| (name.clone(), count))
 }
 
 /// What a cache site's lookups did, in words: each outcome but a hit with its count (an older r-engine counts only the
@@ -2006,12 +1921,11 @@ fn cache_price_ms(work_clock: bool, charged: f64, uncharged: f64) -> Option<f64>
 }
 
 /// What a cache issue says its price rests on, or why it has none
-fn cache_unpriced_reason(ms: Option<f64>, work_clock: bool, context_missing: bool, charge_unsplit: bool) -> &'static str {
+fn cache_unpriced_reason(ms: Option<f64>, work_clock: bool, context_missing: bool) -> &'static str {
     if context_missing {
         return "needs per-context site records";
     }
     match (ms, work_clock) {
-        (Some(_), true) if charge_unsplit => "not priced: needs a newer profile for the charged part (first touch and replacement cost are not split out)",
         (Some(_), true) => "first touch retained; charged outcomes less the replacement constructor; uncharged estimates shown separately",
         (Some(_), false) => "measured host time on this machine, a frame over the run (the work clock charges a miss as a hit)",
         (None, true) => "needs a newer profile: first touch and replacement cost are not split out",
@@ -2035,7 +1949,7 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
     // (charged, uncharged) ms a frame, or None
     let priced = |site: &crate::model::CacheSite| -> Option<(f64, f64)> {
         if work_clock {
-            work_clock_cache_price(site, caches, frames)
+            work_clock_cache_price(site, frames)
         } else {
             per_frame_ms(site.extra_us_per_frame, site.extra_us, frames).map(|ms| (0.0, ms))
         }
@@ -2056,7 +1970,7 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         let site = &caches.sites[*index];
         p.func_of_id(site.function).is_some_and(|func| {
             let f = &p.funcs[func];
-            !(f.kind == Kind::Engine || f.tool || site.tool == Some(true) || (s.harness_out && (f.harness || site.harness == Some(true))))
+            !(f.kind == Kind::Engine || f.tool || (s.harness_out && (f.harness || site.harness == Some(true))))
         })
     });
     rows.sort_by(|a, b| total(&caches.sites[b.0]).unwrap_or(0.0).total_cmp(&total(&caches.sites[a.0]).unwrap_or(0.0)).then(b.1.total_cmp(&a.1)).then(a.0.cmp(&b.0)));
@@ -2065,10 +1979,10 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         let Some(func) = p.func_of_id(site.function) else { continue };
         let f = &p.funcs[func];
         // (a newer r-engine names what happened at each lookup and what removes it: the commonest outcome other than a hit)
-        let outcome = commonest_miss_outcome(site);
-        let keyed = outcome.as_ref().and_then(|(name, _)| caches.outcome_info.get(name)).filter(|info| !info.advice.is_empty());
+        let outcome = site.commonest_miss();
+        let keyed = outcome.and_then(|(name, _)| caches.outcome_info.get(name)).filter(|info| !info.advice.is_empty());
         // (what a miss is depends on the cache: the profiler reads each as the interpreter will, lprofile.cpp)
-        let advice = match outcome.as_ref().map(|(name, _)| name.as_str()) {
+        let advice = match outcome.map(|(name, _)| name) {
             Some("rehashed") => outcome_advice("rehashed").to_string(),
             Some(name) => keyed.map_or_else(|| outcome_advice(name).to_string(), |info| info.advice.clone()),
             None => legacy_advice(site).to_string(),
@@ -2076,14 +1990,12 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         let split = priced(site);
         let context_work = cache_context_work(site);
         let charged = split.map_or(0.0, |(charged, _)| charged);
-        let context_missing = work_clock && charged > 0.0 && site.node.is_none() && site.nodes.is_none();
+        let context_missing = work_clock && charged > 0.0 && site.nodes.is_none();
         let context_unpriced = work_clock && charged > 0.0 && context_work.is_none();
         let ms = match split {
             Some((charged, uncharged)) if !context_unpriced => cache_price_ms(work_clock, charged, uncharged),
             _ => None,
         };
-        // (a work-clock site whose charge is not split into first touch, outcomes and replacement: what fixing it saves is unknown)
-        let charge_unsplit = site.outcome_charged_us.is_none() && site.charged_work_us.unwrap_or(0.0) > 0.0;
         let key = site.key.as_ref().filter(|key| !key.is_empty()).map(|key| format!(" {key}")).unwrap_or_default();
         let what = missed_outcomes_words(site);
         let over = if work_clock { s.frames_words(frames) } else { format!("the run's {} (caches are counted over the whole run)", counted(frames, "frame", "frames")) };
@@ -2093,9 +2005,6 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         }
         if let (true, Some((charged, uncharged))) = (work_clock, split) {
             evidence.push(format!("a frame: {} saved from charged outcomes after retaining first touch and paying the replacement constructor; {} uncharged work beyond the measured clock", fmt::ms(charged), fmt::ms(uncharged)));
-            if charge_unsplit {
-                evidence.push("not priced: needs a newer profile for the charged part (first touch and replacement cost are not split out)".into());
-            }
         }
         if let Some(noise) = site.within_noise.filter(|noise| *noise > 0.0) {
             evidence.push(format!("{} priced within their noise, left out of the price", counted(noise, "outcome", "outcomes")));
@@ -2104,7 +2013,7 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         let unpriced = if only_an_estimate {
             "uncharged calibration estimate; no saving from the work clock is recorded"
         } else {
-            cache_unpriced_reason(ms, work_clock, context_missing, charge_unsplit)
+            cache_unpriced_reason(ms, work_clock, context_missing)
         };
         // Every cache fix is a source edit that is not on the allowlist ([`edit_reach`]), so it takes the default bound: all
         // the code's work. (Older profiles price cache misses in host time, which is no work-clock claim, so no bound.)
@@ -2476,15 +2385,10 @@ fn builtin_advice(name: &str, reason: &str) -> Option<&'static str> {
     }
 }
 
-/// What helps a cache outcome, when the profile gives none (r-engine's report.rs OUTCOME_INFO says the same)
+/// What helps a cache outcome, when the profile gives none
 fn outcome_advice(outcome: &str) -> &'static str {
     match outcome {
-        "repredicted" => "The tables here differ in shape (keys added in other orders, or other keys): build them alike",
-        "absent" => "The key is missing: store a value such as false, or test for it once outside the loop",
-        "inserted" => "A new key each time: create the table with its fields, in one constructor",
         "rehashed" => "Allocate the final key slots in the table constructor before these writes; keep the writes",
-        "metatable_table" | "metatable_function" => "A metatable serves the lookup (__index): a plain field, or a local copy of the method, avoids the walk",
-        "unsafe_env" => "The script's environment is unsafe (it calls getfenv or setfenv): drop those calls",
         _ => "The cache could not serve the lookup from its slot",
     }
 }
@@ -2560,7 +2464,6 @@ fn repeat_reads(s: &Scoped, boundary: &crate::model::Boundary, issues: &mut Vec<
     // A removal's recorded subtotal leaves out instructions the edit also changes (a receiver load, say), and the profile
     // cannot say which. So the upper bound is all of the code's work in the reported phases
     let upper_bound_ms = s.code_work / frames;
-    let floor = 0.0;
     let ns = |ns: f64| fmt::ms(ns * 1e-6);
     let read_price = |site: &crate::model::BoundarySite| site.repeat_cost_ms.map(|cost| cost * s.scale / frames);
     let mut reads: Vec<(&crate::model::BoundarySite, Option<f64>)> = boundary
@@ -2568,7 +2471,7 @@ fn repeat_reads(s: &Scoped, boundary: &crate::model::Boundary, issues: &mut Vec<
         .iter()
         .filter(|site| site.repeat_reads > 0.0 && !tool_site(p, site) && !(s.harness_out && harness_site(p, site)))
         .map(|site| (site, read_price(site)))
-        .filter(|(site, ms)| ms.map_or(site.repeat_reads >= frames, |ms| ms >= floor))
+        .filter(|(site, ms)| ms.is_some() || site.repeat_reads >= frames)
         .collect();
     reads.sort_by(|a, b| b.1.unwrap_or(0.0).total_cmp(&a.1.unwrap_or(0.0)).then(b.0.repeat_reads.total_cmp(&a.0.repeat_reads)));
     for (site, ms) in reads {
@@ -2624,7 +2527,7 @@ fn repeat_reads(s: &Scoped, boundary: &crate::model::Boundary, issues: &mut Vec<
         // at it changed nothing)
         let cost = site.unchanged_cost_ms.or_else(|| (site.unchanged_writes >= site.count).then(|| site_cost_ms(site)));
         let ms = cost.map(|cost| cost * s.scale / frames);
-        if ms.map_or(site.unchanged_writes >= frames, |ms| ms >= floor) {
+        if ms.is_some() || site.unchanged_writes >= frames {
             writes.push((site, ms));
         }
     }
@@ -2665,7 +2568,7 @@ fn memory_waits(p: &Profile, c: &crate::model::Counters, harness_out: bool, issu
         .counter_funcs
         .iter()
         .filter(|(func, _)| p.funcs[**func].kind == Kind::Script && !(harness_out && p.funcs[**func].harness))
-        .filter_map(|(&func, (own, _))| {
+        .filter_map(|(&func, own)| {
             let (stalled, spent) = (own.get(stalls).copied().unwrap_or(0.0), own.get(cycles).copied().unwrap_or(0.0));
             (stalled >= 0.05 * run_stalls && spent > 0.0 && stalled / spent >= 0.3).then(|| (func, stalled, spent, own.clone()))
         })

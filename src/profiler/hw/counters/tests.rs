@@ -12,7 +12,10 @@ fn names_say_what_they_count_and_old_names_still_read() {
     assert_eq!(canonical("cycles"), "cycles");
     assert_eq!(source_of("l2-misses"), "REngineL2Misses", "an old name reads the source the service registered");
     assert_eq!(source_of("demand-fills-beyond-l2"), "REngineL2Misses");
+    assert_eq!(source_of("instructions"), "InstructionRetired");
+    assert_eq!(source_of("load-stall-cycles"), "REngineLoadStallCycles");
     assert_eq!(name_of("REngineL1dMisses"), "demand-fills");
+    assert_eq!(name_of("DcacheMisses"), "DcacheMisses");
     assert_eq!(source_of("IcacheMisses"), "IcacheMisses", "any other name is a profile source of its own");
     assert!(DEFAULT_COUNTERS.iter().all(|name| known(name).is_some()));
     assert!(DEFAULT_COUNTERS.contains(&"load-stall-cycles"));

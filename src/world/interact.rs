@@ -242,8 +242,7 @@ fn drag_moved(engine: &Engine, names: &Names) {
     }
 }
 
-fn drag_start(engine: &Engine, names: &Names) {
-    let Some((detector, part, hit)) = detector_hit(engine, names) else { return };
+fn drag_start(engine: &Engine, names: &Names, (detector, part, hit): (InstanceId, InstanceId, Vec3)) {
     if Some(engine.state.borrow().dom.at(detector).class) != names.drag_detector {
         return;
     }
@@ -377,10 +376,10 @@ pub fn button(engine: &Engine, right: bool, down: bool, taken: bool) {
     let slot = usize::from(right);
     if down {
         let free = !taken && has_detectors(&engine.state.borrow(), &names);
-        let under = if free { detector_under(engine, &names) } else { None };
-        engine.state.borrow_mut().interact.pressed[slot] = under;
-        if under.is_some() && !right {
-            drag_start(engine, &names);
+        let hit = if free { detector_hit(engine, &names) } else { None };
+        engine.state.borrow_mut().interact.pressed[slot] = hit.map(|(detector, ..)| detector);
+        if let Some(hit) = hit && !right {
+            drag_start(engine, &names, hit);
         }
         return;
     }

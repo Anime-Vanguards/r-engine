@@ -1,6 +1,5 @@
-//! Conversions between engine [`Value`]s and Luau values, and property coercion (port of
-//! instance.luau Coerce). Lune's datatype userdata are the script representation of rbx-dom
-//! datatypes, as in the Luau runtime.
+//! Conversions between engine [`Value`]s and Luau values, and property coercion. Lune's datatype
+//! userdata are the script representation of rbx-dom datatypes.
 
 use std::{any::TypeId, rc::Rc};
 
@@ -8,7 +7,9 @@ use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
-use super::{Flow, instance_id, raise, raw::instance_of_ud, typeof_value, types::{LContent, LEnumItem, LFont}};
+use super::{
+    Flow, instance_id, raise, raw::instance_of_ud, typeof_value, types::{LContent, LEnumItem, LFont},
+};
 use crate::{
     Engine, ScriptError,
     reflection::{ClassId, EngineType, Limits, PropertyInfo, ScriptType},
@@ -425,33 +426,6 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                 }
             }
             let converted = from_lua(value);
-            let matches = match (info.script_type, &converted) {
-                (ScriptType::UDim2, Value::UDim2(_))
-                | (ScriptType::UDim, Value::UDim(_))
-                | (ScriptType::Vector2, Value::Vector2(_))
-                | (ScriptType::Vector3, Value::Vector3(_))
-                | (ScriptType::Color3, Value::Color3(_))
-                | (ScriptType::Rect, Value::Rect(_))
-                | (ScriptType::NumberRange, Value::NumberRange(_))
-                | (ScriptType::NumberSequence, Value::NumberSequence(_))
-                | (ScriptType::ColorSequence, Value::ColorSequence(_))
-                | (ScriptType::Font, Value::Font(_)) => true,
-                (ScriptType::CFrame, Value::Dom(v)) => matches!(**v, Variant::CFrame(_)),
-                (ScriptType::BrickColor, Value::Dom(v)) => matches!(**v, Variant::BrickColor(_)),
-                _ => false,
-            };
-            if matches {
-                if let Value::Vector2(v) = &converted {
-                    return Ok(Value::Vector2(vector2_for(info, *v)));
-                }
-                if let Value::NumberRange(v) = &converted {
-                    return Ok(Value::NumberRange(number_range_for(info, *v)));
-                }
-                if let Value::Vector3(v) = &converted {
-                    return Ok(vector3_for(engine, info, v.x, v.y, v.z));
-                }
-                return Ok(converted);
-            }
             // nil clears custom physical properties, another type raises (measured in Studio 2026-10-12:
             // BasePart.CustomPhysicalProperties = nil is accepted, also over a set value, and reads back nil; = 5 raises)
             let physical = &*info.engine_type_name == "PhysicalProperties";
@@ -547,7 +521,7 @@ pub fn coerce_enum_arg(lua: &Lua, engine: &Engine, enum_id: u32, value: &LuaValu
     }
 }
 
-/// Enums.Coerce: an EnumItem of the type, an item name or an item value.
+/// A value as an item of the enum: an EnumItem of the type, an item name or an item value.
 pub fn coerce_enum(lua: &Lua, engine: &Engine, enum_id: u32, value: &LuaValue) -> Option<u32> {
     let _ = lua;
     let info = &engine.reflection.enums[enum_id as usize];

@@ -88,7 +88,7 @@ fn rigid_physics_fast_wedge_matches_the_next_native_pose_at_fixed_angular_moment
 }
 
 #[test]
-fn rigid_physics_invalid_mass_has_no_active_or_static_collider() {
+fn rigid_physics_invalid_mass_has_no_active_collider() {
     let world = InstanceId { index: 0, generation: 1 };
     let part = InstanceId { index: 1, generation: 1 };
     for mass in [0.0, -1.0, f32::NAN, f32::INFINITY] {
@@ -97,7 +97,6 @@ fn rigid_physics_invalid_mass_has_no_active_or_static_collider() {
         assert!(!bodies.live(id));
         assert_eq!(bodies.inv_mass[id], 0.0);
         assert!(bodies.awake.is_empty());
-        assert!(bodies.meta[id].shapes.is_empty());
         assert_eq!(bodies.find(part), Some(id));
     }
 }

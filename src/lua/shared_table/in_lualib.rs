@@ -51,8 +51,6 @@ impl EntriesInLualib for Entries {
 /// Methods of `Trie` that need what only this crate and those above it have
 #[doc(hidden)]
 pub trait TrieInLualib<K: TrieKey>: ::core::marker::Sized {
-    /// The value at `key`, whose bits are `bits`: a slot's key compared once, a list searched from the front (counted).
-    fn get(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<&Stored>;
     /// The value at `key`, whose bits are `bits`, and its place in a list past the last level when it is in one (None at a
     /// slot): a slot's key compared once, a list searched from the front (counted).
     fn locate(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<(&Stored, Option<usize>)>;
@@ -75,10 +73,6 @@ pub trait TrieInLualib<K: TrieKey>: ::core::marker::Sized {
 }
 
 impl<K: TrieKey> TrieInLualib<K> for Trie<K> {
-    fn get(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<&Stored> {
-        self.locate(key, bits, work).map(|(value, _)| value)
-    }
-
     fn locate(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<(&Stored, Option<usize>)> {
         let mut node = self.root.as_deref()?;
         let mut level = 0;

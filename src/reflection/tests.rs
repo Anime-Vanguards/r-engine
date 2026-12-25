@@ -110,7 +110,7 @@ fn a_well_known_class_is_the_class_its_name_names() {
     let module = reflection.k(KClass::ModuleScript).unwrap();
     assert!(reflection.is_k(module, KClass::LuaSourceContainer) && reflection.is_k(module, KClass::Instance));
     assert!(!reflection.is_k(module, KClass::BaseScript) && !reflection.is_k(module, KClass::Folder));
-    // (a reflection with no such table, or no such class: asked by the name)
+    // (a reflection with no such table)
     assert_eq!(Reflection::default().k(KClass::Folder), None);
 }
 
@@ -154,15 +154,15 @@ fn loads_dump_and_supplement() {
 #[test]
 fn a_dump_that_lists_a_supplemented_property_gives_its_default() {
     let dump = br#"{"version": "x", "enums": [], "classes": [{"name": "Player", "superclass": "Instance", "serialized": true,
-            "properties": [{"name": "HasRobloxSubscription", "type": {"script": "boolean", "engine": "bool"}, "serialized": true}],
-            "defaults": {"HasRobloxSubscription": true}}]}"#;
+            "properties": [{"name": "Presence", "type": {"script": "boolean", "engine": "bool"}, "serialized": true}],
+            "defaults": {"Presence": true}}]}"#;
     let reflection = Reflection::from_dump(dump, None).unwrap();
     let player = reflection.class_id("Player").unwrap();
     let value = |name: &str| match reflection.default_value(player, reflection.name_id(name).unwrap()) {
         Some(crate::value::Value::Bool(value)) => value,
         other => panic!("{name}: {other:?}"),
     };
-    assert!(value("HasRobloxSubscription"), "the dump's");
+    assert!(value("Presence"), "the dump's");
     assert!(value("Neutral"), "the supplement's");
 }
 

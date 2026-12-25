@@ -10,10 +10,10 @@
 # build files define NDEBUG, which Common.h tests.
 
 diff --git a/src/lib.rs b/src/lib.rs
-index 1f7ecef..ddadc30 100644
+index 536d9c3..03fee7f 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -23,6 +23,8 @@ pub struct Build {
+@@ -21,6 +21,8 @@ pub struct Build {
      use_longjmp: bool,
      // Enable code generator (jit)
      enable_codegen: bool,
@@ -22,15 +22,15 @@ index 1f7ecef..ddadc30 100644
      // Vector size, must be 3 (default) or 4
      vector_size: usize,
  }
-@@ -46,6 +48,7 @@ impl Default for Build {
-             max_host_cstack_size: MAX_HOST_CSTACK_SIZE,
+@@ -43,6 +45,7 @@ impl Default for Build {
+             max_cstack_size: MAX_CSTACK_SIZE,
              use_longjmp: false,
              enable_codegen: false,
 +            release_asserts: false,
              vector_size: 3,
          }
      }
-@@ -114,6 +117,14 @@ impl Build {
+@@ -102,6 +105,14 @@ impl Build {
          self
      }
  
@@ -45,7 +45,7 @@ index 1f7ecef..ddadc30 100644
      /// Sets the vector size (3 or 4).
      ///
      /// Default is 3.
-@@ -191,6 +202,10 @@ impl Build {
+@@ -178,6 +189,10 @@ impl Build {
          if cfg!(debug_assertions) {
              config.define("LUAU_ENABLE_ASSERT", None);
          } else {

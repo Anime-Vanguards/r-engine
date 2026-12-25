@@ -95,6 +95,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -209,7 +210,6 @@ pub mod lua {
     pub use r_engine_script::lua::vector_methods;
     pub mod vms {
         pub use r_engine_anim::lua::vms::in_anim;
-        pub use r_engine_anim::lua::vms::in_anim::received;
         pub use r_engine_script::lua::vms::*;
     }
 }
@@ -257,7 +257,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d;
@@ -582,7 +581,6 @@ pub mod world {
         pub use r_engine_kinds::world::humanoid::in_kinds;
     }
     pub use r_engine_anim::world::in_anim;
-    pub use r_engine_sound::world::in_sound;
     pub mod interact {
         pub use r_engine_sound::world::interact::*;
     }
@@ -768,7 +766,6 @@ pub mod world {
         pub use r_engine_sound::world::terrain::in_sound::crater;
         pub use r_engine_sound::world::terrain::in_sound::fill_guard;
         pub use r_engine_sound::world::terrain::in_sound::version;
-        pub use r_engine_sound::world::terrain::in_sound::voxels_on;
         pub use r_engine_sound::world::terrain::in_sound::written_steps;
     }
     pub mod terrain_cells {

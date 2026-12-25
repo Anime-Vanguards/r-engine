@@ -8,8 +8,6 @@
 // It needs a full-history checkout that has the tags. Subjects are read through git's argument array and written
 // to a file, never put into a shell command. Only vMAJOR.MINOR.PATCH tags count as releases, so canary never does.
 // A commit listed in notes-corrections.json is printed with its corrected subject instead of the one it went out with.
-// The first release after the rename from roblox-engine-emulator (ree), and the canary until then, open with a
-// "## Renamed" section: docs/renamed.md below its title.
 import fs from "node:fs";
 import { PLATFORMS, REPOSITORY, args, command, commitSubjects, corrections, isMain, main, sourceText, version } from "./common.mjs";
 
@@ -17,8 +15,6 @@ const FENCE = "```";
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 // The most commit subjects the canary's notes list; the compare link has them all
 const CANARY_LIST = 50;
-// The old names and the new, which the first release after the rename prints first
-export const RENAMED = "docs/renamed.md";
 
 // The release before `tag` among the releases it contains (vMAJOR.MINOR.PATCH tags, newest first), if there is one
 function previousRelease(tag, run) {
@@ -30,20 +26,6 @@ function previousRelease(tag, run) {
 function latestRelease(commit, run) {
 	const tags = run("git", ["tag", "--merged", commit, "--sort=-version:refname"]);
 	return tags.split(/\r?\n/).find((tag) => RELEASE_TAG.test(tag));
-}
-
-// Whether `rev`'s tree has docs/renamed.md
-function hasRenamed(rev, run) {
-	return run("git", ["ls-tree", "--name-only", rev, "--", RENAMED]).trim() === RENAMED;
-}
-
-// The "## Renamed" section's lines (docs/renamed.md below its title) when `rev`'s tree has the file and the release before
-// it (`previous`) does not: the first release after the rename, and the canary until that release. None otherwise, and
-// none for a first release ever.
-export function renamedSection(rev, previous, run) {
-	if (!previous || hasRenamed(previous, run) || !hasRenamed(rev, run)) return [];
-	const body = run("git", ["show", `${rev}:${RENAMED}`]).replace(/\r\n/g, "\n").replace(/^# .*\n+/, "").trim();
-	return ["## Renamed", "", body, ""];
 }
 
 // The canary's asset names, r-engine-canary-<os>-<arch>.zip, the same from one build to the next
@@ -66,7 +48,6 @@ export function canaryNotes(commit, built, run = command, corrected = correction
 	const listed = subjects.slice(0, CANARY_LIST).map((subject) => `- ${subject}`);
 	if (subjects.length > CANARY_LIST) listed.push(`- and ${subjects.length - CANARY_LIST} earlier`);
 	return [
-		...renamedSection(commit, latest, run),
 		`A build of main, not a release: it may break. Releases are at ${site}/releases.`,
 		"",
 		`- Commit: [${commit.slice(0, 10)}](${site}/commit/${commit})`,
@@ -106,7 +87,6 @@ export function notes(releaseVersion, run = command, corrected = corrections()) 
 	return [
 		`# r-engine ${tag}`,
 		"",
-		...renamedSection(tag, previous, run),
 		changes,
 		"",
 		"## Installing",

@@ -312,12 +312,10 @@ fn largest_cutoff(engine: &Engine, names: &Names, camera: InstanceId, ignore: Ve
     };
     let can_collide = engine.reflection.name_id("CanCollide");
     let mut largest = 0.0f32;
-    let mut met: Vec<f32> = Vec::new();
     let mut entered: Vec<(InstanceId, f32, f32)> = Vec::new();
     let mut walked: Vec<(f32, u32)> = Vec::new();
     let mut charge = crate::cost::CUTOFF_CALL;
     for (origin, point) in origins.into_iter().zip(points) {
-        met.clear();
         entered.clear();
         // (a ray that is not finite meets nothing and tests no part, as a Raycast's: a client's cutoff with a NaN or infinite
         // Focus reads 0, tools/parity/probes/query_finite.luau)
@@ -341,7 +339,6 @@ fn largest_cutoff(engine: &Engine, names: &Names, camera: InstanceId, ignore: Ve
         // (each part's ignore check is asked of every part met up to the hit, as a client's ray asks it: its steps kept)
         walked.clear();
         for &(part, distance, t) in &entered {
-            met.push(distance);
             let (stops, steps) = blocks(&state, names, can_collide, &ignore, part);
             walked.push((distance, steps));
             if stops && nearest.is_none_or(|nearest| distance < nearest) {
@@ -354,7 +351,7 @@ fn largest_cutoff(engine: &Engine, names: &Names, camera: InstanceId, ignore: Ve
             let gap = sub(point, (origin + direction * fraction).to_array());
             largest = largest.max(f32m::dot3(gap, gap).sqrt());
         }
-        let crossed = met.iter().filter(|&&distance| nearest.is_none_or(|hit| distance <= hit)).count();
+        let crossed = walked.iter().filter(|(distance, _)| nearest.is_none_or(|hit| *distance <= hit)).count();
         if crossed > 0 {
             charge += crate::cost::CUTOFF_MET + (crossed - 1) as f64 * crate::cost::RAY_CROSSED;
         }

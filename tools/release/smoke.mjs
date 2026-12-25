@@ -20,8 +20,6 @@ import { checkArchive, crc32 } from "./package.mjs";
 
 // Environment variables with these prefixes steer r-engine and its helpers, so a run starts without them
 const STEERING_VARIABLES = /^(R_INTERFACE_|R_ENGINE_|R_OBJECT_)/i;
-// The two r-engine keeps: no watching of a parent process, and a service that runs its jobs in worker processes
-const KEPT_VARIABLES = ["R_ENGINE_PARENT_WATCH", "R_ENGINE_SERVE_WORKERS"];
 
 // The SHA-256 of every file below `directory` (by relative path), without the folders in `ignored`
 function fileHashes(directory, ignored = []) {
@@ -327,9 +325,10 @@ async function smoke(options, root) {
 	fs.writeFileSync(path.join(root, "Cargo.toml"), '[package]\nname = "another-tool"\nversion = "0.1.0"\n');
 
 	// r-engine's per-user cache folder on each platform, redirected into the temporary folder
-	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => KEPT_VARIABLES.includes(name) || !STEERING_VARIABLES.test(name)));
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !STEERING_VARIABLES.test(name)));
 	Object.assign(env, {
 		LOCALAPPDATA: localAppData, APPDATA: path.join(root, "roaming"), HOME: home, USERPROFILE: home, XDG_CACHE_HOME: xdgCache,
+		// (no watching of a parent process, and a service that runs its jobs in worker processes)
 		TMPDIR: temp, TMP: temp, TEMP: temp, R_ENGINE_PARENT_WATCH: "0", R_ENGINE_SERVE_WORKERS: "1",
 		// (a service exits 20 s after its last job; a loaded host can space the check's jobs further apart than that: the check
 		// keeps its services for the whole check, and stops them at its end)

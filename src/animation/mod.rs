@@ -116,8 +116,8 @@ use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    ClassId, Engine, InstanceId, NameId, Reflection, ScriptError, State, instance as core, lua::{Args, Flow},
-    signal::SignalId, value::{Str, Value},
+    ClassId, Engine, InstanceId, NameId, Reflection, ScriptError, State, instance as core,
+    lua::{Args, Flow}, signal::SignalId, value::{Str, Value},
 };
 use clip::{Clip, Tree, priority_rank};
 pub use source::{Loading, enable};
@@ -564,7 +564,7 @@ pub fn animation_uri(state: &State, names: &Names, animation: InstanceId) -> Str
     }
 }
 
-/// What ContentProvider:PreloadAsync reports of one item ([`preload`]): each AnimationId it holds, with whether it
+/// What ContentProvider:PreloadAsync reports of one item ([`preload_items`]): each AnimationId it holds, with whether it
 /// loads; None for an item that holds no Animation.
 pub type Preloaded = Option<Vec<(String, bool)>>;
 
@@ -649,7 +649,7 @@ pub(super) fn keys_changed(engine: &Engine, curve: InstanceId) {
 /// Puts in the hooks that tell [`clip_changed`] of property and hierarchy changes, with the first `active://` track
 /// of an engine (an engine without one runs none of this).
 #[doc(hidden)]
-pub fn follow(engine: &Engine, shared: &Shared, names: &Names) {
+pub fn follow(engine: &Engine, shared: &Shared) {
     if std::mem::replace(&mut shared.borrow_mut().following, true) {
         return;
     }
@@ -663,7 +663,6 @@ pub fn follow(engine: &Engine, shared: &Shared, names: &Names) {
         }
     };
     let Some((_, names_rc)) = extension(engine).state.borrow().clone() else { return };
-    let _ = names;
     let reflection = engine.reflection.clone();
     let (s, n, r) = (Rc::downgrade(shared), names_rc.clone(), reflection.clone());
     hooks.property_changed.push(Box::new(move |state, id, _| {
@@ -685,7 +684,7 @@ pub fn follow(engine: &Engine, shared: &Shared, names: &Names) {
 /// the copy from now on, as later ones do (studio_anim_sequence_edges: later, curve).
 #[doc(hidden)]
 pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
-    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let loaded: Vec<InstanceId> = {
         let animations = shared.borrow();
         let of = |track: &Track| track.live.is_none() && track.clip.as_ref().is_some_and(|clip| clip.curve) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
@@ -694,7 +693,7 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
     if loaded.is_empty() {
         return;
     }
-    follow(engine, &shared, &names);
+    follow(engine, &shared);
     let mut animations = shared.borrow_mut();
     for id in &loaded {
         if let Some(track) = animations.tracks.get_mut(id) {

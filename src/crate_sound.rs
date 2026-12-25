@@ -70,9 +70,7 @@ pub mod gui {
     pub mod rich_text {
         pub use r_engine_world::gui::rich_text::in_world;
     }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::in_engine;
-    }
+    pub use r_engine_engine::gui::styled;
     pub mod text {
         pub use r_engine_engine::gui::text::in_engine;
         pub use r_engine_engine::gui::text::in_engine::StudioText;
@@ -87,14 +85,14 @@ pub mod instance {
     pub use r_engine_engine::instance::*;
     #[doc(hidden)]
     pub mod in_sound;
-    #[allow(unused_imports)] pub(crate) use crate::instance::in_sound::finish_crossing_sounds;
+    pub use r_engine_world::instance::in_world;
+    pub use r_engine_world::instance::in_world::notify_changed;
+    pub use r_engine_world::instance::in_world::raw_set;
+
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::MOVE_SOUNDS;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::SCRATCH_CAP;
-    pub use r_engine_world::instance::in_world;
-    pub use r_engine_world::instance::in_world::notify_changed;
-    pub use r_engine_world::instance::in_world::raw_set;
 }
 pub mod launch {
     pub use r_engine_base::launch::in_base;
@@ -120,7 +118,6 @@ pub mod loopback {
         pub mod in_sound;
         #[allow(unused_imports)] pub(crate) use crate::loopback::remotes::in_sound::fire_on_copies;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::bridge::Msg;
@@ -135,6 +132,7 @@ pub mod loopback {
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
+        pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
     }
     pub mod thread {
@@ -292,7 +290,6 @@ pub mod mount {
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Forward;
     pub use r_engine_engine::output::in_engine::Output;
 }
 pub mod path2d {
@@ -595,8 +592,6 @@ pub mod world {
         pub use r_engine_engine::world::humanoid::in_engine;
         pub use r_engine_kinds::world::humanoid::in_kinds;
     }
-    #[doc(hidden)]
-    pub mod in_sound;
     pub mod interact;
     pub mod joints {
         pub use r_engine_physics::world::joints::*;
@@ -614,6 +609,10 @@ pub mod world {
     pub mod ownership {
         pub use r_engine_engine::world::ownership::in_engine;
         pub use r_engine_kinds::world::ownership::in_kinds;
+    }
+    pub mod parts {
+        #[allow(unused_imports)] pub(crate) use r_engine_physics::world::parts::in_physics::object_argument;
+        pub use r_engine_world::world::parts::*;
     }
     pub mod physics {
         pub use r_engine_engine::world::physics::*;
@@ -781,7 +780,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::typed;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::variant_exists;
         pub use crate::world::terrain::in_sound::version;
-        pub use crate::world::terrain::in_sound::voxels_on;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::writable_slot;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::write_voxel_channels;
         #[allow(unused_imports)] pub(crate) use crate::world::terrain::in_sound::write_voxels;
@@ -807,9 +805,6 @@ pub mod world {
         pub use r_engine_world::world::wireframe::in_world;
         pub use r_engine_world::world::wireframe::in_world::encoded;
     }
-    #[allow(unused_imports)] pub(crate) use crate::world::in_sound::excavate_explosion_crater;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::world::in_engine::model_pivot;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::world::in_engine::world_root_of;
     #[allow(unused_imports)] pub(crate) use r_engine_physics::world::in_physics::objects_arg;

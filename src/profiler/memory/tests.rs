@@ -6,15 +6,15 @@ use super::*;
 fn only_an_instances_own_userdata_has_a_slot_read() {
     let tag = crate::lua::raw::INSTANCE_TAG;
     let impostor = vm::Object { tt: vm::T_USERDATA, tag: tag + 1, data: std::ptr::null_mut(), type_name: Some("Instance".into()) };
-    assert_eq!(object_name(&impostor, tag, None), UNRESOLVED_INSTANCE);
-    assert_eq!(instance_slot(&impostor, tag), None);
+    assert_eq!(object_name(&impostor, None), UNRESOLVED_INSTANCE);
+    assert_eq!(instance_slot(&impostor), None);
     let empty = vm::Object { tt: vm::T_USERDATA, tag, data: std::ptr::null_mut(), type_name: None };
-    assert_eq!(instance_slot(&empty, tag), None);
-    assert_eq!(instance_slot(&vm::Object { tt: vm::T_STRING, tag, data: std::ptr::null_mut(), type_name: None }, tag), None);
+    assert_eq!(instance_slot(&empty), None);
+    assert_eq!(instance_slot(&vm::Object { tt: vm::T_STRING, tag, data: std::ptr::null_mut(), type_name: None }), None);
     let mut payload = [7u32, 3, 0, 0];
     let real = vm::Object { tt: vm::T_USERDATA, tag, data: payload.as_mut_ptr() as *mut c_void, type_name: None };
-    assert_eq!(instance_slot(&real, tag), Some((7, 3)));
+    assert_eq!(instance_slot(&real), Some((7, 3)));
     let resolve = |index: u32, generation: u32| (index == 7 && generation == 3).then(|| "Part".to_string());
-    assert_eq!(object_name(&real, tag, Some(&resolve)), "userdata: Instance Part");
-    assert_eq!(object_name(&real, tag, None), UNRESOLVED_INSTANCE);
+    assert_eq!(object_name(&real, Some(&resolve)), "userdata: Instance Part");
+    assert_eq!(object_name(&real, None), UNRESOLVED_INSTANCE);
 }

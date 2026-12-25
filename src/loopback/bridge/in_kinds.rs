@@ -50,11 +50,6 @@ impl IdMap {
             *slot = NONE;
         }
     }
-
-    /// Bytes held (the bench's memory row)
-    pub fn bytes(&self) -> usize {
-        self.slots.capacity() * std::mem::size_of::<(u32, InstanceId)>()
-    }
 }
 
 /// Server instances and their client copies, both ways, as one side sees them. A pair that steps ahead ([`Bridge::ahead`]) keeps a
@@ -80,24 +75,6 @@ pub enum Edit {
     Client(InstanceId),
 }
 
-/// One side's view of the pairs ([`Ids::view`])
-#[derive(Clone, Copy)]
-pub struct View<'a> {
-    pub to_client: &'a IdMap,
-    pub to_server: &'a IdMap,
-}
-
-impl View<'_> {
-    /// The instance on `to` side of one on the other side
-    #[inline]
-    pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
-        match to {
-            Side::Client => self.to_client.get(id),
-            Side::Server => self.to_server.get(id),
-        }
-    }
-}
-
 impl Ids {
     /// The pairs of a link, journaling its changes for the other side's when the pair steps ahead
     pub fn new(ahead: bool) -> Ids {
@@ -110,20 +87,8 @@ impl Ids {
         self.journal = None;
     }
 
-    /// The view of the side whose bridge this is (`side` names the reader; a bridge holds one side's view, or both sides' when it
-    /// is not split)
-    #[inline]
-    pub fn view(&self, _side: Side) -> View<'_> {
-        View { to_client: &self.to_client, to_server: &self.to_server }
-    }
-
-    /// A pair the client made (a copy it made of a server instance)
+    /// A pair one side made: a copy the client made of a server instance, or the server's of a client's instance (replicate.rs adopt)
     pub fn pair(&mut self, server: InstanceId, client: InstanceId) {
-        self.change(Edit::Pair(server, client));
-    }
-
-    /// A pair the server made (its copy of a client's instance, replicate.rs adopt)
-    pub fn pair_on_server(&mut self, server: InstanceId, client: InstanceId) {
         self.change(Edit::Pair(server, client));
     }
 
@@ -179,7 +144,10 @@ impl Ids {
     /// The instance on `to` side of one on the other side
     #[inline]
     pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
-        self.view(to).map(to, id)
+        match to {
+            Side::Client => self.to_client.get(id),
+            Side::Server => self.to_server.get(id),
+        }
     }
 }
 
@@ -231,8 +199,8 @@ pub struct Flags {
     pub closed: bool,
 }
 
-/// Frames from the client to the server for a link of `latency` frames each way: `R_ENGINE_LOOPBACK_CLIENT_LATENCY` when it names
-/// a whole number above `latency`, else `latency` (read when the link is made, so a profile's env replays it)
+/// What `R_ENGINE_LOOPBACK_CLIENT_LATENCY` names for a link of `latency` frames each way when it is a whole number above `latency`
+/// (the pair then steps ahead, [`Bridge::ahead`]), else `latency` (read when the link is made, so a profile's env replays it)
 #[doc(hidden)]
 pub fn client_latency(latency: u32) -> u32 {
     crate::env_track::var(crate::env_track::Key::R_ENGINE_LOOPBACK_CLIENT_LATENCY)

@@ -79,7 +79,7 @@ pub fn write_motion(state: &mut State, setup: &Setup, parts: &[InstanceId], offs
 /// motion, its centre's velocity worked out again; a part that becomes its assembly's root (anchored, or ranked above the root) gives
 /// the assembly its own body's motion. While no part moves, nothing is looked at.
 /// Whether [`assemblies_changed`] works out each assembly's offset once, passing over the other parts of it the move named
-/// (`R_ENGINE_REGROUP_ONCE`, on unless `0`). Off, each such part's works it out again, as before.
+/// (`R_ENGINE_REGROUP_ONCE`, on unless `0`). Off, each such part's works it out again.
 fn regroup_once() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_REGROUP_ONCE, &ON, |value| value != Some("0"))

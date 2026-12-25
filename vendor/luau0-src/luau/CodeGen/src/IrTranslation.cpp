@@ -313,7 +313,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int 
             IrCmd::CHECK_TAG,
             ta,
             build.constTag(LUA_TNUMBER),
-            (!build.function.workClocked && bcTypes.a == LBC_TYPE_NUMBER) ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
+            bcTypes.a == LBC_TYPE_NUMBER ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
         );
 
         IrOp tb = build.inst(IrCmd::LOAD_TAG, build.vmReg(rb));
@@ -321,7 +321,7 @@ void translateInstJumpIfEqShortcut(IrBuilder& build, const Instruction* pc, int 
             IrCmd::CHECK_TAG,
             tb,
             build.constTag(LUA_TNUMBER),
-            (!build.function.workClocked && bcTypes.b == LBC_TYPE_NUMBER) ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
+            bcTypes.b == LBC_TYPE_NUMBER ? build.vmExit(pcpos) : getInitializedFallback(build, fallback, pcpos)
         );
 
         IrOp va = build.inst(IrCmd::LOAD_DOUBLE, build.vmReg(ra));

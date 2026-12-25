@@ -62,10 +62,8 @@ pub fn set_phase(name: &str) {
 
 /// Runs a step of r-engine's own engine (the Animator, joint and physics steps the scheduler makes between a
 /// frame's Luau handlers, the recorder's sampling) and, in the host-time profile, books its time to
-/// `phase;(r-engine engine step: name)` instead of to the next Luau safepoint, where they made a spring module's
-/// PreSimulation and PostSimulation handlers and a Stepped handler's first native line look like 25-57 % of a frame
-/// (the same time with no springs and no enemies), and a recorder's walk the first handler's loop line. Luau a step
-/// runs is booked as its own (the VM's enter and leave hook).
+/// `phase;(r-engine engine step: name)` instead of to the next Luau safepoint, a handler's line that did not spend it.
+/// Luau a step runs is booked as its own (the VM's enter and leave hook).
 pub fn engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
     // (the hardware counters' readings around the step, whether host time is sampled or not: its counts are its own)
     let counted = crate::profiler::hw_step(Some(name));

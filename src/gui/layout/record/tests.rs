@@ -1,7 +1,5 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// The hot part stays within the size the split was made for, and a record without rare fields has no cold part.
@@ -11,11 +9,11 @@ fn a_plain_record_is_its_hot_part() {
     let mut record = Record::default();
     record.set_cold(None::<f64>, |cold| &mut cold.size_w);
     record.set_place(Some([1.5, 0.0, -2.25, 0.0, 3.0, 4.0]));
-    assert!(!record.has_cold());
+    assert!(record.cold.is_none());
     assert_eq!(record.place(), Some([1.5, 0.0, -2.25, 0.0, 3.0, 4.0]));
     assert_eq!(record.size_w, None);
     record.set_cold(Some(2.0), |cold| &mut cold.size_w);
-    assert!(record.has_cold());
+    assert!(record.cold.is_some());
     assert_eq!(record.size_w, Some(2.0));
 }
 
@@ -33,11 +31,11 @@ fn an_optional_number_compares_like_an_option() {
     let reserved = f64::from_bits(Opt::NONE_BITS);
     assert!(reserved.is_nan());
     let kept = Opt::some(reserved);
-    assert!(kept.is_some() && !kept.is_none() && kept != Opt::NONE);
+    assert!(kept != Opt::NONE);
     assert!(kept.get().is_some_and(f64::is_nan) && Opt::from(Some(reserved)).get().is_some_and(f64::is_nan));
     assert_eq!(kept.get().map(f64::to_bits), Some(f64::NAN.to_bits()));
     assert_eq!(kept == kept, Some(reserved) == Some(reserved));
-    assert!(Opt::NONE == Opt::NONE && Opt::NONE.is_none() && Opt::default().get().is_none());
+    assert!(Opt::NONE == Opt::NONE && Opt::NONE.get().is_none() && Opt::default().get().is_none());
     assert_eq!(Opt::from(Some(3.0)).unwrap_or(1.0), 3.0);
     assert_eq!(Opt::from(None).unwrap_or(1.0), 1.0);
 }

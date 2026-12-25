@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { brotliCompressSync, brotliDecompressSync, constants, gunzipSync } from "node:zlib";
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { packColumns, unpackColumns } from "./columns.mjs";
 import { packRecords, unpackRecords } from "./records.mjs";
 import { archiveFormat, ArchiveUnavailable, atomic, descriptor, objectPath, parseArchivedData, readArchived, repositoryTarget, storeArchived } from "./archive.mjs";
@@ -42,33 +42,6 @@ export function bytes(dir = expectedRoot) {
 		const file = path.join(dir, e.name);
 		return sum + (e.isDirectory() ? bytes(file) : fs.statSync(file).size);
 	}, 0);
-}
-
-export async function bytesAsync(dir = expectedRoot, concurrency = 32) {
-	const files = [];
-	async function collect(cur) {
-		let entries;
-		try { entries = await fsp.readdir(cur, { withFileTypes: true }); }
-		catch (e) { if (e.code === "ENOENT") return; throw e; }
-		const dirs = [];
-		for (const e of entries) {
-			const file = path.join(cur, e.name);
-			if (e.isDirectory()) dirs.push(file);
-			else files.push(file);
-		}
-		if (dirs.length) await Promise.all(dirs.map(collect));
-	}
-	await collect(dir);
-	let total = 0, next = 0;
-	const workers = Math.min(concurrency, files.length);
-	await Promise.all(Array.from({ length: workers }, async () => {
-		while (next < files.length) {
-			const i = next++;
-			const st = await fsp.stat(files[i]);
-			total += st.size;
-		}
-	}));
-	return total;
 }
 
 // Numeric columns stay readable in the fixture. A scalar repeats for the whole span;
@@ -269,9 +242,6 @@ export function timingTakes(truth) {
 	}])));
 }
 
-const numericColumn = column => Array.isArray(column) && column.every(v =>
-	Number.isFinite(v) || (Array.isArray(v) && v.length === 2 && Number.isFinite(v[0]) && Number.isSafeInteger(v[1]) && v[1] > 0));
-
 function mapTimings(truth, transform) {
 	const result = { ...truth };
 	for (const key of ["takes", "timingTakes"]) {
@@ -282,8 +252,8 @@ function mapTimings(truth, transform) {
 	return result;
 }
 
-export function serializeFullFixture(truth) {
-	const cols = packColumns(truth.columns, true);
+export function serializeFixture(truth) {
+	const cols = packColumns(truth.columns);
 	const series = [], bySeries = new Map();
 	const result = mapTimings(truth, timing => {
 		if (!Array.isArray(timing.series)) return timing;
@@ -301,12 +271,11 @@ export function serializeFullFixture(truth) {
 	}).toString("base64");
 	return traceJson(binaryAsText(encoded) ?? encoded) + "\n";
 }
-export const serializeFixture = serializeFullFixture;
 
 // A full fixture's packed binary fields are lowercase base32 text, not base64: one run of lowercase letters and digits
 // cannot spell a capitalised word or a whole word between separators, which base64's mixed case and + and / can,
 // so a scene's packed takes never read as a name (the export's publish gate scans every checked-in file as text).
-const binaryFields = ["floatColumns", "records", "timingSeries", "gzipNumericColumns"];
+const binaryFields = ["floatColumns", "records", "timingSeries"];
 const base32Alphabet = "abcdefghijklmnopqrstuvwxyz234567";
 
 export function base32(bytes) {
@@ -418,14 +387,7 @@ export function expandFixture(raw) {
 		const { floatColumns, ...truth } = raw;
 		return { ...truth, format, columns: unpackColumns(truth.columns, floatColumns) };
 	}
-	if (!Object.hasOwn(raw, "gzipNumericColumns")) return raw;
-	const { gzipNumericColumns, ...truth } = raw;
-	const numeric = JSON.parse(gunzipSync(Buffer.from(gzipNumericColumns, "base64"), { maxOutputLength: 256 * 1024 * 1024 }));
-	if (!Array.isArray(numeric) || !numeric.every(numericColumn) || truth.columns.filter(c => c === null).length !== numeric.length)
-		throw new Error("invalid compressed numeric truth columns");
-	let next = 0;
-	truth.columns = truth.columns.map(column => column === null ? numeric[next++] : column);
-	return truth;
+	return raw;
 }
 
 // r-engine plays a clients=2 scene with a second player: truth from a session of one client would score against another world.
@@ -434,7 +396,7 @@ export function checkTruthClients(s, truth) {
 		throw new Error(`truth recorded without the scene's ${s.clients} clients`);
 }
 
-function finalizeTruth(s, rawTruth, archivedBuf, archivedFile, compact = false) {
+function finalizeTruth(s, rawTruth, archivedBuf, archivedFile) {
 	let truth = rawTruth;
 	if (![format, 2, 3, archiveFormat].includes(truth.format)) throw new Error("Unsupported physics reference format. Update the runner.");
 	const stale = staleTruth(s, truth);
@@ -454,17 +416,16 @@ function finalizeTruth(s, rawTruth, archivedBuf, archivedFile, compact = false) 
 	const expanded = expandFixture(truth);
 	if (manifest?.scoringClass) expanded.scoringClass = manifest.scoringClass;
 	if (manifest?.updatedTiming) expanded.timingTakes = timingFromManifest(manifest).timingTakes;
-	if (compact && truth.format < 3 && truth.numericStorage !== "plain" && !truth.wireStorage) writeFixture(s, expanded);
 	locations.set(expanded, location);
 	return expanded;
 }
 
-export function readTruth(s, compact = false) {
+export function readTruth(s) {
 	const file = truthPath(s);
 	let text;
 	try { text = fs.readFileSync(file, "utf8"); }
 	catch (error) { if (error.code === "ENOENT") throw new Error("missing truth"); throw error; }
-	return finalizeTruth(s, JSON.parse(text), undefined, undefined, compact);
+	return finalizeTruth(s, JSON.parse(text));
 }
 
 export async function prefetchTruths(items, concurrency = 32) {
@@ -520,7 +481,7 @@ export function readPrefetchedTruth(s, prefetched) {
 	if (entry.missing) throw new Error("missing truth");
 	if (entry.readErr) throw entry.readErr;
 	if (entry.archivedErr) throw entry.archivedErr;
-	return finalizeTruth(s, entry.raw, entry.archivedBuf, entry.archivedFile, false);
+	return finalizeTruth(s, entry.raw, entry.archivedBuf, entry.archivedFile);
 }
 
 export function readPrefetchedTimingTruth(s, prefetched) {
@@ -721,69 +682,49 @@ export function decode(s, truth, side, clockCache, memo = null) {
 		if (!byTrace.has(trace)) {
 			const t = truth.traces[trace], items = new Map();
 			for (const [label, kind, start, spans] of t.items) {
-				if ((kind === "f" || kind === "h") && Number.isSafeInteger(start) && start >= 0 && start <= s.frames) {
-					const { item, backing } = createFastItem(kind, s.frames, start);
-					const state = backing.state;
-					let frame = start;
-					let fallback = false;
-					for (let si = 0; si < spans.length; si++) {
-						const span = spans[si];
-						const n = span[0];
-						if (!Number.isSafeInteger(n) || n < 1 || frame + n > s.frames + 1) throw new Error("invalid truth span");
-						const width = span.length - 1;
-						if (width === 0) {
-							state.fill(1, frame, frame + n);
-							frame += n;
-							backing.count += n;
-						} else if (kind === "f" && width === 13) {
-							const f64 = backing.f64;
-							for (let k = 0; k < 13; k++) {
-								const ci = span[k + 1];
-								if (!Number.isSafeInteger(ci) || ci < 0 || ci >= colCountTotal) throw new Error("invalid truth column index");
-								unpackIntoF64(truth.columns[ci], n, f64, frame, k);
-							}
-							state.fill(2, frame, frame + n);
-							frame += n;
-							backing.count += n;
-						} else if (kind === "h") {
-							const cols = new Array(width);
-							for (let k = 0; k < width; k++) {
-								const ci = span[k + 1];
-								if (!Number.isSafeInteger(ci) || ci < 0 || ci >= colCountTotal) throw new Error("invalid truth column index");
-								cols[k] = unpack(truth.columns[ci], n);
-							}
-							const hRows = backing.hRows;
-							for (let i = 0; i < n; i++) {
-								const row = new Array(width);
-								for (let k = 0; k < width; k++) row[k] = cols[k][i];
-								hRows[frame + i] = row;
-							}
-							state.fill(2, frame, frame + n);
-							frame += n;
-							backing.count += n;
-						} else {
-							fallback = true;
-							break;
-						}
-					}
-					if (!fallback) {
-						if (frame !== s.frames + 1) throw new Error("incomplete truth item");
-						items.set(label, item);
-						continue;
-					}
-				}
-				const rows = new Map();
+				if ((kind !== "f" && kind !== "h") || !Number.isSafeInteger(start) || start < 0 || start > s.frames) throw new Error("invalid truth item");
+				const { item, backing } = createFastItem(kind, s.frames, start);
+				const state = backing.state;
 				let frame = start;
-				for (const [n, ...indices] of spans) {
+				for (let si = 0; si < spans.length; si++) {
+					const span = spans[si];
+					const n = span[0];
 					if (!Number.isSafeInteger(n) || n < 1 || frame + n > s.frames + 1) throw new Error("invalid truth span");
-					const values = indices.map(i => {
-						if (!Number.isSafeInteger(i) || i < 0 || i >= colCountTotal) throw new Error("invalid truth column index");
-						return unpack(truth.columns[i], n);
-					});
-					for (let i = 0; i < n; i++) rows.set(frame++, values.length ? values.map(col => col[i]) : null);
+					const width = span.length - 1;
+					if (width === 0) {
+						state.fill(1, frame, frame + n);
+						frame += n;
+						backing.count += n;
+					} else if (kind === "f" && width === 13) {
+						const f64 = backing.f64;
+						for (let k = 0; k < 13; k++) {
+							const ci = span[k + 1];
+							if (!Number.isSafeInteger(ci) || ci < 0 || ci >= colCountTotal) throw new Error("invalid truth column index");
+							unpackIntoF64(truth.columns[ci], n, f64, frame, k);
+						}
+						state.fill(2, frame, frame + n);
+						frame += n;
+						backing.count += n;
+					} else if (kind === "h") {
+						const cols = new Array(width);
+						for (let k = 0; k < width; k++) {
+							const ci = span[k + 1];
+							if (!Number.isSafeInteger(ci) || ci < 0 || ci >= colCountTotal) throw new Error("invalid truth column index");
+							cols[k] = unpack(truth.columns[ci], n);
+						}
+						const hRows = backing.hRows;
+						for (let i = 0; i < n; i++) {
+							const row = new Array(width);
+							for (let k = 0; k < width; k++) row[k] = cols[k][i];
+							hRows[frame + i] = row;
+						}
+						state.fill(2, frame, frame + n);
+						frame += n;
+						backing.count += n;
+					} else throw new Error("invalid truth span");
 				}
 				if (frame !== s.frames + 1) throw new Error("incomplete truth item");
-				items.set(label, { kind, rows });
+				items.set(label, item);
 			}
 			byTrace.set(trace, { items, notes: new Map(t.notes), events: new Map(t.events) });
 		}
@@ -807,7 +748,6 @@ function publish(s, truth) {
 	if (previous && truth.captureMode === "timing") truth = { ...previous, timingTakes: timingTakes(truth) };
 	else if (previous && timingTakes(previous).length && !timingTakes(truth).length) truth.timingTakes = timingTakes(previous);
 	if (previous?.scoringClass) truth.scoringClass = previous.scoringClass;
-	if (previous?.numericStorage === "plain") truth.numericStorage = "plain";
 	writeFixture(s, truth);
 }
 
@@ -825,15 +765,14 @@ function protectedNames() {
 }
 
 function prepareFixture(s, truth, decimal = false) {
-	const full = serializeFullFixture(truth);
+	const full = serializeFixture(truth);
 	if (!isDeepStrictEqual(expandFixture(JSON.parse(full)), truth)) throw new Error(s.name + ": lossless fixture verification failed");
 	const manifest = descriptor(truth, full);
 	if (truth.scoringClass) manifest.scoringClass = truth.scoringClass;
 	storeArchived(manifest, full);
 	const timings = timingTakes(truth);
 	if (timings.length) manifest.timing = portableTiming(timings);
-	const inline = decimal ? traceJson({ ...truth, wireStorage: "decimal" }) + "\n" :
-		truth.numericStorage === "plain" ? traceJson(truth) + "\n" : full;
+	const inline = decimal ? traceJson({ ...truth, wireStorage: "decimal" }) + "\n" : full;
 	const external = traceJson(manifest) + "\n";
 	return { s, inline, external, extra: Buffer.byteLength(inline) - Buffer.byteLength(external),
 		required: decimal || s.name.startsWith("seed/") || protectedNames().has(s.name) || isRecorded(truth), timed: timings.length > 0 };
@@ -845,8 +784,7 @@ function writeFixture(s, truth) {
 	const entry = prepareFixture(s, truth, prior?.wireStorage === "decimal");
 	const remaining = repositoryTarget - bytes() + (prior ? fs.statSync(file).size : 0);
 	// A fixture goes in the repository whenever it fits under the solver's target; only one that does not keeps a
-	// reference to its archived object, which CI and the public page cannot read. (Until 2026-12-05 only a fixture that
-	// added at most 12 KB went in, and nothing re-packed later, so many scenes stayed archive-only.)
+	// reference to its archived object, which CI and the public page cannot read.
 	const inline = entry.required || Buffer.byteLength(entry.inline) <= remaining;
 	writeBudgeted(file, inline ? entry.inline : entry.external);
 }
@@ -879,25 +817,6 @@ export function compactCorpus(items, decimalNames = new Set()) {
 	for (const entry of smaller.filter(e => e.required)) include(entry, true);
 	for (const entry of smaller) if (!groups.has(entry.s.name.split("/")[0])) include(entry);
 	for (const entry of smaller.filter(e => e.timed)) include(entry);
-	// The selection takes each group's next smallest scene in turn, so every group's bar on the parity page
-	// counts several scenes. (The legacy selection keeps its smallest-first order, so its checked-in set stays put.)
-	if (expected !== expectedRoot) {
-		const queues = new Map();
-		for (const entry of smaller) {
-			const group = entry.s.name.split("/")[0];
-			if (!queues.has(group)) queues.set(group, []);
-			queues.get(group).push(entry);
-		}
-		for (let added = true; added;) {
-			added = false;
-			for (const queue of queues.values()) {
-				while (queue.length && selected.has(queue[0])) queue.shift();
-				if (!queue.length || projected + queue[0].extra > target) continue;
-				include(queue.shift());
-				added = true;
-			}
-		}
-	}
 	for (const entry of smaller) include(entry);
 	if (projected > budget) throw new Error("Protected reference fixtures exceed the repository budget");
 	for (const entry of entries) if (digest(fs.readFileSync(truthPath(entry.s))) !== entry.original) throw new Error(entry.s.name + " changed during compaction. Run compact again.");
@@ -932,13 +851,10 @@ function* cachedCaptures(s, count, cache, timing, compareLegacyClock = false) {
 	}
 }
 
-const witnessedTakes = (truth, requireBirth) => truth.takes.every(t => Object.values(t).every(v => v.birth?.sessionId &&
-	v.birth.witness.sampleFormat===2 && v.creation && v.stepClock && v.bodyHistory && Boolean(v.birth.witness.independentClock)===(requireBirth==="independent")));
-
-export function restoreCapture(s, count, cache, timing = false, originalTimings, requireBirth = false) {
+export function restoreCapture(s, count, cache, timing = false, originalTimings) {
 	let matching = null;
 	for (const truth of cachedCaptures(s, count, cache, timing)) {
-		if (!timing && (requireBirth ? !witnessedTakes(truth, requireBirth) : truth.takes.some(t=>Object.values(t).some(v=>v.birth)))) continue;
+		if (!timing && truth.takes.some(t=>Object.values(t).some(v=>v.birth))) continue;
 		const measured = timing ? timingTakes(truth) : [];
 		if (timing && measured.length < count) continue;
 		if (originalTimings) {

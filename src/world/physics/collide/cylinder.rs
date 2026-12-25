@@ -53,12 +53,10 @@ fn support_patch<'a>(p: Placed<'a>, n: DVec3, cap_sine: f64, side_sine: f64) -> 
     let s = if axial >= 0.0 { 1.0 } else { -1.0 };
     let cap = if s > 0.0 { 0x100 } else { 0x200 };
     if radial.length_squared() < cap_sine * cap_sine {
-        if r == 0.0 { return Patch::Point(p.center + x * (s * h), cap); }
         return Patch::Disk { center: p.center + x * (s * h), axis: x * s, tangent: p.rot.y_axis, r, id: cap };
     }
     let along = p.center + radial.normalize() * r;
     if axial.abs() < side_sine {
-        if h == 0.0 { return Patch::Point(along, 0x300); }
         return Patch::Line { ends: [along - x * h, along + x * h], ids: [0x208, 0x108], id: 0x300 };
     }
     Patch::Point(along + x * (s * h), cap + 8)

@@ -33,8 +33,6 @@ limits/wall-thin-fast
 measure-constraints/spring-rate-boundary
 measure-constraints/spring-rate-brackets
 measure-constraints/spring-rate-sweep
-perf-baseline/client/empty
-perf-baseline/empty
 chaos/hundred-link-chain
 chaos/tilting-tray
 characters/socket-ragdoll

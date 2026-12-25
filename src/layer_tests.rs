@@ -12,8 +12,9 @@ use mlua::prelude::*;
 use super::{
     ClassId, Engine, Layer, NameId, Options, RunContext,
     client_profile::ClientProfile,
-    lua::{self as engine_lua, globals::CallOutcome, values},
+    lua::{self as engine_lua, values},
     services::{Method, getter, method},
+    test_script,
 };
 
 fn options(run_context: RunContext) -> Options {
@@ -31,17 +32,7 @@ fn start(options: Options, layers: Vec<Rc<dyn Layer>>) -> (Lua, Rc<Engine>) {
 /// Runs `source` as a script of the engine; a script error fails the test
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
+    test_script::begin(lua, engine, source, test_script::environment(lua, engine));
 }
 
 /// A host's input layer that scrolls: a coasting frame's velocity, its reset, and a headset

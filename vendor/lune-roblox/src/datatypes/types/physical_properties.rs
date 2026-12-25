@@ -104,9 +104,7 @@ impl LuaExportsTable for PhysicalProperties {
 
 impl LuaUserData for PhysicalProperties {
     fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        // (an assignment raises as a client's does: datatypes::script_error::AssignMembers)
         fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("PhysicalProperties"));
-        // (a member it lacks raises as a client's does: datatypes::script_error::UnknownMembers)
         fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("PhysicalProperties"));
         fields.add_field_method_get("Density", |_, this| Ok(this.density));
         fields.add_field_method_get("Friction", |_, this| Ok(this.friction));
@@ -174,8 +172,7 @@ impl From<PhysicalProperties> for DomCustomPhysicalProperties {
     NOTE: The material definitions below are each material's values as a playing Roblox client reads them
     (PhysicalProperties.new(material) for every Enum.Material item, Studio 0.744: tools/parity/probes/
     physical_materials.luau in r-engine), each written as the shortest decimal that rounds to the
-    float the client printed. (The table was generated with the physical_properties_enum_map script and rounded
-    to two decimals, which put Basalt's density at 2.69 where Roblox has 2.691 and Water's friction at 0.)
+    float the client printed.
 
 */
 #[rustfmt::skip]

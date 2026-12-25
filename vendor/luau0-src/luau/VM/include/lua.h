@@ -400,8 +400,6 @@ typedef struct lua_WorkCounters
 LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);
 // marks the Luau function at idx and every function defined in it as the host's own (not counted as script work)
 LUA_API void lua_setworkexempt(lua_State* L, int idx);
-// counts host calls for the script below the native function that asks, as if it had called exempt functions (a datatype operation served natively)
-LUA_API void lua_workhostcalls(lua_State* L, int calls);
 // whether the value at idx is a Luau function a host marked as its own (lua_setworkexempt)
 LUA_API int lua_isworkexempt(lua_State* L, int idx);
 
@@ -424,7 +422,7 @@ LUA_API void lua_setworkcounting(lua_State* L, int on);
 LUA_API void lua_setworknative(lua_State* L, int on);
 // marks a Luau function and its nested protos as compiled for safe-sandbox setfenv preservation (mutable sandbox globals)
 LUA_API void lua_setsafesandbox(lua_State* L, int idx);
-// sets the immutable shared global base table for safe-sandbox setfenv preservation (nil disables)
+// sets the immutable shared global base table for safe-sandbox setfenv preservation
 LUA_API void lua_setsafeglobalbase(lua_State* L, int idx);
 // the clock the garbage collector paces itself by, in seconds (it measures the allocation rate and the mark phase's length with it to
 // set the next cycle's trigger): the wall clock (lua_clock) by default, so where it steps depends on how fast the host ran; a host

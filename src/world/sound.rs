@@ -301,12 +301,8 @@ pub struct Tree<'a> {
 
 impl rules::Tree for Tree<'_> {
     type Id = InstanceId;
-    fn class_name(&self, id: InstanceId) -> &str {
-        match self.state.dom.get(id).map(|instance| instance.class) {
-            Some(class) if Some(class) == self.names.group => "SoundGroup",
-            Some(class) if class == self.names.sound => "Sound",
-            _ => "",
-        }
+    fn is_group(&self, id: InstanceId) -> bool {
+        self.state.dom.get(id).is_some_and(|instance| Some(instance.class) == self.names.group)
     }
     fn parent(&self, id: InstanceId) -> Option<InstanceId> {
         self.state.dom.get(id)?.parent
@@ -450,14 +446,14 @@ pub fn fast_time_length(state: &State, id: InstanceId) -> Option<f64> {
 }
 
 /// Whether a script's write (lua/instance.rs script_set_property, the one path a script's write takes, lua/raw.rs's fast one and
-/// the coercing one alike: these have no setter) is a number for a Sound's TimePosition (`Some(true)`) or PlaybackSpeed
-/// (`Some(false)`), which [`script_write`] stores; two compares of the name for any other write.
+/// the coercing one alike: these have no setter) is a number for a Sound's TimePosition (true) or PlaybackSpeed
+/// (false), and that number, which [`script_write`] stores; two compares of the name for any other write.
 #[inline]
 #[doc(hidden)]
-pub fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Option<bool> {
+pub fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Option<(bool, f64)> {
     let sounds = &state.sounds;
     let time = name == sounds.time_position_name;
-    ((time || name == sounds.playback_speed_name) && matches!(value, Value::Number(_)) && state.dom.at(id).class == sounds.sound_class).then_some(time)
+    if (time || name == sounds.playback_speed_name) && let Value::Number(to) = value && state.dom.at(id).class == sounds.sound_class { Some((time, *to)) } else { None }
 }
 
 /// A script's write of a Sound's TimePosition (`time`) or PlaybackSpeed ([`written`]): stores it and says whether it changed and
@@ -466,12 +462,11 @@ pub fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Op
 /// SOUND_TIME_POSITION_WRITE): a TimePosition write costs a seek whatever it stores, more when it changes and more again when the
 /// Sound is heard; a PlaybackSpeed write that stores nothing new is quiet.
 #[doc(hidden)]
-pub fn script_write(engine: &Engine, id: InstanceId, name: NameId, time: bool, value: &Value) -> (bool, f64) {
-    let &Value::Number(to) = value else { return (false, crate::cost::WRITE_QUIET) };
+pub fn script_write(engine: &Engine, id: InstanceId, name: NameId, (time, to): (bool, f64)) -> (bool, f64) {
     if to.is_nan() {
         return (false, crate::cost::WRITE_QUIET);
     }
-    let heard = if time { store_read(&mut engine.state.borrow_mut(), &engine.reflection, id) } else { heard_now(&engine.state.borrow(), id) };
+    let heard = if time { store_read(&mut engine.state.borrow_mut(), &engine.reflection, id) } else { engine.state.borrow().sounds.is_heard(id) };
     let stored = if time { to } else { f64::from(to.clamp(0.0, 20.0) as f32) };
     let changed = crate::lua::instance::set_property(engine, id, name, Value::Number(stored));
     use crate::cost::*;
@@ -485,12 +480,6 @@ pub fn script_write(engine: &Engine, id: InstanceId, name: NameId, time: bool, v
         (false, true, true) => SOUND_SPEED_HEARD[side],
     };
     (changed, price)
-}
-
-/// Whether Sound `id` is heard (its playhead moving) now
-#[inline]
-fn heard_now(state: &State, id: InstanceId) -> bool {
-    state.sounds.is_heard(id)
 }
 
 /// A TimePosition write's first step ([`script_write`]; world/character_sounds.rs's writes alike): a heard Sound's TimePosition is
@@ -682,14 +671,13 @@ fn refresh_load_known(state: &mut State, reflection: &Reflection, names: &Names,
         _ => None,
     };
     let kept = kept(state, id);
-    let next = match (has_id, inside, kept.load) {
-        (false, _, _) => Load::None,
-        (true, true, Load::Loaded(_) | Load::Failed) if !reload => return,
-        (true, true, _) => match known {
+    let next = match (has_id, inside) {
+        (false, _) => Load::None,
+        (true, true) => match known {
             Some(length) => Load::Loaded(length),
             None => Load::Due,
         },
-        (true, false, _) => Load::Waiting,
+        (true, false) => Load::Waiting,
     };
     (kept.load, kept.window_valid, kept.quiet) = (next, false, quiet && next == Load::Due);
     let list = next != Load::None && !kept.listed;
@@ -728,16 +716,8 @@ pub fn tree_moved(state: &mut State, reflection: &Reflection, id: InstanceId, in
 /// [`tree_moved`]'s walk, out of line.
 #[inline(never)]
 fn tree_walk(state: &mut State, reflection: &Reflection, id: InstanceId, inside: bool, class: ClassId) {
-    let Some(names) = state.sounds.names.clone() else { return };
-    if state.collection.game.is_none() {
-        return;
-    }
     let sounds = state.dom.descendants_where(id, |instance| instance.class == class);
-    for sound in sounds {
-        if inside || state.sounds.kept.contains_key(&sound) {
-            refresh_load_known(state, reflection, &names, sound, Look::Moved, inside);
-        }
-    }
+    tree_refresh_list(state, reflection, &sounds, inside);
 }
 
 /// [`tree_moved`] when the caller already collected the moved subtree's descendant Sounds in preorder during its own crossing walk
@@ -817,10 +797,6 @@ pub fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
     let play = {
         let now = state.sched.time();
         let Some(load) = state.sounds.kept.get(&id).filter(|kept| !kept.advancing).map(|kept| kept.load) else { return };
-        let asset = if load.length().is_some() { rules::Asset::Loaded } else { rules::Asset::Loading };
-        if rules::heard(asset) != rules::When::AtTheCall {
-            return;
-        }
         let Some(length) = load.length() else { return };
         let inst = state.dom.at(id);
         let from = if matches!(inst.stored(names.regions_enabled), Some(Value::Bool(true))) { window_of(state, inst, names, length).0 } else { 0.0 };
@@ -866,13 +842,6 @@ fn stop_advancing(engine: &Engine, state: &mut State, names: &Names, id: Instanc
     core::raw_set_silent(state, &engine.reflection, id, names.time_position, Value::Number(held));
     state.sounds.writing = false;
     true
-}
-
-/// TimePosition read: a playing Sound's playhead in whole milliseconds, else the value held.
-#[inline]
-#[doc(hidden)]
-pub fn read_time_position(state: &State, names: &Names, id: InstanceId) -> f64 {
-    fast_time_position(state, id, names.time_position)
 }
 
 /// Moves TimePosition to `to` as a method does: Changed when the read it had differs.
@@ -963,9 +932,6 @@ pub fn stop(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
 /// the playhead's place.
 #[doc(hidden)]
 pub fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, name: NameId) {
-    if state.sounds.writing {
-        return;
-    }
     if name == names.sound_id {
         // (one heard falls silent until the new asset loads; one held plays the new asset when it starts)
         let heard = state.sounds.kept.get(&id).is_some_and(|kept| kept.advancing);
@@ -1050,11 +1016,6 @@ pub fn put_read(state: &State, class: ClassId, original: InstanceId, props: &mut
             Err(index) => props.insert(index, (name, Value::Number(at))),
         }
     }
-}
-
-#[doc(hidden)]
-pub fn has_copy_read(state: &State, class: ClassId, original: InstanceId) -> bool {
-    copy_read(state, class, original).is_some()
 }
 
 /// Outcome of one Sound's in-state step.
@@ -1238,7 +1199,6 @@ pub fn play_local(engine: &Rc<Engine>, args: &Args) {
             let state = engine.state.borrow();
             if state.sounds.observer.is_some()
                 && let Some(names) = state.sounds.names.as_deref()
-                && is_sound(&state, names, sound)
                 && copyable(&state, names, sound)
             {
                 report(&state, sound, Change::Local);

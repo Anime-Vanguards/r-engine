@@ -126,17 +126,18 @@ fn install_members(engine: &Rc<Engine>) {
         }
         if let (Some(features), Some(error)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
             behaviors.add_getter(text_class, error, features_error(features));
-            // (each change of OpenTypeFeatures, with the frame it was made on: gui::features::Changes)
-            let weak = Rc::downgrade(engine);
-            let names: &'static [NameId] = Box::leak(vec![features].into_boxed_slice());
-            engine.hooks.borrow_mut().watch(crate::Watch::names(names).without_part_motion(), Box::new(move |state, id, _| {
-                let Some(engine) = weak.upgrade() else { return };
-                if let Some(Value::String(text)) = state.dom.raw_get(id, features) {
-                    let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
-                    engine.extension_or_insert_with(crate::gui::features::Changes::default).changed(id, state.sched.frame, &text);
-                }
-            }));
         }
+    }
+    if let (Some(features), Some(_)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
+        // (each change of OpenTypeFeatures, with the frame it was made on: gui::features::Changes)
+        let weak = Rc::downgrade(engine);
+        engine.hooks.borrow_mut().watch(crate::Watch::names(&[features]).without_part_motion(), Box::new(move |state, id, _| {
+            let Some(engine) = weak.upgrade() else { return };
+            if let Some(Value::String(text)) = state.dom.raw_get(id, features) {
+                let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
+                engine.extension_or_insert_with(crate::gui::features::Changes::default).changed(id, state.sched.frame, &text);
+            }
+        }));
     }
     if let Some(grid_style) = class("UIGridStyleLayout") {
         if let Some(name) = n("AbsoluteContentSize") {
@@ -194,34 +195,26 @@ fn install_members(engine: &Rc<Engine>) {
     engine.clear_member_cache();
 
     // The frame's layout point: the emulator's Tween phase runs after the render step's bindings and the tween step, and before
-    // the style pass, RenderStepped and PreRender, where a client lays its changed GUIs out (measured, notes in
-    // Layout::mark_frame_layout); then a client's StyleQueries take their sizes (query_layout)
-    let query = reflection.class_id("StyleQuery").filter(|_| !engine.options.server());
-    // (both hooks say when they would do nothing, so a server's Context.Advance skips its idle frames, scheduler.rs frame_idle: a
-    // layout not started, or one whose frame point is marked already and whose roots are laid out; a client's queries never idle)
-    let marked = IdleHook {
-        idle: Rc::new(move |engine| query.is_none() && engine.layout().try_borrow().is_ok_and(|guard| guard.as_ref().is_none_or(Layout::frame_layout_marked))),
-        skipped: None,
-    };
-    // (a client's BillboardGuis take their CurrentDistance at the same point: hit/world.rs Distances)
-    let distances = if engine.options.server() { None } else { crate::gui::hit::Distances::new(&reflection) };
-    engine.state.borrow_mut().sched.add_idle_hook(
-        Phase::Tween,
-        Rc::new(move |_, engine, _| {
-            if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
-                layout.mark_frame_layout();
-            }
-            // (a server's queries read only the sizes its scripts' reads laid out, as r-engine's do)
-            if let Some(query) = query {
-                query_layout(engine, query);
-            }
-            if let Some(distances) = &distances {
-                distances.update(engine);
-            }
-            Ok(())
-        }),
-        marked,
-    );
+    // the style pass, RenderStepped and PreRender, where a client lays its changed GUIs out (measured): its StyleQueries take their
+    // sizes there (query_layout) and its BillboardGuis their CurrentDistance (hit/world.rs Distances). A server has no such hook: its
+    // queries read only the sizes its scripts' reads laid out, as r-engine's do.
+    if !engine.options.server() {
+        let query = reflection.class_id("StyleQuery");
+        let distances = crate::gui::hit::Distances::new(&reflection);
+        engine.state.borrow_mut().sched.add_hook(
+            Phase::Tween,
+            Rc::new(move |_, engine, _| {
+                if let Some(query) = query {
+                    query_layout(engine, query);
+                }
+                if let Some(distances) = &distances {
+                    distances.update(engine);
+                }
+                Ok(())
+            }),
+        );
+    }
+    // (the hook says when it would do nothing, so a server's Context.Advance skips its idle frames, scheduler.rs frame_idle)
     engine.state.borrow_mut().sched.add_idle_hook(
         Phase::Render,
         Rc::new(|_, engine, _| {

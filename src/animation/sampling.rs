@@ -257,15 +257,12 @@ fn still_to_go(from: f32, to: f32, time: f32) -> f32 {
     (span - (time - from)) / span
 }
 
-/// The later key's share after `alpha` of the way. Cubic's directions are the other way round: its In starts fast. Constant holds
-/// the later key's pose from the start with In, the earlier key's to the end with Out, and changes half way with InOut.
-pub fn ease(style: u32, direction: u32, alpha: f32) -> f32 {
-    1.0 - kept(style, direction, 1.0 - alpha)
-}
-
 /// The earlier key's share with `left` of the way still to go. Studio eases this share and gives the later key the rest, which
 /// decides the last digits (studio_anim_easings: every style and direction, from 0 to 1 s and from 0.4 to 1.9 s).
-fn kept(style: u32, direction: u32, left: f32) -> f32 {
+/// Cubic's directions are the other way round: its In starts fast. Constant holds
+/// the later key's pose from the start with In, the earlier key's to the end with Out, and changes half way with InOut.
+#[doc(hidden)]
+pub fn kept(style: u32, direction: u32, left: f32) -> f32 {
     let wide = |x: f32| (x as f64).powi(3);
     // rounded once (studio_anim_limits: share, CubicV2-InOut)
     let cube = |x: f32| wide(x) as f32;

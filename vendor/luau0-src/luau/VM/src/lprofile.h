@@ -17,10 +17,8 @@ extern thread_local uint8_t luaP_allockind;
 // the collectable object an allocation callback reports (NULL for other memory)
 extern thread_local void* luaP_allocblock;
 
-// whether L's VM runs the stepping interpreter for a profile (luau_execute)
+// whether L's VM runs the stepping interpreter for a profile (luau_execute); native code runs natively while it counts the rest
 LUAI_FUNC bool luaP_stepping(lua_State* L);
-// whether native code runs natively while the stepping interpreter counts the rest
-LUAI_FUNC bool luaP_native(lua_State* L);
 // the stepping interpreter's hook, before each instruction it dispatches
 LUAI_FUNC void luaP_step(lua_State* L, Closure* cl, const Instruction* pc);
 // native code is entered from C or resumed by a return into it: its work is booked to it until the next step

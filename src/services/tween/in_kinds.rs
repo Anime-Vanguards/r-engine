@@ -28,7 +28,7 @@ fn bounce_out(mut t: f64) -> f64 {
     }
 }
 
-/// Pre-parsed easing style for hot steppers (bit-exact with [`ease`]).
+/// Pre-parsed easing style for hot steppers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[doc(hidden)]
 pub enum EaseStyle {
@@ -63,7 +63,7 @@ impl EaseStyle {
     }
 }
 
-/// Pre-parsed easing direction for hot steppers (bit-exact with [`ease`]).
+/// Pre-parsed easing direction for hot steppers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[doc(hidden)]
 pub enum EaseDirection {
@@ -121,7 +121,7 @@ pub fn ease_fast(alpha: f64, style: EaseStyle, direction: EaseDirection) -> f64 
     }
 }
 
-/// Services.Ease (TweenService:GetValue for style / direction names).
+/// TweenService:GetValue for style / direction names.
 pub fn ease(alpha: f64, style: &str, direction: &str) -> f64 {
     ease_fast(alpha, EaseStyle::from_name(style), EaseDirection::from_name(direction))
 }
@@ -165,7 +165,7 @@ pub enum Kind {
 
 impl Kind {
     #[doc(hidden)]
-    pub fn of(script_type: ScriptType, name: &str) -> Option<Self> {
+    pub fn of(script_type: ScriptType) -> Option<Self> {
         Some(match script_type {
             ScriptType::Number => Self::Number,
             ScriptType::Boolean => Self::Boolean,
@@ -176,10 +176,7 @@ impl Kind {
             ScriptType::UDim2 => Self::UDim2,
             ScriptType::Rect => Self::Rect,
             ScriptType::CFrame => Self::CFrame,
-            _ => {
-                let _ = name;
-                return None;
-            }
+            _ => return None,
         })
     }
 }
@@ -192,10 +189,10 @@ pub struct BlendSpec {
     number: NumberKind,
 }
 
-/// Resolves the interpolation descriptor for a style transition property; None where it switches at midpoint instead.
+/// The interpolation descriptor of a style transition property; None where it switches at midpoint instead (tools/parity/probes/style_motion.luau).
 #[doc(hidden)]
 pub fn blend_spec(info: &crate::reflection::PropertyInfo) -> Option<BlendSpec> {
-    let kind = Kind::of(info.script_type, &info.script_type_name)?;
+    let kind = Kind::of(info.script_type)?;
     if matches!(kind, Kind::Boolean | Kind::CFrame) {
         return None;
     }

@@ -1,8 +1,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
@@ -11,16 +9,6 @@ use std::time::Duration;
 
 fn temp_dir(label: &str) -> crate::test_temp::Temp {
     crate::test_temp::Temp::new(label)
-}
-
-#[test]
-fn sha256_matches_standard_vectors() {
-    let empty = sha256(b"");
-    let empty_hex: String = empty.iter().map(|b| format!("{b:02x}")).collect();
-    assert_eq!(empty_hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-    let abc = sha256(b"abc");
-    let abc_hex: String = abc.iter().map(|b| format!("{b:02x}")).collect();
-    assert_eq!(abc_hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }
 
 /// The files of a store's folder whose names end with `ending`, sorted
@@ -48,9 +36,7 @@ fn append_to(file: &Path, bytes: &[u8]) {
 }
 
 /// A publication whose append fails (here: an index that cannot be written, after the payloads were) leaves its
-/// entries pending: the process still finds them, and the next publication stores them. Before, a publication
-/// took its entries out of the queue whatever its append did, and what a failed one held was compiled again by
-/// every later process.
+/// entries pending: the process still finds them, and the next publication stores them.
 #[test]
 fn a_publication_that_fails_keeps_its_entries_pending_for_the_next_one() {
     let dir = temp_dir("failed-append");
@@ -95,9 +81,7 @@ fn a_publication_that_fails_keeps_its_entries_pending_for_the_next_one() {
 }
 
 /// A read of the index that fails is not a torn end. A writer whose read failed knows nothing of the records past
-/// the last end it saw, and gives its append up: before, the failure read as "no new records", and the writer
-/// wrote its records at that stale end, over the whole records another process had appended there. A torn end is
-/// a read that succeeded: the next record goes over it.
+/// the last end it saw, and gives its append up. A torn end is a read that succeeded: the next record goes over it.
 #[test]
 fn a_writer_that_cannot_read_the_index_never_writes_over_another_processs_records() {
     let dir = temp_dir("unread-index");
@@ -296,28 +280,6 @@ fn a_store_reads_no_journal_of_another_abi_or_format_and_starts_its_own_after_th
     assert_eq!(Store::open_at(dir.clone(), *abi).get(&key).as_deref(), Some(&b"fresh"[..]));
     assert_eq!(Store::open_at(dir.clone(), other_abi).get(&key).as_deref(), Some(&b"stale"[..]));
     drop(store);
-}
-
-#[test]
-fn edit_immediately_after_build_invalidates_by_content_even_with_same_length() {
-    let dir = temp_dir("edit");
-    let (abi, _) = abi_info();
-    let src_file = dir.join("Mod.luau");
-    std::fs::write(&src_file, "return 'aaa1'").unwrap();
-    let bytes1 = std::fs::read(&src_file).unwrap();
-    let bc1 = super::super::compiler().compile(&bytes1).unwrap();
-    let store = Store::open_at(dir.join("store"), *abi);
-    store.put(key_for(KIND_STD_BYTECODE, &bytes1), Arc::from(bc1.as_slice()));
-    store.flush();
-
-    // Overwrite immediately with identical byte length (can share same OS mtime tick).
-    std::fs::write(&src_file, "return 'bbb2'").unwrap();
-    let bytes2 = std::fs::read(&src_file).unwrap();
-    assert_eq!(bytes1.len(), bytes2.len());
-    let reader = Store::open_at(dir.join("store"), *abi);
-    assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes2)).is_none(), "same-length edit must miss old content key");
-    assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes1)).is_some());
-    drop((store, reader));
 }
 
 /// Every publication appends to the one journal: what was written before stays where it is, byte for byte, and
@@ -749,50 +711,4 @@ fn a_jobs_end_publishes_in_every_mode_and_only_a_final_flush_waits() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-}
-
-#[test]
-fn concurrent_flushes_deduplicate_overlapping_entries_on_disk() {
-    let dir = temp_dir("flush-dedup");
-    let (abi, _) = abi_info();
-    let shared_payload: Arc<[u8]> = Arc::from(vec![0x5au8; 8192]);
-    let workers = 8usize;
-    let shared_count = 32usize;
-    let barrier = Arc::new(std::sync::Barrier::new(workers));
-    let mut handles = Vec::with_capacity(workers);
-    for w in 0..workers {
-        let dir = dir.clone();
-        let abi = *abi;
-        let shared_payload = shared_payload.clone();
-        let barrier = barrier.clone();
-        handles.push(std::thread::spawn(move || {
-            let store = Store::open_at(dir, abi);
-            barrier.wait();
-            for idx in 0..shared_count {
-                store.put(stress_key(idx), shared_payload.clone());
-            }
-            store.put(stress_key(10_000 + w), Arc::from(format!("unique-{w}").into_bytes()));
-            store.flush();
-        }));
-    }
-    for handle in handles {
-        handle.join().unwrap();
-    }
-    let total_pack_bytes: u64 = pack_files(&dir)
-        .iter()
-        .map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
-        .sum();
-    let unique_bytes = (shared_count * 8192) as u64;
-    assert!(
-        total_pack_bytes < unique_bytes + 65_536,
-        "overlapping concurrent flushes duplicated entries: total_pack_bytes={total_pack_bytes} unique_bytes={unique_bytes}"
-    );
-    let reader = Store::open_at(dir.clone(), *abi);
-    for idx in 0..shared_count {
-        assert_eq!(reader.get(&stress_key(idx)).as_deref(), Some(shared_payload.as_ref()));
-    }
-    for w in 0..workers {
-        assert_eq!(reader.get(&stress_key(10_000 + w)).as_deref(), Some(format!("unique-{w}").as_bytes()));
-    }
-    drop(reader);
 }

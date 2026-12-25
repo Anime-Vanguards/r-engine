@@ -6,13 +6,14 @@
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::{Path, PathBuf};
 
-use crate::{launch::Host, loopback_tests::lines, player_scripts, record::run};
+use crate::{
+    launch::Host,
+    loopback_tests::{lines, scratch},
+    player_scripts,
+    record::run,
+};
 
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    crate::test_temp::Temp::new(name)
-}
-
-fn write(root: &Path, path: &str, text: &str) {
+pub(crate) fn write(root: &Path, path: &str, text: &str) {
     let file = root.join(path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, text).unwrap();

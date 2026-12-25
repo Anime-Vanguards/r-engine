@@ -10,12 +10,12 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use serde_json::Value as Json;
 
-use crate::{launch::Host, record::run};
+use crate::test_harness::{record_harness, scratch};
 
 /// Records harness `source` for `seconds` in a scratch repository whose roots hold `files` (path under the roots, text), offline,
 /// `extra` words after; returns events.json.
 pub(crate) fn record(name: &str, source: &str, files: &[(&str, &str)], seconds: f64, extra: &[&str]) -> Json {
-    let dir = crate::test_temp::Temp::new(name);
+    let dir = scratch(&format!("character-sounds-{name}"));
     let roots = dir.join("roots");
     std::fs::create_dir_all(&roots).unwrap();
     for (path, text) in files {
@@ -23,20 +23,7 @@ pub(crate) fn record(name: &str, source: &str, files: &[(&str, &str)], seconds: 
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
     }
-    let harness = dir.join("Harness.luau");
-    std::fs::write(&harness, source).unwrap();
-    let out = dir.join("out");
-    let mut words: Vec<String> = [
-        "--harness", &harness.to_string_lossy(), "--roots", &roots.to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline",
-        "--seconds", &seconds.to_string(), "--out", &out.to_string_lossy(),
-    ]
-    .iter()
-    .map(|text| text.to_string())
-    .collect();
-    words.extend(extra.iter().map(|text| text.to_string()));
-    let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
-    let events = std::fs::read_to_string(out.join("events.json")).unwrap();
-    assert_eq!(summary["status"], "ok", "{summary}");
+    let (events, _) = record_harness(&dir, "Harness.luau", source, &roots, seconds, extra);
     serde_json::from_str(&events).unwrap()
 }
 
@@ -186,26 +173,6 @@ end
         .map(String::from)
     );
     assert!(others(&events).iter().all(|line| !line.contains("Failed to load sound")), "{:?}", others(&events));
-}
-
-/// Running plays by the frame's rule: stopped at the next frame with nothing moving it (a client's own character, standing)
-#[test]
-fn running_stops_when_the_character_stands() {
-    let source = format!(
-        r#"{CHARACTER}
-return function(Context)
-	local C, H, Root = Make()
-	Me.Character = C
-	Frames(2)
-	Probe(Root)
-	H:ChangeState(Enum.HumanoidStateType.Running)
-	Frames(3)
-	print("playing " .. tostring(Root.Running.Playing))
-end
-"#
-    );
-    let lines = printed(&record("stands", &source, &[], 0.5, &[]));
-    assert_eq!(lines, ["Running.Playing true", "Running.Playing false", "playing false"]);
 }
 
 /// Swimming plays while its state holds, whatever the speed, and a splash comes with it when the character goes up or down faster than

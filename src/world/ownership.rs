@@ -8,10 +8,9 @@
 //!
 //! Automatic ownership gives each player its character, and any other free assembly to the player whose character is
 //! nearest, within a radius that grows while the player stays ([`AUTO_RADIUS`]). A server script's write of such a body's
-//! motion takes it back for three seconds ([`SERVER_WRITE_HOLD`]). R_ENGINE_AUTO_OWNER_DISTANCE=0 keeps every such body the
-//! server's. The server takes a player's character back when its Humanoid dies and steps the corpse itself, its loose parts
-//! too; an NPC's corpse stays with the owner a script gave it (tools/parity/probes/loopback/dead_head_replication.luau, Studio
-//! 0.747).
+//! motion takes it back for three seconds ([`SERVER_WRITE_HOLD`]). The server takes a player's character back when its Humanoid
+//! dies and steps the corpse itself, its loose parts too; an NPC's corpse stays with the owner a script gave it
+//! (tools/parity/probes/loopback/dead_head_replication.luau, Studio 0.747).
 //!
 //! A new owner goes on from its own view of the body, and a former one keeps its own last state until the new owner's
 //! poses reach it: a grant carries no motion, and a client
@@ -276,10 +275,6 @@ fn by_distance(
     corpses: &[InstanceId],
     wanted: &mut FxHashMap<InstanceId, InstanceId>,
 ) {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_AUTO_OWNER_DISTANCE, &ON, |v| v != Some("0")) {
-        return;
-    }
     let now = state.sched.heartbeat_count;
     let cframe = engine.reflection.name_id("CFrame");
     let centres: Vec<(InstanceId, Vec3, f32)> = state
@@ -439,8 +434,7 @@ fn assign(engine: &Engine, frame_end: bool) {
         // tools/parity/probes/loopback/studio_ownership_grants.luau, recordings
         // automation/loopback/studio_ownership_grants/20261218T172549Z-3469 and 20261218T173057Z-ca2b: the server counted a
         // part it gave a player in GetNumAwakeParts through that frame and one Heartbeat more, where r-engine stops at the
-        // next Heartbeat. The exact count is unverified: those takes count frames, which the simulator does not pace as
-        // Studio does, so they were not imported, and the one-Heartbeat gap stays open while physics work is paused.)
+        // next Heartbeat. The exact count is unverified: those takes count frames, which the simulator does not pace as Studio does.)
         if !frame_end && !grants.contains_key(&root) && !moved.contains(&root)
             && state.physics.as_ref().is_some_and(|scene| scene.stepped(root)) {
             state.ownership.deferred = true;
@@ -600,7 +594,6 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     }
     let Some((player, _)) = bridge.player.get() else { return };
     let ids = bridge.ids.borrow();
-    let ids = ids.view(Side::Server);
     match *msg {
         Packet::Pose { root, serial, motion } => {
             let Some(root) = ids.to_server.get(root) else { return };

@@ -9,13 +9,13 @@
 #    throws lua_exception and runs all C++/Rust destructors cleanly.
 # 2. When work counting is disabled (workoff != 0, e.g. --native execution), luaV_settable skips allocating
 #    a new hash slot and rehashing when assigning nil to an absent table key (after checking readonly and
-#    nil/NaN key errors), and lua_workhostnanos/lua_workhostcalls return immediately.
+#    nil/NaN key errors).
 #
 # Why upstream lacks it: upstream always throws C++ exceptions on Windows (~2 us/error via RtlUnwindEx) and
 # allocates tombstone slots on t[missing] = nil; r-engine keeps default work-counted runs unchanged for profiler
 # and parity accuracy.
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 9156ffa..9c91386 100644
+index 4dc7652..dbdcc6f 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -25,6 +25,24 @@
@@ -83,25 +83,8 @@ index 9156ffa..9c91386 100644
      luaD_call(L, func, nresults);
  
      adjustresults(L, nresults);
-@@ -1555,12 +1578,16 @@ void lua_setworkexempt(lua_State* L, int idx)
- 
- void lua_workhostcalls(lua_State* L, int calls)
- {
-+    if (L->global->workoff)
-+        return;
-     if (luaE_scriptwork(L))
-         L->global->work.hostcalls += calls;
- }
- 
- void lua_workhostnanos(lua_State* L, int nanos)
- {
-+    if (L->global->workoff)
-+        return;
-     // (also for a constructor the engine's wrapper calls for a script: the host's work for a script)
-     if (L->global->work.muted == 0 && luaE_workframe(L, L->ci) != 0)
-         L->global->work.hostnanos += nanos;
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 1773038..710f18e 100644
+index 69323bf..d0f7c15 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -27,8 +27,8 @@ static void luaD_floatunwound(lua_State* L, int depth)
@@ -131,23 +114,7 @@ index 1773038..710f18e 100644
  int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
  {
      lua_jmpbuf jb;
-@@ -73,7 +74,14 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
-     // (the interpreter's entries in progress: an error that unwinds some skips their exits, luaD_floatunwound)
-     const int floatdepth = L->global->floatdepth;
- 
--    if (LUAU_SETJMP(jb.buf) == 0)
-+    int jumped = LUAU_SETJMP(jb.buf);
-+#if defined(_WIN64) && defined(_MSC_VER)
-+    // Clear Frame so MSVC x64 longjmp restores registers directly like POSIX _longjmp instead of walking SEH tables.
-+    if (jumped == 0)
-+        reinterpret_cast<_JUMP_BUFFER*>(jb.buf)->Frame = 0;
-+#endif
-+
-+    if (jumped == 0)
-         f(L, ud);
-     else
-     {
-@@ -146,17 +154,56 @@ private:
+@@ -146,17 +147,56 @@ private:
      int status;
  };
  
@@ -206,7 +173,7 @@ index 1773038..710f18e 100644
      }
      catch (lua_exception& e)
      {
-@@ -198,6 +245,12 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
+@@ -198,6 +238,12 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
  
  l_noret luaD_throw(lua_State* L, int errcode)
  {
@@ -220,10 +187,10 @@ index 1773038..710f18e 100644
  }
  #endif
 diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
-index f5c81fa..4ec3321 100644
+index abc732c..1ddbcc3 100644
 --- a/luau/VM/src/lvmutils.cpp
 +++ b/luau/VM/src/lvmutils.cpp
-@@ -325,6 +325,20 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -324,6 +324,20 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
                  if (h->readonly)
                      luaG_readonlyerror(L);
  

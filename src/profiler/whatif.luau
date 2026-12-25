@@ -329,8 +329,8 @@ function Modes.time(Context)
 	local spec = load(Context)
 	local variant = pick(spec, Context.Variant)
 	local frames = Context.Frames or spec.frames
-	local reps = Context.Reps or 1
-	local group = math.clamp(Context.Group or reps, 1, reps)
+	local reps = Context.Reps
+	local group = math.clamp(Context.Group, 1, reps)
 	local Module = if variant.kind == "module" then versionModule(Context, spec, variant, false) else nil
 	local run = variant.run
 	task.wait()
@@ -366,14 +366,9 @@ function Modes.check(Context)
 			return deepEqual(a, b), "the results differ"
 		end
 	end
-	local wanted = Context.Variants
 	local variants = {}
-	if wanted then
-		for _, name in wanted do
-			table.insert(variants, pick(spec, name))
-		end
-	else
-		variants = spec.variants
+	for _, name in Context.Variants do
+		table.insert(variants, pick(spec, name))
 	end
 	local modules = {}
 	for _, variant in variants do
@@ -381,7 +376,7 @@ function Modes.check(Context)
 			modules[variant.name] = versionModule(Context, spec, variant, true)
 		end
 	end
-	for _, size in Context.Sizes or spec.sizes do
+	for _, size in Context.Sizes do
 		local baseline
 		for index, variant in variants do
 			local Module = modules[variant.name]

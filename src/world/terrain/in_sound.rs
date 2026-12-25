@@ -14,15 +14,8 @@ use glam::Vec3;
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
-use std::sync::OnceLock;
 use super::super::camera;
 
-/// R_ENGINE_TERRAIN_VOXELS=0: Terrain holds no voxels, as before: its Fill*, ReadVoxels and WriteVoxels are not emulated, CountCells
-/// returns 0 and an explosion's crater cuts nothing.
-pub fn voxels_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_TERRAIN_VOXELS, &ON, |value| value != Some("0"))
-}
 #[doc(hidden)]
 pub const GRASS: u8 = 2;
 
@@ -34,11 +27,6 @@ pub const MOST_READ: i64 = 1 << 22;
 /// memory; 2²⁶ cells is a 4096 × 256 × 4096-stud block)
 #[doc(hidden)]
 pub const MOST_FILLED: i64 = 1 << 26;
-
-const _: fn() = || {
-    fn send<T: Send>() {}
-    send::<Changes>();
-};
 
 /// The material slots a voxel's material index names: "Slot 0 is Air and slot 1 is Water ... Slots 2 to 22 hold the default
 /// terrain materials ... Slots 23 to 63 are free" (custom-terrain-materials guide); a cell's material index here is its slot
@@ -154,9 +142,9 @@ pub fn version(engine: &Engine) -> u64 {
     store(engine).version()
 }
 
-/// An explosion's crater in the Terrain's cells (world/mod.rs excavate_explosion_crater)
+/// An explosion's crater in the Terrain's cells (physics/events.rs explode)
 pub fn crater(engine: &Engine, centre: Vec3, radius: f32) {
-    if !voxels_on() || !centre.is_finite() || !radius.is_finite() {
+    if !centre.is_finite() || !radius.is_finite() {
         return;
     }
     edit(engine, |voxels| voxels.crater(centre, radius));

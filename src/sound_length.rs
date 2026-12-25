@@ -659,24 +659,13 @@ pub fn of_file_stamped(path: &Path, stamp: files::Stamp) -> Result<Length, Strin
     of_file_stamped_inner(path, stamp)
 }
 
-fn read_file_bytes(path: &Path, known_len: u64) -> Result<Vec<u8>, String> {
-    if (1..=16 * 1024 * 1024).contains(&known_len) {
-        let mut file = std::fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut bytes = vec![0u8; known_len as usize];
-        if std::io::Read::read_exact(&mut file, &mut bytes).is_ok() {
-            return Ok(bytes);
-        }
-    }
-    std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
-}
-
 fn of_file_stamped_inner(path: &Path, stamp: files::Stamp) -> Result<Length, String> {
     if let Some((kept, length)) = KEPT.lock().unwrap().get_or_insert_with(FxHashMap::default).get(path)
         && *kept == stamp
     {
         return Ok(*length);
     }
-    let bytes = read_file_bytes(path, stamp.len)?;
+    let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let length = read(bytes)?;
     KEPT.lock().unwrap().get_or_insert_with(FxHashMap::default).insert(path.to_path_buf(), (stamp, length));
     Ok(length)

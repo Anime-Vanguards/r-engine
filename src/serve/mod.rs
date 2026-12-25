@@ -59,7 +59,6 @@ pub struct ServiceInfo {
     pub env: String,
     pub started: u64,
     /// The executable the starting client ran: a newer build of it replaces this service
-    #[serde(default)]
     pub source: Option<String>,
     /// What a request's [`token::proof`] is made for, with the port (none in the record of a service from before tokens)
     #[serde(default)]
@@ -529,7 +528,7 @@ pub fn serve(options: ServeOptions) -> Result<(), String> {
     let info = ServiceInfo { port, pid: std::process::id(), build: options.build.clone(), env: options.env.clone(), started: unix_now(), source: options.source.clone(), nonce };
     let record = record_path(&options.state_dir, &options.build, &options.env);
     std::fs::create_dir_all(services_dir(&options.state_dir)).map_err(|e| e.to_string())?;
-    write_atomic(&record, serde_json::to_string_pretty(&info).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| format!("{}: {e}", record.display()))?;
+    crate::files::write_atomic(&record, serde_json::to_string_pretty(&info).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| format!("{}: {e}", record.display()))?;
     eprintln!("r-engine: service on 127.0.0.1:{port} (pid {}, build {}, env {}, {} worker(s))", info.pid, info.build, info.env, options.workers);
 
     // (the workers keep converted bundles in one store: a bundle is converted once for all of them)
@@ -977,15 +976,7 @@ pub fn run_job(name: &str, args: &[String], parked: &mut Option<prepare::Prepare
         crate::timing::begin(started);
     }
     let host = launch::Host::default();
-    let prepared = match parked.take() {
-        Some(prepared) if prepared.key().serves(&prepare::Keys::of(&args, record)) => Some(prepared),
-        // (one engine at a time on a worker: a recording prepared for other arguments goes first)
-        Some(other) => {
-            crate::timing::time("prepared: dropped (other arguments)", || drop(other));
-            None
-        }
-        None => None,
-    };
+    let prepared = parked.take().filter(|prepared| prepared.key().serves(&prepare::Keys::of(&args, record)));
     let mut stale_reason: Option<String> = None;
     let used = prepared.and_then(|prepared| match prepared.run(&args, &host, started) {
         Ok(result) => {
@@ -1052,8 +1043,4 @@ pub fn run_job(name: &str, args: &[String], parked: &mut Option<prepare::Prepare
             (json!({ "code": 1, "stdout": "", "stderr": stderr }), None, None)
         }
     }
-}
-
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    crate::files::write_atomic(path, bytes)
 }

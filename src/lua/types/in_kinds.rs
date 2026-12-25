@@ -103,7 +103,7 @@ impl RandomState {
     /// rounded to a double (measured in a playing client, Studio 0.747, tools/parity/probes/random.luau: the draw counts
     /// from 2^32 - 3 to 2^32 + 1 values, 31 wide ranges for 20 seeds, 300 random calls, and 15 fractional bounds,
     /// negative and reversed, for 2 seeds, where flooring them gave another value or draw count for 9; before that
-    /// 2,048 two-draw values of 32 seeds and 64 ranges, where the float interpolation r-engine used matched 1,235 and the
+    /// 2,048 two-draw values of 32 seeds and 64 ranges, where float interpolation matched 1,235 and the
     /// exact 128-bit product 1,211, and 1,000 random calls).
     #[doc(hidden)]
     pub fn next_integer(&mut self, min: f64, max: f64) -> f64 {
@@ -137,7 +137,7 @@ fn int64_cast(value: f64) -> i64 {
 /// The 64-bit number Random.new(seed) seeds with: the seed toward zero as a two's complement integer; a seed of 2^53 or
 /// more either way, infinities too, is 0, and NaN (any payload) 0x8000000000000000, as a C cast makes it (measured in a
 /// playing client, Studio 0.747, tools/parity/probes/random.luau Random-seeds-*: 41 of 41 seeds in an exploratory
-/// capture, where r-engine's wrapped bits gave other streams from 2^53 up, and -1's for NaN and -inf, and zeros for inf).
+/// capture).
 fn seed_bits(seed: f64) -> u64 {
     if seed.is_nan() {
         1 << 63

@@ -43,13 +43,6 @@ fn rows(app: &App) -> (Vec<Pair>, Unit, String) {
     (rows, unit, what)
 }
 
-/// A diverging bar in no colour: a change that names no verdict (a measured figure's, or a function's that the profiles
-/// show moved only in price)
-fn quiet_bar(fraction: f64, width: u16, theme: &Theme) -> Line<'static> {
-    let line = kit::diverging(fraction, width, theme);
-    Line::from(line.spans.into_iter().map(|span| if span.content.contains('█') { Span::styled(span.content, Style::new().fg(theme.faint)) } else { span }).collect::<Vec<_>>())
-}
-
 /// A row's change. On the Functions tab `new` and `gone` are for a function one profile did not run at all; one both ran
 /// whose figure the metric saw in one only (host time's samples missed it there) reads -100 % or "from 0"
 fn row_change(row: &Pair, functions: bool) -> String {
@@ -107,8 +100,6 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
             continue;
         }
         let delta = figure.after - figure.before;
-        // (a verdict's ▲▼ and colour only for a figure that is the same every run of the same code; a measured one, host
-        // time or a CPU counter, gets `~` and no colour: one run each says nothing of how far two runs of the same code part)
         let (m, color) = match (figure.cost, figure.exact) {
             (true, true) => mark(delta, theme),
             (_, false) => ("~", theme.muted),
@@ -132,7 +123,6 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
         DiffSort::Decrease => "what shrank most",
         DiffSort::Name => "name",
     };
-    // (a measured metric's changes, host time's or a CPU counter's, name no verdict: `~` and no colour, as in the headline)
     let measured = app.diff.tab != DiffTab::Sites && !app.metric.exact();
     let quiet_note = if measured { " · ~ measured: no verdict" } else { "" };
     let block = kit::panel(theme, "Moved", &format!("{} · {what} · by {sort}{quiet_note}", fmt::grouped(rows.len() as f64)), true);
@@ -225,7 +215,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
                 cells.push(Item::text(path, style));
             }
             let fraction = if max > 0.0 { delta / max } else { 0.0 };
-            cells.push(Item::Spans(if quiet { quiet_bar(fraction, bar_width, theme) } else { kit::diverging(fraction, bar_width, theme) }));
+            cells.push(Item::Spans(if quiet { kit::quiet_bar(fraction, bar_width, theme) } else { kit::diverging(fraction, bar_width, theme) }));
             cells
         })
         .collect();
@@ -279,7 +269,6 @@ pub fn key(app: &mut App, key: Key) {
             app.focus = Some(Focus { func, line: row.line });
             match (app.diff.tab, row.line) {
                 (DiffTab::Functions, _) | (_, None) => {
-                    app.calls.center = Some(func);
                     app.set_view(View::Calls);
                 }
                 (_, Some(line)) => {

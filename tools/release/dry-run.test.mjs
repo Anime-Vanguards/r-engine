@@ -144,7 +144,7 @@ test("the workflow asks for every platform's zip and publishes from the dry run 
 	assert.match(text, /--artifacts \S+ \$REQUIRED >> "\$GITHUB_OUTPUT"/);
 	// building and smoke-testing are skipped only when a passing run was found, or a nightly run has nothing to build
 	for (const job of ["build", "smoke"]) {
-		assert.match(text, new RegExp(`\\n  ${job}:\\n    if: \\$\\{\\{ !github.event.repository.private && needs.version.outputs.dry-run == '' && needs.version.outputs.nightly-build != 'false' \\}\\}`));
+		assert.match(text, new RegExp(`\\n  ${job}:\\n    if: \\$\\{\\{ !github.event.repository.private && needs.version.outputs.dry-run == '' && needs.version.outputs.nightly-build != 'false' \\}\\}\\n`));
 	}
 	// and the downloads from another run are the publishing jobs' alone (publish, then canary)
 	assert.equal(text.match(/run-id: \$\{\{ needs.version.outputs.dry-run \}\}/g).length, text.split(/^  publish:/m)[1].match(/run-id: /g).length);

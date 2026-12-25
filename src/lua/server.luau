@@ -813,18 +813,10 @@ local function NewPages(Class, Items, PageSize, Advance, Cursor)
 	return Pages
 end
 
-local function PageCopy(Page)
-	local Copy = {}
-	for Index, Item in Page do
-		Copy[Index] = if type(Item) == "table" then Clone(Item) else Item
-	end
-	return Copy
-end
-
 for _, Class in { "DataStorePages", "DataStoreVersionPages", "DataStoreKeyPages", "MemoryStoreHashMapPages", "DataStoreListingPages" } do
 	Method(Class, "GetCurrentPage", function(Self)
 		local Pages = PageLists[Self]
-		return if Pages then PageCopy(Pages.List[Pages.Index]) else {}
+		return if Pages then Clone(Pages.List[Pages.Index]) else {}
 	end)
 	Method(Class, "AdvanceToNextPageAsync", function(Self)
 		local Pages = PageLists[Self]
@@ -1153,12 +1145,14 @@ Method("MemoryStoreSortedMap", "GetAsync", function(Self, Key)
 	end
 	return Clone(Item.Value), Item.Sort
 end)
-Method("MemoryStoreSortedMap", "RemoveAsync", function(Self, Key)
-	local Map = MemoryHandle(Self, "RemoveAsync", At)
-	Key = MemoryKey(Key, At)
-	MemoryAsked(Map, "RemoveAsync", Key)
-	Map.Items[Key] = nil
-end)
+for _, Class in { "MemoryStoreSortedMap", "MemoryStoreHashMap" } do
+	Method(Class, "RemoveAsync", function(Self, Key)
+		local Map = MemoryHandle(Self, "RemoveAsync", At)
+		Key = MemoryKey(Key, At)
+		MemoryAsked(Map, "RemoveAsync", Key)
+		Map.Items[Key] = nil
+	end)
+end
 Method("MemoryStoreSortedMap", "UpdateAsync", function(Self, Key, Function, Seconds)
 	local Map = MemoryHandle(Self, "UpdateAsync", At)
 	Key = MemoryKey(Key, At)
@@ -1233,12 +1227,6 @@ Method("MemoryStoreHashMap", "GetAsync", function(Self, Key)
 	MemoryAsked(Map, "GetAsync", Key)
 	local Item = Live(Map.Items, Key)
 	return if Item then Clone(Item.Value) else nil
-end)
-Method("MemoryStoreHashMap", "RemoveAsync", function(Self, Key)
-	local Map = MemoryHandle(Self, "RemoveAsync", At)
-	Key = MemoryKey(Key, At)
-	MemoryAsked(Map, "RemoveAsync", Key)
-	Map.Items[Key] = nil
 end)
 Method("MemoryStoreHashMap", "UpdateAsync", function(Self, Key, Function, Seconds)
 	local Map = MemoryHandle(Self, "UpdateAsync", At)
@@ -1877,15 +1865,11 @@ Method("HttpService", "GetSecret", function(_, Name)
 end)
 
 -- InsertService:LoadAsset: the asset as the asset worker downloads it, in a Model, or the failure of a server
--- that cannot reach the web (R.LoadedAsset at the end of this file). Not emulating it returned nil, which no
--- Roblox call returns, so callers that pcall it read the nil as an asset.
+-- that cannot reach the web (R.LoadedAsset at the end of this file).
 
 Method("InsertService", "LoadAsset", function(_, AssetId)
 	-- (its argument is checked as a client checks it before this runs: lua/arguments.rs CHECKED_STAND_INS)
 	return R.LoadedAsset("asset", AssetId)
-	--
-	--
-	--
 end)
 
 -- InsertService:LoadAssetVersion and AssetService:LoadAssetAsync load the same way: a caller that retries a
@@ -1896,17 +1880,11 @@ end)
 Method("InsertService", "LoadAssetVersion", function(_, AssetVersionId)
 	-- (checked as LoadAsset's)
 	return R.LoadedAsset("version", AssetVersionId)
-	--
-	--
-	--
 end)
 
 Method("AssetService", "LoadAssetAsync", function(_, AssetId)
 	-- (checked as LoadAsset's)
 	return R.LoadedAsset("asset", AssetId)
-	--
-	--
-	--
 end)
 
 -- Remotes, the server's side: no client runs here, so FireClient and FireAllClients (to players) send nothing and InvokeClient waits

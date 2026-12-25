@@ -46,7 +46,9 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Endpoint, Side, bridge::{Bridge, Msg, Node}};
-use crate::{ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, value::{Str, Value}};
+use crate::{
+    ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, value::{Str, Value},
+};
 
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::replicate::in_kinds;
@@ -1085,7 +1087,7 @@ fn enter(engine: &Rc<Engine>, child: InstanceId, parent: InstanceId) {
 pub(super) fn track(engine: &Rc<Engine>, endpoint: &Rc<super::Endpoint>, bridge: &Bridge, message: &crate::animation::TrackMsg) {
     let (animator, from) = match endpoint.side {
         Side::Client => (super::lazy::to_client(engine, endpoint, message.animator), None),
-        Side::Server => (bridge.ids.borrow().view(Side::Server).to_server.get(message.animator), bridge.player.get().map(|(player, _)| player)),
+        Side::Server => (bridge.ids.borrow().to_server.get(message.animator), bridge.player.get().map(|(player, _)| player)),
     };
     if let Some(animator) = animator {
         crate::animation::receive(engine, animator, &message.asset, &message.op, from);
@@ -1264,13 +1266,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
         }
     }));
     let physics_reflection = server.reflection.clone();
-    let focus = filter.streaming.as_ref().and_then(|_| server.reflection.name_id("ReplicationFocus"));
     hooks.property_changed.push(Box::new(move |state, id, name| {
-        if focus == Some(name) && unsent.contains(&name)
-            && let Some(log) = state.loopback_log.as_mut()
-        {
-            log.push(Change::Focus);
-        }
         // (a styled value the style pass changed is no write: each side resolves its own, styles/resolve.rs; nor is a part placed
         // where its joints put it: each side places its assemblies from what replicates of them, world/joints.rs settle)
         if state.joints.placing() || state.styled_write || name == K::Parent as NameId || unsent.contains(&name) || state.dom.at(id).flags & flags::REPLICATED == 0 {
@@ -1298,31 +1294,17 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
     }));
     // (an import kept for a client copy on its way stays when the server frees the instance: the copy takes it when its tree
     // arrives, and its Destroy follows; apply)
-    match bridges {
-        [bridge] => {
-            let log = bridge.clone();
-            // (a lone client's hidden table holds what is in the PlayerGuis of the players with no client: route)
-            let server_end = server.loopback();
-            hooks.instance_freed.push(Box::new(move |_, id| {
-                if let Some(end) = &server_end {
-                    end.hidden.borrow_mut().remove(id);
-                }
-                log.ids.borrow_mut().forget_server(id);
-            }));
+    let logs = bridges.to_vec();
+    // (a lone client's hidden table holds what is in the PlayerGuis of the players with no client: route)
+    let server_end = server.loopback();
+    hooks.instance_freed.push(Box::new(move |_, id| {
+        if let Some(end) = &server_end {
+            end.hidden.borrow_mut().remove(id);
         }
-        _ => {
-            let logs = bridges.to_vec();
-            let server_end = server.loopback();
-            hooks.instance_freed.push(Box::new(move |_, id| {
-                if let Some(end) = &server_end {
-                    end.hidden.borrow_mut().remove(id);
-                }
-                for log in &logs {
-                    log.ids.borrow_mut().forget_server(id);
-                }
-            }));
+        for log in &logs {
+            log.ids.borrow_mut().forget_server(id);
         }
-    }
+    }));
 }
 
 /// The client's hook: a copy it frees forgets its server instance
@@ -1670,7 +1652,6 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
     crate::services::physics::flush_done(server);
     if let (Some(endpoint), Some(links)) = (endpoint, session) {
-        let _ = (writes, created);
         if !visibility.is_empty() {
             // A real move or a freshly created tree already evaluates its current visibility in route.
             let mut covered = FxHashSet::default();
@@ -2356,13 +2337,6 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             }
             let _ = crate::lua::instance::set_parent(client, copy, parent);
         }
-        Msg::Prop { id, name, value, quiet } => {
-            let Some(copy) = live(id) else { return Ok(()) };
-            let value = received(client, endpoint, value);
-            let hooks = client.hooks.borrow();
-            let mut state = client.state.borrow_mut();
-            write_prop(&mut state, &client.reflection, &hooks, copy, name, value, quiet);
-        }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(id) else { return Ok(()) };
             let value = match value {
@@ -2437,7 +2411,8 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::instance::fire_event(&mut state, copy, name, values);
         }
         Msg::Import { id, import } => take_import(client, endpoint, id, *import),
-        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
+        // (a client takes every Prop in runs before this: apply_props_owned_slice, apply_props_shared_owned_slice)
+        Msg::Prop { .. } | Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
     }
     Ok(())
 }

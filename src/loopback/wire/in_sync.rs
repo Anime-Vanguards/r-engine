@@ -4,34 +4,19 @@ use super::*;
 use crate::dom::in_base::InstanceId;
 use crate::value::Value;
 use mlua::prelude::*;
-use rbx_dom_weak::types as dom;
 use rbx_dom_weak::types::Variant;
 use std::rc::Rc;
-
-/// [`capture_all`] from borrowed values directly (no intermediate `Vec<LuaValue>` or `LuaValue` clones)
-pub(crate) fn capture_iter<'a>(lua: &Lua, engine: &Engine, values: impl ExactSizeIterator<Item = &'a LuaValue>, height: usize) -> Result<Box<[Wire]>, Refused> {
-    super::super::copier::capture_iter(lua, engine, values, height)
-}
 
 /// A value for the receiver's handlers: a table or buffer as a copy each handler rebuilds ([`Delivered`], copier.rs),
 /// an instance as the receiver's own (`map`: the sender's id to the receiver's) or nil.
 pub fn delivered(lua: &Lua, engine: &Engine, wire: Wire, map: &dyn Fn(InstanceId) -> Option<InstanceId>) -> LuaResult<Value> {
     Ok(match wire {
-        Wire::Nil => Value::Nil,
-        Wire::Bool(flag) => Value::Bool(flag),
-        Wire::Number(number) => Value::Number(number),
-        Wire::Vector([x, y, z]) => Value::Vector3(dom::Vector3::new(x, y, z)),
-        Wire::String(text) => Value::String(text),
-        Wire::Instance(id) => map(id).map_or(Value::Nil, Value::Instance),
-        Wire::Value(value) => value,
         // (the message's own copy, kept: each handler rebuilds its table or buffer, or makes its handle, from it, copier.rs)
         mut kept @ (Wire::Table(_) | Wire::Numbers(_) | Wire::Buffer(_) | Wire::Handle(_)) => {
             map_instances(&mut kept, map);
             Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(Delivered(Rc::new(kept)))?)))
         }
-        wire @ (Wire::Random(_) | Wire::TweenInfo { .. } | Wire::DateTime(_) | Wire::User(_) | Wire::ColorKeypoint(_) | Wire::NumberKeypoint(_) | Wire::Proxy { .. }) => {
-            Value::Lua(Box::new(object(lua, engine, &wire)?))
-        }
+        other => return delivered_ref(lua, engine, &other, map),
     })
 }
 

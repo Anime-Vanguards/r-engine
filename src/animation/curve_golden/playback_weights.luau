@@ -5,12 +5,9 @@
 local out = {}
 local function S(v) if type(v) == "number" then return string.format("%.9g", v) elseif type(v) == "table" then local t = {} for i, x in v do t[#t+1] = S(x) end local n = 0 for _ in v do n += 1 end return "{" .. table.concat(t, ", ") .. "}" .. (n ~= #v and "#" .. n or "") else return tostring(v) end end
 local function P(...) local t = table.pack(...) for i = 1, t.n do t[i] = S(t[i]) end table.insert(out, table.concat(t, " ")) end
-local function try(f, ...) local r = table.pack(pcall(f, ...)) if r[1] then local t = {} for i = 2, r.n do t[#t+1] = S(r[i]) end return "ok(" .. table.concat(t, ", ") .. ")" else return "E(" .. tostring(r[2]) .. ")" end end
 local L, C, K = Enum.KeyInterpolationMode.Linear, Enum.KeyInterpolationMode.Constant, Enum.KeyInterpolationMode.Cubic
 local function FK(t, v, m, lt, rt) local k = FloatCurveKey.new(t, v, m) if lt then k.LeftTangent = lt end if rt then k.RightTangent = rt end return k end
-local function curve(keys) local f = Instance.new("FloatCurve") f:SetKeys(keys) return f end
 local ACP, KSP = game:GetService("AnimationClipProvider"), game:GetService("KeyframeSequenceProvider")
-local function CF(cf) if typeof(cf) ~= "CFrame" then return tostring(cf) end local t = {cf:GetComponents()} for i = 1, 12 do t[i] = S(t[i]) end return "[" .. table.concat(t, ",") .. "]" end
 local function fc(name, keys, parent) local f = Instance.new("FloatCurve") f.Name = name f:SetKeys(keys) f.Parent = parent return f end
 local function folder(name, parent) local f = Instance.new("Folder") f.Name = name f.Parent = parent return f end
 local function rig()
@@ -35,8 +32,6 @@ local function load(animator, clip)
 	return track, id
 end
 local function posX(parent, keys) local p = Instance.new("Vector3Curve") p.Name = "Position" p.Parent = parent fc("X", keys, p) return p end
-local function eulerX(parent, keys) local r = Instance.new("EulerRotationCurve") r.Name = "Rotation" r.Parent = parent fc("X", keys, r) return r end
-local function angX(cf) local _, _, _, _, _, _, _, m11, m12, _, m21, m22 = cf:GetComponents() return math.atan2(m21, m11) end
 local function scene(label, body)
 	local model, animator, j1, j2, bone = rig()
 	local ok, problem = pcall(function() model.Parent = workspace body(animator, j1, j2, bone) end)
@@ -180,25 +175,6 @@ for _, ks in {false, true} do
 		b:Stop(0.1) animator:StepAnimations(0.05) show("b stop.1") animator:StepAnimations(0.05) show("step") animator:StepAnimations(0.05) show("step")
 		P(k, table.concat(row, "  "))
 	end)
-end
-end
-do
-local function X(j) return string.format("%.9g", j.Transform.Position.X) end
-local function clipOf(name, x, ks)
-	if ks then
-		local s = Instance.new("KeyframeSequence") s.Loop = true
-		for _, time in {0, 1} do
-			local kf = Instance.new("Keyframe") kf.Time = time
-			local root = Instance.new("Pose") root.Name = "Root" root.Weight = 0 root.Parent = kf
-			local arm = Instance.new("Pose") arm.Name = "Arm" arm.Weight = name == "Arm" and 1 or 0 arm.CFrame = CFrame.new(name == "Arm" and x or 0, 0, 0) arm.Parent = root
-			if name == "Hand" then local hand = Instance.new("Pose") hand.Name = "Hand" hand.CFrame = CFrame.new(x, 0, 0) hand.Parent = arm end
-			kf.Parent = s
-		end
-		return s
-	end
-	local c = Instance.new("CurveAnimation") c.Loop = true
-	posX(folder(name, folder("Root", c)), {FK(0, x, L), FK(1, x, L)})
-	return c
 end
 for _, ks in {false, true} do
 	local k = ks and "KS " or "CA "

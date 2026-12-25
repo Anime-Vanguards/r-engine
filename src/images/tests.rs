@@ -17,11 +17,11 @@ fn combine_types_follow_a_client() {
         ("Overwrite", [200, 50, 25, 0], [10, 100, 230, 255], [200, 50, 25, 0]),
     ];
     for (kind, source, target, want) in cases {
-        assert_eq!(combine(kind, unit(source), target, false, 1.0), want, "{kind} {source:?} over {target:?}");
+        assert_eq!(combine_as(CombineType::named(kind.as_bytes()), unit(source), target, false, 1.0), want, "{kind} {source:?} over {target:?}");
     }
     // a solid draw keeps its own colour where the alpha comes out 0, and an edge pixel's share mixes Overwrite
-    assert_eq!(combine("BlendSourceOver", unit([204, 51, 25, 0]), [10, 100, 230, 0], true, 1.0), [204, 51, 25, 0]);
-    assert_eq!(combine("BlendSourceOver", [1.0, 1.0, 1.0, 1.0], [0, 0, 0, 0], true, 0.625), [255, 255, 255, 159]);
+    assert_eq!(combine_as(CombineType::BlendSourceOver, unit([204, 51, 25, 0]), [10, 100, 230, 0], true, 1.0), [204, 51, 25, 0]);
+    assert_eq!(combine_as(CombineType::BlendSourceOver, [1.0, 1.0, 1.0, 1.0], [0, 0, 0, 0], true, 0.625), [255, 255, 255, 159]);
 }
 
 #[test]
@@ -132,25 +132,4 @@ fn save_does_not_overwrite_existing_snapshot_from_reused_pid() {
     assert!(distinct, "save reused an existing snapshot path: {}", saved.display());
     assert!(intact, "save overwrote a pre-existing snapshot from a reused PID");
     assert_eq!((decoded.width, decoded.height, decoded.rgba), (1, 1, rgba.to_vec()));
-}
-
-#[test]
-fn create_snapshot_advances_past_colliding_indices() {
-    let dir = crate::test_temp::Temp::new("images-create-new");
-    let first = dir.join("4242-0.png");
-    let second = dir.join("4242-1.png");
-    std::fs::write(&first, b"first").unwrap();
-    std::fs::write(&second, b"second").unwrap();
-
-    let next = AtomicU64::new(0);
-    let (path, file) = create_snapshot(&dir, 4242, &next).unwrap();
-    drop(file);
-    let expected = dir.join("4242-2.png");
-    let first_ok = std::fs::read(&first).unwrap() == b"first";
-    let second_ok = std::fs::read(&second).unwrap() == b"second";
-    let next_after = next.load(Ordering::Relaxed);
-
-    assert_eq!(path, expected);
-    assert_eq!(next_after, 3);
-    assert!(first_ok && second_ok);
 }

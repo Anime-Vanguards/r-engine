@@ -145,7 +145,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let parts = kit::rows(area, &[area.height.saturating_sub(detail_height), detail_height]);
     let note = if tree.metric != metric { format!("{} has no stacks: widths are {}", metric.label(p), tree.metric.label(p)) } else { "width: total · colour: own".to_string() };
     let zoom = if root == ROOT { String::new() } else { format!(" · in {}", node_name(p, &tree, root)) };
-    let block = kit::bottom(kit::panel(theme, &format!("Flame · {}", tree.metric.label(p)), &format!("{note}{zoom}"), true), super::legend(app, theme, area.width));
+    let block = kit::panel(theme, &format!("Flame · {}", tree.metric.label(p)), &format!("{note}{zoom}"), true).title_bottom(super::legend(app, theme, area.width));
     let block_inner = block.inner(parts[0]);
     // (the icicle takes the panel's inside to its borders: a node's colour runs to the edge)
     let flame = Rect { x: block_inner.x.saturating_sub(1), width: block_inner.width + 2, ..block_inner };

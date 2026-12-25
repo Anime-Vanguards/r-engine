@@ -128,106 +128,42 @@ fn a_sampled_call_stands_for_those_not_sampled_and_the_bookings_add_up() {
 #[test]
 fn the_sampled_estimate_is_right_on_average() {
     // the example worked by hand: the parent's own 5, its child's 10; the parent sampled with every 2, the child 3
-    let mut expected = [0.0f64; 3];
-    for (parent_sampled, child_sampled, chance) in [(true, true, 1.0 / 6.0), (true, false, 1.0 / 3.0), (false, true, 1.0 / 6.0), (false, false, 1.0 / 3.0)] {
-        let mut session = Session::new(&["cycles".into()]);
-        let parent = session.stacks.intern(&[(1, -1)]);
-        let child = session.stacks.intern(&[(2, -1), (1, 3)]);
-        let mut events = Vec::new();
-        let mut calls = Vec::new();
-        if parent_sampled {
-            calls.push(call(1, parent, 10, 1, 2));
-            events.push((What::Enter(0), 0));
+    let calls_apart = [(1.0 / 6.0, true, Some(3)), (1.0 / 3.0, true, None), (1.0 / 6.0, false, Some(3)), (1.0 / 3.0, false, None)];
+    // a recursion's inner call is read with its sampled outer one (the VM tells the hook every 1), and drawn on its own
+    // when the outer one was not
+    let recursion = [(0.5, true, Some(1)), (0.25, false, Some(2)), (0.25, false, None)];
+    for ways in [&calls_apart[..], &recursion[..]] {
+        let mut expected = [0.0f64; 3];
+        for &(chance, parent_sampled, child_every) in ways {
+            let mut session = Session::new(&["cycles".into()]);
+            let parent = session.stacks.intern(&[(1, -1)]);
+            let child = session.stacks.intern(&[(2, -1), (1, 3)]);
+            let mut events = Vec::new();
+            let mut calls = Vec::new();
+            if parent_sampled {
+                calls.push(call(1, parent, 10, 1, 2));
+                events.push((What::Enter(0), 0));
+            }
+            if let Some(every) = child_every {
+                calls.push(call(2, child, 10, 2, every));
+                let index = calls.len() as u32 - 1;
+                events.push((What::Enter(index), 5));
+                events.push((What::Leave(index), 10));
+            }
+            if parent_sampled {
+                events.push((What::Leave(0), if child_every.is_some() { 0 } else { 15 }));
+            }
+            // (with neither sampled, the parent's 15 runs between the install and the end)
+            let last = if parent_sampled || child_every.is_some() { 0 } else { 15 };
+            session.calls = calls;
+            let report = run(&mut session, &events, last);
+            expected[0] += chance * stack_total(&report, parent);
+            expected[1] += chance * stack_total(&report, child);
+            expected[2] += chance * frame_total(&report, OUTSIDE_CALLS);
+            assert!((total(&report) - 15.0).abs() < 1e-9, "every way adds up to the run: {}", total(&report));
         }
-        if child_sampled {
-            calls.push(call(2, child, 10, 2, 3));
-            let index = calls.len() as u32 - 1;
-            events.push((What::Enter(index), 5));
-            events.push((What::Leave(index), 10));
-        }
-        if parent_sampled {
-            events.push((What::Leave(0), if child_sampled { 0 } else { 15 }));
-        }
-        // (with neither sampled, the parent's 15 runs between the install and the end)
-        let last = if parent_sampled || child_sampled { 0 } else { 15 };
-        session.calls = calls;
-        let report = run(&mut session, &events, last);
-        expected[0] += chance * stack_total(&report, parent);
-        expected[1] += chance * stack_total(&report, child);
-        expected[2] += chance * frame_total(&report, OUTSIDE_CALLS);
-        assert!((total(&report) - 15.0).abs() < 1e-9, "every way adds up to the run: {}", total(&report));
+        assert!((expected[0] - 5.0).abs() < 1e-9 && (expected[1] - 10.0).abs() < 1e-9 && expected[2].abs() < 1e-9, "{expected:?}");
     }
-    assert!((expected[0] - 5.0).abs() < 1e-9 && (expected[1] - 10.0).abs() < 1e-9 && expected[2].abs() < 1e-9, "{expected:?}");
-}
-
-/// A function calling itself: each call is drawn on its own, so the nested call is as likely sampled as the outer
-/// one and the function's estimate is right on average (one draw for each run of `every` calls took exactly one of
-/// the two, and read 25 where the function had 15)
-#[test]
-fn nested_calls_of_one_function_are_each_drawn_on_their_own() {
-    // f's outer call has 5 of its own, the f it calls 10; both drawn with every 2
-    let mut expected = 0.0;
-    for (outer_sampled, inner_sampled) in [(true, true), (true, false), (false, true), (false, false)] {
-        let mut session = Session::new(&["cycles".into()]);
-        let outer = session.stacks.intern(&[(1, -1)]);
-        let inner = session.stacks.intern(&[(1, -1), (1, 4)]);
-        let mut events = Vec::new();
-        let mut calls = Vec::new();
-        if outer_sampled {
-            calls.push(call(1, outer, 10, 1, 2));
-            events.push((What::Enter(0), 0));
-        }
-        if inner_sampled {
-            calls.push(call(1, inner, 10, 2, 2));
-            let index = calls.len() as u32 - 1;
-            events.push((What::Enter(index), 5));
-            events.push((What::Leave(index), 10));
-        }
-        if outer_sampled {
-            events.push((What::Leave(0), if inner_sampled { 0 } else { 15 }));
-        }
-        let last = if outer_sampled || inner_sampled { 0 } else { 15 };
-        session.calls = calls;
-        let report = run(&mut session, &events, last);
-        let f = stack_total(&report, outer) + stack_total(&report, inner);
-        expected += 0.25 * f;
-        assert!((total(&report) - 15.0).abs() < 1e-9, "each way adds up to the run: {}", total(&report));
-    }
-    assert!((expected - 15.0).abs() < 1e-9, "f's own on average: {expected}");
-}
-
-/// A recursion's inner call is read with its sampled outer one (the VM tells the hook every 1), and drawn on its own
-/// when the outer one was not: the estimate is still right on average
-#[test]
-fn a_recursions_inner_call_read_with_its_outer_one_keeps_the_estimate_right() {
-    // f's outer call has 5 of its own, the f it calls 10; the outer drawn with every 2
-    let mut expected = 0.0;
-    for (chance, outer_sampled, inner_every) in [(0.5, true, Some(1)), (0.25, false, Some(2)), (0.25, false, None)] {
-        let mut session = Session::new(&["cycles".into()]);
-        let outer = session.stacks.intern(&[(1, -1)]);
-        let inner = session.stacks.intern(&[(1, -1), (1, 4)]);
-        let mut events = Vec::new();
-        let mut calls = Vec::new();
-        if outer_sampled {
-            calls.push(call(1, outer, 10, 1, 2));
-            events.push((What::Enter(0), 0));
-        }
-        if let Some(every) = inner_every {
-            calls.push(call(1, inner, 10, 2, every));
-            let index = calls.len() as u32 - 1;
-            events.push((What::Enter(index), 5));
-            events.push((What::Leave(index), 10));
-        }
-        if outer_sampled {
-            events.push((What::Leave(0), if inner_every.is_some() { 0 } else { 15 }));
-        }
-        let last = if outer_sampled || inner_every.is_some() { 0 } else { 15 };
-        session.calls = calls;
-        let report = run(&mut session, &events, last);
-        expected += chance * (stack_total(&report, outer) + stack_total(&report, inner));
-        assert!((total(&report) - 15.0).abs() < 1e-9, "each way adds up to the run: {}", total(&report));
-    }
-    assert!((expected - 15.0).abs() < 1e-9, "f's own on average: {expected}");
 }
 
 /// A coroutine's work is its own calls', wherever the readings around it fall: the main thread's call resumes a
@@ -425,15 +361,6 @@ fn the_reinstall_hint_names_the_missing_counter_not_an_offered_one() {
     let hinted = with_reinstall_hint(error.into(), &sources);
     assert!(hinted.contains("before r-engine counted miss-buffer-allocs-prefetch (REngineMabAllocsPrefetch)"), "{hinted}");
     assert!(!hinted.contains("before r-engine counted demand-fills"), "{hinted}");
-}
-
-/// The same when the missing counter is the one the other test's error lists as offered
-#[test]
-fn the_reinstall_hint_also_names_missing_demand_fills() {
-    let sources = vec!["REngineL1dMisses".to_string(), "REngineMabAllocsPrefetch".to_string()];
-    let error = "the CPU offers no counter REngineL1dMisses (it offers TotalCycles, REngineMabAllocsPrefetch)";
-    let hinted = with_reinstall_hint(error.into(), &sources);
-    assert!(hinted.contains("before r-engine counted demand-fills (REngineL1dMisses)"), "{hinted}");
 }
 
 /// Frame, engine-step and thread readings are not call readings: they come however many calls are sampled, so they

@@ -1,5 +1,4 @@
 //! A library host keeps the paths and worker handoff it used before standalone binaries.
-#![cfg(feature = "bundles")]
 
 #[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
@@ -68,14 +67,6 @@ fn run_as_library_host() {
     animation::source::stop(&engine);
 }
 
-/// This test's name as libtest knows it in the test binary (its module's path without the crate's name), for the child that
-/// runs it alone
-fn child_test() -> String {
-    match module_path!().split_once("::") {
-        Some((_, module)) => format!("{module}::a_library_host_keeps_relative_worker_paths"),
-        None => "a_library_host_keeps_relative_worker_paths".into(),
-    }
-}
 #[test]
 fn a_library_host_keeps_relative_worker_paths() {
     if std::env::var_os(CHILD_MARKER).is_some() {
@@ -117,7 +108,7 @@ fn a_library_host_keeps_relative_worker_paths() {
                             command.env_remove(name);
                         }
                     }
-                    command.current_dir(&directory).args(["--exact", &child_test(), "--nocapture"])
+                    command.current_dir(&directory).args(["--exact", "host_worker::a_library_host_keeps_relative_worker_paths", "--nocapture"])
                         .env(CHILD_MARKER, "1")
                         .env(ACCOUNT_SETTING, "1")
                         .env("NODE_OPTIONS", format!("--require={}", serde_json::to_string(mock).unwrap()));

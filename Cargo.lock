@@ -1700,7 +1700,6 @@ version = "0.39.0"
 dependencies = [
  "base64",
  "glam",
- "jsonc-parser",
  "lune-roblox",
  "mlua",
  "mlua-sys",
@@ -1786,6 +1785,7 @@ dependencies = [
  "r-engine-project",
  "r-engine-script",
  "r-engine-services",
+ "r-engine-solver",
  "r-engine-sound",
  "r-engine-world",
  "rbx_dom_weak",
@@ -1809,6 +1809,7 @@ dependencies = [
  "mlua",
  "r-engine",
  "rbx_dom_weak",
+ "serde_json",
 ]
 
 [[package]]
@@ -1986,6 +1987,7 @@ dependencies = [
  "r-engine-project",
  "r-engine-record",
  "r-engine-script",
+ "r-engine-services",
  "r-object-archive",
  "rayon",
  "rbx_dom_weak",

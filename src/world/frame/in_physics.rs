@@ -13,12 +13,13 @@ pub fn stored_transform(transform: &Affine3A) -> Affine3A {
     if stored == rows {
         return *transform;
     }
-    let matrix = Mat3::from_cols(
-        Vec3::new(stored[0][0], stored[1][0], stored[2][0]),
-        Vec3::new(stored[0][1], stored[1][1], stored[2][1]),
-        Vec3::new(stored[0][2], stored[1][2], stored[2][2]),
-    );
-    Affine3A::from_mat3_translation(matrix, transform.translation.into())
+    Affine3A::from_mat3_translation(mat3_of_rows(stored), transform.translation.into())
+}
+
+/// A rotation of rows as glam's (column-major) matrix
+#[doc(hidden)]
+pub fn mat3_of_rows(rows: [[f32; 3]; 3]) -> Mat3 {
+    Mat3::from_cols(Vec3::new(rows[0][0], rows[1][0], rows[2][0]), Vec3::new(rows[0][1], rows[1][1], rows[2][1]), Vec3::new(rows[0][2], rows[1][2], rows[2][2]))
 }
 
 #[inline]

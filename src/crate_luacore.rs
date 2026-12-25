@@ -66,6 +66,7 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_luacore;
     }
+    pub use r_engine_base::lua::in_base;
     #[doc(hidden)]
     pub mod in_luacore;
     pub mod instance {
@@ -96,6 +97,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::vms::in_luacore::CONTEXT;
     }
     #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptError;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::lua::in_base::script_frame;
 }
 pub use r_engine_base::luau_profile;
 pub use r_engine_base::lune_json;

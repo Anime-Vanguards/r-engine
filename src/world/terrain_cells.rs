@@ -13,13 +13,8 @@
 use glam::{IVec3, Vec3};
 use mlua::prelude::*;
 
-use super::vector_arg;
-use crate::{Engine, lua::{Flow, raise}};
+use super::terrain::CELL;
 
-
-/// A cell's side, in studs
-#[doc(hidden)]
-pub const CELL: f32 = 4.0;
 
 /// The cell that contains `point`
 #[doc(hidden)]
@@ -68,13 +63,4 @@ pub fn preferred(point: Vec3, empty: bool, is_empty: impl Fn(IVec3) -> bool) -> 
 #[doc(hidden)]
 pub fn vector(value: Vec3) -> LuaValue {
     LuaValue::Vector(mlua::Vector::new(value.x, value.y, value.z))
-}
-
-#[doc(hidden)]
-pub fn position(engine: &Engine, value: &LuaValue) -> Result<Vec3, Flow> {
-    match vector_arg(value) {
-        Some(found) => Ok(found),
-        None if value.is_nil() => raise("Argument 1 missing or nil"),
-        None => raise(format!("Unable to cast {} to Vector3", super::camera::cast_name(engine, value))),
-    }
 }

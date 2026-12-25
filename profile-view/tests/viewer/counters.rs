@@ -134,7 +134,7 @@ fn a_profile_with_the_old_counter_names_opens_with_their_names_now() {
     assert_eq!(fills.total(&p), 30.0);
     assert!(fills.has_stacks(&p), "its folded file under its new name");
     let rank = p.funcs.iter().position(|f| f.name == "rank").unwrap();
-    assert_eq!(fills.func_self(&p, rank), 30.0);
+    assert_eq!(p.counter_funcs[&rank][2], 30.0, "demand-fills, the third counter");
     // (from 1 ms samples a line's figure is its own)
     assert_eq!(p.lines_of(rank).find(|(line, _)| *line == 21).map(|(_, fig)| fills.line_self(fig)), Some(30.0));
     let figures = c.figures(&c.names.iter().map(|name| c.run.counts[name]).collect::<Vec<_>>());

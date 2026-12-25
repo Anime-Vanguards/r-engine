@@ -8,7 +8,6 @@
 
 local R = ...
 local Create, RawSet, RawGet, Missing, Mute, Charge, Cost = R.Create, R.RawSet, R.RawGet, R.Missing, R.Mute, R.Charge, R.Cost
-local _StarterPlayer = game:GetService("StarterPlayer")
 local Rigs = {}
 
 local function Make(Class, Name, Parent, Values)

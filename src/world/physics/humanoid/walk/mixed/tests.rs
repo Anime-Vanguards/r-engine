@@ -5,14 +5,26 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 use super::{Sample, Tick};
 use super::{Bodies, Frame, H, State};
 use super::super::physics::{broad::Broad, contact::Contacts, rows::Sources};
-use super::super::super::{steady::BodyState, tests::{RIG, walking_scene}};
+use super::super::super::{steady::BodyState, tests::{RIG, scene}};
 use crate::{InstanceId, RunContext, value::Value, world::tests::run};
+
+/// Six walkers on a wide floor, RIG's and five clones of it
+const CROWD: &str = r#"
+    floor.Size = Vector3.new(512, 1, 512)
+    for i = 1, 5 do
+        local copy = model:Clone()
+        copy:PivotTo(CFrame.new(0, 3.05, i * 9))
+        copy.Parent = workspace
+        copy.Humanoid:Move(Vector3.xAxis)
+    end
+    h:Move(Vector3.xAxis)
+"#;
 
 #[test]
 fn walking_batch_releases_before_each_slice() {
     for (count, per_slice) in [(1, false), (3, false), (6, false), (1, true), (3, true), (6, true)] {
         for slice in 0..4 {
-            let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+            let runs = [scene(RunContext::Server), scene(RunContext::Server)];
             for (index, (engine, lua)) in runs.iter().enumerate() {
                 {
                     let state = engine.state.borrow();
@@ -24,15 +36,7 @@ fn walking_batch_releases_before_each_slice() {
                     controls.walkers.per_slice = per_slice;
                     controls.walkers.mixed.trace = Some(Vec::new());
                 }
-                run(lua, engine, &format!(r#"{RIG}
-                    floor.Size = Vector3.new(512, 1, 512)
-                    for i = 1, 5 do
-                        local copy = model:Clone()
-                        copy:PivotTo(CFrame.new(0, 3.05, i * 9))
-                        copy.Parent = workspace
-                        copy.Humanoid:Move(Vector3.xAxis)
-                    end
-                    h:Move(Vector3.xAxis)
+                run(lua, engine, &format!(r#"{RIG}{CROWD}
                     part(workspace, "Drop", Vector3.one, Vector3.new(0, 600, 80), true)
                     part(workspace, "Contact", Vector3.one, Vector3.new(0, 0.5, 65), true)
                 "#));
@@ -93,7 +97,7 @@ fn check_regathers(per_slice: bool) {
     // (the escapes are the mixed path's own: its scene of loose pieces among the riders would leave its frames ordinary, R_ENGINE_WALK_MIXED_CROWDED)
     let job = crate::env_track::Job::new([("R_ENGINE_WALK_MIXED_CROWDED", Some("0"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (index, (engine, lua)) in runs.iter().enumerate() {
         {
             let state = engine.state.borrow();
@@ -141,19 +145,11 @@ fn check_regathers(per_slice: bool) {
 
 #[test]
 fn walking_batch_rejects_an_incoming_sweep_before_predicting() {
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (index, (engine, lua)) in runs.iter().enumerate() {
         let handle = engine.state.borrow().humanoids.control.clone().unwrap();
         handle.borrow_mut().walkers.mixed.enabled = index == 1;
-        run(lua, engine, &format!(r#"{RIG}
-            floor.Size = Vector3.new(512, 1, 512)
-            for i = 1, 5 do
-                local copy = model:Clone()
-                copy:PivotTo(CFrame.new(0, 3.05, i * 9))
-                copy.Parent = workspace
-                copy.Humanoid:Move(Vector3.xAxis)
-            end
-            h:Move(Vector3.xAxis)
+        run(lua, engine, &format!(r#"{RIG}{CROWD}
             -- The beam passes above all six riders. Its falling body is
             -- initially clear, but its horizontal sweep crosses every sensor.
             local beam = part(workspace, "Beam", Vector3.new(64, 1, 54), Vector3.new(0, 600, -80), true)

@@ -5,62 +5,25 @@
 //! HumanoidDescription's emotes, and the stubs that only check their arguments.
 
 #[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use std::rc::Rc;
-
 use mlua::prelude::*;
 
 use super::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
+    RunContext,
+    lua as engine_lua,
+    test_script::{run_lines, start_as as start},
 };
-
-#[inline(never)]
-fn start(run_context: RunContext) -> (Lua, Rc<Engine>) {
-    let options = match run_context {
-        RunContext::Server => Options { mode: "play".into(), run_context, local_player: false, ..Options::default() },
-        _ => Options { mode: "play".into(), ..Options::default() },
-    };
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
 
 /// Runs `source` as a script named Test of a fresh engine, then the clock `seconds` on and the script to its end: the output lines
 /// ("kind: message"). A script error fails the test; logged errors are lines.
 #[inline(never)]
 fn run(run_context: RunContext, source: &str, seconds: f64) -> Vec<String> {
     let (lua, engine) = start(run_context);
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + seconds).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
-    let lines = engine.state.borrow().output.entries.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect();
-    lines
+    run_lines(&lua, &engine, source, seconds, &[])
 }
 
 fn errors(lines: &[String]) -> Vec<&String> {
@@ -101,11 +64,9 @@ fn legacy_spawn_and_delay_call_any_value_when_it_is_due() {
             assert(table.find(Out, "attempt to call a number value"), Text)
             assert(table.find(Out, "attempt to call a thread value"), Text)
             assert(string.find(table.concat(Errors, ";"), "attempt to call a number value||Test", 1, true), table.concat(Errors, ";"))
-            print("done")
             "##,
             1.0,
         );
-        assert!(lines.iter().any(|line| line == "print: done"), "{context:?}: {lines:?}");
         assert!(lines.contains(&"error: attempt to call a number value".to_string()), "{lines:?}");
         assert!(lines.contains(&"error: attempt to call a nil value".to_string()), "{lines:?}");
     }
@@ -160,11 +121,10 @@ fn tween_methods_cast_their_arguments_as_a_client() {
         assert(G(To, "bad", 13, "x") == "Unable to cast string to float" and G(To, "bad", 13) == "Unable to cast double to EasingStyle")
         assert(select(2, pcall(Frame.TweenSizeAndPosition, Frame, "x", 5)) == "Unable to cast double to UDim2")
         assert(G(To, nil, nil, 0.01, 0) == true and G(To, nil, nil, 0.01, 1, print) == true)
-        print("done")
         "##,
         0.5,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// A method's enum argument takes a number cut toward zero to an item's value (SetCameraPanMode(0.5) is Classic's 0, 1.99
@@ -180,11 +140,10 @@ fn enum_arguments_take_a_fraction_cut_toward_zero() {
         local Part = Instance.new("Part")
         Part.Parent = workspace
         assert(pcall(workspace.BulkMoveTo, workspace, { Part }, { CFrame.new() }, 0.5))
-        print("done")
         "##,
         0.1,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// Outside an Actor task.synchronize and desynchronize raise (where the thread can yield or not); ConnectParallel there raises
@@ -215,21 +174,19 @@ fn calls_a_script_may_not_make_where_it_runs() {
         task.defer(function() Deferred = true end)
         game:GetService("ContentProvider"):PreloadAsync({})
         assert(not Deferred, "PreloadAsync of nothing returns at once")
-        print("done")
         "##,
         0.1,
     );
-    assert!(client.iter().any(|line| line == "print: done") && errors(&client).is_empty(), "{client:?}");
+    assert!(errors(&client).is_empty(), "{client:?}");
     let server = run(
         RunContext::Server,
         r##"
         local Ok, Message = pcall(function() return game:GetService("RunService").RenderStepped:Wait() end)
         assert(not Ok and Message == "RenderStepped event can only be used from local scripts", Message)
-        print("done")
         "##,
         0.1,
     );
-    assert!(server.iter().any(|line| line == "print: done") && errors(&server).is_empty(), "{server:?}");
+    assert!(errors(&server).is_empty(), "{server:?}");
 }
 
 /// A memory category is the thread's own: it starts as its script's Name, set answers the one it replaces and takes a string or a
@@ -256,11 +213,10 @@ fn memory_categories_are_a_threads_own() {
         task.wait(0.1)
         assert(table.concat(Seen, ",") == "outer,outer,outer" and debug.getmemorycategory() == "outer", table.concat(Seen, ","))
         assert(type(debug.dumpheap) == "function" and type(debug.dumprefs) == "function" and type(debug.tracerefs) == "function")
-        print("done")
         "##,
         0.2,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// A signal's, a connection's, a vector's, a Random's and an EnumItem's method read as a value is a new function at every read,
@@ -287,11 +243,10 @@ fn method_values_are_new_functions_where_a_clients_are() {
         assert(select(2, pcall(function() return V.Nope end)) == "Nope is not a valid member of Vector3")
         local _, Problem = pcall(function() return V[1] end)
         assert(string.find(Problem, ":%d+: invalid argument #2 %(string expected, got number%)$"), Problem)
-        print("done")
         "##,
         0.1,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// A method written in the engine's Luau checks its self as the Rust methods do: nil, another value or an instance of another
@@ -312,11 +267,10 @@ fn a_luau_method_checks_its_self() {
         assert(select(2, pcall(Model.GetBoundingBox, Part)) == "Expected ':' not '.' calling member function GetBoundingBox")
         local Ok, Problem = pcall(Model.GetBoundingBox, Instance.new("WorldModel"))
         assert(Ok or not string.find(Problem, "Expected ':'", 1, true), "a subclass's instance passes")
-        print("done")
         "##,
         0.1,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// Model:SetPrimaryPartCFrame puts the primary part at the CFrame exactly (its PivotOffset and the WorldPivot play no part), the
@@ -344,11 +298,10 @@ fn primary_part_cframe_is_the_primary_parts_own() {
         assert(Model:GetPrimaryPartCFrame() == CFrame.new(0, 20, 0))
         A.Parent = workspace
         assert(select(2, pcall(Model.SetPrimaryPartCFrame, Model, CFrame.new())) == Message)
-        print("done")
         "##,
         0.1,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// HumanoidDescription keeps its emotes (ids rounded, each once, ascending) and equipped emotes (names take slots 1, 2, ...; slot
@@ -383,11 +336,10 @@ fn humanoid_description_emotes() {
         assert(table.concat(Copy:GetEmotes().Salute, ",") == "1,2,3" and #Copy:GetEquippedEmotes() == 4)
         task.wait()
         assert(table.concat(Events, "") == "EEEEQ", table.concat(Events, ""))
-        print("done")
         "##,
         0.1,
     );
-    assert!(lines.iter().any(|line| line == "print: done") && errors(&lines).is_empty(), "{lines:?}");
+    assert!(errors(&lines).is_empty(), "{lines:?}");
 }
 
 /// AnalyticsService's Log methods, Chat:Chat and PromptSubscriptionPurchase cast their arguments from the last; a Log method then
@@ -422,11 +374,9 @@ fn stubs_cast_their_arguments_from_the_last() {
             local Market = game:GetService("MarketplaceService")
             assert(select(2, pcall(Market.PromptSubscriptionPurchase, Market)) == "Argument 2 missing or nil")
             assert(select(2, pcall(Market.PromptSubscriptionPurchase, Market, workspace, "EXP-1")) == "First argument to PromptSubscriptionPurchase must be a player")
-            print("done")
             "##,
             0.1,
         );
-        assert!(lines.iter().any(|line| line == "print: done"), "{context:?}: {lines:?}");
         assert_eq!(errors(&lines), [logged], "{context:?}: {lines:?}");
     }
 }
@@ -436,7 +386,7 @@ fn stubs_cast_their_arguments_from_the_last() {
 /// tools/parity/probes/studio_analytics_fields.luau)
 #[test]
 fn analytics_text_fields_are_checked_alike() {
-    let lines = run(
+    run(
         RunContext::Server,
         r##"
         local Analytics = game:GetService("AnalyticsService")
@@ -482,11 +432,9 @@ fn analytics_text_fields_are_checked_alike() {
         Same(Says("LogJourneyEvent", "journey", "__node"), Bad("nodeName", "starts with '__', which is reserved."))
         Same(Says("LogProgressionStartEvent", "path", 1, "a,b"), Bad("levelName", Marks))
         Same(Says("LogProgressionStartEvent", string.rep("e", 51), 1, "level"), Bad("progressionPathName", Long))
-        print("done")
         "##,
         2.0,
     );
-    assert!(lines.iter().any(|line| line == "print: done"), "{lines:?}");
 }
 
 /// Player's friends methods for the offline player, who has no friends, as a 0.747 playing client and a server give them
@@ -640,8 +588,8 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
     for kind in [Kind::Library, Kind::Served] {
         made.push(("over Rust", kind, false, cfunction::over_rust(&lua, "Rust", kind, body()).unwrap()));
         made.push(("over Luau", kind, false, cfunction::over_luau(&lua, "Luau", kind, body()).unwrap()));
-        made.push(("raw", kind, true, cfunction::raw(&lua, "Raw", kind, nothing, None, Vec::new()).unwrap()));
     }
+    made.push(("raw", Kind::Library, true, cfunction::raw(&lua, "Raw", nothing, None, Vec::new()).unwrap()));
     let (method, class) = (engine.reflection.name_id("Destroy").unwrap(), engine.reflection.class_id("Part").unwrap());
     made.push(("a method over Luau", Kind::Served, false, cfunction::over_luau_method(&lua, "Method", method, class, body(), None, None).unwrap()));
     for (name, kind, raw, function) in &made {

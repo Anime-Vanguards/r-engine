@@ -17,14 +17,14 @@ pub fn install(engine: &Rc<Engine>) {
         let colors = colors.clone();
         Rc::new(move |lua, engine, id, args| {
             let material = colors.material(lua, engine, args)?;
-            let color = colors.read(engine, id).get_color(material);
+            let color = read(engine, id, colors.property).get_color(material);
             Ok(values([convert::to_lua(lua, engine, &Value::Color3(Color3::from(color)))?]))
         })
     };
     let set: MethodFn = Rc::new(move |lua, engine, id, args| {
         let material = colors.material(lua, engine, args)?;
         let color = color(args)?;
-        let mut all = colors.read(engine, id);
+        let mut all = read(engine, id, colors.property);
         all.set_color(material, Color3uint8::new(byte(color.r), byte(color.g), byte(color.b)));
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();

@@ -24,7 +24,6 @@ pub struct Pair {
 
 impl Pair {
     pub fn new(step: &Step<'_>, bodies: [BodyId; 2], parts: [crate::InstanceId; 2], local: [Pose; 2]) -> Option<Self> {
-        if bodies[0] == bodies[1] { return None; }
         let cadence = bodies.into_iter().filter(|&id| step.awake(id)).map(|id| step.cadence(id))
             .min_by(|a, b| a.dt.total_cmp(&b.dt))?;
         if !cadence.first_slice { return None; }

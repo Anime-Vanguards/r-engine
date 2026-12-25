@@ -63,6 +63,7 @@ pub mod lua {
         pub mod in_project;
         #[allow(unused_imports)] pub(crate) use crate::lua::float_mode::in_project::default_mode;
     }
+    pub use r_engine_base::lua::in_base;
     pub mod modules {
         pub use r_engine_base::lua::modules::in_base;
         #[doc(hidden)]

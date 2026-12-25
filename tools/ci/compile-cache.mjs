@@ -92,13 +92,6 @@ export function sccachePin(platform = process.platform, arch = process.arch) {
 	return pin;
 }
 
-// `bytes`, unless their SHA-256 is not `sha256`
-export function checked(bytes, sha256, name) {
-	const actual = createHash("sha256").update(bytes).digest("hex");
-	if (actual !== sha256) throw new Error(`${name}: checksum mismatch, got ${actual}`);
-	return bytes;
-}
-
 // The variables in what cmd's `set` prints, one NAME=value per line
 export function parseEnvironment(text) {
 	const variables = {};

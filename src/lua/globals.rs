@@ -1,17 +1,15 @@
-//! Engine.Start (port of `runtime/engine/init.luau`) and the shared global environment scripts
-//! run in (port of `runtime/engine/globals.luau`).
+//! The engine's start and the shared global environment scripts run in.
 
 use std::rc::Rc;
 
 use mlua::prelude::*;
 
 use super::{
-    actors, Args, Flow, Prelude, enum_item_value, instance, instance_value, lock_metatable, modules, none,
-    raise_plain, library_function, named, refs::{self, Hold}, types, values, cfunction::{self, Kind::Library},
+    actors, Args, Flow, Prelude, enum_item_value, instance, instance_value, modules, none, raise, library_function,
+    named, refs::{self, Hold}, types, values, cfunction::{self, Kind::Library},
 };
 use crate::{
-    Engine, InstanceId, K, NameId, dom::flags, instance as core, scheduler::{self, TimerKind}, services,
-    value::{Str, Value},
+    Engine, InstanceId, K, NameId, instance as core, scheduler::{self, TimerKind}, services, value::{Str, Value},
 };
 
 #[doc(hidden)]
@@ -27,7 +25,7 @@ use in_kinds::MEMORY_CATEGORIES_SET;
 pub use in_engine::{Call, CallOutcome};
 pub use in_script::randomseed;
 pub(crate) use in_services::take_starter_settings;
-use in_services::{MemoryCategories, ReuseBridge, missing_child_in};
+use in_services::{MemoryCategories, ReuseBridge};
 pub use in_services::{call, call_then, missing_child};
 #[doc(hidden)]
 pub use in_services::reuse_thread;
@@ -88,13 +86,6 @@ pub(crate) fn inherit_memory_category(lua: &Lua, thread: &LuaThread) {
 #[doc(hidden)]
 pub fn install_reuse_bridge(lua: &Lua, bridge: Rc<super::raw::BridgeSlot>) {
     lua.set_app_data(ReuseBridge(bridge));
-}
-
-/// [`reuse_thread`] through the raw bridge table (zero `exec_raw` pcall or C closure allocation).
-#[inline]
-#[doc(hidden)]
-pub fn reuse_thread_in(lua: &Lua, _engine: &Engine, thread: &LuaThread, function: &LuaFunction) -> bool {
-    reuse_thread(lua, thread, function)
 }
 
 /// debug.setmemorycategory, resetmemorycategory and getmemorycategory, measured in a 0.747 playing client and a server
@@ -181,7 +172,7 @@ fn to_thread(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, call: &
         LuaValue::Thread(thread) => {
             if let Some(state) = engine.state.borrow().sched.task_state(thread) {
                 charge_refused(engine);
-                return raise_plain(format!("Cannot call task.{call} on a thread that is already '{state}' in the task library"));
+                return raise(format!("Cannot call task.{call} on a thread that is already '{state}' in the task library"));
             }
             Ok((thread.clone(), true))
         }
@@ -205,7 +196,7 @@ fn refuse_arguments(lua: &Lua, engine: &Engine, is_thread: bool, has_extra: bool
         && unsafe { mlua::ffi::lua_costatus(lua.state(), thread.state()) } != mlua::ffi::LUA_COSUS
     {
         charge_refused(engine);
-        return raise_plain(format!("cannot {call} non-suspended coroutine with arguments"));
+        return raise(format!("cannot {call} non-suspended coroutine with arguments"));
     }
     Ok(())
 }
@@ -303,9 +294,6 @@ fn charge_thread_at(lua: &Lua, engine: &Engine, call: &str, seconds: f64) {
 pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let r = lua.create_table()?;
     r.set("SIGNAL", super::signal_marker())?;
-    // (the prelude's thread-making functions charge a script as task.spawn does)
-    r.set("ThreadCost", crate::cost::THREAD)?;
-    r.set("VectorLerpCost", crate::cost::VECTOR_LERP)?;
     r.set("VectorFuzzyEqCost", crate::cost::VECTOR_FUZZY_EQ)?;
     // (what copying a RaycastParams' or OverlapParams' instance list costs a script: prelude.luau ListCopy, AddToFilter)
     r.set("ParamsListWriteCost", crate::cost::PARAMS_LIST_WRITE)?;
@@ -356,28 +344,6 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 None => Ok(LuaValue::Nil),
             }
         })?,
-    )?;
-    r.set(
-        "Output",
-        primitive(lua, engine, |_, engine, args| {
-            let args = Args::new(args);
-            let kind = match args.string(0).map(|s| s.to_string_lossy()).as_deref() {
-                Some("warn") => "warn",
-                Some("error") => "error",
-                _ => "print",
-            };
-            let message = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
-            engine.output(kind, message, None);
-            Ok(none())
-        })?,
-    )?;
-    // print and warn's mark on a SharedTable they write (lua/shared_table.rs `mark_value`)
-    r.set(
-        "MarkSharedTable",
-        super::create_boxed_void_val(lua, Box::new(|_, value: LuaValue| {
-            super::shared_table::mark_value(&value);
-            Ok(())
-        }))?,
     )?;
     // ValueCurveKey's table values, copied as an event's argument is (lua/bindable.rs): `R.Copied(height, value)`, the height
     // of the frame the copy starts above; and SecurityCapabilities.fromCurrent's report in the edit run context, where a
@@ -449,7 +415,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 if is_thread && !scheduler::can_resume(engine, &thread) {
                     if args.0.len() > 1 || scheduler::not_suspended(engine, &thread) {
                         charge_refused(engine);
-                        return raise_plain(scheduler::NOT_SUSPENDED_ARGUMENTS);
+                        return raise(scheduler::NOT_SUSPENDED_ARGUMENTS);
                     }
                     charge_thread_at(lua, engine, "spawn", crate::cost::THREAD_NOT_RESUMED);
                     return Ok(values([LuaValue::Thread(thread)]));
@@ -463,7 +429,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         state.sched.set_thread_script(&thread, script);
                     }
                 }
-                scheduler::resume_spawned(lua, engine, &thread, args.rest(1));
+                scheduler::resume(lua, engine, &thread, args.rest(1));
                 Ok(values([LuaValue::Thread(thread)]))
             })())
         })?,
@@ -568,7 +534,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     return super::raise_at_caller(format!("invalid argument #1 to 'cancel' (thread expected, got {got})"));
                 };
                 if matches!(thread.status(), LuaThreadStatus::Running | LuaThreadStatus::Normal) {
-                    return raise_plain("cannot cancel thread");
+                    return raise("cannot cancel thread");
                 }
                 if thread.status() == LuaThreadStatus::Resumable {
                     let close = engine.lua.borrow().coroutine_close.clone();
@@ -614,8 +580,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
 
     // Vector3 is the native vector type, as in Roblox (vector3.luau, loaded by the prelude): vectors
-    // get their members through the type's metatable, and Lune's CFrame / Ray / Region3 convert,
-    // through their own metatables reached here (they are locked for scripts)
+    // get their members through the type's metatable
     // (Vector3's native methods with a client's argument errors: lua/vector_methods.rs)
     r.set("VectorMethods", super::vector_methods::methods(lua)?)?;
     // a method read as a value: a new function of it at every read (cfunction::copy, as a client's: measured,
@@ -633,17 +598,6 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         )?,
     )?;
     r.set(
-        "RawMetatable",
-        super::lua_fn(lua, |lua, value: LuaAnyUserData| unsafe {
-            lua.exec_raw::<LuaValue>(value, |state| {
-                if mlua::ffi::lua_getmetatable(state, -1) == 0 {
-                    mlua::ffi::lua_pushnil(state);
-                }
-                mlua::ffi::lua_remove(state, -2);
-            })
-        })?,
-    )?;
-    r.set(
         "SetVectorMetatable",
         super::lua_fn(lua, |lua, metatable: LuaTable| {
             lua.set_type_metatable::<mlua::Vector>(Some(metatable));
@@ -656,7 +610,6 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let exports: LuaTable = crate::cost::engine_luau(lua, prelude)?.call((r, roblox))?;
     name_datatype_methods(lua, &exports)?;
     let prelude = Prelude {
-        wrap: exports.get("Wrap")?,
         // typeof as a C function over the same registry (lua/raw.rs)
         typeof_fn: super::raw::typeof_function(lua, exports.get("TypeRegistry")?)?,
         register: exports.get("Register")?,
@@ -789,13 +742,6 @@ unsafe extern "C-unwind" fn fresh_method(state: *mut mlua::ffi::lua_State) -> st
     }
 }
 
-/// Hooks.MissingChild from a lookup that may yield (WaitForChild): a pending client gui mount
-/// (init.luau MountClient) runs first. (Added for the services port: the one caller is
-/// lua/instance.rs wait_for_child.)
-pub fn missing_child_yieldable(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[u8]) -> LuaResult<Option<InstanceId>> {
-    missing_child_in(lua, engine, parent, name, true)
-}
-
 /// Ends a unit test's engine with its VM, from the VM's app data. An engine holds closures and Lua values that hold it back, so
 /// a test that only drops its handles would keep its DataModel until the process ends (all of them together: 4.3 GB). Programs
 /// call [`Engine::teardown`] themselves.
@@ -919,7 +865,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     })?;
     for name in ["create", "wrap"] {
         let native: LuaFunction = native_coroutine.get(name)?;
-        coroutine.raw_set(name, super::builtins::coroutine_function(lua, name, native, charge.clone(), crate::cost::THREAD, Some(inherit.clone()))?)?;
+        coroutine.raw_set(name, super::builtins::coroutine_function(lua, name, native, charge.clone(), crate::cost::THREAD, inherit.clone())?)?;
     }
     shared.raw_set("coroutine", coroutine)?;
     shared.raw_set("utf8", exports.get::<LuaValue>("Utf8")?)?;
@@ -1074,7 +1020,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
             };
             match native_date.call::<LuaValue>((args.get(0).clone(), time)) {
                 Ok(date) => Ok(values([date])),
-                Err(error) => raise_plain(scheduler::error_message(&error)),
+                Err(error) => raise(scheduler::error_message(&error)),
             }
         })?,
     )?;
@@ -1099,18 +1045,18 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         "fromExisting",
         library_function(lua, "fromExisting", move |lua, args| {
             let args = Args::new(args);
-            let Some(existing) = args.instance(0) else { return raise_plain("Instance expected") };
+            let Some(existing) = args.instance(0) else { return raise("Instance expected") };
             // (a copy is made as Instance.new makes one: a client refuses a game script's copy of a Player, "The current thread cannot
             // create 'Player' (lacking capability WritePlayer)", measured in Roblox 0.747, tools/parity/probes/player_new.luau)
             let class = e.state.borrow().dom.at(existing).class;
             let class_name = e.reflection.class(class).name.clone();
             if let Some(message) = core::new_refusal(&class_name, e.capabilities(lua), !e.options.edit_mode()) {
-                return raise_plain(message);
+                return raise(message);
             }
             // (nor one of a class it makes none of: a service, the Terrain, a PlayerGui, a Path: measured likewise, a client and a
             // server, every service the DataModel lists: tools/parity/probes/starting_tree.luau)
             if !core::makes(&e.reflection, class) {
-                return raise_plain(format!("Unable to create an Instance of type \"{class_name}\""));
+                return raise(format!("Unable to create an Instance of type \"{class_name}\""));
             }
             let Some(copy) = instance::clone_alone(&e, existing) else { return Ok(values([LuaValue::Nil])) };
             Ok(values([instance_value(lua, &e, copy)?]))
@@ -1159,7 +1105,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let legacy_spawn = library_function(lua, name, move |lua, args| {
             let args = Args::new(args);
             if args.0.is_empty() {
-                return raise_plain("Spawn function requires 1 argument");
+                return raise("Spawn function requires 1 argument");
             }
             let thread = legacy_thread(lua, args.get(0))?;
             refs::admit(&e, Hold::Work, "spawn")?;
@@ -1174,7 +1120,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let legacy_delay = library_function(lua, name, move |lua, args| {
             let args = Args::new(args);
             if args.0.len() < 2 {
-                return raise_plain("delay function requires 2 arguments");
+                return raise("delay function requires 2 arguments");
             }
             let duration = args.number(0);
             let thread = legacy_thread(lua, args.get(1))?;
@@ -1199,7 +1145,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         // (refused to code without the Plugin capability, a game script's: an edit run's code and the harness's at `--identity 4`
         // or `5` call it, as the command bar's code in a playing client does: settings.rs)
         if !e.plugin_code(lua) {
-            return raise_plain("The current thread cannot call 'settings' (lacking capability Plugin)");
+            return raise("The current thread cannot call 'settings' (lacking capability Plugin)");
         }
         if let Some(existing) = global_settings.borrow().as_ref() {
             return Ok(values([existing.clone()]));
@@ -1253,7 +1199,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     let manager: std::cell::RefCell<Option<LuaValue>> = std::cell::RefCell::new(None);
     shared.raw_set("PluginManager", library_function(lua, "PluginManager", move |lua, _| {
         if !e.plugin_code(lua) {
-            return raise_plain("The current thread cannot call 'PluginManager' (lacking capability Plugin)");
+            return raise("The current thread cannot call 'PluginManager' (lacking capability Plugin)");
         }
         if let Some(existing) = manager.borrow().as_ref() {
             return Ok(values([existing.clone()]));
@@ -1272,7 +1218,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let e = engine.clone();
         shared.raw_set("DebuggerManager", library_function(lua, "DebuggerManager", move |lua, _| {
             if !e.plugin_code(lua) {
-                return raise_plain("The current thread cannot call 'DebuggerManager' (lacking capability Plugin)");
+                return raise("The current thread cannot call 'DebuggerManager' (lacking capability Plugin)");
             }
             e.missing(lua, "Global", "DebuggerManager")?;
             Ok(values([LuaValue::Nil]))
@@ -1283,7 +1229,6 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     // playtest's local plugin at 5, in edit and play: tools/parity/probes/print_identity.luau). The prefix is the last argument as
     // C's lua_tostring reads it: a number its text, anything else but a string "(null)"; nothing raises. A plugin's call also prints
     // "Current asset id is -2" (a local plugin's), which r-engine prints for identity 5.
-    let print: LuaFunction = exports.get("Print")?;
     let e = engine.clone();
     shared.raw_set(
         "printidentity",
@@ -1300,9 +1245,9 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                     None => "(null)".to_string(),
                 },
             };
-            print.call::<()>(format!("{prefix} {identity}"))?;
+            e.output("print", format!("{prefix} {identity}"), None);
             if identity == 5 {
-                print.call::<()>("Current asset id is -2")?;
+                e.output("print", "Current asset id is -2", None);
             }
             Ok(())
         })?)?,
@@ -1341,7 +1286,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let refs = engine.lua.borrow();
         (refs.require_begin.clone().expect("RequireBegin"), refs.require_run.clone().expect("RequireRun"))
     };
-    shared.raw_set("require", super::builtins::require_function_for(lua, engine, begin, run)?)?;
+    shared.raw_set("require", super::builtins::require_function(lua, engine, begin, run)?)?;
     Ok(shared)
 }
 
@@ -1349,16 +1294,6 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
 #[doc(hidden)]
 #[doc(hidden)]
 pub const FINISH_FRAMES: u32 = 3600;
-
-/// Unused marker to keep the lock helper referenced for types built lazily.
-#[allow(dead_code)]
-fn _lock(lua: &Lua, ud: &LuaAnyUserData) -> LuaResult<()> {
-    lock_metatable(lua, ud)
-}
-
-pub fn studio_only(engine: &Engine, id: InstanceId) -> bool {
-    engine.state.borrow().dom.at(id).has(flags::STUDIO_ONLY)
-}
 
 /// task.wait's call (ScheduleWait): the running thread registered with the scheduler, then its yield. `advance`: Context.Advance's
 /// (scheduler.rs schedule_advance), the same wait.
@@ -1370,7 +1305,7 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, advance: bool) -> s
     let refused = engine.state.borrow().sched.task_state(&thread);
     if let Some(state) = refused {
         charge_refused(engine);
-        return raise_plain(format!("Cannot call task.wait on a thread that is already '{state}' in the task library"));
+        return raise(format!("Cannot call task.wait on a thread that is already '{state}' in the task library"));
     }
     let delay = match task_seconds(lua, engine, args.get(0), "wait") {
         Err(Flow::Error(error)) => return super::raise_at_caller(error.message),

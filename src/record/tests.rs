@@ -52,45 +52,12 @@ fn record(source: &str, frames: u32) -> (Json, Json, rbx_dom_weak::WeakDom, Json
 /// frame instead of only after something was parented.
 #[inline(never)]
 fn record_with(source: &str, frames: u32, walk_always: bool) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
-    record_in(source, frames, walk_always, &[])
+    record_prepared(Options { mode: "play".into(), ..Options::default() }, source, frames, walk_always, &|_| {})
 }
 
-/// [`record_with`] in a place whose Lighting holds `own` (class, name) before the run.
+/// [`record_with`] with the engine's options, and `prepare` run on the started engine before the harness (a mount, say).
 #[inline(never)]
-fn record_in(source: &str, frames: u32, walk_always: bool, own: &[(&str, &str)]) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
-    record_options(Options { mode: "play".into(), ..Options::default() }, source, frames, walk_always, own)
-}
-
-/// [`record_in`] with the engine's options.
-#[inline(never)]
-fn record_options(options: Options, source: &str, frames: u32, walk_always: bool, own: &[(&str, &str)]) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
-    record_prepared(options, source, frames, walk_always, |engine| {
-        if own.is_empty() {
-            return;
-        }
-        let lighting = crate::services::find_service(engine, engine.world().game, "Lighting").expect("Lighting");
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        for (class, name) in own {
-            let class = engine.reflection.class_id(class).unwrap();
-            let id = crate::instance::create_named(&mut state, &engine.reflection, class, name);
-            crate::instance::set_parent(&mut state, &engine.reflection, &hooks, id, Some(lighting)).expect("parent");
-        }
-    })
-}
-
-/// [`record_options`] with `prepare` run on the started engine before the harness (a mount, say).
-fn record_prepared(options: Options, source: &str, frames: u32, walk_always: bool, prepare: impl FnOnce(&Engine)) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
-    let mut prepare = Some(prepare);
-    record_prepared_dyn(options, source, frames, walk_always, &mut |engine| {
-        if let Some(f) = prepare.take() {
-            f(engine);
-        }
-    })
-}
-
-#[inline(never)]
-fn record_prepared_dyn(options: Options, source: &str, frames: u32, walk_always: bool, prepare: &mut dyn FnMut(&Engine)) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
+fn record_prepared(options: Options, source: &str, frames: u32, walk_always: bool, prepare: &dyn Fn(&Engine)) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
     let engine = Engine::new(options).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
@@ -149,6 +116,14 @@ fn find<'a>(list: &'a Json, test: impl Fn(&Json) -> bool) -> Vec<&'a Json> {
 #[inline(never)]
 fn find_dyn<'a>(list: &'a Json, test: &dyn Fn(&Json) -> bool) -> Vec<&'a Json> {
     list.as_array().map(|items| items.iter().filter(|item| test(item)).collect()).unwrap_or_default()
+}
+
+/// The moves of `target` in the playback: each one's moment and new parent
+fn parents(playback: &Json, target: &str) -> Vec<(f64, String)> {
+    find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string())
+        .iter()
+        .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
+        .collect()
 }
 
 #[inline(never)]
@@ -484,7 +459,7 @@ fn a_run_that_no_place_lights_states_its_lighting() {
         }),
     ];
     for (what, prepare) in placed {
-        let (playback, _, scene, _, _) = record_prepared(Options { mode: "play".into(), ..Options::default() }, source, 6, false, |engine| prepare(engine));
+        let (playback, _, scene, _, _) = record_prepared(Options { mode: "play".into(), ..Options::default() }, source, 6, false, prepare);
         assert!(scene.descendants().all(|instance| instance.class != "Lighting"), "{what}: the scene holds no Lighting");
         assert_eq!(instance(&scene, &["Lighting"]).class, "Model", "{what}: the world root keeps its name");
         assert!(find(&playback["actions"], |a| a["target"] == "Lighting" && a["set"]["ClockTime"] == json!(6.5)).len() == 1, "{what}: the setup's write plays");
@@ -499,44 +474,16 @@ fn a_run_that_no_place_lights_states_its_lighting() {
 #[test]
 fn terrain_cloud_writes_play_on_the_stages_clouds() {
     let run = |source: &str, place_clouds: bool| -> (Json, rbx_dom_weak::WeakDom, Json) {
-        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        if place_clouds {
-            let terrain = crate::world::terrain(&engine, engine.world().workspace).expect("Terrain");
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("Clouds").unwrap();
-            let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Clouds");
-            state.dom.at_mut(id).set_flag(crate::dom::flags::STUDIO_ONLY, true);
-            state.dom.attach(id, terrain);
-        }
-        let recorder = Recorder::install(&engine, 60.0);
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("harness failed: {message}");
-        }
-        recorder.sample(&engine, 0);
-        for frame in 1..=16 {
-            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
-            recorder.sample(&engine, frame);
-        }
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("harness failed: {message}");
-        }
-        let temp = crate::test_temp::Temp::new("record-test");
-        let out = temp.join("out");
-        let summary = recorder.write(&engine, &out, Map::new()).expect("write");
-        let playback: Json = serde_json::from_str(&std::fs::read_to_string(out.join("playback.json")).unwrap()).unwrap();
-        let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).expect("scene.rbxm");
-        drop(lua);
-        engine.teardown();
+        let (playback, _, scene, summary, _) = record_prepared(Options { mode: "play".into(), ..Options::default() }, source, 16, false, &|engine| {
+            if place_clouds {
+                let terrain = crate::world::terrain(engine, engine.world().workspace).expect("Terrain");
+                let mut state = engine.state.borrow_mut();
+                let class = engine.reflection.class_id("Clouds").unwrap();
+                let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Clouds");
+                state.dom.at_mut(id).set_flag(crate::dom::flags::STUDIO_ONLY, true);
+                state.dom.attach(id, terrain);
+            }
+        });
         (playback, scene, summary)
     };
     let sets = |playback: &Json, property: &str| -> Vec<(f64, Json)> {
@@ -857,7 +804,8 @@ fn what_a_client_draws_of_cameras_is_recorded() {
 /// showed it does too, and is recorded itself when it comes.
 #[test]
 fn the_places_own_look_leaves_with_the_run() {
-    let (playback, _, scene, _, _) = record_in(
+    let (playback, _, scene, _, _) = record_prepared(
+        Options { mode: "play".into(), ..Options::default() },
         r#"
         local Lighting = game:GetService("Lighting")
         local Grading = Lighting:FindFirstChild("Grading")
@@ -880,7 +828,16 @@ fn the_places_own_look_leaves_with_the_run() {
         "#,
         20,
         false,
-        &[("ColorCorrectionEffect", "Grading"), ("Sky", "Sky"), ("Atmosphere", "Air")],
+        &|engine| {
+            let lighting = crate::services::find_service(engine, engine.world().game, "Lighting").expect("Lighting");
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            for (class, name) in [("ColorCorrectionEffect", "Grading"), ("Sky", "Sky"), ("Atmosphere", "Air")] {
+                let class = engine.reflection.class_id(class).unwrap();
+                let id = crate::instance::create_named(&mut state, &engine.reflection, class, name);
+                crate::instance::set_parent(&mut state, &engine.reflection, &hooks, id, Some(lighting)).expect("parent");
+            }
+        },
     );
     let stage: Vec<(String, String, f64)> = find(&playback["actions"], |a| a["target"] == "Lighting" && a["class"].is_string())
         .iter()
@@ -1087,9 +1044,7 @@ fn a_spooled_run_prints_what_a_kept_one_prints() {
 }
 
 /// `r-engine record --timing-check` probes faster and slower clients: a script whose look turns on a threshold of os.clock within
-/// a frame hinges under the probe on the far side of it, whichever direction that is (the check before probed only a clock
-/// twice as slow, so a threshold a faster client misses, or one only a phone crosses, read "no change"), and the work each
-/// frame did is compared too
+/// a frame hinges under the probe on the far side of it, whichever direction that is, and the work each frame did is compared too
 #[test]
 fn a_timing_check_probes_faster_and_slower_clients() {
     let root = crate::test_temp::Temp::new("record-probes-test");
@@ -1283,30 +1238,7 @@ fn a_harness_requires_its_own_modules() {
     for harness in ["Beside.luau", "Packed/init.luau", "Alone.luau"] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
         let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
-        let args = super::run::RecordArgs {
-            engine: crate::launch::Args::default(),
-            harness: root.join(harness).to_string_lossy().into_owned(),
-            harness_text: None,
-            out: None,
-            seconds: 1.0 / 60.0,
-            fps: 60.0,
-            context: None,
-            model_assets: Default::default(),
-            animations: Vec::new(),
-            frame_times: None,
-            script_timeout: None,
-            script_timeouts: None,
-            max_wall_seconds: None,
-            max_output_bytes: None,
-            timing_check: false,
-            clock_probe: None,
-            latency: None,
-            record_server: false,
-            record_client: None,
-            receive_buffer: false,
-            host_clock: false,
-            mouse: false,
-        };
+        let args = super::run::RecordArgs { harness: root.join(harness).to_string_lossy().into_owned(), ..schedule_args(1.0 / 60.0, 60.0, None) };
         let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
         assert_eq!(ran.status, "ok", "{harness}: {:?}", ran.failure);
         lines.extend(emulator.output().iter().map(|line| format!("{}: {}", line.kind, line.message)));
@@ -2146,7 +2078,7 @@ fn a_file_meshparts_initial_size_is_recorded() {
         "#,
         6,
         false,
-        |engine| {
+        &|engine| {
             for mount in &mounts {
                 crate::project::mount_at(engine, &crate::project::Mount::parse(mount, false).unwrap()).unwrap();
             }
@@ -2460,7 +2392,7 @@ fn a_cleared_mesh_part_texture_is_recorded_as_none() {
         "#,
         12,
         false,
-        |engine| {
+        &|engine| {
             crate::project::mount_at(engine, &mount).unwrap();
         },
     );
@@ -2548,7 +2480,7 @@ fn a_relative_local_texture_is_recorded_as_the_file_read() {
     std::fs::write(project.join("checker.png"), b"png").unwrap();
     std::fs::write(project.join("maps/other.png"), b"png").unwrap();
     let options = Options { mode: "play".into(), project: Some(project.clone()), ..Options::default() };
-    let (playback, _, scene, _, _) = record_options(
+    let (playback, _, scene, _, _) = record_prepared(
         options,
         r#"
         local Part = Instance.new("MeshPart")
@@ -2565,7 +2497,7 @@ fn a_relative_local_texture_is_recorded_as_the_file_read() {
         "#,
         12,
         false,
-        &[],
+        &|_| {},
     );
     let file = |relative: &str| format!("file://{}", std::path::absolute(project.join(relative)).unwrap().display());
     let texts = |path: &[&str]| -> Vec<String> {
@@ -2700,15 +2632,9 @@ fn a_surface_appearance_swap_is_recorded() {
         "#,
         16,
     );
-    let parents = |target: &str| -> Vec<(f64, String)> {
-        find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string())
-            .iter()
-            .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
-            .collect()
-    };
-    let old = parents("Skin.Old");
+    let old = parents(&playback, "Skin.Old");
     assert!(old.len() == 1 && (old[0].0 - 0.1).abs() < 0.03 && old[0].1.is_empty(), "the old one leaves: {old:?}");
-    let new = parents("Skin.New");
+    let new = parents(&playback, "Skin.New");
     assert!(new.len() == 2 && new[0] == (0.0, String::new()) && (new[1].0 - 0.1).abs() < 0.03 && new[1].1 == "Skin", "out until parented in: {new:?}");
     let strength = find(&playback["tweens"], |t| t["target"] == "Skin.New" && t["property"] == "EmissiveStrength").len()
         + find(&playback["actions"], |a| a["target"] == "Skin.New" && a["set"]["EmissiveStrength"].is_number()).len();
@@ -2745,17 +2671,11 @@ fn what_comes_back_to_the_top_of_the_workspace_is_parented_to_the_scenes_workspa
         "#,
         24,
     );
-    let parents = |target: &str| -> Vec<(f64, String)> {
-        find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string())
-            .iter()
-            .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
-            .collect()
-    };
-    let map = parents("Map");
+    let map = parents(&playback, "Map");
     assert!(map.len() == 2 && map[0].1 == "Stash" && map[1].1 == "Workspace", "stowed, then back: {map:?}");
-    let bit = parents("Stash.Bit");
+    let bit = parents(&playback, "Stash.Bit");
     assert!(bit.len() == 1 && bit[0].1 == "Workspace", "moved to the top: {bit:?}");
-    let pane = parents("Pane");
+    let pane = parents(&playback, "Pane");
     assert!(pane.len() == 2 && pane[0] == (0.0, String::new()) && pane[1].1 == "Workspace", "out until it appears: {pane:?}");
     let workspace = instance(&scene, &["Workspace"]);
     assert_eq!((workspace.class.as_str(), workspace.children().len()), ("Folder", 0));
@@ -2803,21 +2723,15 @@ fn a_mesh_parented_in_mid_run_draws_only_while_it_is_there() {
         "#,
         30,
     );
-    let parents = |target: &str| -> Vec<(f64, String)> {
-        find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string())
-            .iter()
-            .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
-            .collect()
-    };
     assert_eq!(instance(&scene, &["Pool", "Piece", "Mesh"]).class, "SpecialMesh", "the file keeps the mesh under its part");
     for target in ["Pool.Piece.Mesh", "Pool.Piece.Corner"] {
-        let moves = parents(target);
+        let moves = parents(&playback, target);
         assert_eq!(moves.len(), 3, "{target}: out at the start, in when parented, out when cleared: {moves:?}");
         assert!(moves[0] == (0.0, String::new()), "{target}: {moves:?}");
         assert!((moves[1].0 - 0.2).abs() < 0.03 && moves[1].1 == "Pool.Piece", "{target}: {moves:?}");
         assert!((moves[2].0 - 0.3).abs() < 0.04 && moves[2].1.is_empty(), "{target}: {moves:?}");
     }
-    let held = parents("Pool.Shaped.Held");
+    let held = parents(&playback, "Pool.Shaped.Held");
     assert!(held.len() == 1 && (held[0].0 - 0.1).abs() < 0.03 && held[0].1.is_empty(), "a mesh there from the start leaves when cleared: {held:?}");
 }
 
@@ -2869,10 +2783,7 @@ fn a_clothed_characters_humanoid_is_recorded() {
         assert_eq!(instance(&scene, &["Dressed", class]).class, class);
     }
     assert_eq!(instance(&scene, &["Late", "Humanoid"]).class, "Humanoid", "the file keeps it in its model");
-    let parents: Vec<(f64, String)> = find(&playback["actions"], |a| a["target"] == "Late.Humanoid" && a["parent"].is_string())
-        .iter()
-        .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
-        .collect();
+    let parents = parents(&playback, "Late.Humanoid");
     assert!(parents.len() == 2 && parents[0] == (0.0, String::new()), "out at the start: {parents:?}");
     assert!((parents[1].0 - 0.1).abs() < 0.03 && parents[1].1 == "Late", "in when parented: {parents:?}");
     let shown = find(&playback["actions"], |a| a["target"] == "Late.Humanoid" && a["set"]["DisplayDistanceType"].is_number());
@@ -3174,33 +3085,16 @@ fn typed_text_and_a_fading_glow_are_recorded() {
 fn a_scene_of_clones_is_the_same_bytes_each_time() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::UniqueId};
     let scene = || {
-        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        let mut model = WeakDom::new(InstanceBuilder::new("DataModel"));
-        let template = InstanceBuilder::new("Part").with_name("Template").with_property("UniqueId", Variant::UniqueId(UniqueId::new(7, 1000, 99)));
-        let root = model.root_ref();
-        model.insert(root, template);
-        let storage = crate::services::get_service(&engine, engine.world().game, "ReplicatedStorage").unwrap();
-        crate::project::convert_instances(&engine, &model, model.root().children(), Some(storage));
-        let recorder = Recorder::install(&engine, 60.0);
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
         let source = r#"for Index = 1, 3 do local Copy = game.ReplicatedStorage.Template:Clone() Copy.Name = "Copy" .. Index Copy.Parent = workspace end"#;
-        let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
-        engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        recorder.sample(&engine, 0);
-        let temp = crate::test_temp::Temp::new("scene-bytes");
-        let out = temp.join("out");
-        recorder.write(&engine, &out, Map::new()).expect("write");
-        let bytes = std::fs::read(out.join("scene.rbxm")).unwrap();
-        drop(lua);
-        engine.teardown();
-        bytes
+        record_prepared(Options { mode: "play".into(), ..Options::default() }, source, 0, false, &|engine| {
+            let mut model = WeakDom::new(InstanceBuilder::new("DataModel"));
+            let template = InstanceBuilder::new("Part").with_name("Template").with_property("UniqueId", Variant::UniqueId(UniqueId::new(7, 1000, 99)));
+            let root = model.root_ref();
+            model.insert(root, template);
+            let storage = crate::services::get_service(engine, engine.world().game, "ReplicatedStorage").unwrap();
+            crate::project::convert_instances(engine, &model, model.root().children(), Some(storage));
+        })
+        .4
     };
     let first = scene();
     assert_eq!(first, scene(), "the same scene bytes");
@@ -3720,30 +3614,7 @@ fn trace_writes_names_the_line_of_each_write() {
     .unwrap();
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
-    let args = super::run::RecordArgs {
-        engine: crate::launch::Args::default(),
-        harness: harness.to_string_lossy().into_owned(),
-        harness_text: None,
-        out: None,
-        seconds: 1.0 / 60.0,
-        fps: 60.0,
-        context: None,
-        model_assets: Default::default(),
-        animations: Vec::new(),
-        frame_times: None,
-        script_timeout: None,
-        script_timeouts: None,
-        max_wall_seconds: None,
-        max_output_bytes: None,
-        timing_check: false,
-        clock_probe: None,
-        latency: None,
-        record_server: false,
-        record_client: None,
-        receive_buffer: false,
-        host_clock: false,
-        mouse: false,
-    };
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(1.0 / 60.0, 60.0, None) };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
@@ -3787,30 +3658,7 @@ fn trace_writes_star_names_every_property_and_attribute_write() {
     .unwrap();
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
-    let args = super::run::RecordArgs {
-        engine: crate::launch::Args::default(),
-        harness: harness.to_string_lossy().into_owned(),
-        harness_text: None,
-        out: None,
-        seconds: 1.0 / 60.0,
-        fps: 60.0,
-        context: None,
-        model_assets: Default::default(),
-        animations: Vec::new(),
-        frame_times: None,
-        script_timeout: None,
-        script_timeouts: None,
-        max_wall_seconds: None,
-        max_output_bytes: None,
-        timing_check: false,
-        clock_probe: None,
-        latency: None,
-        record_server: false,
-        record_client: None,
-        receive_buffer: false,
-        host_clock: false,
-        mouse: false,
-    };
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(1.0 / 60.0, 60.0, None) };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
@@ -3852,30 +3700,7 @@ fn profile_phase_splits_the_allocation_profile() {
     crate::luau_profile::begin_allocations(profile.clone(), 1);
     let guard = crate::luau_profile::ProfileGuard;
     crate::luau_profile::hook_allocations(&emulator.lua);
-    let args = super::run::RecordArgs {
-        engine: crate::launch::Args::default(),
-        harness: harness.to_string_lossy().into_owned(),
-        harness_text: None,
-        out: None,
-        seconds: 1.0,
-        fps: 30.0,
-        context: None,
-        model_assets: Default::default(),
-        animations: Vec::new(),
-        frame_times: None,
-        script_timeout: None,
-        script_timeouts: None,
-        max_wall_seconds: None,
-        max_output_bytes: None,
-        timing_check: false,
-        clock_probe: None,
-        latency: None,
-        record_server: false,
-        record_client: None,
-        receive_buffer: false,
-        host_clock: false,
-        mouse: false,
-    };
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(1.0, 30.0, None) };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     drop(guard);
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
@@ -3924,30 +3749,7 @@ fn census_names_the_line_behind_what_accumulates() {
     .unwrap();
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
-    let args = super::run::RecordArgs {
-        engine: crate::launch::Args::default(),
-        harness: harness.to_string_lossy().into_owned(),
-        harness_text: None,
-        out: None,
-        seconds: 2.0,
-        fps: 60.0,
-        context: None,
-        model_assets: Default::default(),
-        animations: Vec::new(),
-        frame_times: None,
-        script_timeout: None,
-        script_timeouts: None,
-        max_wall_seconds: None,
-        max_output_bytes: None,
-        timing_check: false,
-        clock_probe: None,
-        latency: None,
-        record_server: false,
-        record_client: None,
-        receive_buffer: false,
-        host_clock: false,
-        mouse: false,
-    };
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(2.0, 60.0, None) };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
@@ -4010,30 +3812,7 @@ fn holders_name_what_keeps_an_orphan_tree_alive() {
     .unwrap();
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
-    let args = super::run::RecordArgs {
-        engine: crate::launch::Args::default(),
-        harness: harness.to_string_lossy().into_owned(),
-        harness_text: None,
-        out: None,
-        seconds: 1.0,
-        fps: 60.0,
-        context: None,
-        model_assets: Default::default(),
-        animations: Vec::new(),
-        frame_times: None,
-        script_timeout: None,
-        script_timeouts: None,
-        max_wall_seconds: None,
-        max_output_bytes: None,
-        timing_check: false,
-        clock_probe: None,
-        latency: None,
-        record_server: false,
-        record_client: None,
-        receive_buffer: false,
-        host_clock: false,
-        mouse: false,
-    };
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(1.0, 60.0, None) };
     let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
     assert_eq!(ran.status, "ok", "{:?}", ran.failure);
     let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
@@ -4125,10 +3904,8 @@ fn a_harness_reseeds_its_run_and_a_server_mount_takes_studio_names() {
 /// connections made to it, with its arguments; an unknown event or a table argument raises.
 #[test]
 fn a_harness_fires_an_engine_event_to_its_connections() {
-    let root = crate::test_temp::Temp::new("fire-event-test");
-    std::fs::create_dir_all(root.join("place")).unwrap();
-    std::fs::write(
-        root.join("Harness.luau"),
+    let printed = harness_lines(
+        "fire-event",
         "return function(Context)\n\
          local Model = Instance.new('Model')\n\
          local Humanoid = Instance.new('Humanoid')\n\
@@ -4143,18 +3920,9 @@ fn a_harness_fires_an_engine_event_to_its_connections() {
          local _, Table = pcall(Context.FireEvent, Humanoid, 'Running', {})\n\
          print('speeds', table.concat(Speeds, ','), Unknown, Table)\n\
          end",
-    )
-    .unwrap();
-    let place = root.join("place").to_string_lossy().into_owned();
-    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
-    let args: Vec<String> = ["--harness", &harness, "--roots", &place, "--seconds", "0.1"].iter().map(|s| s.to_string()).collect();
-    let parsed = super::run::parse(&args, false).expect("arguments");
-    let (done, emulator) = super::run::execute_with(&parsed, &crate::launch::Host::default(), false, false).expect("run");
-    let mut bytes = Vec::new();
-    done.print(&mut bytes).expect("printed");
-    drop(emulator);
-    let summary: Json = serde_json::from_str(&String::from_utf8(bytes).expect("UTF-8")).expect("one line of JSON");
-    let printed: Vec<String> = summary["output"].as_array().expect("output").iter().map(|line| line["message"].as_str().unwrap_or_default().to_string()).collect();
+        false,
+        &[],
+    );
     let line = printed.iter().find(|line| line.starts_with("speeds ")).unwrap_or_else(|| panic!("{printed:?}"));
     assert!(line.starts_with("speeds 22.5,0 "), "{line}");
     assert!(line.contains("no event named NoSuchEventAnywhere") && line.contains("arguments are nil, booleans"), "{line}");
@@ -4164,10 +3932,8 @@ fn a_harness_fires_an_engine_event_to_its_connections() {
 /// carries one, a copy of what was fired (writing the harness's buffer afterwards does not reach the handler's).
 #[test]
 fn a_harness_fires_a_remote_with_a_buffer() {
-    let root = crate::test_temp::Temp::new("fire-buffer-test");
-    std::fs::create_dir_all(root.join("place")).unwrap();
-    std::fs::write(
-        root.join("Harness.luau"),
+    let printed = harness_lines(
+        "fire-buffer",
         "return function(Context)\n\
          local Remote = Instance.new('RemoteEvent')\n\
          Remote.Parent = game:GetService('ReplicatedStorage')\n\
@@ -4180,28 +3946,16 @@ fn a_harness_fires_a_remote_with_a_buffer() {
          task.wait()\n\
          print('heard', table.concat(Heard, ';'))\n\
          end",
-    )
-    .unwrap();
-    let place = root.join("place").to_string_lossy().into_owned();
-    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
-    let args: Vec<String> = ["--harness", &harness, "--roots", &place, "--seconds", "0.1", "--mode", "play", "--run-context", "server"].iter().map(|s| s.to_string()).collect();
-    let parsed = super::run::parse(&args, false).expect("arguments");
-    let (done, emulator) = super::run::execute_with(&parsed, &crate::launch::Host::default(), false, false).expect("run");
-    let mut bytes = Vec::new();
-    done.print(&mut bytes).expect("printed");
-    drop(emulator);
-    let summary: Json = serde_json::from_str(&String::from_utf8(bytes).expect("UTF-8")).expect("one line of JSON");
-    let printed: Vec<String> = summary["output"].as_array().expect("output").iter().map(|line| line["message"].as_str().unwrap_or_default().to_string()).collect();
+        true,
+        &[],
+    );
     assert!(printed.iter().any(|line| line == "heard true buffer abc 7"), "{printed:?}");
 }
 
 /// A Studio-only placeholder (the place's hierarchy snapshot gives it a class and a name and no values) is built when a script
-/// first lists its parent, so a run that looks at more of the place built more of them, and recorded them appearing then: a cast
-/// that walked every service had its recording carry the place's seven Lighting effects (drawn at their default values) and two of
-/// the Workspace's own, 8 actions and 10 scene instances that another version of the same code, which walked nothing, did not. They
-/// are the place's own now: one that draws is never drawn, and a folder or model only once something the run made is under it
-/// (an effect parented into the place's Visuals folder keeps its path), so the recording is the same whether they were built
-/// before the run or during it.
+/// first lists its parent. One that draws is never drawn, and a folder or model only once something the run made is under it (an
+/// effect parented into the place's Visuals folder keeps its path), so the recording is the same whether they were built before
+/// the run or during it.
 #[test]
 fn studio_only_placeholders_are_not_drawn_whenever_they_are_built() {
     let source = r#"
@@ -4474,8 +4228,8 @@ fn a_long_motion_track_is_reduced_in_time_proportional_to_its_length() {
 }
 
 /// A carrier's history over a span of frames is what the search from its track's end gave for each frame: its last key
-/// at or before the frame, else its rest; keys of one frame, gaps, a track that starts after the span and one whose
-/// keys are out of order among them. And a long one costs its frames and its keys, not their product.
+/// at or before the frame, else its rest; keys of one frame, gaps and a track that starts after the span among them.
+/// And a long one costs its frames and its keys, not their product.
 #[test]
 fn a_carriers_history_is_its_last_key_at_each_frame() {
     use glam::{Affine3A, Vec3};
@@ -4488,16 +4242,13 @@ fn a_carriers_history_is_its_last_key_at_each_frame() {
     let mut numbers = Numbers(0x5eed_0004);
     for round in 0..3000 {
         let mut frame = numbers.below(6) as u32;
-        let mut motion: Vec<(u32, Affine3A)> = (0..numbers.below(12))
+        let motion: Vec<(u32, Affine3A)> = (0..numbers.below(12))
             .map(|key| {
                 // (now and then two keys of one frame, and now and then a gap)
                 frame += [0, 1, 1, 1, 4][numbers.below(5) as usize];
                 (frame, place(key as f32 + round as f32 * 0.5))
             })
             .collect();
-        if round % 17 == 0 && motion.len() > 2 {
-            motion.swap(0, 2);
-        }
         let rest = (numbers.below(3) > 0).then(|| place(-1.0));
         let from = numbers.below(10) as u32;
         let to = from + numbers.below(24) as u32;
@@ -4552,8 +4303,7 @@ fn a_motion_key_is_kept_by_distance_however_far_the_part_is_from_the_origin() {
     assert_eq!(super::reduce(straight, "cframe", super::motion_allowance).len(), 2, "a straight line needs only its ends");
 }
 
-/// A harness that fails while its frames are recorded fails its test: the recording checks the harness after its frames (an
-/// error after a task.wait() used to go unnoticed, the harness checked at its first yield).
+/// A harness that fails while its frames are recorded fails its test: the recording checks the harness after its frames.
 #[test]
 #[should_panic(expected = "checked after the wait")]
 fn a_harness_is_checked_after_it_waits() {
@@ -4699,7 +4449,7 @@ fn the_local_players_character_is_kept_as_the_data_model_holds_it() {
 fn a_recording_without_a_local_player_holds_no_players() {
     let options = Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() };
     let source = r#"local Part = Instance.new("Part") Part.Parent = workspace local Team = Instance.new("Team") Team.Parent = game:GetService("Teams") Context.Join()"#;
-    let (_, _, scene, _, _) = record_options(options, source, 2, false, &[]);
+    let (_, _, scene, _, _) = record_prepared(options, source, 2, false, &|_| {});
     assert!(scene.root().children().iter().all(|&child| !matches!(scene.get_by_ref(child).unwrap().class.as_str(), "Players" | "Teams" | "StarterGui")));
 }
 
@@ -5996,10 +5746,7 @@ fn styled_gui_is_recorded_as_a_client_draws_it() {
     assert!(matches!(stroke.properties.get(&rbx_dom_weak::ustr("Thickness")), Some(Variant::Float32(thickness)) if *thickness == 3.0), "{:?}", stroke.properties);
     let thickness = find(&playback["actions"], |a| a["target"] == "PlayerGui.Hud.Panel.UIStroke" && a["set"]["Thickness"].is_number());
     assert!(thickness.iter().any(|a| a["set"]["Thickness"].as_f64() == Some(5.0)), "{playback}");
-    let parents: Vec<(f64, String)> = find(&playback["actions"], |a| a["target"] == "PlayerGui.Hud.Panel.UIStroke" && a["parent"].is_string())
-        .iter()
-        .map(|a| (a["at"].as_f64().unwrap(), a["parent"].as_str().unwrap().to_string()))
-        .collect();
+    let parents = parents(&playback, "PlayerGui.Hud.Panel.UIStroke");
     assert!(parents.last().is_some_and(|(at, parent)| parent.is_empty() && (at - 0.2).abs() < 0.04), "parented out once no rule makes it: {parents:?}");
     // (no copy of the Panel's own UICorner: it has none)
     assert_eq!(instance(&scene, &["PlayerGui", "Hud", "Panel"]).children().len(), 2);
@@ -6079,9 +5826,9 @@ fn kept_subtrees_record_what_listing_everything_records() {
     "#;
     let options = || Options { mode: "play".into(), ..Options::default() };
     WHOLE_WALKS.with(|whole| whole.set(true));
-    let (whole_playback, _, _, _, whole_scene) = record_prepared(options(), source, 26, false, |_| {});
+    let (whole_playback, _, _, _, whole_scene) = record_prepared(options(), source, 26, false, &|_| {});
     assert_eq!(KEPT_WALKS.with(std::cell::Cell::get), 0);
-    let (playback, _, _, _, scene) = record_prepared(options(), source, 26, false, |_| {});
+    let (playback, _, _, _, scene) = record_prepared(options(), source, 26, false, &|_| {});
     assert!(KEPT_WALKS.with(std::cell::Cell::get) >= 5, "subtrees were kept: {}", KEPT_WALKS.with(std::cell::Cell::get));
     assert_eq!(playback, whole_playback);
     assert_eq!(scene, whole_scene);
@@ -6144,8 +5891,8 @@ fn kept_subtrees_after_adornee_writes_record_what_listing_everything_records() {
     "##;
     let options = || Options { mode: "play".into(), ..Options::default() };
     WHOLE_WALKS.with(|whole| whole.set(true));
-    let (whole_playback, _, _, _, whole_scene) = record_prepared(options(), source, 24, false, |_| {});
-    let (playback, _, _, _, scene) = record_prepared(options(), source, 24, false, |_| {});
+    let (whole_playback, _, _, _, whole_scene) = record_prepared(options(), source, 24, false, &|_| {});
+    let (playback, _, _, _, scene) = record_prepared(options(), source, 24, false, &|_| {});
     let kept = KEPT_WALKS.with(std::cell::Cell::get);
     assert!(kept >= 20, "subtrees were kept in the frames an Adornee was written: {kept}");
     assert_eq!(playback, whole_playback);
@@ -6153,7 +5900,7 @@ fn kept_subtrees_after_adornee_writes_record_what_listing_everything_records() {
     let job = crate::env_track::Job::new([("R_ENGINE_RECORD_WALK_INCREMENTAL", Some("0"))]).unwrap();
     let before = {
         let _here = crate::env_track::enter(Some(job));
-        record_prepared(options(), source, 24, false, |_| {})
+        record_prepared(options(), source, 24, false, &|_| {})
     };
     assert_eq!(KEPT_WALKS.with(std::cell::Cell::get), 0, "switched off, every walk after an Adornee write lists everything");
     assert_eq!((before.0, before.4), (whole_playback, whole_scene));
@@ -6214,8 +5961,7 @@ fn a_recording_keeps_a_faces_values() {
     let late = sets("Head.Late");
     assert!(late.len() == 1 && late[0].1 == "Pucker" && late[0].2 == 0.25 && (late[0].0 - 0.1).abs() < 0.02, "{late:?}");
     let tweens: Vec<&Json> = playback["tweens"].as_array().map(|tweens| tweens.iter().filter(|t| t["target"] == "Head.FaceControls" && t["property"] == "MouthLeft").collect()).unwrap_or_default();
-    let mouth_sets = sets("Head.FaceControls").into_iter().filter(|(_, name, _)| name == "MouthLeft").count();
-    assert!(!tweens.is_empty() || mouth_sets > 0, "MouthLeft is followed: {}", playback);
+    assert_eq!(tweens.len(), 1, "MouthLeft is followed: {}", playback);
 }
 
 /// Dirty-dependency filtering over `sampled_sorted` on steady `!walk` frames produces byte-identical

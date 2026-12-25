@@ -155,13 +155,6 @@ fn every_registered_callback_and_the_appended_trampoline_stay_host_work() -> mlu
     let trampoline_function = lua.create_function(|lua, ()| -> mlua::Result<Table> { lua.create_sequence_from([999]) })?;
     let trampoline = call(&lua, &driver, &trampoline_function)?;
     assert_eq!(trampoline.value, 999);
-    println!(
-        "host callbacks: {} checked twice, {} misclassified calls; first {:?}; trampoline {:?}",
-        callbacks.len(),
-        misclassified.len(),
-        misclassified.first(),
-        trampoline.work,
-    );
 
     // The counters are live: an unregistered callback making the same table must pay the library allocation.
     let unregistered = host_closure(&lua, host::<UNREGISTERED_INDEX>)?;

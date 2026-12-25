@@ -6,9 +6,8 @@ use rustc_hash::FxHashSet;
 
 /// What cameras hold beyond their properties (`State::cameras`): the roll SetRoll gave a camera, float32. A CFrame write keeps
 /// it; CameraType leaving Scriptable drops it (measured: Fixed and back to Scriptable reads 0). Also the field of view a
-/// DiagonalFieldOfView or MaxAxisFieldOfView write left in radians, Interpolate's tweens, the parts the spatial index has
-/// not taken in yet, the Workspace's and each WorldModel's (camera_fov.rs, camera_moves.rs), and the stack the hierarchy hook
-/// keeps between its runs.
+/// DiagonalFieldOfView or MaxAxisFieldOfView write left in radians, Interpolate's tweens (camera_fov.rs, camera_moves.rs), and
+/// the stack the hierarchy hook keeps between its runs.
 #[derive(Default)]
 pub struct Cameras {
     #[doc(hidden)]

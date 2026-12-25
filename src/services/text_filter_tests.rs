@@ -1,17 +1,9 @@
 //! The text filter (text_filter.rs): who may ask it, what it answers and refuses, that a result is a client's, and that each call that
 //! filters nothing reports itself. Measured rules: tools/parity/probes/text_filter.luau, loopback/text_filter_players.luau.
 
-#[allow(unused_imports)]
-use r_engine::lua::globals::CallInSync as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
-
-use crate::{
-    Engine, Options, RunContext,
-    lua::{self as engine_lua, globals::CallOutcome},
-    scheduler,
-};
+use crate::{Engine, Options, RunContext, test_script};
 
 fn play() -> Options {
     Options { mode: "play".into(), ..Options::default() }
@@ -25,27 +17,11 @@ fn server() -> Options {
 /// emulated ("member count"). A script error fails the test.
 #[inline(never)]
 fn run(options: Options, source: &str) -> (Vec<String>, Vec<String>) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let (lua, engine) = test_script::start(options);
+    let env = test_script::environment(&lua, &engine);
     env.raw_set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
     // (its players load no characters: a character's lines are no filter's)
-    let function = lua.load(format!("{TRY}game:GetService('Players').CharacterAutoLoads = false\n{source}\nprint('done')")).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-        panic!("test script failed: {message}");
-    }
-    let now = engine.state.borrow().sched.now;
-    scheduler::run_until(&lua, &engine, now + 2.0).unwrap();
-    if let Err(message) = call.finish(&lua, &engine) {
-        panic!("test script failed: {message}");
-    }
+    test_script::run_script_in(&lua, &engine, &format!("{TRY}game:GetService('Players').CharacterAutoLoads = false\n{source}\nprint('done')"), env, 2.0);
     let (lines, missing) = outcome(&engine);
     assert_eq!(lines.last().map(String::as_str), Some("print: done"), "{lines:?}");
     (lines, missing)

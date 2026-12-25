@@ -16,7 +16,7 @@ use std::path::Path;
 
 use serde_json::Value as Json;
 
-use crate::{launch::Host, record::run};
+use crate::test_harness::{cache_tones, record_harness, scratch};
 
 /// The tones a harness can name, as `rbxassetid://<id>`: the file and its id in the cache (2 s and 0.5 s)
 const TONES: [(&str, u64); 2] = [("two_44k_mono.ogg", 9100000007), ("half_44k_mono.ogg", 9100000006)];
@@ -37,37 +37,14 @@ local function New(Id, Name, Parent)
 end
 "#;
 
-/// A run's repository: the tones in its download cache, an empty project.
-fn scratch(name: &str) -> crate::test_temp::Temp {
-    let dir = crate::test_temp::Temp::new(name);
-    std::fs::create_dir_all(dir.join("empty")).unwrap();
-    let cache = crate::state_dir(&dir).join("sounds");
-    std::fs::create_dir_all(&cache).unwrap();
-    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sounds");
-    for (file, id) in TONES {
-        std::fs::copy(data.join(file), cache.join(id.to_string())).unwrap();
-    }
-    dir
-}
-
-/// Records the harness file `source` for `seconds` (offline, `extra` words after), returning events.json's text and the summary.
+/// Records the harness file `source` for `seconds` (offline, `extra` words after) with the tones in the download cache and an empty
+/// project, returning events.json's text and the summary.
 fn record_file(name: &str, source: &str, seconds: f64, extra: &[&str]) -> (String, Json) {
-    let dir = scratch(name);
-    let harness = dir.join("Sounds.luau");
-    std::fs::write(&harness, source).unwrap();
-    let out = dir.join("out");
-    let mut words: Vec<String> = [
-        "--harness", &harness.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline",
-        "--seconds", &seconds.to_string(), "--out", &out.to_string_lossy(),
-    ]
-    .iter()
-    .map(|text| text.to_string())
-    .collect();
-    words.extend(extra.iter().map(|text| text.to_string()));
-    let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
-    let events = std::fs::read_to_string(out.join("events.json")).unwrap();
-    assert_eq!(summary["status"], "ok", "{summary}");
-    (events, summary)
+    let dir = scratch(&format!("sound-log-{name}"));
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    cache_tones(&dir, &TONES);
+    record_harness(&dir, "Sounds.luau", source, &empty, seconds, extra)
 }
 
 /// Records a client's harness body (the prelude's helpers in scope).

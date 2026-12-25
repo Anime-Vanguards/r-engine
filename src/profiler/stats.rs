@@ -23,25 +23,17 @@ pub const SLOWED: f64 = 1.15;
 /// run was slowed has a level above the rest, and its runs stay; a run above [`SLOWED`] times its expectation is left out.
 /// `arms[k][r]` is arm k's figure in round r, None where it did not run or failed.
 pub fn unslowed(arms: &[Vec<Option<f64>>]) -> Vec<Vec<Option<f64>>> {
-    let median = |values: &mut Vec<f64>| -> f64 {
-        if values.is_empty() {
-            return 0.0;
-        }
-        crate::sort::by(values, f64::total_cmp);
-        let middle = values.len() / 2;
-        if values.len() % 2 == 1 { values[middle] } else { (values[middle - 1] + values[middle]) / 2.0 }
-    };
     let logs: Vec<Vec<Option<f64>>> = arms.iter().map(|arm| arm.iter().map(|value| value.filter(|value| *value > 0.0 && value.is_finite()).map(f64::ln)).collect()).collect();
     let rounds = arms.iter().map(Vec::len).max().unwrap_or(0);
     let (mut arm_level, mut round_level) = (vec![0.0f64; arms.len()], vec![0.0f64; rounds]);
     for _ in 0..10 {
         for (k, row) in logs.iter().enumerate() {
-            let mut left: Vec<f64> = row.iter().enumerate().filter_map(|(r, value)| Some((*value)? - arm_level[k] - round_level[r])).collect();
-            arm_level[k] += median(&mut left);
+            let left: Vec<f64> = row.iter().enumerate().filter_map(|(r, value)| Some((*value)? - arm_level[k] - round_level[r])).collect();
+            arm_level[k] += quantile(&left, 0.5).unwrap_or(0.0);
         }
         for (r, level) in round_level.iter_mut().enumerate() {
-            let mut left: Vec<f64> = logs.iter().enumerate().filter_map(|(k, row)| Some(row.get(r).copied().flatten()? - arm_level[k] - *level)).collect();
-            *level += median(&mut left);
+            let left: Vec<f64> = logs.iter().enumerate().filter_map(|(k, row)| Some(row.get(r).copied().flatten()? - arm_level[k] - *level)).collect();
+            *level += quantile(&left, 0.5).unwrap_or(0.0);
         }
     }
     arms.iter()

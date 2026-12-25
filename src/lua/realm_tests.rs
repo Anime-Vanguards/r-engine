@@ -6,8 +6,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
-#[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -109,7 +107,7 @@ fn a_threads_vm_is_read_with_the_stack_left_as_it_was() {
         unsafe {
             lua.exec_raw::<()>("sentinel", |state| {
                 let top = ffi::lua_gettop(state);
-                got.set(Some(vms::thread_vm_raw(state, thread.state(), Some(engine))));
+                got.set(Some(vms::thread_vm_raw(state, thread.state(), engine)));
                 assert_eq!(ffi::lua_gettop(state), top, "{name}: thread_vm_raw's stack");
                 assert_eq!(ffi::lua_type(state, -1), ffi::LUA_TSTRING, "{name}: the value below");
                 ffi::lua_settop(state, 0);
@@ -154,7 +152,7 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
             let top = unsafe { ffi::lua_gettop(lua.state()) };
             let vm = super::actors::caller_vm(lua);
             assert_eq!(unsafe { ffi::lua_gettop(lua.state()) }, top, "actors::caller_vm's stack");
-            Ok(super::vms::to_lua(vm.unwrap_or(Vm::Game)))
+            super::vms::to_lua(lua, vm.unwrap_or(Vm::Game))
         })
         .unwrap();
     for (name, env, realm) in cases {
@@ -169,7 +167,7 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
                     let top = ffi::lua_gettop(state);
                     let vm = super::builtins::caller_vm_from_stack(state, game_meta);
                     assert_eq!(ffi::lua_gettop(state), top, "caller_vm_from_stack's stack");
-                    super::builtins::push_caller(state, Some(&*api), true, true);
+                    super::builtins::push_caller(state, &api, true, true);
                     assert_eq!(ffi::lua_gettop(state), top + 2, "push_caller pushes the script and the realm");
                     assert_eq!(ffi::lua_type(state, top), ffi::LUA_TSTRING, "the value below");
                     record.borrow_mut().push((vm, ffi::lua_type(state, -2), ffi::lua_type(state, -1)));
@@ -207,8 +205,7 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
 /// (lua/builtins.rs push_calling_env), told by the mark the engine gives its own Luau as it loads it (cost.rs engine_luau), never
 /// by an environment a script's function can have too: a script's function in the VM's globals, in the builtins table or in a game
 /// environment is a caller of its own, so the harness's function that called it lends it nothing; the engine's own Luau between
-/// them is passed over whatever its environment. Before, a function in the VM's globals was taken for the engine's and passed
-/// over, the harness's function above it found, and the require was the harness's.
+/// them is passed over whatever its environment.
 #[test]
 fn the_requiring_code_is_the_nearest_that_is_not_the_engines_own() {
     let emulator = emulator();
@@ -232,7 +229,7 @@ fn the_requiring_code_is_the_nearest_that_is_not_the_engines_own() {
         let api = api.clone();
         PROBE.with(|cell| {
             *cell.borrow_mut() = Some(Box::new(move |state| unsafe {
-                super::builtins::push_caller(state, Some(&*api), true, true);
+                super::builtins::push_caller(state, &api, true, true);
                 record.set(Some(ffi::lua_type(state, -1)));
                 ffi::lua_pop(state, 2);
             }))
@@ -303,7 +300,7 @@ fn the_realm_table_lives_and_goes_with_its_luau_state() {
 
 /// An Actor VM's key is all of its 64 bits wherever the state holds it (lua/vms.rs actor_key_value): two Actors whose keys differ
 /// past 2^53 (2^53 and 2^53 + 1: a slot's generation of 2^21 already reaches there) keep their own realm in the realm table, in a
-/// thread's VM and in the realm a require is made in. Before, a key was a Luau number: 2^53 + 1 read as 2^53.
+/// thread's VM and in the realm a require is made in.
 #[test]
 fn an_actors_whole_key_is_kept_past_two_to_the_fifty_three() {
     let emulator = emulator();
@@ -328,14 +325,14 @@ fn an_actors_whole_key_is_kept_past_two_to_the_fifty_three() {
         let thread = lua.create_thread(lua.create_function(|_, ()| Ok(())).unwrap()).unwrap();
         crate::scripts::set_thread(lua, &thread, Some(&env), 0);
         // SAFETY: `thread` is a live thread of the VM, not running
-        let vm = unsafe { lua.exec_raw::<()>((), |state| got.set(Some((vms::thread_vm_raw(state, thread.state(), Some(engine)), false)))) };
+        let vm = unsafe { lua.exec_raw::<()>((), |state| got.set(Some((vms::thread_vm_raw(state, thread.state(), engine), false)))) };
         vm.unwrap();
         assert_eq!(got.get(), Some((Vm::Actor(key), false)), "the thread's VM, key {key}");
         let pushed: std::rc::Rc<RefCell<Option<(Vm, bool)>>> = Default::default();
         let (record, api) = (pushed.clone(), api.clone());
         PROBE.with(|cell| {
             *cell.borrow_mut() = Some(Box::new(move |state| unsafe {
-                super::builtins::push_caller(state, Some(&*api), false, true);
+                super::builtins::push_caller(state, &api, false, true);
                 // (the realm value pushed, as prelude.luau Require hands it to RequireBegin: lua/modules.rs realm_of reads it)
                 let realm = match ffi::lua_type(state, -1) {
                     ffi::LUA_TSTRING => {

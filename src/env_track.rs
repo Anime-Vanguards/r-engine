@@ -45,12 +45,6 @@ macro_rules! keys {
 // One key a line, in name order (a new switch is a new line: merges of two new switches never conflict).
 keys! {
     R_ENGINE_AERO,
-    R_ENGINE_AERO_SHIELD,
-    R_ENGINE_AERO_SHIELD_LAG,
-    R_ENGINE_ALIGN_RESPONSE_FLOOR,
-    R_ENGINE_ANCHORED_FIRST_FRAME,
-    R_ENGINE_ANIM_CONSTRAINT_READS,
-    R_ENGINE_AUTO_OWNER_DISTANCE,
     R_ENGINE_CLIENT_PROFILE,
     R_ENGINE_DENSE_MOTION,
     R_ENGINE_DESTROY_CONSTRAINT_PASS,
@@ -60,7 +54,6 @@ keys! {
     R_ENGINE_GUI_LAYOUT,
     R_ENGINE_HOST_BACKSTOP,
     R_ENGINE_HUMANOID_PAIRED_TRANSLATION,
-    R_ENGINE_HUMANOID_STEADY,
     R_ENGINE_HUMANOID_WALK,
     R_ENGINE_LAZY_LOAD,
     R_ENGINE_LEGACY_WELDED_MASS,
@@ -94,12 +87,10 @@ keys! {
     R_ENGINE_RECORD_GUI_PROPS,
     R_ENGINE_RECORD_WALK_INCREMENTAL,
     R_ENGINE_REGROUP_ONCE,
-    R_ENGINE_RESIZE_OVERLAP,
     R_ENGINE_ROTATE_HINGE,
     R_ENGINE_SCRIPT_TIMEOUT,
     R_ENGINE_SNAPSHOT_SHARE_PLAN,
     R_ENGINE_STANDBY_COMPACT,
-    R_ENGINE_TERRAIN_VOXELS,
     R_ENGINE_TIMING_CHECK,
     R_ENGINE_TIMING_PROBES,
     R_ENGINE_TURN_ABOUT_OFFSET,
@@ -136,7 +127,6 @@ keys! {
     R_INTERFACE_REAL_CLOCK,
     R_INTERFACE_ROBLOX_CONTENT,
     R_INTERFACE_ROTATION_CLIPPING,
-    R_INTERFACE_SCREEN_UISCALE,
     R_INTERFACE_VERBOSE,
 }
 
@@ -149,8 +139,6 @@ pub const PROCESS: &[&str] = &[
     "R_ENGINE_ASSET_WORKER",
     "R_ENGINE_ASSET_WORKER_ARGS",
     "R_ENGINE_ASSET_WORKER_ERROR",
-    "R_ENGINE_BATCH_STREAM",
-    "R_ENGINE_BYTECODE_CACHE",
     "R_ENGINE_CALIBRATE_SESSIONS",
     "R_ENGINE_CLIENT_PROFILE_TEST_CHILD",
     "R_ENGINE_CLIP_WARM",
@@ -159,7 +147,6 @@ pub const PROCESS: &[&str] = &[
     "R_ENGINE_HOST_TOKEN",
     "R_ENGINE_HW_COUNTERS",
     "R_ENGINE_HW_PIN",
-    "R_ENGINE_JOB_PARALLEL_TOKENS",
     "R_ENGINE_LAUNCH_PROFILE_CHILD",
     "R_ENGINE_MODSTORE_FROZEN_CHILD",
     "R_ENGINE_MODSTORE_HOLD_LOCK",
@@ -319,9 +306,6 @@ fn note(here: &Here, key: Key) {
 /// `f` of the thread's job's own value of `key` (`Some`: set, or unset) or of `None` (the process's is the value), `key` noted
 /// as read
 fn job_value<R>(key: Key, f: impl FnOnce(Option<Option<&OsStr>>) -> R) -> R {
-    if crate::testing::on() {
-        READS_HERE.with(|count| count.set(count.get() + 1));
-    }
     let (word, bit) = key.word_bit();
     let mut f = Some(f);
     let own = HERE.try_with(|here| {
@@ -468,14 +452,4 @@ pub fn adopt(job: Option<&Arc<Job>>) {
             here.overridden.set(job.map_or([0; WORDS], |job| job.overridden()));
         }
     });
-}
-
-thread_local! {
-    static READS_HERE: Cell<u64> = const { Cell::new(0) };
-}
-
-/// How many switch reads this thread made (tests: what the reads cost a job)
-#[doc(hidden)]
-pub fn reads_here() -> u64 {
-    READS_HERE.with(Cell::get)
 }

@@ -28,7 +28,7 @@
 //! ones; the other five differ in the rotation's last bits (up to 3e-7: a client's own frames of those parts differ from what their
 //! CFrame reads), the position matching on all 21.
 
-use lune_roblox::datatypes::types::float32 as f32m;
+use lune_roblox::datatypes::types::float32::{self as f32m, column};
 
 /// What JoinToOutsiders reads of a part: its stored frame (rotation rows, position), half its size and its shape.
 #[derive(Clone, Copy, Debug)]
@@ -100,10 +100,6 @@ const CLOSE: f32 = 0.01;
 /// the shallowest that joins 0.0999999419, both below 0.1)
 const OVERLAP: f32 = 0.1 - 1e-7;
 
-fn column(rot: &f32m::Rot, axis: usize) -> [f32; 3] {
-    f32m::column(rot, axis)
-}
-
 /// A point of `body` given in its own frame, in the world (CFrame * Vector3, float32)
 fn to_world(body: &Body, local: [f32; 3]) -> [f32; 3] {
     let rotated = f32m::mat_vec(&body.rot, local);
@@ -117,13 +113,8 @@ fn face_centre(body: &Body, face: Face) -> [f32; 3] {
     centre
 }
 
-/// The face of `listed` that touches `other` (both [`Body`]), if one does: aligned axes, opposite normals, an overlap of more
-/// than [`OVERLAP`] along every edge's normal, and the listed face within [`CLOSE`] of the other's plane over the overlap.
-pub fn touching(listed: &Body, other: &Body) -> Option<Face> {
-    touching_faces(listed, other).map(|(face, _)| face)
-}
-
-/// [`touching`]'s face of `listed` and the face of `other` it touches.
+/// The face of `listed` that touches `other` and the face of `other` it touches, if one does: aligned axes, opposite normals, an
+/// overlap of more than [`OVERLAP`] along every edge's normal, and the listed face within [`CLOSE`] of the other's plane over it.
 pub fn touching_faces(listed: &Body, other: &Body) -> Option<(Face, Face)> {
     if !has_faces(listed.shape) || !has_faces(other.shape) {
         return None;
@@ -160,7 +151,7 @@ fn matched(listed: &Body, other: &Body) -> Option<[(usize, f32); 3]> {
     Some(matched)
 }
 
-/// Whether `listed`'s axes line up with `other`'s ([`ALIGNED`]), both having faces: the first of [`touching`]'s tests.
+/// Whether `listed`'s axes line up with `other`'s ([`ALIGNED`]), both having faces: the first of [`touching_faces`]'s tests.
 pub fn aligned(listed: &Body, other: &Body) -> bool {
     has_faces(listed.shape) && has_faces(other.shape) && matched(listed, other).is_some()
 }

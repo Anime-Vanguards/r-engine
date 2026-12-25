@@ -112,7 +112,7 @@ kept) and every client or paired probe with no expected file is shown as unmeasu
 gate (`cargo test --test parity`) still runs them as regression checks. Their lines are no evidence of what Roblox does, so
 `run.mjs` says so under each one that differs: don't change r-engine to match them, record the probe in Studio first. A
 recording by our own automation tool counts only when its `# captured:` line is 2026-12-17 or later.
-A paired probe with no expected file fails that gate, and
+A client or server probe without an expected file is not run by the gate. A paired probe with no expected file fails that gate, and
 `run.mjs --loopback` too, naming the file: it lands with its recording, not before it.
 
 A client or paired probe that another one asks in a way that can be recorded says so in a comment of its own,
@@ -152,11 +152,3 @@ them is compared (`studio_close_profile`).
 - The play client's player prints as `Player` with user ID 0, as r-engine's does: no account name or ID goes into an expected file.
 
 A capture may only come from an unmodified Studio, run and signed in normally, through its documented scripting and plugin APIs ([CONTRIBUTING.md](../../CONTRIBUTING.md#measuring-against-studio)). The one exception is the recordings maintainers make with our own automation tool ([Sources](../../CONTRIBUTING.md#sources)). Those are made outside this runner, which still refuses a command that names a simulator.
-
-## Probes out of the gate
-
-A probe without an expected file is not run by the gate. These are out until their expected files can be recorded in Studio:
-
-- `style_motion`, `style_timing` (client and server): they read transition values a fixed number of frames after a change and assume a client steps 1/60 s. A Studio play client steps at its own frame rate (about four times that on the recording machine), so even the lines that agree across sessions follow the frame rate. They come back once they compare each frame against the time it really took.
-- `deferred_chains` (client and server): rewritten to print each chain up to its last step, without the frame marks after it, which counted how many frames four waits took. Back with its first Studio recording.
-- `style_nesting` (client): its sessions disagree on when one selector's match shows; it comes back recorded in four sessions, keeping the lines all of them print alike.

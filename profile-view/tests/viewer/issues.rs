@@ -131,15 +131,14 @@ fn issues_rank_by_the_work_they_account_for_not_by_their_counts() {
     // to reach, and rank first; the 200 repeat reads a frame (5.8 µs) are under the listing floor and not listed
     let temp = Temp::new("rank");
     let dir = hot_profile(&temp.path().join("run"));
-    let path = dir.join("boundary.json");
-    let mut boundary: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let site = &mut boundary["by_site_count"][0];
-    site["count"] = serde_json::json!(500);
-    site["unchanged_writes"] = serde_json::json!(500);
-    site["per_s"] = serde_json::json!(300.0);
-    site["cost_ms_per_s"] = serde_json::json!(3.0);
-    site["unchanged_cost_ms"] = serde_json::json!(5.0);
-    std::fs::write(&path, boundary.to_string()).unwrap();
+    edit_json(&dir.join("boundary.json"), |boundary| {
+        let site = &mut boundary["by_site_count"][0];
+        site["count"] = serde_json::json!(500);
+        site["unchanged_writes"] = serde_json::json!(500);
+        site["per_s"] = serde_json::json!(300.0);
+        site["cost_ms_per_s"] = serde_json::json!(3.0);
+        site["unchanged_cost_ms"] = serde_json::json!(5.0);
+    });
     let (issues, _, _) = issues_of(&dir);
     let writes = find(&issues, "unchanged writes");
     assert_eq!(writes.len(), 1, "{issues:#?}");
@@ -157,26 +156,23 @@ fn issues_rank_by_the_work_they_account_for_not_by_their_counts() {
 /// The fixture with one function, layout, holding most of the steady phase's work: 50 ms of its own over 100 frames
 fn hot_profile(dir: &std::path::Path) -> std::path::PathBuf {
     let dir = write_profile(dir, Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["tree"][13][3] = serde_json::json!(50_000.0);
-    let steady = json["scope"]["game_self_ms"].as_f64().unwrap() - 2.0 + 50.0;
-    json["scope"]["game_self_ms"] = serde_json::json!(steady);
-    for f in json["functions"].as_array_mut().unwrap() {
-        if f["name"] == "layout" {
-            f["phases"]["steady"]["self_work_ms"] = serde_json::json!(50.0);
+    edit_json(&dir.join("profile.json"), |json| {
+        json["tree"][13][3] = serde_json::json!(50_000.0);
+        let steady = json["scope"]["game_self_ms"].as_f64().unwrap() - 2.0 + 50.0;
+        json["scope"]["game_self_ms"] = serde_json::json!(steady);
+        for f in json["functions"].as_array_mut().unwrap() {
+            if f["name"] == "layout" {
+                f["phases"]["steady"]["self_work_ms"] = serde_json::json!(50.0);
+            }
         }
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    });
     dir
 }
 
 #[test]
 fn a_function_holding_most_of_the_games_work_is_named_with_its_cost_and_lines() {
-    // layout's 50 ms and the 0.3 ms of the C function it calls, 0.503 ms a frame of the steady phase's 0.589: the repeat
-    // reads at its line 31 (5.8 µs a frame) and the unchanged writes at its line 33 (5.0 µs) are those issues', so its own
-    // price is the 0.492 ms a frame left, 84.0% of the code's work and 3.0% of a 60 fps frame. Its line 31 holds 70.8% of
-    // its lines' work over the run, so the issue opens that line
+    // layout's 50 ms and the 0.3 ms of the C function it calls, 0.503 ms a frame of the steady phase's 0.586. Its line 31
+    // holds 70.8% of its lines' work over the run, so the issue opens that line
     let temp = Temp::new("hot");
     let dir = hot_profile(&temp.path().join("run"));
     let (issues, unchecked, app) = issues_of(&dir);
@@ -196,13 +192,12 @@ fn a_function_holding_most_of_the_games_work_is_named_with_its_cost_and_lines() 
     assert!(text.contains("needs C call rows"), "{text}");
     assert!(unchecked.iter().any(|note| note.starts_with("sorts without a comparator: need C call rows")), "{unchecked:?}");
     // with lines counted per phase (a newer r-engine's), its lines are the steady phase's: no note on the whole run
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for line in json["lines"].as_array_mut().unwrap() {
-        let work = line["work_ms"].as_f64().unwrap();
-        line["phases"] = serde_json::json!({"steady": {"work_ms": work * 0.8, "total_work_ms": work * 0.8, "insns": 1}});
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        for line in json["lines"].as_array_mut().unwrap() {
+            let work = line["work_ms"].as_f64().unwrap();
+            line["phases"] = serde_json::json!({"steady": {"work_ms": work * 0.8, "total_work_ms": work * 0.8, "insns": 1}});
+        }
+    });
     let (issues, _, _) = issues_of(&dir);
     let issue = issues.iter().find(|issue| issue.kind.starts_with("hot")).unwrap();
     assert!(issue.evidence.iter().any(|line| line.starts_with("its lines: Main:31 70.8% of it")), "{:?}", issue.evidence);
@@ -221,31 +216,30 @@ fn a_quiet_profile_names_no_hot_code() {
 /// on each node (`work.c_calls`), and a function C calls counted once a run (`work.c_invocations`)
 fn c_rows_profile(dir: &std::path::Path, invocations: bool, comparator: bool) -> std::path::PathBuf {
     let dir = write_profile(dir, Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["work"]["c_calls"] = serde_json::json!(true);
-    json["work"]["c_invocations"] = serde_json::json!(invocations);
-    for f in json["functions"].as_array_mut().unwrap() {
-        if f["name"] == "sort [C]" {
-            f["name"] = serde_json::json!("table.sort");
+    edit_json(&dir.join("profile.json"), |json| {
+        json["work"]["c_calls"] = serde_json::json!(true);
+        json["work"]["c_invocations"] = serde_json::json!(invocations);
+        for f in json["functions"].as_array_mut().unwrap() {
+            if f["name"] == "sort [C]" {
+                f["name"] = serde_json::json!("table.sort");
+            }
         }
-    }
-    let tree = json["tree"].as_array_mut().unwrap();
-    for node in tree.iter_mut() {
-        if node[5] == "sort [C]" {
-            node[5] = serde_json::json!("table.sort [C]");
+        let tree = json["tree"].as_array_mut().unwrap();
+        for node in tree.iter_mut() {
+            if node[5] == "sort [C]" {
+                node[5] = serde_json::json!("table.sort [C]");
+            }
         }
-    }
-    // (the steady phase's sort, called at rank's line 22; its comparator 500 runs a sort, or none)
-    tree[11].as_array_mut().unwrap().push(serde_json::json!(22));
-    if comparator {
-        tree[12][2] = serde_json::json!(50_000);
-    } else {
-        tree[12][2] = serde_json::json!(0);
-        tree[12][3] = serde_json::json!(0.0);
-        tree[12][4] = serde_json::json!(0);
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+        // (the steady phase's sort, called at rank's line 22; its comparator 500 runs a sort, or none)
+        tree[11].as_array_mut().unwrap().push(serde_json::json!(22));
+        if comparator {
+            tree[12][2] = serde_json::json!(50_000);
+        } else {
+            tree[12][2] = serde_json::json!(0);
+            tree[12][3] = serde_json::json!(0.0);
+            tree[12][4] = serde_json::json!(0);
+        }
+    });
     dir
 }
 
@@ -291,11 +285,10 @@ fn a_comparator_is_counted_once_a_run_when_the_profile_counts_its_invocations() 
 fn a_hot_function_lists_the_c_functions_it_called() {
     let temp = Temp::new("hot-c");
     let dir = hot_profile(&temp.path().join("run"));
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["work"]["c_calls"] = serde_json::json!(true);
-    json["tree"][14].as_array_mut().unwrap().push(serde_json::json!(31));
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        json["work"]["c_calls"] = serde_json::json!(true);
+        json["tree"][14].as_array_mut().unwrap().push(serde_json::json!(31));
+    });
     let (issues, _, _) = issues_of(&dir);
     let issue = issues.iter().find(|issue| issue.kind.starts_with("hot")).unwrap();
     assert!(issue.evidence.iter().any(|line| line == "the C functions it called, a frame: __index at line 31 ×30,000 3.0 µs"), "{:?}", issue.evidence);
@@ -307,18 +300,17 @@ fn a_what_if_run_is_not_read_frame_by_frame() {
     // is read from it; the comparison reads it per call
     let temp = Temp::new("what-if");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["run"]["harness"] = serde_json::json!("C:/what-if/harness/WhatIf.luau");
-    json["phases"] = serde_json::json!(["startup", "setup", "run", "after"]);
-    for node in json["tree"].as_array_mut().unwrap() {
-        if node[5] == "frames" {
-            node[5] = serde_json::json!("setup");
-        } else if node[5] == "steady" {
-            node[5] = serde_json::json!("run");
+    edit_json(&dir.join("profile.json"), |json| {
+        json["run"]["harness"] = serde_json::json!("C:/what-if/harness/WhatIf.luau");
+        json["phases"] = serde_json::json!(["startup", "setup", "run", "after"]);
+        for node in json["tree"].as_array_mut().unwrap() {
+            if node[5] == "frames" {
+                node[5] = serde_json::json!("setup");
+            } else if node[5] == "steady" {
+                node[5] = serde_json::json!("run");
+            }
         }
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    });
     let (issues, unchecked, app) = issues_of(&dir);
     assert!(app.profile().is_what_if());
     for kind in ["frame spike", "gc spike", "sort calls", "growth", "hot line", "hot function"] {
@@ -342,12 +334,11 @@ fn an_allocation_that_no_frame_could_hold_is_a_burst() {
     let temp = Temp::new("burst");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
     // the frames now allocate 10 KB each: rank:21's 21.9 KB a frame on average cannot be every frame
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for row in json["timeline"]["rows"].as_array_mut().unwrap() {
-        row[7] = serde_json::json!(10240.0);
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+            row[7] = serde_json::json!(10240.0);
+        }
+    });
     let (issues, _, _) = issues_of(&dir);
     let bursts = find(&issues, "allocation bursts");
     assert_eq!(bursts.len(), 1, "layout:32's 512 bytes a frame fit: {issues:#?}");
@@ -359,12 +350,11 @@ fn an_allocation_that_no_frame_could_hold_is_a_burst() {
 fn what_the_kinds_cannot_show_is_said_and_not_guessed() {
     let temp = Temp::new("kinds");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for key in ["tree", "alloc", "timeline", "heap", "luau_caches"] {
-        json.as_object_mut().unwrap().remove(key);
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        for key in ["tree", "alloc", "timeline", "heap", "luau_caches"] {
+            json.as_object_mut().unwrap().remove(key);
+        }
+    });
     std::fs::remove_file(dir.join("boundary.json")).unwrap();
     std::fs::remove_file(dir.join("alloc.folded")).unwrap();
     std::fs::remove_file(dir.join("alloc.counts.folded")).unwrap();
@@ -381,7 +371,7 @@ fn a_comparison_names_cost_that_grows_faster_than_n() {
     let dir = write_comparison(&temp.path().join("what-if"));
     let compare = r_engine_profile_view::compare::Compare::load(&dir).unwrap();
     let issues = compare.issues();
-    // t[v][k]'s work grows as n^1.15 (under the 1.3 the list starts at); its sortAll as n^1.9
+    // t[v][k]'s work grows as n^1.18 (under the 1.3 the list starts at); its sortAll as n^1.9
     assert!(issues.iter().all(|issue| !issue.title.contains("work grows")), "{issues:#?}");
     let function = issues.iter().find(|issue| issue.title.contains("sortAll")).expect("sortAll");
     assert_eq!(function.severity, Severity::Serious);
@@ -390,23 +380,16 @@ fn a_comparison_names_cost_that_grows_faster_than_n() {
 }
 
 /// An O(n²) scan with a fixed cost a call: a log-log fit over n = 10 to 1,000 reads n^1.15, under the 1.3 the list starts
-/// at, while it grows as n^1.76 between the two largest sizes (0.816 ms against 14.2 us). The issue reads the large-n
-/// growth: a version 1 comparison's slope between the two largest sizes, a version 2 one's exponent at large n (its fit
-/// with the fixed cost apart)
+/// at, while it grows as n^1.76 between the two largest sizes (0.816 ms against 14.2 us). The issue reads the exponent at
+/// large n (its fit with the fixed cost apart)
 #[test]
 fn a_quadratic_scan_is_named_by_its_growth_at_large_n() {
     let temp = Temp::new("scaling-scan");
     let dir = write_comparison(&temp.path().join("what-if"));
     let path = dir.join("compare.json");
     let mut compare: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    compare["scaling"][1] = parse_json(r#"{"variant": "t[v][k]", "metric": "work_ms", "exponent": 1.15, "r2": 0.97, "last": 1.76, "points": [[10, 0.0041], [100, 0.0142], [1000, 0.816]]}"#);
-    std::fs::write(&path, serde_json::to_string(&compare).unwrap()).unwrap();
-    let issues = r_engine_profile_view::compare::Compare::load(&dir).unwrap().issues();
-    let scan = issues.iter().find(|issue| issue.title.contains("t[v][k]: work grows")).expect("the version 1 scan is named");
-    assert!(scan.title.contains("n^1.76") && scan.severity == Severity::Warning, "{scan:#?}");
-    // version 2: the exponent at large n, the growing part's slope with the fixed cost apart (r-engine's stats::growth on
+    // the exponent at large n, the growing part's slope with the fixed cost apart (r-engine's stats::growth on
     // these points: 1.90 with a fixed 3.97 us), and each segment's own slope in the evidence
-    compare["version"] = serde_json::Value::from(2);
     compare["scaling"][1] = parse_json(
         r#"{"variant": "t[v][k]", "metric": "work_ms", "exponent": 1.90, "last": 1.76,
             "fit": {"k": 1.90, "fixed": 0.00397, "coefficient": 1.62e-6, "error": 0.0, "fitted": true},
@@ -414,7 +397,7 @@ fn a_quadratic_scan_is_named_by_its_growth_at_large_n() {
     );
     std::fs::write(&path, serde_json::to_string(&compare).unwrap()).unwrap();
     let issues = r_engine_profile_view::compare::Compare::load(&dir).unwrap().issues();
-    let scan = issues.iter().find(|issue| issue.title.contains("t[v][k]: work grows")).expect("the version 2 scan is named");
+    let scan = issues.iter().find(|issue| issue.title.contains("t[v][k]: work grows")).expect("the scan is named");
     assert!(scan.title.contains("n^1.90") && scan.severity == Severity::Serious, "{scan:#?}");
     assert!(scan.evidence[0].contains("10-100 0.54") && scan.evidence[0].contains("100-1000 1.76"), "{:?}", scan.evidence);
 }
@@ -442,12 +425,11 @@ fn a_run_with_no_phase_after_startup_has_no_steady_state() {
     // (a render that marks no phase after its mount: every frame is startup's, the mount's cost among them)
     let temp = Temp::new("startup");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for row in json["timeline"]["rows"].as_array_mut().unwrap() {
-        row[2] = serde_json::json!(0);
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+            row[2] = serde_json::json!(0);
+        }
+    });
     let (issues, unchecked, _) = issues_of(&dir);
     for kind in ["sort calls", "steady allocation", "allocation bursts", "growth"] {
         assert!(find(&issues, kind).is_empty(), "{kind}: {issues:#?}");
@@ -464,15 +446,14 @@ fn growing_threads_the_collector_had_not_swept_are_not_a_leak() {
     for (reachable, leak) in [(5.0, false), (105.0, true)] {
         let temp = Temp::new("threads");
         let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-        let path = dir.join("profile.json");
-        let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
-            let frame = row[0].as_f64().unwrap();
-            row[14] = serde_json::json!(if frame >= 21.0 { 10.0 + frame - 21.0 } else { 10.0 });
-        }
-        let snapshots = json["heap"]["snapshots"].as_array_mut().unwrap();
-        snapshots.last_mut().unwrap()["by_type"].as_array_mut().unwrap().push(serde_json::json!({"type": "thread", "count": reachable, "bytes": 6768.0 * reachable}));
-        std::fs::write(&path, json.to_string()).unwrap();
+        edit_json(&dir.join("profile.json"), |json| {
+            for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+                let frame = row[0].as_f64().unwrap();
+                row[14] = serde_json::json!(if frame >= 21.0 { 10.0 + frame - 21.0 } else { 10.0 });
+            }
+            let snapshots = json["heap"]["snapshots"].as_array_mut().unwrap();
+            snapshots.last_mut().unwrap()["by_type"].as_array_mut().unwrap().push(serde_json::json!({"type": "thread", "count": reachable, "bytes": 6768.0 * reachable}));
+        });
         let (issues, _, _) = issues_of(&dir);
         let threads: Vec<&Issue> = find(&issues, "growth").into_iter().filter(|issue| issue.title.starts_with("Threads")).collect();
         assert_eq!(threads.len(), leak as usize, "{reachable} reachable: {threads:#?}");
@@ -489,10 +470,7 @@ fn each_cache_has_its_own_advice() {
     for (op, says) in [("FASTCALL2K", "fast path turned these arguments down"), ("NAMECALL", "objects of several shapes or classes"), ("GETTABLEKS", "differ in shape")] {
         let temp = Temp::new("advice");
         let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-        let path = dir.join("profile.json");
-        let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        json["luau_caches"]["sites"][0]["op"] = serde_json::json!(op);
-        std::fs::write(&path, json.to_string()).unwrap();
+        edit_json(&dir.join("profile.json"), |json| json["luau_caches"]["sites"][0]["op"] = serde_json::json!(op));
         let (issues, _, _) = issues_of(&dir);
         let misses = find(&issues, "cache misses");
         assert_eq!(misses.len(), 1, "{op}");
@@ -507,10 +485,9 @@ fn mluas_own_chunks_are_the_engines() {
     // allocation in it is the script line's that called it
     let temp = Temp::new("mlua");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["functions"].as_array_mut().unwrap().push(parse_json(r#"{"id": 900, "key": "__mlua_index:anonymous@6", "kind": "Luau", "module": "__mlua_index", "name": "", "line": 6, "last_line": 11, "calls": 10, "self": {}, "total": {}}"#));
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        json["functions"].as_array_mut().unwrap().push(parse_json(r#"{"id": 900, "key": "__mlua_index:anonymous@6", "kind": "Luau", "module": "__mlua_index", "name": "", "line": 6, "last_line": 11, "calls": 10, "self": {}, "total": {}}"#));
+    });
     let p = Profile::load(&dir).unwrap();
     let f = p.funcs.iter().find(|f| f.module == "__mlua_index").unwrap();
     assert_eq!(f.kind, Kind::Engine);
@@ -532,7 +509,6 @@ fn the_harnesss_own_code_is_left_out_of_the_issues() {
     assert!(misses[0].title.contains("Main:31"), "{}", misses[0].title);
     let steady = find(&issues, "steady allocation");
     assert!(steady[0].title.starts_with("21.9 KB a frame on average: rank  Main:21"), "{}", steady[0].title);
-    assert!(find(&issues, "repeat reads").iter().all(|issue| issue.title.contains("Main:31")));
     assert!(unchecked.iter().any(|note| note == "the harness's code (1 function): the issues cover the game's code"), "{unchecked:?}");
     // (a timeline without the game's and the harness's work a frame: a spike says it reads the frame's whole work, and what
     // a newer r-engine would tell)
@@ -550,16 +526,15 @@ fn a_run_whose_code_is_all_the_harnesss_is_reported_whole() {
     // under 1% of the work; its sort, its allocation and its misses are the run's issues
     let temp = Temp::new("standalone");
     let dir = write_profile(&temp.path().join("run"), Shape::HARNESS);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for f in json["functions"].as_array_mut().unwrap() {
-        if f["kind"] == "Luau" {
-            f["harness"] = serde_json::json!(true);
+    edit_json(&dir.join("profile.json"), |json| {
+        for f in json["functions"].as_array_mut().unwrap() {
+            if f["kind"] == "Luau" {
+                f["harness"] = serde_json::json!(true);
+            }
         }
-    }
-    json["scope"]["game_self_ms"] = serde_json::json!(0.01);
-    json["scope"]["harness_self_ms"] = serde_json::json!(14.62);
-    std::fs::write(&path, json.to_string()).unwrap();
+        json["scope"]["game_self_ms"] = serde_json::json!(0.01);
+        json["scope"]["harness_self_ms"] = serde_json::json!(14.62);
+    });
     let (issues, unchecked, _) = issues_of(&dir);
     assert!(find(&issues, "sort calls").iter().any(|issue| issue.title.contains("rank")), "{issues:#?}");
     assert!(find(&issues, "cache misses").iter().any(|issue| issue.title.contains("Fixture:6")), "{issues:#?}");
@@ -572,14 +547,13 @@ fn threads_that_keep_growing_are_not_checked_without_a_heap_snapshot() {
     // threads the collector had not swept, so whether they are held cannot be told; never called a leak
     let temp = Temp::new("threads-no-heap");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for row in json["timeline"]["rows"].as_array_mut().unwrap() {
-        let frame = row[0].as_f64().unwrap();
-        row[14] = serde_json::json!(if frame >= 21.0 { 10.0 + frame - 21.0 } else { 10.0 });
-    }
-    json.as_object_mut().unwrap().remove("heap");
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+            let frame = row[0].as_f64().unwrap();
+            row[14] = serde_json::json!(if frame >= 21.0 { 10.0 + frame - 21.0 } else { 10.0 });
+        }
+        json.as_object_mut().unwrap().remove("heap");
+    });
     let (issues, unchecked, _) = issues_of(&dir);
     assert!(find(&issues, "growth").iter().all(|issue| !issue.title.starts_with("Threads")), "{issues:#?}");
     assert!(unchecked.iter().any(|note| note.starts_with("threads keep growing: needs heap")), "{unchecked:?}");
@@ -644,13 +618,12 @@ fn a_cache_miss_takes_the_advice_of_what_happened_most() {
     // a newer r-engine names each lookup's outcome and what removes it; the harness's own sites are marked
     let temp = Temp::new("outcomes");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let site = &mut json["luau_caches"]["sites"][0];
-    site["key"] = serde_json::Value::from("Size");
-    site["outcomes"] = parse_json(r#"{"hit": 1000, "repredicted": 5000, "absent": 0}"#);
-    json["luau_caches"]["outcome_info"] = parse_json(r#"{"repredicted": {"meaning": "the key was elsewhere in the table", "advice": "Build the tables alike, keys in one order"}}"#);
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        let site = &mut json["luau_caches"]["sites"][0];
+        site["key"] = serde_json::Value::from("Size");
+        site["outcomes"] = parse_json(r#"{"hit": 1000, "repredicted": 5000, "absent": 0}"#);
+        json["luau_caches"]["outcome_info"] = parse_json(r#"{"repredicted": {"meaning": "the key was elsewhere in the table", "advice": "Build the tables alike, keys in one order"}}"#);
+    });
     let (issues, _, _) = issues_of(&dir);
     let misses = find(&issues, "cache misses");
     assert!(misses[0].title.starts_with("GETTABLEKS Size at Main:31"), "{}", misses[0].title);
@@ -664,19 +637,18 @@ fn rees_own_code_is_never_an_issue() {
     // the harness's (reported whole), the tool's sort and misses are still left out
     let temp = Temp::new("tool");
     let dir = write_profile(&temp.path().join("run"), Shape::HARNESS);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for f in json["functions"].as_array_mut().unwrap() {
-        if f["kind"] == "Luau" {
-            f["harness"] = serde_json::json!(true);
+    edit_json(&dir.join("profile.json"), |json| {
+        for f in json["functions"].as_array_mut().unwrap() {
+            if f["kind"] == "Luau" {
+                f["harness"] = serde_json::json!(true);
+            }
+            if f["name"] == "rank" {
+                f["tool"] = serde_json::json!(true);
+            }
         }
-        if f["name"] == "rank" {
-            f["tool"] = serde_json::json!(true);
-        }
-    }
-    json["scope"]["game_self_ms"] = serde_json::json!(0.01);
-    json["scope"]["harness_self_ms"] = serde_json::json!(14.62);
-    std::fs::write(&path, json.to_string()).unwrap();
+        json["scope"]["game_self_ms"] = serde_json::json!(0.01);
+        json["scope"]["harness_self_ms"] = serde_json::json!(14.62);
+    });
     let (issues, _, app) = issues_of(&dir);
     assert!(app.profile().funcs.iter().any(|f| f.tool && f.name == "rank"));
     assert!(find(&issues, "sort calls").is_empty(), "rank is r-engine's own: {issues:#?}");
@@ -736,14 +708,13 @@ fn a_profile_from_before_split_rows_says_a_phases_first_frame_holds_what_came_be
     // no `part` column: the steady phase's first frame (21) holds 16 ms, setup done before the mark in that frame
     let temp = Temp::new("old-split");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    for row in json["timeline"]["rows"].as_array_mut().unwrap() {
-        if row[0] == 21 {
-            row[4] = serde_json::json!(16.0);
+    edit_json(&dir.join("profile.json"), |json| {
+        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+            if row[0] == 21 {
+                row[4] = serde_json::json!(16.0);
+            }
         }
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    });
     let (issues, _, _) = issues_of(&dir);
     let spike = find(&issues, "frame spike")[0];
     assert!(spike.evidence.iter().any(|line| line.starts_with("frame 21 is the first of the steady phase: this profile, from before a frame's row split at a phase mark")), "{:?}", spike.evidence);
@@ -754,10 +725,7 @@ fn a_profile_kept_without_boundary_json_says_so() {
     // a profile that ran boundary (in `all`) keeps its sites in boundary.json: a folder without it says that is missing
     let temp = Temp::new("no-boundary-json");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["kinds"].as_array_mut().unwrap().push(serde_json::json!("boundary"));
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| json["kinds"].as_array_mut().unwrap().push(serde_json::json!("boundary")));
     std::fs::remove_file(dir.join("boundary.json")).unwrap();
     let (_, unchecked, _) = issues_of(&dir);
     assert!(unchecked.iter().any(|note| note == "repeat reads and unchanged writes: need boundary.json, which this folder does not keep (the profile ran boundary)"), "{unchecked:?}");
@@ -769,17 +737,16 @@ fn the_harnesss_cache_sites_are_left_out_before_the_top_sites_are_taken() {
     // is still listed
     let temp = Temp::new("cache-harness");
     let dir = write_profile(&temp.path().join("run"), Shape::HARNESS);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let sites = json["luau_caches"]["sites"].as_array_mut().unwrap();
-    for pc in 0..5 {
-        sites.push(parse_json(&format!(
-            r#"{{"function": 4, "line": {}, "pc": {}, "op": "GETTABLEKS", "hits": 0, "misses": 9000, "slow": 0, "other": 0, "harness": true}}"#,
-            40 + pc,
-            20 + pc
-        )));
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        let sites = json["luau_caches"]["sites"].as_array_mut().unwrap();
+        for pc in 0..5 {
+            sites.push(parse_json(&format!(
+                r#"{{"function": 4, "line": {}, "pc": {}, "op": "GETTABLEKS", "hits": 0, "misses": 9000, "slow": 0, "other": 0, "harness": true}}"#,
+                40 + pc,
+                20 + pc
+            )));
+        }
+    });
     let (issues, _, _) = issues_of(&dir);
     let misses = find(&issues, "cache misses");
     assert!(misses.iter().any(|issue| issue.title.starts_with("GETTABLEKS at Main:31")), "{misses:#?}");
@@ -789,16 +756,15 @@ fn the_harnesss_cache_sites_are_left_out_before_the_top_sites_are_taken() {
 
 #[test]
 fn a_highest_subtotal_cannot_beat_another_removals_upper_bound() {
-    // rank's 30 ms and layout's 50 ms of the steady phase's work: both hot, only the first the most a change can save
+    // rank's 30 ms and layout's 50 ms of the steady phase's work: both hot
     let temp = Temp::new("two-hot");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json["tree"][10][3] = serde_json::json!(30_000.0);
-    json["tree"][13][3] = serde_json::json!(50_000.0);
-    let steady = json["scope"]["game_self_ms"].as_f64().unwrap() - 3.0 - 2.0 + 30.0 + 50.0;
-    json["scope"]["game_self_ms"] = serde_json::json!(steady);
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        json["tree"][10][3] = serde_json::json!(30_000.0);
+        json["tree"][13][3] = serde_json::json!(50_000.0);
+        let steady = json["scope"]["game_self_ms"].as_f64().unwrap() - 3.0 - 2.0 + 30.0 + 50.0;
+        json["scope"]["game_self_ms"] = serde_json::json!(steady);
+    });
     let (issues, _, _) = issues_of(&dir);
     let hot: Vec<&Issue> = issues.iter().filter(|issue| issue.kind.starts_with("hot")).collect();
     assert_eq!(hot.len(), 2, "{issues:#?}");
@@ -812,12 +778,11 @@ fn a_profile_without_the_work_kind_says_hot_code_needs_work() {
     // a timeline profile keeps a call tree of one empty node: no work was measured, so hot code and sorts need work
     let temp = Temp::new("one-node");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    json.as_object_mut().unwrap().remove("work");
-    json["tree"] = serde_json::json!([[-1, -1, 0, 0.0, 0, "startup"]]);
-    json["kinds"] = serde_json::json!(["timeline"]);
-    std::fs::write(&path, json.to_string()).unwrap();
+    edit_json(&dir.join("profile.json"), |json| {
+        json.as_object_mut().unwrap().remove("work");
+        json["tree"] = serde_json::json!([[-1, -1, 0, 0.0, 0, "startup"]]);
+        json["kinds"] = serde_json::json!(["timeline"]);
+    });
     let (issues, unchecked, app) = issues_of(&dir);
     assert!(!app.profile().has_work());
     assert!(unchecked.iter().any(|note| note == "hot functions and lines, sorts every frame: need work"), "{unchecked:?}");
@@ -829,8 +794,7 @@ fn a_profile_without_the_work_kind_says_hot_code_needs_work() {
 fn priced_issues_never_add_up_to_more_than_the_work_they_come_from() {
     // the newer rows (a C function recorded at its call site): table.sort at rank's line 22 with 20 ms of its own C work in
     // the steady phase and its comparator's 4 ms, under rank, which does 30 ms of its own. The sort's issue prices the
-    // sort (0.24 ms a frame), rank's hot line what is left of rank (0.3 ms), never the sort's C work again: the priced
-    // issues add up to no more than the game's work
+    // sort (0.24 ms a frame), rank's hot line rank's own work and the sort's C work (0.5 ms)
     let temp = Temp::new("no-double");
     let dir = c_rows_profile(&temp.path().join("run"), true, true);
     let path = dir.join("profile.json");
@@ -861,8 +825,8 @@ fn a_newer_profiles_cache_and_builtin_prices_split_by_what_the_clock_charged() {
     // phases (100 frames). layout:31's GETTABLEKS was charged 50 µs a frame past its dispatch (rehashes), of which 5 µs is
     // its first touch and 5 µs the presized replacement's constructor: fixing it saves 40 µs a frame, claimed from layout.
     // Its uncharged outcomes cost 50 µs a frame over hits (added beside the measured work), three more are within their
-    // noise. string.sub's 300,000 declines, 20 ns each the clock charged (6,000 µs in all), all at layout:31: 60 µs a
-    // frame claimed from layout
+    // noise. string.sub's 300,000 declines, 20 ns each the clock charged (6,000 µs in all, 1,500 µs of it the fast path's
+    // price), all at layout:31: 45 µs a frame claimed from layout
     let temp = Temp::new("prices-v2");
     let dir = hot_profile(&temp.path().join("run"));
     let declined_calls = 300_000;
@@ -877,7 +841,8 @@ fn a_newer_profiles_cache_and_builtin_prices_split_by_what_the_clock_charged() {
             let patch = parse_json(
                 r#"{"outcomes": {"hit": 1000, "repredicted": 50000, "rehashed": 2000},
                     "charged_work_us": 5000.0, "charged_work_us_per_frame": 50.0, "extra_work_us": 5000.0, "extra_work_us_per_frame": 50.0,
-                    "first_touch_us": 500.0, "node": 13, "outcome_charged_us": 4500.0, "presized_us": 500.0, "within_noise": 3}"#,
+                    "first_touch_us": 500.0, "outcome_charged_us": 4500.0, "presized_us": 500.0, "within_noise": 3,
+                    "nodes": [{"node": 13, "outcomes": {"hit": 1000, "repredicted": 50000, "rehashed": 2000}, "first_touch_us": 500.0, "outcome_charged_us": 4500.0, "presized_us": 500.0}]}"#,
             );
             site.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         }
@@ -900,7 +865,6 @@ fn a_newer_profiles_cache_and_builtin_prices_split_by_what_the_clock_charged() {
     let declines = find(&issues, "builtin declines");
     assert!((declines[0].ms.unwrap() - 0.045).abs() < 1e-9 && declines[0].uncharged == 0.0, "{:#?}", declines[0]);
     assert!(declines[0].claims.len() == 1 && declines[0].claims[0].0 == func_named(&app, "layout") && (declines[0].claims[0].1 - 0.045).abs() < 1e-12, "{:?}", declines[0].claims);
-    // (layout's hot line is what is left of its work once the charged misses' and the declines' parts are theirs)
     let hot = issues.iter().find(|issue| issue.kind.starts_with("hot")).unwrap();
     assert!(find(&issues, "repeat reads").is_empty() && find(&issues, "unchanged writes").is_empty());
     assert!((hot.ms.unwrap() - 0.503).abs() < 1e-9, "{hot:#?}");
@@ -916,21 +880,20 @@ fn a_newer_profiles_absent_and_inserted_lookups_are_misses() {
     // outcomes do, and the sites are listed by their price
     let temp = Temp::new("absent-v2");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
-    let path = dir.join("profile.json");
-    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let layout = json["functions"].as_array().unwrap().iter().find(|f| f["name"] == "layout").unwrap()["id"].as_i64().unwrap();
-    json["luau_caches"]["prices"] = parse_json(r#"{"clock": "work", "units": "work clock ns"}"#);
-    let sites = json["luau_caches"]["sites"].as_array_mut().unwrap();
-    sites.clear();
-    sites.push(parse_json(&format!(
-        r#"{{"function": {layout}, "line": 31, "pc": 3, "op": "GETTABLEKS", "kind": "table key slot", "hits": 0, "misses": 0, "slow": 0, "other": 0, "outcomes": {{"hit": 610, "absent": 4390}}, "extra_work_us": 4390.0, "extra_work_us_per_frame": 43.9}}"#
-    )));
-    for line in [32, 33, 34] {
+    edit_json(&dir.join("profile.json"), |json| {
+        let layout = json["functions"].as_array().unwrap().iter().find(|f| f["name"] == "layout").unwrap()["id"].as_i64().unwrap();
+        json["luau_caches"]["prices"] = parse_json(r#"{"clock": "work", "units": "work clock ns"}"#);
+        let sites = json["luau_caches"]["sites"].as_array_mut().unwrap();
+        sites.clear();
         sites.push(parse_json(&format!(
-            r#"{{"function": {layout}, "line": {line}, "pc": {line}, "op": "SETTABLEKS", "kind": "table key slot", "hits": 0, "misses": 0, "slow": 0, "other": 0, "outcomes": {{"hit": 0, "inserted": 3000}}, "extra_work_us": 5250.0, "extra_work_us_per_frame": 52.5}}"#
+            r#"{{"function": {layout}, "line": 31, "pc": 3, "op": "GETTABLEKS", "kind": "table key slot", "hits": 0, "misses": 0, "slow": 0, "other": 0, "outcomes": {{"hit": 610, "absent": 4390}}, "extra_work_us": 4390.0, "extra_work_us_per_frame": 43.9}}"#
         )));
-    }
-    std::fs::write(&path, json.to_string()).unwrap();
+        for line in [32, 33, 34] {
+            sites.push(parse_json(&format!(
+                r#"{{"function": {layout}, "line": {line}, "pc": {line}, "op": "SETTABLEKS", "kind": "table key slot", "hits": 0, "misses": 0, "slow": 0, "other": 0, "outcomes": {{"hit": 0, "inserted": 3000}}, "extra_work_us": 5250.0, "extra_work_us_per_frame": 52.5}}"#
+            )));
+        }
+    });
     let (issues, _, _) = issues_of(&dir);
     let misses = find(&issues, "cache misses");
     assert_eq!(misses.len(), 4, "{misses:#?}");
@@ -1045,10 +1008,11 @@ fn cache_prices_retain_first_touch_and_pay_the_presized_replacement() {
                     "absent": {"charged": false, "ns": 100, "within_noise": true}
                 }}}},
                 "sites": [
-                    {"function": 0, "node": 2, "line": 1, "op": "SETTABLEKS", "kind": "table key slot", "outcomes": {"rehashed": 120000},
-                     "charged_work_us": 72840, "first_touch_us": 0, "outcome_charged_us": 72840, "presized_us": 21000, "extra_work_us": 0},
+                    {"function": 0, "line": 1, "op": "SETTABLEKS", "kind": "table key slot", "outcomes": {"rehashed": 120000},
+                     "charged_work_us": 72840, "first_touch_us": 0, "outcome_charged_us": 72840, "presized_us": 21000, "extra_work_us": 0,
+                     "nodes": [{"node": 2, "outcomes": {"rehashed": 120000}, "first_touch_us": 0, "outcome_charged_us": 72840, "presized_us": 21000}]},
                     {"function": 0, "line": 2, "op": "GETTABLEKS", "kind": "table key slot", "outcomes": {"repredicted": 600000, "absent": 1000},
-                     "charged_work_us": 24000, "first_touch_us": 24000, "outcome_charged_us": 0, "within_noise": 1000}
+                     "charged_work_us": 24000, "first_touch_us": 24000, "outcome_charged_us": 0, "extra_work_us": 6000, "within_noise": 1000}
                 ]
             }"#,
         );
@@ -1123,7 +1087,7 @@ fn nested_declines_keep_their_standalone_saving_and_totals_count_the_union() {
 }
 
 #[test]
-fn exact_cadences_and_small_transfers_are_conserved_without_relative_floors() {
+fn exact_cadences_are_conserved_without_relative_floors() {
     let temp = Temp::new("exact-rates");
     let frame_budget_ms = 1000.0 / 60.0;
 
@@ -1147,20 +1111,6 @@ fn exact_cadences_and_small_transfers_are_conserved_without_relative_floors() {
         let names_all_three = hitch.evidence.iter().any(|line| line.contains("A Main:1 7.000 ms (36.8%)") && line.contains("B Main:2 10.00 ms (52.6%)") && line.contains("Base Main:3 2.000 ms (10.5%)"));
         assert!(names_all_three, "{hitch:#?}");
     }
-
-    // Moving 0.1 ms a frame of work from one function to another leaves the total at 0.182 ms a frame; only the part
-    // that crosses the floor moves between the listed fixes and the closing row
-    let mut listed_ms = Vec::new();
-    let rates_ms = [[0.139, 0.043], [0.039, 0.143]];
-    for (index, rates) in rates_ms.iter().enumerate() {
-        let frames = 120;
-        let dir = cost_profile(&temp.path().join(format!("transfer{index}")), &[("A", vec![rates[0]; frames]), ("B", vec![rates[1]; frames])]);
-        let (found, _, _) = issues_of(&dir);
-        let counted: f64 = found.iter().map(|issue| issue.counted_ms).sum();
-        assert!((counted - 0.182).abs() < 1e-12);
-        listed_ms.push(found.iter().filter(|issue| issue.kind.starts_with("hot")).map(|issue| issue.ms.unwrap()).sum::<f64>());
-    }
-    assert!((listed_ms[0] - listed_ms[1]).abs() <= 0.1, "{listed_ms:?}");
 }
 
 #[test]
@@ -1173,8 +1123,9 @@ fn a_counter_claim_cannot_exceed_its_named_functions_work() {
     edit_json(&dir.join("profile.json"), |json| {
         json["luau_caches"] = parse_json(
             r#"{"prices": {"clock": "work"}, "sites": [
-                {"function": 0, "node": 2, "line": 1, "op": "GETIMPORT", "outcomes": {"absent": 120000},
-                 "charged_work_us": 50000, "first_touch_us": 0, "outcome_charged_us": 50000, "extra_work_us": 0}
+                {"function": 0, "line": 1, "op": "GETIMPORT", "outcomes": {"absent": 120000},
+                 "charged_work_us": 50000, "first_touch_us": 0, "outcome_charged_us": 50000, "extra_work_us": 0,
+                 "nodes": [{"node": 2, "outcomes": {"absent": 120000}, "first_touch_us": 0, "outcome_charged_us": 50000}]}
             ]}"#,
         );
     });

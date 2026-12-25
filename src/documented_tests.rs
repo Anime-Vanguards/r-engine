@@ -36,9 +36,13 @@ fn run(options: Options, source: &str, seconds: f64) -> Vec<String> {
 /// [`run`] for a player with a mouse and a keyboard when `hands`: `Point(x, y)` moves the mouse, `Button(right, down, taken)` presses
 /// it or lets it go and `Key(name, down)` a key, as a host that replays input does (world/interact.rs); `Press(button, down)`,
 /// `Push(stick, x, y)`, `At(pointer, x, y)` and `Moved(code, x, y)` give the InputActions a GuiButton, a thumbstick, a pointer and a movement.
-#[inline(never)]
 fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> Vec<String> {
-    let engine = Engine::new(options).expect("engine");
+    run_on(Engine::new(options).expect("engine"), source, seconds, hands)
+}
+
+/// [`run_with_hands`] on an engine made already
+#[inline(never)]
+fn run_on(engine: std::rc::Rc<Engine>, source: &str, seconds: f64, hands: bool) -> Vec<String> {
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     let script = {
@@ -1423,31 +1427,14 @@ fn width_scale_virtual_cursor_and_presence_answer_as_recorded() {
     assert_eq!(missing, NOTHING);
 }
 
-/// A play test's client, recorded with our own automation tool (RUI-KEYS's api_calls_client): with no server authority and no
-/// streaming, Player:GetCameraState and Player:RequestStreamAroundAsync raise
+/// A play test's client, recorded with our own automation tool (RUI-KEYS's api_calls_client), and a play test's server: while
+/// Workspace.AuthorityMode is Automatic and streaming is off, Player:GetCameraState and Player:RequestStreamAroundAsync raise
 #[test]
-fn a_clients_camera_state_and_stream_requests_raise_without_their_features() {
-    let missing = run(
-        client(),
-        r##"
-        local Player = game:GetService("Players").LocalPlayer
-        local Got, Message = pcall(function() return Player:GetCameraState() end)
-        assert(not Got and Message == "GetCameraState requires Server Authority to be enabled", tostring(Message))
-        Got, Message = pcall(function() return Player:RequestStreamAroundAsync(Vector3.zero) end)
-        assert(not Got and Message == "Workspace.StreamingEnabled is false, cannot RequestStreamAroundAsync", tostring(Message))
-        "##,
-        1.0,
-    );
-    assert_eq!(missing, NOTHING);
-}
-
-/// A server's Player:GetCameraState and RequestStreamAroundAsync raise the same as a client's while Workspace.AuthorityMode is
-/// Automatic and streaming is off (recorded on a play test's server)
-#[test]
-fn a_servers_camera_state_and_stream_requests_raise_without_their_features() {
-    let missing = run(
-        Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() },
-        r##"
+fn camera_state_and_stream_requests_raise_without_their_features() {
+    for options in [client(), Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() }] {
+        let missing = run(
+            options,
+            r##"
         local Player = game:GetService("Players"):GetPlayers()[1]
         assert(Player, "a player")
         assert(workspace.AuthorityMode == Enum.AuthorityMode.Automatic)
@@ -1456,16 +1443,17 @@ fn a_servers_camera_state_and_stream_requests_raise_without_their_features() {
         Got, Message = pcall(function() return Player:RequestStreamAroundAsync(Vector3.zero) end)
         assert(not Got and Message == "Workspace.StreamingEnabled is false, cannot RequestStreamAroundAsync", tostring(Message))
         "##,
-        1.0,
-    );
-    assert_eq!(missing, NOTHING);
+            1.0,
+        );
+        assert_eq!(missing, NOTHING);
+    }
 }
 
 /// RUI-FAST's Play probes, recorded with our own automation tool on a Studio 0.751 play test's desktop client: PlayerGui.ScreenOrientation
 /// is LandscapeSensor ("This property defaults to Enum.ScreenOrientation|LandscapeSensor") and CurrentScreenOrientation LandscapeLeft
 /// (play_probe_041/20261218T120717Z, play_probe_056/20261218T122931Z); the sensor getters answer InputObjects of the sensor's type at a
 /// zero Position (play_probe_095/20261218T141219Z), GetDeviceRotation's second value unmeasured. A server still refuses the sensor
-/// getters. (Player:GetCameraState on a client: a_clients_camera_state_and_stream_requests_raise_without_their_features.)
+/// getters. (Player:GetCameraState on a client: camera_state_and_stream_requests_raise_without_their_features.)
 #[test]
 fn orientation_and_sensor_getters_answer_as_recorded() {
     let missing = run(
@@ -1682,26 +1670,7 @@ fn get_image_for_key_code_preserves_unemulated_signaling_for_connected_gamepads_
     let run_with_brand = |options: Options, brand: Option<GamepadBrand>, source: &str| -> Vec<String> {
         let engine = Engine::new(options).expect("engine");
         engine.gamepad_brand.set(brand);
-        let lua = Lua::new();
-        engine_lua::start(&lua, &engine).expect("start");
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            super::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
-        let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-        if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
-            panic!("test script failed: {message}");
-        }
-        if let Err(message) = call.finish(&lua, &engine) {
-            panic!("test script failed: {message}");
-        }
-        let output = &engine.state.borrow().output;
-        let errors: Vec<_> = output.entries.iter().filter(|entry| entry.kind == "error").map(|entry| entry.message.to_string()).collect();
-        assert!(errors.is_empty(), "{errors:?}");
-        output.entries.iter().filter(|entry| entry.kind == "missing").map(|entry| entry.message.to_string()).collect()
+        run_on(engine, source, 0.0, false)
     };
 
     // Invalid/missing arguments still fail validation before recording missing, even with a connected brand

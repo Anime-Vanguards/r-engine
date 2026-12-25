@@ -32,7 +32,6 @@ pub(in crate::world) fn left(engine: &Engine, state: &mut State, humanoid: Insta
 
 pub(in crate::world) fn install(engine: &Rc<Engine>) {
     let Some(n) = Names::new(&engine.reflection) else { return };
-    let Some(sit) = engine.reflection.name_id("Sit") else { return };
     engine.state.borrow_mut().humanoids.seats = Some(Seats { n, mounted: Vec::new(), cooldowns: Vec::new() });
     let enter = method(move |_, engine, seat, args| {
         let Some(h) = parts::object_argument(args, 1)? else { return crate::lua::raise("Argument 1 missing or nil") };
@@ -40,7 +39,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) {
         Ok(none())
     });
     let mut behaviors = engine.behaviors.borrow_mut();
-    for class in [n.seat, n.vehicle] { behaviors.add_method(class, sit, enter.clone()); }
+    for class in [n.seat, n.vehicle] { behaviors.add_method(class, n.sit, enter.clone()); }
     if engine.options.server() {
         let weak = Rc::downgrade(engine);
         // Only Disabled can dismount a seat.

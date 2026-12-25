@@ -51,7 +51,8 @@ use rustc_hash::FxHashMap;
 
 use super::{cframe_name, frame, query, vector_arg};
 use crate::{
-    Engine, InstanceId, K, NameId, instance as core, lua::{Args, Flow, instance_value, raise, values}, value::Value,
+    Engine, InstanceId, K, NameId, instance as core, lua::{Args, Flow, instance_value, raise, values},
+    value::Value,
 };
 
 #[doc(hidden)]

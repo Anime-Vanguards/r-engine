@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// calls reach, as in Roblox (`table.unpack`, `string.byte`, `coroutine.resume` past it raise their errors).
 pub const MAX_CSTACK_SIZE: usize = 8000;
 
-/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK), the default: mlua keeps every value
+/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK): mlua keeps every value
 /// Rust holds on one thread's stack. The pseudo-indices (`LUA_REGISTRYINDEX` and those after it) lie past it.
 pub const MAX_HOST_CSTACK_SIZE: usize = 1_000_000;
 
@@ -17,8 +17,6 @@ pub struct Build {
     host: Option<String>,
     // Max number of Lua stack slots that a C function can use
     max_cstack_size: usize,
-    // Max number of Lua stack slots that the host can reserve (at least max_cstack_size)
-    max_host_cstack_size: usize,
     // Use longjmp instead of C++ exceptions
     use_longjmp: bool,
     // Enable code generator (jit)
@@ -45,7 +43,6 @@ impl Default for Build {
             target: env::var("TARGET").ok(),
             host: env::var("HOST").ok(),
             max_cstack_size: MAX_CSTACK_SIZE,
-            max_host_cstack_size: MAX_HOST_CSTACK_SIZE,
             use_longjmp: false,
             enable_codegen: false,
             release_asserts: false,
@@ -89,15 +86,6 @@ impl Build {
     /// Default is [`MAX_CSTACK_SIZE`] (8,000, Luau's own).
     pub fn set_max_cstack_size(&mut self, size: usize) -> &mut Build {
         self.max_cstack_size = size;
-        self
-    }
-
-    /// Sets the maximum number of Lua stack slots that the host can reserve with `lua_hostcheckstack` (raised to the
-    /// C functions' limit if below it). The pseudo-indices lie past it.
-    ///
-    /// Default is [`MAX_HOST_CSTACK_SIZE`] (1,000,000).
-    pub fn set_max_host_cstack_size(&mut self, size: usize) -> &mut Build {
-        self.max_host_cstack_size = size;
         self
     }
 
@@ -191,9 +179,8 @@ impl Build {
         }
 
         // Common defines
-        let max_host_cstack_size = self.max_host_cstack_size.max(self.max_cstack_size);
         config.define("LUAI_MAXCSTACK", &*self.max_cstack_size.to_string());
-        config.define("LUAI_MAXHOSTCSTACK", &*max_host_cstack_size.to_string());
+        config.define("LUAI_MAXHOSTCSTACK", &*MAX_HOST_CSTACK_SIZE.to_string());
         config.define("LUA_VECTOR_SIZE", &*self.vector_size.to_string());
         config.define("LUA_API", "extern \"C\"");
 
@@ -383,7 +370,7 @@ impl Build {
             ],
             cpp_stdlib: Self::get_cpp_link_stdlib(target, host),
             max_cstack_size: self.max_cstack_size,
-            max_host_cstack_size,
+            max_host_cstack_size: MAX_HOST_CSTACK_SIZE,
         };
 
         if self.enable_codegen {

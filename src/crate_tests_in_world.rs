@@ -16,7 +16,7 @@ fn the_switch_of_the_tests_is_on() {
 }
 
 pub use r_engine::*;
-pub use r_engine_test_help::test_temp;
+pub use r_engine_test_help::{test_harness, test_script, test_temp};
 pub mod world {
     pub use r_engine::world::*;
     pub mod physics {
@@ -183,11 +183,11 @@ fn walking_batch_waiting_flights_stay_inside_their_sweep() {
 
 #[test]
 fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
-    use super::super::{steady::BodyState, tests::{RIG, walking_scene}};
+    use super::super::{steady::BodyState, tests::{RIG, scene}};
     use crate::RunContext;
     use crate::world::tests::run;
 
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
+    let runs = [scene(RunContext::Server), scene(RunContext::Server)];
     for (index, (engine, lua)) in runs.iter().enumerate() {
         let handle = engine.state.borrow().humanoids.control.clone().unwrap();
         handle.borrow_mut().walkers.per_slice = index == 1;

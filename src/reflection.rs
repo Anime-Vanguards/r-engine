@@ -1,6 +1,5 @@
 //! Class database: the live engine's ReflectionService dump (`data/reflection.json`) merged over
-//! rbx-dom's database for classes the plugin security context cannot see (e.g. Player). Port of
-//! `runtime/engine/reflection.luau` and the interned enums of `runtime/engine/enums.luau`.
+//! rbx-dom's database for classes the plugin security context cannot see (e.g. Player).
 //!
 //! Member names are interned once per process into [`NameId`]s; the names every engine subsystem
 //! reads natively (layout, export, behaviours) are pre-interned at fixed ids ([`K`]) so hot paths
@@ -894,7 +893,7 @@ impl std::fmt::Debug for DumpSource {
     }
 }
 
-/// Members services.luau / query.luau give behaviours that the Studio dump does not list (Player
+/// Members services.luau gives behaviours that the Studio dump does not list (Player
 /// methods are not in it), interned at load so behaviours can register them ([`BEHAVIOR_METHODS`] files them).
 #[doc(hidden)]
 pub const BEHAVIOR_ONLY_NAMES: &[&str] = &[
@@ -978,7 +977,7 @@ const ITEM_ALIASES: &[(&str, &[(&str, &str)])] = &[
     ("ThreadPoolConfig", &[("PartialThread", "Auto")]),
 ];
 
-// Events of classes only rbx-dom describes (reflection.luau EventSupplement).
+// Events of classes only rbx-dom describes.
 const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
     (
         "Player",
@@ -1000,37 +999,30 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 ];
 
 // Defaults of classes only rbx-dom describes, where it records none: a player starts neutral, on no team (Neutral true,
-// TeamColor White, measured in a 0.747 play session: services/teams.rs), and reads AgeChecked Unchecked, DeviceTrustLevel Pending,
-// FrustumStreaming Default and HasRobloxSubscription false (a 0.747 client's and server's player of an offline session:
-// tools/parity/probes/player_members.luau), and loads its avatar's appearance (CanLoadCharacterAppearance true: a joining player's,
-// tools/parity/probes/loopback/character_load.luau). And where rbx-dom's differ from a client's: the Lighting of a place that saves
-// none, or saves one without values, reads Brightness 1, LightingStyle Realistic, PrioritizeLightingQuality true and ShadowColor
+// TeamColor White, measured in a 0.747 play session: services/teams.rs), and reads DeviceTrustLevel Pending
+// (a 0.747 client's and server's player of an offline session: tools/parity/probes/player_members.luau), and loads its avatar's
+// appearance (CanLoadCharacterAppearance true: a joining player's, tools/parity/probes/loopback/character_load.luau).
+// And where rbx-dom's differ from a client's: the Lighting of a place that saves none, or saves one without values, reads Brightness 1, LightingStyle Realistic, PrioritizeLightingQuality true and ShadowColor
 // (0.7, 0.7, 0.72), where rbx-dom has 1.98125, Soft, false and none (Roblox 0.747, a Rojo-built place of each kind, its server at
 // its script's first line and its client at a ReplicatedFirst script's first line, at Loaded and 60 frames on, two sessions alike;
 // the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save"). The dump gives Lighting, which no
 // script makes, no defaults: AmbientOcclusionIntensity's is the reference's.
 // A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
-/// A default Roblox's documentation gives ([`DOCUMENTED_DEFAULTS`])
-#[derive(Clone, Copy)]
-#[doc(hidden)]
-pub enum DocumentedDefault {
-    Item(&'static str, &'static str),
-}
 
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
-/// records another or, for a property it lacks, none; they replace the dump's.
+/// records another or, for a property it lacks, none; they replace the dump's: (class, property, enum, item).
 #[doc(hidden)]
-pub const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
+pub const DOCUMENTED_DEFAULTS: &[(&str, &str, &str, &str)] = &[
     // (GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)": a TextBox, no
     // GuiButton, reads Activate in Studio 0.751, a play test's client, as the dump has it: tools/parity/probes/studio_defaults_gui1.luau)
     // PlayerGui.ScreenOrientation: "This property defaults to Enum.ScreenOrientation|LandscapeSensor" (PlayerGui.yaml), where the dump
     // gives none and the enum's first item, LandscapeLeft, was read; CurrentScreenOrientation stays LandscapeLeft. A Studio 0.751
     // client on a desktop reads LandscapeSensor, its CurrentScreenOrientation LandscapeLeft and StarterGui's LandscapeSensor (recordings
     // automation/client/play_probe_041/20261218T120717Z and play_probe_056/20261218T122931Z, two takes each)
-    ("PlayerGui", "ScreenOrientation", DocumentedDefault::Item("ScreenOrientation", "LandscapeSensor")),
+    ("PlayerGui", "ScreenOrientation", "ScreenOrientation", "LandscapeSensor"),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 17] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 10] {
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     [
         ("Lighting", "AmbientOcclusionIntensity", Variant::Float32(1.0)),
@@ -1038,23 +1030,13 @@ fn default_supplement() -> [(&'static str, &'static str, Variant); 17] {
         ("Player", "Presence", Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))),
         ("Player", "Neutral", Variant::Bool(true)),
         ("Player", "TeamColor", Variant::BrickColor(rbx_dom_weak::types::BrickColor::White)),
-        ("Player", "AgeChecked", first()),
         ("Player", "DeviceTrustLevel", first()),
-        ("Player", "FrustumStreaming", first()),
-        ("Player", "HasRobloxSubscription", Variant::Bool(false)),
         ("Player", "CanLoadCharacterAppearance", Variant::Bool(true)),
         ("Lighting", "Brightness", Variant::Float32(1.0)),
         // (Enum.LightingStyle.Realistic)
         ("Lighting", "LightingStyle", first()),
         ("Lighting", "PrioritizeLightingQuality", Variant::Bool(true)),
         ("Lighting", "ShadowColor", Variant::Color3(rbx_dom_weak::types::Color3::new(0.7, 0.7, 0.72))),
-        // (Roblox's API reference: "The default value is Enum.VirtualCursorMode.Default")
-        ("StarterGui", "VirtualCursorMode", first()),
-        // (Enum.ListenerLocation.Default)
-        ("SoundService", "DefaultListenerLocation", first()),
-        // (a Studio 0.751.630 play test's server reads both true on the baseplate: the recording docs_input_play_4)
-        ("StarterPlayer", "ClassicDeath", Variant::Bool(true)),
-        ("StarterPlayer", "CharacterBreakJointsOnDeath", Variant::Bool(true)),
     ]
 }
 
@@ -1123,8 +1105,6 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     // (a StyleQuery's conditions, as a model file holds them: a BinaryString only the engine reads, styles/codec.rs; measured in
     // Studio 0.747's model file of style instances, data/reflection-security.json's type)
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
-    // (the Terrain's material colours, which scripts reach only through GetMaterialColor and SetMaterialColor: world/terrain_colors.rs)
-    ("Terrain", "MaterialColors", "any", "BinaryString", false, true),
     // (its cells as a file holds them, which only the engine reads, once: world/terrain_saved.rs)
     ("Terrain", "SmoothGrid", "any", "BinaryString", false, true),
     // (a member of a class only rbx-dom describes, as the reference has it: Player.yaml)
@@ -1146,14 +1126,11 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("SoundService", "DefaultListenerLocation", "EnumItem", "ListenerLocation", false, true),
     // (the reference's "Internal-only" VideoFrame.MaximumResolution, tagged Hidden: [`CAPABILITY_ONLY`])
     ("VideoFrame", "MaximumResolution", "EnumItem", "VideoSampleSize", true, false),
-    // Player members rbx-dom 700 lacks that a game script reads (data/reflection-security.json's types and permits; values and writes
+    // Player members rbx-dom lacks that a game script reads (data/reflection-security.json's types and permits; values and writes
     // measured in Roblox 0.747, a client's and a server's player: tools/parity/probes/player_members.luau), GuiService's
     // CoreGuiNavigationEnabled and VoiceChatInternal's VoiceChatState, which the dump leaves out of a game script's view (their
     // behaviours: services/mod.rs install_gui_and_input)
-    ("Player", "AgeChecked", "EnumItem", "AgeCheckStatus", true, false),
     ("Player", "DeviceTrustLevel", "EnumItem", "PlayerDeviceTrustLevel", true, false),
-    ("Player", "FrustumStreaming", "EnumItem", "FrustumStreamingMode", true, false),
-    ("Player", "HasRobloxSubscription", "boolean", "bool", true, false),
     ("Player", "User", "User", "User", true, false),
     ("GuiService", "CoreGuiNavigationEnabled", "boolean", "bool", true, false),
     ("VoiceChatInternal", "VoiceChatState", "EnumItem", "VoiceChatState", true, false),
@@ -1300,7 +1277,7 @@ fn engine_type(name: &str) -> EngineType {
     }
 }
 
-/// rbx-dom datatype names as Lune reports them (`Datatype`), and reflection.luau's LuneTypeMap.
+/// rbx-dom datatype names as Lune reports them (`Datatype`).
 fn lune_datatype_name(data_type: &rbx_reflection::DataType) -> Option<String> {
     use rbx_dom_weak::types::VariantType as T;
     Some(match data_type {
@@ -1565,22 +1542,20 @@ impl Reflection {
         reflection.compute_hot_flags();
 
         if let Some(bytes) = font_enums {
-            if let Ok(fonts) = serde_json::from_slice::<FontEnums>(bytes) {
-                reflection.font_enum_faces = fonts
-                    .from_enum
-                    .into_iter()
-                    .map(|(name, (family, weight, style))| {
-                        (name.into(), (family.into(), weight.into(), style.into()))
-                    })
-                    .collect();
-            }
+            let fonts = serde_json::from_slice::<FontEnums>(bytes).map_err(|error| format!("parsing font-enums.json: {error}"))?;
+            reflection.font_enum_faces = fonts
+                .from_enum
+                .into_iter()
+                .map(|(name, (family, weight, style))| {
+                    (name.into(), (family.into(), weight.into(), style.into()))
+                })
+                .collect();
         }
         Ok(reflection)
     }
 
     #[inline(never)]
     fn load_dump_enums(&mut self, enums: Vec<members::DumpEnum>) {
-        // Enums (enums.luau Define + LoadFromReflection)
         for entry in enums {
             self.define_enum(&entry.name, &entry.items);
         }
@@ -1764,18 +1739,13 @@ impl Reflection {
             }
         }
         // (Roblox's documentation beats the dump here: [`DOCUMENTED_DEFAULTS`])
-        for &(class, name, value) in DOCUMENTED_DEFAULTS {
+        for &(class, name, enum_name, item_name) in DOCUMENTED_DEFAULTS {
             let Some(&id) = self.class_ids.get(class) else {
                 continue;
             };
-            let raw = match value {
-                DocumentedDefault::Item(enum_name, item_name) => match self.enum_item(enum_name, item_name) {
-                    Some(item) => RawDefault::EnumItem(item),
-                    None => continue,
-                },
-            };
+            let Some(item) = self.enum_item(enum_name, item_name) else { continue };
             let name = self.intern(name);
-            self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, raw);
+            self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, RawDefault::EnumItem(item));
         }
         for &(class, name, instance_type) in INSTANCE_TYPE_SUPPLEMENT {
             let own = self.class_ids.get(class).map_or(&[][..], |&id| &self.classes[id as usize].own_properties);
@@ -2304,10 +2274,7 @@ impl Reflection {
     /// class (a dump of a host's own).
     #[inline]
     pub fn k(&self, class: KClass) -> Option<ClassId> {
-        match self.well_known.get(class as usize) {
-            Some(Some(id)) => Some(*id),
-            _ => self.class_id(class.name()),
-        }
+        self.well_known.get(class as usize).copied().flatten()
     }
 
     /// Whether `class` is the well-known class `ancestor` or inherits it ([`ClassInfo::is_a`], without the name's lookup)

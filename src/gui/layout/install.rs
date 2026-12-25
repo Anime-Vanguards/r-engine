@@ -1,4 +1,4 @@
-//! Port of runtime/layout/install.luau: wires the layout into the engine: computed-property getters
+//! Wires the layout into the engine: computed-property getters
 //! with lazy layout (a read lays out the instance's tree first, like the real engine), invalidation
 //! on GUI changes (the PropertyChanged / HierarchyChanged hooks), the per-frame layout pass (Render
 //! phase), CanvasPosition clamping, UIGridStyleLayout.ApplyLayout and UIPageLayout navigation.
@@ -12,7 +12,7 @@ use crate::{ClassId, Engine, InstanceId, NameId, services::GetterFn, value::Valu
 
 
 /// Runs `f` with a pass over the engine's layout, state, hooks and text layouter. None while a pass
-/// is already running (the Luau `Computing` flag) or before the layout is installed.
+/// is already running or before the layout is installed.
 #[doc(hidden)]
 pub fn with_pass<R>(engine: &Engine, f: impl FnOnce(&mut Pass) -> R) -> Option<R> {
     let Ok(mut guard) = engine.layout().try_borrow_mut() else { return None };
@@ -28,7 +28,7 @@ pub fn with_pass<R>(engine: &Engine, f: impl FnOnce(&mut Pass) -> R) -> Option<R
     Some(f(&mut pass))
 }
 
-/// `Layout.Ensure(Proxy)`: lays out `id`'s tree when it changed (lazy computed-property reads),
+/// Lays out `id`'s tree when it changed (lazy computed-property reads),
 /// then applies pending scrolls.
 pub fn ensure(engine: &Engine, id: InstanceId) {
     crate::gui::wake(engine);
@@ -82,9 +82,8 @@ pub fn ensure_uncharged(engine: &Engine, id: InstanceId) {
     });
 }
 
-/// `Layout.Ensure(Proxy)` for a caller that already holds the engine state: a PropertyChanged
-/// hook (runtime/input scrolling.luau refreshes a presented ScrollingFrame when ScrollingEnabled
-/// changes). Added by the input port (phase 5); a no-op while a pass runs, like `ensure`.
+/// [`ensure`] for a caller that already holds the engine state (a PropertyChanged hook); a no-op while a pass runs, like
+/// `ensure`.
 pub fn ensure_with_state(engine: &Engine, state: &mut crate::State, id: InstanceId) {
     let _memory = crate::gui::memory_scope();
     let Ok(mut guard) = engine.layout().try_borrow_mut() else { return };
@@ -99,14 +98,14 @@ pub fn ensure_with_state(engine: &Engine, state: &mut crate::State, id: Instance
     if !pass.is_laid_out(root) {
         pass.run(root);
     }
-    let _ = pass.process_scrolls();
+    pass.process_scrolls();
 }
 
 /// The sizes StyleQueries compare, laid out before the engine's style pass. A client's queries take the AbsoluteSize a change
 /// made before the pass gives (measured in a 0.747 client, r-engine tools/parity/probes/style_queries.luau: IsActive follows a Size
 /// write, a UIScale and a condition change at the first pass after them), where this layout's per-frame pass runs after the
 /// style pass. A playing client's style pass comes after the render step's bindings, the tween step and the frame's layout
-/// point (r-engine's `Phase::Tween`), so there, after `Layout::mark_frame_layout`, while a StyleQuery exists, the trees holding one
+/// point (r-engine's `Phase::Tween`), so there, while a StyleQuery exists, the trees holding one
 /// are laid out: their stored sizes reach the queries through `styles::size_changed`, a size written in a binding, by the
 /// tween step, in Heartbeat or in deferred work before it included (measured in a 0.747 client, the parity backlog's
 /// probe/r-interface-U03 style_late job: IsActive reads true at the same frame's RenderStepped for each of those writes,
@@ -173,7 +172,7 @@ pub fn query_layout(engine: &Engine, query: ClassId) {
     });
 }
 
-/// `Layout.UpdateAll(Game)`: lays out every displayed root whose tree changed (the per-frame pass).
+/// Lays out every displayed root whose tree changed (the per-frame pass).
 pub fn update_all(engine: &Engine) {
     let pending = signals_pending(engine);
     if pending {
@@ -230,7 +229,6 @@ pub fn update_all(engine: &Engine) {
                 stats.moved,
                 stats.texts
             );
-            pass.l.cumulative.add(&pass.l.stats);
             pass.l.stats = Default::default();
         }
     });
@@ -258,120 +256,9 @@ pub fn frame_pass_idle(engine: &Engine) -> bool {
     layout.update_all_calm(structure_version, game) && !layout.was_read()
 }
 
-/// Monotonic lifetime layout pass counters (unaffected by `R_INTERFACE_LAYOUT_STATS=1` resets).
+/// The layout pass counters (`R_INTERFACE_LAYOUT_STATS=1` starts them again each time it prints them).
 pub fn stats_snapshot(engine: &Engine) -> super::Stats {
-    engine.layout().borrow().as_ref().map(|layout| layout.total_stats()).unwrap_or_default()
-}
-
-/// Enables or disables per-instance layout churn tracking (`r-interface cost` sequences) and clears any buffered churn.
-pub fn set_track_churn(engine: &Engine, enabled: bool) {
-    if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
-        layout.track_churn = enabled;
-        layout.churn.clear();
-        layout.dirty_sources.clear();
-        layout.pass_churn.clear();
-    }
-}
-
-/// Drains per-instance layout churn recorded since the last call and resolves each live object's
-/// findable identity (path, class, full-path ordinal/count matching `top objs`, and logical position).
-pub fn take_churn(engine: &Engine) -> Vec<super::LayoutChurnEntry> {
-    let raw = {
-        let Ok(mut guard) = engine.layout().try_borrow_mut() else { return Vec::new() };
-        let Some(layout) = guard.as_mut() else { return Vec::new() };
-        layout.dirty_sources.clear();
-        layout.pass_churn.clear();
-        if layout.churn.is_empty() {
-            return Vec::new();
-        }
-        std::mem::take(&mut layout.churn)
-    };
-    let state = engine.state.borrow();
-    let dom = &state.dom;
-    let reflection = &engine.reflection;
-    let layout_guard = engine.layout().borrow();
-    let layout_ref = layout_guard.as_ref();
-
-    // Count repeating full paths across each churned object's root tree in pre-order (matching
-    // `top objs` per-path ordinals, so `Row.Icon` across 5 `Row` frames counts 1..=5 / 5).
-    let mut resolved_paths: rustc_hash::FxHashMap<InstanceId, String> = rustc_hash::FxHashMap::default();
-    let mut needed_paths: rustc_hash::FxHashSet<String> = rustc_hash::FxHashSet::default();
-    let mut roots: Vec<InstanceId> = Vec::new();
-    let mut seen_roots: rustc_hash::FxHashSet<InstanceId> = rustc_hash::FxHashSet::default();
-    for &id in raw.keys() {
-        if dom.get(id).is_none() {
-            continue;
-        }
-        let path = dom.full_name(reflection, id);
-        needed_paths.insert(path.clone());
-        resolved_paths.insert(id, path);
-        if let Some(layout) = layout_ref {
-            let root = layout.find_root(&state, reflection, id);
-            if seen_roots.insert(root) {
-                roots.push(root);
-            }
-        }
-    }
-    let mut path_counts: rustc_hash::FxHashMap<String, u32> = rustc_hash::FxHashMap::default();
-    let mut path_indices: rustc_hash::FxHashMap<InstanceId, u32> = rustc_hash::FxHashMap::default();
-    for root in roots {
-        let root_path = dom.full_name(reflection, root);
-        let mut stack: Vec<(InstanceId, String)> = vec![(root, root_path)];
-        while let Some((node, node_path)) = stack.pop() {
-            if needed_paths.contains(&node_path) {
-                let count = path_counts.entry(node_path.clone()).or_insert(0);
-                *count += 1;
-                path_indices.insert(node, *count);
-            }
-            if let Some(inst) = dom.get(node) {
-                for &child in inst.children.iter().rev() {
-                    if let Some(child_inst) = dom.get(child) {
-                        let child_path = format!("{node_path}.{}", child_inst.name);
-                        stack.push((child, child_path));
-                    }
-                }
-            }
-        }
-    }
-
-    let mut entries = Vec::with_capacity(raw.len());
-    for (id, churn) in raw {
-        let Some(inst) = dom.get(id) else { continue };
-        let name = inst.name.to_string();
-        let path = resolved_paths.remove(&id).unwrap_or_else(|| dom.full_name(reflection, id));
-        let class = reflection.class(inst.class).name.to_string();
-        let sibling_index = path_indices.get(&id).copied().unwrap_or(1);
-        let path_count = path_counts.get(&path).copied().unwrap_or(1);
-        let pos = {
-            let mut cur = Some(id);
-            let mut found = [0.0, 0.0];
-            while let Some(nid) = cur {
-                if let Some(rec) = layout_ref.and_then(|l| l.record(nid)) {
-                    let (x, y) = super::absolute_position(rec);
-                    found = [x, y];
-                    break;
-                }
-                cur = dom.get(nid).and_then(|i| i.parent);
-            }
-            found
-        };
-        entries.push(super::LayoutChurnEntry {
-            id: u64::from(inst.serial),
-            name,
-            path,
-            class,
-            sibling_index,
-            path_count,
-            pos,
-            stored: churn.stored,
-            ancestor_stored: churn.ancestor_stored,
-            moved: churn.moved,
-            scroll_passes: churn.scroll_passes,
-            scroll_moved: churn.scroll_moved,
-        });
-    }
-    entries.sort_by(|a, b| a.id.cmp(&b.id));
-    entries
+    engine.layout().borrow().as_ref().map(|layout| layout.stats).unwrap_or_default()
 }
 
 /// The LayerCollectors that are displayed (`Pass::displayed_roots`), in draw order.
@@ -414,21 +301,21 @@ pub fn topbar_moved(engine: &Engine, start: f64) {
     }
 }
 
-/// `Layout.Invalidate()`: the next Ensure / UpdateAll lays everything out again.
+/// The next [`ensure`] or [`update_all`] lays everything out again.
 pub fn invalidate(engine: &Engine) {
     if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
         layout.invalidate();
     }
 }
 
-/// `Layout.MarkChanged(Proxy)` from outside a pass.
+/// [`Layout::mark_changed`] from outside a pass.
 pub fn mark_changed(engine: &Engine, id: InstanceId) {
     if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
         layout.mark_changed(&engine.state.borrow(), id);
     }
 }
 
-/// `Layout.Pages(LayoutProxy)`: the pages of a UIPageLayout in order.
+/// The pages of a UIPageLayout in order.
 pub fn pages(engine: &Engine, layout: InstanceId) -> Vec<InstanceId> {
     crate::gui::wake(engine);
     with_pass(engine, |pass| pass.pages(layout)).unwrap_or_default()
@@ -510,7 +397,7 @@ fn ensure_laid_out(engine: &Engine, id: InstanceId) {
     });
 }
 
-/// `Layout.ClampCanvasPosition`: the assigned position clamped against the frame's current layout
+/// The assigned CanvasPosition clamped against the frame's current layout
 /// (laid out first, like reading AbsoluteSize, without flushing pending scrolls that this write
 /// supersedes).
 #[doc(hidden)]
@@ -583,8 +470,7 @@ pub fn start(engine: &Rc<Engine>) {
         // Quiet physics writes target real parts outside the layout classes, with no style or pseudo write.
         hooks.watch(crate::Watch::everything().without_part_motion(), Box::new(move |state, id, name| {
             let Some(engine) = weak.upgrade() else { return };
-            // (a pass in progress holds the layout: its own writes are computed properties or
-            // Layout.Writing writes, which the Luau hook ignores too)
+            // (a pass in progress holds the layout: its own writes change nothing it has to lay out again)
             let Ok(mut guard) = engine.layout().try_borrow_mut() else { return };
             if let Some(layout) = guard.as_mut() {
                 layout.property_changed(state, &engine.reflection, id, name);

@@ -762,14 +762,10 @@ export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
 export function physicsRecorded(name) {
 	const rel = `${PHYSICS}/expected/${name}.json`;
 	if (!existsSync(join(ROOT, rel))) return false;
-	try {
-		const truth = read(join(ROOT, rel));
-		if (typeof truth.recording !== 'string' || !/^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '')) return false;
-		if (truth.recordedWith === undefined) return truth.recording.startsWith(`physics/${name}/`) && 'studio';
-		return truth.recordedWith === 'studio-automation' && truth.recording.startsWith(`automation/physics/${name}/`) && 'automation';
-	} catch {
-		return false;
-	}
+	const truth = read(join(ROOT, rel));
+	if (typeof truth.recording !== 'string' || !/^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '')) return false;
+	if (truth.recordedWith === undefined) return truth.recording.startsWith(`physics/${name}/`) && 'studio';
+	return truth.recordedWith === 'studio-automation' && truth.recording.startsWith(`automation/physics/${name}/`) && 'automation';
 }
 
 // The Studio build that recorded a scenario's takes, by its file, or null
