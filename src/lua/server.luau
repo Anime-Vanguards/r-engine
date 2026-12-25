@@ -323,7 +323,7 @@ local MAX_NAME = 50
 
 local Handles = setmetatable({}, { __mode = "k" })
 local Infos = setmetatable({}, { __mode = "k" })
-local OptionMetadata = setmetatable({}, { __mode = "k" })
+-- (an options object's metadata, a player's join data: R.Kept, which lasts as long as the instance)
 local Serial = 0
 
 local function Storable(Value, At, Height)
@@ -474,17 +474,16 @@ end
 for _, Class in { "DataStoreSetOptions", "DataStoreIncrementOptions" } do
 	Method(Class, "SetMetadata", function(Self, ...)
 		local Attributes = R.CastAll({ { "Dictionary" } }, ...)
-		OptionMetadata[Self] = CheckMetadata(Attributes, true, 1)
+		R.Kept(Self, true).Metadata = CheckMetadata(Attributes, true, 1)
 	end)
 	Method(Class, "GetMetadata", function(Self)
-		return Clone(OptionMetadata[Self] or {})
+		return Clone((R.Kept(Self) or {}).Metadata or {})
 	end)
 end
 
 local function MetadataOf(Options)
-	if typeof(Options) == "Instance" and OptionMetadata[Options] then
-		return Clone(OptionMetadata[Options])
-	end
+	local Kept = if typeof(Options) == "Instance" then R.Kept(Options) else nil
+	if Kept and Kept.Metadata then return Clone(Kept.Metadata) end
 	return {}
 end
 
@@ -1706,10 +1705,10 @@ end)
 -- as a copy of JSON-like data, as a teleport serialises it, and every call returns a fresh copy; a player
 -- given none gets an empty table.
 
-local JoinData = setmetatable({}, { __mode = "k" })
+-- (R.Kept: as long as the player is in the game, whether or not a script holds it)
 
 Method("Player", "GetJoinData", function(Self)
-	local Given = JoinData[Self]
+	local Given = (R.Kept(Self) or {}).JoinData
 	return if Given then Clone(Given) else {}
 end)
 
@@ -1718,7 +1717,7 @@ R.SetJoinData = function(Player, Given)
 		error("SetJoinData: a Player expected", 2)
 	end
 	if Given == nil then
-		JoinData[Player] = nil
+		R.Kept(Player, true).JoinData = nil
 		return
 	end
 	local Copy, Size, Bad = Stored(Given, 1)
@@ -1727,7 +1726,7 @@ R.SetJoinData = function(Player, Given)
 	elseif type(Copy) ~= "table" or Bad then
 		error(`SetJoinData: join data is a table of JSON-like data{if Bad then ` (not {Bad})` else ""}`, 2)
 	end
-	JoinData[Player] = Copy
+	R.Kept(Player, true).JoinData = Copy
 end
 
 -- HttpService's requests (GetAsync, PostAsync, RequestAsync): none leaves a run (services/mod.rs), a harness's handler answers

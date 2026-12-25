@@ -1243,6 +1243,44 @@ fn a_live_server_is_not_studio_and_its_players_carry_join_data() {
     assert!(has(&studio, "print: studio true"), "{studio:?}");
 }
 
+/// A player's join data and a data store options object's metadata last as long as the instances, not as long as a script's
+/// references to them: a script that asks once every reference was collected gets what was given.
+#[test]
+fn join_data_and_store_metadata_outlive_their_userdata() {
+    let (lua, engine) = start(RunContext::Server);
+    let set_join_data: LuaValue = lua.named_registry_value(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
+    run_with(
+        &lua,
+        &engine,
+        r#"
+        SetJoinData(Context.Join({ identity = { userId = 11 } }), { TeleportData = { Stage = "Two" } })
+        local Options = Instance.new("DataStoreSetOptions")
+        Options:SetMetadata({ Kind = "Kept" })
+        Options.Parent = workspace
+        shared.Alive = setmetatable({ Options }, { __mode = "v" })
+        "#,
+        0.1,
+        &[("SetJoinData", set_join_data)],
+    );
+    for _ in 0..3 {
+        lua.gc_collect().unwrap();
+        engine_lua::raw::collect(&lua, &engine).unwrap();
+    }
+    let lines = run_in(
+        &lua,
+        &engine,
+        r#"
+        print("collected", next(shared.Alive) == nil)
+        print("join", game:GetService("Players"):GetPlayerByUserId(11):GetJoinData().TeleportData.Stage)
+        print("metadata", workspace:FindFirstChildOfClass("DataStoreSetOptions"):GetMetadata().Kind)
+        "#,
+        0.2,
+    );
+    for wanted in ["print: collected true", "print: join Two", "print: metadata Kept"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}
+
 /// A play run's harness lets players in with Context.Join (record/run.rs install_players, services/players.rs join): the run's own
 /// player from the run's client profile, made once and the same while it is in, made anew after it left; another from a profile
 /// of its own (a table or JSON text), whose answers are its own, given the lowest free UserId when it sets none; a user in the

@@ -5168,6 +5168,118 @@ fn a_property_put_back_to_its_default_shows_no_editable_image() {
     );
 }
 
+/// What a script gives an instance through a method lasts as long as the instance, as its properties do, not as long as the userdata
+/// the script gave it through (measured, kept_values.luau): a CustomEvent's value and receivers, whose handlers still run, a
+/// HapticEffect's waveform, a HumanoidDescription's layered accessories, the sounds' listener; and a teleport setting and what a
+/// player was asked, which answers at once from then on.
+#[test]
+fn what_a_script_gives_an_instance_outlives_its_userdata() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local Alive, Heard = setmetatable({}, { __mode = "v" }), {}
+        shared.Alive, shared.Heard = Alive, Heard
+        local function Add(Class, Name)
+            local New = Instance.new(Class)
+            New.Name = Name
+            New.Parent = workspace
+            table.insert(Alive, New)
+            return New
+        end
+        local Event = Add("CustomEvent", "Event")
+        for _, Name in { "B", "A" } do
+            local Receiver = Add("CustomEventReceiver", Name)
+            Receiver.Source = Event
+            Receiver.SourceValueChanged:Connect(function(Value) table.insert(Heard, `{Name}={Value}`) end)
+        end
+        Event:SetValue(0.25)
+        local Haptic = Add("HapticEffect", "Haptic")
+        Haptic.Type = Enum.HapticEffectType.Custom
+        Haptic:SetWaveformKeys({ FloatCurveKey.new(0.5, 1), FloatCurveKey.new(0, 0.25) })
+        Add("HumanoidDescription", "Look"):SetAccessories({
+            { AccessoryType = Enum.AccessoryType.Jacket, AssetId = 7, Order = 2, IsLayered = true, Puffiness = 0.5 },
+        }, false)
+        game:GetService("SoundService"):SetListener(Enum.ListenerType.CFrame, CFrame.new(1, 2, 3))
+        game:GetService("TeleportService"):SetTeleportSetting("Stage", { "Two" })
+        local Player = game:GetService("Players").LocalPlayer
+        Player:IsInGroup(7)
+        Player:IsFriendsWith(8)
+    "#);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        assert(next(shared.Alive) == nil, "every userdata is collected")
+        assert(workspace.A:GetCurrentValue() == 0.25 and workspace.B:GetCurrentValue() == 0.25, "the event's value")
+        local Receivers = workspace.Event:GetAttachedReceivers()
+        assert(#Receivers == 2 and Receivers[1] == workspace.B and Receivers[2] == workspace.A, "the event's receivers")
+        workspace.Event:SetValue(0.5)
+        task.wait()
+        local Heard = table.concat(shared.Heard, " ")
+        assert(Heard == "B=0.25 A=0.25 B=0.5 A=0.5", Heard)
+        local Keys = workspace.Haptic:GetWaveformKeys()
+        assert(#Keys == 2 and Keys[1].Time == 0 and Keys[1].Value == 0.25 and Keys[2].Time == 0.5, "the waveform")
+        local Worn = workspace.Look:GetAccessories(true)
+        assert(#Worn == 1 and Worn[1].AssetId == 7 and Worn[1].Order == 2 and Worn[1].Puffiness == 0.5, "the layered accessory")
+        local Type, Value = game:GetService("SoundService"):GetListener()
+        assert(Type == Enum.ListenerType.CFrame and Value == CFrame.new(1, 2, 3), `the listener: {Type}`)
+        local Setting = game:GetService("TeleportService"):GetTeleportSetting("Stage")
+        assert(Setting and Setting[1] == "Two", "the teleport setting")
+        local Answered = false
+        task.spawn(function()
+            local Player = game:GetService("Players").LocalPlayer
+            Player:IsInGroup(7)
+            Player:IsFriendsWith(8)
+            Answered = true
+        end)
+        assert(Answered, "a player asked before answers at once")
+    "#);
+}
+
+/// What is kept for an instance goes with it, and an event forgets the receivers that were freed: their slots, which other instances
+/// have since, are no receivers of its.
+#[test]
+fn what_is_kept_for_an_instance_goes_with_it() {
+    let (lua, engine) = start();
+    let build = r#"
+        local Event = workspace:FindFirstChild("Event") or Instance.new("CustomEvent")
+        Event.Name = "Event"
+        Event.Parent = workspace
+        for _ = 1, 50 do
+            local Own = Instance.new("CustomEvent")
+            for _, Source in { Event, Own } do
+                local Receiver = Instance.new("CustomEventReceiver")
+                Receiver.Source = Source
+                Receiver.SourceValueChanged:Connect(function() end)
+            end
+            Own:SetValue(0.5)
+            Instance.new("HapticEffect"):SetWaveformKeys({ FloatCurveKey.new(0, 1) })
+            Instance.new("HumanoidDescription"):SetAccessories({
+                { AccessoryType = Enum.AccessoryType.Jacket, AssetId = 7, Order = 2, IsLayered = true },
+            }, false)
+        end
+    "#;
+    let count = || {
+        let refs = engine.lua.borrow();
+        (refs.keeps.len(), refs.kept.as_ref().unwrap().pairs::<LuaValue, LuaValue>().count())
+    };
+    run(&lua, &engine, build);
+    let (before, _) = held(&lua, &engine);
+    let kept = count();
+    for _ in 0..3 {
+        run(&lua, &engine, build);
+    }
+    let (after, _) = held(&lua, &engine);
+    assert_eq!((after.instances, after.userdata, count()), (before.instances, before.userdata, kept), "{before:?} -> {after:?}");
+    run(&lua, &engine, r#"
+        for _ = 1, 400 do
+            Instance.new("Folder").Parent = workspace
+        end
+        assert(#workspace.Event:GetAttachedReceivers() == 0, "a freed receiver")
+        workspace.Event:SetValue(1)
+        local Receiver = Instance.new("CustomEventReceiver")
+        Receiver.Source = workspace.Event
+        assert(Receiver:GetCurrentValue() == 1 and workspace.Event:GetAttachedReceivers()[1] == Receiver)
+    "#);
+}
+
 /// What a script gives an instance to hold may lead back to it, and keeps nothing alive by itself: a Folder a TeleportOptions in it
 /// holds as its teleport data, and one a DataStoreSetOptions in it holds in its metadata, are freed once no script holds them.
 #[test]

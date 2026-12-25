@@ -199,8 +199,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
-    // what services.luau keeps of an EditableImage or of an instance that shows one (ImageData): the table made for it, nil without
-    // one, or a new one where `make`. It is the instance's, by its slot, and lives until the collector frees the instance (raw.rs
+    // what services.luau keeps of an EditableImage or of an instance that shows one (ImageData), and of the values a script gives an
+    // instance (a CustomEvent's, a HapticEffect's waveform, a listener): the table made for it, nil without one, or a new one where
+    // `make`. It is the instance's, by its slot, and lives until the collector frees the instance (raw.rs
     // forget): a userdata goes sooner, once no script holds it, while the DataModel or a Content still holds the instance
     // (measured, editable_image_kept.luau: an EditableImage only a Content, an ImageLabel or a Decal holds keeps its pixels with
     // every reference to them collected)
@@ -254,6 +255,20 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ShowingAt",
         super::lua_fn(lua, move |lua, slot: u32| {
             let found = e.state.borrow().dom.id_at_slot(slot).filter(|id| e.lua.borrow().shows_image.contains(id));
+            match found {
+                Some(id) => instance_value(lua, &e, id),
+                None => Ok(LuaValue::Nil),
+            }
+        })?,
+    )?;
+    // an instance's slot, by which services.luau names one it must not hold (a CustomEvent's receivers), and the instance that has a
+    // slot now, or nil: another's once the first is freed, which the caller looks at
+    r.set("Slot", super::lua_fn(lua, |_, target: LuaValue| Ok(instance_of(&target)?.index))?)?;
+    let e = engine.clone();
+    r.set(
+        "AtSlot",
+        super::lua_fn(lua, move |lua, slot: u32| {
+            let found = e.state.borrow().dom.id_at_slot(slot);
             match found {
                 Some(id) => instance_value(lua, &e, id),
                 None => Ok(LuaValue::Nil),

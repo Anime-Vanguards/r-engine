@@ -51,7 +51,7 @@ local function Priced(Body)
 	end
 end
 
-local Extras = setmetatable({}, { __mode = "k" })
+local Extras = setmetatable({}, { __mode = "k" }) -- (what may hold an instance: it goes with the userdata, R.Kept with the instance)
 local function Extra(Instance_)
 	local Found = Extras[Instance_]
 	if not Found then
@@ -219,7 +219,7 @@ local function GetPivotInner(Self)
 	if Primary then
 		return GetPivotInner(Primary)
 	end
-	local Stored = if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else Extra(Self).Pivot
+	local Stored = if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else (R.Kept(Self) or {}).Pivot
 	if Stored then
 		return Stored
 	end
@@ -241,11 +241,11 @@ local function StorePivot(Self, Pivot)
 	if Self:IsA("Model") then
 		RawSet(Self, "WorldPivotData", Pivot, "unsignalled") -- (no Changed here, but a server's reaches its clients)
 	else
-		Extra(Self).Pivot = Pivot
+		R.Kept(Self, true).Pivot = Pivot
 	end
 end
 local function StoredPivot(Self)
-	return if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else Extra(Self).Pivot
+	return if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else (R.Kept(Self) or {}).Pivot
 end
 -- Moves many parts as one step: the assemblies they belong to settle once it is done (world/joints.rs),
 -- instead of each write carrying its whole assembly along.
@@ -482,7 +482,7 @@ end)
 --
 -- What is kept of an EditableImage (its pixels) and of an instance that shows one (Shown, the images) lives as long as the
 -- instance does (stubs.rs R.Kept), not as long as its userdata, which the collector takes once no script holds it. Nothing
--- in it may lead back to its instance, which would never be freed: what a script gives an instance to hold is Extra's
+-- in it may lead back to its instance, which would never be freed (a service never is): what a script gives another to hold is Extra's
 local Images = setmetatable({}, { __mode = "k" })
 local function ImageData(Instance_)
 	local Found = Images[Instance_]
@@ -1172,7 +1172,7 @@ for Member, Answer in { IsInGroup = false, IsInGroupAsync = false, GetRankInGrou
 	Method("Player", Member, function(Self, GroupId)
 		local Id, Message = R.Int64Argument(GroupId, 1)
 		if typeof(Self) ~= "Instance" or not Self:IsA("Player") then error(`Expected ':' not '.' calling member function {Member}`, 0) elseif not Id then error(Message, 0) end
-		local Data = Extra(Self) Data.Groups = Data.Groups or {}
+		local Data = R.Kept(Self, true) Data.Groups = Data.Groups or {}
 		if not Data.Groups[Id] then task.wait() Data.Groups[Id] = true end return Answer
 	end)
 end
@@ -1503,12 +1503,12 @@ Method("TeleportService", "GetLocalPlayerTeleportData", function()
 end)
 -- (a setting's name read as a client reads a string parameter, its value copied as an event copies one at the write and at each
 -- read: measured, teleport_calls.luau)
-Method("TeleportService", "GetTeleportSetting", function(Self, Setting) local Kept = Extra(Self)[StringParam.Read(Setting, 1)]
+Method("TeleportService", "GetTeleportSetting", function(Self, Setting) local Kept = (R.Kept(Self) or {})[StringParam.Read(Setting, 1)]
 	return if Kept then R.Copied(Kept[1]) else nil
 end)
 Method("TeleportService", "SetTeleportSetting", function(Self, Setting, Value)
 	if Value == nil then error("Argument 2 missing or nil", 0) end
-	Extra(Self)[StringParam.Read(Setting, 1)] = Pack(R.Copied(Value))
+	R.Kept(Self, true)[StringParam.Read(Setting, 1)] = Pack(R.Copied(Value))
 end)
 -- UserGameSettings (UserSettings().GameSettings): a client whose settings are as they start
 for _, Name in { "GetOnboardingCompleted", "InFullScreen", "InStudioMode" } do
@@ -2709,7 +2709,7 @@ end)
 -- full rollout, use SoundService:GetListener() and SoundService:SetListener() instead"): they keep what a script writes, and
 -- GetListener's, "the current listener type used by Sounds", is where the world is heard from.
 Method("SoundService", "GetListener", function(Self)
-	local Listener = Extra(Self).Listener
+	local Listener = (R.Kept(Self) or {}).Listener
 	if not Listener then
 		return Enum.ListenerType.Camera, nil
 	end
@@ -2727,7 +2727,7 @@ Method("SoundService", "SetListener", function(Self, Type, ...)
 	else
 		Value = nil
 	end
-	Extra(Self).Listener = { Type, Value }
+	R.Kept(Self, true).Listener = { Type, Value }
 	R.SoundListener(Type.Name, Value)
 end)
 -- (ListenerObject "can only be set to Instances with a position, such as a BasePart or an Attachment": a Folder raises this on a
@@ -2858,22 +2858,22 @@ end)
 -- when that changes, by a SetValue or a new Source (attached to an event whose value is still 0, nothing; detached, 0). (A
 -- SetValue to the same value fires nothing: not measured.)
 local function EventValue(Event)
-	return if Event then Extra(Event).Value or 0 else 0
+	return if Event then (R.Kept(Event) or {}).Value or 0 else 0
 end
-local function Receivers(Event)
-	local Found = Extra(Event)
-	Found.Receivers = Found.Receivers or setmetatable({}, { __mode = "k" })
+local function Receivers(Event) -- (when each was attached, by its slot: a receiver holds its event, which holds none of them)
+	local Found = R.Kept(Event, true)
+	Found.Receivers = Found.Receivers or {}
 	return Found.Receivers
 end
 local AttachOrder = 0
 ContentSetter("CustomEventReceiver", "Source", function(Self, Value)
 	local Previous = RawGet(Self, "Source")
 	if Previous then
-		Receivers(Previous)[Self] = nil
+		Receivers(Previous)[R.Slot(Self)] = nil
 	end
 	if typeof(Value) == "Instance" and Value:IsA("CustomEvent") then
 		AttachOrder += 1
-		Receivers(Value)[Self] = AttachOrder
+		Receivers(Value)[R.Slot(Self)] = AttachOrder
 	end
 	local Before = EventValue(if Previous and Previous:IsA("CustomEvent") then Previous else nil)
 	local After = EventValue(if typeof(Value) == "Instance" and Value:IsA("CustomEvent") then Value else nil)
@@ -2882,6 +2882,20 @@ ContentSetter("CustomEventReceiver", "Source", function(Self, Value)
 	end
 	return Value
 end)
+-- The receivers attached to an event, in the order they were attached, which SetValue fires them in as well (measured,
+-- kept_values.luau). A slot whose receiver was freed since is nobody's or another's
+local function Attached(Event)
+	local List, Slots = {}, Receivers(Event)
+	for Slot, Order in Slots do
+		local Receiver = R.AtSlot(Slot)
+		if Receiver and Receiver:IsA("CustomEventReceiver") and RawGet(Receiver, "Source") == Event then
+			table.insert(List, { Receiver, Order })
+		else Slots[Slot] = nil end
+	end
+	table.sort(List, function(A, B) return A[2] < B[2] end)
+	for Index, Entry in List do List[Index] = Entry[1] end
+	return List
+end
 Method("CustomEvent", "SetValue", function(Self, Value)
 	if Value == nil then
 		error("Argument 1 missing or nil", 0)
@@ -2894,27 +2908,13 @@ Method("CustomEvent", "SetValue", function(Self, Value)
 		Value = math.clamp(Value, 0, 1)
 	end
 	Value = Float32(Value)
-	local Before = Extra(Self).Value or 0
-	Extra(Self).Value = Value
+	local Before = EventValue(Self)
+	R.Kept(Self, true).Value = Value
 	if Value ~= Before then
-		for Receiver in Receivers(Self) do
-			R.FireEvent(Receiver, "SourceValueChanged", Value)
-		end
+		for _, Receiver in Attached(Self) do R.FireEvent(Receiver, "SourceValueChanged", Value) end
 	end
 end)
-Method("CustomEvent", "GetAttachedReceivers", function(Self)
-	local List = {}
-	for Receiver, Order in Receivers(Self) do
-		table.insert(List, { Receiver, Order })
-	end
-	table.sort(List, function(A, B)
-		return A[2] < B[2]
-	end)
-	for Index, Entry in List do
-		List[Index] = Entry[1]
-	end
-	return List
-end)
+Method("CustomEvent", "GetAttachedReceivers", function(Self) return Attached(Self) end)
 Method("CustomEventReceiver", "GetCurrentValue", function(Self)
 	local Source = RawGet(Self, "Source")
 	return EventValue(if Source and Source:IsA("CustomEvent") then Source else nil)
@@ -2990,7 +2990,7 @@ local function TakeRigid(Found, Type, Text)
 	Found.Texts[RigidField[Type]] = Text
 end
 local function Accessories(Self)
-	local Found = Extra(Self)
+	local Found = R.Kept(Self, true)
 	if not Found.Accessories then
 		Found.Accessories, Found.Texts = {}, {}
 		for _, Type in RigidOrder do
@@ -3380,7 +3380,7 @@ end
 -- answer at once: the online friends for 30 s (Roblox's documentation: GetFriendsOnlineAsync's cache), the friends for good
 -- (its documentation: "results are cached"). Each player asks its own (a client asked again for another player's friends).
 local function FriendQuestion(Self, Kind)
-	local Data = Extra(Self)
+	local Data = R.Kept(Self, true)
 	local Asked = Data.FriendQuestions
 	if not Asked then
 		Asked = {}
@@ -3996,13 +3996,13 @@ Method("HapticEffect", "SetWaveformKeys", function(Self, ...)
 	table.sort(Keys, function(A, B)
 		return if A.Time == B.Time then Places[A] < Places[B] else A.Time < B.Time
 	end)
-	Extra(Self).Waveform = Keys
+	R.Kept(Self, true).Waveform = Keys
 end)
 Method("HapticEffect", "GetWaveformKeys", function(Self)
 	if RawGet(Self, "Type") ~= Enum.HapticEffectType.Custom then
 		error("HapticEffect.Type is not Custom", 0)
 	end
-	return table.clone(Extra(Self).Waveform or {})
+	return table.clone((R.Kept(Self) or {}).Waveform or {})
 end)
 
 -- GuiService:SendNotification and DismissNotification (Roblox's documentation, creator-docs 922ac3d7): SendNotification "returns a
