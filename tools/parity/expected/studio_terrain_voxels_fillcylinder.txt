@@ -1,0 +1,114 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 111 of 111 lines all 2 sessions print alike; recording automation/client/studio_terrain_voxels_fillcylinder/2026-12-25-034204-c57baf
+# captured: 2026-12-25
+small y0 z-1 A0 A0 A0 A0 S11 S11 A0 A0 A0 A0
+small y0 z0 A0 A0 A0 A0 S11 S11 A0 A0 A0 A0
+small filled 4
+corner y-1 z-1 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner y-1 z0 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner y0 z-1 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner y0 z0 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner filled 8
+corner-off y-1 z-1 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off y-1 z0 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off y0 z-1 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off y0 z0 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off y1 z-1 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off y1 z0 A0 A0 A0 A0 S203 S203 A0 A0 A0 A0
+corner-off filled 12
+flat filled 0
+wide y-1 z-2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide y-1 z-1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y-1 z0 A0 A0 A0 S96 S256 S256 S256 S96 A0 A0
+wide y-1 z1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y-1 z2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide y0 z-2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide y0 z-1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y0 z0 A0 A0 A0 S96 S256 S256 S256 S96 A0 A0
+wide y0 z1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y0 z2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide y1 z-2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide y1 z-1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y1 z0 A0 A0 A0 S96 S256 S256 S256 S96 A0 A0
+wide y1 z1 A0 A0 A0 S36 S246 S256 S246 S36 A0 A0
+wide y1 z2 A0 A0 A0 A0 S36 S96 S36 A0 A0 A0
+wide filled 63
+narrow-off y-1 z0 A0 A0 A0 A0 A0 S224 A0 A0 A0 A0
+narrow-off y0 z0 A0 A0 A0 A0 A0 S224 A0 A0 A0 A0
+narrow-off filled 2
+low-off y0 z-1 A0 A0 A0 A0 S139 S139 A0 A0 A0 A0
+low-off y0 z0 A0 A0 A0 A0 S139 S139 A0 A0 A0 A0
+low-off filled 4
+thin y0 z0 A0 A0 A0 A0 A0 S64 A0 A0 A0 A0
+thin filled 1
+turned y-2 z-1 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned y-1 z-2 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned y-1 z-1 A0 A0 A0 A0 S256 S256 A0 A0 A0 A0
+turned y-1 z0 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned y0 z-1 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned y0 z0 A0 A0 A0 A0 S256 S256 A0 A0 A0 A0
+turned y0 z1 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned y1 z0 A0 A0 A0 A0 S162 S162 A0 A0 A0 A0
+turned filled 16
+turned-off y-1 z-1 A0 A0 A0 A0 S98 S98 A0 A0 A0 A0
+turned-off y0 z-2 A0 A0 A0 A0 S98 S98 A0 A0 A0 A0
+turned-off y0 z-1 A0 A0 A0 A0 S192 S192 A0 A0 A0 A0
+turned-off y0 z0 A0 A0 A0 A0 S98 S98 A0 A0 A0 A0
+turned-off y1 z-1 A0 A0 A0 A0 S98 S98 A0 A0 A0 A0
+turned-off filled 10
+lying y-2 z-1 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y-2 z0 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y-1 z-2 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y-1 z-1 A0 A0 A0 S235 S235 S235 S235 A0 A0 A0
+lying y-1 z0 A0 A0 A0 S235 S235 S235 S235 A0 A0 A0
+lying y-1 z1 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y0 z-2 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y0 z-1 A0 A0 A0 S235 S235 S235 S235 A0 A0 A0
+lying y0 z0 A0 A0 A0 S235 S235 S235 S235 A0 A0 A0
+lying y0 z1 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y1 z-1 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying y1 z0 A0 A0 A0 S12 S12 S12 S12 A0 A0 A0
+lying filled 48
+lying-whole y-1 z-1 A0 A0 A0 S75 S75 S75 S75 A0 A0 A0
+lying-whole y-1 z0 A0 A0 A0 S75 S75 S75 S75 A0 A0 A0
+lying-whole y0 z-1 A0 A0 A0 S75 S75 S75 S75 A0 A0 A0
+lying-whole y0 z0 A0 A0 A0 S75 S75 S75 S75 A0 A0 A0
+lying-whole filled 16
+over-Sand y-2 z-3 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-2 z-2 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-2 z-1 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-2 z0 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-2 z1 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-2 z2 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Sand y-1 z-3 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Sand y-1 z-2 A0 A0 G65 G256 G256 G256 G256 G65 A0 A0
+over-Sand y-1 z-1 A0 A0 G65 G256 S256 S256 G256 G65 A0 A0
+over-Sand y-1 z0 A0 A0 G65 G256 S256 S256 G256 G65 A0 A0
+over-Sand y-1 z1 A0 A0 G65 G256 G256 G256 G256 G65 A0 A0
+over-Sand y-1 z2 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Sand y0 z-3 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Sand y0 z-2 A0 A0 G65 G160 G160 G160 G160 G65 A0 A0
+over-Sand y0 z-1 A0 A0 G65 G160 S256 S256 G160 G65 A0 A0
+over-Sand y0 z0 A0 A0 G65 G160 S256 S256 G160 G65 A0 A0
+over-Sand y0 z1 A0 A0 G65 G160 G160 G160 G160 G65 A0 A0
+over-Sand y0 z2 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Sand filled 108
+over-Air y-2 z-3 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-2 z-2 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-2 z-1 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-2 z0 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-2 z1 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-2 z2 A0 A0 G33 G33 G33 G33 G33 G33 A0 A0
+over-Air y-1 z-3 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Air y-1 z-2 A0 A0 G65 G256 G213 G213 G256 G65 A0 A0
+over-Air y-1 z-1 A0 A0 G65 G213 A0 A0 G213 G65 A0 A0
+over-Air y-1 z0 A0 A0 G65 G213 A0 A0 G213 G65 A0 A0
+over-Air y-1 z1 A0 A0 G65 G256 G213 G213 G256 G65 A0 A0
+over-Air y-1 z2 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Air y0 z-3 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Air y0 z-2 A0 A0 G65 G160 G160 G160 G160 G65 A0 A0
+over-Air y0 z-1 A0 A0 G65 G160 A0 A0 G160 G65 A0 A0
+over-Air y0 z0 A0 A0 G65 G160 A0 A0 G160 G65 A0 A0
+over-Air y0 z1 A0 A0 G65 G160 G160 G160 G160 G65 A0 A0
+over-Air y0 z2 A0 A0 G65 G65 G65 G65 G65 G65 A0 A0
+over-Air filled 100

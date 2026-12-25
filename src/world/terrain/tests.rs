@@ -134,6 +134,36 @@ fn fill_wedge_fills_a_staircase() {
     assert_eq!(voxels.get(at(63, 32, 2)).occupancy, 223);
 }
 
+/// studio_terrain_voxels_fillcylinder: small's four cells hold 10 of 255, corner-off fills as corner does and one layer more, a
+/// cylinder 3 studs high on the cells' own planes fills nothing, narrow-off and low-off move by a stud to the middle of a cell,
+/// and lying keeps its 13 studs along X.
+#[test]
+fn a_cylinder_fills_about_the_middle_of_its_cells() {
+    let filled = |frame: Affine3A, height, radius| {
+        let mut voxels = Voxels::default();
+        voxels.fill_cylinder(&frame, height, radius, ROCK);
+        let mut bytes: Vec<u8> = Vec::new();
+        for x in -5..5 {
+            for y in -5..5 {
+                for z in -5..5 {
+                    bytes.extend(Some(voxels.get(at(x, y, z)).occupancy).filter(|&byte| byte > 0));
+                }
+            }
+        }
+        bytes.sort_unstable();
+        bytes
+    };
+    let upright = |x, y, z| Affine3A::from_translation(Vec3::new(x, y, z));
+    assert_eq!(filled(upright(0.0, 2.0, 0.0), 4.0, 3.0), [10; 4]);
+    assert_eq!(filled(upright(0.0, 0.0, 0.0), 8.0, 6.0), [202; 8]);
+    assert_eq!(filled(upright(1.0, 1.5, 0.5), 8.0, 6.0), [202; 12]);
+    assert!(filled(upright(0.0, 0.0, 0.0), 3.0, 10.0).is_empty());
+    assert_eq!(filled(upright(1.0, 0.0, 1.0), 8.0, 3.5), [223; 2]);
+    assert_eq!(filled(upright(0.0, 1.0, 0.0), 7.0, 5.0), [138; 4]);
+    let lying = filled(Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_2), 13.0, 6.5);
+    assert_eq!(lying, [vec![11; 32], vec![234; 16]].concat());
+}
+
 /// studio_terrain_count_cells_edges write-odd and studio_terrain_channels: WriteVoxels writes the nearest 256th, and at least
 /// one for a value above 0.
 #[test]

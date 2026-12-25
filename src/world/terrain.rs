@@ -20,6 +20,10 @@
 //!     rounding ties at its X faces fall as Studio's do on a wedge rolled by π), and up its Y a staircase: the cell filled from its bottom up to the slope's
 //!     height at the cell's low Z (`((p.z − 2) · h.y / h.z − (p.y − 2)) / 4`), for a cell whose centre lies within 2 studs of
 //!     the wedge's Y and Z extents; past that, nothing. The wedge's full face is at +Z, its slope falls toward −Z.
+//!   - FillCylinder (studio_terrain_voxels_fillcylinder): its axis is the frame's Y, and it stands in the middle of its world bounds
+//!     taken out to whole cells, not at its own centre. A cell counts whole or not at all along the axis, by whether its centre
+//!     lies between the flat ends (on them too), and holds `floor((r − d) / 4 · 255)`, d its centre's distance from the axis. A
+//!     cylinder flatter than a cell can so fill nothing.
 //!   - FillRegion: whole cells.
 //! - **A fill meets what a cell holds:** the same material keeps the larger byte; Water never replaces another material; any
 //!   other material replaces the cell when its byte is at least the cell's, else leaves it. Air leaves `min(b, 255 − air)`.
@@ -591,13 +595,12 @@ impl Voxels {
         self.fill(lo, hi, Fill::of(material), |c| wedge_occupancy(local(c, position, &axes), local(c, corner, &axes)[0], size));
     }
 
-    /// FillCylinder: `height` along the frame's Y axis (the reference names no axis: own), its round side falling off as a ball's
-    /// surface does and its flat ends as a block's faces do (own)
+    /// FillCylinder: `height` along the frame's Y axis. It fills as if it stood in the middle of the whole cells its bounds reach.
     pub fn fill_cylinder(&mut self, frame: &Affine3A, height: f32, radius: f32, material: u8) {
         let (lo, hi) = oriented_cells(frame, Vec3::new(radius, height * 0.5, radius));
         let axes = axes(frame);
-        let position = Vec3::from(frame.translation);
-        self.fill(lo, hi, Fill::of(material), |c| cylinder_occupancy(local(c, position, &axes), height, radius));
+        let middle = (lo.as_vec3() + hi.as_vec3() + Vec3::ONE) * (CELL / 2.0);
+        self.fill(lo, hi, Fill::of(material), |c| cylinder_occupancy(local(c, middle, &axes), height, radius));
     }
 
     /// An explosion's crater: FillBall(Air) that leaves Water
@@ -709,8 +712,13 @@ fn ball_occupancy(cell: Vec3, centre: Vec3, radius: f32) -> f32 {
 }
 
 fn cylinder_occupancy(p: [f32; 3], height: f32, radius: f32) -> f32 {
-    let side = (radius - p[0].hypot(p[2])) / CELL + 0.5;
-    side.min(overlap(p[1], height * 0.5))
+    // (a NaN coordinate is outside)
+    let between_ends = p[1].abs() <= height * 0.5;
+    if !between_ends {
+        return 0.0;
+    }
+    let share = (radius - p[0].hypot(p[2])) / CELL;
+    (share * 255.0).floor() / 255.0
 }
 
 /// `p` the cell's centre in the wedge's axes, `x` its X from the corner at `+size / 2`
