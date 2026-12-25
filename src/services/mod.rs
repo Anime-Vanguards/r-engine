@@ -158,10 +158,9 @@ pub(crate) use in_luacore::udim2_text;
 use in_kinds::{CORE_SWITCHES, ChatChange, TOPBAR_START};
 pub use in_kinds::{CoreGuiSwitches, GamepadBrand, TopBar, topbar_band_start};
 use in_engine::{held_elsewhere, service_under, tag_event};
-pub use in_engine::{
-    Behaviors, CollectionState, GetterFn, Method, MethodFn, SetterFn, find_service, getter, in_data_model,
-    note_tag, tag_added,
-};
+pub use in_engine::{Behaviors, CollectionState, GetterFn, Method, MethodFn, SetterFn, find_service, getter, in_data_model, note_tag, tag_added};
+#[doc(hidden)]
+pub use in_engine::HELD_ELSEWHERE_CALLS;
 pub(crate) use in_script::{cast_name, connected};
 use in_script::joined_players;
 pub(crate) use in_anim::FIRST;
@@ -222,13 +221,15 @@ pub fn subtree_moved(state: &mut State, root: InstanceId, entered: bool) {
     nodes.extend(state.dom.descendants(root));
     let mut first: Vec<Str> = Vec::new();
     if let Some(signal) = event {
+        let mut seen: FxHashSet<&[u8]> = FxHashSet::default();
         for &node in &nodes {
             for tag in &state.dom.at(node).cold().tags {
-                if !first.contains(tag) && !held_elsewhere(state, tag, |holder| holder != root && !state.dom.is_descendant_of(holder, root)) {
+                if seen.insert(tag.as_bytes()) && !held_elsewhere(state, tag, |holder| holder != root && !state.dom.is_descendant_of(holder, root)) {
                     first.push(tag.clone());
                 }
             }
         }
+        drop(seen);
         if entered {
             for tag in &first {
                 core::fire(state, signal, vec![Value::String(tag.clone())]);

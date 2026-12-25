@@ -292,12 +292,21 @@ pub fn tag_event(state: &State, added: bool) -> Option<SignalId> {
     state.signals.has_handlers(signal).then_some(signal)
 }
 
+
+thread_local! {
+    /// How many times `held_elsewhere` checked a tag on this thread (tests)
+    pub static HELD_ELSEWHERE_CALLS: Cell<u64> = const { Cell::new(0) };
+}
+
 /// Whether an instance in the DataModel that `counts` holds `tag`
 #[doc(hidden)]
 pub fn held_elsewhere(state: &State, tag: &Str, counts: impl Fn(InstanceId) -> bool) -> bool {
+    if crate::testing::on() {
+        HELD_ELSEWHERE_CALLS.with(|calls| calls.set(calls.get() + 1));
+    }
     state.collection.holders.get(tag).is_some_and(|holders| {
         holders.iter().any(|&holder| {
-            counts(holder) && state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && in_data_model(state, holder)
+            state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && counts(holder) && in_data_model(state, holder)
         })
     })
 }
