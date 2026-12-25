@@ -5,19 +5,20 @@ use super::*;
 #[test]
 fn huge_shape_casts_skip_coordinate_loops() {
     let radius = Vec3::splat(1e10);
-    let full = count(cells(-radius, radius, 5, true));
+    let full = count(cells(-radius, radius, 5));
     assert_eq!(full, u64::MAX);
     assert_eq!(count_walk(-radius, radius, 5), u64::MAX);
     assert!(!scan_coordinates(full, 0));
 
     let origin = Vec3::new(0.0, 0.0, 1e10);
     let radius = Vec3::splat(1e9);
-    let empty = count(cells(origin - radius, origin + radius, 5, true));
+    let empty = count(cells(origin - radius, origin + radius, 4));
     assert_eq!(empty, 0);
     assert!(!scan_coordinates(empty, 0));
     assert!(scan_coordinates(64, 0));
 }
 
+/// A box query past the finest levels' far bound (a cast's cells have none)
 #[test]
 fn an_empty_root_range_still_finds_parts_on_coarser_levels() {
     let mut grid = Grid::default();
@@ -25,15 +26,31 @@ fn an_empty_root_range_still_finds_parts_on_coarser_levels() {
     let half = Vec3::splat(100.0);
     let filing = Filing::of_box(at - half, at + half, ANCHORED, false).unwrap();
     grid.file(0, &filing, 1);
+    // (3 studs up: a box of no size at 0 on an axis meets no cell at all, grid_edges "no size at 0")
+    let point = at + Vec3::new(0.0, 3.0, 0.0);
     let mut found = Vec::new();
-    let walked = grid.walk_box(at, at, 1, 1, ANCHORED, |entry| {
+    let walked = grid.walk_box(point, point, 1, 1, UNANCHORED, |entry| {
         found.push(entry);
         true
     });
     assert_eq!(walked.root_cells, 0);
     assert_eq!(found, [0]);
-    assert_eq!(grid.walk_box_reference(at, at, 1, 1, ANCHORED), (found, walked));
+    assert_eq!(grid.walk_box_reference(point, point, 1, 1, UNANCHORED), (found, walked));
 }
+
+/// grid_limits "far by size": cubes at 2^26, 1.5 * 2^26, 2^27 .. 1.5 * 2^34, found or not
+const SIZES: [(f32, &str); 10] = [
+    (2.0, "F-----------------"),
+    (8.0, "F-----------------"),
+    (20.0, "F-F---------------"),
+    (30.0, "FFF---------------"),
+    (100.0, "FFFFF-------------"),
+    (200.0, "FFFFFFF-----------"),
+    (300.0, "FFFFFFFFF---------"),
+    (600.0, "FFFFFFFFF---FF----"),
+    (1200.0, "FFFFFFFFFFFFFFFFF-"),
+    (2048.0, "FFFFFFFFFFFFFFFFFF"),
+];
 
 struct Rng(u64);
 
@@ -81,7 +98,102 @@ fn parts_go_on_the_levels_a_client_puts_them_on() {
     assert_eq!(query_level(Vec3::ZERO, Vec3::splat(8.0)), 0);
     assert_eq!(query_level(Vec3::ZERO, Vec3::splat(8.001)), 1);
     assert_eq!(query_level(Vec3::ZERO, Vec3::new(20.0, 1.0, 1.0)), 2);
-    assert_eq!(cells(Vec3::new(2048.0, 1.0, 1.0), Vec3::new(2060.0, 2.0, 2.0), 0, true).0[0], 255);
+    assert_eq!(cells(Vec3::new(2048.0, 1.0, 1.0), Vec3::new(2060.0, 2.0, 2.0), 0).0[0], 255);
+}
+
+/// Whether a lone cube of `side` studs at `at` on x is found by a box query of `look` studs at `seen`: they meet in a cell,
+/// and their boxes touch
+fn found(at: f64, side: f32, seen: f64, look: f32) -> bool {
+    let (at, seen) = (Vec3::new(at as f32, 0.0, 300.0), Vec3::new(seen as f32, 0.0, 300.0));
+    let filing = Filing::of(&Affine3A::from_translation(at), Vec3::splat(side), ANCHORED, false).expect("finite");
+    let (lo, hi) = cells(seen - Vec3::splat(look * 0.5), seen + Vec3::splat(look * 0.5), filing.level);
+    filing.shares_cell(&Filing { lo, hi, ..filing }) && (at.x - seen.x).abs() <= (side + look) * 0.5
+}
+
+fn marks(found: impl Iterator<Item = bool>) -> String {
+    found.map(|found| if found { 'F' } else { '-' }).collect()
+}
+
+/// Far out some parts are found by no query and some only from beside them, as a client and a server find them
+/// (grid_limits "below the bound", "far bound", "far by size"; recorded 2026-11-24, the last line 2026-12-24)
+#[test]
+fn far_out_parts_are_found_where_a_client_finds_them() {
+    let past = |k: i32| marks((0..32).map(|j| 2f64.powi(k) + f64::from(j)).map(|x| found(x, 2.0, x, 1.0)));
+    assert_eq!(past(23), "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF");
+    assert_eq!(past(24), "FF-FFFFFFF-FFFFFFF-FFFFFFF-FFFFF");
+    assert_eq!(past(25), "FFF---FFFFF---FFFFF---FFFFF---FF");
+    let bound = 2f64.powi(26);
+    assert_eq!(marks((0..32).map(|j| bound - 128.0 + f64::from(j) * 4.0).map(|x| found(x, 2.0, x, 1.0))), "F-F-F-F-F-F-F-F-F-F-F-F-F-F-F-F-");
+    for sign in [1.0, -1.0] {
+        let spots = [-256.0, -64.0, -16.0, -8.0, -4.0, 0.0, 8.0, 16.0, 64.0].map(|o| sign * (bound + o));
+        assert_eq!(marks(spots.into_iter().map(|x| found(x, 2.0, x, 1.0))), "FFFF-F---", "{sign}");
+    }
+    for (side, want) in SIZES {
+        let spots = (26..=34).flat_map(|k| [2f64.powi(k), 1.5 * 2f64.powi(k)]);
+        assert_eq!(marks(spots.map(|x| found(x, side, x, 1.0))), want, "{side}");
+    }
+    // an 8-stud cube at 2^25 + 4: missed by a small box at its centre, found from either side of it
+    let x = 2f64.powi(25) + 4.0;
+    assert_eq!(marks((-6..=6).map(|d| found(x, 8.0, x + f64::from(d) * 4.0, 1.0))), "-----F-F-----");
+}
+
+/// A ray or a block cast down an edge of a top level cell misses a part filed below the edge; down a finer edge it finds it
+/// (grid_edges "cast down")
+#[test]
+fn a_cast_along_a_top_level_edge_takes_the_upper_cell() {
+    let at = |x: f32, y: f32| Affine3A::from_translation(Vec3::new(x, y, 300.0));
+    for (top, high) in [(5u8, None), (6, Some(1200.0)), (7, Some(2500.0))] {
+        for (sign, far) in [(1.0, 24), (1.0, 25), (-1.0, 24)] {
+            for off in [0, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 2048, 4096] {
+                let x = sign * 2f32.powi(far) + off as f32;
+                let mut grid = Grid::default();
+                grid.file(0, &Filing::of(&at(x, 0.0), Vec3::ONE, ANCHORED, false).expect("finite"), 1);
+                if let Some(high) = high {
+                    let big = Filing::of(&at(0.0, 50000.0), Vec3::splat(high), ANCHORED, false).expect("finite");
+                    assert_eq!(big.level, top);
+                    grid.file(1, &big, 1);
+                }
+                let want = sign < 0.0 || off % (8 << top) != 0;
+                let (mut passed, mut out) = (Vec::new(), Vec::new());
+                grid.walk_ray(Vec3::new(x, 20.0, 300.0), Vec3::new(0.0, -40.0, 0.0), 1, 2, &mut passed, &mut out);
+                assert_eq!(!out.is_empty(), want, "ray, top {top}, {x}");
+                let mut walk = |lo: Vec3, hi: Vec3, first: u8| {
+                    let mut met = false;
+                    grid.walk_box(lo, hi, 1, 2, first, |entry| {
+                        met |= entry == 0;
+                        true
+                    });
+                    met
+                };
+                assert_eq!(walk(Vec3::new(x, -20.0, 299.0), Vec3::new(x, 21.0, 301.0), ANCHORED), want, "cast, top {top}, {x}");
+                assert!(walk(Vec3::new(x, -0.5, 299.5), Vec3::new(x, 0.5, 300.5), UNANCHORED), "box, top {top}, {x}");
+            }
+        }
+    }
+}
+
+/// A box query whose low side lies on a cell edge takes the cell below it on the positive side, and on the negative side only
+/// below its root level, where one cell holds both (grid_edges "low edge"; grid_walk "query from 2048"): a part made second
+/// across the edge is listed first only there
+#[test]
+fn a_low_edge_takes_the_cell_below_on_the_positive_side() {
+    for (x, from) in [(2048.0, 8.0), (1024.0, 8.0), (8.0, 8.0), (0.0, f32::MAX), (-8.0, 16.0), (-1024.0, f32::MAX), (-2048.0, f32::MAX)] {
+        for side in [8.0, 16.0, 32.0, 64.0, 256.0] {
+            let below = side >= from;
+            let mut grid = Grid::default();
+            for (entry, at) in [x + 5.0, x].into_iter().enumerate() {
+                grid.file(entry as u32, &Filing::of(&Affine3A::from_translation(Vec3::new(at, 1004.0, 1004.0)), Vec3::splat(2.0), ANCHORED, false).expect("finite"), 1);
+            }
+            for (shift, want) in [(0.0, if below { [1, 0] } else { [0, 1] }), (0.01, [0, 1])] {
+                let mut out = Vec::new();
+                grid.walk_box(Vec3::new(x + shift, 1003.0, 1003.0), Vec3::new(x + shift + side, 1005.0, 1005.0), 1, 2, UNANCHORED, |entry| {
+                    out.push(entry);
+                    true
+                });
+                assert_eq!(out, want, "from {x} + {shift}, side {side}");
+            }
+        }
+    }
 }
 
 /// A non-finite box, or one that asks for unbounded cells, is refused (its part goes to the loose list); a wide flat

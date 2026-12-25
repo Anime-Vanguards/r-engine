@@ -1,0 +1,89 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/grid_edges/20261224T231809Z-a9f1
+# captured: 2026-12-24
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFF------
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFF------
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFF------
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFF------
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFF------
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 5, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: -FFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFF------
+top level 5, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFF------
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 5, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: FFFFFFFFFFFF
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFFF-F---
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFFF-F---
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFFF-F---
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFFF-F---
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFFF-F---
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 6, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: -FFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFF-F---
+top level 6, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFFF-F---
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 6, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: FFFFFFFFFFFF
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFFFFF---
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFFFFF---
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFFFFF---
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFFFFF---
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFFFFF---
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 7, cast down 2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: -FFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFF---
+top level 7, cast down 2^25 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: -FFFFFFFF---
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, box query: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ray along z: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, long ray: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 0.5: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 1: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, ball of 2: FFFFFFFFFFFF
+top level 7, cast down -2^24 + 0 8 16 32 64 128 256 512 768 1024 2048 4096, 1-stud block: FFFFFFFFFFFF
+low edge 2048, sides 8 16 32 64 256, from it and from 0.01 above: MP PM MP PM MP PM MP PM MP PM
+low edge 1024, sides 8 16 32 64 256, from it and from 0.01 above: MP PM MP PM MP PM MP PM MP PM
+low edge 8, sides 8 16 32 64 256, from it and from 0.01 above: MP PM MP PM MP PM MP PM MP PM
+low edge 0, sides 8 16 32 64 256, from it and from 0.01 above: PM PM PM PM PM PM PM PM PM PM
+low edge -8, sides 8 16 32 64 256, from it and from 0.01 above: PM PM MP PM MP PM MP PM MP PM
+low edge -1024, sides 8 16 32 64 256, from it and from 0.01 above: PM PM PM PM PM PM PM PM PM PM
+low edge -2048, sides 8 16 32 64 256, from it and from 0.01 above: PM PM PM PM PM PM PM PM PM PM
+no size at -1024: box F flat box F thin box F radius F
+no size at -8: box F flat box F thin box F radius F
+no size at -3: box F flat box F thin box F radius F
+no size at 0: box - flat box - thin box F radius -
+no size at 3: box F flat box F thin box F radius F
+no size at 8: box F flat box F thin box F radius F
+no size at 1024: box F flat box F thin box F radius F

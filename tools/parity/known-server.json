@@ -119,58 +119,6 @@
 	],
 	"grid_limits": [
 		{
-			"line": "far bound x+, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far bound x-, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far bound y+, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far bound y-, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far bound z+, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far bound z-, 2^26 -256 -64 -16 -8 -4 0 +8 +16 +64: FFFF-F---",
-			"why": "a client loses the 2-stud part 4 studs below 2^26 (from 2^24 studs out some float32 positions are found by no query, not explained); r-engine's grid keeps the far bound and finds it"
-		},
-		{
-			"line": "far by size 600, 2^26 1.5x 2^27 ... 2^34 1.5x: FFFFFFFFF---FF----",
-			"why": "a client finds 600-, 1,200- and 2,048-stud cubes again far past their level's bound (2^32 studs and on), not explained; r-engine's grid bound is 2^(26 + level) studs, the level read from the float32 box"
-		},
-		{
-			"line": "far by size 1200, 2^26 1.5x 2^27 ... 2^34 1.5x: FFFFFFFFFFFFFFFFF-",
-			"why": "a client finds 600-, 1,200- and 2,048-stud cubes again far past their level's bound (2^32 studs and on), not explained; r-engine's grid bound is 2^(26 + level) studs, the level read from the float32 box"
-		},
-		{
-			"line": "far by size 2048, 2^26 1.5x 2^27 ... 2^34 1.5x: FFFFFFFFFFFFFFFFFF",
-			"why": "a client finds 600-, 1,200- and 2,048-stud cubes again far past their level's bound (2^32 studs and on), not explained; r-engine's grid bound is 2^(26 + level) studs, the level read from the float32 box"
-		},
-		{
-			"line": "below the bound, 2^24 + 0..31: FF-FFFFFFF-FFFFFFF-FFFFFFF-FFFFF",
-			"why": "a client loses 2-stud parts at some float32 positions from 2^24 studs out (2^24 + 2 + 8k, 2^25 + 3 to 5 + 8k, 2^26 - 4 - 8k: not explained); r-engine's grid finds them"
-		},
-		{
-			"line": "below the bound, 2^25 + 0..31: FFF---FFFFF---FFFFF---FFFFF---FF",
-			"why": "a client loses 2-stud parts at some float32 positions from 2^24 studs out (2^24 + 2 + 8k, 2^25 + 3 to 5 + 8k, 2^26 - 4 - 8k: not explained); r-engine's grid finds them"
-		},
-		{
-			"line": "below the bound, 2^26 - 128 .. -4 by 4: F-F-F-F-F-F-F-F-F-F-F-F-F-F-F-F-",
-			"why": "a client loses 2-stud parts at some float32 positions from 2^24 studs out (2^24 + 2 + 8k, 2^25 + 3 to 5 + 8k, 2^26 - 4 - 8k: not explained); r-engine's grid finds them"
-		},
-		{
-			"line": "ray down/box at: 16000000:-/F 17000000:hit/F 20000000:hit/F 20000002:hit/- 30000000:hit/F 50000000:hit/F 70000000:-/-",
-			"why": "a client's ray straight down misses a 2-stud part at x = 1.6e7, and its box one at 2e7 + 2 (float32, not explained); r-engine's finds both"
-		},
-		{
 			"line": "physics at x 100000000: fell through, Touched never",
 			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
 		}

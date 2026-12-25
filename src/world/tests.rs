@@ -13892,9 +13892,10 @@ fn queries_whose_geometry_is_not_finite_test_no_part() {
     assert!(took <= 20 * 4, "20 rounds of the queries took {took} parts from the broadphase beside 20,000");
     assert!(host < 0.25, "20 rounds took {host:.3} s of host time");
     // what a client spends on such geometry beyond the call (cost.rs QUERY_NOT_FINITE, QUERY_SIDE_NOT_FINITE), less what the finite query's
-    // walk pays and the one that finds nothing does not (its 4 root cells: QUERY_ROOT_CELL); a NaN side is a box of no width, as many cells
+    // walk pays and the one that finds nothing does not (its 4 root cells: QUERY_ROOT_CELL); a NaN side is a box of no width, which meets no cell where it lies on the edge at 0
+    // (grid_edges.luau "no size at 0")
     let walk = 4.0 * crate::cost::QUERY_ROOT_CELL;
-    for (name, price) in [("Frame", crate::cost::QUERY_NOT_FINITE - walk), ("Side", crate::cost::QUERY_SIDE_NOT_FINITE), ("Radius", crate::cost::QUERY_SIDE_NOT_FINITE - walk), ("Position", crate::cost::QUERY_NOT_FINITE - walk)] {
+    for (name, price) in [("Frame", crate::cost::QUERY_NOT_FINITE - walk), ("Side", crate::cost::QUERY_SIDE_NOT_FINITE - walk), ("Radius", crate::cost::QUERY_SIDE_NOT_FINITE - walk), ("Position", crate::cost::QUERY_NOT_FINITE - walk)] {
         run(&lua, &engine, &format!("assert(math.abs(shared.Extra.{name} - {price:e}) < 1e-9, `{name}: {{shared.Extra.{name}}} s more work, not {price:e}`)"));
     }
 }

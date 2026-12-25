@@ -7,21 +7,24 @@
 //! - **A part's filed box** is its box grown by 0.3 studs on every side in its own axes, then the world box of that
 //!   ([`Filing::of`], float32 at the part's position), and its **level** the smallest L with `prod(G + 16) <= 51200 * 8^L` (G
 //!   the filed box's size: the box grown by 8 more studs a side fits in 100 cells of the level), at most 7 (this float32 model
-//!   gives the 16 level boundaries bisected on a client to the bit). It is filed in every closed cell of its level its filed
-//!   box touches, and only in those within 2^23 cells of the origin on each axis (the far bound, 2^(26 + L) studs).
+//!   gives the 16 level boundaries bisected on a client to the bit). It is filed in the cells of its level its filed box meets
+//!   ([`cells`]): below level 5 both sides are taken one float32 step nearer the origin, the high side stops short of a cell
+//!   edge, and only cells within 2^23 of the origin on each axis count (the far bound, 2^(26 + L) studs), so far out some boxes
+//!   meet no cell at all and their parts are found by nothing.
 //! - **Each cell** holds two lists, the parts whose assembly is unanchored and the anchored ones, each in the order they came
 //!   into the cell; a part leaving gives its place to the list's last ([`Grid::unfile`], [`Grid::move_cells`]).
 //! - **The top level** is `max(5, the highest level holding a part)`: it rises in the frame a part of level 6 or 7 is filed and
 //!   comes down in the frame after the last such part left ([`Grid::top`]: the highest level as the frame began, or filed since).
 //! - **A box walk** ([`Grid::walk_box`]): the query's (clamped) world box Q, its level Lq (the smallest whose cells are as big as
-//!   Q's largest side), its root level `Lr = min(Lq, top)`; the root level's cells in Q's range (`floor(lo / s)`, one less when
-//!   `lo / s` is whole, to `floor(hi / s)`) in raster order, x outermost, each descended depth first: the cell's lists, then its
-//!   eight children in Q's range on the level below in Morton order, down to level 0; then the levels Lq + 1 to top, each one's
-//!   cells in Q's range in raster order. A part is given once, at the first cell that holds it; the box queries take a cell's
-//!   unanchored list first, the casts its anchored one.
+//!   Q's largest side), its root level `Lr = min(Lq, top)`; the root level's cells in Q's range (those a part with that filed box
+//!   would take) in raster order, x outermost, each descended depth first: the cell's lists, then those of its eight children
+//!   whose closed cube touches Q, in Morton order, down to level 0; then the levels Lq + 1 to top, each one's cells in Q's range in raster
+//!   order. A part is given once, at the first cell that holds it; the box queries take a cell's unanchored list first, the casts
+//!   its anchored one. A cast's range is another ([`walk_ranges`]): every closed cell its box touches, inside the top level's
+//!   cells from `floor(lo / s)` to `floor(hi / s)`, so along an edge of a top level cell it takes the upper cell alone.
 //! - **A ray walk** ([`Grid::walk_ray`], Raycast and the rays like it): level 0 first and up to the top, on each level the cells
 //!   the segment passes in the order it enters them (inferred: a client's order across cells is not measured), each cell's
-//!   anchored list before its unanchored one.
+//!   anchored list before its unanchored one; along an edge of a top level cell the upper cell alone, as a shape's cast.
 //!
 //! Host work: only cells that hold something exist (a map a level, each node with its lists and a mask of which of its eight
 //! children exist, kept up to level 7), so a walk descends only into what is there, and a range of many root cells is read from
@@ -36,10 +39,14 @@ use rustc_hash::FxHashMap;
 pub const LEVELS: usize = 8;
 /// The lowest the top level comes down to
 pub const TOP_FLOOR: u8 = 5;
-/// The far bound: cells are kept within this many of the origin on each axis, either side (`-FAR..FAR`: measured, a 2-stud part
-/// at 2^26 on any axis and side is found, one at 2^26 + 8 not: their float32 boxes shrink to the point, which on a cell's edge
-/// is also in the cell below, so in cell 2^23 - 1 and 2^23, or 2^23 and 2^23 + 1, of level 0)
-pub const FAR: i64 = 1 << 23;
+/// The far bound of the levels below [`TOP_FLOOR`]: cells are kept within this many of the origin on each axis, either side
+/// (`-FAR..FAR`: measured, a 2-stud part at 2^26 on any axis and side is found, one at 2^26 + 8 not). The levels above have none:
+/// cubes of 1,200 and 2,048 studs are found out to 2^34 and beyond (grid_limits "far by size").
+pub const FAR: i32 = 1 << 23;
+/// Cells this far out or farther are all one (ours, so a cell's number and its children's fit: 2^38 studs on level 5)
+const FARTHEST: f64 = (1u32 << 30) as f64;
+/// One float32 step nearer zero, as a factor: what the levels below [`TOP_FLOOR`] take a box's sides by
+const NEARER: f32 = 1.0 - 1.0 / 16_777_216.0;
 /// How far a part's box is grown on every side, in its own axes, before it is filed (measured: 0.3 on every level)
 pub const MARGIN: f32 = 0.3;
 /// A part's level is the first whose 100 cells hold its filed box grown by 8 a side: `prod(G + 16) <= LEVEL_BOUND * 8^L`
@@ -81,7 +88,7 @@ impl Filing {
     }
 
     /// The filing of a filed box `lo`..`hi` (a part's, or the union of an assembly's parts' filed boxes: world/broadphase.rs), in
-    /// `list`: on that box's level, in its closed cells. None for a non-finite box or one that asks for more than
+    /// `list`: on that box's level, in the cells it meets ([`cells`]). None for a non-finite box or one that asks for more than
     /// [`MAX_FILED_CELLS`] (its part goes to the loose list, as a part with a non-finite box does).
     pub fn of_box(lo: Vec3, hi: Vec3, list: u8, off: bool) -> Option<Filing> {
         if !(lo.is_finite() && hi.is_finite()) {
@@ -90,7 +97,7 @@ impl Filing {
         }
         let level = part_level(hi - lo);
         let (box_lo, box_hi) = (lo, hi);
-        let (lo, hi) = cells(lo, hi, level, true);
+        let (lo, hi) = cells(lo, hi, level);
         let count = (0..3).map(|axis| (i64::from(hi[axis]) - i64::from(lo[axis]) + 1).max(0)).fold(1i64, i64::saturating_mul);
         if count > MAX_FILED_CELLS {
             refused(box_lo, box_hi);
@@ -127,7 +134,8 @@ impl Filing {
 
 /// Flat x-outermost iterator over a [`Filing`]'s closed cell range.
 pub struct CellIter {
-    lo: Key,
+    #[doc(hidden)]
+    pub lo: Key,
     #[doc(hidden)]
     pub hi: Key,
     cur: Key,
@@ -206,46 +214,91 @@ pub fn query_level(lo: Vec3, hi: Vec3) -> u32 {
     level
 }
 
-/// The cells of `level` the box `lo`..`hi` meets (inclusive), clipped to the far bound: from `floor(lo / s)` to `floor(hi / s)`,
-/// and with `low_edge` one more below where `lo / s` is whole: every closed cell the closed box touches. A query's range and a
-/// part's cells both take it (measured: a query's low edge on a cell edge also walks the cell below, grid_walk "query from
-/// 2048"; a part's low edge switches cells one float32 step above the cell's edge, grid_levels "margin L")
-pub fn cells(lo: Vec3, hi: Vec3, level: u8, low_edge: bool) -> (Key, Key) {
-    let s = cell_size(u32::from(level));
-    let mut from = [0i32; 3];
-    let mut to = [0i32; 3];
-    for axis in 0..3 {
-        let (l, h) = (f64::from(lo[axis]) / s, f64::from(hi[axis]) / s);
-        let mut first = l.floor();
-        if low_edge && first == l {
-            first -= 1.0;
+/// The cells of `level` a part's filed box or a box query's box `lo`..`hi` meets (inclusive; an empty range when it meets none).
+/// Below level [`TOP_FLOOR`], with `v` a side over the cell's size and then one float32 step nearer zero: `floor(v)` for the low
+/// side to `ceil(v) - 1` for the high one, within the far bound. So a low side on a cell edge also takes the cell below at
+/// 2048 but not at 0 or -2048 (grid_edges "low edge"), and far out, where a box's float32 sides can both be the same number, a
+/// box on a cell edge past 2^24 studs meets the cell nearer the origin, or none (grid_limits "below the bound"). From that level
+/// up: the low side the same, for the high one its closed cell `floor(hi / s)`, to any distance. Measured: 513 rows of 13 spots
+/// or 48 sizes far out, client and server alike.
+pub fn cells(lo: Vec3, hi: Vec3, level: u8) -> (Key, Key) {
+    let s = cell_size(u32::from(level)) as f32;
+    let low = |axis: usize| (lo[axis] / s * NEARER).floor();
+    if level >= TOP_FLOOR {
+        let mut range = touched(lo, hi, level);
+        for axis in 0..3 {
+            range.0[axis] = f64::from(low(axis)).clamp(-FARTHEST, FARTHEST) as i32;
         }
-        let clip = |c: f64| c.clamp(-(FAR as f64) - 1.0, FAR as f64 + 1.0) as i64;
-        let (first, last) = (clip(first).max(-FAR), clip(h.floor()).min(FAR - 1));
-        // (a side wholly beyond the bound holds no cell: an empty range)
-        if first > last {
-            from[axis] = 1;
-            to[axis] = 0;
-        } else {
-            from[axis] = first as i32;
-            to[axis] = last as i32;
+        return range;
+    }
+    let mut range = ([1i32; 3], [0i32; 3]);
+    for axis in 0..3 {
+        let (first, last) = (low(axis), (hi[axis] / s * NEARER).ceil() - 1.0);
+        let (first, last) = (if first < -FAR as f32 { -FAR as f32 } else { first }, if last > (FAR - 1) as f32 { (FAR - 1) as f32 } else { last });
+        if first <= last {
+            (range.0[axis], range.1[axis]) = (first as i32, last as i32);
         }
     }
+    range
+}
+
+/// Every closed cell of `level` the box `lo`..`hi` touches (inclusive): `floor(lo / s)`, one less where that is whole, to
+/// `floor(hi / s)`
+fn touched(lo: Vec3, hi: Vec3, level: u8) -> (Key, Key) {
+    let s = cell_size(u32::from(level));
+    let cell = |v: f64| v.clamp(-FARTHEST, FARTHEST) as i32;
+    let (mut from, mut to) = ([0i32; 3], [0i32; 3]);
+    for axis in 0..3 {
+        let l = f64::from(lo[axis]) / s;
+        from[axis] = cell(if l.floor() == l { l - 1.0 } else { l.floor() });
+        to[axis] = cell((f64::from(hi[axis]) / s).floor());
+    }
     (from, to)
+}
+
+/// The top level's cell the low corner `lo` of all a cast sweeps is in: the upper one on a cell edge
+fn cast_root(lo: Vec3, top: u8) -> Key {
+    let s = cell_size(u32::from(top));
+    [lo.x, lo.y, lo.z].map(|v| (f64::from(v) / s).floor().clamp(-FARTHEST, FARTHEST) as i32)
+}
+
+/// The cells of each level up to `top` a walk over the box `lo`..`hi` takes from root level `lr`: a box query's (`first`
+/// [`UNANCHORED`]) those a part's filed box would take ([`cells`]), and below the root level, going down from cell to cell, every
+/// closed cell the box touches (grid_edges "low edge -8": a query of 16 studs or more from x = -8 up takes the cell that ends
+/// there too, a child of a cell it is in; one of 8 studs, on level 0 itself, does not, nor does one from -1,024 up, where the
+/// cells above end as well); a cast's every closed cell the box touches inside the top level's cells it takes, which stop
+/// at the upper cell on an edge. Measured on a client: a part filed in the cell below x = 2^24 + 256 k is missed by every ray, ball
+/// and block cast down that line while the top level is 5, and found down 2^24 + 8 .. 128; with a level-6 part in the world the
+/// misses are those at 512 k, with a level-7 one those at 1024 k (grid_edges "cast down").
+fn walk_ranges(lo: Vec3, hi: Vec3, top: u8, lr: u8, first: u8) -> [(Key, Key); LEVELS] {
+    let mut ranges = [([0i32; 3], [0i32; 3]); LEVELS];
+    let root = cast_root(lo, top);
+    for (level, range) in ranges.iter_mut().enumerate().take(usize::from(top) + 1) {
+        let level_cells = if first == UNANCHORED && level >= usize::from(lr) { cells } else { touched };
+        *range = level_cells(lo, hi, level as u8);
+        if first == UNANCHORED {
+            continue;
+        }
+        for (low, &cell) in range.0.iter_mut().zip(&root) {
+            let edge = i64::from(cell) << (usize::from(top) - level);
+            *low = (*low).max(edge.clamp(-(1 << 30), 1 << 30) as i32);
+        }
+    }
+    ranges
 }
 
 /// How many cells the notes' walk of the box `lo`..`hi` visits at most with the top level `top` (its root cells and every cell
 /// below them): the tests' scan mode walks it so when that is small enough
 pub fn count_walk(lo: Vec3, hi: Vec3, top: u8) -> u64 {
     let lr = query_level(lo, hi).min(u32::from(top));
-    count(cells(lo, hi, lr as u8, true)).saturating_mul((8u64.pow(lr + 1) - 1) / 7)
+    count(touched(lo, hi, lr as u8)).saturating_mul((8u64.pow(lr + 1) - 1) / 7)
 }
 
 /// How many cells the brute-force ray walk tests for the segment from `origin` along `direction` (every level's cells in its box)
 pub fn count_ray(origin: Vec3, direction: Vec3, top: u8) -> u64 {
     let (o, d) = (origin.as_dvec3(), direction.as_dvec3());
     let (lo, hi) = (o.min(o + d).as_vec3(), o.max(o + d).as_vec3());
-    (0..=top).map(|level| count(cells(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level, false))).fold(0u64, u64::saturating_add)
+    (0..=top).map(|level| count(touched(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level))).fold(0u64, u64::saturating_add)
 }
 
 /// Promote a unique cell list to a boxed position map at this length, and demote back to a plain vector at
@@ -653,10 +706,7 @@ impl Grid {
         let lq = query_level(lo, hi);
         let lr = lq.min(u32::from(top)) as u8;
         // (each level's cells in range, up to the top: on the stack, a query allocates nothing for them)
-        let mut ranges = [([0i32; 3], [0i32; 3]); LEVELS];
-        for level in 0..=top.min(LEVELS as u8 - 1) {
-            ranges[level as usize] = cells(lo, hi, level, true);
-        }
+        let ranges = walk_ranges(lo, hi, top, lr, first);
         let mut walked = Walked { root_cells: count(ranges[lr as usize]), ..Walked::default() };
         // An empty root range can still meet parts on coarser levels, whose far bounds extend farther.
         // the root level's cells in range, raster order: cell by cell when few, else the level's nodes in range, sorted
@@ -741,7 +791,8 @@ impl Grid {
         let (lo, hi) = (o.min(end).as_vec3(), o.max(end).as_vec3());
         // the level-7 nodes the segment meets: cell by cell over its box when few, else every node of the level
         let level = (LEVELS - 1) as u8;
-        let range = cells(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level, false);
+        let range = touched(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level);
+        let root = cast_root(lo, top);
         let mut found = std::mem::take(&mut self.passed);
         found.clear();
         let mut stack = std::mem::take(&mut self.stack);
@@ -763,6 +814,10 @@ impl Grid {
             stack.extend(map.keys().copied().map(|key| (level, key)));
         }
         while let Some((level, key)) = stack.pop() {
+            // (the cell below an edge of the top level the segment lies along: a cast takes the upper one alone)
+            if level == top && (0..3).any(|axis| key[axis] < root[axis]) {
+                continue;
+            }
             let Some(enter) = segment_enters(o, d, level, key) else { continue };
             let Some(node) = self.levels[level as usize].get(&key) else { continue };
             if node.holds_parts() && level <= top {
@@ -853,7 +908,7 @@ impl Grid {
         let walk = self.begin(entries);
         let lq = query_level(lo, hi);
         let lr = lq.min(u32::from(top)) as u8;
-        let ranges: Vec<(Key, Key)> = (0..LEVELS as u8).map(|level| cells(lo, hi, level, true)).collect();
+        let ranges = walk_ranges(lo, hi, top, lr, first);
         let mut walked = Walked { root_cells: count(ranges[lr as usize]), ..Walked::default() };
         let mut out = Vec::new();
         let Grid { levels, seen, .. } = self;
@@ -904,13 +959,16 @@ impl Grid {
         let (o, d) = (origin.as_dvec3(), direction.as_dvec3());
         let end = o + d;
         let (lo, hi) = (o.min(end).as_vec3(), o.max(end).as_vec3());
+        let root = cast_root(lo, top);
         let mut found = Vec::new();
         for level in 0..=top {
-            let (a, b) = cells(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level, false);
+            let (a, b) = touched(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level);
             for x in a[0]..=b[0] {
                 for y in a[1]..=b[1] {
                     for z in a[2]..=b[2] {
-                        if self.levels[level as usize].get(&[x, y, z]).is_some_and(Node::holds_parts)
+                        let shift = top - level;
+                        if (0..3).all(|axis| [x, y, z][axis] >> shift >= root[axis])
+                            && self.levels[level as usize].get(&[x, y, z]).is_some_and(Node::holds_parts)
                             && let Some(enter) = segment_enters(o, d, level, [x, y, z])
                         {
                             found.push(Passed { level, enter, key: [x, y, z] });
