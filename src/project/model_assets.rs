@@ -131,6 +131,8 @@ pub struct ModelAssets {
     policy: Option<String>,
     /// r-interface.json `modelAssets.policy` as the mount read it (a loopback client asks it too: [`share_aliases`])
     policy_setting: Option<String>,
+    /// Bumped whenever pending or remote bundles are registered (read by `Dom`'s recursive find index)
+    registered: u32,
 }
 
 fn folder(engine: &Engine, parent: InstanceId, name: &str) -> InstanceId {
@@ -235,7 +237,8 @@ pub fn mount(engine: &Engine, roots: &[String], chosen: &ModelAssetsOverride) {
         Decoding::start(files, reflection)
     });
     let policy = config["policy"].as_str().map(str::to_string);
-    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy };
+    let registered = engine.state.borrow().project.model_assets.registered.wrapping_add(1);
+    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy, registered };
     // (an instance freed takes the bundles waiting at it along: nothing imports them, or reads their tags, any more)
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
         let assets = &mut state.project.model_assets;
@@ -351,11 +354,24 @@ impl ModelAssets {
         self.pending.is_empty() && self.remote.is_empty()
     }
 
+    /// No bundle waits here, nor on a loopback client's server for a copy it holds
+    #[inline]
+    pub(crate) fn is_idle(&self) -> bool {
+        self.idle()
+    }
+
+    /// Bumped whenever pending or remote bundles are registered
+    #[inline]
+    pub(crate) fn registered(&self) -> u32 {
+        self.registered
+    }
+
     /// Notes which bundles wait (`keys`; none: no more) on a loopback client's server at the instance the client's `id` is a copy of
     pub(crate) fn set_remote(&mut self, id: InstanceId, keys: Option<Vec<String>>) {
         match keys.filter(|keys| !keys.is_empty()) {
             Some(keys) => {
                 self.remote.insert(id, keys);
+                self.registered = self.registered.wrapping_add(1);
             }
             None => {
                 if !self.remote.is_empty() {

@@ -21552,3 +21552,673 @@ fn rojo_jsonc_files_and_sync_rules() {
         "print: Dir=Model, M=Part, M=Camera, P=Part, P=Camera, T=plain, V.Model=ModuleScript, X=1second, X=2second",
     ]);
 }
+
+/// Recursive `FindFirstChild(..., true)` with its shape-epoch first-match index matches plain search
+/// across exact visitation order, duplicate names, non-UTF8 / 100-byte cut / `None` names, hash-collision
+/// plain fallback, sibling-subtree attach/detach isolation, parented vs unparented renames,
+/// `ResetPropertyToDefault("Name")`, `ChildNames` preservation across `Destroy`, recorder `shape_mark`
+/// invariants, and randomized DOM mutations.
+#[test]
+fn recursive_find_first_child_matches_plain_across_mutations() {
+    use super::{
+        K, NameId, Str, Value,
+        dom::{FORCE_RECURSIVE_HASH_COLLISION, INDEXED_FINDS, RECURSIVE_INDEXED_FINDS, VERIFY_RECURSIVE_NAMES},
+        lua::instance::{find_first_child_counting, find_first_child_plain},
+    };
+    struct RestoreCollision(bool);
+    impl Drop for RestoreCollision {
+        fn drop(&mut self) { FORCE_RECURSIVE_HASH_COLLISION.with(|c| c.set(self.0)); }
+    }
+    let _restore_collision = RestoreCollision(FORCE_RECURSIVE_HASH_COLLISION.with(std::cell::Cell::get));
+
+    let (lua, engine) = start();
+    let (folder, frame, part) = (engine.reflection.class_id("Folder").unwrap(), engine.reflection.class_id("Frame").unwrap(), engine.reflection.class_id("Part").unwrap());
+    let (name_id, transparency_id) = (K::Name as NameId, engine.reflection.name_id("Transparency").unwrap());
+    let check_eq = |root, wanted: Option<&[u8]>, label: &str| {
+        let (mut got_l, mut plain_l) = (0, 0);
+        let got = find_first_child_counting(&engine, root, wanted, true, &mut got_l, None);
+        let plain = find_first_child_plain(&engine, root, wanted, true, &mut plain_l, None);
+        assert_eq!((got, got_l), (plain, plain_l), "{label}");
+        (got, got_l)
+    };
+    let mk = |state: &mut super::State, class, name: &str, parent| {
+        let id = super::instance::create_named(state, &engine.reflection, class, name);
+        state.dom.attach(id, parent);
+        id
+    };
+
+    // 1. Exact visitation order, duplicate names across depths, None/non-UTF8/cut names, recorder shape_mark.
+    let (order_root, b, a1, a2, a1a, b1) = {
+        let mut s = engine.state.borrow_mut();
+        let r = mk(&mut s, folder, "Dup", engine.world().workspace);
+        let a = mk(&mut s, folder, "A", r);
+        let b = mk(&mut s, folder, "Dup", r);
+        let a1 = mk(&mut s, folder, "A1", a);
+        let a2 = mk(&mut s, folder, "DeepDup", a);
+        let a1a = mk(&mut s, part, "DeepDup", a1);
+        let b1 = mk(&mut s, part, "Dup", b);
+        for i in 0..40 { mk(&mut s, part, &format!("Pad_{i}"), b); }
+        (r, b, a1, a2, a1a, b1)
+    };
+    assert_eq!(check_eq(order_root, Some(b"MissingA"), "warm1"), (None, 46));
+    assert_eq!(check_eq(order_root, Some(b"MissingB"), "warm2"), (None, 46));
+    let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    assert_eq!(check_eq(order_root, Some(b"Dup"), "direct beats deeper"), (Some(b), 2));
+    assert_eq!(check_eq(order_root, Some(b"DeepDup"), "parent sibling beats grandchild"), (Some(a2), 4));
+    assert_eq!(check_eq(order_root, None, "none name"), (None, 46));
+    assert!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) >= idx0 + 3);
+
+    let rec_epoch = engine.state.borrow().dom.next_shape_epoch();
+    let _ = check_eq(order_root, Some(b"Pad_39"), "post-recorder-epoch");
+    assert!(engine.state.borrow().dom.shape_mark(order_root) < rec_epoch);
+    super::instance::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, b, name_id, Value::String(Str::from("B_Renamed")));
+    assert!(engine.state.borrow().dom.shape_mark(order_root) < rec_epoch);
+    assert_eq!(check_eq(order_root, Some(b"Dup"), "renamed B -> B1"), (Some(b1), 6));
+    super::instance::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, a2, name_id, Value::String(Str::from("A2_Renamed")));
+    assert_eq!(check_eq(order_root, Some(b"DeepDup"), "renamed A2 -> A1a"), (Some(a1a), 5));
+
+    let (raw_bytes, long_name) = (&b"bad\xff\xfeutf8"[..], "L".repeat(120));
+    {
+        let mut s = engine.state.borrow_mut();
+        let n1 = super::instance::create_named_str(&mut s, &engine.reflection, part, Str::new(raw_bytes));
+        s.dom.attach(n1, a1);
+        mk(&mut s, part, &long_name, a1);
+    }
+    assert!(engine.state.borrow().dom.shape_mark(order_root) >= rec_epoch);
+    for key in [&b"WB1"[..], &b"WB2"[..]] { check_eq(order_root, Some(key), "warm bytes"); }
+    assert!(check_eq(order_root, Some(raw_bytes), "non-utf8").0.is_some());
+    assert!(check_eq(order_root, Some(&long_name.as_bytes()[..100]), "cut 100-byte").0.is_some());
+    assert!(check_eq(order_root, Some(long_name.as_bytes()), "uncut 120-byte").0.is_none());
+
+    // 2. Sibling attach/detach (with unparented naming), same-name write, and non-structural edits keep index;
+    //    parented rename & ResetPropertyToDefault("Name") invalidate it.
+    let (stable, sibling, stable_leaf) = {
+        let mut s = engine.state.borrow_mut();
+        let ws = engine.world().workspace;
+        let (st, sib) = (mk(&mut s, folder, "StableRoot", ws), mk(&mut s, folder, "SiblingRoot", ws));
+        let mut last = st;
+        for i in 0..50 {
+            let p = mk(&mut s, part, &format!("S_{i}"), if i % 5 == 0 { st } else { last });
+            if i % 5 == 0 { last = p; }
+        }
+        (st, sib, last)
+    };
+    for key in [&b"M1"[..], &b"M2"[..]] { check_eq(stable, Some(key), "stable warm"); }
+    let before_sib = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    {
+        let mut s = engine.state.borrow_mut();
+        let tmp = super::instance::create_named(&mut s, &engine.reflection, part, "Temp");
+        super::instance::raw_set_silent(&mut s, &engine.reflection, tmp, name_id, Value::String(Str::from("TempUnparented")));
+        s.dom.attach(tmp, sibling);
+        super::instance::raw_set_silent(&mut s, &engine.reflection, tmp, name_id, Value::String(Str::from("TempUnparented")));
+        s.dom.detach(tmp);
+        s.dom.free(tmp);
+        super::instance::raw_set_silent(&mut s, &engine.reflection, stable_leaf, transparency_id, Value::Number(0.5));
+        super::instance::set_attribute(&mut s, &engine.reflection, stable_leaf, Str::from("Attr"), Value::Number(42.0));
+        super::instance::add_tag(&mut s, stable_leaf, Str::from("TagA"));
+        super::instance::remove_tag(&mut s, stable_leaf, &Str::from("TagA"));
+        let _ = super::instance::property_signal(&mut s, &engine.reflection, stable_leaf, transparency_id);
+    }
+    check_eq(stable, Some(b"S_49"), "stable survives sibling & non-structural edits");
+    assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before_sib + 1);
+    run(&lua, &engine, r#"workspace.StableRoot:FindFirstChild("S_10", true):ResetPropertyToDefault("Name")"#);
+    assert!(check_eq(stable, Some(b"S_10"), "S_10 gone").0.is_none());
+    assert!(check_eq(stable, Some(b"Part"), "default Part").0.is_some());
+
+    // 3. Hash-collision fallback: colliding names use plain walk while non-colliding names stay indexed.
+    FORCE_RECURSIVE_HASH_COLLISION.with(|c| c.set(true));
+    let (coll_root, coll_a, coll_b) = {
+        let mut s = engine.state.borrow_mut();
+        let r = mk(&mut s, folder, "CollRoot", engine.world().workspace);
+        let sub = mk(&mut s, folder, "CollSub", r);
+        let (ca, cb) = (mk(&mut s, part, "CollideA", sub), mk(&mut s, part, "CollideB", sub));
+        for i in 0..40 { mk(&mut s, part, &format!("Keep_{i}"), sub); }
+        (r, ca, cb)
+    };
+    for key in [&b"WC1"[..], &b"WC2"[..]] { check_eq(coll_root, Some(key), "coll warm"); }
+    let before_keep = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    assert!(check_eq(coll_root, Some(b"Keep_39"), "non-colliding hits index").0.is_some());
+    assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before_keep + 1);
+    let before_coll = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    assert_eq!(check_eq(coll_root, Some(b"CollideA"), "coll A").0, Some(coll_a));
+    assert_eq!(check_eq(coll_root, Some(b"CollideB"), "coll B").0, Some(coll_b));
+    assert_eq!(check_eq(coll_root, Some(b"CollideMiss"), "coll miss").0, None);
+    assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before_coll);
+    assert!(check_eq(coll_root, Some(b"Keep_39"), "index survives collision").0.is_some());
+    assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before_coll + 1);
+    FORCE_RECURSIVE_HASH_COLLISION.with(|c| c.set(false));
+
+    // 4. Existing ChildNames index survives finding and destroying children of a wide parent in turn.
+    run(&lua, &engine, r#"local W=Instance.new("Folder") W.Name="WideParent" W.Parent=workspace for i=1,80 do local p=Instance.new("Part") p.Name="Item_"..i p.Parent=W end for i=1,3 do W:FindFirstChild("Item_80") end"#);
+    let child_idx0 = INDEXED_FINDS.with(std::cell::Cell::get);
+    run(&lua, &engine, r#"local W=workspace.WideParent for i=1,20 do local p=W:FindFirstChild("Item_"..i) assert(p) p:Destroy() end"#);
+    assert!(INDEXED_FINDS.with(std::cell::Cell::get) >= child_idx0 + 20, "ChildNames kept across Destroy");
+
+    // 5. Compact deterministic fuzz over attach/detach/reparent/rename/set_class/reorder/lead/hand/replace/free.
+    let (fuzz_root, mut sub_roots, mut nodes) = {
+        let mut s = engine.state.borrow_mut();
+        let r = mk(&mut s, folder, "FuzzRoot", engine.world().workspace);
+        let (mut subs, mut all) = (Vec::new(), Vec::new());
+        for i in 0..4 {
+            let sub = mk(&mut s, folder, &format!("Sub_{i}"), r);
+            subs.push(sub);
+            all.push(sub);
+            let mut cur = sub;
+            for k in 0..25 {
+                let id = mk(&mut s, if k % 3 == 0 { folder } else { part }, &format!("K_{}", k % 10), cur);
+                all.push(id);
+                if k % 5 == 0 { cur = id; }
+            }
+        }
+        (r, subs, all)
+    };
+    let mut seed: u64 = 0x5eed_cafe_1234_5678;
+    let mut next = |bound: usize| -> usize {
+        seed ^= seed >> 12;
+        seed ^= seed << 25;
+        seed ^= seed >> 27;
+        (seed.wrapping_mul(0x2545_f491_4f6c_dd1d) % bound as u64) as usize
+    };
+    let pool: Vec<Str> = (0..14).map(|i| Str::from(format!("K_{i}"))).collect();
+    let (fuzz_idx0, mut fuzz_finds) = (RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), 0u64);
+    VERIFY_RECURSIVE_NAMES.with(|v| v.set(true));
+    for round in 0..600 {
+        match next(100) {
+            0..=77 => {
+                let target_root = if next(4) == 0 { sub_roots[next(sub_roots.len())] } else { fuzz_root };
+                for _ in 0..4 {
+                    let wanted: Option<&[u8]> = match next(20) {
+                        0..=13 => Some(pool[next(pool.len())].as_bytes()),
+                        14 => Some(b"Folder"),
+                        15 => Some(b"Frame"),
+                        16 => Some(b"Part"),
+                        17..=18 => Some(b"NoSuchName"),
+                        _ => None,
+                    };
+                    check_eq(target_root, wanted, &format!("fuzz {round}"));
+                    fuzz_finds += 1;
+                }
+            }
+            78..=83 => {
+                let mut s = engine.state.borrow_mut();
+                let parent = if next(3) == 0 { fuzz_root } else { nodes[next(nodes.len())] };
+                let made = super::instance::create(&mut s, &engine.reflection, [folder, frame, part][next(3)]);
+                if next(4) != 0 { super::instance::raw_set_silent(&mut s, &engine.reflection, made, name_id, Value::String(pool[next(pool.len())].clone())); }
+                s.dom.attach(made, parent);
+                nodes.push(made);
+            }
+            84..=88 if nodes.len() > 40 => {
+                let idx = next(nodes.len());
+                let target = nodes[idx];
+                if !sub_roots.contains(&target) {
+                    let mut s = engine.state.borrow_mut();
+                    if s.dom.at(target).children.is_empty() && next(2) == 0 {
+                        s.dom.detach(target);
+                        s.dom.free(target);
+                        nodes.swap_remove(idx);
+                    } else {
+                        let dst = if next(3) == 0 { fuzz_root } else { nodes[next(nodes.len())] };
+                        if dst != target && !s.dom.is_descendant_of(dst, target) { s.dom.reparent(target, Some(dst)); }
+                    }
+                }
+            }
+            89..=93 => {
+                let target = nodes[next(nodes.len())];
+                let mut s = engine.state.borrow_mut();
+                if next(2) == 0 { s.dom.set_class(&engine.reflection, target, [folder, frame, part][next(3)]); }
+                else { super::instance::raw_set_silent(&mut s, &engine.reflection, target, name_id, Value::String(pool[next(pool.len())].clone())); }
+            }
+            94..=97 => {
+                let parent = if next(2) == 0 { fuzz_root } else { nodes[next(nodes.len())] };
+                let mut s = engine.state.borrow_mut();
+                let mut ch = s.dom.at(parent).children.to_vec();
+                if ch.len() > 1 {
+                    if next(2) == 0 { ch.reverse(); s.dom.reorder_children(parent, &ch); }
+                    else { let last = *ch.last().unwrap(); s.dom.lead_children(parent, &[last]); }
+                }
+            }
+            _ => {
+                let s_idx = next(sub_roots.len());
+                let old = sub_roots[s_idx];
+                let mut s = engine.state.borrow_mut();
+                let rep = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("SubRep_{round}"));
+                s.dom.hand_children(old, rep);
+                s.dom.replace_child(fuzz_root, old, rep);
+                s.dom.free(old);
+                sub_roots[s_idx] = rep;
+                if let Some(pos) = nodes.iter().position(|&id| id == old) { nodes[pos] = rep; }
+            }
+        }
+    }
+    assert!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) - fuzz_idx0 > fuzz_finds / 3);
+}
+
+/// Work-clock (`os.clock()`) output in Luau matches bit-for-bit with the recursive index enabled vs
+/// disabled, and `charge_find` still reports large recursive find charges to `ScriptTimeout`.
+#[test]
+fn recursive_find_first_child_work_clock_on_vs_off_and_timeout() {
+    use super::dom::{RECURSIVE_INDEXED_FINDS, USE_RECURSIVE_NAMES};
+    struct RestoreUse(bool);
+    impl Drop for RestoreUse {
+        fn drop(&mut self) { USE_RECURSIVE_NAMES.with(|v| v.set(self.0)); }
+    }
+    let _restore = RestoreUse(USE_RECURSIVE_NAMES.with(std::cell::Cell::get));
+
+    let script = r#"
+        local Root = Instance.new("Folder")
+        Root.Name = "WorkRoot"
+        Root.Parent = workspace
+        for b = 1, 20 do
+            local B = Instance.new("Folder")
+            B.Name = "B_" .. b
+            B.Parent = Root
+            for k = 1, 99 do
+                local P = Instance.new("Part")
+                P.Name = (b == 15 and k == 50) and "DeepHit" or (k == 5 and "Dup" or ("P_" .. b .. "_" .. k))
+                P.Parent = B
+            end
+        end
+        local MissKeys = {}
+        for i = 1, 40 do MissKeys[i] = "Absent_" .. i end
+        local t0 = os.clock()
+        local hits = 0
+        for i = 1, 40 do if Root:FindFirstChild(MissKeys[i], true) then hits += 1 end end
+        local rDeep, rDup = Root:FindFirstChild("DeepHit", true), Root:FindFirstChild("Dup", true)
+        local elapsed = os.clock() - t0
+        assert(hits == 0 and rDeep ~= nil and rDup ~= nil and rDup.Parent.Name == "B_1")
+        print(string.format("%.12f", elapsed))
+    "#;
+    let run_mode = |enabled: bool| {
+        USE_RECURSIVE_NAMES.with(|v| v.set(enabled));
+        let (lua, engine) = start();
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let before = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        let out = run(&lua, &engine, script);
+        (out, RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) - before)
+    };
+    let (plain_out, plain_used) = run_mode(false);
+    let (indexed_out, indexed_used) = run_mode(true);
+    assert_eq!(plain_used, 0);
+    assert!(indexed_used >= 40, "expected >=40 indexed lookups, got {indexed_used}");
+    assert_eq!(indexed_out, plain_out, "os.clock() must match with recursive index on vs off");
+
+    // Verify `charge_find` still informs `ScriptTimeout` via `Scheduler::charge`.
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    let timeout = crate::watchdog::ScriptTimeout::install_with(&lua, &engine, 0.002, 0, f64::INFINITY, f64::INFINITY).expect("timeout");
+    engine.state.borrow_mut().sched.timeout = Some(timeout.clone());
+    let script_id = {
+        let mut s = engine.state.borrow_mut();
+        let c = engine.reflection.class_id("ModuleScript").unwrap();
+        super::instance::create_named(&mut s, &engine.reflection, c, "TimeoutFind")
+    };
+    let env = engine_lua::modules::environment(&lua, &engine, script_id).unwrap();
+    let func = lua.load(r#"
+        local Root = Instance.new("Folder")
+        Root.Parent = workspace
+        for b = 1, 20 do
+            local B = Instance.new("Folder")
+            B.Parent = Root
+            for k = 1, 100 do local P = Instance.new("Part") P.Name = "N_" .. b .. "_" .. k P.Parent = B end
+        end
+        for i = 1, 5000 do Root:FindFirstChild("Absent_" .. i, true) end
+    "#).set_name("=TimeoutFind").set_environment(env).into_function().unwrap();
+    let outcome = engine_lua::globals::call(&lua, &engine, func, mlua::MultiValue::new()).unwrap().outcome().unwrap();
+    let failed = match outcome { engine_lua::globals::CallOutcome::Failed(msg, _) => msg, _ => panic!("expected script timeout") };
+    assert!(failed.contains("Script timeout"), "expected timeout, got {failed}");
+    timeout.detach();
+}
+
+/// Readiness gating (hidden services, early hits not materializing waiting/lazy/bundle/Studio siblings,
+/// cached `STUDIO_ONLY` hits calling `reached`) AND post-build readiness stamp invalidation: building
+/// an index FIRST, then registering a lazy plan, starting holder, pending bundle, or Studio snapshot.
+#[test]
+fn recursive_find_first_child_readiness_and_post_build_stamps() {
+    use super::dom::{RECURSIVE_INDEXED_FINDS, VERIFY_RECURSIVE_NAMES, flags};
+    use super::lua::instance::{find_first_child_counting, find_first_child_plain};
+
+    let check_eq = |engine: &super::Engine, root, wanted: &[u8], label: &str| {
+        let (mut got_l, mut plain_l) = (0, 0);
+        let got = find_first_child_counting(engine, root, Some(wanted), true, &mut got_l, None);
+        let plain = find_first_child_plain(engine, root, Some(wanted), true, &mut plain_l, None);
+        assert_eq!((got, got_l), (plain, plain_l), "{label}");
+        got
+    };
+    let make_box = |engine: &super::Engine, name: &str| {
+        let folder = engine.reflection.class_id("Folder").unwrap();
+        let mut s = engine.state.borrow_mut();
+        let root = super::instance::create_named(&mut s, &engine.reflection, folder, name);
+        s.dom.attach(root, engine.world().workspace);
+        let branch = super::instance::create_named(&mut s, &engine.reflection, folder, "Branch");
+        s.dom.attach(branch, root);
+        for i in 0..40 {
+            let p = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("Item_{i}"));
+            s.dom.attach(p, branch);
+        }
+        (root, branch)
+    };
+    let warm_index = |engine: &super::Engine, root| {
+        for key in [&b"Warm1"[..], &b"Warm2"[..]] {
+            let mut l = 0;
+            let _ = find_first_child_counting(engine, root, Some(key), true, &mut l, None);
+        }
+        let before = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        let mut l = 0;
+        let _ = find_first_child_counting(engine, root, Some(b"ConfirmIdx"), true, &mut l, None);
+        assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before + 1);
+    };
+
+    // 1. Hidden Studio services (`--identity 4`): game scripts never see CoreGui or its descendants.
+    {
+        let (lua, engine) = start_with(Options { mode: "play".into(), identity: 4, ..Options::default() });
+        crate::services::studio_view::make_start(&engine);
+        let core_gui = engine.state.borrow().dom.find_child(engine.world().game, b"CoreGui").unwrap();
+        {
+            let mut s = engine.state.borrow_mut();
+            let folder = engine.reflection.class_id("Folder").unwrap();
+            let secret = super::instance::create_named(&mut s, &engine.reflection, folder, "StudioOnlySecret");
+            s.dom.attach(secret, core_gui);
+            let pad = super::instance::create_named(&mut s, &engine.reflection, folder, "PadBox");
+            s.dom.attach(pad, engine.world().workspace);
+            for i in 0..40 {
+                let p = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("W_{i}"));
+                s.dom.attach(p, pad);
+            }
+        }
+        run(&lua, &engine, r#"for i=1,6 do assert(game:FindFirstChild("CoreGui",true)==nil and game:FindFirstChild("StudioOnlySecret",true)==nil and game:FindFirstChild("W_39",true)~=nil) end"#);
+        let mut l = 0;
+        assert!(find_first_child_counting(&engine, engine.world().game, Some(b"StudioOnlySecret"), true, &mut l, None).is_some());
+    }
+
+    // 2. Built index THEN `Starting::note` on already-parented node.
+    {
+        let (_lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        let (root, _) = make_box(&engine, "StartStamp");
+        let gui = {
+            let mut s = engine.state.borrow_mut();
+            let g = super::instance::create_named(&mut s, &engine.reflection, engine.reflection.class_id("GuiService").unwrap(), "GuiHolder");
+            s.dom.attach(g, root);
+            g
+        };
+        warm_index(&engine, root);
+        engine.state.borrow_mut().starting.note(gui, "GuiService");
+        let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        assert!(check_eq(&engine, root, b"Item_0", "early hit after starting.note").is_some());
+        assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), idx0);
+        assert!(engine.state.borrow().starting.waits(gui));
+        let mut l = 0;
+        let hud = find_first_child_counting(&engine, root, Some(b"ScreenshotHud"), true, &mut l, None);
+        assert!(hud.is_some() && !engine.state.borrow().starting.waits(gui));
+        assert_eq!(check_eq(&engine, root, b"ScreenshotHud", "after Starting"), hud);
+    }
+
+    // 3. Built index THEN lazy ModelPlan registered via `instantiate_lazy_as` on existing parented target.
+    {
+        use rbx_dom_weak::{InstanceBuilder, WeakDom};
+        let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+        let pack = dom.insert(dom.root_ref(), InstanceBuilder::new("Folder").with_name("LazyTarget"));
+        let sub = dom.insert(pack, InstanceBuilder::new("Folder").with_name("LazySub"));
+        dom.insert(sub, InstanceBuilder::new("Part").with_name("LazyLeaf"));
+        let plan = std::sync::Arc::new(super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children()));
+        let (_lua, engine) = start();
+        let (root, _) = make_box(&engine, "LazyStamp");
+        let target = {
+            let mut s = engine.state.borrow_mut();
+            let rs = s.dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
+            s.dom.reparent(root, Some(rs));
+            let t = super::instance::create_named(&mut s, &engine.reflection, engine.reflection.class_id("Folder").unwrap(), "LazyTarget");
+            s.dom.attach(t, root);
+            t
+        };
+        warm_index(&engine, root);
+        plan.instantiate_lazy_as(&mut engine.state.borrow_mut(), &engine.reflection, target);
+        let made0 = engine.state.borrow().project.lazy_made;
+        for i in 0..4 { assert!(check_eq(&engine, root, format!("NoLazy_{i}").as_bytes(), "lazy miss").is_none()); }
+        assert_eq!(engine.state.borrow().project.lazy_made, made0);
+        let mut l = 0;
+        let leaf = find_first_child_counting(&engine, root, Some(b"LazyLeaf"), true, &mut l, None);
+        assert!(leaf.is_some());
+        assert_eq!(check_eq(&engine, root, b"LazyLeaf", "lazy leaf"), leaf);
+    }
+
+    // 4. Built index THEN pending bundle (`set_remote`) and `BUNDLE_ROOT` (`note_unready`).
+    {
+        let (_lua, engine) = start();
+        let (root, branch) = make_box(&engine, "BundleStamp");
+        warm_index(&engine, root);
+        #[cfg(feature = "bundles")]
+        {
+            engine.state.borrow_mut().project.model_assets.set_remote(branch, Some(vec!["Pkg/Model".into()]));
+            let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+            assert!(check_eq(&engine, root, b"Item_0", "after set_remote").is_some());
+            assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), idx0);
+            engine.state.borrow_mut().project.model_assets.set_remote(branch, None);
+            warm_index(&engine, root);
+        }
+        {
+            let mut s = engine.state.borrow_mut();
+            s.dom.at_mut(branch).set_flag(flags::BUNDLE_ROOT, true);
+            s.dom.note_unready();
+        }
+        let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        let mut l = 0;
+        assert!(find_first_child_counting(&engine, root, Some(b"Item_0"), true, &mut l, None).is_some());
+        assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), idx0);
+    }
+
+    // 5. Built index THEN Studio snapshot loaded (`use_studio_hierarchy`) + cached `STUDIO_ONLY` reached.
+    {
+        let dir = std::env::temp_dir().join(format!("r-engine-rec-studio-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root_dir = dir.join("game");
+        std::fs::create_dir_all(root_dir.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join(super::project::SNAPSHOTS_DIR)).unwrap();
+        std::fs::write(root_dir.join("default.project.json"), r#"{"name":"T","tree":{"$className":"DataModel"}}"#).unwrap();
+        std::fs::write(dir.join(super::project::PLACES_FILE), r#"{"environments":[{"name":"SnapTest","projectFile":"game/default.project.json"}]}"#).unwrap();
+        std::fs::write(dir.join(super::project::SNAPSHOTS_DIR).join("SnapTest.json"), r#"{"nodes":[{"name":"DataModel","className":"DataModel","parent":null},{"name":"Workspace","className":"Workspace","parent":0},{"name":"SnapRoot","className":"Folder","parent":1},{"name":"BranchA","className":"Folder","parent":2},{"name":"BranchB","className":"Folder","parent":2},{"name":"GhostPart","className":"Part","parent":4}]}"#).unwrap();
+        let (_lua, engine) = start_with(Options { repo: dir.clone(), ..Options::default() });
+        let folder = engine.reflection.class_id("Folder").unwrap();
+        let (snap_root, branch_b) = {
+            let mut s = engine.state.borrow_mut();
+            let r = super::instance::create_named(&mut s, &engine.reflection, folder, "SnapRoot");
+            s.dom.attach(r, engine.world().workspace);
+            let a = super::instance::create_named(&mut s, &engine.reflection, folder, "BranchA");
+            s.dom.attach(a, r);
+            for i in 0..40 {
+                let p = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("A_{i}"));
+                s.dom.attach(p, a);
+            }
+            let b = super::instance::create_named(&mut s, &engine.reflection, folder, "BranchB");
+            s.dom.attach(b, r);
+            (r, b)
+        };
+        warm_index(&engine, snap_root);
+        assert!(super::project::use_studio_hierarchy(&engine, &[root_dir.to_string_lossy().into_owned()]).is_some());
+        let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        assert!(check_eq(&engine, snap_root, b"A_5", "early hit after snapshot").is_some());
+        assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), idx0);
+        assert!(!engine.state.borrow().dom.at(branch_b).has(flags::MATERIALIZED));
+        for key in [&b"SnapMiss1"[..], &b"SnapMiss2"[..], &b"SnapMiss3"[..]] {
+            assert!(check_eq(&engine, snap_root, key, "materialize snapshot").is_none());
+        }
+        assert!(engine.state.borrow().dom.at(branch_b).has(flags::MATERIALIZED));
+        assert!(engine.state.borrow().project.studio_only_used.is_empty());
+        let prev = VERIFY_RECURSIVE_NAMES.with(|v| v.replace(false));
+        let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+        let mut l = 0;
+        let ghost = find_first_child_counting(&engine, snap_root, Some(b"GhostPart"), true, &mut l, None);
+        VERIFY_RECURSIVE_NAMES.with(|v| v.set(prev));
+        assert!(ghost.is_some() && RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) == idx0 + 1);
+        assert!(engine.state.borrow().project.studio_only_used.iter().any(|s| s.contains("GhostPart")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Bounds, caps (`min_nodes`, `max_nodes`, `max_roots`, `max_total_entries`, debt cap), direct-hit
+/// bypass, doubling rejected walks on permanently ineligible trees (including saturation guard),
+/// `compact_for_standby` cleanup, and high-hit-rate indexing on a 10,000-node tree.
+#[test]
+fn recursive_find_first_child_caps_doubling_walks_and_standby() {
+    use super::{
+        K, NameId, Str, Value,
+        dom::{RECURSIVE_BUILD_ATTEMPTS, RECURSIVE_CAPS_OVERRIDE, RECURSIVE_INDEXED_FINDS, VERIFY_RECURSIVE_NAMES, RecursiveStamp},
+        lua::instance::find_first_child_counting,
+    };
+    struct Restore(bool, Option<(usize, usize, usize)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            VERIFY_RECURSIVE_NAMES.with(|v| v.set(self.0));
+            RECURSIVE_CAPS_OVERRIDE.with(|c| c.set(self.1));
+        }
+    }
+    let _restore = Restore(VERIFY_RECURSIVE_NAMES.with(std::cell::Cell::get), RECURSIVE_CAPS_OVERRIDE.with(std::cell::Cell::get));
+    VERIFY_RECURSIVE_NAMES.with(|v| v.set(false));
+
+    let (_lua, engine) = start();
+    let (folder, part, name_id) = (engine.reflection.class_id("Folder").unwrap(), engine.reflection.class_id("Part").unwrap(), K::Name as NameId);
+    let make_flat = |name: &str, count: usize, prefix: Option<&str>| {
+        let mut s = engine.state.borrow_mut();
+        let r = super::instance::create_named(&mut s, &engine.reflection, folder, name);
+        s.dom.attach(r, engine.world().workspace);
+        let mut ch = Vec::with_capacity(count);
+        for i in 0..count {
+            let nm = prefix.map_or_else(|| "Same".to_string(), |p| format!("{p}_{i}"));
+            let id = super::instance::create_named(&mut s, &engine.reflection, part, &nm);
+            s.dom.attach(id, r);
+            ch.push(id);
+        }
+        (r, ch)
+    };
+
+    // 1. Cold one-shot, small tree (< 32 nodes), and wide direct-child hits.
+    let (cold, _) = make_flat("Cold", 100, Some("C"));
+    let (small, _) = make_flat("Small", 20, Some("S"));
+    let (wide, _) = make_flat("Wide", 150, Some("W"));
+    let mut l = 0;
+    assert!(find_first_child_counting(&engine, cold, Some(b"Nope"), true, &mut l, None).is_none());
+    assert_eq!((l, engine.state.borrow().dom.recursive_index_counts().0), (100, 0));
+
+    let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for _ in 0..200 {
+        let mut l = 0;
+        assert!(find_first_child_counting(&engine, small, Some(b"Nope"), true, &mut l, None).is_none() && l == 20);
+    }
+    assert_eq!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), idx0);
+    assert!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get) <= 1);
+
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for _ in 0..60 {
+        let mut l = 0;
+        assert!(find_first_child_counting(&engine, wide, Some(b"W_140"), true, &mut l, None).is_some() && l == 141);
+    }
+    assert_eq!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get), 0, "direct hits must not charge recursive debt");
+
+    // 2. Counted doubling rejected walks on permanently ineligible tree + saturation guard.
+    let inelig = {
+        let mut s = engine.state.borrow_mut();
+        let r = super::instance::create_named(&mut s, &engine.reflection, folder, "Inelig");
+        s.dom.attach(r, engine.world().workspace);
+        let sub = super::instance::create_named(&mut s, &engine.reflection, folder, "Sub");
+        s.dom.attach(sub, r);
+        for i in 0..60 {
+            let p = super::instance::create_named(&mut s, &engine.reflection, part, &format!("ID_{i}"));
+            s.dom.attach(p, sub);
+        }
+        let gui = super::instance::create_named(&mut s, &engine.reflection, engine.reflection.class_id("GuiService").unwrap(), "NeverOpened");
+        s.starting.note(gui, "GuiService");
+        s.dom.attach(gui, r);
+        r
+    };
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for _ in 0..256 {
+        let mut l = 0;
+        assert!(find_first_child_counting(&engine, inelig, Some(b"ID_59"), true, &mut l, None).is_some());
+    }
+    let walks = RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get);
+    assert!((1..=9).contains(&walks), "ineligible walks must double across 256 searches, got {walks}");
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    let zero_stamp = RecursiveStamp { studio: 0, starting_noted: 0, bundles_registered: 0, lazy_registered: 0, unready_flags: 0 };
+    for _ in 0..20 {
+        engine.state.borrow().dom.note_recursive_search(inelig, usize::MAX / 2, zero_stamp, |_, _| false);
+    }
+    assert!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get) <= 2, "saturated debt must not retry every search");
+
+    // 3. Caps: max_nodes (120), max_roots (4), max_total_entries (90), debt cap (256), and compact_for_standby.
+    RECURSIVE_CAPS_OVERRIDE.with(|c| c.set(Some((120, 4, 90))));
+    engine.state.borrow_mut().dom.compact_for_standby();
+    assert_eq!(engine.state.borrow().dom.recursive_index_counts(), (0, 0, 0));
+
+    let (over_nodes, over_ch) = make_flat("OverNodes", 150, None);
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for q in 0..30 { let mut l = 0; let _ = find_first_child_counting(&engine, over_nodes, Some(format!("A_{q}").as_bytes()), true, &mut l, None); }
+    assert!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get) <= 1);
+    { let mut s = engine.state.borrow_mut(); for &c in &over_ch[..70] { s.dom.detach(c); } }
+    let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    for q in 0..10 { let mut l = 0; let _ = find_first_child_counting(&engine, over_nodes, Some(format!("S_{q}").as_bytes()), true, &mut l, None); }
+    assert!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) > idx0);
+
+    let (over_entries, leaves) = make_flat("OverEntries", 110, Some("U"));
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for q in 0..30 { let mut l = 0; let _ = find_first_child_counting(&engine, over_entries, Some(format!("M_{q}").as_bytes()), true, &mut l, None); }
+    assert!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get) <= 1);
+    { let mut s = engine.state.borrow_mut(); for &leaf in &leaves[..60] { super::instance::raw_set_silent(&mut s, &engine.reflection, leaf, name_id, Value::String(Str::from("Shared"))); } }
+    let idx0 = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    for q in 0..6 { let mut l = 0; let _ = find_first_child_counting(&engine, over_entries, Some(format!("C_{q}").as_bytes()), true, &mut l, None); }
+    assert!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) > idx0);
+
+    for r_i in 0..8 {
+        let (r, _) = make_flat(&format!("Cap_{r_i}"), 40, Some(&format!("K_{r_i}")));
+        for _ in 0..3 { let mut l = 0; let _ = find_first_child_counting(&engine, r, Some(b"Miss"), true, &mut l, None); }
+        let (roots, entries, _) = engine.state.borrow().dom.recursive_index_counts();
+        assert!(roots <= 4 && entries <= 90, "caps enforced: roots={roots}, entries={entries}");
+    }
+    for i in 0..300 {
+        let (r, _) = make_flat(&format!("Debt_{i}"), 1, None);
+        let mut l = 0;
+        let _ = find_first_child_counting(&engine, r, Some(b"Miss"), true, &mut l, None);
+    }
+    assert!(engine.state.borrow().dom.recursive_index_counts().2 <= 256);
+    engine.state.borrow_mut().dom.compact_for_standby();
+    assert_eq!(engine.state.borrow().dom.recursive_index_counts(), (0, 0, 0));
+
+    // 4. Production caps: 10,000-node mixed hierarchy, 4,000 alternating hit/miss searches (no wall-clock limit).
+    RECURSIVE_CAPS_OVERRIDE.with(|c| c.set(None));
+    let (big_root, hit_names) = {
+        let mut s = engine.state.borrow_mut();
+        let r = super::instance::create_named(&mut s, &engine.reflection, folder, "BigRoot");
+        s.dom.attach(r, engine.world().workspace);
+        let mut hits = Vec::new();
+        for b in 0..20 {
+            let br = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("B_{b}"));
+            s.dom.attach(br, r);
+            for g in 0..25 {
+                let grp = super::instance::create_named(&mut s, &engine.reflection, folder, &format!("G_{b}_{g}"));
+                s.dom.attach(grp, br);
+                for p in 0..19 {
+                    let name = format!("N_{b}_{g}_{p}");
+                    if p == 18 && g % 5 == 4 { hits.push(name.clone()); }
+                    let leaf = super::instance::create_named(&mut s, &engine.reflection, part, &name);
+                    s.dom.attach(leaf, grp);
+                }
+            }
+        }
+        (r, hits)
+    };
+    let (idx0, mut total_looked, mut hit_count) = (RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), 0usize, 0usize);
+    for i in 0..4000usize {
+        let mut l = 0;
+        let found = if i % 2 == 0 {
+            find_first_child_counting(&engine, big_root, Some(hit_names[i % hit_names.len()].as_bytes()), true, &mut l, None)
+        } else {
+            find_first_child_counting(&engine, big_root, Some(format!("Absent_{i}").as_bytes()), true, &mut l, None)
+        };
+        total_looked += l;
+        hit_count += usize::from(found.is_some());
+    }
+    let idx_used = RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) - idx0;
+    assert_eq!(hit_count, 2000);
+    assert!(total_looked > 20_000_000);
+    assert!(idx_used >= 3995, "expected >=3995 indexed searches, got {idx_used}");
+}
