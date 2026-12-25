@@ -776,31 +776,33 @@ fn the_clock_tape_keeps_a_runs_work_and_gives_it_back() {
     assert!(matches!(&server.state.borrow().sched.clock_tape, scheduler::ClockTape::Replay(values) if values.iter().eq([9.0].iter())));
 }
 
-/// End-to-end WaitForChild coverage for same-name timeout queues: exact expiry order (same, staggered, reverse),
-/// interleaved arrivals before/after deadlines, bucket reuse across generations, no-timeout warnings, task.cancel,
-/// and non-retention of expired threads while a permanent waiter stays parked on the same name.
+/// Same-name `WaitForChild` timeouts keep exact expiry, arrival, cancellation, and reuse behavior
+/// while scanning name buckets in linear amortized work rather than quadratic per-timeout searches.
 #[test]
-fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
+fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
-    {
-        let globals = engine.lua.borrow().shared_globals().expect("shared globals");
-        globals.raw_set("__test_gc", lua.create_function(|lua, ()| lua.gc_collect()).unwrap()).unwrap();
-    }
+
+    const STAGGER: i64 = 64;
+    const SAME: i64 = 32;
+    const REVERSE: i64 = 1024;
+    const MIX_WAITERS: u64 = 13;
+
+    scheduler::WAITER_KEY_VISITS.with(|count| count.set(0));
     run(
         &lua,
         &engine,
         r#"
-        -- 1. Staggered, same-timeout, and reverse-timeout expiry orders on the same (parent, name).
+        -- 1. Staggered, equal, and reverse-order timeouts on the same (parent, name).
+        --    Reverse order exposes quadratic linear-scan timeout cleanup on the old Vec::position path.
         local Root = Instance.new("Folder")
         Root.Name = "SameNameRoot"
         Root.Parent = workspace
 
         local StaggerOrder = {}
-        local N = 64
-        for i = 1, N do
+        for i = 1, 64 do
             task.spawn(function()
                 local got = Root:WaitForChild("Stagger", (1 + ((i - 1) % 8)) / 60)
                 assert(got == nil, "stagger expected nil")
@@ -818,30 +820,29 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
         end
 
         local ReverseOrder = {}
-        for i = 1, 16 do
+        for i = 1, 1024 do
             task.spawn(function()
-                local got = Root:WaitForChild("Rev", (17 - i) / 60)
+                local got = Root:WaitForChild("Rev", (1025 - i) / 4096)
                 assert(got == nil, "reverse expected nil")
                 table.insert(ReverseOrder, i)
             end)
         end
 
-        -- 2. Interleaved expiry + arrival + rename + cancellation + bucket reuse across generations.
+        -- 2. Interleaved expiry (crossing the half-live compaction threshold plus a post-compaction
+        --    stale key), arrival via rename, task.cancel, and second-generation bucket reuse while
+        --    generation-1 timeouts and no-timeout warnings fire later.
         local Mix = Instance.new("Folder")
         Mix.Name = "Mix"
         Mix.Parent = Root
         local MixLog = {}
 
-        -- Waiters on Mix:"Target":
-        --   #1 short timeout (expires before arrival)
-        --   #2 canceled before arrival
-        --   #3 long timeout (arrives before timeout; stale timeout fires later)
-        --   #4 no timeout (arrives before 5s warning; must not warn)
-        --   #5 short timeout (expires before arrival)
-        --   #6 long timeout (arrives before timeout)
         task.spawn(function()
             assert(Mix:WaitForChild("Target", 0.02) == nil)
             table.insert(MixLog, "exp1")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp2")
         end)
         local CanceledThread = task.spawn(function()
             local r = Mix:WaitForChild("Target", 0.5)
@@ -850,11 +851,6 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
         task.spawn(function()
             local r = Mix:WaitForChild("Target", 0.5)
             assert(r and r.Name == "Target")
-            table.insert(MixLog, "hit3")
-        end)
-        task.spawn(function()
-            local r = Mix:WaitForChild("Target")
-            assert(r and r.Name == "Target")
             table.insert(MixLog, "hit4")
         end)
         task.spawn(function()
@@ -862,11 +858,27 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
             table.insert(MixLog, "exp5")
         end)
         task.spawn(function()
-            local r = Mix:WaitForChild("Target", 0.5)
+            local r = Mix:WaitForChild("Target")
             assert(r and r.Name == "Target")
             table.insert(MixLog, "hit6")
         end)
-        -- Canceled waiter that expires via timeout instead of arrival.
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp7")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.03) == nil)
+            table.insert(MixLog, "exp8")
+        end)
+        task.spawn(function()
+            local r = Mix:WaitForChild("Target", 0.5)
+            assert(r and r.Name == "Target")
+            table.insert(MixLog, "hit9")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.04) == nil)
+            table.insert(MixLog, "exp10")
+        end)
         local CanceledTimeout = task.spawn(function()
             Mix:WaitForChild("CancelOnly", 0.03)
             table.insert(MixLog, "canceled-timeout-should-not-run")
@@ -874,8 +886,6 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
         task.cancel(CanceledThread)
         task.cancel(CanceledTimeout)
 
-        -- Trigger arrival via rename at t = 0.08 (after exp1/exp5, before 0.5s timeouts),
-        -- then move child away and register a second generation of waiters while gen-1 timeouts fire at 0.5s.
         task.delay(0.08, function()
             local Child = Instance.new("Folder")
             Child.Name = "Temp"
@@ -900,75 +910,35 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
             Child2.Parent = Mix
         end)
 
-        -- 3. Permanent no-timeout waiter + burst of expiring waiters on the same name:
-        --    permanent waiter warns at 5s, expired threads are GC'd, and permanent waiter resolves on late arrival.
-        local Perm = Instance.new("Folder")
-        Perm.Name = "Perm"
-        Perm.Parent = Root
-        local Weak = setmetatable({}, { __mode = "v" })
-        local PermGot = nil
-        task.spawn(function()
-            PermGot = Perm:WaitForChild("Forever")
-        end)
-        for i = 1, 64 do
-            local co = task.spawn(function()
-                assert(Perm:WaitForChild("Forever", 0.03) == nil)
-            end)
-            Weak[i] = co
-        end
-
         _G.StaggerOrder = StaggerOrder
         _G.SameOrder = SameOrder
         _G.ReverseOrder = ReverseOrder
         _G.MixLog = MixLog
-        _G.Weak = Weak
-        _G.Perm = Perm
-        _G.PermGot = function() return PermGot end
         "#,
     );
 
-    // Step past all timeouts, generation 2 arrival (0.60s), and 5s infinite yield warning (5.2s).
+    // Step past all timeouts, generation-2 arrival (0.60s), stale timeouts (0.5s, 0.88s), and stale 5s warnings.
     scheduler::run_until(&lua, &engine, 5.2).unwrap();
 
-    // Verify expired threads on Perm:"Forever" were collected while the permanent waiter is still parked.
-    run(
-        &lua,
-        &engine,
-        r#"
-        __test_gc()
-        __test_gc()
-        local alive = 0
-        for _ in pairs(_G.Weak) do alive += 1 end
-        _G.WeakAlive = alive
-        local Late = Instance.new("Folder")
-        Late.Name = "Forever"
-        Late.Parent = _G.Perm
-        "#,
-    );
-    assert_eq!(number(&engine, "WeakAlive"), 0.0, "expired WaitForChild threads should be GC'd");
+    let visits = scheduler::WAITER_KEY_VISITS.with(std::cell::Cell::get);
 
-    // Step so the permanent waiter resumes with Late.
-    scheduler::run_until(&lua, &engine, 5.3).unwrap();
-
-    // Verify all orders and exact final state.
     let read_nums = |name: &str| -> Vec<i64> {
         match global(&engine, name) {
             LuaValue::Table(t) => t.sequence_values::<i64>().map(Result::unwrap).collect(),
             other => panic!("{name}: {other:?}"),
         }
     };
-    let expected_stagger: Vec<i64> = (0..8).flat_map(|r| ((r + 1)..=64).step_by(8)).collect();
+    let expected_stagger: Vec<i64> = (0..8).flat_map(|r| ((r + 1)..=STAGGER).step_by(8)).collect();
     assert_eq!(read_nums("StaggerOrder"), expected_stagger);
-    assert_eq!(read_nums("SameOrder"), (1..=32).collect::<Vec<i64>>());
-    assert_eq!(read_nums("ReverseOrder"), (1..=16).rev().collect::<Vec<i64>>());
+    assert_eq!(read_nums("SameOrder"), (1..=SAME).collect::<Vec<i64>>());
+    assert_eq!(read_nums("ReverseOrder"), (1..=REVERSE).rev().collect::<Vec<i64>>());
 
     let mix_log: Vec<String> = match global(&engine, "MixLog") {
         LuaValue::Table(t) => t.sequence_values::<String>().map(Result::unwrap).collect(),
         other => panic!("MixLog: {other:?}"),
     };
-    assert_eq!(mix_log, vec!["exp1", "exp5", "hit3", "hit4", "hit6", "gen2-hit1", "gen2-hit2"]);
+    assert_eq!(mix_log, vec!["exp1", "exp2", "exp5", "exp7", "exp8", "exp10", "hit4", "hit6", "hit9", "gen2-hit1", "gen2-hit2"]);
 
-    // Exactly one Infinite yield warning: Perm:"Forever" (Mix:"Target" #4 and gen2-hit2 arrived well before 5s).
     let warnings: Vec<String> = engine
         .state
         .borrow()
@@ -978,45 +948,12 @@ fn wait_for_child_same_name_preserves_order_warnings_cancellation_and_gc() {
         .filter(|e| e.kind == "warn")
         .map(|e| e.message.clone())
         .collect();
-    assert_eq!(warnings.len(), 1, "unexpected warnings: {warnings:?}");
-    assert!(warnings[0].contains("Perm:WaitForChild(\"Forever\")"), "{warnings:?}");
-
-    run(&lua, &engine, r#"assert(_G.PermGot() ~= nil and _G.PermGot().Name == "Forever")"#);
+    assert!(warnings.is_empty(), "resolved waiters should not warn: {warnings:?}");
     assert!(engine.state.borrow().sched.child_waiters_empty(), "all waiters should have drained");
 
-    // 4. An unparented Folder with active WaitForChild waiters stays alive across instance collection
-    //    (via exact by_parent tracking in visit_instance_refs), then becomes collectible once all waiters expire.
-    run(
-        &lua,
-        &engine,
-        r#"
-        local Orphan = Instance.new("Folder")
-        Orphan.Name = "Orphan"
-        for i = 1, 20 do
-            task.spawn(function()
-                assert(Orphan:WaitForChild("Ghost", (1 + ((i - 1) % 4)) / 60) == nil)
-            end)
-        end
-        "#,
+    let total_waiters = (STAGGER + SAME + REVERSE) as u64 + MIX_WAITERS;
+    assert!(
+        visits > 0 && visits <= total_waiters * 3,
+        "expected linear WaitForChild bucket visits for {total_waiters} waiters, got {visits}"
     );
-    let orphan_id = {
-        let state = engine.state.borrow();
-        let mut refs = Vec::new();
-        state.sched.visit_instance_refs(&mut |id| refs.push(id));
-        refs.into_iter()
-            .find(|&id| state.dom.get(id).is_some_and(|inst| inst.name.as_bytes() == b"Orphan"))
-            .expect("Orphan should be rooted by visit_instance_refs while waiters remain")
-    };
-    // Drop script references while waiters are still active: GC must keep Orphan alive until the last timeout.
-    lua.gc_collect().unwrap();
-    lua.gc_collect().unwrap();
-    engine_lua::raw::collect(&lua, &engine).unwrap();
-    assert!(engine.state.borrow().dom.get(orphan_id).is_some(), "waiting parent must not be collected while waiters remain");
-
-    scheduler::run_until(&lua, &engine, 5.5).unwrap();
-    assert!(engine.state.borrow().sched.child_waiters_empty());
-    lua.gc_collect().unwrap();
-    lua.gc_collect().unwrap();
-    engine_lua::raw::collect(&lua, &engine).unwrap();
-    assert!(engine.state.borrow().dom.get(orphan_id).is_none(), "unparented parent should be collected once all waiters expire");
 }

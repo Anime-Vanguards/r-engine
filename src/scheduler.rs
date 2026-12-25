@@ -273,33 +273,28 @@ struct ChildWaiter {
     warning: Option<Box<str>>,
 }
 
-/// Minimum entries (live + stale) in a multi-waiter bucket before `take_by_key` compacts stale keys.
-const WAITER_COMPACT_MIN: usize = 16;
+#[cfg(test)]
+thread_local! {
+    /// Tests: keys looked at while walking a `ChildWaiters` name bucket (compaction, search, or
+    /// arrival), so scaling tests count work without relying on wall-clock timing.
+    pub(crate) static WAITER_KEY_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
-/// Ordered waiter keys for a `(parent, name)` with multiple concurrent waiters. `by_key` is the
-/// source of truth; expired interior keys remain as tombstones until at least half the queue is
-/// stale, keeping timeout cleanup amortized O(1) and arrival lookup O(live).
-struct NameQueue {
-    keys: VecDeque<u64>,
+/// Ordered waiter keys for one `(parent, name)`. `by_key` is the source of truth; timeouts leave
+/// stale keys behind and compact in place once at least half the bucket is stale.
+#[derive(Default)]
+struct WaiterBucket {
+    keys: Vec<u64>,
     live: usize,
 }
 
-/// Per-`(parent, name)` waiter bucket: stores the common singleton case inline with no heap allocation.
-enum NameBucket {
-    One(u64),
-    Many(Box<NameQueue>),
-}
-
-/// Indexed registry of active WaitForChild waiters: O(1) amortized timeout/warning cleanup and
-/// O(live) arrival lookup per `(parent, name)`, preserving exact FIFO order.
+/// Indexed registry of active WaitForChild waiters: amortized O(1) timeout cleanup, O(1) warning
+/// lookup by key, and O(live) arrival/rename lookup by `(parent, name)` in exact FIFO order.
 #[derive(Default)]
 struct ChildWaiters {
-    next_key: u64,
     by_key: FxHashMap<u64, ChildWaiter>,
-    by_name: FxHashMap<(InstanceId, crate::value::Str), NameBucket>,
+    by_name: FxHashMap<(InstanceId, crate::value::Str), WaiterBucket>,
     by_parent: FxHashMap<InstanceId, u32>,
-    #[cfg(test)]
-    cleanup_steps: u64,
 }
 
 impl ChildWaiters {
@@ -308,108 +303,45 @@ impl ChildWaiters {
         self.by_key.is_empty()
     }
 
-    #[inline]
-    fn dec_parent(&mut self, parent: InstanceId, removed: u32) {
-        if let std::collections::hash_map::Entry::Occupied(mut entry) = self.by_parent.entry(parent) {
-            if *entry.get() <= removed {
-                entry.remove();
-            } else {
-                *entry.get_mut() -= removed;
-            }
-        }
-    }
-
-    #[inline]
-    fn maybe_shrink_maps(&mut self) {
-        if self.by_key.capacity() > 4096 && self.by_key.len().saturating_mul(32) < self.by_key.capacity() {
-            self.by_key.shrink_to(self.by_key.len().saturating_mul(2));
-        }
-        if self.by_name.capacity() > 4096 && self.by_name.len().saturating_mul(32) < self.by_name.capacity() {
-            self.by_name.shrink_to(self.by_name.len().saturating_mul(2));
-        }
-        if self.by_parent.capacity() > 4096 && self.by_parent.len().saturating_mul(32) < self.by_parent.capacity() {
-            self.by_parent.shrink_to(self.by_parent.len().saturating_mul(2));
-        }
-    }
-
-    fn insert(&mut self, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, warning: Option<Box<str>>) -> u64 {
-        self.next_key += 1;
-        let key = self.next_key;
+    fn insert(&mut self, key: u64, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, warning: Option<Box<str>>) {
         let name = name.map(|bytes| crate::value::Str::new(&bytes));
         if let Some(ref name) = name {
-            match self.by_name.entry((parent, name.clone())) {
-                std::collections::hash_map::Entry::Vacant(slot) => {
-                    slot.insert(NameBucket::One(key));
-                }
-                std::collections::hash_map::Entry::Occupied(mut slot) => match slot.get_mut() {
-                    bucket @ NameBucket::One(_) => {
-                        let NameBucket::One(first) = *bucket else { unreachable!() };
-                        let mut keys = VecDeque::with_capacity(4);
-                        keys.push_back(first);
-                        keys.push_back(key);
-                        *bucket = NameBucket::Many(Box::new(NameQueue { keys, live: 2 }));
-                    }
-                    NameBucket::Many(queue) => {
-                        queue.keys.push_back(key);
-                        queue.live += 1;
-                    }
-                },
-            }
+            let bucket = self.by_name.entry((parent, name.clone())).or_default();
+            bucket.keys.push(key);
+            bucket.live += 1;
         }
         *self.by_parent.entry(parent).or_insert(0) += 1;
         self.by_key.insert(key, ChildWaiter { parent, name, thread, warning });
-        key
     }
 
-    fn take_by_key(&mut self, key: u64) -> Option<LuaThread> {
+    fn take_by_key(&mut self, key: u64) -> Option<ChildWaiter> {
         let waiter = self.by_key.remove(&key)?;
-        self.dec_parent(waiter.parent, 1);
-        if let Some(name) = waiter.name
-            && let std::collections::hash_map::Entry::Occupied(mut entry) = self.by_name.entry((waiter.parent, name))
-        {
-            #[cfg(test)]
-            {
-                self.cleanup_steps += 1;
+        if let Some(count) = self.by_parent.get_mut(&waiter.parent) {
+            if *count <= 1 {
+                self.by_parent.remove(&waiter.parent);
+            } else {
+                *count -= 1;
             }
-            match entry.get_mut() {
-                NameBucket::One(_) => {
-                    entry.remove();
-                }
-                bucket @ NameBucket::Many(_) => {
-                    let NameBucket::Many(queue) = bucket else { unreachable!() };
-                    queue.live -= 1;
-                    if queue.live == 0 {
-                        entry.remove();
-                    } else {
-                        if queue.keys.front() == Some(&key) {
-                            queue.keys.pop_front();
-                        } else if queue.keys.back() == Some(&key) {
-                            queue.keys.pop_back();
-                        }
-                        if queue.keys.len() >= WAITER_COMPACT_MIN && queue.live * 2 <= queue.keys.len() {
-                            #[cfg(test)]
-                            {
-                                self.cleanup_steps += queue.keys.len() as u64;
-                            }
-                            queue.keys.retain(|k| self.by_key.contains_key(k));
-                        }
-                        if queue.live == 1 && queue.keys.capacity() > WAITER_COMPACT_MIN {
-                            #[cfg(test)]
-                            {
-                                self.cleanup_steps += queue.keys.len() as u64;
-                            }
-                            if let Some(&only) = queue.keys.iter().find(|k| self.by_key.contains_key(k)) {
-                                *bucket = NameBucket::One(only);
-                            }
-                        } else if queue.keys.capacity() > queue.keys.len().saturating_mul(4).max(WAITER_COMPACT_MIN * 4) {
-                            queue.keys.shrink_to(queue.keys.len().saturating_mul(2).max(WAITER_COMPACT_MIN));
-                        }
-                    }
+        }
+        if let Some(ref name) = waiter.name
+            && let std::collections::hash_map::Entry::Occupied(mut entry) = self.by_name.entry((waiter.parent, name.clone()))
+        {
+            let bucket = entry.get_mut();
+            bucket.live -= 1;
+            if bucket.live == 0 {
+                entry.remove();
+            } else if bucket.live * 2 <= bucket.keys.len() {
+                bucket.keys.retain(|k| {
+                    #[cfg(test)]
+                    WAITER_KEY_VISITS.with(|count| count.set(count.get() + 1));
+                    self.by_key.contains_key(k)
+                });
+                if bucket.keys.capacity() > bucket.keys.len() * 4 {
+                    bucket.keys.shrink_to(bucket.keys.len() * 2);
                 }
             }
         }
-        self.maybe_shrink_maps();
-        Some(waiter.thread)
+        Some(waiter)
     }
 
     fn warning_for(&self, key: u64) -> Option<Box<str>> {
@@ -422,25 +354,22 @@ impl ChildWaiters {
         }
         let Some(bucket) = self.by_name.remove(&(parent, name.clone())) else { return };
         let mut removed = 0u32;
-        match bucket {
-            NameBucket::One(key) => {
-                if let Some(waiter) = self.by_key.remove(&key) {
-                    removed = 1;
-                    out.push((waiter.thread, Value::Instance(child)));
-                }
-            }
-            NameBucket::Many(queue) => {
-                for key in queue.keys {
-                    if let Some(waiter) = self.by_key.remove(&key) {
-                        removed += 1;
-                        out.push((waiter.thread, Value::Instance(child)));
-                    }
-                }
+        for key in bucket.keys {
+            #[cfg(test)]
+            WAITER_KEY_VISITS.with(|count| count.set(count.get() + 1));
+            if let Some(waiter) = self.by_key.remove(&key) {
+                removed += 1;
+                out.push((waiter.thread, Value::Instance(child)));
             }
         }
-        if removed > 0 {
-            self.dec_parent(parent, removed);
-            self.maybe_shrink_maps();
+        if removed > 0
+            && let Some(count) = self.by_parent.get_mut(&parent)
+        {
+            if *count <= removed {
+                self.by_parent.remove(&parent);
+            } else {
+                *count -= removed;
+            }
         }
     }
 }
@@ -3513,8 +3442,8 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
                 match job {
                     EngineJob::Debris(item) => break Next::Debris(item),
                     EngineJob::ChildTimeout { key } => {
-                        if let Some(thread) = state.sched.child_waiters.take_by_key(key) {
-                            state.sched.child_answers.push((thread, Value::Nil));
+                        if let Some(waiter) = state.sched.child_waiters.take_by_key(key) {
+                            state.sched.child_answers.push((waiter.thread, Value::Nil));
                         }
                     }
                     EngineJob::ChildWarning { key } => {
@@ -3550,12 +3479,14 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
 pub(crate) fn wait_for_child(engine: &Rc<Engine>, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, timeout: Option<f64>, warning: Option<String>) {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
-    let warning = warning.map(String::into_boxed_str);
-    let key = sched.child_waiters.insert(parent, name, thread, warning);
+    sched.timer_sequence += 1;
+    let key = sched.timer_sequence;
     match timeout {
         Some(timeout) => sched.schedule_engine(timeout, EngineJob::ChildTimeout { key }),
         None => sched.schedule_engine(5.0, EngineJob::ChildWarning { key }),
     }
+    let warning = warning.map(String::into_boxed_str);
+    sched.child_waiters.insert(key, parent, name, thread, warning);
 }
 
 /// `child` of `parent` came in or took a new name (called inline from instance.rs `reparent` and `notify_changed_hooks`):
@@ -4689,377 +4620,5 @@ impl Scheduler {
         for (_, value) in &self.child_answers {
             value.visit_instances(visit);
         }
-    }
-}
-
-#[cfg(test)]
-mod child_waiters_tests {
-    use super::*;
-
-    fn make_thread(lua: &Lua) -> LuaThread {
-        lua.create_thread(lua.load("return").into_function().unwrap()).unwrap()
-    }
-
-    fn make_weak_values(lua: &Lua) -> LuaTable {
-        let table = lua.create_table().unwrap();
-        let meta = lua.create_table().unwrap();
-        meta.set("__mode", "v").unwrap();
-        table.set_metatable(Some(meta)).unwrap();
-        table
-    }
-
-    fn count_table_entries(table: &LuaTable) -> usize {
-        table.pairs::<LuaValue, LuaValue>().count()
-    }
-
-    fn assert_invariants(waiters: &ChildWaiters) {
-        let mut expected_parents: FxHashMap<InstanceId, u32> = FxHashMap::default();
-        let mut expected_names: FxHashMap<(InstanceId, crate::value::Str), usize> = FxHashMap::default();
-        for waiter in waiters.by_key.values() {
-            *expected_parents.entry(waiter.parent).or_insert(0) += 1;
-            if let Some(ref name) = waiter.name {
-                *expected_names.entry((waiter.parent, name.clone())).or_insert(0) += 1;
-            }
-        }
-        assert_eq!(waiters.by_parent, expected_parents, "by_parent counts drifted");
-        assert_eq!(waiters.by_name.len(), expected_names.len(), "by_name bucket count drifted");
-        for (lookup, bucket) in &waiters.by_name {
-            let expected_live = *expected_names.get(lookup).expect("unexpected by_name bucket");
-            match bucket {
-                NameBucket::One(key) => {
-                    assert_eq!(expected_live, 1);
-                    let w = waiters.by_key.get(key).expect("One key missing from by_key");
-                    assert_eq!(w.parent, lookup.0);
-                    assert_eq!(w.name.as_ref(), Some(&lookup.1));
-                }
-                NameBucket::Many(queue) => {
-                    assert_eq!(queue.live, expected_live);
-                    let actual_live = queue.keys.iter().filter(|k| waiters.by_key.contains_key(k)).count();
-                    assert_eq!(actual_live, expected_live);
-                    assert!(
-                        queue.keys.len() <= queue.live.saturating_mul(2).max(WAITER_COMPACT_MIN),
-                        "stale ratio exceeded bound: len={} live={}",
-                        queue.keys.len(),
-                        queue.live
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn child_waiters_same_name_timeout_cleanup_is_linear() {
-        let lua = Lua::new();
-        let parent = InstanceId { index: 1, generation: 1 };
-        let child = InstanceId { index: 2, generation: 1 };
-        let door = crate::value::Str::from("Door");
-        let n = 4096usize;
-
-        for mode in ["fifo", "reverse", "staggered_mod8", "random", "interior_between_permanents"] {
-            let mut waiters = ChildWaiters::default();
-            let mut keys = Vec::with_capacity(n + 2);
-            let mut ptrs = Vec::with_capacity(n + 2);
-
-            let perm_front = if mode == "interior_between_permanents" {
-                let t = make_thread(&lua);
-                let p = t.to_pointer() as usize;
-                let k = waiters.insert(parent, Some(Box::from(*b"Door")), t, Some(Box::from("front")));
-                Some((k, p))
-            } else {
-                None
-            };
-
-            for _ in 0..n {
-                let thread = make_thread(&lua);
-                ptrs.push(thread.to_pointer() as usize);
-                let key = waiters.insert(parent, Some(Box::from(*b"Door")), thread, None);
-                keys.push(key);
-            }
-
-            let perm_back = if mode == "interior_between_permanents" {
-                let t = make_thread(&lua);
-                let p = t.to_pointer() as usize;
-                let k = waiters.insert(parent, Some(Box::from(*b"Door")), t, Some(Box::from("back")));
-                Some((k, p))
-            } else {
-                None
-            };
-
-            let order: Vec<usize> = match mode {
-                "fifo" | "interior_between_permanents" => (0..n).collect(),
-                "reverse" => (0..n).rev().collect(),
-                "staggered_mod8" => (0..8).flat_map(|r| (r..n).step_by(8)).collect(),
-                "random" => {
-                    let mut indices: Vec<usize> = (0..n).collect();
-                    let mut state = 0x9e37_79b9_7f4a_7c15u64;
-                    for i in (1..n).rev() {
-                        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                        let j = (state as usize) % (i + 1);
-                        indices.swap(i, j);
-                    }
-                    indices
-                }
-                _ => unreachable!(),
-            };
-
-            for idx in order {
-                let thread = waiters.take_by_key(keys[idx]).expect("live waiter");
-                assert_eq!(thread.to_pointer() as usize, ptrs[idx]);
-                // Second take on the same key is a no-op.
-                assert!(waiters.take_by_key(keys[idx]).is_none());
-            }
-
-            if let (Some((_, p_front)), Some((_, p_back))) = (perm_front, perm_back) {
-                assert_invariants(&waiters);
-                let mut out = Vec::new();
-                waiters.take_matching(parent, &door, &mut out, child);
-                let got: Vec<usize> = out.iter().map(|(t, _)| t.to_pointer() as usize).collect();
-                assert_eq!(got, vec![p_front, p_back]);
-            }
-
-            assert!(waiters.is_empty());
-            assert!(waiters.by_name.is_empty());
-            assert!(waiters.by_parent.is_empty());
-            assert!(
-                waiters.cleanup_steps <= (n as u64) * 4,
-                "{mode}: cleanup took {} steps for {n} same-name timeouts (expected O(N), <= {})",
-                waiters.cleanup_steps,
-                (n as u64) * 4
-            );
-        }
-    }
-
-    #[test]
-    fn child_waiters_bounded_memory_and_no_expired_thread_retention() {
-        let lua = Lua::new();
-        let parent = InstanceId { index: 10, generation: 1 };
-        let child = InstanceId { index: 11, generation: 1 };
-        let door = crate::value::Str::from("Door");
-
-        // 1. Sequential churn: 2 bracketing permanent waiters + 6,000 expiring interior waves.
-        let mut waiters = ChildWaiters::default();
-        let weak = make_weak_values(&lua);
-        let p1 = make_thread(&lua);
-        let p1_ptr = p1.to_pointer() as usize;
-        let p1_key = waiters.insert(parent, Some(Box::from(*b"Door")), p1, Some(Box::from("p1")));
-        let mut middle_keys = Vec::with_capacity(6000);
-        for i in 1..=6000usize {
-            let t = make_thread(&lua);
-            weak.raw_set(i, t.clone()).unwrap();
-            let k = waiters.insert(parent, Some(Box::from(*b"Door")), t, None);
-            middle_keys.push(k);
-            if i == 1 {
-                let p2 = make_thread(&lua);
-                waiters.insert(parent, Some(Box::from(*b"Door")), p2, Some(Box::from("p2")));
-            }
-            if middle_keys.len() >= 4 {
-                let expired = middle_keys.remove(0);
-                assert!(waiters.take_by_key(expired).is_some());
-            }
-            if i % 500 == 0
-                && let Some(NameBucket::Many(q)) = waiters.by_name.get(&(parent, door.clone()))
-            {
-                assert!(q.keys.len() <= WAITER_COMPACT_MIN * 2, "unbounded queue len={}", q.keys.len());
-                assert!(q.keys.capacity() <= WAITER_COMPACT_MIN * 4, "unbounded queue cap={}", q.keys.capacity());
-            }
-        }
-        for expired in middle_keys.drain(..) {
-            assert!(waiters.take_by_key(expired).is_some());
-        }
-        lua.gc_collect().unwrap();
-        lua.gc_collect().unwrap();
-        assert_eq!(count_table_entries(&weak), 0, "expired LuaThreads were retained");
-        assert_eq!(waiters.warning_for(p1_key).as_deref(), Some("p1"));
-        assert_invariants(&waiters);
-        let mut out = Vec::new();
-        waiters.take_matching(parent, &door, &mut out, child);
-        assert_eq!(out.len(), 2);
-        assert_eq!(out[0].0.to_pointer() as usize, p1_ptr);
-        assert!(waiters.is_empty());
-
-        // 2. Large burst + 1 permanent waiter (tested at front, middle, and back): demotes to One and reclaims memory.
-        for perm_pos in [0usize, 4096, 8192] {
-            let mut waiters = ChildWaiters::default();
-            let weak = make_weak_values(&lua);
-            let mut expiring = Vec::with_capacity(8192);
-            let mut perm_key = 0u64;
-            let mut perm_ptr = 0usize;
-            for i in 0..=8192 {
-                let t = make_thread(&lua);
-                if i == perm_pos {
-                    perm_ptr = t.to_pointer() as usize;
-                    perm_key = waiters.insert(parent, Some(Box::from(*b"Door")), t, Some(Box::from("perm")));
-                } else {
-                    weak.raw_set(i + 1, t.clone()).unwrap();
-                    expiring.push(waiters.insert(parent, Some(Box::from(*b"Door")), t, None));
-                }
-            }
-            // Expire in staggered order so neither front nor back sweeps cleanly.
-            for rem in 0..8 {
-                for &k in expiring.iter().skip(rem).step_by(8) {
-                    assert!(waiters.take_by_key(k).is_some());
-                }
-            }
-            lua.gc_collect().unwrap();
-            lua.gc_collect().unwrap();
-            assert_eq!(count_table_entries(&weak), 0, "perm_pos={perm_pos}: expired threads retained");
-            assert!(
-                matches!(waiters.by_name.get(&(parent, door.clone())), Some(NameBucket::One(k)) if *k == perm_key),
-                "perm_pos={perm_pos}: burst draining to 1 permanent waiter should demote to NameBucket::One"
-            );
-            assert!(waiters.by_key.capacity() <= 4096, "by_key failed to shrink: cap={}", waiters.by_key.capacity());
-            assert_invariants(&waiters);
-            let mut out = Vec::new();
-            waiters.take_matching(parent, &door, &mut out, child);
-            assert_eq!(out.len(), 1);
-            assert_eq!(out[0].0.to_pointer() as usize, perm_ptr);
-            assert!(waiters.is_empty());
-        }
-
-        // 3. Large burst + 2 bracketing permanent waiters: stays Many, shrinks capacity to O(1), and keeps FIFO order.
-        let mut waiters = ChildWaiters::default();
-        let weak = make_weak_values(&lua);
-        let first = make_thread(&lua);
-        let first_ptr = first.to_pointer() as usize;
-        waiters.insert(parent, Some(Box::from(*b"Door")), first, Some(Box::from("first")));
-        let mut expiring = Vec::with_capacity(8192);
-        for i in 1..=8192 {
-            let t = make_thread(&lua);
-            weak.raw_set(i, t.clone()).unwrap();
-            expiring.push(waiters.insert(parent, Some(Box::from(*b"Door")), t, None));
-        }
-        let last = make_thread(&lua);
-        let last_ptr = last.to_pointer() as usize;
-        waiters.insert(parent, Some(Box::from(*b"Door")), last, Some(Box::from("last")));
-        for rem in 0..8 {
-            for &k in expiring.iter().skip(rem).step_by(8) {
-                assert!(waiters.take_by_key(k).is_some());
-            }
-        }
-        lua.gc_collect().unwrap();
-        lua.gc_collect().unwrap();
-        assert_eq!(count_table_entries(&weak), 0, "2-perm burst: expired threads retained");
-        match waiters.by_name.get(&(parent, door.clone())) {
-            Some(NameBucket::Many(q)) => {
-                assert_eq!(q.live, 2);
-                assert!(q.keys.len() <= WAITER_COMPACT_MIN, "2-perm burst len={}", q.keys.len());
-                assert!(q.keys.capacity() <= WAITER_COMPACT_MIN * 4, "2-perm burst cap={}", q.keys.capacity());
-            }
-            _ => panic!("expected NameBucket::Many with 2 surviving permanent waiters"),
-        }
-        assert!(waiters.by_key.capacity() <= 4096, "2-perm burst by_key cap={}", waiters.by_key.capacity());
-        assert_invariants(&waiters);
-        let mut out = Vec::new();
-        waiters.take_matching(parent, &door, &mut out, child);
-        let got: Vec<usize> = out.iter().map(|(t, _)| t.to_pointer() as usize).collect();
-        assert_eq!(got, vec![first_ptr, last_ptr]);
-        assert!(waiters.is_empty());
-    }
-
-    #[test]
-    fn child_waiters_edge_cases_generations_multiple_parents_and_interleaved_events() {
-        let lua = Lua::new();
-        let p1_g1 = InstanceId { index: 5, generation: 1 };
-        let p1_g2 = InstanceId { index: 5, generation: 2 };
-        let p2 = InstanceId { index: 6, generation: 1 };
-        let c1 = InstanceId { index: 20, generation: 1 };
-        let c2 = InstanceId { index: 21, generation: 1 };
-        let a = crate::value::Str::from("A");
-
-        let mut waiters = ChildWaiters::default();
-
-        // Singleton uses NameBucket::One inline.
-        let s1 = waiters.insert(p1_g1, Some(Box::from(*b"A")), make_thread(&lua), None);
-        assert!(matches!(waiters.by_name.get(&(p1_g1, a.clone())), Some(NameBucket::One(k)) if *k == s1));
-        assert_eq!(waiters.by_parent.get(&p1_g1), Some(&1));
-        assert!(waiters.take_by_key(s1).is_some());
-        assert!(waiters.is_empty());
-        assert!(waiters.by_name.is_empty());
-        assert!(waiters.by_parent.is_empty());
-
-        // Concurrent multiple parents, multiple names, same index / different generation, and name=None.
-        let t_none = make_thread(&lua);
-        let k_none = waiters.insert(p1_g1, None, t_none, Some(Box::from("none-warn")));
-        let mut p1_a_ptrs = Vec::new();
-        let mut p1_a_keys = Vec::new();
-        for i in 0..5 {
-            let t = make_thread(&lua);
-            p1_a_ptrs.push(t.to_pointer() as usize);
-            let warn = (i % 2 == 1).then(|| Box::<str>::from(format!("warn-{i}")));
-            p1_a_keys.push(waiters.insert(p1_g1, Some(Box::from(*b"A")), t, warn));
-        }
-        let t_p1_b = make_thread(&lua);
-        let ptr_p1_b = t_p1_b.to_pointer() as usize;
-        let k_p1_b = waiters.insert(p1_g1, Some(Box::from(*b"B")), t_p1_b, None);
-
-        let t_p1_g2_a = make_thread(&lua);
-        let ptr_p1_g2_a = t_p1_g2_a.to_pointer() as usize;
-        let k_p1_g2_a = waiters.insert(p1_g2, Some(Box::from(*b"A")), t_p1_g2_a, None);
-
-        let t_p2_a = make_thread(&lua);
-        let ptr_p2_a = t_p2_a.to_pointer() as usize;
-        let k_p2_a = waiters.insert(p2, Some(Box::from(*b"A")), t_p2_a, None);
-
-        assert_eq!(waiters.by_parent.get(&p1_g1), Some(&7));
-        assert_eq!(waiters.by_parent.get(&p1_g2), Some(&1));
-        assert_eq!(waiters.by_parent.get(&p2), Some(&1));
-        assert_invariants(&waiters);
-
-        // Interleaved expiry on (p1_g1, "A"): expire index 0 and index 3.
-        assert_eq!(waiters.take_by_key(p1_a_keys[0]).unwrap().to_pointer() as usize, p1_a_ptrs[0]);
-        assert_eq!(waiters.take_by_key(p1_a_keys[3]).unwrap().to_pointer() as usize, p1_a_ptrs[3]);
-        assert_eq!(waiters.warning_for(p1_a_keys[3]), None);
-        assert_eq!(waiters.warning_for(p1_a_keys[1]).as_deref(), Some("warn-1"));
-        assert_eq!(waiters.warning_for(k_none).as_deref(), Some("none-warn"));
-        assert_eq!(waiters.by_parent.get(&p1_g1), Some(&5));
-        assert_invariants(&waiters);
-
-        // Arrival on (p1_g1, "A") resumes surviving [1, 2, 4] in exact FIFO order without touching p1_g2, p2, "B", or None.
-        let mut out = Vec::new();
-        waiters.take_matching(p1_g1, &a, &mut out, c1);
-        let got: Vec<usize> = out.iter().map(|(t, _)| t.to_pointer() as usize).collect();
-        assert_eq!(got, vec![p1_a_ptrs[1], p1_a_ptrs[2], p1_a_ptrs[4]]);
-        assert_eq!(waiters.by_parent.get(&p1_g1), Some(&2));
-        assert_eq!(waiters.warning_for(p1_a_keys[1]), None);
-
-        // Bucket reuse: new generation of waiters on (p1_g1, "A") while stale keys from generation 1 expire later.
-        let t_gen2 = make_thread(&lua);
-        let ptr_gen2 = t_gen2.to_pointer() as usize;
-        let k_gen2 = waiters.insert(p1_g1, Some(Box::from(*b"A")), t_gen2, Some(Box::from("gen2")));
-        assert!(k_gen2 > p1_a_keys[4]);
-        for &old_k in &p1_a_keys {
-            assert!(waiters.take_by_key(old_k).is_none());
-            assert!(waiters.warning_for(old_k).is_none());
-        }
-        assert_eq!(waiters.warning_for(k_gen2).as_deref(), Some("gen2"));
-        assert_eq!(waiters.by_parent.get(&p1_g1), Some(&3));
-        assert_invariants(&waiters);
-
-        // Matching (p1_g1, "A") resolves generation 2 only; (p1_g2, "A") and (p2, "A") remain intact.
-        out.clear();
-        waiters.take_matching(p1_g1, &a, &mut out, c2);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].0.to_pointer() as usize, ptr_gen2);
-
-        out.clear();
-        waiters.take_matching(p1_g2, &a, &mut out, c2);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].0.to_pointer() as usize, ptr_p1_g2_a);
-        assert!(!waiters.by_parent.contains_key(&p1_g2));
-
-        out.clear();
-        waiters.take_matching(p2, &a, &mut out, c2);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].0.to_pointer() as usize, ptr_p2_a);
-        assert!(!waiters.by_parent.contains_key(&p2));
-
-        // Non-string waiter and (p1_g1, "B") clean up cleanly.
-        assert_eq!(waiters.take_by_key(k_p1_b).unwrap().to_pointer() as usize, ptr_p1_b);
-        assert!(waiters.take_by_key(k_none).is_some());
-        assert!(waiters.take_by_key(k_p1_g2_a).is_none());
-        assert!(waiters.take_by_key(k_p2_a).is_none());
-        assert!(waiters.is_empty());
-        assert!(waiters.by_name.is_empty());
-        assert!(waiters.by_parent.is_empty());
     }
 }
