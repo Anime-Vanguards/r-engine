@@ -135,7 +135,7 @@ pub struct Voxels {
     /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
     slots: Vec<(u8, Option<Slot>)>,
     /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
-    regions: FxHashMap<crate::InstanceId, Copied>,
+    regions: FxHashMap<crate::InstanceId, Arc<Copied>>,
     /// The blocks of 32³ cells ([`block`]) a cell was filled in since the last Clear, the cells emptied since too: where a server's
     /// Clear empties its clients' ([`Voxels::receive`])
     blocks: FxHashSet<IVec3>,
@@ -185,7 +185,10 @@ const _: fn() = || {
 struct Copied {
     /// Its SizeInCells
     size: IVec3,
-    /// Its cells, x-major ([`index`])
+    /// Only the box from start to end (relative, end excluded) can hold anything. Outside it the snapshot is Air.
+    start: IVec3,
+    end: IVec3,
+    /// The box's cells, x-major ([`index`])
     cells: Vec<Cell>,
 }
 
@@ -1214,6 +1217,44 @@ fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args:
     Ok(none())
 }
 
+impl Voxels {
+    /// The bounds of the chunks that meet a region, clipped to it and relative to its corner. With none, (size, zero)
+    /// makes an empty range on each axis and takes no part in a union with another box in the region.
+    fn occupied_bounds(&self, corner: IVec3, size: IVec3) -> (IVec3, IVec3) {
+        let (mut start, mut end) = (size, IVec3::ZERO);
+        if self.chunks.is_empty() || size.min_element() == 0 {
+            return (start, end);
+        }
+        let first = split(corner).0;
+        let last = split(corner + size - IVec3::ONE).0;
+        let mut include = |key: IVec3| {
+            let at = key * CHUNK - corner;
+            start = start.min(at.max(IVec3::ZERO));
+            end = end.max((at + IVec3::splat(CHUNK)).min(size));
+        };
+        // Walk the smaller of the terrain's hash table and the region's chunk grid.
+        if self.chunks.capacity() < cell_total(last - first + IVec3::ONE) as usize {
+            for &key in self.chunks.keys() {
+                if key.cmpge(first).all() && key.cmple(last).all() {
+                    include(key);
+                }
+            }
+        } else {
+            for x in first.x..=last.x {
+                for y in first.y..=last.y {
+                    for z in first.z..=last.z {
+                        let key = IVec3::new(x, y, z);
+                        if self.chunks.contains_key(&key) {
+                            include(key);
+                        }
+                    }
+                }
+            }
+        }
+        (start, end)
+    }
+}
+
 /// Terrain:CopyRegion(region): "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later", the
 /// region "in cell coordinates". Its max corner's cells are copied too (own: the docs don't say whether the max is included); a
 /// region past [`MOST_READ`] cells raises "Region is too large" (ReadVoxels' limit and message, ours here)
@@ -1230,18 +1271,28 @@ fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue,
         return raise("Region is too large");
     }
     let Some(class) = engine.reflection.class_id("TerrainRegion") else { return Ok(values([LuaValue::Nil])) };
-    let mut cells = vec![Cell::EMPTY; cell_total(size) as usize];
-    {
+    let copied = {
         let voxels = &engine.state.borrow().terrain;
-        for x in 0..size.x {
-            for y in 0..size.y {
-                for z in 0..size.z {
-                    let at = IVec3::new(x, y, z);
-                    cells[index(at, size)] = voxels.get(lo + at);
+        let (start, end) = voxels.occupied_bounds(lo, size);
+        let mut cells = Vec::with_capacity(cell_total((end - start).max(IVec3::ZERO)) as usize);
+        for x in start.x..end.x {
+            for y in start.y..end.y {
+                // Both layouts keep Z contiguous. Look up each chunk once per row, even at unaligned corners.
+                let mut z = start.z;
+                while z < end.z {
+                    let (key, at) = split(lo + IVec3::new(x, y, z));
+                    let n = (end.z - z).min(CHUNK - (lo.z + z).rem_euclid(CHUNK)) as usize;
+                    if let Some(chunk) = voxels.chunks.get(&key) {
+                        cells.extend_from_slice(&chunk.cells[at..at + n]);
+                    } else {
+                        cells.resize(cells.len() + n, Cell::EMPTY);
+                    }
+                    z += n as i32;
                 }
             }
         }
-    }
+        Arc::new(Copied { size, start, end, cells })
+    };
     let id = {
         let mut state = engine.state.borrow_mut();
         let id = crate::instance::create_named(&mut state, &engine.reflection, class, "TerrainRegion");
@@ -1249,7 +1300,7 @@ fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue,
             let vector = rbx_dom_weak::types::Vector3::new(size.x as f32, size.y as f32, size.z as f32);
             crate::instance::raw_set_silent(&mut state, &engine.reflection, id, name, Value::Vector3(vector));
         }
-        state.terrain.regions.insert(id, Copied { size, cells });
+        state.terrain.regions.insert(id, copied);
         id
     };
     Ok(values([crate::lua::instance_value(lua, engine, id)?]))
@@ -1267,14 +1318,35 @@ fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
     let Some(corner) = corner else { return raise("Argument 2 missing or nil") };
     let paste_empty = args.get(3).as_boolean().unwrap_or(false);
     edit(engine, |voxels| {
-        let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return };
-        for x in 0..size.x {
-            for y in 0..size.y {
-                for z in 0..size.z {
-                    let at = IVec3::new(x, y, z);
-                    let cell = cells[index(at, size)];
-                    if !cell.is_empty() || paste_empty {
-                        voxels.set(corner + at, cell);
+        let Some(copy) = voxels.regions.get(&region).cloned() else { return };
+        let (mut start, mut end) = (copy.start, copy.end);
+        // Air only changes cells already there. Include those in the same x-major walk so changes keep their order.
+        let mut erase = false;
+        if paste_empty {
+            let (first, past) = voxels.occupied_bounds(corner, copy.size);
+            erase = first.cmplt(past).all();
+            start = start.min(first);
+            end = end.max(past);
+        }
+        let extent = copy.end - copy.start;
+        for x in start.x..end.x {
+            for y in start.y..end.y {
+                let row = if (copy.start.x..copy.end.x).contains(&x) && (copy.start.y..copy.end.y).contains(&y) {
+                    let first = index(IVec3::new(x - copy.start.x, y - copy.start.y, 0), extent);
+                    &copy.cells[first..first + extent.z as usize]
+                } else {
+                    &[]
+                };
+                if erase {
+                    for z in start.z..end.z {
+                        let cell = row.get((z - copy.start.z) as usize).copied().unwrap_or(Cell::EMPTY);
+                        voxels.set(corner + IVec3::new(x, y, z), cell);
+                    }
+                } else {
+                    for (offset, &cell) in row.iter().enumerate() {
+                        if !cell.is_empty() {
+                            voxels.set(corner + IVec3::new(x, y, copy.start.z + offset as i32), cell);
+                        }
                     }
                 }
             }
@@ -1966,6 +2038,61 @@ mod tests {
         ] {
             assert_eq!(mean_material(eight.map(|(material, steps)| (steps, material))), material, "{eight:?}");
         }
+    }
+
+    #[test]
+    fn copied_regions_omit_empty_margins() {
+        let (lua, engine) = super::super::tests::start();
+        super::super::tests::run(
+            &lua,
+            &engine,
+            r#"
+            local T, I, V = workspace.Terrain, Vector3int16.new, Vector3.new
+            local bounds = Region3int16.new(I(-33, -17, -31), I(30, 46, 32))
+            local function write(x, m, o)
+                local p = V(x, 1, 2) * 4
+                T:WriteVoxels(Region3.new(p, p + V(4, 4, 4)), 4, {{{m}}}, {{{o}}})
+            end
+            local function check(x, m, o)
+                local p = V(x, 1, 2) * 4
+                local a, b = T:ReadVoxels(Region3.new(p, p + V(4, 4, 4)), 4)
+                assert(a[1][1][1] == m and b[1][1][1] == o)
+            end
+            local air, rock, water = Enum.Material.Air, Enum.Material.Rock, Enum.Material.Water
+            local empty = T:CopyRegion(bounds)
+            write(-34, rock, 1) -- just outside, in the first chunk
+            write(-1, water, 0.5)
+            write(-2, rock, 1/256)
+            local copy = T:CopyRegion(bounds)
+            assert(copy.SizeInCells == V(64, 64, 64))
+            write(-1, rock, 1)
+            local dest = I(66, -17, -31)
+            write(66, rock, 1)
+            write(129, water, 1)
+            write(130, rock, 1)
+            T:PasteRegion(copy, dest, false)
+            check(66, rock, 1)
+            check(97, rock, 1/256)
+            check(98, water, 0.5)
+            check(129, water, 1)
+            T:PasteRegion(copy, dest, true)
+            check(66, air, 0)
+            check(98, water, 0.5)
+            check(129, air, 0)
+            check(130, rock, 1)
+            T:PasteRegion(empty, dest, true)
+            check(97, air, 0)
+            check(98, air, 0)
+            check(130, rock, 1)
+            T:Clear()
+            T:PasteRegion(copy, dest, true)
+            check(97, rock, 1/256)
+            check(98, water, 0.5)
+            "#,
+        );
+        let state = engine.state.borrow();
+        let stored: usize = state.terrain.regions.values().map(|region| region.cells.len()).sum();
+        assert!(stored <= 3 * CHUNK_CELLS, "stored {stored} cells for two sparse regions");
     }
 
     /// Terrain:CopyRegion "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later"; TerrainRegion
