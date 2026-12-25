@@ -138,6 +138,14 @@ pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32)
     Value::Vector3(dom::Vector3::new(x, y, z))
 }
 
+/// mlua stores integers at pointer width, including 32 bits on wasm32.
+#[doc(hidden)]
+pub fn integer_i64(value: mlua::Integer) -> i64 {
+    #[cfg(target_pointer_width = "32")]
+    let value = i64::from(value);
+    value
+}
+
 /// A method's `int64` argument at `index` (1 is the first after self), as a playing client and a server cast it (Studio 0.747,
 /// Player's group methods: tools/parity/probes/loopback/player_groups.luau). A number rounds half away from zero, as an
 /// `int64` property's does, but a finite one out of range is the least int64 (2^63, 1e20 and -1e20 name one group) and NaN

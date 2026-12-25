@@ -2498,7 +2498,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let parent = match field("ParentId") {
             LuaValue::Nil => 0,
             LuaValue::Number(n) => id_of_number(n),
-            LuaValue::Integer(n) => i64::from(n),
+            LuaValue::Integer(n) => convert::integer_i64(n),
             _ => return Err(err("Variant cast failed")),
         };
         with_mesh(engine, id, true, |m| {

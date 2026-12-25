@@ -39,7 +39,7 @@ use super::{Behaviors, method, values};
 use crate::{
     Engine, InstanceId, cost,
     instance as core,
-    lua::{Args, Flow, Ret, bindable, convert::leading_number, instance_value, none, raise, raise_plain},
+    lua::{Args, Flow, Ret, bindable, convert::{integer_i64, leading_number}, instance_value, none, raise, raise_plain},
     scheduler::{IdleHook, Phase},
     value::Value,
     world::{
@@ -257,7 +257,7 @@ fn cast_int(engine: &Engine, value: &LuaValue) -> Result<i64, Flow> {
     match value {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
         LuaValue::Number(number) => Ok(*number as i64),
-        LuaValue::Integer(number) => Ok(i64::from(*number)),
+        LuaValue::Integer(number) => Ok(integer_i64(*number)),
         LuaValue::Boolean(on) => Ok(i64::from(*on)),
         LuaValue::String(text) if text.to_str().is_ok_and(|text| whole(&text).is_some()) => Ok(text.to_str().ok().and_then(|text| whole(&text)).map_or(0, i64::from)),
         other => raise(format!("Unable to cast {} to int", cast_name(engine, other))),
