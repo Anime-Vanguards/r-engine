@@ -403,7 +403,7 @@ fn a_server_answers_for_the_profiles_player_and_starts_with_its_data() {
 }
 
 /// In a place that is not published every data store and memory structure is refused, as Studio does in one
-/// (tools/parity/probes/stores_sync.luau, table_depth.luau); a place that says it is published, or says nothing, has them
+/// (tools/parity/probes/stores_sync.luau); a place that says it is published, or says nothing, has them
 #[test]
 fn a_place_that_is_not_published_has_no_stores() {
     let harness = r#"

@@ -1,9 +1,8 @@
--- How deep a table may nest when BindableEvent:Fire, BindableFunction:Invoke (its arguments and its callback's results),
--- a ValueCurveKey's Value and, on a server, the data stores, memory stores and MessagingService copy it: the deepest
--- nesting each takes (found by bisection), the error one level past it, how the table's shape, the call's other
--- arguments and the caller's own stack move the limit, what a receiver gets at the limit, which error wins for a cycle
--- that closes one level past it (and for JSONEncode, whose limit json_limits.luau has), which wins in a store beside a
--- value it cannot hold, and the error for a table nested 100,000 deep.
+-- How deep a table may nest when BindableEvent:Fire, BindableFunction:Invoke (its arguments and its callback's results)
+-- and a ValueCurveKey's Value copy it: the deepest nesting each takes (found by bisection), the error one level past it,
+-- how the table's shape, the call's other arguments and the caller's own stack move the limit, what a receiver gets at the
+-- limit, which error wins for a cycle that closes one level past it (and for JSONEncode, whose limit json_limits.luau has),
+-- and the error for a table nested 100,000 deep. (A server's stores: table_stores.luau)
 local function Nest(Depth, Key)
 	local Root = {}
 	local At = Root
@@ -194,63 +193,6 @@ end
 local Http = game:GetService("HttpService")
 print("json-encode 300 " .. P.try(function() return #Http:JSONEncode(Nest(300)) end) .. ", 301 " .. P.try(function() return #Http:JSONEncode(Nest(301)) end))
 print("json-ring-300 " .. P.try(function() return #Http:JSONEncode(Ring(300)) end) .. ", 301 " .. P.try(function() return #Http:JSONEncode(Ring(301)) end))
-
--- A server's data stores, memory stores and MessagingService (in a playing server; a client cannot reach them)
-if game:GetService("RunService"):IsServer() then
-	local function Bounded(Call)
-		local Result = "did not return in 600 frames"
-		local Done = false
-		task.spawn(function()
-			Result = P.try(Call)
-			Done = true
-		end)
-		for _ = 1, 600 do
-			if Done then
-				break
-			end
-			task.wait()
-		end
-		return Result
-	end
-	local Store = game:GetService("DataStoreService"):GetDataStore("ParityDepth")
-	local Memory = game:GetService("MemoryStoreService")
-	local Map, Hash, Queue = Memory:GetSortedMap("ParityDepth"), Memory:GetHashMap("ParityDepth"), Memory:GetQueue("ParityDepth")
-	local Messaging = game:GetService("MessagingService")
-	local Stores = {
-		{ "datastore-set", function(T) Store:SetAsync("k", T) end },
-		{ "datastore-set-dict", function(_, D) Store:SetAsync("k", D) end },
-		{ "datastore-set-options", function(T) Store:SetAsync("k", T, { 1 }, Instance.new("DataStoreSetOptions")) end },
-		{ "datastore-update", function(T) Store:UpdateAsync("k", function() return T end) end },
-		{ "datastore-update-dict", function(_, D) Store:UpdateAsync("k", function() return D end) end },
-		{ "datastore-update-3", function(T) Store:UpdateAsync("k", function() return T, { 1 }, nil end) end },
-		{ "sortedmap-set", function(T) Map:SetAsync("k", T, 30) end },
-		{ "sortedmap-set-dict", function(_, D) Map:SetAsync("k", D, 30) end },
-		{ "sortedmap-update", function(T) Map:UpdateAsync("k", function() return T end, 30) end },
-		{ "hashmap-set", function(T) Hash:SetAsync("k", T, 30) end },
-		{ "hashmap-update", function(T) Hash:UpdateAsync("k", function() return T end, 30) end },
-		{ "queue-add", function(T) Queue:AddAsync(T, 30) end },
-		{ "queue-add-priority", function(T) Queue:AddAsync(T, 30, 1) end },
-		{ "messaging", function(T) Messaging:PublishAsync("ParityDepth", T) end },
-		{ "messaging-dict", function(_, D) Messaging:PublishAsync("ParityDepth", D) end },
-	}
-	for _, Case in Stores do
-		local Name, Run = Case[1], Case[2]
-		local function Works(Depth)
-			return (pcall(Run, Nest(Depth), Nest(Depth, "a")))
-		end
-		local Deep = Deepest(Works, 100, 400)
-		print(Name .. " deepest " .. Deep .. "; one more: " .. Bounded(function() Run(Nest(Deep + 1), Nest(Deep + 1, "a")) end))
-	end
-	print("datastore-set-ring-small " .. Bounded(function() Store:SetAsync("k", Ring(3)) end))
-	print("datastore-set-function-then-deep " .. Bounded(function() Store:SetAsync("k", { print, Nest(400) }) end))
-	print("datastore-set-deep-then-function " .. Bounded(function() Store:SetAsync("k", { Nest(400), print }) end))
-	print("datastore-set-function-then-ring " .. Bounded(function() Store:SetAsync("k", { print, Ring(3) }) end))
-	print("datastore-set-ring-then-function " .. Bounded(function() Store:SetAsync("k", { Ring(3), print }) end))
-	print("datastore-set-deep-ring " .. Bounded(function() Store:SetAsync("k", Ring(300)) end))
-	print("messaging-ring " .. Bounded(function() Messaging:PublishAsync("ParityDepth", Ring(3)) end))
-	print("sortedmap-ring " .. Bounded(function() Map:SetAsync("k", Ring(3), 30) end))
-	print("datastore-set-huge " .. Bounded(function() Store:SetAsync("k", Nest(100000)) end))
-end
 
 -- 100,000 deep
 local Huge = Nest(100000)

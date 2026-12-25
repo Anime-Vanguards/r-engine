@@ -120,7 +120,7 @@ end
 -- be cyclic", both without a position and before anything that cannot be stored is looked for, wherever it is in the value.
 -- Height is the slot the outermost table sits at, which each call has of its own: 1 for SetAsync and AddAsync (an array
 -- nested 300 deep is stored, a dictionary 150), 6 for an UpdateAsync transform's result (295 and 148), 4 for PublishAsync
--- (297 and 149). Measured in a 0.747 playing server (tools/parity/probes/table_depth.luau); metadata's are not measured
+-- (297 and 149). Measured in a 0.747 playing server (tools/parity/probes/table_stores.luau); metadata's are not measured
 -- (taken as SetAsync's and UpdateAsync's values').
 --
 -- The conversion writes a table out each time it appears, its time growing with what it writes (the same server: SetAsync

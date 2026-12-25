@@ -268,7 +268,7 @@ fn data_stores_keep_copies_versions_and_metadata() {
 /// that would sit above the Lua stack's slot 300 raises "Max lua stack size reached" and a table inside itself "tables
 /// cannot be cyclic", without a position and before anything that cannot be stored, wherever it is. The outermost table
 /// sits at 1 for SetAsync and AddAsync, 6 for an UpdateAsync transform's result, 4 for PublishAsync (measured in a 0.747
-/// playing server, tools/parity/probes/table_depth.luau); 100,000 levels raise the same error. A message's size counts
+/// playing server, tools/parity/probes/table_stores.luau); 100,000 levels raise the same error. A message's size counts
 /// its JSON's separators, one fewer than its entries.
 #[test]
 fn stores_refuse_tables_nested_past_the_lua_stack() {

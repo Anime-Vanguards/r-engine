@@ -2,8 +2,7 @@
 -- callback's results), a ValueCurveKey's Value and JSONEncode copy it: once for each place it appears, each receiver a copy
 -- of its own, with no limit of its own (the time grows with the values: lua/bindable.rs). Printed: what arrives from one
 -- table of 1,000 numbers held 1,000 times and from a tree of `{ t, t }` 17 deep, JSONEncode's length of them and of the same
--- table held 10,000 times (10,000,000 values, past r-engine's own guard on a copy), and on a server what a data store, a memory
--- store and MessagingService make of such a value: a cycle after 4 MB of it, and values past their documented limits.
+-- table held 10,000 times (10,000,000 values, past r-engine's own guard on a copy). (A server's stores: table_stores.luau)
 local function Fan(Count, Size)
 	return table.create(Count, table.create(Size, 1))
 end
@@ -69,32 +68,4 @@ local Http = game:GetService("HttpService")
 for _, Case in { { "fan 1000x1000", function() return Fan(1000, 1000) end }, { "tree 17", function() return Tree(17) end }, { "fan 10000x1000", function() return Fan(10000, 1000) end } } do
 	print(`json {Case[1]}: ` .. P.try(function() return #Http:JSONEncode(Case[2]()) end))
 	task.wait()
-end
-
--- A server's stores (a client cannot reach them)
-if game:GetService("RunService"):IsServer() then
-	local function Bounded(Call)
-		local Result = "did not return in 600 frames"
-		local Done = false
-		task.spawn(function()
-			Result = P.try(Call)
-			Done = true
-		end)
-		for _ = 1, 600 do
-			if Done then
-				break
-			end
-			task.wait()
-		end
-		return Result
-	end
-	local Store = game:GetService("DataStoreService"):GetDataStore("ParityBreadth")
-	local Map = game:GetService("MemoryStoreService"):GetSortedMap("ParityBreadth")
-	local Messaging = game:GetService("MessagingService")
-	-- (a table of 1,000 ones is 2,001 bytes of JSON: 2,100 of them are 4,204,101 bytes, past 4 MB)
-	print("datastore-set fan 2100x1000 then ring: " .. Bounded(function() Store:SetAsync("k", { Fan(2100, 1000), Ring() }) end))
-	print("messaging fan 1000x1000 then ring: " .. Bounded(function() Messaging:PublishAsync("ParityBreadth", { Fan(1000, 1000), Ring() }) end))
-	print("datastore-set fan 2100x1000: " .. Bounded(function() Store:SetAsync("k", Fan(2100, 1000)) end))
-	print("sortedmap-set fan 20x1000: " .. Bounded(function() Map:SetAsync("k", Fan(20, 1000), 30) end))
-	print("messaging fan 1x600: " .. Bounded(function() Messaging:PublishAsync("ParityBreadth", Fan(1, 600)) end))
 end
