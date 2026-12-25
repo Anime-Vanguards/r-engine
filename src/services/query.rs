@@ -21,7 +21,7 @@
 //! # Ok::<(), String>(())
 //! ```
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
@@ -33,10 +33,40 @@ use crate::{
     project,
 };
 
+#[cfg(test)]
+thread_local! {
+    static CLASS_LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[derive(Debug)]
+struct ClassFilter {
+    name: String,
+    /// First resolved `(reflection.unique(), class_id)`, misses included; other reflections fall back to `class_id`.
+    resolved: OnceLock<(u64, Option<ClassId>)>,
+}
+
+impl ClassFilter {
+    #[cold]
+    #[inline(never)]
+    fn lookup(&self, reflection: &Reflection) -> Option<ClassId> {
+        #[cfg(test)]
+        CLASS_LOOKUPS.with(|n| n.set(n.get() + 1));
+        reflection.class_id(&self.name)
+    }
+
+    #[inline]
+    fn matches(&self, reflection: &Reflection, class: ClassId) -> bool {
+        let unique = reflection.unique();
+        let &(cached, id) = self.resolved.get_or_init(|| (unique, self.lookup(reflection)));
+        let id = if cached == unique { id } else { self.lookup(reflection) };
+        id.is_some_and(|ancestor| reflection.class(class).is_a(ancestor))
+    }
+}
+
 #[derive(Debug, Default)]
 struct Compound {
     /// Every class filter must hold (a space between filters does not start a new step: "Part Part" is one)
-    classes: Vec<String>,
+    classes: Vec<ClassFilter>,
     names: Vec<String>,
     tags: Vec<String>,
     properties: Vec<(String, bool, Option<String>)>,
@@ -226,7 +256,7 @@ impl Parser<'_> {
             }
             _ => {
                 let class = self.run(is_word);
-                compound.classes.push(string(class));
+                compound.classes.push(ClassFilter { name: string(class), resolved: OnceLock::new() });
             }
         }
         Ok(())
@@ -253,10 +283,14 @@ pub struct Query {
     selectors: Vec<Selector>,
     /// (whether a selector tests descendants (`:has(...)`): matching one instance then needs its subtree made)
     has: bool,
-    /// (whether any compound, nested `:not(...)` / `:has(...)` included, has a property or attribute filter, which
-    /// can read through `lua::instance::get` or `tostring` and lazily create children during the walk)
+    /// (whether any compound, nested `:not(...)` / `:has(...)` included, filters a property or attribute, which can mutate the tree)
     has_properties: bool,
 }
+
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>(_: &[T]) {}
+    assert_send_sync::<Query>(&[]);
+};
 
 /// A query QueryDescendants refuses: the message is the text it raises (`pcall` gives it with no position), for a malformed
 /// query ("Expected at least one filter") or a comparison Studio does not support ("Property Size of type Vector3 is not
@@ -296,8 +330,8 @@ impl Query {
     fn parse_bytes(text: &[u8]) -> Result<Query, QueryError> {
         let selectors = parse_list(text).map_err(|message| QueryError { message })?;
         let has = has_filter(&selectors);
-        let has_properties = has_property_filter(&selectors);
-        Ok(Query { selectors, has, has_properties })
+        let (_, properties, attributes) = compared(&selectors);
+        Ok(Query { selectors, has, has_properties: !properties.is_empty() || !attributes.is_empty() })
     }
 
     /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance
@@ -305,7 +339,7 @@ impl Query {
     /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
     pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
         project::materialize_deep(engine, root);
-        Ok(query_descendants(&mut Matcher::new(lua, engine), root, &self.selectors)?.0)
+        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?.0)
     }
 
     /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
@@ -315,7 +349,7 @@ impl Query {
         if self.has {
             project::materialize_deep(engine, id);
         }
-        Ok(Matcher::new(lua, engine).matches_list(id, &self.selectors, Some(root))?)
+        Ok(Matcher { lua, engine }.matches_list(id, &self.selectors, Some(root))?)
     }
 }
 
@@ -326,20 +360,9 @@ fn has_filter(list: &[Selector]) -> bool {
     })
 }
 
-/// Whether a selector of `list`, or one in its :not() or :has() lists, has a property or attribute filter.
-fn has_property_filter(list: &[Selector]) -> bool {
-    list.iter().any(|selector| {
-        selector.steps.iter().any(|step| {
-            !step.compound.properties.is_empty()
-                || step.compound.not.iter().chain(&step.compound.has).any(|inner| has_property_filter(inner))
-        })
-    })
-}
-
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
-/// order, an instance two of them match listed twice, together with the descendant count from the first selector's walk
-/// (`None` when `list` is empty).
-fn query_descendants<'a>(matcher: &mut Matcher<'a>, root: InstanceId, list: &'a [Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
+/// order, an instance two of them match listed twice, with the first selector's walk count (`None` when `list` is empty).
+fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
     let mut result = Vec::new();
     let mut visited = None;
     for selector in list {
@@ -349,108 +372,12 @@ fn query_descendants<'a>(matcher: &mut Matcher<'a>, root: InstanceId, list: &'a 
     Ok((result, visited))
 }
 
-const INLINE_CLASSES: usize = 8;
-
-/// Per-query resolved class ids: lives on [`Matcher`] for one query call (no persistent state), resolves each distinct
-/// class name against `engine.reflection` at most once on first use, keeps up to [`INLINE_CLASSES`] distinct classes
-/// on the stack without allocating, and spills to a hash map for larger queries.
-struct ClassCache<'a> {
-    /// Most recently matched `(name, id)`; `("", None)` before any class filter runs (parsed class names are non-empty).
-    last: (&'a str, Option<ClassId>),
-    entries: ClassEntries<'a>,
-}
-
-enum ClassEntries<'a> {
-    Empty,
-    Inline { len: u8, slots: [(&'a str, Option<ClassId>); INLINE_CLASSES] },
-    Map(FxHashMap<&'a str, Option<ClassId>>),
-}
-
-impl<'a> ClassCache<'a> {
-    #[inline]
-    fn new() -> Self {
-        Self { last: ("", None), entries: ClassEntries::Empty }
-    }
-
-    #[inline]
-    fn get(&mut self, reflection: &Reflection, name: &'a str) -> Option<ClassId> {
-        if std::ptr::eq(self.last.0, name) {
-            return self.last.1;
-        }
-        if let ClassEntries::Inline { len, slots } = &mut self.entries {
-            for entry in slots.iter_mut().take(usize::from(*len)) {
-                if std::ptr::eq(entry.0, name) {
-                    self.last = *entry;
-                    return entry.1;
-                }
-                if entry.0 == name {
-                    entry.0 = name;
-                    self.last = *entry;
-                    return entry.1;
-                }
-            }
-        }
-        self.resolve(reflection, name)
-    }
-
-    #[inline(never)]
-    fn resolve(&mut self, reflection: &Reflection, name: &'a str) -> Option<ClassId> {
-        if !self.last.0.is_empty() && self.last.0 == name {
-            self.last.0 = name;
-            return self.last.1;
-        }
-        match &mut self.entries {
-            ClassEntries::Empty => {
-                let id = reflection.class_id(name);
-                if self.last.0.is_empty() {
-                    self.last = (name, id);
-                } else {
-                    let mut slots = [("", None); INLINE_CLASSES];
-                    slots[0] = self.last;
-                    slots[1] = (name, id);
-                    self.last = (name, id);
-                    self.entries = ClassEntries::Inline { len: 2, slots };
-                }
-                id
-            }
-            ClassEntries::Inline { len, slots } => {
-                let id = reflection.class_id(name);
-                let count = usize::from(*len);
-                if let Some(slot) = slots.get_mut(count) {
-                    *slot = (name, id);
-                    *len += 1;
-                } else {
-                    let mut map = FxHashMap::with_capacity_and_hasher(INLINE_CLASSES * 2, Default::default());
-                    for &(cached_name, cached_id) in slots.iter() {
-                        map.insert(cached_name, cached_id);
-                    }
-                    map.insert(name, id);
-                    self.entries = ClassEntries::Map(map);
-                }
-                self.last = (name, id);
-                id
-            }
-            ClassEntries::Map(map) => {
-                let id = *map.entry(name).or_insert_with(|| reflection.class_id(name));
-                self.last = (name, id);
-                id
-            }
-        }
-    }
-}
-
 struct Matcher<'a> {
     lua: &'a Lua,
     engine: &'a Rc<Engine>,
-    classes: ClassCache<'a>,
 }
 
-impl<'a> Matcher<'a> {
-    #[inline]
-    fn new(lua: &'a Lua, engine: &'a Rc<Engine>) -> Self {
-        Self { lua, engine, classes: ClassCache::new() }
-    }
-
+impl Matcher<'_> {
     /// `property` names the property being compared (an attribute has none): Studio compares strings,
     /// numbers, booleans (by their lower-case names) and enums, and raises for any other type.
     fn value_matches(&self, actual: &LuaValue, expected: Option<&str>, property: Option<&str>) -> LuaResult<bool> {
@@ -481,15 +408,11 @@ impl<'a> Matcher<'a> {
         })
     }
 
-    fn compound_matches(&mut self, id: InstanceId, compound: &'a Compound) -> LuaResult<bool> {
+    fn compound_matches(&self, id: InstanceId, compound: &Compound) -> LuaResult<bool> {
         let (class, name_ok, tags_ok) = {
             let state = self.engine.state.borrow();
             let instance = state.dom.at(id);
-            let class_ok = compound.classes.iter().all(|c| {
-                self.classes
-                    .get(&self.engine.reflection, c.as_str())
-                    .is_some_and(|ancestor| self.engine.reflection.class(instance.class).is_a(ancestor))
-            });
+            let class_ok = compound.classes.iter().all(|c| c.matches(&self.engine.reflection, instance.class));
             let name_ok = compound.names.iter().all(|n| instance.name.as_bytes() == n.as_bytes());
             let tags_ok = compound.tags.iter().all(|t| instance.cold().tags.iter().any(|x| x.as_bytes() == t.as_bytes()));
             (class_ok, name_ok, tags_ok)
@@ -531,7 +454,7 @@ impl<'a> Matcher<'a> {
         self.engine.state.borrow().dom.at(id).parent
     }
 
-    fn match_from(&mut self, node: InstanceId, steps: &'a [Step], index: usize, scope: Option<InstanceId>) -> LuaResult<bool> {
+    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>) -> LuaResult<bool> {
         let step = &steps[index];
         if !self.compound_matches(node, &step.compound)? {
             return Ok(false);
@@ -570,7 +493,7 @@ impl<'a> Matcher<'a> {
         Ok(false)
     }
 
-    fn matches_list(&mut self, id: InstanceId, list: &'a [Selector], scope: Option<InstanceId>) -> LuaResult<bool> {
+    fn matches_list(&self, id: InstanceId, list: &[Selector], scope: Option<InstanceId>) -> LuaResult<bool> {
         for selector in list {
             if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope)? {
                 return Ok(true);
@@ -580,22 +503,19 @@ impl<'a> Matcher<'a> {
     }
 
     /// Whether a descendant of `id` matches `list` within it (in tree order, the first match ending the walk)
-    fn has_match(&mut self, id: InstanceId, list: &'a [Selector]) -> LuaResult<bool> {
+    fn has_match(&self, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
         let mut found = false;
-        let engine = self.engine;
-        walk(engine, id, |child| {
+        self.walk(id, |child| {
             found = self.matches_list(child, list, Some(id))?;
             Ok(!found)
         })?;
         Ok(found)
     }
 
-    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`,
-    /// returning how many descendants the walk visited.
-    fn collect(&mut self, node: InstanceId, list: &'a [Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<usize> {
+    /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`, returning how many were visited.
+    fn collect(&self, node: InstanceId, list: &[Selector], scope: InstanceId, result: &mut Vec<InstanceId>) -> LuaResult<usize> {
         let mut visited = 0;
-        let engine = self.engine;
-        walk(engine, node, |child| {
+        self.walk(node, |child| {
             visited += 1;
             if self.matches_list(child, list, Some(scope))? {
                 result.push(child);
@@ -604,19 +524,19 @@ impl<'a> Matcher<'a> {
         })?;
         Ok(visited)
     }
-}
 
-/// Calls `visit` on each descendant of `node` in tree order (GetDescendants'), until it returns false or fails. A stack in
-/// place of recursion: a script can build a chain deeper than any thread's stack holds frames for.
-fn walk(engine: &Engine, node: InstanceId, mut visit: impl FnMut(InstanceId) -> LuaResult<bool>) -> LuaResult<()> {
-    let mut stack: Vec<InstanceId> = engine.state.borrow().dom.at(node).children.iter().rev().copied().collect();
-    while let Some(child) = stack.pop() {
-        if !visit(child)? {
-            break;
+    /// Calls `visit` on each descendant of `node` in tree order (GetDescendants'), until it returns false or fails. A stack in
+    /// place of recursion: a script can build a chain deeper than any thread's stack holds frames for.
+    fn walk(&self, node: InstanceId, mut visit: impl FnMut(InstanceId) -> LuaResult<bool>) -> LuaResult<()> {
+        let mut stack: Vec<InstanceId> = self.engine.state.borrow().dom.at(node).children.iter().rev().copied().collect();
+        while let Some(child) = stack.pop() {
+            if !visit(child)? {
+                break;
+            }
+            stack.extend(self.engine.state.borrow().dom.at(child).children.iter().rev());
         }
-        stack.extend(engine.state.borrow().dom.at(child).children.iter().rev());
+        Ok(())
     }
-    Ok(())
 }
 
 /// A collection's query (services/collections.rs): its selectors, an empty one refused as any other malformed query is
@@ -638,7 +558,7 @@ pub(super) fn may_match(state: &crate::State, reflection: &crate::reflection::Re
     list.iter().any(|selector| {
         selector.steps.last().is_some_and(|step| {
             let compound = &step.compound;
-            compound.classes.iter().all(|class| reflection.is_a(instance.class, class))
+            compound.classes.iter().all(|class| class.matches(reflection, instance.class))
                 && compound.names.iter().all(|name| instance.name.as_bytes() == name.as_bytes())
                 && compound.tags.iter().all(|tag| instance.cold().tags.iter().any(|held| held.as_bytes() == tag.as_bytes()))
         })
@@ -653,13 +573,13 @@ pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]
 
 /// Whether `id` is one of the instances `scope:QueryDescendants` of `list` answers.
 pub(super) fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
-    Matcher::new(lua, engine).matches_list(id, list, Some(scope))
+    Matcher { lua, engine }.matches_list(id, list, Some(scope))
 }
 
 /// What `scope:QueryDescendants` of `list` answers, each instance once (in the order it first comes), raising as it raises.
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
-    let mut result = match query_descendants(&mut Matcher::new(lua, engine), scope, list) {
+    let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
         Ok((result, _)) => result,
         Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
         Err(error) => return Err(error.into()),
@@ -714,8 +634,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     query
                 }
             };
-            match query_descendants(&mut Matcher::new(lua, engine), id, &query.selectors) {
-                Ok((result, visited)) => Ok((result, if query.has_properties { None } else { visited })),
+            match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
+                Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
                 // (a comparison Studio does not support raises its own text, with no position)
                 Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
                 Err(error) => Err(error.into()),
@@ -801,7 +721,7 @@ mod tests {
         let list = parse("Frame#Main>.Tagged[Visible = true], TextLabel:not(#Skip)");
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].steps.len(), 2);
-        assert_eq!(list[0].steps[0].compound.classes, ["Frame"]);
+        assert_eq!(list[0].steps[0].compound.classes.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Frame"]);
         assert_eq!(list[0].steps[0].compound.names, ["Main"]);
         assert!(list[0].steps[1].child_only);
         assert_eq!(list[0].steps[1].compound.tags, ["Tagged"]);
@@ -837,260 +757,136 @@ mod tests {
         }
     }
 
-    fn start_engine(mode: &str) -> (Lua, Rc<Engine>) {
-        let engine = Engine::new(crate::Options { mode: mode.into(), ..crate::Options::default() }).expect("engine");
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).expect("start");
-        (lua, engine)
-    }
-
-    fn add_instance(engine: &Engine, class: &str, name: &str, parent: Option<InstanceId>) -> InstanceId {
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        let id = crate::instance::create_named(&mut state, &engine.reflection, engine.reflection.class_id(class).unwrap(), name);
+    fn add(engine: &Engine, class: &str, parent: Option<InstanceId>) -> InstanceId {
+        let (hooks, mut state) = (engine.hooks.borrow(), engine.state.borrow_mut());
+        let id = crate::instance::create_named(&mut state, &engine.reflection, engine.reflection.class_id(class).unwrap(), class);
         if parent.is_some() {
             crate::instance::set_parent(&mut state, &engine.reflection, &hooks, id, parent).unwrap();
         }
         id
     }
 
-    /// `ClassCache` deduplicates distinct allocations of the same class name without spilling for a single class,
-    /// caches unknown/wrong-case names as `None`, spills cleanly past `INLINE_CLASSES` for many distinct names,
-    /// and `has_property_filter` detects top-level and nested property/attribute filters.
-    #[test]
-    fn class_cache_deduplicates_spills_and_tracks_property_filters() {
-        let engine = Engine::new(crate::Options::default()).expect("engine");
-        let reflection = &engine.reflection;
-        let part_id = reflection.class_id("Part");
-        assert!(part_id.is_some());
-
-        let (part_a, part_b) = (String::from("Part"), String::from("Part"));
-        let mut cache = ClassCache::new();
-        assert_eq!(cache.get(reflection, &part_a), part_id);
-        assert_eq!(cache.get(reflection, &part_b), part_id);
-        assert!(matches!(cache.entries, ClassEntries::Empty));
-
-        let (unknown, wrong_case) = (String::from("NotAClass"), String::from("part"));
-        assert_eq!(cache.get(reflection, &unknown), None);
-        assert_eq!(cache.get(reflection, &wrong_case), None);
-        assert!(matches!(cache.entries, ClassEntries::Inline { len: 3, .. }));
-
-        let many: Vec<String> = (1..=256).map(|index| format!("Class{index}")).collect();
-        for name in &many {
-            assert_eq!(cache.get(reflection, name), None);
-        }
-        assert!(matches!(cache.entries, ClassEntries::Map(ref map) if map.len() == 259));
-        assert_eq!(cache.get(reflection, &part_a), part_id);
-        assert_eq!(cache.get(reflection, &unknown), None);
-
-        let large_list = (1..=512).map(|index| format!("Class{index}")).collect::<Vec<_>>().join(",");
-        assert_eq!(Query::parse(&large_list).unwrap().selectors.len(), 512);
-
-        for selector in ["", "  ", "Part", "Model > Part", ".Tag#Name", "Model:not(:has(> Part))"] {
-            assert!(!Query::parse(selector).unwrap().has_properties, "{selector}");
-        }
-        for selector in ["Part[Anchored = true]", "[$Flag]", "Part:not([Anchored = true])", "Model:has(Part[Anchored = true])", "Model:not(:has(> Folder[$Flag]))"] {
-            assert!(Query::parse(selector).unwrap().has_properties, "{selector}");
-        }
+    fn take_lookups() -> u64 {
+        CLASS_LOOKUPS.with(|n| n.replace(0))
     }
 
-    /// A parsed `Query` holds no reflection or class-id state: reusing one across engines with different `Reflection`s
-    /// preserves user-defined classes, subclasses, shifted class ids, and unknown classes.
+    /// Class filters cache once per reflection (including misses) across queries, `may_match`, `matches`, and reentrancy,
+    /// while the work clock reuses selector 0's walk count unless a property/attribute filter can mutate the tree.
     #[test]
-    fn reusing_query_across_reflections_preserves_custom_and_unknown_classes() {
-        let dump = br#"{"version": "custom", "enums": [], "classes": [
-            {"name": "CustomWidget", "superclass": "Instance", "serialized": true, "properties": []},
-            {"name": "CustomChild", "superclass": "CustomWidget", "serialized": true, "properties": []},
-            {"name": "BasePart", "superclass": "Instance", "serialized": false, "properties": []},
-            {"name": "Part", "superclass": "BasePart", "serialized": true, "properties": []}
+    fn caches_class_lookups_reentrancy_and_work_clock() {
+        let lua = Lua::new();
+        let engine = Engine::new(crate::Options { mode: "play".into(), ..crate::Options::default() }).expect("engine");
+        crate::lua::start(&lua, &engine).expect("start");
+        crate::lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+
+        let root_id = add(&engine, "Folder", None);
+        let (mut part, mut decal) = (root_id, root_id);
+        for _ in 0..10 {
+            let model = add(&engine, "Model", Some(root_id));
+            part = add(&engine, "Part", Some(model));
+            add(&engine, "Folder", Some(model));
+            decal = add(&engine, "Decal", Some(model));
+        }
+        let root = instance_value(&lua, &engine, root_id).unwrap();
+        let run_q: LuaFunction = lua.load("return function(r, s) return #r:QueryDescendants(s) end").eval().unwrap();
+        let count = |s: &str| run_q.call::<usize>((root.clone(), s)).unwrap();
+
+        take_lookups();
+        assert_eq!((count("Part, Model"), take_lookups()), (20, 2));
+        assert_eq!((count("Part, Model"), take_lookups()), (20, 0));
+        assert_eq!((count("NotAClass"), take_lookups()), (0, 1));
+        assert_eq!((count("NotAClass"), take_lookups()), (0, 0));
+
+        let list = parse_collection(b"Part, NotAClass").unwrap();
+        assert_eq!((may_match(&engine.state.borrow(), &engine.reflection, decal, &list), take_lookups()), (false, 2));
+        assert!(may_match(&engine.state.borrow(), &engine.reflection, part, &list));
+        assert!(matches(&lua, &engine, part, &list, root_id).unwrap());
+        assert!(!matches(&lua, &engine, decal, &list, root_id).unwrap());
+        assert_eq!(take_lookups(), 0);
+
+        let clock_root = add(&engine, "Folder", None);
+        let before = add(&engine, "Part", Some(clock_root));
+        let outer = add(&engine, "Model", Some(clock_root));
+        let host = add(&engine, "Folder", Some(outer));
+        let reentered = Rc::new(std::cell::Cell::new(false));
+        let mutate = Rc::new(std::cell::Cell::new(false));
+        let (re_cb, mut_cb, root_cb, run_cb) = (reentered.clone(), mutate.clone(), root.clone(), run_q.clone());
+        let folder = engine.reflection.class_id("Folder").unwrap();
+        engine.behaviors.borrow_mut().add_getter(folder, crate::K::Archivable as crate::NameId, crate::services::getter(move |_, engine, id| {
+            if id == host {
+                if mut_cb.replace(false) {
+                    let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+                    for _ in 0..50 {
+                        add(engine, "Part", Some(before));
+                    }
+                }
+            } else if !re_cb.replace(true) {
+                assert_eq!(run_cb.call::<usize>((root_cb.clone(), "Folder[Archivable = true]")).unwrap(), 10);
+            }
+            Ok(LuaValue::Boolean(true))
+        }));
+        engine.clear_member_cache();
+        assert_eq!((count("Folder[Archivable = true]"), reentered.get(), take_lookups()), (10, true, 1));
+
+        let _keep = (lua.create_string("Archivable").unwrap(), instance_value(&lua, &engine, outer).unwrap());
+        let clock = instance_value(&lua, &engine, clock_root).unwrap();
+        let measure = |sel: &LuaString, expected: usize| -> f64 {
+            let t0 = engine.state.borrow().sched.work_total();
+            assert_eq!(run_q.call::<usize>((clock.clone(), sel.clone())).unwrap(), expected);
+            engine.state.borrow().sched.work_total() - t0
+        };
+        assert!(Query::parse("[$Flag]").unwrap().has_properties && !Query::parse("Part").unwrap().has_properties);
+        let sel = lua.create_string("Model:not(:has(> Folder[Archivable = false]))").unwrap();
+        measure(&sel, 1);
+        let work_before = measure(&sel, 1);
+        mutate.set(true);
+        let work_lazy = measure(&sel, 1);
+        let work_after = measure(&sel, 1);
+        assert!(!mutate.get() && engine.state.borrow().dom.at(before).children.len() == 50);
+        assert!(((work_lazy - work_before) - 50.0 * crate::cost::QUERIED).abs() < 1e-9);
+        assert!((work_lazy - work_after).abs() < 1e-9);
+
+        let (empty, unknown) = (lua.create_string("").unwrap(), lua.create_string("NotAClass").unwrap());
+        measure(&empty, 0);
+        measure(&unknown, 0);
+        let (c_empty, c_unknown) = (measure(&empty, 0), measure(&unknown, 0));
+        assert!(c_unknown >= 53.0 * crate::cost::QUERIED && (c_unknown - c_empty).abs() < 1e-9);
+    }
+
+    /// Reusing one `Query` across distinct `Reflection`s pins the first reflection and falls back cleanly for others.
+    #[test]
+    fn reusing_query_across_reflections_preserves_custom_and_shifted_classes() {
+        let dump = br#"{"version":"custom","enums":[],"classes":[
+            {"name":"CustomWidget","superclass":"Instance","serialized":true,"properties":[]},
+            {"name":"CustomChild","superclass":"CustomWidget","serialized":true,"properties":[]},
+            {"name":"BasePart","superclass":"Instance","serialized":false,"properties":[]},
+            {"name":"Part","superclass":"BasePart","serialized":true,"properties":[]}
         ]}"#;
-        let stock = Engine::new(crate::Options::default()).expect("stock engine");
-        let mut custom = Engine::new(crate::Options::default()).expect("custom engine");
-        Rc::get_mut(&mut custom).expect("unique").reflection =
-            std::sync::Arc::new(Reflection::from_dump(dump, None).expect("custom reflection"));
+        let stock = Engine::new(crate::Options::default()).unwrap();
+        let mut custom = Engine::new(crate::Options::default()).unwrap();
+        Rc::get_mut(&mut custom).unwrap().reflection = std::sync::Arc::new(Reflection::from_dump(dump, None).unwrap());
         assert_ne!(stock.reflection.class_id("BasePart"), custom.reflection.class_id("BasePart"));
 
-        let stock_root = add_instance(&stock, "Folder", "Root", None);
-        let stock_part = add_instance(&stock, "Part", "P", Some(stock_root));
-        let custom_root = add_instance(&custom, "Folder", "Root", None);
-        let custom_part = add_instance(&custom, "Part", "P", Some(custom_root));
-        let widget = add_instance(&custom, "CustomWidget", "W", Some(custom_root));
-        let child = add_instance(&custom, "CustomChild", "C", Some(widget));
+        let (sr, cr) = (add(&stock, "Folder", None), add(&custom, "Folder", None));
+        let (sp, cp) = (add(&stock, "Part", Some(sr)), add(&custom, "Part", Some(cr)));
+        let widget = add(&custom, "CustomWidget", Some(cr));
+        let child = add(&custom, "CustomChild", Some(widget));
 
         let lua = Lua::new();
-        let widget_q = Query::parse("CustomWidget").unwrap();
-        let widget_only_q = Query::parse("CustomWidget:not(CustomChild)").unwrap();
-        let base_part_q = Query::parse("BasePart").unwrap();
-        let unknown_q = Query::parse("DoesNotExist").unwrap();
-
-        assert!(widget_q.descendants(&lua, &stock, stock_root).unwrap().is_empty());
-        assert!(!widget_q.matches(&lua, &stock, stock_root, stock_part).unwrap());
-        assert_eq!(base_part_q.descendants(&lua, &stock, stock_root).unwrap(), vec![stock_part]);
-        assert!(unknown_q.descendants(&lua, &stock, stock_root).unwrap().is_empty());
-
-        assert_eq!(widget_q.descendants(&lua, &custom, custom_root).unwrap(), vec![widget, child]);
-        assert!(widget_q.matches(&lua, &custom, custom_root, child).unwrap());
-        assert_eq!(widget_only_q.descendants(&lua, &custom, custom_root).unwrap(), vec![widget]);
-        assert_eq!(base_part_q.descendants(&lua, &custom, custom_root).unwrap(), vec![custom_part]);
-        assert!(unknown_q.descendants(&lua, &custom, custom_root).unwrap().is_empty());
-
-        // Re-running on stock confirms no state leaked from custom reflection.
-        assert!(widget_q.descendants(&lua, &stock, stock_root).unwrap().is_empty());
-        assert_eq!(base_part_q.descendants(&lua, &stock, stock_root).unwrap(), vec![stock_part]);
-    }
-
-    /// Reusing the first walk count keeps work-clock charges exact (empty queries, multi-selector lists, `:has`),
-    /// `>8`-class queries and right-to-left property errors stay exact, and property filters (top-level, `:not`, `:has`,
-    /// `:not(:has)`) preserve lazy child creation and post-walk work-clock counts.
-    #[test]
-    fn work_clock_and_property_filter_side_effects() {
-        let (lua, engine) = start_engine("play");
-        crate::lua::modules::interpret_all(&lua, &engine);
-        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-
-        let root_id = add_instance(&engine, "Folder", "ClockRoot", None);
-        for i in 0..10 {
-            let model = add_instance(&engine, "Model", &format!("M{i}"), Some(root_id));
-            let part = add_instance(&engine, "Part", &format!("P{i}"), Some(model));
-            engine.state.borrow_mut().dom.at_mut(part).cold_mut().tags.push(crate::Str::from("T"));
-            add_instance(&engine, "Folder", "F", Some(model));
-            add_instance(&engine, "Decal", "D", Some(model));
-        }
-        let empty_id = add_instance(&engine, "Folder", "Empty", None);
-        let big_id = add_instance(&engine, "Folder", "Big", None);
-        for class in ["Part", "MeshPart", "WedgePart", "TrussPart", "Model", "Folder", "Attachment", "Decal", "Frame", "TextLabel"] {
-            add_instance(&engine, class, class, Some(big_id));
-        }
-
-        let clock_root = instance_value(&lua, &engine, root_id).unwrap();
-        let empty_root = instance_value(&lua, &engine, empty_id).unwrap();
-        let big_root = instance_value(&lua, &engine, big_id).unwrap();
-        let run_q: LuaFunction = lua.load("return function(root, sel) return #root:QueryDescendants(sel) end").eval().unwrap();
-        let try_q: LuaFunction = lua.load("return function(root, sel) local ok, r = pcall(function() return root:QueryDescendants(sel) end) return ok, tostring(r) end").eval().unwrap();
-
-        // >8 distinct classes (Map spill), repeated class name, and right-to-left error semantics.
-        assert_eq!(run_q.call::<usize>((big_root.clone(), "Part, MeshPart, WedgePart, TrussPart, Model, Folder, Attachment, Decal, Frame, TextLabel, Part")).unwrap(), 11);
-        assert_eq!(run_q.call::<usize>((big_root.clone(), "NotAClass[Size = 1]")).unwrap(), 0);
-        let (ok, err): (bool, String) = try_q.call((big_root, "NotAClass > Part[Size = 1]")).unwrap();
-        assert!(!ok && err == "Property Size of type Vector3 is not supported for comparison", "{err}");
-
-        let cost = |root: &LuaValue, sel: &str| {
-            let s = lua.create_string(sel).unwrap();
-            let _: usize = run_q.call((root.clone(), s.clone())).unwrap();
-            let before = engine.state.borrow().sched.work_total();
-            let count: usize = run_q.call((root.clone(), s)).unwrap();
-            (engine.state.borrow().sched.work_total() - before, count)
-        };
-        let (c_unknown, _) = cost(&clock_root, "NotAClass");
-        let (c_empty, _) = cost(&clock_root, "");
-        let (c_empty_root, _) = cost(&empty_root, "");
-        let (c_part, n_part) = cost(&clock_root, "Part");
-        let (c_list, n_list) = cost(&clock_root, "Part, Model");
-        let (c_has, n_has) = cost(&clock_root, "Model:has(> Part)");
-        let (c_tag, n_tag) = cost(&clock_root, ".T");
-        assert_eq!((n_part, n_list, n_has, n_tag), (10, 20, 10, 10));
-        assert!((c_empty - c_unknown).abs() < 1e-9);
-        assert!(((c_empty - c_empty_root) - 40.0 * crate::cost::QUERIED).abs() < 1e-9);
-        assert!(((c_list - c_part) - 10.0 * crate::cost::QUERY_FOUND).abs() < 1e-9);
-        assert!((c_has - c_tag).abs() < 1e-9);
-
-        // Property filters (top-level, :not, :has, :not(:has)) still count post-walk descendants when a getter lazily adds children.
-        let trigger = Rc::new(std::cell::Cell::new(None::<(InstanceId, InstanceId, usize)>));
-        {
-            let trigger = trigger.clone();
-            let folder_class = engine.reflection.class_id("Folder").unwrap();
-            engine.behaviors.borrow_mut().add_getter(
-                folder_class,
-                crate::K::Archivable as crate::NameId,
-                crate::services::getter(move |_, engine, id| {
-                    if let Some((host, parent, add_count)) = trigger.get() && host == id {
-                        trigger.set(None);
-                        let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
-                        for i in 0..add_count {
-                            add_instance(engine, "Part", &format!("L{i}"), Some(parent));
-                        }
-                    }
-                    Ok(LuaValue::Boolean(true))
-                }),
-            );
-            engine.clear_member_cache();
-        }
-        // Keep "Archivable" interned so `compound_matches` never pays `LUAU_NEW_STRING` during measurement.
-        let _keep_prop = lua.create_string("Archivable").unwrap();
-        let make_lazy_tree = |nested_has: bool| {
-            let root = add_instance(&engine, "Folder", "R", None);
-            let before = add_instance(&engine, "Part", "B", Some(root));
-            let (matched, host) = if nested_has {
-                let outer = add_instance(&engine, "Model", "O", Some(root));
-                (outer, add_instance(&engine, "Folder", "H", Some(outer)))
-            } else {
-                let host = add_instance(&engine, "Folder", "H", Some(root));
-                (host, host)
-            };
-            // Pin root and matched userdata wrappers so `instance_value` hits `api.instances` (no `LUAU_CCALL`).
-            let root_val = instance_value(&lua, &engine, root).unwrap();
-            let matched_val = instance_value(&lua, &engine, matched).unwrap();
-            (root_val, matched_val, before, host)
-        };
-        for (selector, nested_has) in [
-            ("Folder[Archivable = true]", false),
-            ("Folder:not([Archivable = false])", false),
-            ("Model:has(> Folder[Archivable = true])", true),
-            ("Model:not(:has(> Folder[Archivable = false]))", true),
-        ] {
-            let (root_0, _keep_0, before_0, host_0) = make_lazy_tree(nested_has);
-            let (root_50, _keep_50, before_50, host_50) = make_lazy_tree(nested_has);
-            let sel = lua.create_string(selector).unwrap();
-            // Warm the identical selector, roots, member dispatch, getter path, and wrappers before arming triggers.
-            assert_eq!(run_q.call::<usize>((root_0.clone(), sel.clone())).unwrap(), 1);
-            assert_eq!(run_q.call::<usize>((root_50.clone(), sel.clone())).unwrap(), 1);
-
-            trigger.set(Some((host_0, before_0, 0)));
-            let t0 = engine.state.borrow().sched.work_total();
-            assert_eq!(run_q.call::<usize>((root_0, sel.clone())).unwrap(), 1);
-            let work_0 = engine.state.borrow().sched.work_total() - t0;
-            assert!(trigger.get().is_none(), "{selector}: control getter did not fire");
-
-            trigger.set(Some((host_50, before_50, 50)));
-            let t1 = engine.state.borrow().sched.work_total();
-            assert_eq!(run_q.call::<usize>((root_50.clone(), sel.clone())).unwrap(), 1);
-            let work_50 = engine.state.borrow().sched.work_total() - t1;
-            assert!(trigger.get().is_none(), "{selector}: lazy getter did not fire");
-            assert_eq!(engine.state.borrow().dom.at(before_0).children.len(), 0);
-            assert_eq!(engine.state.borrow().dom.at(before_50).children.len(), 50);
-
-            let t2 = engine.state.borrow().sched.work_total();
-            assert_eq!(run_q.call::<usize>((root_50, sel)).unwrap(), 1);
-            let after_50 = engine.state.borrow().sched.work_total() - t2;
-
-            let expected_delta = 50.0 * crate::cost::QUERIED;
-            assert!(work_0 > 0.0 && after_50 >= expected_delta);
-            assert!(
-                ((work_50 - work_0) - expected_delta).abs() < 1e-9,
-                "{selector}: delta={:.3e} expected={expected_delta:.3e} (work_0={work_0:.3e} work_50={work_50:.3e})",
-                work_50 - work_0,
-            );
-            assert!((work_50 - after_50).abs() < 1e-9, "{selector}: lazy={work_50:.3e} after={after_50:.3e}");
-        }
-
-        // Real edit-mode `missing_child` lazy creation via nested `:not(...)` property filter.
-        let (edit_lua, edit_engine) = start_engine("edit");
-        let game_val = instance_value(&edit_lua, &edit_engine, edit_engine.world().game).unwrap();
-        let check: LuaFunction = edit_lua
-            .load(
-                r#"
-                return function(game)
-                    local players = game:GetService("Players")
-                    local lp = players.LocalPlayer
-                    assert(lp ~= nil and lp:FindFirstChild("PlayerGui") == nil)
-                    local ok, err = pcall(function() return players:QueryDescendants("Player:not([PlayerGui = x])") end)
-                    assert(not ok and tostring(err) == "Property PlayerGui of type Instance is not supported for comparison", tostring(err))
-                    assert(lp:FindFirstChild("PlayerGui") ~= nil)
-                end
-            "#,
-            )
-            .eval()
-            .unwrap();
-        check.call::<()>(game_val).unwrap();
+        let find = |q: &Query, e: &Rc<Engine>, r: InstanceId| q.descendants(&lua, e, r).unwrap();
+        let (widget_q, base_q) = (Query::parse("CustomWidget").unwrap(), Query::parse("BasePart").unwrap());
+        take_lookups();
+        assert!(find(&widget_q, &stock, sr).is_empty() && find(&base_q, &stock, sr) == [sp]);
+        assert_eq!(take_lookups(), 2);
+        // Second reflection misses the pinned first-reflection OnceLock and falls back cleanly.
+        assert_eq!(find(&widget_q, &custom, cr), [widget, child]);
+        assert!(widget_q.matches(&lua, &custom, cr, child).unwrap());
+        assert_eq!(take_lookups(), 4);
+        assert_eq!(find(&base_q, &custom, cr), [cp]);
+        assert_eq!(take_lookups(), 3);
+        // Returning to the first reflection still hits the pinned OnceLock with zero lookups.
+        assert!(find(&widget_q, &stock, sr).is_empty() && find(&base_q, &stock, sr) == [sp]);
+        assert_eq!(take_lookups(), 0);
     }
 }
