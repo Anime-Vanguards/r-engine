@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, probeNames, probeOptions, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, ERROR_IS_THE_ANSWER, probeNames, probeOptions, recordingFault, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
@@ -152,11 +152,10 @@ test("the Studio message probe enables TextChatService and the legacy probe keep
 
 test("a probe recorded in a Studio play test's client or server steps 240 frames a second; other sides keep r-engine's step", () => {
 	const fps = args => { const at = args.indexOf("--fps"); return at < 0 ? null : Number(args[at + 1]); };
-	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give; its server file is a
-	// Studio play test's server too)
+	// (recording parity/deferred_points: legacy wait and the frame phases read what steps of 1/240 s give)
 	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir()).args), STUDIO_PLAY_FPS);
 	assert.equal(STUDIO_PLAY_FPS, 240);
-	assert.equal(fps(rEngineRun("deferred_points", os.tmpdir(), true).args), STUDIO_PLAY_FPS, "a Studio play test's server steps 240 too");
+	assert.equal(fps(rEngineRun("stores_sync", os.tmpdir(), true).args), STUDIO_PLAY_FPS, "a Studio play test's server steps 240 too");
 	assert.equal(fps(rEngineRun("docs_moon_direction", os.tmpdir(), true).args), null, "a server our own automation tool ran keeps r-engine's step");
 	assert.equal(fps(rEngineRun("docs_text_channel", os.tmpdir()).args), null, "a client probe written from the docs keeps r-engine's step");
 	// (a probe of the enabled chat service opens the place that has it on)
@@ -164,7 +163,7 @@ test("a probe recorded in a Studio play test's client or server steps 240 frames
 	assert.equal(path.basename(chat[chat.indexOf("--rojo") + 1]), "text-chat.project.json");
 	// (and it opens the recording's bare place, on both sides)
 	const bare = (args) => args.includes("--snapshot") && path.basename(args[args.indexOf("--snapshot") + 1]) === "bare.rbxlx";
-	assert.ok(bare(rEngineRun("deferred_points", os.tmpdir()).args) && bare(rEngineRun("deferred_points", os.tmpdir(), true).args), "a Studio play test's place");
+	assert.ok(bare(rEngineRun("deferred_points", os.tmpdir()).args) && bare(rEngineRun("stores_sync", os.tmpdir(), true).args), "a Studio play test's place");
 	assert.ok(bare(rEngineRun("edit_points", os.tmpdir()).args), "an Edit session recorded with Deferred signals");
 	assert.ok(!bare(rEngineRun("docs_moon_direction", os.tmpdir(), true).args) && !bare(rEngineRun("docs_text_channel", os.tmpdir()).args), "no other probe's");
 });
@@ -181,6 +180,67 @@ test("the paired character spawn probe stands on the captured floor", t => {
 		assert.equal(floor.$properties.Anchored, true);
 		assert.deepEqual(floor.$properties.Size, [512, 4, 512]);
 		assert.deepEqual(floor.$properties.Position, [0, -2, 0]);
+	}
+});
+
+test("a recording that ends in its probe's own error, or holds nothing else, is no expected output", () => {
+	const nil = "RBXHelpCommand error @28: attempt to index nil with 'WaitForChild'";
+	assert.match(recordingFault(["a 1", "probe-error @49: attempt to iterate over a nil value"]), /raised.*probe-error @49/);
+	assert.match(recordingFault(["server: a 1", "client: a 1", "client: probe-error Callback OnAdded already assigned"]), /raised/);
+	assert.match(recordingFault(["client2: probe-error x"]), /raised/);
+	assert.match(recordingFault(["channels error @18: attempt to index nil with 'WaitForChild'", nil]), /every line is the probe's own error/);
+	// (a refused step, or a nil, on a line of its own among answers is what a guarded probe prints)
+	assert.equal(recordingFault(["a 1", "from-RenderStepped error RenderStepped event can only be used from local scripts"]), null);
+	assert.equal(recordingFault(["a 1", nil]), null);
+	assert.equal(recordingFault(["prints probe-error inside a line"]), null);
+	assert.equal(recordingFault([]), null);
+});
+
+test("no expected file is a recording of its probe's own error", () => {
+	const expected = path.join(path.dirname(fileURLToPath(import.meta.url)), "expected");
+	const faults = [];
+	const answers = new Set(Object.keys(ERROR_IS_THE_ANSWER));
+	for (const side of ["client", "server", "loopback"]) {
+		const folder = side === "client" ? expected : path.join(expected, side);
+		for (const file of fs.readdirSync(folder).filter(name => name.endsWith(".txt"))) {
+			// (every recorded line, the ones a "# not compared:" header names too)
+			const lines = fs.readFileSync(path.join(folder, file), "utf8").trimEnd().split(/\r?\n/).filter(line => !line.startsWith("# "));
+			const fault = recordingFault(lines);
+			const key = `${side}/${file.slice(0, -4)}`;
+			if (fault && !answers.delete(key)) faults.push(`${key}: ${fault}`);
+		}
+	}
+	assert.deepEqual(faults, [], "record these probes again");
+	assert.deepEqual([...answers], [], "ERROR_IS_THE_ANSWER names recordings that need no exception: take them out");
+});
+
+test("--capture writes no recording that stopped at its probe's own error, and keeps the file there was", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-stopped-"));
+	const here = path.join(root, "tools", "parity");
+	const source = path.dirname(fileURLToPath(import.meta.url));
+	try {
+		for (const folder of ["animations", "expected/server", "probes", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
+		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
+		const file = name => path.join(here, "expected", "server", `${name}.txt`);
+		for (const name of ["stops", "ends"]) {
+			fs.writeFileSync(path.join(here, "probes", `${name}.luau`), 'print("a")\n');
+			fs.writeFileSync(file(name), "# engine: before\nbefore\n");
+		}
+		// (a capture command that answers with these lines)
+		const command = path.join(root, "command.mjs");
+		fs.writeFileSync(command, `import fs from "node:fs";
+const lines = { stops: ["a", "probe-error @2: attempt to call a nil value"], ends: ["a", "b"] };
+const probes = Object.fromEntries(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map(({ name }) => [name, { ok: true, lines: lines[name] }]));
+fs.writeFileSync(process.argv[3], JSON.stringify({ engine: "after", date: "2026-12-25", probes }));
+`);
+		const ran = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--server", "--capture", "stops", "ends"], { encoding: "utf8", env: { ...process.env, R_ENGINE_PARITY_CAPTURE: `"${process.execPath}" "${command}"` } });
+		assert.match(ran.stderr, /^parity: stops: not written: the probe raised/m, ran.stderr);
+		assert.equal(ran.status, 1);
+		assert.equal(fs.readFileSync(file("stops"), "utf8"), "# engine: before\nbefore\n");
+		assert.equal(fs.readFileSync(file("ends"), "utf8"), "# engine: after\n# captured: 2026-12-25\na\nb\n");
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
 	}
 });
 

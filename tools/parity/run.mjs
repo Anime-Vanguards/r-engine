@@ -22,7 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "../release/script.mjs";
-import { headerSource } from "../parity-page/collect.mjs";
+import { headerSource, probeError } from "../parity-page/collect.mjs";
 import { captureCommand } from "./capture-command.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -241,6 +241,23 @@ export const NO_SOURCE = "expected lines from no allowed source (CONTRIBUTING.md
 export function notCompared(lines, skip) {
 	return skip.length ? lines.filter(line => !skip.some(start => start && line.startsWith(start))) : lines;
 }
+
+// Why a recording's lines are no expected output, or null. r-engine stops where the probe does, so it would match them while the rest
+// of the probe is never compared: the probe raised, and nothing after that ran, or its place lacked what it reads, and every line
+// is its own error on a nil. `--capture` writes no such file, and test.mjs lets none in.
+export function recordingFault(lines) {
+	const raised = probeError(lines);
+	if (raised !== undefined) return `the probe raised and nothing after that ran; guard that step, so that its error is a line of its own and the next ones run (${raised})`;
+	if (lines.length && lines.every(line => /\berror @\d+: attempt to index nil with /.test(line))) return "every line is the probe's own error on a nil; record it in a place that has what it reads";
+	return null;
+}
+
+// The recordings recordingFault finds that are right as they are, `<client|server|loopback>/<probe>`: why the error is Roblox's answer
+export const ERROR_IS_THE_ANSWER = {
+	"client/docs_datastore_limits": "a client may not open a data store: the refusal is all it can answer, and the page's limits are a server's",
+	"client/core_services_sync": "the probe asks what a game script gets of a service it can't have, and that is nil",
+	"server/core_services_sync": "the probe asks what a game script gets of a service it can't have, and that is nil",
+};
 
 // A probe's options, from a line "-- parity: identity=4 device=desktop rendered".
 export function probeOptions(name) {
@@ -805,6 +822,12 @@ function capture(names, server = false, loopback = false) {
 		const entry = captured.probes?.[name];
 		if (!entry || !entry.ok) {
 			console.error(`parity: ${name}: not captured (${entry ? entry.error : "missing"})`);
+			continue;
+		}
+		const fault = ERROR_IS_THE_ANSWER[`${loopback ? "loopback" : server ? "server" : "client"}/${name}`] ? null : recordingFault(entry.lines);
+		if (fault) {
+			console.error(`parity: ${name}: not written: ${fault}`);
+			process.exitCode = 1;
 			continue;
 		}
 		const header = [`# engine: ${entry.engine || captured.engine || "unknown"}`, `# captured: ${captured.date || new Date().toISOString().slice(0, 10)}`];

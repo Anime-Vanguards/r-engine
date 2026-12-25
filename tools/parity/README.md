@@ -102,8 +102,10 @@ that it exists, that a call does not error, or that a value written reads back p
 on a `-- not counted` line instead, which the page ignores. Ask: if r-engine got this member wrong, would a line catch it?
 
 Guard each step that Roblox may refuse (`pcall`, with the error printed on that step's own line). An unguarded error ends the probe: the
-recording stops at a `probe-error` line, and nothing after it ran. The page counts no member from a side whose recording stopped so, even
-when r-engine stops at the same line.
+recording stops at a `probe-error` line, and nothing after it ran. r-engine would match it by stopping at the same line, so it is no
+expected output, and neither is a recording whose every line is the probe's own error on a nil (`recordingFault` in `run.mjs`).
+`--capture` doesn't write one and keeps the file there was; `test.mjs` fails while one is in `expected/`. Where the error is what Roblox
+answers, `ERROR_IS_THE_ANSWER` in `run.mjs` lists the side with the reason. The page counts no member from a side whose recording stopped so.
 
 Every other expected file (captured before 2026-12-16 in simulated headless clients and servers, or by hand with no recording
 kept) and every client or paired probe with no expected file is shown as unmeasured, a miss, until Studio records it. The

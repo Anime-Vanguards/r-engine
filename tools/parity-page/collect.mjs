@@ -121,11 +121,15 @@ export function unrecordedProbes(set) {
 		.sort();
 }
 
-// Whether an expected file's recording stopped before its probe's end: the probe raised, so its last line is the harness's
-// "probe-error <message>" (a paired probe's under its side's name), and nothing after that call ran
+// The line a probe that raised ends its recording with, the harness's "probe-error <message>" (a paired probe's under its side's
+// name), or undefined: nothing after the call that raised ran
+export function probeError(lines) {
+	return lines.find((line) => /^(?:(?:server|client\d*): )?probe-error /.test(line));
+}
+
+// Whether an expected file's recording stopped before its probe's end (probeError)
 export function stoppedEarly(path) {
-	if (!existsSync(join(ROOT, path))) return false;
-	return text(path).split(/\r?\n/).some((line) => /^(?:(?:server|client\d*): )?probe-error /.test(line));
+	return existsSync(join(ROOT, path)) && probeError(text(path).split(/\r?\n/)) !== undefined;
 }
 
 // The probes of each group whose matching side stopped early, by path: the probe matches, but it says nothing of a member it
@@ -333,8 +337,8 @@ export function collect(records, { repo, commit, measured = new Date().toISOStri
 // time, so the set changes only by an edit someone reviews; collect.test.mjs fails when a remote_*, replicat* or clients_*
 // probe is left out. A name is the probe's path under tools/parity/probes without `.luau`.
 //
-// Left out on purpose: encoding_hash (a hash carries nothing across), table_breadth, table_depth and table_keys (copies inside
-// one process: Bindables, JSONEncode, the stores; remote_breadth, remote_depth and remote_keys are their remote cases), and
+// Left out on purpose: encoding_hash (a hash carries nothing across), table_breadth, table_depth, table_keys and table_stores (copies
+// inside one process: Bindables, JSONEncode, the stores; remote_breadth, remote_depth and remote_keys are their remote cases), and
 // the paired probes of what a server builds or decides for a player (character_*, team_*, player_*, query_collision_groups).
 //
 // These probes also stay in Script API: that category is every probe, and this one shows part of it on its own. The page's
