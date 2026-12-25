@@ -9464,6 +9464,118 @@ fn signal_handlers_and_queries_run_in_studios_order() {
     assert!(output.contains(&"print: ok".to_string()), "{output:?}");
 }
 
+/// RenderStep bindings apply mid-frame unbinds immediately, defer newly bound and rebound entries to the next frame,
+/// round priorities half away from zero to 32-bit int (non-finite and out-of-range -> -2147483648, Roblox 0.751),
+/// and release unbound closures immediately on client and server.
+#[test]
+fn render_step_midframe_mutations_edge_priorities_and_release() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("warmup");
+
+    // Mid-frame unbind, same-name/same-callback rebind, deferred new bind, and steady cached-snapshot frames
+    run(&lua, &engine, r#"
+        local rs = game:GetService("RunService")
+        local log = {}
+        local function mark(s) table.insert(log, s) end
+        local sameFn = function() mark("F") end
+        rs:BindToRenderStep("leader", -1, function()
+            mark("L")
+            rs:UnbindFromRenderStep("leader")
+            rs:UnbindFromRenderStep("dup")
+            rs:BindToRenderStep("dup", 2, function() mark("R") end)
+            rs:UnbindFromRenderStep("same")
+            rs:BindToRenderStep("same", 2.4, sameFn)
+            rs:BindToRenderStep("new", 0, function() mark("N") rs:UnbindFromRenderStep("new") end)
+        end)
+        rs:BindToRenderStep("dup", 2, function() mark("X") end)
+        rs:BindToRenderStep("stable", 2, function() mark("S") end)
+        rs:BindToRenderStep("same", 2, sameFn)
+        rs:BindToRenderStep("dup", 3, function() mark("Y") end)
+        rs:BindToRenderStep("tail", 4, function() mark("T") end)
+        _G.MarkBar = function() mark("|") end
+        _G.Trace = function() return table.concat(log, ",") end
+    "#);
+    for _ in 0..4 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, "_G.MarkBar()");
+    }
+    run(&lua, &engine, r#"
+        local rs = game:GetService("RunService")
+        for _, name in { "dup", "stable", "same", "tail" } do rs:UnbindFromRenderStep(name) end
+        assert(_G.Trace() == "L,S,T,|,N,S,R,F,T,|,S,R,F,T,|,S,R,F,T,|", _G.Trace())
+    "#);
+
+    // Discriminating rounding, half-away-from-zero ties, and -2147483648 non-finite / out-of-range ordering
+    run(&lua, &engine, r#"
+        local rs, out = game:GetService("RunService"), {}
+        local entries = {
+            { "max", 2147483647.4 }, { "2", 2 }, { "1.9", 1.9 }, { "1", 1 }, { "0.5", 0.5 }, { "1.4", 1.4 },
+            { "0.4", 0.4 }, { "-0", -0.0 }, { "-0.4", -0.4 }, { "-0.5", -0.5 }, { "-1", -1 }, { "-1.9", -1.9 }, { "-2", -2 },
+            { "nan", 0/0 }, { "inf", math.huge }, { "ninf", -math.huge }, { "2^31", 2^31 }, { "max+", 2147483647.5 }, { "min", -2147483648 },
+        }
+        for _, e in entries do rs:BindToRenderStep(e[1], e[2], function() table.insert(out, e[1]) end) end
+        _G.RoundOut = function()
+            for _, e in entries do rs:UnbindFromRenderStep(e[1]) end
+            return table.concat(out, ",")
+        end
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("rounding step");
+    run(&lua, &engine, r#"
+        local got = _G.RoundOut()
+        assert(got == "nan,inf,ninf,2^31,max+,min,-1.9,-2,-0.5,-1,0.4,-0,-0.4,1,0.5,1.4,2,1.9,max", got)
+    "#);
+
+    // Unbinding releases closures immediately: client outside dispatch, client during dispatch, and server
+    run(&lua, &engine, r#"
+        local rs, weak = game:GetService("RunService"), setmetatable({}, { __mode = "v" })
+        do
+            local up = { tag = "out" }
+            local fn = function() return up.tag end
+            weak.up, weak.fn = up, fn
+            rs:BindToRenderStep("gc-out", 1, fn)
+        end
+        _G.WeakOut = weak
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("gc-out step");
+    run(&lua, &engine, r#"game:GetService("RunService"):UnbindFromRenderStep("gc-out")"#);
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    run(&lua, &engine, r#"assert(next(_G.WeakOut) == nil, "unbound closure retained outside dispatch")"#);
+
+    run(&lua, &engine, r#"
+        local rs = game:GetService("RunService")
+        local weak, ranVictim = setmetatable({}, { __mode = "v" }), false
+        rs:BindToRenderStep("killer", 1, function() rs:UnbindFromRenderStep("victim") rs:UnbindFromRenderStep("killer") end)
+        do
+            local up = { tag = "in" }
+            local fn = function() ranVictim = up.tag ~= nil end
+            weak.up, weak.fn = up, fn
+            rs:BindToRenderStep("victim", 2, fn)
+        end
+        _G.WeakIn, _G.RanVictim = weak, function() return ranVictim end
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("gc-in step");
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    run(&lua, &engine, r#"assert(not _G.RanVictim() and next(_G.WeakIn) == nil, "in-dispatch unbound closure ran or retained")"#);
+
+    let (server_lua, server_engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Server, ..Options::default() });
+    run(&server_lua, &server_engine, r#"
+        local rs, weak = game:GetService("RunService"), setmetatable({}, { __mode = "v" })
+        do
+            local up = { tag = "srv" }
+            local fn = function() return up.tag end
+            weak.up, weak.fn = up, fn
+            rs:BindToRenderStep("srv-gc", 1, fn)
+        end
+        rs:UnbindFromRenderStep("srv-gc")
+        _G.WeakServer = weak
+    "#);
+    server_lua.gc_collect().unwrap();
+    server_lua.gc_collect().unwrap();
+    run(&server_lua, &server_engine, r#"assert(next(_G.WeakServer) == nil, "server unbound closure retained")"#);
+}
+
 /// The Rust API (`services::query::Query`) answers as Instance:QueryDescendants does, on the tree and selectors of the test above
 /// (each row measured in Studio) and on property, attribute and enum filters: the same instances in the same order, a selector
 /// list's duplicates kept, the same error text, and `matches` true for exactly the instances `descendants` lists.
