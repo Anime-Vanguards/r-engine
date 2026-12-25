@@ -2102,13 +2102,15 @@ pub fn begin_destroy(
 /// rule: signal.rs `retire_all`). (The instance keeps its tags, as in Studio: CollectionService's removed signals fired when it
 /// left the DataModel.)
 pub fn finish_destroy(state: &mut State, id: InstanceId) {
+    let mut retired = false;
     if let Some(signals) = state.dom.at(id).cold().signals.as_deref() {
-        let ids: Vec<SignalId> = signals.all().collect();
-        for signal in ids {
-            state.signals.retire_all(signal);
+        for signal in signals.all() {
+            retired |= state.signals.retire_all(signal);
         }
     }
-    state.sched.defer(JobTarget::DisconnectAll(id), Vec::new());
+    if retired {
+        state.sched.defer(JobTarget::DisconnectAll(id), Vec::new());
+    }
     super::services::collections::destroyed(state, id);
 }
 

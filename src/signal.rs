@@ -570,8 +570,8 @@ impl Signals {
     /// documentation (Deferred engine events) says so: a Destroy disconnects at once, yet the handlers of events already pending
     /// still run; measured, Studio 0.750: `Connected` is false right after Destroy returns, and a
     /// thread waiting on an event of the instance stays suspended when the event fires after it. The slots go at
-    /// [`Self::release_retired`], which Destroy queues after what it fired.
-    pub fn retire_all(&mut self, signal: SignalId) {
+    /// [`Self::release_retired`], which Destroy queues after what it fired. Returns whether that cleanup is needed.
+    pub fn retire_all(&mut self, signal: SignalId) -> bool {
         let handlers = self.take_all(signal);
         for handler in handlers {
             if let Handler::Connection(id) = handler
@@ -581,6 +581,7 @@ impl Signals {
                 self.signals[signal as usize].retired.push(id);
             }
         }
+        !self.signals[signal as usize].retired.is_empty()
     }
 
     /// Lets the connections [`Self::retire_all`] took out go (those not disconnected since)
