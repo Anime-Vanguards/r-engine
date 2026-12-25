@@ -470,6 +470,15 @@ pub mod loopback {
         pub(crate) mod name_tests;
         pub(crate) mod tests;
     }
+    pub mod copier {
+        pub use ::mlua::prelude::LuaFunction;
+        pub use ::mlua::prelude::LuaMultiValue;
+        pub use ::mlua::prelude::LuaTable;
+        pub use ::mlua::prelude::LuaValue;
+        pub use r_engine::loopback::copier::*;
+        pub use r_engine::loopback::wire::Wire;
+        mod tests;
+    }
 }
 pub mod luau_profile {
     pub use ::rustc_hash::FxHashMap;

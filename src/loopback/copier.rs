@@ -48,9 +48,14 @@ struct Walk<'a> {
     tally: &'a mut Tally,
 }
 
-fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, tally: &mut Tally) -> Result<Wire, Refused> {
+#[doc(hidden)]
+pub fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, tally: &mut Tally) -> Result<Wire, Refused> {
     // (a walk that falls back to the typed copier counts its table again from here)
     let counted = (tally.values, tally.bytes);
+    let fallback = |target: &mut Tally| {
+        (target.values, target.bytes) = counted;
+        super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, target)
+    };
     let mut walk = Walk { error: None, objects: 0, tally };
     let mut tree: Option<Wire> = None;
     // (the side table: the objects' values in the order the walk met them, finished by mlua below)
@@ -72,8 +77,7 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
     .map_err(|error| error.to_string())?;
     if let Some(message) = walk.error {
         if message == FALLBACK {
-            (walk.tally.values, walk.tally.bytes) = counted;
-            return super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, walk.tally);
+            return fallback(walk.tally);
         }
         return Err(Refused::Message(message));
     }
@@ -83,10 +87,17 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
         for index in 1..=walk.objects {
             let value: LuaValue = objects.raw_get(index).map_err(|error| error.to_string())?;
             // (an object, counted by the walk: no table)
-            finished.push(super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?);
+            let captured = super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?;
+            if matches!(captured, Wire::Nil) {
+                // (non-sendable userdata such as SharedTable or RaycastParams are omitted from arrays and dicts
+                // and follow wire.rs on colliding keys, though that collision case is not yet measured in Studio)
+                return fallback(walk.tally);
+            }
+            finished.push(captured);
         }
         let mut next = finished.into_iter();
         fill_objects(&mut tree, &mut next);
+        debug_assert!(next.next().is_none(), "every side object should be consumed");
     }
     Ok(tree)
 }
@@ -162,6 +173,7 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
             }
         } else {
             // (only a number key can name the same text as another key: string keys are unique)
+            let objects_before = walk.objects;
             let mut numbered = false;
             ffi::lua_pushnil(state);
             while ffi::lua_next(state, index) != 0 {
@@ -185,8 +197,14 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                     entries.push((Key::Name(key), wire));
                 }
             }
-            if numbered {
+            if numbered && entries.len() > 1 {
+                let before = entries.len();
                 keep_later(&mut entries);
+                // (dropping a colliding entry whose subtree queued side objects would shift later placeholders
+                // or let a post-resolve Wire::Nil shadow an earlier entry: fall back to the typed copier)
+                if entries.len() < before && walk.objects > objects_before {
+                    return Err(FALLBACK.into());
+                }
             }
         }
         ancestors.pop();
@@ -251,7 +269,7 @@ unsafe fn slow_key(state: *mut ffi::lua_State, index: c_int) -> Result<Str, Stri
     }
 }
 
-/// The walk met a key the typed copier names
+/// The walk hit a case the typed copier handles (a slow key, or a colliding dictionary whose subtree queued side objects)
 const FALLBACK: &str = "\u{0}fallback";
 
 /// The value at stack slot `index`, whose type is `kind` (wire.rs `capture`'s rules): an object other than an instance goes
