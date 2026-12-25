@@ -230,6 +230,12 @@ pub struct Gc {
     /// Frames since the last collection
     #[doc(hidden)]
     pub frames: u32,
+    /// Bytes of pixels kept of the EditableImage in each slot ([`set_pixel_bytes`])
+    #[doc(hidden)]
+    pub pixels: FxHashMap<u32, usize>,
+    /// Those of the images among `dead`
+    #[doc(hidden)]
+    pub dead_pixels: usize,
 }
 
 /// A parent change the anchor table has not seen yet.

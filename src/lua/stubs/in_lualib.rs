@@ -6,6 +6,15 @@ use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::raw;
 
+/// Property `name` of an instance went back to its default without its setter: an EditableImage it showed is shown no more
+/// (services.luau Unshow)
+#[doc(hidden)]
+pub fn unshow_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<()> {
+    let refs = engine.lua.borrow();
+    let Some(kept) = refs.kept.as_ref().filter(|_| refs.shows_image.contains(&id)) else { return Ok(()) };
+    let shown: LuaTable = kept.raw_get::<LuaTable>(id.index as i64 + 1)?.raw_get("Shown")?;
+    shown.raw_set(engine.reflection.name(name), LuaValue::Nil)
+}
 pub(crate) static PROFILE: &str = include_str!("../profile.luau");
 /// How the profile's player answers prompts, and its avatar editor (after profile.luau)
 pub(crate) static PROMPTS: &str = include_str!("../prompts.luau");
