@@ -34,6 +34,15 @@ pub(crate) fn image_cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) 
     Ok(())
 }
 
+/// Property `name` of an instance went back to its default without its setter: an EditableImage it showed is shown no more
+/// (services.luau Unshow)
+pub(crate) fn unshow_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<()> {
+    let refs = engine.lua.borrow();
+    let Some(kept) = refs.kept.as_ref().filter(|_| refs.shows_image.contains(&id)) else { return Ok(()) };
+    let shown: LuaTable = kept.raw_get::<LuaTable>(id.index as i64 + 1)?.raw_get("Shown")?;
+    shown.raw_set(engine.reflection.name(name), LuaValue::Nil)
+}
+
 pub(crate) static SERVICES: &str = include_str!("services.luau");
 pub(crate) static SERVER: &str = include_str!("server.luau");
 pub(crate) static PROFILE: &str = include_str!("profile.luau");
@@ -311,9 +320,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         // a setter that first passes the assigned value through `filter(instance, value)` (which may
         // swap it), then assigns what it returns as the property's own setter does (a derived view's,
         // engine::derived: a Content view of a string asset id), else as a plain assignment (coerced,
-        // notified)
+        // notified); with `shown_only`, a filter that only drops an EditableImage the property shows, asked for the instances
+        // R.ShowsImage named only
         "ContentSetter",
-        super::lua_fn(lua, move |_, (class_name, name, filter): (String, String, LuaFunction)| {
+        super::lua_fn(lua, move |_, (class_name, name, filter, shown_only): (String, String, LuaFunction, Option<bool>)| {
             let (Some(class), Some(name)) = (e.reflection.class_id(&class_name), e.reflection.name_id(&name)) else {
                 return Ok(());
             };
@@ -325,7 +335,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 Rc::new(move |lua, engine, id, value| {
                     // (a value the property refuses reaches no filter)
                     convert::coerce(lua, engine, &info, &value)?;
-                    let value = match filter.call::<LuaValue>((instance_value(lua, engine, id)?, value)) {
+                    let asked = shown_only != Some(true) || engine.lua.borrow().shows_image.contains(&id);
+                    let value = match if asked { filter.call::<LuaValue>((instance_value(lua, engine, id)?, value)) } else { Ok(value) } {
                         Ok(value) => value,
                         // (a filter that refuses the value raises its text, which the script sees as the property's own error)
                         Err(LuaError::RuntimeError(message)) => return super::raise(message.split("\nstack traceback:").next().unwrap_or_default()),
@@ -347,7 +358,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         // a getter that passes what the property's own getter answers (a derived view's, else the stored value) through
-        // `filter(instance, value)` and answers what it returns (an EditableImage's Content read back: lua/services.luau)
+        // `filter(instance, value)` and answers what it returns (an EditableImage's Content read back: lua/services.luau), for
+        // the instances R.ShowsImage named only: every other's value is answered as it is
         "ContentGetter",
         super::lua_fn(lua, move |_, (class_name, name, filter): (String, String, LuaFunction)| {
             let (Some(class), Some(name)) = (e.reflection.class_id(&class_name), e.reflection.name_id(&name)) else {
@@ -362,6 +374,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         Some(previous) => previous(lua, engine, id)?,
                         None => super::instance::read_property(lua, engine, id, name)?,
                     };
+                    if !engine.lua.borrow().shows_image.contains(&id) {
+                        return Ok(value);
+                    }
                     Ok(filter.call::<LuaValue>((instance_value(lua, engine, id)?, value))?)
                 }),
             );
@@ -432,7 +447,46 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
-    // an instance one of whose properties shows an EditableImage (services.luau), and the function the engine's Luau gives a clone
+    // what services.luau keeps of an EditableImage or of an instance that shows one (ImageData): the table made for it, nil without
+    // one, or a new one where `make`. It is the instance's, by its slot, and lives until the collector frees the instance (raw.rs
+    // forget): a userdata goes sooner, once no script holds it, while the DataModel or a Content still holds the instance
+    // (measured, editable_image_kept.luau: an EditableImage only a Content, an ImageLabel or a Decal holds keeps its pixels with
+    // every reference to them collected)
+    let kept = lua.create_table()?;
+    engine.lua.borrow_mut().kept = Some(kept.clone());
+    let e = engine.clone();
+    r.set(
+        "Kept",
+        super::lua_fn(lua, move |lua, (target, make): (LuaValue, Option<bool>)| {
+            // (a method called with `.` on another value: a table of the call's own)
+            let id = super::instance_id(&target);
+            if let Some(id) = id.filter(|id| e.lua.borrow().keeps.contains(id)) {
+                return kept.raw_get::<LuaValue>(id.index as i64 + 1);
+            }
+            if make != Some(true) {
+                return Ok(LuaValue::Nil);
+            }
+            let made = lua.create_table()?;
+            if let Some(id) = id {
+                kept.raw_set(id.index as i64 + 1, &made)?;
+                e.lua.borrow_mut().keeps.insert(id);
+            }
+            Ok(LuaValue::Table(made))
+        })?,
+    )?;
+    // how many bytes of pixels are kept of an EditableImage: enough of them in images no script holds make a collection due (raw.rs)
+    let e = engine.clone();
+    r.set(
+        "PixelBytes",
+        super::lua_fn(lua, move |_, (target, bytes): (LuaValue, usize)| {
+            if let Some(id) = super::instance_id(&target) {
+                super::raw::set_pixel_bytes(&e, id, bytes);
+            }
+            Ok(())
+        })?,
+    )?;
+    // an instance one of whose properties shows an EditableImage (services.luau): its slot, by which R.ShowingAt answers it again
+    // while it lives (another that shows one and has the slot since, or nil), and the function the engine's Luau gives a clone
     // of one: (template, copy), for each such instance a clone copies (image_cloned)
     let e = engine.clone();
     r.set(
@@ -440,7 +494,18 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, target: LuaValue| {
             let id = instance_of(&target)?;
             e.lua.borrow_mut().shows_image.insert(id);
-            Ok(())
+            Ok(id.index)
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "ShowingAt",
+        super::lua_fn(lua, move |lua, slot: u32| {
+            let found = e.state.borrow().dom.id_at_slot(slot).filter(|id| e.lua.borrow().shows_image.contains(id));
+            match found {
+                Some(id) => instance_value(lua, &e, id),
+                None => Ok(LuaValue::Nil),
+            }
         })?,
     )?;
     let e = engine.clone();

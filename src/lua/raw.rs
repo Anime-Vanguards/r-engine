@@ -367,6 +367,10 @@ struct Gc {
     kept: Vec<InstanceId>,
     /// Frames since the last collection
     frames: u32,
+    /// Bytes of pixels kept of the EditableImage in each slot ([`set_pixel_bytes`])
+    pixels: FxHashMap<u32, usize>,
+    /// Those of the images among `dead`
+    dead_pixels: usize,
 }
 
 /// A parent change the anchor table has not seen yet.
@@ -1631,6 +1635,7 @@ unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c_voi
                 *count = count.saturating_sub(1);
                 if *count == 0 {
                     gc.dead.push(payload.index);
+                    gc.dead_pixels += gc.pixels.get(&payload.index).copied().unwrap_or(0);
                 }
             }
         }
@@ -3104,6 +3109,17 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
 /// cleared): about two seconds at 60 fps.
 const KEPT_RECHECK_FRAMES: u32 = 120;
 
+/// Bytes of pixels in EditableImages no script refers to any more at which the next frame collects: an image keeps its pixels
+/// until then (services.luau ImageData), so ten new images of 512 x 512 a frame would pile up 512 MB before 512 are pending.
+pub(crate) const DUE_PIXEL_BYTES: usize = 64 << 20;
+
+/// `bytes` of pixels are kept of the EditableImage `id` from now on (stubs.rs R.PixelBytes)
+pub fn set_pixel_bytes(engine: &Engine, id: InstanceId, bytes: usize) {
+    if let Some(api) = api(engine) {
+        api.gc.borrow_mut().pixels.insert(id.index, bytes);
+    }
+}
+
 /// Collects when enough garbage candidates piled up (called once per rendered frame).
 pub fn collect_if_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let Some(api) = api(engine) else { return Ok(()) };
@@ -3112,7 +3128,7 @@ pub fn collect_if_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         gc.frames += 1;
         let unpinned = engine.state.try_borrow().map_or(0, |state| state.dom.unpinned_len());
         let pending = gc.dead.len() + gc.orphans.len() + gc.anchored.len() + api.moved.borrow().len() + unpinned;
-        pending >= 512 || (pending > 0 && gc.frames >= 30) || (!gc.kept.is_empty() && gc.frames >= KEPT_RECHECK_FRAMES)
+        pending >= 512 || gc.dead_pixels >= DUE_PIXEL_BYTES || (pending > 0 && gc.frames >= 30) || (!gc.kept.is_empty() && gc.frames >= KEPT_RECHECK_FRAMES)
     };
     if due {
         collect(lua, engine)?;
@@ -3129,6 +3145,7 @@ pub fn frames_before_collect(engine: &Engine) -> u32 {
     // (the frame that counts to a threshold collects: the ones before it only count)
     let before = |threshold: u32| threshold.saturating_sub(gc.frames + 1);
     match (pending, gc.kept.is_empty()) {
+        _ if gc.dead_pixels >= DUE_PIXEL_BYTES => 0,
         (512.., _) => 0,
         (0, true) => u32::MAX,
         (0, false) => before(KEPT_RECHECK_FRAMES),
@@ -3187,7 +3204,7 @@ pub fn collect(lua: &Lua, engine: &Engine) -> LuaResult<usize> {
     super::types::apply_pending_pins(engine);
     let (dead, orphans) = {
         let mut gc = api.gc.borrow_mut();
-        gc.frames = 0;
+        (gc.frames, gc.dead_pixels) = (0, 0);
         let kept = std::mem::take(&mut gc.kept);
         let mut orphans = std::mem::take(&mut gc.orphans);
         orphans.extend(kept);
@@ -3404,6 +3421,16 @@ fn forget(api: &Api, engine: &Engine, garbage: &[InstanceId], signals: &[u32]) -
             *entry = None;
         }
         api.signals.raw_set(signal as i64 + 1, LuaValue::Nil)?;
+    }
+    // (what services.luau kept of them: stubs.rs R.Kept)
+    if let Some(kept) = refs.kept.clone() {
+        for &id in garbage {
+            refs.shows_image.remove(&id);
+            if refs.keeps.remove(&id) {
+                kept.raw_set(id.index as i64 + 1, LuaValue::Nil)?;
+                api.gc.borrow_mut().pixels.remove(&id.index);
+            }
+        }
     }
     Ok(())
 }
