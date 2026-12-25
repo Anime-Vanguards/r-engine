@@ -976,26 +976,105 @@ struct RenderStep {
     /// The thread that bound it: its calls take its memory category, and its owner tag and globals when it is a script's
     /// ([`binding_thread`])
     binder: Option<LuaThread>,
+    /// Cleared immediately on removal so an in-flight `Phase::RenderStep` skips unbound steps in O(1) without rescanning `list`
+    live: Cell<bool>,
 }
 
+#[derive(Default)]
 struct RenderSteps {
     list: Vec<Rc<RenderStep>>,
-    /// Reusable immutable snapshot for `Phase::RenderStep` (rebuilt only on bind/unbind: 0 allocs/frame)
-    snapshot: Rc<[Rc<RenderStep>]>,
-    /// Incremented on every bind/unbind so unchanged steps skip `Rc::ptr_eq` scans
-    version: u64,
+    /// Reusable immutable snapshot for `Phase::RenderStep`, cleared immediately on bind/unbind (so dead closures are never
+    /// retained) and rebuilt lazily before the next dispatch (0 allocs on unchanged frames)
+    snapshot: Option<Rc<[Rc<RenderStep>]>>,
+    /// Whether `list` needs sorting before building the next snapshot
+    dirty_order: bool,
+    /// Whether any NaN priority has been bound since `list` was last empty (guards non-transitive float order on bind)
+    saw_nan: bool,
+    /// Monotonic bind counter for tie-breaking equal priorities in bind order
+    sequence: u64,
     /// The bindings' idle thread, shared with the step bindings ([`binding_thread`])
     idle: IdleThread,
 }
 
-impl Default for RenderSteps {
-    fn default() -> Self {
-        RenderSteps {
-            list: Vec::new(),
-            snapshot: Rc::from([]),
-            version: 0,
-            idle: IdleThread::default(),
+#[cfg(test)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+struct RenderStepCounters {
+    liveness_checks: u64,
+    snapshot_rebuilds: u64,
+    sort_passes: u64,
+}
+
+#[cfg(test)]
+thread_local! {
+    static RENDER_STEP_COUNTERS: Cell<RenderStepCounters> = const { Cell::new(RenderStepCounters { liveness_checks: 0, snapshot_rebuilds: 0, sort_passes: 0 }) };
+}
+
+#[cfg(test)]
+fn bump_render_step_counters(f: impl FnOnce(&mut RenderStepCounters)) {
+    RENDER_STEP_COUNTERS.with(|cell| {
+        let mut counters = cell.get();
+        f(&mut counters);
+        cell.set(counters);
+    });
+}
+
+impl RenderSteps {
+    fn bind(&mut self, name: String, priority: f64, callback: LuaFunction, binder: Option<LuaThread>) {
+        self.sequence += 1;
+        if priority.is_nan() {
+            self.saw_nan = true;
         }
+        if !self.dirty_order && (self.saw_nan || self.list.last().is_some_and(|last| priority < last.priority)) {
+            self.dirty_order = true;
+        }
+        self.list.push(Rc::new(RenderStep { name, priority, callback, sequence: self.sequence, binder, live: Cell::new(true) }));
+        self.snapshot = None;
+    }
+
+    fn unbind(&mut self, name: &str) -> usize {
+        let before = self.list.len();
+        self.list.retain(|step| {
+            if step.name == name {
+                step.live.set(false);
+                false
+            } else {
+                true
+            }
+        });
+        let removed = before - self.list.len();
+        if removed > 0 {
+            self.snapshot = None;
+            if self.list.len() <= 1 {
+                self.dirty_order = false;
+                if self.list.is_empty() {
+                    self.saw_nan = false;
+                    if self.list.capacity() > 256 {
+                        self.list = Vec::new();
+                    }
+                }
+            }
+        }
+        removed
+    }
+
+    fn snapshot(&mut self) -> Option<Rc<[Rc<RenderStep>]>> {
+        if self.list.is_empty() {
+            return None;
+        }
+        if let Some(snapshot) = &self.snapshot {
+            return Some(snapshot.clone());
+        }
+        if self.dirty_order {
+            #[cfg(test)]
+            bump_render_step_counters(|c| c.sort_passes += 1);
+            crate::sort::by(&mut self.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
+            self.dirty_order = false;
+        }
+        #[cfg(test)]
+        bump_render_step_counters(|c| c.snapshot_rebuilds += 1);
+        let snapshot: Rc<[Rc<RenderStep>]> = Rc::from(self.list.as_slice());
+        self.snapshot = Some(snapshot.clone());
+        Some(snapshot)
     }
 }
 
@@ -1580,7 +1659,6 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         }
 
         let steps: Rc<RefCell<RenderSteps>> = Rc::default();
-        let sequence = Rc::new(std::cell::Cell::new(0u64));
         let bind_steps = steps.clone();
         behaviors.add_method(run_service, K::BindToRenderStep as NameId, method(move |lua, engine, _, args| {
             let LuaValue::Function(callback) = args.get(3).clone() else {
@@ -1595,19 +1673,14 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 },
                 _ => args.number(2).unwrap_or(0.0),
             };
-            sequence.set(sequence.get() + 1);
             let level = if level >= 0.0 { level.floor() } else { level.ceil() };
             // (the name last, as a client casts the arguments from the last: services::cast_strings)
             let name = match args.get(1) {
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
                 value => String::from_utf8_lossy(&convert::string_param(lua, engine, value, 1, true)?).into_owned(),
             };
-            let mut held = bind_steps.borrow_mut();
             let binder = Some(lua.current_thread());
-            held.list.push(Rc::new(RenderStep { name, priority: level, callback, sequence: sequence.get(), binder }));
-            crate::sort::by(&mut held.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
-            held.version = held.version.wrapping_add(1);
-            held.snapshot = Rc::from(held.list.as_slice());
+            bind_steps.borrow_mut().bind(name, level, callback, binder);
             Ok(none())
         }));
         // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
@@ -1693,20 +1766,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // removed different functions with same reference name <name> <n> times.", without a stack: measured, 0.747,
         // tools/parity/probes/service_answers.luau)
         behaviors.add_method(run_service, K::UnbindFromRenderStep as NameId, strings(FIRST, method(move |_, engine, _, args| {
-            let name = args.string(1).map(|s| s.to_string_lossy());
-            let removed = {
-                let mut held = unbind_steps.borrow_mut();
-                let before = held.list.len();
-                held.list.retain(|step| Some(&step.name) != name.as_ref());
-                let removed = before - held.list.len();
-                if removed > 0 {
-                    held.version = held.version.wrapping_add(1);
-                    held.snapshot = Rc::from(held.list.as_slice());
-                }
-                removed
+            let Some(name) = args.string(1).map(|s| s.to_string_lossy()) else {
+                return Ok(none());
             };
+            let removed = unbind_steps.borrow_mut().unbind(&name);
             if removed > 1 {
-                let name = name.unwrap_or_default();
                 engine.output("warn", format!("RunService:UnbindFromRenderStep removed different functions with same reference name {name} {removed} times."), None);
             }
             Ok(none())
@@ -1721,20 +1785,17 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
             // Camera:Interpolate's step: at the start of the render step, before the bindings (world/camera_moves.rs)
             crate::world::camera_moves::step(engine, delta);
-            let (snapshot, version, idle) = {
-                let held = hook_steps.borrow();
-                if held.snapshot.is_empty() {
-                    return Ok(());
-                }
-                (held.snapshot.clone(), held.version, held.idle.clone())
+            let Some((snapshot, idle)) = ({
+                let mut held = hook_steps.borrow_mut();
+                held.snapshot().map(|snapshot| (snapshot, held.idle.clone()))
+            }) else {
+                return Ok(());
             };
             for step in snapshot.iter() {
+                #[cfg(test)]
+                bump_render_step_counters(|c| c.liveness_checks += 1);
                 // Unbound by an earlier callback of this render step: skipped
-                let still_bound = {
-                    let held = hook_steps.borrow();
-                    held.version == version || held.list.iter().any(|s| Rc::ptr_eq(s, step))
-                };
-                if still_bound {
+                if step.live.get() {
                     // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)
                     let thread = binding_thread(lua, &idle, &step.callback, step.binder.as_ref())?;
                     super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RENDER_STEP_DISPATCH, 0);
@@ -3666,4 +3727,384 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     }
     drop(behaviors);
     engine.clear_member_cache();
+}
+
+#[cfg(test)]
+mod render_steps_tests {
+    use super::*;
+    use crate::{Options, RunContext, lua as engine_lua, scheduler};
+
+    fn reset_counters() {
+        RENDER_STEP_COUNTERS.with(|c| c.set(RenderStepCounters::default()));
+    }
+
+    fn take_counters() -> RenderStepCounters {
+        RENDER_STEP_COUNTERS.with(|c| c.replace(RenderStepCounters::default()))
+    }
+
+    fn run_script(lua: &Lua, engine: &Rc<Engine>, source: &str) {
+        let script = {
+            let mut state = engine.state.borrow_mut();
+            let class = engine.reflection.class_id("ModuleScript").unwrap();
+            core::create_named(&mut state, &engine.reflection, class, "RenderStepsTest")
+        };
+        let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
+        let function = lua.load(source).set_name("=RenderStepsTest").set_environment(env).into_function().expect("compile");
+        let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
+        if let engine_lua::globals::CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+            panic!("test script failed: {message}");
+        }
+    }
+
+    /// Regression test for O(N^2) liveness rescans in `Phase::RenderStep` and eager O(N^2) sort/snapshot copies
+    /// on registration/unbind: verifies O(1) per-callback liveness checks during early-mutated dispatch,
+    /// coalesced single sort + snapshot rebuild per mutated batch/frame, and zero allocations on unchanged frames.
+    #[test]
+    fn render_steps_avoid_quadratic_rescan_and_coalesce_snapshots() {
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("warmup step");
+
+        reset_counters();
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local n = 512
+            local active = true
+            local mutate = true
+            local calls, cur, err, turns, transients = 0, 0, 0, 0, 0
+            local function idle() transients += 1 end
+            rs:BindToRenderStep("before", -1, function()
+                if not active or not mutate then return end
+                rs:BindToRenderStep("tmp", n + 2, idle)
+                rs:UnbindFromRenderStep("tmp")
+                turns += 1
+            end)
+            -- Reverse priority order forces an initial sort, coalesced into 1 pass on frame 1
+            for i = 1, n do
+                local expected = n - i + 1
+                rs:BindToRenderStep("slot" .. i, expected, function()
+                    if not active then return end
+                    if expected ~= cur + 1 then err += 1 end
+                    cur = expected % n
+                    calls += 1
+                end)
+            end
+            rs:BindToRenderStep("after", n + 1, function() end)
+            _G.SetMutate = function(v) mutate = v end
+            _G.Stats = function() return calls, err, turns, transients end
+            "##,
+        );
+
+        // Setup itself must perform zero sorts and zero snapshot rebuilds.
+        let setup_counts = take_counters();
+        assert_eq!(setup_counts, RenderStepCounters { liveness_checks: 0, snapshot_rebuilds: 0, sort_passes: 0 });
+
+        // 4 frames with early transient bind/unbind every frame:
+        // - 1 sort pass total (frame 1 sorts the reverse-registered batch; transient tmp at n+2 stays monotonic)
+        // - 4 snapshot rebuilds total (1 per frame, coalescing bind + unbind)
+        // - exactly (n + 2) * 4 O(1) liveness checks (quadratic rescan would do >500,000 pointer comparisons)
+        for _ in 0..4 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("mutated step");
+        }
+        let mutated_counts = take_counters();
+        assert_eq!(mutated_counts.sort_passes, 1, "expected 1 coalesced sort pass: {mutated_counts:?}");
+        assert_eq!(mutated_counts.snapshot_rebuilds, 4, "expected 1 snapshot rebuild per frame: {mutated_counts:?}");
+        assert_eq!(mutated_counts.liveness_checks, 514 * 4, "expected O(1) liveness check per callback: {mutated_counts:?}");
+
+        // Next 4 unchanged frames (plus an unknown-name unbind): 1 rebuild on frame 5 (clearing frame 4's
+        // mutation), then 0 rebuilds and 0 sorts across frames 6..8.
+        run_script(&lua, &engine, r#"_G.SetMutate(false)"#);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("settle step");
+        let settle_counts = take_counters();
+        assert_eq!(settle_counts.snapshot_rebuilds, 1);
+        assert_eq!(settle_counts.sort_passes, 0);
+
+        run_script(&lua, &engine, r#"game:GetService("RunService"):UnbindFromRenderStep("never-bound")"#);
+        for _ in 0..3 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("steady step");
+        }
+        let steady_counts = take_counters();
+        assert_eq!(steady_counts.snapshot_rebuilds, 0, "unchanged frames must reuse cached snapshot: {steady_counts:?}");
+        assert_eq!(steady_counts.sort_passes, 0);
+        assert_eq!(steady_counts.liveness_checks, 514 * 3);
+
+        run_script(
+            &lua,
+            &engine,
+            r#"local calls, err, turns, transients = _G.Stats() assert(calls == 512 * 8 and err == 0 and turns == 4 and transients == 0, string.format("%d %d %d %d", calls, err, turns, transients))"#,
+        );
+    }
+
+    /// Behavioral ordering and lifecycle parity: duplicate-name warning + immediate removal, unbind+rebind with
+    /// the same name and callback, self-removal, newly bound callbacks waiting until next frame, yielding,
+    /// errors, binder memory category + thread reuse, priority truncation/-0.0/NaN/inf edges, and immediate
+    /// closure release (no delayed GC) on both client and server.
+    #[test]
+    fn render_steps_preserve_ordering_threads_edge_priorities_and_immediate_release() {
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("warmup");
+
+        // 1. Rebind trace (duplicate warning, self-removal, same-name/same-callback rebind, deferred new bind)
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local log = {}
+            local function mark(s) table.insert(log, s) end
+            local function record(s) return function() mark(s) end end
+            local sameFn
+            sameFn = function() mark("F") end
+            rs:BindToRenderStep("leader", 1, function()
+                mark("L")
+                rs:UnbindFromRenderStep("leader")
+                rs:UnbindFromRenderStep("duplicate")
+                rs:BindToRenderStep("duplicate", 2, record("R"))
+                -- Unbind then rebind with the exact same name AND exact same function: must skip this frame, run next
+                rs:UnbindFromRenderStep("same")
+                rs:BindToRenderStep("same", 2.9, sameFn)
+                rs:BindToRenderStep("new", 0, function() mark("N") rs:UnbindFromRenderStep("new") end)
+            end)
+            rs:BindToRenderStep("duplicate", 2, record("X"))
+            rs:BindToRenderStep("stable", 2, record("S"))
+            rs:BindToRenderStep("same", 2, sameFn)
+            rs:BindToRenderStep("duplicate", 3, record("Y"))
+            rs:BindToRenderStep("tail", 4, record("T"))
+            _G.MarkBar = function() mark("|") end
+            _G.Trace = function() return table.concat(log) end
+            "##,
+        );
+        for _ in 0..3 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("rebind step");
+            run_script(&lua, &engine, "_G.MarkBar()");
+        }
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            rs:UnbindFromRenderStep("duplicate")
+            rs:UnbindFromRenderStep("stable")
+            rs:UnbindFromRenderStep("same")
+            rs:UnbindFromRenderStep("tail")
+            assert(_G.Trace() == "LST|NSRFT|SRFT|", _G.Trace())
+            "##,
+        );
+        let dup_warns: Vec<String> = engine
+            .state
+            .borrow()
+            .output
+            .entries
+            .iter()
+            .filter(|e| e.kind == "warn" && e.message.contains("UnbindFromRenderStep"))
+            .map(|e| e.message.clone())
+            .collect();
+        assert_eq!(dup_warns, vec!["RunService:UnbindFromRenderStep removed different functions with same reference name duplicate 2 times."]);
+
+        // 2. Yielding, errors, binder memory category, and thread reuse
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local seen, cats, order = {}, {}, {}
+            local function bindAs(name, prio, cat, fn)
+                coroutine.resume(coroutine.create(function()
+                    debug.setmemorycategory(cat)
+                    rs:BindToRenderStep(name, prio, fn)
+                end))
+            end
+            bindAs("a", 1, "cat-a", function()
+                table.insert(order, "a")
+                table.insert(seen, coroutine.running())
+                table.insert(cats, debug.getmemorycategory())
+                debug.setmemorycategory("mutated")
+            end)
+            bindAs("b", 2, "cat-b", function()
+                table.insert(order, "b")
+                table.insert(seen, coroutine.running())
+                table.insert(cats, debug.getmemorycategory())
+                task.wait()
+            end)
+            bindAs("c", 3, "cat-c", function()
+                table.insert(order, "c")
+                table.insert(seen, coroutine.running())
+                table.insert(cats, debug.getmemorycategory())
+                error("step-err")
+            end)
+            bindAs("d", 4, "cat-d", function()
+                table.insert(order, "d")
+                table.insert(seen, coroutine.running())
+                table.insert(cats, debug.getmemorycategory())
+            end)
+            _G.CheckThreads = function()
+                rs:UnbindFromRenderStep("a")
+                rs:UnbindFromRenderStep("b")
+                rs:UnbindFromRenderStep("c")
+                rs:UnbindFromRenderStep("d")
+                assert(table.concat(order, ",") == "a,b,c,d", table.concat(order, ","))
+                assert(table.concat(cats, ",") == "cat-a,cat-b,cat-c,cat-d", table.concat(cats, ","))
+                assert(seen[1] == seen[2], "normal return should reuse idle thread")
+                assert(seen[3] ~= seen[2], "yielded callback must yield a fresh thread for next callback")
+                assert(seen[4] ~= seen[3], "errored callback must yield a fresh thread for next callback")
+            end
+            "##,
+        );
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("thread step");
+        run_script(&lua, &engine, "_G.CheckThreads()");
+
+        // 3. Edge priorities: -inf, -1.9 -> -1, +0.0 vs -0.0 ties, +1.9 -> +1, +inf, and NaN + unbind NaN + re-sort
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local out = {}
+            local function add(name, prio)
+                rs:BindToRenderStep(name, prio, function() table.insert(out, name) end)
+            end
+            add("posInf", math.huge)
+            add("z1", 0)
+            add("negFrac", -1.9)
+            add("z2", -0.0)
+            add("posFrac", 1.9)
+            add("negInf", -math.huge)
+            add("z3", 0.5)
+            _G.EdgeOut = function()
+                local s = table.concat(out, ",")
+                table.clear(out)
+                return s
+            end
+            "##,
+        );
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("edge prio step");
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            assert(_G.EdgeOut() == "negInf,negFrac,z1,z2,z3,posFrac,posInf")
+            for _, n in { "posInf", "z1", "negFrac", "z2", "posFrac", "negInf", "z3" } do
+                rs:UnbindFromRenderStep(n)
+            end
+            -- NaN bound among finite priorities must not panic or poison ordering after NaN is removed and new finite binds occur
+            local seq = {}
+            rs:BindToRenderStep("hi", 10, function() table.insert(seq, "hi") end)
+            rs:BindToRenderStep("nan", 0/0, function() table.insert(seq, "nan") end)
+            rs:BindToRenderStep("lo", 1, function() table.insert(seq, "lo") end)
+            _G.Seq = seq
+            "##,
+        );
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("nan step 1");
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            assert(#_G.Seq == 3, table.concat(_G.Seq, ","))
+            table.clear(_G.Seq)
+            rs:UnbindFromRenderStep("nan")
+            rs:BindToRenderStep("mid", 5, function() table.insert(_G.Seq, "mid") end)
+            "##,
+        );
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("nan step 2");
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            assert(table.concat(_G.Seq, ",") == "lo,mid,hi", table.concat(_G.Seq, ","))
+            rs:UnbindFromRenderStep("hi")
+            rs:UnbindFromRenderStep("mid")
+            rs:UnbindFromRenderStep("lo")
+            "##,
+        );
+
+        // 4. Dead-closure immediate release (no delayed GC) on client: outside dispatch AND during dispatch
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local weak = setmetatable({}, { __mode = "v" })
+            do
+                local up = { tag = "client-outside" }
+                local fn = function() return up.tag end
+                weak.up = up
+                weak.fn = fn
+                rs:BindToRenderStep("gc-out", 1, fn)
+            end
+            _G.WeakOut = weak
+            "##,
+        );
+        // Step once so snapshot is populated, then unbind OUTSIDE dispatch and GC immediately WITHOUT another step
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("gc-out step");
+        run_script(&lua, &engine, r#"game:GetService("RunService"):UnbindFromRenderStep("gc-out")"#);
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        run_script(&lua, &engine, r#"assert(next(_G.WeakOut) == nil, "unbound closure retained after unbind")"#);
+
+        // Unbind during dispatch: skipped immediately and collectible as soon as that frame finishes
+        run_script(
+            &lua,
+            &engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local weak = setmetatable({}, { __mode = "v" })
+            local ranVictim = false
+            rs:BindToRenderStep("killer", 1, function()
+                rs:UnbindFromRenderStep("victim")
+                rs:UnbindFromRenderStep("killer")
+            end)
+            do
+                local up = { tag = "client-in-dispatch" }
+                local fn = function() ranVictim = up.tag ~= nil end
+                weak.up = up
+                weak.fn = fn
+                rs:BindToRenderStep("victim", 2, fn)
+            end
+            _G.WeakIn = weak
+            _G.RanVictim = function() return ranVictim end
+            "##,
+        );
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("gc-in step");
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        run_script(
+            &lua,
+            &engine,
+            r#"assert(not _G.RanVictim(), "victim must be skipped") assert(next(_G.WeakIn) == nil, "in-dispatch unbound closure retained")"#,
+        );
+
+        // 5. Server context: BindToRenderStep/UnbindFromRenderStep drops closure immediately even though Phase::RenderStep never runs
+        let server_engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() }).expect("server engine");
+        let server_lua = Lua::new();
+        engine_lua::start(&server_lua, &server_engine).expect("server start");
+        run_script(
+            &server_lua,
+            &server_engine,
+            r##"
+            local rs = game:GetService("RunService")
+            local weak = setmetatable({}, { __mode = "v" })
+            do
+                local up = { tag = "server" }
+                local fn = function() return up.tag end
+                weak.up = up
+                weak.fn = fn
+                rs:BindToRenderStep("srv-gc", 1, fn)
+            end
+            rs:UnbindFromRenderStep("srv-gc")
+            _G.WeakServer = weak
+            "##,
+        );
+        server_lua.gc_collect().unwrap();
+        server_lua.gc_collect().unwrap();
+        run_script(&server_lua, &server_engine, r#"assert(next(_G.WeakServer) == nil, "server unbound closure retained")"#);
+    }
 }
