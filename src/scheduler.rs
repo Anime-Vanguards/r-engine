@@ -273,12 +273,27 @@ struct ChildWaiter {
     warning: Option<Box<str>>,
 }
 
-/// Indexed registry of active WaitForChild waiters: O(1) lookup by key (timeout/warning) and by
-/// `(parent, name)` (child arrival/rename), preserving exact FIFO order per `(parent, name)`.
+#[cfg(test)]
+thread_local! {
+    /// Tests: keys looked at while walking a `ChildWaiters` name bucket (compaction, search, or
+    /// arrival), so scaling tests count work without relying on wall-clock timing.
+    pub(crate) static WAITER_KEY_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Ordered waiter keys for one `(parent, name)`. `by_key` is the source of truth; timeouts leave
+/// stale keys behind and compact in place once at least half the bucket is stale.
+#[derive(Default)]
+struct WaiterBucket {
+    keys: Vec<u64>,
+    live: usize,
+}
+
+/// Indexed registry of active WaitForChild waiters: amortized O(1) timeout cleanup, O(1) warning
+/// lookup by key, and O(live) arrival/rename lookup by `(parent, name)` in exact FIFO order.
 #[derive(Default)]
 struct ChildWaiters {
     by_key: FxHashMap<u64, ChildWaiter>,
-    by_name: FxHashMap<(InstanceId, crate::value::Str), Vec<u64>>,
+    by_name: FxHashMap<(InstanceId, crate::value::Str), WaiterBucket>,
     by_parent: FxHashMap<InstanceId, u32>,
 }
 
@@ -291,7 +306,9 @@ impl ChildWaiters {
     fn insert(&mut self, key: u64, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, warning: Option<Box<str>>) {
         let name = name.map(|bytes| crate::value::Str::new(&bytes));
         if let Some(ref name) = name {
-            self.by_name.entry((parent, name.clone())).or_default().push(key);
+            let bucket = self.by_name.entry((parent, name.clone())).or_default();
+            bucket.keys.push(key);
+            bucket.live += 1;
         }
         *self.by_parent.entry(parent).or_insert(0) += 1;
         self.by_key.insert(key, ChildWaiter { parent, name, thread, warning });
@@ -306,20 +323,22 @@ impl ChildWaiters {
                 *count -= 1;
             }
         }
-        if let Some(ref name) = waiter.name {
-            let lookup = (waiter.parent, name.clone());
-            let remove_entry = match self.by_name.get_mut(&lookup) {
-                Some(list) if list.len() == 1 && list[0] == key => true,
-                Some(list) => {
-                    if let Some(pos) = list.iter().position(|&k| k == key) {
-                        list.remove(pos);
-                    }
-                    list.is_empty()
+        if let Some(ref name) = waiter.name
+            && let std::collections::hash_map::Entry::Occupied(mut entry) = self.by_name.entry((waiter.parent, name.clone()))
+        {
+            let bucket = entry.get_mut();
+            bucket.live -= 1;
+            if bucket.live == 0 {
+                entry.remove();
+            } else if bucket.live * 2 <= bucket.keys.len() {
+                bucket.keys.retain(|k| {
+                    #[cfg(test)]
+                    WAITER_KEY_VISITS.with(|count| count.set(count.get() + 1));
+                    self.by_key.contains_key(k)
+                });
+                if bucket.keys.capacity() > bucket.keys.len() * 4 {
+                    bucket.keys.shrink_to(bucket.keys.len() * 2);
                 }
-                None => false,
-            };
-            if remove_entry {
-                self.by_name.remove(&lookup);
             }
         }
         Some(waiter)
@@ -333,9 +352,11 @@ impl ChildWaiters {
         if !self.by_parent.contains_key(&parent) {
             return;
         }
-        let Some(keys) = self.by_name.remove(&(parent, name.clone())) else { return };
+        let Some(bucket) = self.by_name.remove(&(parent, name.clone())) else { return };
         let mut removed = 0u32;
-        for key in keys {
+        for key in bucket.keys {
+            #[cfg(test)]
+            WAITER_KEY_VISITS.with(|count| count.set(count.get() + 1));
             if let Some(waiter) = self.by_key.remove(&key) {
                 removed += 1;
                 out.push((waiter.thread, Value::Instance(child)));

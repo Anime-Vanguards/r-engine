@@ -775,3 +775,185 @@ fn the_clock_tape_keeps_a_runs_work_and_gives_it_back() {
     let server = Engine::new(super::loopback::side_options(&options, super::loopback::Side::Server)).expect("engine");
     assert!(matches!(&server.state.borrow().sched.clock_tape, scheduler::ClockTape::Replay(values) if values.iter().eq([9.0].iter())));
 }
+
+/// Same-name `WaitForChild` timeouts keep exact expiry, arrival, cancellation, and reuse behavior
+/// while scanning name buckets in linear amortized work rather than quadratic per-timeout searches.
+#[test]
+fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+
+    const STAGGER: i64 = 64;
+    const SAME: i64 = 32;
+    const REVERSE: i64 = 1024;
+    const MIX_WAITERS: u64 = 13;
+
+    scheduler::WAITER_KEY_VISITS.with(|count| count.set(0));
+    run(
+        &lua,
+        &engine,
+        r#"
+        -- 1. Staggered, equal, and reverse-order timeouts on the same (parent, name).
+        --    Reverse order exposes quadratic linear-scan timeout cleanup on the old Vec::position path.
+        local Root = Instance.new("Folder")
+        Root.Name = "SameNameRoot"
+        Root.Parent = workspace
+
+        local StaggerOrder = {}
+        for i = 1, 64 do
+            task.spawn(function()
+                local got = Root:WaitForChild("Stagger", (1 + ((i - 1) % 8)) / 60)
+                assert(got == nil, "stagger expected nil")
+                table.insert(StaggerOrder, i)
+            end)
+        end
+
+        local SameOrder = {}
+        for i = 1, 32 do
+            task.spawn(function()
+                local got = Root:WaitForChild("Same", 0.05)
+                assert(got == nil, "same expected nil")
+                table.insert(SameOrder, i)
+            end)
+        end
+
+        local ReverseOrder = {}
+        for i = 1, 1024 do
+            task.spawn(function()
+                local got = Root:WaitForChild("Rev", (1025 - i) / 4096)
+                assert(got == nil, "reverse expected nil")
+                table.insert(ReverseOrder, i)
+            end)
+        end
+
+        -- 2. Interleaved expiry (crossing the half-live compaction threshold plus a post-compaction
+        --    stale key), arrival via rename, task.cancel, and second-generation bucket reuse while
+        --    generation-1 timeouts and no-timeout warnings fire later.
+        local Mix = Instance.new("Folder")
+        Mix.Name = "Mix"
+        Mix.Parent = Root
+        local MixLog = {}
+
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp1")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp2")
+        end)
+        local CanceledThread = task.spawn(function()
+            local r = Mix:WaitForChild("Target", 0.5)
+            table.insert(MixLog, "canceled-should-not-run:" .. tostring(r))
+        end)
+        task.spawn(function()
+            local r = Mix:WaitForChild("Target", 0.5)
+            assert(r and r.Name == "Target")
+            table.insert(MixLog, "hit4")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp5")
+        end)
+        task.spawn(function()
+            local r = Mix:WaitForChild("Target")
+            assert(r and r.Name == "Target")
+            table.insert(MixLog, "hit6")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.02) == nil)
+            table.insert(MixLog, "exp7")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.03) == nil)
+            table.insert(MixLog, "exp8")
+        end)
+        task.spawn(function()
+            local r = Mix:WaitForChild("Target", 0.5)
+            assert(r and r.Name == "Target")
+            table.insert(MixLog, "hit9")
+        end)
+        task.spawn(function()
+            assert(Mix:WaitForChild("Target", 0.04) == nil)
+            table.insert(MixLog, "exp10")
+        end)
+        local CanceledTimeout = task.spawn(function()
+            Mix:WaitForChild("CancelOnly", 0.03)
+            table.insert(MixLog, "canceled-timeout-should-not-run")
+        end)
+        task.cancel(CanceledThread)
+        task.cancel(CanceledTimeout)
+
+        task.delay(0.08, function()
+            local Child = Instance.new("Folder")
+            Child.Name = "Temp"
+            Child.Parent = Mix
+            Child.Name = "Target"
+            Child.Parent = nil
+
+            task.spawn(function()
+                local r = Mix:WaitForChild("Target", 0.8)
+                assert(r and r.Name == "Target")
+                table.insert(MixLog, "gen2-hit1")
+            end)
+            task.spawn(function()
+                local r = Mix:WaitForChild("Target")
+                assert(r and r.Name == "Target")
+                table.insert(MixLog, "gen2-hit2")
+            end)
+        end)
+        task.delay(0.60, function()
+            local Child2 = Instance.new("Folder")
+            Child2.Name = "Target"
+            Child2.Parent = Mix
+        end)
+
+        _G.StaggerOrder = StaggerOrder
+        _G.SameOrder = SameOrder
+        _G.ReverseOrder = ReverseOrder
+        _G.MixLog = MixLog
+        "#,
+    );
+
+    // Step past all timeouts, generation-2 arrival (0.60s), stale timeouts (0.5s, 0.88s), and stale 5s warnings.
+    scheduler::run_until(&lua, &engine, 5.2).unwrap();
+
+    let visits = scheduler::WAITER_KEY_VISITS.with(std::cell::Cell::get);
+
+    let read_nums = |name: &str| -> Vec<i64> {
+        match global(&engine, name) {
+            LuaValue::Table(t) => t.sequence_values::<i64>().map(Result::unwrap).collect(),
+            other => panic!("{name}: {other:?}"),
+        }
+    };
+    let expected_stagger: Vec<i64> = (0..8).flat_map(|r| ((r + 1)..=STAGGER).step_by(8)).collect();
+    assert_eq!(read_nums("StaggerOrder"), expected_stagger);
+    assert_eq!(read_nums("SameOrder"), (1..=SAME).collect::<Vec<i64>>());
+    assert_eq!(read_nums("ReverseOrder"), (1..=REVERSE).rev().collect::<Vec<i64>>());
+
+    let mix_log: Vec<String> = match global(&engine, "MixLog") {
+        LuaValue::Table(t) => t.sequence_values::<String>().map(Result::unwrap).collect(),
+        other => panic!("MixLog: {other:?}"),
+    };
+    assert_eq!(mix_log, vec!["exp1", "exp2", "exp5", "exp7", "exp8", "exp10", "hit4", "hit6", "hit9", "gen2-hit1", "gen2-hit2"]);
+
+    let warnings: Vec<String> = engine
+        .state
+        .borrow()
+        .output
+        .entries
+        .iter()
+        .filter(|e| e.kind == "warn")
+        .map(|e| e.message.clone())
+        .collect();
+    assert!(warnings.is_empty(), "resolved waiters should not warn: {warnings:?}");
+    assert!(engine.state.borrow().sched.child_waiters_empty(), "all waiters should have drained");
+
+    let total_waiters = (STAGGER + SAME + REVERSE) as u64 + MIX_WAITERS;
+    assert!(
+        visits > 0 && visits <= total_waiters * 3,
+        "expected linear WaitForChild bucket visits for {total_waiters} waiters, got {visits}"
+    );
+}
