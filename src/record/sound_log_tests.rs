@@ -1121,3 +1121,133 @@ Frames(1)
     near(ears[0].as_f64().unwrap(), ears[1].as_f64().unwrap(), "in front: centred");
     assert!(rows.iter().all(|row| row.get("effects").is_none()), "{rows:?}");
 }
+
+/// A 26-stage 0.6/0.4 reconvergent flat chain (`2^26` paths) preserves live gain mutations,
+/// duplicate pin-distinct wires (`AudioChannelSplitter -> AudioChannelMixer`), dead-end effect
+/// ordering (depth 64 vs 65), unmatched emitter non-fallback, play/stop boundaries on disconnect
+/// and all-zero outputs, plus exact DFS fallback for `.xxxxx5` midpoints and late-branch emitters.
+#[test]
+fn layered_flat_routing_preserves_26_stage_mutations_effects_and_fallbacks() {
+    let events = record_graph(
+        "graph-layered-flat",
+        r#"
+local function PinWire(From, To, Pin)
+	local W = Instance.new("Wire")
+	W.SourceName, W.TargetName = Pin, Pin
+	W.SourceInstance, W.TargetInstance = From, To
+	W.Parent = From
+	return W
+end
+local function Chain(Start, Prefix, Stages, A, B)
+	local Prev, First = Start, nil
+	for I = 1, Stages do
+		local Bus = Node("AudioFader", Prefix .. "B" .. I)
+		local Dry = Node("AudioFader", Prefix .. "A" .. I, workspace, { Volume = A })
+		local Wet = Node("AudioFader", Prefix .. "W" .. I, workspace, { Volume = B })
+		if I == 1 then First = Dry end
+		Wire(Prev, Dry) Wire(Dry, Bus)
+		Wire(Prev, Wet) Wire(Wet, Bus)
+		Prev = Bus
+	end
+	return Prev, First
+end
+local Out = Node("AudioDeviceOutput", "Out", game:GetService("SoundService"))
+local LP = Node("Part", "LP", workspace, { Anchored = true, CFrame = CFrame.new() })
+local EP = Node("Part", "EP", workspace, { Anchored = true, CFrame = CFrame.new(10, 0, 0) })
+local L = Node("AudioListener", "L", LP)
+Wire(L, Out)
+
+-- 1. 26-stage 0.6/0.4 chain + duplicate Splitter->Mixer wires + dead-end filter + unmatched emitter
+local Input = Node("AudioFader", "Input")
+local Tail, Changed = Chain(Input, "M", 26, 0.6, 0.4)
+local Splitter = Node("AudioChannelSplitter", "Split")
+local Mixer = Node("AudioChannelMixer", "Mixer")
+Wire(Tail, Splitter)
+PinWire(Splitter, Mixer, "Left")
+local DupWire = PinWire(Splitter, Mixer, "Right")
+DupWire.TargetInstance = nil
+local OutWire = Wire(Mixer, Out)
+local DeadFilter = Node("AudioFilter", "DeadFilter")
+Wire(Input, DeadFilter)
+Wire(DeadFilter, Node("AudioAnalyzer", "Analyzer"))
+Wire(Input, Node("AudioEmitter", "Muted", EP, { AudioInteractionGroup = "Muted" }))
+local Mix = Player(TWO, "Mix")
+Wire(Mix, Input)
+
+-- 2. Sensitive 0.015625 (.xxxxx5 midpoint) chain (>128 DFS pops): falls back to exact DFS
+local Scale = Node("AudioFader", "Scale", workspace, { Volume = 0.015625 })
+Wire(Chain(Scale, "B", 10, 0.5, 0.5), Out)
+local Boundary = Player(TWO, "Boundary")
+Wire(Boundary, Scale)
+
+-- 3. All-zero reconvergent chain with dead-end effects at depth 64 (included) vs 65 (excluded)
+local ZeroIn = Node("AudioFader", "ZeroIn", workspace, { Volume = 0 })
+Wire(Chain(ZeroIn, "Z", 10, 0.6, 0.4), Out)
+local Zero = Player(TWO, "Zero")
+Wire(Zero, ZeroIn)
+local DeadChain = Zero
+for I = 1, 63 do
+	local F = Node("AudioFader", "DStem" .. I)
+	Wire(DeadChain, F)
+	DeadChain = F
+end
+local Eff64 = Node("AudioReverb", "Eff64")
+Wire(DeadChain, Eff64)
+Wire(Eff64, Node("AudioChorus", "Eff65"))
+
+-- 4. Flat >128-pop chain wired first + late matching emitter: falls back to DFS for both voices
+local Hybrid = Player(TWO, "Hybrid")
+local HIn = Node("AudioFader", "HIn")
+Wire(Hybrid, HIn)
+Wire(Chain(HIn, "H", 8, 0.5, 0.5), Out)
+Wire(Hybrid, Node("AudioEmitter", "E", EP))
+
+Mix:Play() Boundary:Play() Zero:Play() Hybrid:Play()
+Frames(3)
+Changed.Volume = 0.1
+Frames(3)
+DupWire.TargetInstance = Mixer
+Frames(3)
+Changed.Volume = 0.6
+Frames(3)
+DeadFilter.Bypass = true
+Frames(3)
+OutWire.TargetInstance = nil
+Frames(3)
+OutWire.TargetInstance = Out
+Frames(3)
+Mix:Stop() Boundary:Stop() Zero:Stop() Hybrid:Stop()
+Frames(2)
+"#,
+        0.6,
+    );
+    let rows = rows(&events);
+    assert_eq!(
+        brief(&rows),
+        [
+            "play 1 Mix", "play 2 Boundary", "play 3 Zero", "play 4 Hybrid", "play 5 Hybrid",
+            "set 1 Mix", "set 1 Mix", "set 1 Mix", "set 1 Mix",
+            "stop 1 Mix", "play 6 Mix",
+            "stop 2 Boundary", "stop 3 Zero", "stop 4 Hybrid", "stop 5 Hybrid", "stop 6 Mix",
+        ]
+    );
+    let gains: Vec<f64> = rows.iter().map(|row| number(row, "groupVolume")).collect();
+    assert_eq!(gains, [1.0, 0.01563, 0.0, 1.0, 0.0, 0.5, 1.0, 2.0, 2.0, 2.0, 2.0, 0.01563, 0.0, 1.0, 0.0, 2.0]);
+    for &idx in &[0usize, 5, 6, 7] {
+        assert_eq!(rows[idx]["effects"], serde_json::json!(["AudioChannelMixer", "AudioChannelSplitter", "AudioFilter"]), "{}", rows[idx]);
+    }
+    for &idx in &[8usize, 9, 10, 15] {
+        assert_eq!(rows[idx]["effects"], serde_json::json!(["AudioChannelMixer", "AudioChannelSplitter"]), "{}", rows[idx]);
+    }
+    for &idx in &[1usize, 3, 4, 11, 13, 14] {
+        assert!(rows[idx].get("effects").is_none(), "{}", rows[idx]);
+    }
+    for &idx in &[2usize, 12] {
+        assert_eq!(rows[idx]["effects"], serde_json::json!(["AudioReverb"]), "{}", rows[idx]);
+    }
+    assert!(rows[3].get("ears").is_none() && rows[13].get("ears").is_none());
+    for &idx in &[4usize, 14] {
+        assert_eq!(rows[idx]["ears"][0].as_f64().unwrap(), 0.0, "{}", rows[idx]);
+        assert!(rows[idx]["ears"][1].as_f64().unwrap() > 0.0, "{}", rows[idx]);
+    }
+}

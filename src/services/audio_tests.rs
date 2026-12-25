@@ -433,3 +433,184 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
         ["GetWaveformAsync cannot be called on AudioPlayers that are not in a DataModel", "2204 4408 true true true", "12 1 2 0 0 8192 0", "0 1 1 2 3 4", "8 true"]
     );
 }
+
+/// Verifies `flat_layered_gain` against an independent depth-64 DFS across 500 randomized graphs
+/// (duplicate wires, depth > 64 truncation, cycles), confirms the 26-stage 0.6/0.4 chain certifies
+/// with exact rounded gain, and checks safe fallback at `.xxxxx5` midpoints and float boundaries.
+#[test]
+fn flat_layered_gain_matches_dfs_and_falls_back_at_boundaries() {
+    use super::{FlatNode, MAX_ROUTE_DEPTH, flat_layered_gain};
+    use crate::record::encode::round;
+
+    fn dfs_gain(kinds: &[FlatNode], adj: &[Vec<usize>]) -> Option<f64> {
+        let mut flat = None::<f64>;
+        let mut stack = vec![(0usize, 1.0_f64, 0u32)];
+        while let Some((u, mut gain, depth)) = stack.pop() {
+            if depth > u32::from(MAX_ROUTE_DEPTH) {
+                continue;
+            }
+            match kinds[u] {
+                FlatNode::Output => {
+                    *flat.get_or_insert(0.0) += gain;
+                    continue;
+                }
+                FlatNode::Sink => continue,
+                FlatNode::Pass => {}
+                FlatNode::Fader(vol) => gain *= vol,
+            }
+            for &v in adj[u].iter().rev() {
+                stack.push((v, gain, depth + 1));
+            }
+        }
+        flat
+    }
+
+    fn fader(v: f64) -> FlatNode {
+        if v == 1.0 { FlatNode::Pass } else { FlatNode::Fader(v) }
+    }
+
+    fn parallel_chain(scale: f64, stages: usize, a: f64, b: f64) -> (Vec<FlatNode>, Vec<Vec<usize>>) {
+        let mut kinds = vec![FlatNode::Pass, fader(scale)];
+        let mut adj = vec![vec![1], Vec::new()];
+        let mut prev = 1usize;
+        for _ in 0..stages {
+            let base = kinds.len();
+            kinds.extend([fader(a), fader(b), FlatNode::Pass]);
+            adj.extend([vec![base + 2], vec![base + 2], Vec::new()]);
+            adj[prev].extend([base, base + 1]);
+            prev = base + 2;
+        }
+        adj[prev].push(kinds.len());
+        kinds.push(FlatNode::Output);
+        adj.push(Vec::new());
+        (kinds, adj)
+    }
+
+    // 1. Randomized differential check against depth-64 DFS (incl. deep > 64 & duplicate wires)
+    let mut rng = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next_u64 = || {
+        rng = rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = (rng ^ (rng >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    };
+    let vols: &[f64] = &[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, f64::from(0.1_f32), f64::from(0.4_f32), f64::from(0.6_f32), 0.015625, 0.046875, 1.0 / 3.0, 2.0 / 3.0];
+    let mut certified = 0usize;
+    for case in 0..500usize {
+        let deep = case >= 400;
+        let mid_count = if deep { 62 + (next_u64() as usize % 10) } else { 4 + (next_u64() as usize % 10) };
+        let mut kinds = vec![FlatNode::Pass];
+        for _ in 0..mid_count {
+            let pick = next_u64() as usize % 10;
+            kinds.push(if deep || pick < 7 { fader(vols[next_u64() as usize % vols.len()]) } else if pick < 9 { FlatNode::Pass } else { FlatNode::Sink });
+        }
+        let out_start = kinds.len();
+        let num_out = 1 + (next_u64() as usize % 2);
+        for _ in 0..num_out {
+            kinds.push(if next_u64() % 4 == 0 { FlatNode::Sink } else { FlatNode::Output });
+        }
+        let mut adj = vec![Vec::new(); kinds.len()];
+        if deep {
+            adj[0].push(1);
+            for (i, slot) in adj.iter_mut().enumerate().take(mid_count).skip(1) {
+                slot.push(i + 1);
+                if i % 16 == 4 && i + 2 <= mid_count {
+                    slot.push(i + 2);
+                }
+            }
+            adj[mid_count].push(out_start);
+            if next_u64() % 2 == 0 {
+                adj[58.min(mid_count)].push(out_start);
+            }
+        } else {
+            for _ in 0..=next_u64() as usize % 2 {
+                adj[0].push(1 + (next_u64() as usize % (kinds.len() - 1)));
+            }
+            for i in 1..=mid_count {
+                if kinds[i] == FlatNode::Sink {
+                    continue;
+                }
+                for _ in 0..next_u64() as usize % 3 {
+                    let rem = mid_count - i;
+                    let to = if rem == 0 || next_u64() % 3 == 0 { out_start + (next_u64() as usize % num_out) } else { i + 1 + (next_u64() as usize % rem) };
+                    adj[i].push(to);
+                }
+            }
+            if mid_count >= 2 && next_u64() % 5 == 0 {
+                adj[1].extend([2, 2]);
+            }
+        }
+        let want = dfs_gain(&kinds, &adj);
+        if let Some(got) = flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]) {
+            certified += 1;
+            assert_eq!(want.is_some(), got.is_some(), "case {case}");
+            if let (Some(w), Some(g)) = (want, got) {
+                assert_eq!(round(w).to_bits(), round(g).to_bits(), "case {case}: want={w:.17e}, got={g:.17e}");
+            }
+        }
+    }
+    assert!(certified > 450, "expected most random DAGs to certify; got {certified}");
+
+    // 2. 26-stage 0.6/0.4 chain with stage-1 0.6 -> 0.1 mutation hits fast path with exact rounded gain
+    let (mut kinds, adj) = parallel_chain(1.0, 26, f64::from(0.6_f32), f64::from(0.4_f32));
+    assert_eq!(round(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).unwrap().unwrap()), 1.0);
+    kinds[2] = FlatNode::Fader(f64::from(0.1_f32));
+    assert_eq!(round(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).unwrap().unwrap()), 0.5);
+
+    // 3. Fallback at sensitive `.xxxxx5` rounding boundaries: never disagree with DFS
+    for &mid in &[0.015625_f64, 0.046875, 0.500005, 1.000005] {
+        let (kinds, adj) = parallel_chain(mid, 10, 0.5, 0.5);
+        assert!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).is_none(), "exact midpoint {mid} must fall back");
+    }
+    let (mut saw_fallback, mut saw_certified) = (false, false);
+    for &mid in &[0.000005_f64, 0.015625, 0.500005, 1.000005] {
+        for &scale in &[mid.next_down().next_down(), mid.next_down(), mid, mid.next_up(), mid.next_up().next_up(), mid + 1e-6] {
+            let (kinds, adj) = parallel_chain(scale, 8, 1.0 / 3.0, 2.0 / 3.0);
+            let want = dfs_gain(&kinds, &adj).unwrap();
+            match flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]) {
+                Some(Some(got)) => {
+                    saw_certified = true;
+                    assert_eq!(round(got).to_bits(), round(want).to_bits(), "mid={mid} scale={scale:.17e}");
+                }
+                None => saw_fallback = true,
+                Some(None) => panic!("unexpected unreachable output"),
+            }
+        }
+    }
+    assert!(saw_fallback && saw_certified, "expected both boundary fallbacks and certified cases");
+
+    // 4. Hard-case guards: subnormal dip merged with normal, overflow-before-zero, 2^55 stall, all-zero, unreachable, cycle
+    let kinds = [FlatNode::Pass, FlatNode::Fader(1e-200), FlatNode::Fader(1e-120), FlatNode::Fader(1e-290), FlatNode::Pass, FlatNode::Fader(1e160), FlatNode::Fader(1e160), FlatNode::Output];
+    let adj = [vec![1, 3], vec![2], vec![5], vec![4], vec![5], vec![6], vec![7], vec![]];
+    assert!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).is_none(), "subnormal branch merged with normal must reject");
+
+    let kinds = [FlatNode::Pass, FlatNode::Fader(1e200), FlatNode::Fader(1e200), FlatNode::Fader(0.0), FlatNode::Output];
+    let adj = [vec![1], vec![2], vec![3], vec![4], vec![]];
+    assert!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).is_none(), "overflow before 0.0 must reject");
+
+    for &v in &[0.5_f64, 1.0_f64] {
+        let (layers, out_idx) = (55usize, 1 + 2 * 55);
+        let mut kinds = vec![FlatNode::Pass];
+        let mut adj = vec![vec![1, 2]];
+        for l in 0..layers {
+            let next = if l + 1 < layers { vec![1 + 2 * (l + 1), 2 + 2 * (l + 1)] } else { vec![out_idx] };
+            kinds.extend([fader(v), fader(v)]);
+            adj.extend([next.clone(), next]);
+        }
+        kinds.push(FlatNode::Output);
+        adj.push(vec![]);
+        assert!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).is_none(), "2^55 stall (v={v}) must reject");
+    }
+
+    let (kinds, adj) = parallel_chain(0.0, 26, f64::from(0.6_f32), f64::from(0.4_f32));
+    assert_eq!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).unwrap().unwrap().to_bits(), 0.0_f64.to_bits());
+    let (mut kinds, adj) = parallel_chain(1.0, 26, f64::from(0.6_f32), f64::from(0.4_f32));
+    *kinds.last_mut().unwrap() = FlatNode::Sink;
+    assert_eq!(flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]), Some(None));
+
+    let kinds = [FlatNode::Pass, FlatNode::Fader(0.5), FlatNode::Fader(0.5), FlatNode::Output];
+    let adj = [vec![1], vec![2], vec![1, 3], vec![]];
+    let want = dfs_gain(&kinds, &adj).unwrap();
+    let got = flat_layered_gain(0, |u, _| Some(kinds[u]), |u| &adj[u]).unwrap().unwrap();
+    assert_eq!(round(got).to_bits(), round(want).to_bits());
+}

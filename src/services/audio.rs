@@ -1400,13 +1400,211 @@ fn outgoing(state: &State, audio: &Audio) -> Outgoing {
     outgoing
 }
 
+/// Direct DFS pop budget before switching to depth-layered flat aggregation: small graphs finish
+/// directly with zero map allocations.
+const ROUTE_DFS_BUDGET: usize = 128;
+/// Maximum hop depth walked by [`route`].
+const MAX_ROUTE_DEPTH: u8 = 64;
+/// Prefix and total ceiling well below `f64::MAX / 1e5`, ruling out intermediate `inf * 0.0 = NaN`
+/// and `encode::round` overflow.
+const MAX_SAFE_FLAT_GAIN: f64 = 1e300;
+/// Maximum `MAX_ROUTE_DEPTH + (nonzero_paths - 1)` for Higham's error bound (`N * 2^-53 <= 2^-5`,
+/// so `(1 + u)^N - 1 <= (17/16) * N * u`).
+const MAX_CERT_STEPS: u64 = 1u64 << 48;
+const UNIT_ROUNDOFF: f64 = f64::EPSILON * 0.5;
+const GAMMA_SLACK: f64 = 1.0625;
+
+#[derive(Clone, Copy, PartialEq)]
+enum FlatNode {
+    Output,
+    Sink,
+    Pass,
+    Fader(f64),
+}
+
+#[derive(Clone, Copy)]
+struct LayerAcc {
+    nonzero_paths: u64,
+    lo: f64,
+    hi: f64,
+    /// Lower bound on every nonzero path prefix reaching this node; sticky `0.0` once subnormal.
+    min_gain: f64,
+}
+
+impl LayerAcc {
+    const START: Self = Self { nonzero_paths: 1, lo: 1.0, hi: 1.0, min_gain: 1.0 };
+    const ZERO: Self = Self { nonzero_paths: 0, lo: 0.0, hi: 0.0, min_gain: f64::INFINITY };
+
+    fn merge(&mut self, other: Self) -> Option<()> {
+        if other.nonzero_paths == 0 {
+            return Some(());
+        }
+        if self.nonzero_paths == 0 {
+            *self = other;
+            return Some(());
+        }
+        self.nonzero_paths = self.nonzero_paths.saturating_add(other.nonzero_paths);
+        self.lo = (self.lo + other.lo).next_down().max(0.0);
+        self.hi = (self.hi + other.hi).next_up();
+        if !self.hi.is_finite() || self.hi > MAX_SAFE_FLAT_GAIN {
+            return None;
+        }
+        self.min_gain = self.min_gain.min(other.min_gain);
+        Some(())
+    }
+
+    fn apply_fader(self, vol: f64) -> Option<Self> {
+        if vol == 0.0 {
+            return Some(Self::ZERO);
+        }
+        if self.nonzero_paths == 0 {
+            return Some(self);
+        }
+        let hi = (self.hi * vol).next_up();
+        if !hi.is_finite() || hi > MAX_SAFE_FLAT_GAIN {
+            return None;
+        }
+        let lo = (self.lo * vol).next_down().max(0.0);
+        let min_gain = (self.min_gain * vol).next_down().max(0.0);
+        let min_gain = if min_gain < f64::MIN_POSITIVE { 0.0 } else { min_gain };
+        Some(Self { nonzero_paths: self.nonzero_paths, lo, hi, min_gain })
+    }
+}
+
+/// Depth-layered flat-route aggregation over depths `0..=MAX_ROUTE_DEPTH` using two reusable
+/// node-keyed maps. Returns `Some(None)` when no path reaches an output, `Some(Some(gain))` only
+/// when directed-rounded interval bounds plus Higham's DFS multiplication/summation error envelope
+/// prove identical 5-decimal `encode::round` output, or `None` to fall back to the untouched DFS.
+fn flat_layered_gain<'a, N: Copy + Eq + std::hash::Hash + 'a>(
+    root: N,
+    mut classify: impl FnMut(N, u8) -> Option<FlatNode>,
+    mut outgoing: impl FnMut(N) -> &'a [N],
+) -> Option<Option<f64>> {
+    use std::collections::hash_map::Entry;
+
+    let (mut cur, mut next): (FxHashMap<N, LayerAcc>, FxHashMap<N, LayerAcc>) = (FxHashMap::default(), FxHashMap::default());
+    cur.insert(root, LayerAcc::START);
+    let mut total: Option<LayerAcc> = None;
+
+    for depth in 0..=MAX_ROUTE_DEPTH {
+        if cur.is_empty() {
+            break;
+        }
+        for (node, acc) in cur.drain() {
+            let stepped = match classify(node, depth)? {
+                FlatNode::Output => {
+                    if let Some(sum) = &mut total {
+                        sum.merge(acc)?;
+                    } else {
+                        total = Some(acc);
+                    }
+                    continue;
+                }
+                FlatNode::Sink => continue,
+                FlatNode::Pass => acc,
+                FlatNode::Fader(_) if depth == MAX_ROUTE_DEPTH => continue,
+                FlatNode::Fader(vol) => acc.apply_fader(vol)?,
+            };
+            if depth < MAX_ROUTE_DEPTH {
+                for &to in outgoing(node) {
+                    match next.entry(to) {
+                        Entry::Occupied(mut slot) => slot.get_mut().merge(stepped)?,
+                        Entry::Vacant(slot) => {
+                            slot.insert(stepped);
+                        }
+                    }
+                }
+            }
+        }
+        std::mem::swap(&mut cur, &mut next);
+    }
+
+    let Some(total) = total else { return Some(None) };
+    if total.nonzero_paths == 0 {
+        return Some(Some(0.0));
+    }
+    let n_steps = u64::from(MAX_ROUTE_DEPTH).saturating_add(total.nonzero_paths - 1);
+    if total.min_gain < f64::MIN_POSITIVE || n_steps > MAX_CERT_STEPS {
+        return None;
+    }
+    let gamma = ((n_steps as f64 * UNIT_ROUNDOFF).next_up() * GAMMA_SLACK).next_up();
+    let err_hi = (total.hi * gamma).next_up();
+    let dfs_hi = (total.hi + err_hi).next_up();
+    let dfs_lo = if err_hi >= total.lo { 0.0 } else { (total.lo - err_hi).next_down().max(0.0) };
+    if dfs_hi.is_finite()
+        && dfs_hi <= MAX_SAFE_FLAT_GAIN
+        && crate::record::encode::round(dfs_lo).to_bits() == crate::record::encode::round(dfs_hi).to_bits()
+    {
+        return Some(Some((0.5 * total.lo + 0.5 * total.hi).clamp(dfs_lo, dfs_hi)));
+    }
+    None
+}
+
+/// Attempts depth-layered flat routing for `player` (no active spatial transitions within depth 64).
+/// Returns `Some(route_result)` when proven identical after `encode::round`, or `None` to resume DFS.
+fn try_flat_layered_route(state: &State, audio: &Audio, outgoing: &Outgoing, listeners: &[InstanceId], player: InstanceId) -> Option<Option<Route>> {
+    let names = &audio.names;
+    let mut effects = Vec::new();
+    let flat = flat_layered_gain(
+        player,
+        |node, depth| {
+            let class = state.dom.at(node).class;
+            if class == audio.output {
+                return Some(if in_data_model(state, node) { FlatNode::Output } else { FlatNode::Sink });
+            }
+            if class == names.emitter {
+                if depth < MAX_ROUTE_DEPTH && !listeners.is_empty() {
+                    let group = string_of(state, node, names.group);
+                    if listeners.iter().any(|&listener| string_of(state, listener, names.group) == group) {
+                        return None;
+                    }
+                }
+                return Some(FlatNode::Sink);
+            }
+            if node != player && class != names.listener {
+                return if class == audio.fader {
+                    if depth == MAX_ROUTE_DEPTH {
+                        Some(FlatNode::Sink)
+                    } else if audio.bypass.is_some_and(|bypass| state.dom.boolean(node, bypass) == Some(true)) {
+                        Some(FlatNode::Pass)
+                    } else {
+                        let vol = number_of(state, node, names.volume, 1.0);
+                        (vol.is_finite() && vol >= 0.0).then_some(if vol == 1.0 { FlatNode::Pass } else { FlatNode::Fader(vol) })
+                    }
+                } else if is_effect(audio, class) {
+                    if !audio.bypass.is_some_and(|bypass| state.dom.boolean(node, bypass) == Some(true)) && !effects.contains(&class) {
+                        effects.push(class);
+                    }
+                    Some(FlatNode::Pass)
+                } else {
+                    Some(FlatNode::Sink)
+                };
+            }
+            Some(FlatNode::Pass)
+        },
+        |node| outgoing.get(&node).map_or(&[], Vec::as_slice),
+    )?;
+    let Some(flat) = flat else { return Some(None) };
+    effects.sort_unstable();
+    Some(Some((Some(flat), None, effects)))
+}
+
 fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, listeners: &[InstanceId], player: InstanceId) -> Option<Route> {
     let names = &audio.names;
     let (mut flat, mut ears, mut effects) = (None::<f64>, None::<[f64; 2]>, Vec::new());
     // (node, the path's gain, the emitter-listener pair's shares when it went through one, depth)
     let mut stack = vec![(player, 1.0_f64, None::<[f64; 2]>, 0u32)];
+    let mut tried_flat = false;
+    let mut pops = 0usize;
     while let Some((node, gain, heard, depth)) = stack.pop() {
-        if depth > 64 {
+        pops += 1;
+        if !tried_flat && pops > ROUTE_DFS_BUDGET {
+            tried_flat = true;
+            if let Some(exact) = try_flat_layered_route(state, audio, outgoing, listeners, player) {
+                return exact;
+            }
+        }
+        if depth > u32::from(MAX_ROUTE_DEPTH) {
             continue;
         }
         let class = state.dom.at(node).class;
@@ -1430,6 +1628,9 @@ fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, lis
             let group = string_of(state, node, names.group);
             for &listener in listeners {
                 if string_of(state, listener, names.group) == group {
+                    if depth < u32::from(MAX_ROUTE_DEPTH) {
+                        tried_flat = true;
+                    }
                     stack.push((listener, gain, Some(shares_of(state, engine, audio, node, listener)), depth + 1));
                 }
             }
