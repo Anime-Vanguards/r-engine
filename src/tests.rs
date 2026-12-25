@@ -9099,6 +9099,38 @@ fn the_work_clock_prices_instance_operations_as_the_studio_bench_measured() {
     assert!(output.contains(&"print: priced".to_string()), "{output:?}");
 }
 
+/// A Model's pivot fires as WorldPivot, the name scripts know it by, and a Sound's SoundId before its AudioContent (Studio 0.751, a
+/// client and a server alike: tools/parity/probes/reset_views.luau)
+#[test]
+fn a_pivot_and_a_sounds_asset_fire_in_a_clients_order() {
+    let (lua, engine) = start();
+    let call = start_script(
+        &lua,
+        &engine,
+        r#"
+        local function Heard(Class, Property, Value)
+            local Object, Names = Instance.new(Class), {}
+            Object.Changed:Connect(function(Name) table.insert(Names, Name) end)
+            Object:GetPropertyChangedSignal(Property):Connect(function() table.insert(Names, "signal") end)
+            Object[Property] = Value
+            task.wait()
+            return table.concat(Names, " ")
+        end
+        print(Heard("Model", "WorldPivot", CFrame.new(1, 2, 3)))
+        print(Heard("Sound", "SoundId", "rbxasset://sounds/a.mp3"))
+        print(Heard("ImageLabel", "Image", "rbxasset://textures/face.png"))
+        "#,
+    );
+    scheduler::run_until(&lua, &engine, 0.2).unwrap();
+    if let Err(message) = call.finish(&lua, &engine) {
+        panic!("test script failed: {message}");
+    }
+    let printed = lines(&engine);
+    for line in ["print: WorldPivot signal", "print: SoundId signal AudioContent", "print: ImageContent Image signal"] {
+        assert!(printed.contains(&line.to_string()), "{line}: {printed:?}");
+    }
+}
+
 /// Studio has Instance:QueryDescendants and no QueryFirstDescendant ("QueryFirstDescendant is not a valid member of
 /// Folder", an empty test place, 2026-10-23); r-engine had its own, which let a script run here that errors there (neither
 /// r-interface nor the games it was checked against use it).

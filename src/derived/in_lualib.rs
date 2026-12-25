@@ -248,6 +248,8 @@ pub fn install(engine: &Rc<Engine>) {
         }
     });
     derive(&mut views, "Model", "WorldPivot", "WorldPivotData", ViewEvents::None, read, write);
+    // (its events are WorldPivot's: Studio 0.751, a client and a server, tools/parity/probes/reset_views.luau)
+    views.renamed = world_pivot_data.zip(name_of("WorldPivot"));
 
     // Content views of string asset ids: every Content property with a string sibling
     // (Reflection::content_sibling: Image, AnimationId, TextureID, Sound's SoundId). Measured: events
@@ -288,7 +290,10 @@ pub fn install(engine: &Rc<Engine>) {
     };
     for (class_name, name, source_name) in content_views {
         let (read, write) = content_view(name_of(&source_name));
-        derive(&mut views, &class_name, &name, &source_name, ViewEvents::Before, read, write);
+        // (a Sound's SoundId fires before its AudioContent, where the others' Content fires first: Studio 0.751, a client and a
+        // server, tools/parity/probes/reset_views.luau)
+        let events = if class_name == "Sound" { ViewEvents::After } else { ViewEvents::Before };
+        derive(&mut views, &class_name, &name, &source_name, events, read, write);
     }
     // Decal's ColorMap and ColorMapContent are its Texture and TextureContent under other names: what one of the four is written
     // the other three read, and a write of any (that changes it) fires TextureContent's events, Texture's, ColorMap's and then

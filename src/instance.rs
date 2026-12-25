@@ -547,6 +547,7 @@ pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: 
     }
     let companions = hooks.derived.companions_for(reflection, state.dom.at(id).class, name);
     let (before, after) = super::derived::changed_views(state, reflection, hooks, id, name, old, companions.as_deref());
+    let name = hooks.derived.renamed.filter(|&(stored, _)| stored == name).map_or(name, |(_, shown)| shown);
     if let Some(companions) = &companions {
         for &companion in &companions.before {
             fire_changed(state, reflection, id, companion);
