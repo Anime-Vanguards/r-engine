@@ -207,6 +207,8 @@ pub struct Gravity {
     frame_spare: Option<Rc<Variant>>,
     /// Whether the parts already in the Workspace at the first step have been listed
     pub(super) scanned: bool,
+    /// Whether the last simulation step found nothing to drop or fly ([`idle`])
+    still: bool,
     /// Unanchored parts that entered the Workspace, in order (checked each step)
     loose: Vec<InstanceId>,
     listed: FxHashSet<InstanceId>,
@@ -608,11 +610,12 @@ pub(super) fn within_reach(state: &mut State, setup: &Setup, component: &[Instan
     true
 }
 
-/// Whether the simulation step has no part to list or move (scheduler.rs skip_idle). It holds anchored assemblies where their roots
-/// are, which a frame that wrote nothing left as it found them.
+/// Whether the simulation step has no part to list, drop or move (scheduler.rs skip_idle). `still` records the last step's result;
+/// `record::run` only asks after a quiet frame, so the next step would find what the last one found (and hold anchored assemblies
+/// where their roots are, unchanged).
 pub(crate) fn idle(state: &State) -> bool {
     let gravity = &state.gravity;
-    gravity.setup.is_none() || (gravity.scanned && gravity.loose.is_empty() && gravity.impulses.is_empty())
+    gravity.setup.is_none() || (gravity.scanned && gravity.impulses.is_empty() && gravity.still)
 }
 
 /// The simulation step: every free assembly falls for `delta` seconds.
@@ -634,6 +637,7 @@ pub fn step(engine: &Engine, delta: f64) {
         hold_anchored(&mut state, reflection, &setup);
     }
     if state.gravity.loose.is_empty() || delta <= 0.0 {
+        state.gravity.still = state.gravity.loose.is_empty();
         return;
     }
     let g = Vec3::new(0.0, -(state.dom.number(workspace, setup.gravity).unwrap_or(196.2) as f32), 0.0);
@@ -662,6 +666,7 @@ pub fn step(engine: &Engine, delta: f64) {
     if state.joints.created > 0 {
         joints::ready(&mut state, reflection);
     }
+    let mut flew = false;
     for &part in &candidates {
         if visited.get(part.index as usize).copied() == Some((epoch, part.generation)) {
             continue;
@@ -697,8 +702,10 @@ pub fn step(engine: &Engine, delta: f64) {
         if !within_reach(&mut state, &setup, component, part, reach_radius, &foci, &mut spheres) {
             continue;
         }
+        flew = true;
         fly(&mut state, reflection, &hooks, &setup, component, part, g, dt);
     }
+    state.gravity.still = gone.is_empty() && !flew;
     if !gone.is_empty() {
         let gravity = &mut state.gravity;
         for &part in &gone {

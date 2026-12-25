@@ -367,3 +367,297 @@ end
     assert_eq!(lines[3], "3.0 print xpcall true 2");
     assert_eq!(lines[4], "3.0 print argument false invalid argument #1 to 'wait' (number expected, got string)");
 }
+
+/// Unanchored CanCollide=true parts (including one with stored velocity) and a CanCollide=false part held by a BodyVelocity stay
+/// stationary: Context.Advance skips idle spans across timer flips, ResetPropertyToDefault, paused flight, ancestor moves to a
+/// WorldModel inside Workspace (requiring `left_flight` cleanup on re-entry), anchoring, and mover removal, matching stepping every
+/// frame. Fails before `Gravity::still` (`skipped == 0`).
+const STATIONARY_LOOSE: &str = r#"
+return function(Context)
+	local Folder = Instance.new("Folder")
+	local Part
+	for Index = 1, 32 do
+		Part = Instance.new("Part")
+		Part.Position = Vector3.new(Index * 10, 100, 0)
+		Part.Anchored = false
+		Part.CanCollide = true
+		Part.Parent = Folder
+	end
+	local Fast = Instance.new("Part")
+	Fast.Position = Vector3.new(0, 120, 0)
+	Fast.Anchored = false
+	Fast.CanCollide = true
+	Fast.AssemblyLinearVelocity = Vector3.new(12, 0, 0)
+	Fast.Parent = Folder
+	local Held = Instance.new("Part")
+	Held.Position = Vector3.new(0, 140, 0)
+	Held.Anchored = false
+	Held.CanCollide = false
+	local Mover = Instance.new("BodyVelocity")
+	Mover.Parent = Held
+	Held.Parent = Folder
+	Folder.Parent = workspace
+	local World = Instance.new("WorldModel")
+	World.Parent = workspace
+	local function Snap(Label)
+		Clocks(string.format("%s %.9f %.9f %.9f %.9f", Label, Part.Position.Y, Part.AssemblyLinearVelocity.Y, Fast.Position.X, Held.Position.Y))
+	end
+	task.delay(200, function()
+		Snap("held")
+		assert(Part.Position.Y == 100 and Fast.Position.X == 0 and Held.Position.Y == 140)
+		Part.CanCollide = false
+	end)
+	task.delay(200.25, function()
+		Snap("fall")
+		assert(Part.Position.Y < 100)
+		Part:ResetPropertyToDefault("CanCollide")
+	end)
+	task.delay(300, function()
+		Snap("worldmodel-before")
+		Folder.Parent = World
+	end)
+	task.delay(310, function()
+		Snap("worldmodel-after")
+		Part.CanCollide = false
+		Folder.Parent = workspace
+	end)
+	task.delay(310.25, function()
+		Snap("reentered")
+		Part.Anchored = true
+	end)
+	task.delay(400, function()
+		Snap("mover-before")
+		assert(Held.Position.Y == 140)
+		Mover.Parent = nil
+	end)
+	task.delay(400.25, function()
+		Snap("mover-fell")
+		assert(Held.Position.Y < 140)
+		Held.Anchored = true
+	end)
+	Clocks(string.format("advanced %.17g %.9f %.9f %.9f", Advance(600), Part.Position.Y, Fast.Position.X, Held.Position.Y))
+end
+"#;
+
+/// A welded pair of colliding parts (and a non-colliding part welded to a colliding partner) stay still with joints present:
+/// Context.Advance skips idle spans before and after unwelding, rewelding, letting the welded pair fall together, and holding the
+/// pair again through a single colliding member.
+const WELDED_COLLIDING: &str = r#"
+return function(Context)
+	local Folder = Instance.new("Folder")
+	local A = Instance.new("Part")
+	A.Position = Vector3.new(0, 100, 0)
+	A.Anchored = false
+	A.CanCollide = true
+	A.Parent = Folder
+	local B = Instance.new("Part")
+	B.Position = Vector3.new(4, 100, 0)
+	B.Anchored = false
+	B.CanCollide = true
+	B.Parent = Folder
+	local WeldAB = Instance.new("WeldConstraint")
+	WeldAB.Part0 = A
+	WeldAB.Part1 = B
+	WeldAB.Parent = A
+	local C = Instance.new("Part")
+	C.Position = Vector3.new(20, 100, 0)
+	C.Anchored = false
+	C.CanCollide = true
+	C.Parent = Folder
+	local D = Instance.new("Part")
+	D.Position = Vector3.new(24, 100, 0)
+	D.Anchored = false
+	D.CanCollide = false
+	D.Parent = Folder
+	local WeldCD = Instance.new("WeldConstraint")
+	WeldCD.Part0 = C
+	WeldCD.Part1 = D
+	WeldCD.Parent = C
+	Folder.Parent = workspace
+	local function Snap(Label)
+		Clocks(string.format("%s %.9f %.9f %.9f %.9f", Label, A.Position.Y, B.Position.Y, C.Position.Y, D.Position.Y))
+	end
+	task.delay(200, function()
+		Snap("welded")
+		assert(A.Position.Y == 100 and B.Position.Y == 100 and C.Position.Y == 100 and D.Position.Y == 100)
+		WeldCD.Enabled = false
+	end)
+	task.delay(200.25, function()
+		Snap("unwelded")
+		assert(A.Position.Y == 100 and B.Position.Y == 100 and C.Position.Y == 100 and D.Position.Y < 100)
+		WeldCD.Enabled = true
+	end)
+	task.delay(400, function()
+		Snap("rewelded")
+		A.CanCollide = false
+		B.CanCollide = false
+	end)
+	task.delay(400.25, function()
+		Snap("pair-fell")
+		assert(A.Position.Y < 100 and B.Position.Y < 100)
+		A.CanCollide = true
+	end)
+	Clocks(string.format("advanced %.17g %.9f %.9f %.9f %.9f", Advance(600), A.Position.Y, B.Position.Y, C.Position.Y, D.Position.Y))
+end
+"#;
+
+/// Unanchored CanCollide=false parts held by Constraints (directly on the part and under an Attachment child) stay still while held,
+/// fall when their constraint is removed, and skip again once the constraint is restored.
+const CONSTRAINT_HELD: &str = r#"
+return function(Context)
+	local Folder = Instance.new("Folder")
+	local Direct = Instance.new("Part")
+	Direct.Position = Vector3.new(0, 100, 0)
+	Direct.Anchored = false
+	Direct.CanCollide = false
+	local Attach0 = Instance.new("Attachment")
+	Attach0.Parent = Direct
+	local Velocity = Instance.new("LinearVelocity")
+	Velocity.Attachment0 = Attach0
+	Velocity.Parent = Direct
+	Direct.Parent = Folder
+	local Nested = Instance.new("Part")
+	Nested.Position = Vector3.new(10, 120, 0)
+	Nested.Anchored = false
+	Nested.CanCollide = false
+	local Attach1 = Instance.new("Attachment")
+	Attach1.Parent = Nested
+	local Align = Instance.new("AlignPosition")
+	Align.Attachment0 = Attach1
+	Align.Parent = Attach1
+	Nested.Parent = Folder
+	Folder.Parent = workspace
+	local function Snap(Label)
+		Clocks(string.format("%s %.9f %.9f", Label, Direct.Position.Y, Nested.Position.Y))
+	end
+	task.delay(200, function()
+		Snap("held")
+		assert(Direct.Position.Y == 100 and Nested.Position.Y == 120)
+		Velocity.Parent = nil
+	end)
+	task.delay(200.25, function()
+		Snap("direct-fell")
+		assert(Direct.Position.Y < 100 and Nested.Position.Y == 120)
+		Velocity.Parent = Direct
+	end)
+	task.delay(400, function()
+		Snap("direct-held")
+		Align.Parent = nil
+	end)
+	task.delay(400.25, function()
+		Snap("nested-fell")
+		assert(Nested.Position.Y < 120)
+		Align.Parent = Attach1
+	end)
+	Clocks(string.format("advanced %.17g %.9f %.9f", Advance(600), Direct.Position.Y, Nested.Position.Y))
+end
+"#;
+
+/// An impulse queued on a resting part without any DOM write prevents skipping until the part flies and consumes it; splitting at
+/// t = 300 with `skipped > 30_000` also requires both halves (before the impulse and after returning to rest) to skip.
+const IMPULSE_AT_REST: &str = r#"
+return function(Context)
+	local Part = Instance.new("Part")
+	Part.Position = Vector3.new(0, 100, 0)
+	Part.Anchored = false
+	Part.CanCollide = true
+	Part.Parent = workspace
+	local function Snap(Label)
+		Clocks(string.format("%s %.9f %.9f %.9f %.9f", Label, Part.Position.X, Part.Position.Y, Part.AssemblyLinearVelocity.X, Part.AssemblyLinearVelocity.Y))
+	end
+	task.delay(300, function()
+		Snap("before")
+		assert(Part.Position.X == 0 and Part.Position.Y == 100)
+		Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
+	end)
+	task.delay(301, function()
+		Snap("pending")
+		assert(Part.Position.X == 0 and Part.Position.Y == 100)
+		Part.CanCollide = false
+	end)
+	task.delay(301.25, function()
+		Snap("launched")
+		assert(Part.Position.X > 1 and Part.Position.Y < 100)
+		Part.CanCollide = true
+	end)
+	task.delay(500, function()
+		Snap("resting")
+	end)
+	Clocks(string.format("advanced %.17g %.9f %.9f", Advance(600), Part.Position.X, Part.Position.Y))
+end
+"#;
+
+#[test]
+fn advance_skips_with_stationary_loose_parts() {
+    for (name, harness) in [
+        ("stationary-loose", STATIONARY_LOOSE),
+        ("welded-colliding", WELDED_COLLIDING),
+        ("constraint-held", CONSTRAINT_HELD),
+        ("impulse-at-rest", IMPULSE_AT_REST),
+    ] {
+        assert_advance_matches_wait(name, harness);
+    }
+}
+
+/// Frames skip while a loose colliding part is at rest, stop skipping once `ApplyImpulse` queues an impulse on that part without any
+/// DOM write, and skip again once the impulse has been consumed and the part returns to rest.
+#[test]
+fn advance_skips_before_and_after_impulse_at_rest() {
+    let before = r#"
+return function(Context)
+	local Part = Instance.new("Part")
+	Part.Position = Vector3.new(0, 100, 0)
+	Part.Anchored = false
+	Part.CanCollide = true
+	Part.Parent = workspace
+	Clocks(string.format("before %.17g %.9f %.9f", Advance(5), Part.Position.X, Part.Position.Y))
+	print("@done")
+end
+"#;
+    let pending = r#"
+return function(Context)
+	local Part = Instance.new("Part")
+	Part.Position = Vector3.new(0, 100, 0)
+	Part.Anchored = false
+	Part.CanCollide = true
+	Part.Parent = workspace
+	task.wait(0.1)
+	Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
+	Clocks(string.format("pending %.17g %.9f %.9f", Advance(5), Part.Position.X, Part.Position.Y))
+	print("@done")
+end
+"#;
+    let after = r#"
+return function(Context)
+	local Part = Instance.new("Part")
+	Part.Position = Vector3.new(0, 100, 0)
+	Part.Anchored = false
+	Part.CanCollide = true
+	Part.Parent = workspace
+	task.wait(0.1)
+	Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
+	task.wait(0.1)
+	Part.CanCollide = false
+	task.wait(0.25)
+	assert(Part.Position.X > 1 and Part.Position.Y < 100)
+	Part.CanCollide = true
+	Clocks(string.format("after %.17g %.9f %.9f", Advance(5), Part.Position.X, Part.Position.Y))
+	print("@done")
+end
+"#;
+    let bound = |harness: &str, to: &str| harness.replacen("return function(Context)\n", &format!("return function(Context)\n\tlocal Advance = {to}\n"), 1);
+    for frozen in [true, false] {
+        for (name, harness, expect_skip) in [("impulse-before", before, true), ("impulse-pending", pending, false), ("impulse-after", after, true)] {
+            let (stepped, stepped_frames, none) = run_server(name, &bound(harness, "task.wait"), frozen);
+            let (skipping, skipping_frames, skipped) = run_server(name, &bound(harness, "Context.Advance"), frozen);
+            assert_eq!(none, 0, "{name}: task.wait skipped frames");
+            if expect_skip {
+                assert!(skipped > 250, "{name} (frozen {frozen}): only {skipped} frames skipped");
+            } else {
+                assert_eq!(skipped, 0, "{name} (frozen {frozen}): skipped {skipped} frames with pending impulse");
+            }
+            assert_eq!(skipping, stepped, "{name} (frozen {frozen})");
+            assert_eq!(skipping_frames, stepped_frames, "{name} (frozen {frozen})");
+        }
+    }
+}
