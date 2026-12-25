@@ -1130,6 +1130,8 @@ pub struct Dom {
     /// What sits above each instance a part's write asked about ([`Dom::ancestry`]), kept for the structure version it was worked
     /// out in: (that version, the answers by instance)
     ancestry: std::cell::RefCell<(u64, FxHashMap<InstanceId, Ancestry>)>,
+    /// Results of long parent walks, shared by instances on the same branch.
+    ancestor_cache: std::cell::RefCell<AncestorCache>,
     /// Models whose rig animation caches (animation::pose), with a version a change inside one bumps: a child
     /// attached or detached below it, or a Name / Part0 / Part1 / Scale / Attachment0 / Attachment1 written on it or below it
     rig_watch: FxHashMap<InstanceId, u32>,
@@ -1317,8 +1319,79 @@ impl ChildIndex {
     }
 }
 
+/// Parent hops walked directly before checking [`AncestorCache`]; tails shorter than [`ANCESTOR_MIN_TAIL`] skip caching.
+const ANCESTOR_FAST_STEPS: usize = 24;
+const ANCESTOR_MIN_TAIL: usize = 8;
+/// Each bucket holds two entries. Allocate the 8 KiB table only on the first long walk.
+const ANCESTOR_CACHE_SETS: usize = 128;
+
+#[derive(Clone, Copy)]
+struct AncestorEntry {
+    version: u64,
+    node: InstanceId,
+    ancestor: InstanceId,
+    steps: u32,
+    found: bool,
+}
+
+const EMPTY_ANCESTOR_ENTRY: AncestorEntry =
+    AncestorEntry { version: 0, node: InstanceId { index: 0, generation: 0 }, ancestor: InstanceId { index: 0, generation: 0 }, steps: 0, found: false };
+
+#[inline]
+fn ancestor_bucket(node: InstanceId, ancestor: InstanceId) -> usize {
+    let a = (u64::from(node.generation) << 32) | u64::from(node.index);
+    let b = (u64::from(ancestor.generation) << 32) | u64::from(ancestor.index);
+    let mut h = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h ^= h >> 30;
+    h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    ((h ^ (h >> 27)) as usize) & (ANCESTOR_CACHE_SETS - 1)
+}
+
+/// Siblings that reach the same node after [`ANCESTOR_FAST_STEPS`] hops can reuse the rest of
+/// the walk to the same target. A slot release or mutable access invalidates all entries at once.
+#[derive(Default)]
+struct AncestorCache {
+    writes: u64,
+    sets: Vec<[AncestorEntry; 2]>,
+}
+
+impl AncestorCache {
+    #[inline]
+    fn invalidate(&mut self) {
+        self.writes = self.writes.wrapping_add(1);
+    }
+
+    #[inline]
+    fn lookup(&self, version: u64, node: InstanceId, ancestor: InstanceId) -> Option<(bool, usize)> {
+        for entry in self.sets.get(ancestor_bucket(node, ancestor))? {
+            if entry.version == version && entry.node == node && entry.ancestor == ancestor {
+                return Some((entry.found, ANCESTOR_FAST_STEPS + entry.steps as usize));
+            }
+        }
+        None
+    }
+
+    #[inline]
+    fn store(&mut self, version: u64, node: InstanceId, ancestor: InstanceId, found: bool, tail_steps: usize) {
+        let Ok(steps) = u32::try_from(tail_steps) else { return };
+        if self.sets.is_empty() {
+            self.sets = vec![[EMPTY_ANCESTOR_ENTRY; 2]; ANCESTOR_CACHE_SETS];
+        }
+        let set = &mut self.sets[ancestor_bucket(node, ancestor)];
+        let entry = AncestorEntry { version, node, ancestor, steps, found };
+        if set[0].version != version || (set[0].node == node && set[0].ancestor == ancestor) {
+            set[0] = entry;
+        } else {
+            set[1] = set[0];
+            set[0] = entry;
+        }
+    }
+}
+
 #[cfg(test)]
 thread_local! {
+    /// How many parent hops this thread's doms took inside [`Dom::is_descendant_of_steps`]
+    pub(crate) static ANCESTOR_WALK_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// Whether an indexed find is checked against the search it stands for (every test's finds are, but a test that
     /// times them)
     pub(crate) static VERIFY_CHILD_NAMES: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
@@ -1508,6 +1581,7 @@ impl Dom {
             ancestry.1.clear();
             ancestry.1.shrink_to_fit();
         }
+        *self.ancestor_cache.get_mut() = AncestorCache::default();
         if self.home_walk.capacity() > 64 {
             self.home_walk.clear();
             self.home_walk.shrink_to_fit();
@@ -2115,6 +2189,7 @@ impl Dom {
         }
         let instance = slot.instance.take()?;
         slot.generation = slot.generation.wrapping_add(1);
+        self.ancestor_cache.get_mut().invalidate();
         if self.is_tracked(instance.class) {
             self.track_remove(instance.class, id.index);
         }
@@ -2258,6 +2333,9 @@ impl Dom {
         if slot.generation != id.generation {
             return None;
         }
+        // A caller can write the public parent field through get_mut or at_mut without
+        // going through reparent. This also covers hand_children and replace_child.
+        self.ancestor_cache.get_mut().invalidate();
         slot.instance.as_mut()
     }
 
@@ -2697,18 +2775,56 @@ impl Dom {
         self.is_descendant_of_steps(id, ancestor).0
     }
 
-    /// [`Dom::is_descendant_of`], and how many ancestors it looked at.
+    /// [`Dom::is_descendant_of`] and the number of ancestors a full walk would visit.
+    /// A cache hit must charge the work clock for exactly the same number of steps.
     pub fn is_descendant_of_steps(&self, id: InstanceId, ancestor: InstanceId) -> (bool, usize) {
         let mut steps = 0;
         let mut current = self.at(id).parent;
         while let Some(node) = current {
             steps += 1;
+            #[cfg(test)]
+            ANCESTOR_WALK_STEPS.with(|n| n.set(n.get() + 1));
             if node == ancestor {
                 return (true, steps);
             }
             current = self.at(node).parent;
+            if steps == ANCESTOR_FAST_STEPS {
+                return match current {
+                    Some(next) => self.is_descendant_of_deep(node, next, ancestor),
+                    None => (false, steps),
+                };
+            }
         }
         (false, steps)
+    }
+
+    #[inline(never)]
+    fn is_descendant_of_deep(&self, anchor: InstanceId, next: InstanceId, ancestor: InstanceId) -> (bool, usize) {
+        let version = {
+            let cache = self.ancestor_cache.borrow();
+            let version = cache.writes.wrapping_add(1);
+            if let Some(found) = cache.lookup(version, anchor, ancestor) {
+                return found;
+            }
+            version
+        };
+        let mut tail_steps = 0;
+        let mut current = Some(next);
+        let mut found = false;
+        while let Some(node) = current {
+            tail_steps += 1;
+            #[cfg(test)]
+            ANCESTOR_WALK_STEPS.with(|n| n.set(n.get() + 1));
+            if node == ancestor {
+                found = true;
+                break;
+            }
+            current = self.at(node).parent;
+        }
+        if tail_steps >= ANCESTOR_MIN_TAIL {
+            self.ancestor_cache.borrow_mut().store(version, anchor, ancestor, found, tail_steps);
+        }
+        (found, ANCESTOR_FAST_STEPS + tail_steps)
     }
 
     /// Descendants in preorder (GetDescendants' order). The walks of the tree keep their own stack and never recurse: a script
@@ -4195,6 +4311,220 @@ mod tests {
                 ] {
                     assert!(same_f32(gr.x, er.x) && same_f32(gr.y, er.y) && same_f32(gr.z, er.z));
                 }
+            }
+        }
+    }
+
+    fn raw_descendant_steps(dom: &Dom, id: InstanceId, ancestor: InstanceId) -> (bool, usize) {
+        let (mut steps, mut current) = (0, dom.at(id).parent);
+        while let Some(node) = current {
+            steps += 1;
+            if node == ancestor { return (true, steps); }
+            current = dom.at(node).parent;
+        }
+        (false, steps)
+    }
+
+    fn build_folder_chain(dom: &mut Dom, reflection: &Reflection, class: ClassId, len: usize, mut under: Option<InstanceId>) -> Vec<InstanceId> {
+        (0..len).map(|_| {
+            let id = dom.create(reflection, class);
+            if let Some(parent) = under { dom.attach(id, parent); }
+            under = Some(id);
+            id
+        }).collect()
+    }
+
+    fn count_ancestor_walk_steps(f: impl FnOnce()) -> u64 {
+        let before = ANCESTOR_WALK_STEPS.with(std::cell::Cell::get);
+        f();
+        ANCESTOR_WALK_STEPS.with(std::cell::Cell::get) - before
+    }
+
+    /// Count actual parent hops independently of the steps charged to the work clock.
+    /// Siblings share the long part of a walk, and alternating branches can both stay
+    /// cached. A single query between edits should walk each parent only once.
+    /// Short walks still take the direct path.
+    #[test]
+    fn repeated_deep_is_descendant_of_steps_caches_past_prefix_and_joins_fanout() {
+        let reflection = Reflection::shared().unwrap();
+        let folder = reflection.class_id("Folder").unwrap();
+        let mut dom = Dom::new();
+        let chain = build_folder_chain(&mut dom, &reflection, folder, 401, None);
+        let chain_b = build_folder_chain(&mut dom, &reflection, folder, 401, None);
+        let (other_a, other_b, dummy) = (dom.create(&reflection, folder), dom.create(&reflection, folder), dom.create(&reflection, folder));
+
+        // 16 direct leaves under chain[400] and 16 2-hop leaves under chain[399] all meet chain[377] at hop 24.
+        let fanout: Vec<InstanceId> = (0..32).map(|i| {
+            let leaf = dom.create(&reflection, folder);
+            let parent = if i < 16 { chain[400] } else {
+                let holder = dom.create(&reflection, folder);
+                dom.attach(holder, chain[399]);
+                holder
+            };
+            dom.attach(leaf, parent);
+            leaf
+        }).collect();
+        let fanout_ops = count_ancestor_walk_steps(|| for &leaf in &fanout {
+            assert_eq!(dom.is_descendant_of_steps(leaf, chain[0]), (true, 401));
+            assert_eq!(dom.is_descendant_of_steps(leaf, other_a), (false, 401));
+        });
+        assert!(fanout_ops < 32 * 2 * 401 / 6, "fanout walked {fanout_ops} host hops");
+
+        let queries = [(chain[400], chain[0], (true, 400)), (chain[400], chain[199], (true, 201)), (chain[400], other_a, (false, 400)), (chain[400], chain[400], (false, 400))];
+        let mut logical = 0usize;
+        let stable_ops = count_ancestor_walk_steps(|| for _ in 0..40 {
+            for (id, anc, want) in queries {
+                assert_eq!(dom.is_descendant_of_steps(id, anc), want);
+                logical += want.1;
+            }
+        });
+        assert!(stable_ops < (logical / 6) as u64, "stable queries walked {stable_ops} for {logical} logical");
+
+        let alt_ops = count_ancestor_walk_steps(|| for _ in 0..20 {
+            assert_eq!(dom.is_descendant_of_steps(chain[400], chain[0]), (true, 400));
+            assert_eq!(dom.is_descendant_of_steps(chain_b[400], chain_b[0]), (true, 400));
+        });
+        assert!(alt_ops < 20 * 2 * 400 / 4, "alternating chains walked {alt_ops} host hops");
+
+        let churn1_ops = count_ancestor_walk_steps(|| for round in 0..6usize {
+            dom.reparent(dummy, Some(if round.is_multiple_of(2) { other_a } else { other_b }));
+            assert_eq!(dom.is_descendant_of_steps(chain[400], chain[0]), (true, 400));
+        });
+        assert_eq!(churn1_ops, 6 * 400, "1Q churn walked {churn1_ops} host hops");
+
+        let churn6_ops = count_ancestor_walk_steps(|| for round in 0..4usize {
+            dom.reparent(dummy, Some(if round.is_multiple_of(2) { other_a } else { other_b }));
+            for _ in 0..6 { assert_eq!(dom.is_descendant_of_steps(chain[400], chain[0]), (true, 400)); }
+        });
+        assert!(churn6_ops < 4 * 6 * 400 / 3, "6Q churn walked {churn6_ops} host hops");
+
+        let near_ops = count_ancestor_walk_steps(|| for _ in 0..20 {
+            assert_eq!(dom.is_descendant_of_steps(chain[400], chain[376]), (true, 24));
+        });
+        assert_eq!(near_ops, 20 * 24, "24-hop near-hit walked {near_ops} host hops");
+    }
+
+    /// Exact `(bool, usize)` parity with a raw parent walk across fast/admission boundaries,
+    /// reparent/`hand_children`/`replace_child`/reorder, `free` invalidation and panic preservation,
+    /// generation reuse, standby compaction, and a deterministic differential fuzz sequence.
+    #[test]
+    fn is_descendant_of_steps_matches_raw_walk_across_edits_reuse_and_standby() {
+        let reflection = Reflection::shared().unwrap();
+        let folder = reflection.class_id("Folder").unwrap();
+        let check = |dom: &Dom, id: InstanceId, anc: InstanceId, tag: &str| {
+            let want = raw_descendant_steps(dom, id, anc);
+            assert_eq!(dom.is_descendant_of_steps(id, anc), want, "{tag}");
+            assert_eq!(dom.is_descendant_of(id, anc), want.0, "{tag}");
+        };
+
+        let mut dom = Dom::new();
+        let other = dom.create(&reflection, folder);
+        let chain = build_folder_chain(&mut dom, &reflection, folder, 90, None);
+        let sibling = dom.create(&reflection, folder);
+        dom.attach(sibling, chain[50]);
+        check(&dom, chain[89], chain[0], "warm before direct parent change");
+        dom.at_mut(chain[40]).parent = Some(other);
+        check(&dom, chain[89], chain[0], "changed through at_mut");
+        dom.get_mut(chain[40]).unwrap().parent = Some(chain[39]);
+        check(&dom, chain[89], chain[0], "restored through get_mut");
+        for _ in 0..2 {
+            for d in [0usize, 1, 23, 24, 25, 31, 32, 33, 60, 89] {
+                for a in [0usize, 1, 24, 25, d.saturating_sub(24), d.saturating_sub(32), d, 89] {
+                    check(&dom, chain[d], chain[a], "boundary grid");
+                }
+                check(&dom, chain[d], other, "off-path");
+                check(&dom, chain[d], sibling, "sibling trap");
+            }
+        }
+
+        dom.reparent(chain[45], Some(other));
+        for anc in [chain[0], chain[44], other] { check(&dom, chain[89], anc, "reparent other"); }
+        dom.reparent(chain[45], None);
+        check(&dom, chain[89], chain[0], "reparent none");
+        dom.attach(chain[45], chain[44]);
+        let replacement = dom.create(&reflection, folder);
+        check(&dom, chain[89], chain[0], "rewarm before hand_children");
+        dom.hand_children(chain[45], replacement);
+        for anc in [replacement, chain[45], chain[0]] { check(&dom, chain[89], anc, "hand_children"); }
+        dom.replace_child(chain[44], chain[45], replacement);
+        let extra = dom.create(&reflection, folder);
+        dom.attach(extra, chain[44]);
+        dom.lead_children(chain[44], &[extra]);
+        check(&dom, chain[89], chain[0], "replace/lead");
+
+        let stale_old = chain[45];
+        dom.free(stale_old);
+        let reused = dom.create(&reflection, folder);
+        assert_eq!(reused.index, stale_old.index);
+        assert_ne!(reused.generation, stale_old.generation);
+        dom.attach(reused, chain[89]);
+        let tip = *build_folder_chain(&mut dom, &reflection, folder, 35, Some(reused)).last().unwrap();
+        for _ in 0..2 {
+            for anc in [chain[0], stale_old, reused, InstanceId { index: 999_999, generation: 0 }] { check(&dom, tip, anc, "reuse/oob"); }
+        }
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dom.is_descendant_of_steps(stale_old, chain[0]))).is_err());
+
+        for victim in [0usize, 50] {
+            let mut ddom = Dom::new();
+            let dother = ddom.create(&reflection, folder);
+            let dchain = build_folder_chain(&mut ddom, &reflection, folder, 90, None);
+            check(&ddom, dchain[89], dchain[0], "warm hit before free");
+            check(&ddom, dchain[89], dother, "warm miss before free");
+            ddom.free(dchain[victim]);
+            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ddom.is_descendant_of_steps(dchain[89], dother))).is_err());
+            if victim > 0 { check(&ddom, dchain[89], dchain[victim + 1], "below freed"); }
+            check(&ddom, dchain[89], dchain[victim], "at freed");
+        }
+
+        let before = (dom.structure_version, dom.live_count());
+        dom.compact_for_standby();
+        assert_eq!((dom.structure_version, dom.live_count()), before);
+        for _ in 0..2 {
+            check(&dom, tip, chain[0], "standby hit");
+            check(&dom, tip, stale_old, "standby stale");
+        }
+
+        let mut fdom = Dom::new();
+        let mut live = build_folder_chain(&mut fdom, &reflection, folder, 70, None);
+        live.extend(build_folder_chain(&mut fdom, &reflection, folder, 70, None));
+        let (mut stale, mut seed) = (Vec::new(), 0xd1b5_4a32_d192_ed03u64);
+        let mut next = |n: usize| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed % n as u64) as usize };
+        for round in 0usize..200 {
+            match next(6) {
+                0 => {
+                    let parent = if next(2) == 0 { *live.last().unwrap() } else { live[next(live.len())] };
+                    let id = fdom.create(&reflection, folder);
+                    fdom.attach(id, parent);
+                    live.push(id);
+                }
+                1 => {
+                    let (moved, target) = (live[next(live.len())], (next(5) != 0).then(|| live[next(live.len())]));
+                    if target.is_none_or(|t| t != moved && !raw_descendant_steps(&fdom, t, moved).0) { fdom.reparent(moved, target); }
+                }
+                2 if live.len() > 20 => {
+                    let index = next(live.len());
+                    if fdom.at(live[index]).children.is_empty() {
+                        let id = live.swap_remove(index);
+                        fdom.detach(id);
+                        fdom.free(id);
+                        stale.push(id);
+                    }
+                }
+                3 => {
+                    let old = live[next(live.len())];
+                    if let Some(parent) = fdom.at(old).parent {
+                        let rep = fdom.create(&reflection, folder);
+                        fdom.hand_children(old, rep);
+                        fdom.replace_child(parent, old, rep);
+                        live.push(rep);
+                    }
+                }
+                4 if round.is_multiple_of(50) => fdom.compact_for_standby(),
+                _ => {}
+            }
+            for _ in 0..1 + next(8) {
+                let anc = if !stale.is_empty() && next(8) == 0 { stale[next(stale.len())] } else { live[next(live.len())] };
+                check(&fdom, live[next(live.len())], anc, "fuzz");
             }
         }
     }
