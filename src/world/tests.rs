@@ -10936,6 +10936,131 @@ fn player_mouse_is_an_instance_whose_rays_follow_the_camera() {
     );
 }
 
+#[test]
+fn the_player_mouse_points_at_the_terrain() {
+    // tools/parity/probes/studio_terrain_mouse.luau (the mouse at (-1000, -1000) looks aside of the camera, here still down)
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local ray = mouse.UnitRay
+        local function pointed(target, side, height)
+            local at = mouse.Hit.Position
+            assert(mouse.Target == target and mouse.TargetSurface == side, `{mouse.Target} {mouse.TargetSurface}`)
+            assert(math.abs(at.Y - height) < 1e-3 and (at - ray.Origin).Unit:Dot(ray.Direction) > 0.99999, tostring(at))
+        end
+        local top = Enum.NormalId.Top
+        pointed(terrain, top, 2)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(400, 2, 400), V(0, 3, 0), workspace
+        workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+        pointed(lid, top, 4)
+        mouse.TargetFilter = lid
+        pointed(terrain, top, 2)
+        terrain:FillBlock(CFrame.new(0, 12, 0), V(400, 24, 400), Enum.Material.Water)
+        pointed(terrain, top, 24)
+        mouse.TargetFilter = terrain
+        pointed(lid, top, 4)
+        mouse.TargetFilter = workspace
+        assert(mouse.Target == nil and mouse.TargetSurface == Enum.NormalId.Right)
+        -- a scaled camera's ray is a trillion studs long, and past the one cell
+        mouse.TargetFilter = nil
+        lid:Destroy()
+        terrain:Clear()
+        terrain:FillBlock(CFrame.new(402, 2, 402), V(4, 4, 4), Enum.Material.Sand)
+        camera.CFrame = CFrame.new(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 100000000)
+        assert(mouse.Target == nil)
+        "##,
+    );
+}
+
+/// A part's top level with the ground gives way to it from wherever the camera looks, and one a little higher is the Target
+#[test]
+fn a_mouse_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        terrain:FillBlock(CFrame.new(0, 2, 0), V(1200, 4, 1200), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(1200, 2, 1200), workspace
+        local heights = { 13, 14 }
+        for i = 1, 300 do table.insert(heights, 7 + i * 0.637) end
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            local expected, wrong = if rise == 0 then terrain else lid, {}
+            for _, height in heights do
+                for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                    camera.CFrame = CFrame.new(0, height, 0)
+                    for _ = 1, 3 do
+                        local turn = CFrame.lookAt(V(), along) * CFrame.lookAt(V(), mouse.UnitRay.Direction):Inverse()
+                        camera.CFrame = turn * camera.CFrame.Rotation + V(0, height, 0)
+                    end
+                    if mouse.Target ~= expected then table.insert(wrong, height) end
+                end
+            end
+            assert(#wrong == 0, `{rise} over the ground, not {expected} from {#wrong} heights: {table.concat(wrong, " ", 1, math.min(#wrong, 8))}`)
+        end
+        "##,
+    );
+}
+
+/// A mouse on the Terrain costs what one on a part as far away does, whatever lies beyond the ground
+#[test]
+fn a_mouse_on_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V, terrain, camera = Vector3.new, workspace.Terrain, workspace.CurrentCamera
+        local mouse = game:GetService("Players").LocalPlayer:GetMouse()
+        camera.CFrame = CFrame.lookAt(V(0, 40, 0), V(0, 0, 0), Vector3.zAxis)
+        local pile = Instance.new("Folder")
+        pile.Parent = workspace
+        local function slab(y, parent)
+            local part = Instance.new("Part")
+            part.Anchored, part.Size, part.Position, part.Parent = true, V(400, 2, 400), V(0, y, 0), parent
+            return part
+        end
+        local function cost(target)
+            workspace:Raycast(V(0, 900, 0), Vector3.yAxis)
+            assert(mouse.Target == target, tostring(mouse.Target))
+            local start = os.clock()
+            local _ = mouse.Target
+            return os.clock() - start
+        end
+        local function same(what, a, b) assert(math.abs(a - b) < 1e-9, `{what}: {a} s, not {b}`) end
+        local part = slab(1, workspace)
+        local on, filtered = cost(part), nil
+        mouse.TargetFilter = pile
+        local filter = cost(part)
+        slab(20, pile)
+        filtered = cost(part)
+        assert(filtered > filter)
+        part:Destroy()
+        pile:ClearAllChildren()
+        mouse.TargetFilter = nil
+        terrain:FillBlock(CFrame.new(0, -4, 0), V(400, 8, 400), Enum.Material.Sand)
+        same("on the ground", cost(terrain), on)
+        mouse.TargetFilter = pile
+        same("with a filter", cost(terrain), filter)
+        for i = 1, 5 do slab(-100 * i, pile) end
+        same("over filtered parts below the ground", cost(terrain), filter)
+        slab(20, pile)
+        same("under one before it", cost(terrain), filtered)
+        mouse.TargetFilter = nil
+        pile:ClearAllChildren()
+        slab(-100, workspace)
+        same("over a part below the ground", cost(terrain), on)
+        "##,
+    );
+}
+
 /// The PlayerMouse sees the parts the spatial index has (Studio 0.747, a playing client: tools/parity/probes/mouse_index.luau):
 /// a part that just entered the Workspace is no Target until a spatial query (a Raycast) or the physics step takes it in, and
 /// no mouse read takes it in; a part moved or turned counts at once, one removed is gone at once, and one put back waits for
@@ -13217,6 +13342,125 @@ fn filter_walks_cost_what_a_client_spends_on_them() {
     for (name, price) in checks {
         run(&lua, &engine, &format!("assert(math.abs(shared.Walks.{name} - {price:e}) < 1e-9, `{name}: {{shared.Walks.{name}}} s more work, not {price:e}`)"));
     }
+}
+
+/// A part's top level with the ground gives way to it from wherever the ray starts, and one a little higher is hit
+#[test]
+fn a_ray_tells_a_part_from_the_ground_it_is_level_with_at_any_height() {
+    check(
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, 2, 0), V(800, 4, 800), Enum.Material.Grass)
+        local lid = Instance.new("Part")
+        lid.Anchored, lid.Size, lid.Parent = true, V(800, 2, 800), workspace
+        for _, rise in { 0, 0.001 } do
+            lid.Position = V(0, 5 + rise, 0)
+            for _, along in { V(0.01, -1, 0), V(0.3, -1, 0.17), V(-0.2, -1, 0.6) } do
+                for _, length in { 300, 10000 } do
+                    local lids = 0
+                    for i = 1, 300 do
+                        if workspace:Raycast(V(1.3, 7 + i * 0.637, 1.7), along.Unit * length).Instance == lid then lids += 1 end
+                    end
+                    assert(lids == if rise == 0 then 0 else 300, `{rise} over the ground, {length} studs along {along}: the part {lids} times`)
+                end
+            end
+        end
+        "##,
+    );
+}
+
+/// A cast that ends on the Terrain pays what one that ends on a part as far away does, and for nothing beyond the ground
+#[test]
+fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V = Vector3.new
+        workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
+        -- (a power of two along, so that a part's distance and the ground's round alike)
+        local From, Beside, Down = V(0.3, 12, 0.3), V(500.3, 12, 0.3), V(0, -1024, 0)
+        local Slab, Pile, Caster, Ball = Instance.new("Part"), Instance.new("Folder"), Instance.new("Part"), Instance.new("Part")
+        Slab.Anchored, Slab.Size, Slab.Position, Slab.Parent = true, V(8, 2, 8), V(500, 1, 0), workspace
+        Caster.Size, Ball.Size, Ball.Shape = V(2, 2, 2), V(2, 2, 2), Enum.PartType.Ball
+        local Plain, Excluded, Growing = RaycastParams.new(), RaycastParams.new(), RaycastParams.new()
+        Excluded.FilterDescendantsInstances, Growing.SizeGradient = { Pile }, 0.01
+        local Casts = {
+            Raycast = function(At, Params) return workspace:Raycast(At, Down, Params) end,
+            Spherecast = function(At, Params) return workspace:Spherecast(At, 1, Down, Params) end,
+            Blockcast = function(At, Params) return workspace:Blockcast(CFrame.new(At), V(2, 2, 2), Down, Params) end,
+            Shapecast = function(At, Params) return workspace:Shapecast(Caster, Down, Params, CFrame.new(At)) end,
+            ["Shapecast of a ball"] = function(At, Params) return workspace:Shapecast(Ball, Down, Params, CFrame.new(At)) end,
+        }
+        local function Cost(Cast, At, Params)
+            Cast(At, Params)
+            local Start = os.clock()
+            local Hit = Cast(At, Params)
+            local Spent = os.clock() - Start
+            assert(Hit.Instance == if At == From then workspace.Terrain else Slab, tostring(Hit))
+            return Spent
+        end
+        local function Same(Name, What, A, B)
+            assert(math.abs(A - B) < 1e-9, `{Name} {What}: {A} s, not {B}`)
+        end
+        local Alone = {}
+        for Name, Cast in Casts do
+            Alone[Name] = {}
+            for Index, Params in { Plain, Excluded, Growing } do
+                if Index == 3 and Name == "Raycast" then continue end
+                Alone[Name][Index] = Cost(Cast, From, Params)
+                Same(Name, "beside a part's " .. Index, Alone[Name][Index], Cost(Cast, Beside, Params))
+            end
+        end
+        for I = 1, 20 do
+            local Part = Instance.new("Part")
+            Part.Anchored, Part.Position, Part.Parent = true, V(0, -100 - 5 * I, 0), Pile
+        end
+        Pile.Parent = workspace
+        assert(workspace:Raycast(V(0.3, -50, 0.3), Down).Instance.Parent == Pile, "the parts are there")
+        for Name, Costs in Alone do
+            for Index, Before in Costs do
+                Same(Name, "over parts below the ground " .. Index, Cost(Casts[Name], From, if Index == 1 then Plain elseif Index == 2 then Excluded else Growing), Before)
+            end
+        end
+        Pile:Destroy()
+        -- a filter is asked about the ground as about a part, and what it leaves out is crossed as one is
+        Slab.Size, Slab.Position = V(8, 0.2, 8), V(500, 1.9, 0)
+        local Elsewhere, Left = RaycastParams.new(), RaycastParams.new()
+        Elsewhere.FilterDescendantsInstances = { game.Lighting, game.ReplicatedStorage, game.ServerStorage }
+        Left.FilterDescendantsInstances = { workspace.Terrain, Slab }
+        local function Through(Cast, At)
+            Cast(At, Left)
+            local Start = os.clock()
+            local Hit = Cast(At, Left)
+            local Spent = os.clock() - Start
+            assert(not Hit, tostring(Hit))
+            return Spent
+        end
+        local Crossings = {}
+        for Name, Cast in Casts do
+            Same(Name, "with a filter of others", Cost(Cast, From, Elsewhere), Cost(Cast, Beside, Elsewhere))
+            Crossings[Name] = Through(Cast, From)
+            Same(Name, "through what it leaves out", Crossings[Name], Through(Cast, Beside))
+            assert(Crossings[Name] - Through(Cast, V(900, 12, 0)) > 1e-9, `{Name}: a crossing costs nothing`)
+        end
+        -- a part level with the ground, and two level with each other
+        local Twin, Level = Slab:Clone(), Slab:Clone()
+        Twin.Parent, Level.Position, Level.Parent = workspace, V(0, 1.9, 0), workspace
+        local function Tied(Cast, At, Params)
+            Cast(At, Params)
+            local Start = os.clock()
+            Cast(At, Params)
+            return os.clock() - Start
+        end
+        for Name, Cast in Casts do
+            Same(Name, "over a tie", Tied(Cast, From, Plain), Tied(Cast, Beside, Plain))
+            Same(Name, "over a tie with a filter of others", Tied(Cast, From, Elsewhere), Tied(Cast, Beside, Elsewhere))
+        end
+        "##,
+    );
 }
 
 /// A query's params lists cost the work clock what a client spends reading them at every query (cost.rs PARAMS_LIST,

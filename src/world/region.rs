@@ -25,7 +25,8 @@
 //!   and its descendants; a whitelist keeps only what it names and their descendants: for each instance of the list in its
 //!   order, until one is the part or an ancestor of it, a walk up from the part, each before that one to the top of the tree,
 //!   and only until the result is full (a client's checks cost the same way and stop there: [`Keep::keeps`]). `maxParts`
-//!   keeps the first parts found. The result is a plain table; IsRegion3Empty* return whether none was found.
+//!   keeps the first parts found. The result is a plain table; IsRegion3Empty* return whether none was found, and in the
+//!   Workspace false over a filled cell of the Terrain too ([`over_cells`]), though none of these queries names the Terrain.
 //! - What a query looks at is what its world's grid walk gives it over its region (world/broadphase.rs, world/grid.rs: the
 //!   Workspace's grid, which holds none of a WorldModel's parts in it, or the WorldModel's own), its world box clamped to its
 //!   centre +- 7,500 studs as a box query's (world/query.rs CLAMP: a part kept must also meet the clamped box), a cell's
@@ -383,6 +384,15 @@ fn find(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3), keep: Keep, l
     found
 }
 
+/// Whether a region reaches into a filled cell of the Terrain, Water too, whatever the query ignores: the cells from its low corner,
+/// rounded down, to its high one, rounded up, so a flat region on a face between two cells holds none (measured, Studio 0.751:
+/// tools/parity/probes/studio_terrain_queries.luau).
+fn over_cells(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3)) -> bool {
+    let state = engine.state.borrow();
+    root == engine.world().workspace && lo.is_finite() && hi.is_finite()
+        && state.terrain.any_within((lo / super::terrain::CELL).floor().as_ivec3(), ((hi / super::terrain::CELL).ceil() - 1.0).as_ivec3())
+}
+
 /// What a Region3 query costs beyond its call and its list's read (cost.rs REGION_FOUND and after; world/mod.rs ignore_list):
 /// each part found, each one what it ignores or keeps leaves out, its checks of them ([`Keep::keeps`]) and the walk that ordered
 /// them, each other part its world's tree gave it (CanQuery and CanCollide off, near the region, further out), and each part it
@@ -593,14 +603,14 @@ pub fn install(engine: &Rc<Engine>) {
             let region = region_argument(engine, args, 1)?;
             let found = find(engine, root, region, ignored.map_or(Keep::All, Keep::Ignore), 1, false);
             charge_region(engine, &found, true);
-            Ok(values([LuaValue::Boolean(found.parts.is_empty())]))
+            Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),
         ("IsRegion3EmptyWithIgnoreList", Rc::new(|_, engine, root, args| {
             let listed = super::ordered_ignore_list(engine, args, 2)?;
             let region = region_argument(engine, args, 1)?;
             let found = find(engine, root, region, Keep::IgnoreList(&listed), 1, false);
             charge_region(engine, &found, true);
-            Ok(values([LuaValue::Boolean(found.parts.is_empty())]))
+            Ok(values([LuaValue::Boolean(found.parts.is_empty() && !over_cells(engine, root, region))]))
         })),
         ("ArePartsTouchingOthers", Rc::new(move |lua, engine, root, args| {
             let result = touching(lua, engine, names, root, args);
@@ -627,6 +637,41 @@ mod tests {
     /// own world the spatial index holds, their world-aligned collision boxes against the region's, touching included; CanQuery
     /// off alone hides nothing; the ignored instance, ignore list and whitelist with their descendants; maxParts as an int, 20 when
     /// nil, none past 0 for all; the argument errors from the last argument to the first.
+    /// studio_terrain_queries.luau
+    #[test]
+    fn only_the_emptiness_of_a_region_sees_the_terrains_cells() {
+        let (lua, engine) = start();
+        run(
+            &lua,
+            &engine,
+            r#"
+            local V, terrain = Vector3.new, workspace.Terrain
+            terrain:FillBlock(CFrame.new(32, 2, 32), V(64, 4, 64), Enum.Material.Grass)
+            terrain:FillBlock(CFrame.new(132, 2, 32), V(64, 4, 64), Enum.Material.Water)
+            local function empty(low, high)
+                return workspace:IsRegion3Empty(Region3.new(low, high))
+            end
+            local inside = Region3.new(V(33, 1, 33), V(35, 3, 35))
+            assert(not workspace:IsRegion3Empty(inside) and not workspace:IsRegion3Empty(inside, terrain))
+            assert(not workspace:IsRegion3EmptyWithIgnoreList(inside, { terrain }) and not empty(V(133, 1, 33), V(135, 3, 35)))
+            assert(#workspace:FindPartsInRegion3(inside) == 0 and #workspace:GetPartBoundsInBox(CFrame.new(34, 2, 34), V(3, 3, 3)) == 0)
+            assert(not empty(V(33, 3.99, 33), V(35, 5, 35)) and empty(V(33, 4, 33), V(35, 5, 35)), "the cells' top")
+            assert(not empty(V(33, 2, 33), V(33, 2, 33)) and empty(V(32, 2, 33), V(32, 2, 33)), "a point")
+            assert(not empty(V(-900, -900, -900), V(900, 900, 900)) and empty(V(65, 1, 1), V(99, 2, 2)))
+            assert(not empty(V(35, 3, 35), V(33, 1, 33)) and empty(V(62, 3, 62), V(2, 1, 2)) and empty(V(900, 3, 900), V(-900, 1, -900)), "inside out")
+            assert(empty(V(-1e9, -1e9, 0), V(1e9, 1e9, 0)) and empty(V(0, -1e9, -1e9), V(0, 1e9, 1e9)), "a wide plane on a face")
+            assert(not empty(V(-1e9, -1e9, 1), V(1e9, 1e9, 1)), "a wide plane through cells")
+            local model = Instance.new("WorldModel")
+            model.Parent = workspace
+            assert(model:IsRegion3Empty(inside), "a WorldModel's world has no Terrain")
+            local ok, message = pcall(workspace.GetPartsInPart, workspace, terrain)
+            assert(not ok and message == "GetPartsInPart does not support Terrain.", message)
+            terrain:Clear()
+            assert(workspace:IsRegion3Empty(inside))
+        "#,
+        );
+    }
+
     #[test]
     fn region3_queries_find_what_a_client_finds() {
         let (lua, engine) = start();

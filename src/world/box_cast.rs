@@ -24,7 +24,7 @@ pub(super) struct CastBox {
 
 impl CastBox {
     /// Its corner furthest along `d`, + on an axis square to it
-    fn support(&self, d: DVec3) -> DVec3 {
+    pub fn support(&self, d: DVec3) -> DVec3 {
         let mut corner = DVec3::ZERO;
         for (i, axis) in self.axes.iter().enumerate() {
             let sign = if axis.dot(d) < 0.0 { -1.0 } else { 1.0 };
@@ -34,13 +34,13 @@ impl CastBox {
     }
 }
 
-/// The client's hit Position for `a` cast along `motion` onto `b` (see the module); None when the cast leaves no simplex (it
-/// starts within the stop distance) or turns away from `b`.
-pub(super) fn witness(a: &CastBox, motion: DVec3, b: &CastBox) -> Option<DVec3> {
+/// The client's hit Position for a shape cast along `motion` onto another (see the module), each given by its corner furthest along a
+/// direction; None when the cast leaves no simplex (it starts within the stop distance) or turns away.
+pub(super) fn witness(a: impl Fn(DVec3) -> DVec3, motion: DVec3, b: impl Fn(DVec3) -> DVec3) -> Option<DVec3> {
     const STOP: f64 = 1e-4;
     let r = motion;
     let mut lambda = 0.0;
-    let mut v = a.support(-r) - b.support(r);
+    let mut v = a(-r) - b(r);
     // (each vertex: its supports' difference at the start, and B's support)
     let mut simplex: Vec<(DVec3, DVec3)> = Vec::with_capacity(5);
     let mut weights: Vec<f64> = Vec::new();
@@ -48,8 +48,8 @@ pub(super) fn witness(a: &CastBox, motion: DVec3, b: &CastBox) -> Option<DVec3> 
     let mut steps = 0;
     while distance > STOP && steps < 32 {
         steps += 1;
-        let on_b = b.support(v);
-        let q = a.support(-v) - on_b;
+        let on_b = b(v);
+        let q = a(-v) - on_b;
         if lambda > 1.0 {
             return None;
         }
@@ -163,7 +163,8 @@ mod tests {
         // query_edges.luau "turned box 30": a 2 x 1 x 1 box turned 30 degrees about Y, cast down 20 from (302, 100, 301) onto a
         // 10 x 1 x 10 wall at y 90; the client reports 301.1091 90.5000 301.3576 (the centre ratio put it at 301.6350, 300.8427)
         let wall = turned([300.0, 90.0, 300.0], [10.0, 1.0, 10.0], 0.0);
-        let at = witness(&turned([302.0, 100.0, 301.0], [2.0, 1.0, 1.0], 30.0), DVec3::new(0.0, -20.0, 0.0), &wall).unwrap();
+        let cast = turned([302.0, 100.0, 301.0], [2.0, 1.0, 1.0], 30.0);
+        let at = witness(|d| cast.support(d), DVec3::new(0.0, -20.0, 0.0), |d| wall.support(d)).unwrap();
         assert!((at - DVec3::new(301.1091, 90.5, 301.3576)).abs().max_element() < 5e-5, "{at}");
     }
 

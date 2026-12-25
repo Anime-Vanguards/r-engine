@@ -1,0 +1,40 @@
+# engine: Roblox Studio 0.751.0.7511598, a Studio play test's server (a Script in ServerScriptService; script identity 2; Workspace.SignalBehavior Deferred), 38 of 38 lines alike in two sessions; recording terrain-queries-2026-12-23
+# captured: 2026-12-23
+air true
+at once false
+in the ground box {} {}
+in the ground radius {} {}
+in the ground region {} {} {}
+in the ground empty false false false false
+in water box {} {}
+in water radius {} {}
+in water region {} {} {}
+in water empty false false false false
+at the block box {Block} {}
+at the block radius {Block} {}
+at the block region {Block} {Block} {}
+at the block empty false false false false
+in part {} {}
+in Terrain error GetPartsInPart does not support Terrain.
+above 3 false over water false
+above 3.99 false over water false
+above 4 true over water true
+above 4.5 true over water true
+above 6 true over water true
+below 0.5 false
+below 0 true
+below -1 true
+beside 63.5 false
+beside 64 true
+beside 65 true
+a faint cell false
+point in a cell false
+point on a face true
+flat in a cell false
+flat on a face true
+flat over the top true
+upside down in a cell false
+upside down over cells true
+across false true
+in a WorldModel true
+cleared true

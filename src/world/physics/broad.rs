@@ -90,7 +90,7 @@ impl Bounds {
         bounds.finite().then_some(bounds)
     }
 
-    fn swept(self, moved: Vec3, pad: f32) -> Self {
+    pub fn swept(self, moved: Vec3, pad: f32) -> Self {
         let pad = Vec3::splat(pad);
         Self { lo: self.lo + moved.min(Vec3::ZERO) - pad, hi: self.hi + moved.max(Vec3::ZERO) + pad }
     }
@@ -551,6 +551,17 @@ impl Broad {
         self.wake_at(bodies, bodies, body);
     }
 
+    /// The parts of what sleeps where the shapes of `body` are, CanCollide or not, each once a shape
+    pub fn resting_parts(&self, bodies: &Bodies, body: BodyId, mut found: impl FnMut(crate::InstanceId)) {
+        let m = &bodies.meta[body];
+        for shape in &bodies.shapes[m.shapes.clone()] {
+            self.resting.overlaps(Bounds::of(shape).swept(Vec3::ZERO, 0.05), |index| {
+                let other = &bodies.shapes[index];
+                if bodies.meta[other.body].world == m.world { found(other.part); }
+            });
+        }
+    }
+
     pub fn has_resting_shapes(&self) -> bool { self.resting.root != NONE }
 
     /// Whether any resting sleeping shape overlaps any shape of `body` (padded by wake_at's 0.05).
@@ -621,16 +632,23 @@ impl Broad {
         })
     }
 
+    /// How far a body goes in `dt` and how much further its turn takes any of its shapes: with `gravity` from its velocity now, else as
+    /// predicted. None for one that meets nothing.
+    pub fn motion(bodies: &Bodies, id: BodyId, dt: f32, gravity: Option<Vec3>) -> Option<(Vec3, f32)> {
+        let meta = &bodies.meta[id];
+        if !meta.valid || meta.held || meta.shapes.is_empty() { return None; }
+        let (moved, spin) = match gravity {
+            Some(g) => ((bodies.velocity.linear[id] + g * dt) * dt, bodies.velocity.spin[id]),
+            None => (meta.predicted.moved, meta.predicted.omega),
+        };
+        Some((moved, meta.radius * (spin.length() * dt).min(2.0)))
+    }
+
     pub fn find(&mut self, bodies: &Bodies, dt: f32, margin: f32, gravity: Option<Vec3>, touch_groups: Option<bool>) {
         self.epoch += 1;
         for &id in &bodies.awake {
             let meta = &bodies.meta[id];
-            if !meta.valid || meta.held || meta.shapes.is_empty() { continue; }
-            let (moved, spin) = match gravity {
-                Some(g) => ((bodies.velocity.linear[id] + g * dt) * dt, bodies.velocity.spin[id]),
-                None => (meta.predicted.moved, meta.predicted.omega),
-            };
-            let rotation = meta.radius * (spin.length() * dt).min(2.0);
+            let Some((moved, rotation)) = Self::motion(bodies, id, dt, gravity) else { continue };
             let margin = margin + rotation;
             for index in meta.shapes.clone() {
                 let shape = &bodies.shapes[index];

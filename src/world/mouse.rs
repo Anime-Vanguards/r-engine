@@ -15,6 +15,8 @@
 //!   descendants, and the local player's character: "Note that the Character of the Players.LocalPlayer is ignored by the mouse
 //!   automatically" (Roblox's reference, Mouse.TargetFilter; what it costs a client is not measured, so it is not charged). They
 //!   follow the camera within the frame.
+//! - The Terrain counts too, its Water with it, where a Raycast meets it (Studio 0.751: tools/parity/probes/studio_terrain_mouse.luau),
+//!   and TargetSurface is the side its normal is nearest to.
 //! - Reading Hit, Target or TargetSurface casts that ray: it costs the work clock what a client spends on it (cost.rs
 //!   MOUSE_RAY; Studio 0.747), sees only the parts the spatial index has taken in, and takes nothing into it
 //!   ([`pointed`]).
@@ -137,7 +139,7 @@ fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
 }
 
 /// Where the ray first meets a part the mouse sees: the point, and the part with its face's normal in the part's frame. The
-/// mouse sees every BasePart of the Workspace's own world but Terrain, TargetFilter and its descendants left out: not a
+/// mouse sees every BasePart of the Workspace's own world and the Terrain's cells, TargetFilter and its descendants left out: not a
 /// WorldModel's parts in it (measured: a wall in a WorldModel in the Workspace across the ray leaves Target nil, where the same
 /// wall in the Workspace is Target; the Workspace's grid holds none of them); CanQuery, CanCollide, CanTouch and Transparency do
 /// not matter (measured: a wall with each turned off, or fully transparent, is Target).
@@ -206,15 +208,38 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
             }
         }
     }
-    let nearer = |distance: f32| best.is_none_or(|(nearest, ..)| distance < nearest);
-    let met = usize::from(best.is_some()) + filtered.iter().filter(|&&distance| nearer(distance)).count();
-    query::charge_query(engine, crate::cost::MOUSE_RAY + price + if best.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
+    // (the Terrain is one more part the ray meets, where a Raycast does)
+    let mut ground = None;
+    if origin.is_finite()
+        && length.is_finite()
+        && !engine.state.borrow().terrain.is_empty()
+        && let Some(terrain) = super::terrain(engine, engine.world().workspace)
+    {
+        let state = engine.state.borrow();
+        let under = skip.map(|skip| query::steps_up_to(&state, terrain, skip));
+        if !under.is_some_and(|(found, _)| found)
+            && let Some((time, normal, _)) = super::terrain::ray(&state.terrain, origin, reach, false)
+        {
+            // (rounded as a part's is, so that one level with the ground is as far away to the bit)
+            let distance = length * time as f32;
+            if best.is_none_or(|(nearest, ..)| distance <= nearest) {
+                walks.extend(under.map(|(_, steps)| (distance, steps)));
+                ground = Some((distance, terrain, (origin.as_dvec3() + reach.as_dvec3() * time).as_vec3(), normal.as_vec3()));
+            }
+        }
+    }
+    // (how far the ray goes: to the ground or the part it ends on)
+    let end = ground.map(|(distance, ..)| distance).or(best.map(|(nearest, ..)| nearest));
+    let met = usize::from(end.is_some()) + filtered.iter().filter(|&&distance| end.is_none_or(|end| distance < end)).count();
+    query::charge_query(engine, crate::cost::MOUSE_RAY + price + if end.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
     query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED, 0);
     // (a client checks TargetFilter for each part its ray meets up to its hit: up to the TargetFilter from a part under it, to the
     // top from one that is not, at cost.rs MOUSE_FILTER_STEP a step)
-    let reach = best.map(|(nearest, ..)| nearest);
-    let steps: u32 = walks.iter().filter(|(distance, _)| reach.is_none_or(|hit| *distance <= hit)).map(|(_, steps)| steps).sum();
+    let steps: u32 = walks.iter().filter(|(distance, _)| end.is_none_or(|end| *distance <= end)).map(|(_, steps)| steps).sum();
     query::charge_query(engine, f64::from(steps) * crate::cost::MOUSE_FILTER_STEP);
+    if let Some((_, terrain, at, normal)) = ground {
+        return (at, Some((terrain, normal)));
+    }
     match best {
         Some((distance, solid, local)) => {
             // (the face's normal as query::cast_ray gives it, in the world, then back in the part's frame)
