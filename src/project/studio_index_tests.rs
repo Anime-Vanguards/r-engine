@@ -697,6 +697,7 @@ fn rojo_prescan_and_template_meta_preserve_exact_parity_and_warnings() {
 /// with the exact same byte length and restoring its modification time must still take effect on the next remount.
 #[test]
 fn kept_remount_sees_same_length_restored_mtime_meta_edit() {
+    let _serial = crate::boot_pack::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     crate::lua::modules::reuse_compiled_modules();
     assert!(crate::lua::modules::keeping_between_runs() && !crate::lua::modules::is_batch_frozen());
 
