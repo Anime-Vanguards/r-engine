@@ -479,18 +479,18 @@ end)
 -- layout reads the points. (These lines keep the count of the stubs that stood here, so the lines below keep
 -- their numbers in recorded traces.)
 --
---
---
---
---
---
---
---
---
---
---
---
---
+-- What is kept of an EditableImage (its pixels) and of an instance that shows one (Shown, the images) lives as long as the
+-- instance does (stubs.rs R.Kept), not as long as its userdata, which the collector takes once no script holds it. Nothing
+-- in it may lead back to its instance, which would never be freed: what a script gives an instance to hold is Extra's
+local Images = setmetatable({}, { __mode = "k" })
+local function ImageData(Instance_)
+	local Found = Images[Instance_]
+	if not Found then
+		Found = R.Kept(Instance_, true)
+		Images[Instance_] = Found
+	end
+	return Found
+end
 --
 --
 --
@@ -514,7 +514,7 @@ local function ImageSize(Image)
 end
 
 local function ImagePixels(Image)
-	local Data = Extra(Image)
+	local Data = ImageData(Image)
 	if not Data.Pixels then
 		local Width, Height = ImageSize(Image)
 		Data.Pixels = buffer.create(Width * Height * 4)
@@ -525,7 +525,7 @@ end
 -- A snapshot of the image as it is now, as a map's content (nil when it could not be written): one
 -- file until the image is written again, whatever shows it.
 local function Snapshot(Image)
-	local Data = Extra(Image)
+	local Data = ImageData(Image)
 	if Data.Snapshot then
 		return Data.Snapshot
 	end
@@ -544,25 +544,25 @@ local function TakeSnapshots()
 	local Due = SnapshotsDue
 	SnapshotsDue = {}
 	for Image in Due do
-		local Users = Extra(Image).Users
-		if not Users or next(Users) == nil then
-			continue
-		end
-		local Map = Snapshot(Image)
-		if Map then
-			for Surface, Properties in Users do
-				for Property in Properties do
+		local Users = ImageData(Image).Users
+		local Map = nil
+		for Slot in Users or {} do
+			local Surface, Shows = R.ShowingAt(Slot), false
+			for Property, Shown in if Surface then ImageData(Surface).Shown else {} do
+				if Shown == Image then
 					-- (a SurfaceAppearance's map, else the string id a Content view writes; an engine write: scripts get no
 					-- Changed event, as a client's image writes give none, but the recorder sees it change)
-					RawSet(Surface, Property, if Surface:IsA("SurfaceAppearance") then Map else Map.Uri, "unsignalled")
+					Shows, Map = true, if Map == nil then Snapshot(Image) or false else Map
+					if Map then RawSet(Surface, Property, if Surface:IsA("SurfaceAppearance") then Map else Map.Uri, "unsignalled") end
 				end
 			end
+			if not Shows then Users[Slot] = nil end
 		end
 	end
 end
 
 local function Written(Image)
-	local Data = Extra(Image)
+	local Data = ImageData(Image)
 	Data.Source = nil
 	Data.Snapshot = nil
 	if Data.Users and next(Data.Users) ~= nil then
@@ -915,7 +915,7 @@ end)
 -- (measured in a 0.747 client: a destroyed image reads as one transparent pixel, its Size 1, 1, and draws go on)
 Method("EditableImage", "Destroy", function(Self)
 	if R.ReleaseEditableImage then R.ReleaseEditableImage(Self) end
-	local Data = Extra(Self)
+	local Data = ImageData(Self)
 	RawSet(Self, "Size", Vector2.new(1, 1), true)
 	Data.Pixels = nil
 	Data.Users = nil
@@ -1003,7 +1003,7 @@ Method("AssetService", "CreateEditableImageAsync", function(_, Source, Settings)
 	end
 	local Image = CreateEditableImage(if Pixels then { Size = Vector2.new(Width, Height) } else Settings, true)
 	if not Image then return nil end
-	local Data = Extra(Image)
+	local Data = ImageData(Image)
 	Data.Source = Uri
 	Data.Pixels = Pixels
 	return Image
@@ -1033,12 +1033,12 @@ Method("AssetService", "CreateSurfaceAppearanceAsync", function(_, Maps)
 			error(`CreateSurfaceAppearanceAsync: {Key} must be an EditableImage's Content`, 0)
 		end
 		local Image = Map.Object
-		local Data = Extra(Image)
-		Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
-		Data.Users[Surface] = Data.Users[Surface] or {}
-		Data.Users[Surface][Property] = true
-		Extra(Surface).Shown = Extra(Surface).Shown or {}
-		Extra(Surface).Shown[Property] = Image R.ShowsImage(Surface)
+		local Data = ImageData(Image)
+		local Shown = ImageData(Surface).Shown or {}
+		Shown[Property] = Image
+		ImageData(Surface).Shown = Shown
+		Data.Users = Data.Users or {}
+		Data.Users[R.ShowsImage(Surface)] = true
 		local Drawn = if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)
 		RawSet(Surface, Property, Drawn or Map, true)
 	end
@@ -1047,8 +1047,8 @@ end)
 -- (its maps read back the image's Content, as a client's do: measured, editable_image_content.luau)
 for _, Property in SURFACE_MAPS do
 	R.ContentGetter("SurfaceAppearance", Property, function(Self, Value)
-		local Held = Extras[Self]
-		local Image = Held and Held.Shown and Held.Shown[Property]
+		-- (asked only of one that shows an image: R.ContentGetter)
+		local Image = ImageData(Self).Shown[Property]
 		return if Image then Content.fromObject(Image) else Value
 	end)
 end
@@ -1069,7 +1069,7 @@ Method("AssetService", "CreateDataModelContentAsync", function(_, Source)
 			error(Problem, 0)
 		end
 	elseif Object and Object.ClassName == "EditableImage" then
-		local Data = Extra(Object)
+		local Data = ImageData(Object)
 		local Drawn = if Data.Source then Content.fromUri(Data.Source) else Snapshot(Object)
 		Uri = if Drawn then Drawn.Uri else ""
 	else
@@ -1093,15 +1093,15 @@ local IMAGE_CONTENT = {
 	Beam = { TextureContent = "Texture" },
 	Trail = { TextureContent = "Texture" },
 }
-local function ShownImage(Self, Key) local Held = Extras[Self] return Held and Held.Shown and Held.Shown[Key] end
+local function ShownImage(Self, Key) local Held = Images[Self] or R.Kept(Self) return Held and Held.Shown and Held.Shown[Key] end
 local function Unshow(Self, Sibling)
+	-- (an instance's Shown holds the images it shows. An image's Users holds no instance, only the
+	-- slots of those that were given it, so an instance and then its images are freed once nothing
+	-- else holds them. A slot whose instance shows the image no more, or is another by now, is
+	-- dropped when the image is written next: TakeSnapshots)
 	local Previous = ShownImage(Self, Sibling)
 	if Previous then
-		local Users = Extra(Previous).Users
-		if Users and Users[Self] then
-			Users[Self][Sibling] = nil
-		end
-		Extra(Self).Shown[Sibling] = nil
+		ImageData(Self).Shown[Sibling] = nil
 	end
 end
 local Wrapped = {}
@@ -1116,12 +1116,12 @@ for ClassName, Properties in IMAGE_CONTENT do
 			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
 				return Value
 			end
-			local Data = Extra(Image)
-			Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
-			Data.Users[Self] = Data.Users[Self] or {}
-			Data.Users[Self][Sibling] = true
-			Extra(Self).Shown = Extra(Self).Shown or {}
-			Extra(Self).Shown[Sibling] = Image R.ShowsImage(Self)
+			local Data = ImageData(Image)
+			local Shown = ImageData(Self).Shown or {}
+			Shown[Sibling] = Image
+			ImageData(Self).Shown = Shown
+			Data.Users = Data.Users or {}
+			Data.Users[R.ShowsImage(Self)] = true
 			return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
 		end)
 		R.ContentGetter(ClassName, Property, function(Self, Value)
@@ -3487,20 +3487,20 @@ R.ContentGetter("Decal", "ColorMap", function(Self, Value) return if ShownImage(
 -- for its string id (measured in Roblox 0.747: an ImageLabel, an ImageButton inside a Frame, a Decal, a MeshPart and a
 -- SurfaceAppearance; image_clone.luau); its later writes reach the copy as the template's do
 R.OnImageClone(function(Original, Copy)
-	local Held = Extras[Original]
-	if not (Held and Held.Shown) or next(Held.Shown) == nil then
+	local Held = ImageData(Original).Shown
+	if next(Held) == nil then
 		return
 	end
-	local Shown = {}
-	for Key, Image in Held.Shown do
-		Shown[Key] = Image
-		local Data = Extra(Image)
-		Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
-		Data.Users[Copy] = Data.Users[Copy] or {}
-		Data.Users[Copy][Key] = true
+	-- (a table of the copy's own: an image the copy shows no more stays the template's, and the
+	-- other way round)
+	local Shown = table.clone(Held)
+	ImageData(Copy).Shown = Shown
+	local Slot = R.ShowsImage(Copy)
+	for _, Image in Shown do
+		local Data = ImageData(Image)
+		Data.Users = Data.Users or {}
+		Data.Users[Slot] = true
 	end
-	Extra(Copy).Shown = Shown
-	R.ShowsImage(Copy)
 end)
 
 -- GuiService:GetInsetArea (InsetArea, declared above) in a playing client's ScreenGui coordinates, where y is measured from the top
@@ -4356,13 +4356,13 @@ do
 				continue
 			end
 			local Image = Map.Object
-			local Data = Extra(Image)
-			Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
-			Data.Users[Decal] = Data.Users[Decal] or {}
-			Data.Users[Decal][Property] = true
-			Extra(Decal).Shown = Extra(Decal).Shown or {}
-			Extra(Decal).Shown[Property] = Image
-			R.ShowsImage(Decal)
+			local Data = ImageData(Image)
+			local Shown = ImageData(Decal).Shown or {}
+			Shown[Property] = Image
+			ImageData(Decal).Shown = Shown
+			Data.Users = Data.Users or {}
+			Data.Users[R.ShowsImage(Decal)] = true
+			-- (the image follows its later writes through these: TakeSnapshots)
 			RawSet(Decal, Property, (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Map, true)
 		end
 		return Decal
@@ -4410,7 +4410,7 @@ do
 		Composing[Decal] = nil
 		Decal.TextureContent = Content.none
 		for _, Property in COMPOSED do
-			RawSet(Decal, Property, Content.none, true)
+			Unshow(Decal, Property) RawSet(Decal, Property, Content.none, true)
 		end
 		Extra(Decal).Composed = Kept
 	end)
@@ -5274,12 +5274,12 @@ for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, 
 			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
 				return Value
 			end
-			local Data = Extra(Image)
-			Data.Users = Data.Users or setmetatable({}, { __mode = "k" })
-			Data.Users[Self] = Data.Users[Self] or {}
-			Data.Users[Self][Sibling] = true
-			Extra(Self).Shown = Extra(Self).Shown or {}
-			Extra(Self).Shown[Sibling] = Image R.ShowsImage(Self)
+			local Data = ImageData(Image)
+			local Shown = ImageData(Self).Shown or {}
+			Shown[Sibling] = Image
+			ImageData(Self).Shown = Shown
+			Data.Users = Data.Users or {}
+			Data.Users[R.ShowsImage(Self)] = true
 			return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
 		end)
 		R.ContentGetter(ClassName, Property, function(Self, Value)

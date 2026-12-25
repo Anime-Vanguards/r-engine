@@ -2654,6 +2654,7 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             crate::services::write_constrained(engine, id, default);
             return Ok(none());
         }
+        super::stubs::unshow_image(engine, id, name)?;
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
         // (a value that was the default stays what it was: no Changed)

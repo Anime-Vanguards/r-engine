@@ -240,6 +240,10 @@ pub struct LuaRefs {
     /// (services.luau: the copy shows the image too; stubs.rs image_cloned)
     pub shows_image: rustc_hash::FxHashSet<crate::InstanceId>,
     pub image_clone: Option<LuaFunction>,
+    /// What services.luau keeps of EditableImages (their pixels) and of the instances that show them (which images), by slot
+    /// (stubs.rs R.Kept), and the instances it keeps something of
+    pub kept: Option<LuaTable>,
+    pub keeps: rustc_hash::FxHashSet<crate::InstanceId>,
 }
 
 impl Engine {

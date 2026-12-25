@@ -5065,6 +5065,209 @@ fn a_content_keeps_its_object_alive() {
     assert!(after.instances < before.instances, "the image is freed once its Content is gone: {before:?} -> {after:?}");
 }
 
+/// An EditableImage's pixels, and which image a property shows, last as long as the instances, not as long as the userdata scripts
+/// read them through (Studio 0.751.0.7511605: with every Luau reference collected, the image of a Content, of an ImageLabel's
+/// ImageContent and of a Decal's TextureContent still reads 255 0 0 255). A later write still reaches what shows the image. The
+/// Content's image read 0 0 0 0 and the ImageLabel's Content had no Object.
+#[test]
+fn an_editable_image_and_what_shows_it_outlive_their_userdata() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local AssetService = game:GetService("AssetService")
+        local Alive = setmetatable({}, { __mode = "v" })
+        local function Make()
+            local Image = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
+            Image:DrawRectangle(Vector2.zero, Image.Size, Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+            return Content.fromObject(Image)
+        end
+        local function Add(Name, Shows)
+            Shows.Name = Name
+            Shows.Parent = workspace
+            table.insert(Alive, Shows)
+            return Shows
+        end
+        local Label = Add("Label", Instance.new("ImageLabel"))
+        Label.ImageContent = Make()
+        Add("Copy", Label:Clone())
+        Add("Decal", Instance.new("Decal")).TextureContent = Make()
+        Add("Maps", AssetService:CreateDecalAsync({ NormalMapContent = Make() }))
+        Add("Surface", AssetService:CreateSurfaceAppearanceAsync({ ColorMap = Make() }))
+        Add("Detector", Instance.new("ClickDetector")).CursorIconContent = Make()
+        shared.Alive, shared.Kept = Alive, Make()
+        table.insert(Alive, shared.Kept.Object)
+    "#);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        assert(next(shared.Alive) == nil, "every userdata is collected")
+        local function Read(Name, From)
+            local Image = assert(From.Object, `{Name}: no Object`)
+            local Pixels = Image:ReadPixelsBuffer(Vector2.zero, Vector2.one)
+            local Text = table.concat({ buffer.tostring(Pixels):byte(1, -1) }, " ")
+            assert(Text == "255 0 0 255", `{Name}: {Text}`)
+        end
+        Read("Content", shared.Kept)
+        Read("Label", workspace.Label.ImageContent)
+        Read("Copy", workspace.Copy.ImageContent)
+        Read("Decal", workspace.Decal.TextureContent)
+        Read("Maps", workspace.Maps.NormalMapContent)
+        Read("Surface", workspace.Surface.ColorMapContent)
+        Read("Detector", workspace.Detector.CursorIconContent)
+        assert(workspace.Label.Image == "" and workspace.Decal.Texture == "", "the string id")
+        assert(workspace.Label.ImageContent.Object == workspace.Copy.ImageContent.Object, "the clone's is the template's")
+    "#);
+    held(&lua, &engine);
+    // (a write of an image whose Decal, label and clone no script holds: each is pointed at the new pixels)
+    run(&lua, &engine, r#"
+        for _, Shown in { workspace.Label.ImageContent, workspace.Decal.TextureContent } do
+            Shown.Object:DrawRectangle(Vector2.zero, Vector2.new(4, 4), Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+        end
+    "#);
+    held(&lua, &engine);
+    for (name, property) in [("Label", "Image"), ("Copy", "Image"), ("Decal", "Texture")] {
+        assert_eq!(drawn_pixel(&engine, name, property), [0, 0, 255, 255], "{name}");
+    }
+    // (an image dropped by one property stays the other's, and its next write leaves the one that dropped it alone)
+    run(&lua, &engine, r#"
+        workspace.Copy.Image = "rbxassetid://5"
+        local Image = workspace.Label.ImageContent.Object
+        Image:DrawRectangle(Vector2.zero, Vector2.new(4, 4), Color3.new(0, 1, 0), 0, Enum.ImageCombineType.Overwrite)
+        task.wait()
+        assert(workspace.Copy.Image == "rbxassetid://5" and workspace.Label.ImageContent.Object == Image)
+    "#);
+    assert_eq!(drawn_pixel(&engine, "Label", "Image"), [0, 255, 0, 255]);
+}
+
+/// The first pixel of the snapshot a child of the Workspace is drawn with
+fn drawn_pixel(engine: &Rc<Engine>, name: &str, property: &str) -> [u8; 4] {
+    let state = engine.state.borrow();
+    let id = state.dom.find_child(engine.world().workspace, name.as_bytes()).unwrap();
+    let path = match state.dom.raw_get(id, engine.reflection.name_id(property).unwrap()) {
+        Some(crate::Value::String(text)) => text.to_string(),
+        other => panic!("{name}.{property}: {other:?}"),
+    };
+    let file = std::fs::read(path.strip_prefix("file://").unwrap()).unwrap();
+    crate::images::decode(&file).unwrap().rgba[..4].try_into().unwrap()
+}
+
+/// A property set back to its default without its setter shows its EditableImage no more: ResetPropertyToDefault of an ImageLabel's
+/// Image, and the maps ComposeDecalAsync clears. The image's next write leaves it as it is.
+#[test]
+fn a_property_put_back_to_its_default_shows_no_editable_image() {
+    assert_script(
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
+        local function Write()
+            Image:DrawRectangle(Vector2.zero, Image.Size, Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+            task.wait()
+        end
+        local Label = Instance.new("ImageLabel")
+        Label.ImageContent = Content.fromObject(Image)
+        Label:ResetPropertyToDefault("Image")
+        assert(Label.ImageContent.Object == nil, "a reset Image")
+        Write()
+        assert(Label.Image == "" and Label.ImageContent == Content.none, `after a write: {Label.Image}`)
+        local Decal = AssetService:CreateDecalAsync({ NormalMapContent = Content.fromObject(Image), TextureContent = Content.fromObject(Image) })
+        AssetService:ComposeDecalAsync(Decal, { { ColorMap = Content.fromObject(Image) } })
+        assert(Decal.NormalMapContent == Content.none and Decal.TextureContent == Content.none, "a composed Decal's own maps")
+        Write()
+        assert(Decal.NormalMapContent == Content.none and Decal.TextureContent == Content.none, "after a write")
+        "#,
+    );
+}
+
+/// What a script gives an instance to hold may lead back to it, and keeps nothing alive by itself: a Folder a TeleportOptions in it
+/// holds as its teleport data, and one a DataStoreSetOptions in it holds in its metadata, are freed once no script holds them.
+#[test]
+fn an_instance_whose_data_holds_its_own_tree_is_freed() {
+    let (lua, engine) = start();
+    let build = r#"
+        for _ = 1, 20 do
+            local Folder = Instance.new("Folder")
+            Instance.new("TeleportOptions", Folder):SetTeleportData(Folder)
+            local Other = Instance.new("Folder")
+            Instance.new("DataStoreSetOptions", Other):SetMetadata({ Tree = Other })
+        end
+    "#;
+    run(&lua, &engine, build);
+    let (before, _) = held(&lua, &engine);
+    run(&lua, &engine, build);
+    let (after, _) = held(&lua, &engine);
+    assert_eq!((after.instances, after.userdata), (before.instances, before.userdata), "{before:?} -> {after:?}");
+}
+
+/// What is kept of an EditableImage and of what shows it goes with them: an image nothing holds, one whose Content is gone, one
+/// its label, dropped, destroyed or given another image, showed, and those of a decal's layers. The slot of an instance that
+/// showed an image is another's once it is freed, which that image's next write leaves alone.
+#[test]
+fn editable_images_are_freed_with_what_shows_them() {
+    let (lua, engine) = start();
+    let build = r#"
+        local AssetService = game:GetService("AssetService")
+        local function Make()
+            local Image = AssetService:CreateEditableImage({ Size = Vector2.new(64, 64) })
+            Image:DrawRectangle(Vector2.zero, Image.Size, Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+            return Content.fromObject(Image)
+        end
+        local Stays = workspace:FindFirstChild("Stays") or Instance.new("ImageLabel")
+        Stays.Name = "Stays"
+        Stays.Parent = workspace
+        for _ = 1, 100 do
+            Make()
+            local Dropped = Instance.new("ImageLabel")
+            Dropped.ImageContent = Make()
+            local Copy = Dropped:Clone()
+            local Destroyed = Instance.new("ImageLabel")
+            Destroyed.ImageContent = Make()
+            Destroyed.Parent = workspace
+            Destroyed:Destroy()
+            Stays.ImageContent = Make()
+            AssetService:CreateSurfaceAppearanceAsync({ ColorMap = Make() })
+            AssetService:CreateDecalAsync({ TextureContent = Make(), NormalMapContent = Make() })
+        end
+        local Decal = Instance.new("Decal")
+        AssetService:ComposeDecalAsync(Decal, { { ColorMap = Make() } })
+    "#;
+    let count = || {
+        let refs = engine.lua.borrow();
+        (refs.keeps.len(), refs.shows_image.len(), refs.kept.as_ref().unwrap().pairs::<LuaValue, LuaValue>().count())
+    };
+    run(&lua, &engine, build);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    let (before, memory) = held(&lua, &engine);
+    let kept = count();
+    for _ in 0..3 {
+        run(&lua, &engine, build);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    }
+    let (after, more) = held(&lua, &engine);
+    assert_eq!((after.instances, after.userdata, count()), (before.instances, before.userdata, kept), "{before:?} -> {after:?}");
+    assert!(more < memory + 1_000_000, "{memory} -> {more} bytes: 2,100 images of 16 KiB more were made");
+
+    run(&lua, &engine, r#"
+        local AssetService = game:GetService("AssetService")
+        local First = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
+        for _ = 1, 20 do Instance.new("ImageLabel").ImageContent = Content.fromObject(First) end
+        shared.First = First
+    "#);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        local Second = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(4, 4) })
+        Second:DrawRectangle(Vector2.zero, Second.Size, Color3.new(0, 1, 0), 0, Enum.ImageCombineType.Overwrite)
+        for Index = 1, 30 do
+            local Label = Instance.new("ImageLabel")
+            Label.Name = `Next{Index}`
+            Label.ImageContent = Content.fromObject(Second)
+            Label.Parent = workspace
+        end
+        shared.First:DrawRectangle(Vector2.zero, Second.Size, Color3.new(0, 0, 1), 0, Enum.ImageCombineType.Overwrite)
+    "#);
+    held(&lua, &engine);
+    for index in 1..=30 {
+        assert_eq!(drawn_pixel(&engine, &format!("Next{index}"), "Image"), [0, 255, 0, 255], "{index}");
+    }
+}
+
 /// A UI in the DataModel, every button's handlers capturing the whole tree (the cycle Roblox never
 /// collects), tagged and with attributes: built `count` times by `source`. (r-interface's
 /// copy of this test also lays it out: its layout records are freed too.)

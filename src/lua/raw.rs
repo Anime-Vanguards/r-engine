@@ -3405,6 +3405,15 @@ fn forget(api: &Api, engine: &Engine, garbage: &[InstanceId], signals: &[u32]) -
         }
         api.signals.raw_set(signal as i64 + 1, LuaValue::Nil)?;
     }
+    // (what services.luau kept of them: stubs.rs R.Kept)
+    if let Some(kept) = refs.kept.clone() {
+        for &id in garbage {
+            refs.shows_image.remove(&id);
+            if refs.keeps.remove(&id) {
+                kept.raw_set(id.index as i64 + 1, LuaValue::Nil)?;
+            }
+        }
+    }
     Ok(())
 }
 
