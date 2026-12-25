@@ -270,6 +270,7 @@ impl BootPack {
         for (name, child_idx) in &packed.child_dirs {
             dirs.insert(name.clone(), self.build_scan_node(*child_idx, prefix));
         }
+        let (_, has_init, default_project) = project::scan_entry_flags(&packed.entries);
         ScanNode {
             path: full_path,
             entries: packed.entries.clone(),
@@ -280,6 +281,8 @@ impl BootPack {
             unlisted: packed.unlisted,
             approx_instances: packed.approx_instances,
             meta_files: packed.meta_files,
+            has_init,
+            default_project,
         }
     }
 }
@@ -1275,15 +1278,14 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
     Ok((ActiveGuard { pack }, stats))
 }
 
+// Also held by the Rojo prescan tests: freezing a batch disables scheduling process-wide.
+#[cfg(test)]
+pub(crate) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
-    };
-
-    static TEST_LOCK: Mutex<()> = Mutex::new(());
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     fn temp_dir(name: &str) -> PathBuf {
         static SEQ: AtomicU64 = AtomicU64::new(0);

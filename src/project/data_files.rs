@@ -307,6 +307,7 @@ fn write_strict(value: &jsonc_parser::ast::Value, out: &mut String) {
 /// A JSON file of Rojo's that deserializes into `T` (a meta file, a JSON model, a project): Rojo's `from_slice` (a value
 /// read by [`read_json`], then serde_json's `from_value`: "Invalid JSON structure" when it does not fit).
 pub(crate) fn read_json_as<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    // Read the whole document first: deserializing straight into T skips validation inside ignored fields.
     let value = read_json(bytes)?;
     serde_json::from_value(value).map_err(|error| format!("Invalid JSON structure ({error})"))
 }
