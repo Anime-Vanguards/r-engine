@@ -697,36 +697,55 @@ impl Mesh {
         let reach = tolerance * tolerance;
         let cell = tolerance.abs().max(1e-6);
         let key = |p: Vec3| ((p.x / cell).floor() as i64, (p.y / cell).floor() as i64, (p.z / cell).floor() as i64);
-        let vertices: Vec<(u32, Vec3)> = self.positions.by_slot().map(|(slot, &p)| (slot, p)).collect();
         let mut grid: FxHashMap<(i64, i64, i64), Vec<u32>> = FxHashMap::default();
+        let mut matched = FxHashMap::default();
         let mut targets: Vec<(u32, u32)> = Vec::new();
-        for &(slot, p) in &vertices {
+        for (slot, &p) in self.positions.by_slot() {
+            // A later copy can never improve on the earliest match at this exact position.
+            let bits = p.to_array().map(f32::to_bits);
+            if let Some(&target) = matched.get(&bits) {
+                targets.push((slot, target));
+                continue;
+            }
             let (x, y, z) = key(p);
             let mut found: Option<u32> = None;
             for dx in -1..=1 {
                 for dy in -1..=1 {
                     for dz in -1..=1 {
                         for &other in grid.get(&(x + dx, y + dy, z + dz)).into_iter().flatten() {
+                            // Each cell lists its vertices in increasing slot order.
+                            if found.is_some_and(|first| other >= first) {
+                                break;
+                            }
                             let q = *self.positions.get(other).expect("live");
-                            if (p - q).length_squared() <= reach && found.is_none_or(|first| other < first) {
+                            if (p - q).length_squared() <= reach {
                                 found = Some(other);
+                                break;
                             }
                         }
                     }
                 }
             }
             if let Some(target) = found {
+                matched.insert(bits, target);
                 targets.push((slot, target));
-                for (f, corner) in self.corners_of(slot) {
-                    if let Some(face) = self.faces.get_mut(f) {
-                        face.vertices[corner] = target;
-                    }
-                    self.touch(f, corner);
-                }
             }
             grid.entry((x, y, z)).or_default().push(slot);
         }
+        drop((grid, matched));
         self.faces_moved();
+        // A corner moves only to an earlier slot, whose turn has passed. Each source therefore
+        // still owns exactly its original corners when visited, even along a chain of merges.
+        if !targets.is_empty() && self.faces.count() != 0 {
+            let sources: Vec<_> = targets.iter().map(|&(slot, _)| slot).collect();
+            let corners = self.corners_of_all(&sources);
+            for &(slot, target) in &targets {
+                for &(f, corner) in &corners[&slot] {
+                    self.faces.get_mut(f).expect("live").vertices[corner] = target;
+                    self.touch(f, corner);
+                }
+            }
+        }
         let mut taken: FxHashMap<u32, usize> = FxHashMap::default();
         for &(_, target) in &targets {
             *taken.entry(target).or_default() += 1;
@@ -736,7 +755,7 @@ impl Mesh {
             .filter(|(_, target)| taken[target] >= 2)
             .map(|(slot, target)| (self.positions.id(VERTEX, slot), self.positions.id(VERTEX, target)))
             .collect();
-        (map, vertices.len())
+        (map, self.positions.count())
     }
 
     /// Takes bone `slot` out of every FACS pose (it was removed or made not virtual).
@@ -3688,6 +3707,24 @@ pub(crate) fn test_mesh_bytes(extent: f32, faces: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn merge_vertices_moves_each_corner_one_step_in_slot_order() {
+        let mut mesh = Mesh::default();
+        let [a, b, c, d, e] = [0.0, 0.75, 1.5, 0.75, 1.5].map(|x| mesh.positions.add(Vec3::X * x));
+        let first = mesh.new_face(&[a, b, c]);
+        let f = mesh.faces.add(first);
+        let second = mesh.new_face(&[b, d, e]);
+        let g = mesh.faces.add(second);
+        let (map, compared) = mesh.merge_vertices(1.0);
+        let id = |v| mesh.positions.id(VERTEX, v);
+        assert_eq!(compared, 5);
+        assert_eq!(map, [(id(b), id(a)), (id(c), id(b)), (id(d), id(a)), (id(e), id(b))]);
+        assert_eq!(mesh.corners_of(a), [(g, 1), (f, 1), (g, 0), (f, 0)]);
+        assert_eq!(mesh.corners_of(b), [(g, 2), (f, 2)]);
+        mesh.merge_vertices(1.0);
+        assert_eq!(mesh.corners_of(a), [(f, 2), (g, 2), (g, 1), (f, 1), (g, 0), (f, 0)]);
+    }
 
     /// mlua hands a whole Luau number over as its Integer when it fits one, else as a Number. Its Integer is 64 bits on
     /// most targets but 32 on wasm32 (a browser build), where every id past 2^31 (each EditableMesh id) arrives as a
