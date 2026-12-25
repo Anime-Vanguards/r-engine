@@ -5066,7 +5066,7 @@ fn a_content_keeps_its_object_alive() {
 }
 
 /// An EditableImage's pixels, and which image a property shows, last as long as the instances, not as long as the userdata scripts
-/// read them through (Studio 0.751.0.7511605: with every Luau reference collected, the image of a Content, of an ImageLabel's
+/// read them through (measured, editable_image_kept.luau: with every Luau reference collected, the image of a Content, of an ImageLabel's
 /// ImageContent and of a Decal's TextureContent still reads 255 0 0 255). A later write still reaches what shows the image. The
 /// Content's image read 0 0 0 0 and the ImageLabel's Content had no Object.
 #[test]
@@ -5150,7 +5150,8 @@ fn drawn_pixel(engine: &Rc<Engine>, name: &str, property: &str) -> [u8; 4] {
 }
 
 /// A property set back to its default without its setter shows its EditableImage no more: ResetPropertyToDefault of an ImageLabel's
-/// Image, and the maps ComposeDecalAsync clears. The image's next write leaves it as it is.
+/// Image (measured, editable_image_kept.luau), and the maps ComposeDecalAsync clears (not measured). The image's next write leaves
+/// it as it is.
 #[test]
 fn a_property_put_back_to_its_default_shows_no_editable_image() {
     assert_script(
@@ -5266,6 +5267,32 @@ fn editable_images_are_freed_with_what_shows_them() {
     for index in 1..=30 {
         assert_eq!(drawn_pixel(&engine, &format!("Next{index}"), "Image"), [0, 255, 0, 255], "{index}");
     }
+}
+
+/// 64 MB of pixels in images no script refers to any more make the next frame collect, long before 512 instances are pending or 30
+/// frames have passed: a script that draws new images every frame would hold the pixels of all of them until then.
+#[test]
+fn dropped_editable_images_are_collected_by_their_pixels() {
+    let (lua, engine) = start();
+    let count = || engine.lua.borrow().keeps.len();
+    let drop_images = |images: usize| {
+        held(&lua, &engine);
+        assert_eq!(count(), 0);
+        run(&lua, &engine, &format!(r#"
+            for _ = 1, {images} do
+                local Image = game:GetService("AssetService"):CreateEditableImage({{ Size = Vector2.new(1024, 1024) }})
+                Image:DrawRectangle(Vector2.zero, Image.Size, Color3.new(1, 0, 0), 0, Enum.ImageCombineType.Overwrite)
+            end
+        "#));
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        assert_eq!(count(), images);
+        let wait = engine_lua::raw::frames_before_collect(&engine);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        (wait > 0, count())
+    };
+    assert_eq!(drop_images(4), (true, 4), "16 MB wait");
+    assert_eq!(drop_images(16), (false, 0), "64 MB don't");
 }
 
 /// A UI in the DataModel, every button's handlers capturing the whole tree (the cycle Roblox never

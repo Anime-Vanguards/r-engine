@@ -1,0 +1,9 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server (a Script in ServerScriptService; script identity 2), a new baseplate place, public scripting API, two play tests agree; Studio recording editable-image-kept-2026-12-25
+# captured: 2026-12-25
+references left false
+Content 255 0 0 255
+Label 255 0 0 255
+Decal 255 0 0 255
+ImageLabel reset Image Enum.ContentSourceType.Object uri=nil object=EditableImage reset=Enum.ContentSourceType.None uri=nil object=nil written=Enum.ContentSourceType.None uri=nil object=nil string=
+Decal reset Texture Enum.ContentSourceType.Object uri=nil object=EditableImage reset=Enum.ContentSourceType.None uri=nil object=nil written=Enum.ContentSourceType.None uri=nil object=nil string=
+MeshPart reset TextureID Enum.ContentSourceType.Object uri=nil object=EditableImage reset=Enum.ContentSourceType.None uri=nil object=nil written=Enum.ContentSourceType.None uri=nil object=nil string=

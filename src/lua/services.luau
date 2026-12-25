@@ -517,7 +517,7 @@ local function ImagePixels(Image)
 	local Data = ImageData(Image)
 	if not Data.Pixels then
 		local Width, Height = ImageSize(Image)
-		Data.Pixels = buffer.create(Width * Height * 4)
+		Data.Pixels = buffer.create(Width * Height * 4) R.PixelBytes(Image, Width * Height * 4)
 	end
 	return Data.Pixels
 end
@@ -917,7 +917,7 @@ Method("EditableImage", "Destroy", function(Self)
 	if R.ReleaseEditableImage then R.ReleaseEditableImage(Self) end
 	local Data = ImageData(Self)
 	RawSet(Self, "Size", Vector2.new(1, 1), true)
-	Data.Pixels = nil
+	Data.Pixels = nil R.PixelBytes(Self, 0)
 	Data.Users = nil
 end)
 -- (measured: a rectangle past the image's edge "EditableImage:ReadPixelsBuffer expects position + size to be within EditableImage bounds", WritePixelsBuffer's too, and a buffer of another length than the rectangle's "EditableImage:WritePixelsBuffer expects buffer length to equal size.X * size.Y * 4 bytes")
@@ -1005,7 +1005,7 @@ Method("AssetService", "CreateEditableImageAsync", function(_, Source, Settings)
 	if not Image then return nil end
 	local Data = ImageData(Image)
 	Data.Source = Uri
-	Data.Pixels = Pixels
+	Data.Pixels = Pixels R.PixelBytes(Image, if Pixels then buffer.len(Pixels) else 0)
 	return Image
 end)
 
@@ -1130,7 +1130,7 @@ for ClassName, Properties in IMAGE_CONTENT do
 		end)
 		if not Wrapped[ClassName .. "." .. Sibling] then
 			Wrapped[ClassName .. "." .. Sibling] = true
-			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end)
+			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end, true)
 			R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
 		end
 	end
@@ -3481,7 +3481,7 @@ end
 
 -- Decal.ColorMap is its Texture under another name (derived.rs): a write drops an EditableImage Texture or TextureContent shows, and it
 -- reads "" while one is shown, as Texture does (measured in Roblox 0.747: decal_color_map.luau)
-ContentSetter("Decal", "ColorMap", function(Self, Value) Unshow(Self, "Texture") return Value end)
+ContentSetter("Decal", "ColorMap", function(Self, Value) Unshow(Self, "Texture") return Value end, true)
 R.ContentGetter("Decal", "ColorMap", function(Self, Value) return if ShownImage(Self, "Texture") then "" else Value end)
 -- A clone of an instance one of whose properties shows an EditableImage shows the image too, written or destroyed since, and reads ""
 -- for its string id (measured in Roblox 0.747: an ImageLabel, an ImageButton inside a Frame, a Decal, a MeshPart and a
@@ -4410,7 +4410,7 @@ do
 		Composing[Decal] = nil
 		Decal.TextureContent = Content.none
 		for _, Property in COMPOSED do
-			Unshow(Decal, Property) RawSet(Decal, Property, Content.none, true)
+			Unshow(Decal, Property) RawSet(Decal, Property, Content.none, true) -- (no later write of its image reaches it: not measured)
 		end
 		Extra(Decal).Composed = Kept
 	end)
@@ -5288,7 +5288,7 @@ for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, 
 		end)
 		if not Wrapped[ClassName .. "." .. Sibling] then
 			Wrapped[ClassName .. "." .. Sibling] = true
-			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end)
+			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end, true)
 			R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
 		end
 	end
