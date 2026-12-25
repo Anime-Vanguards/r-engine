@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const FLAGS = [];
+export const OPTIONS = ["r-engine"];
 
 export const SUITES = {
 	ci: { about: "What CI runs on every push and pull request: about a minute on a 4-CPU runner.", workloads: ["batch-cold", "batch-warm", "store-stress", "serve-series", "record", "parity-sample"] },
@@ -24,7 +25,7 @@ export const SUITES = {
 const EXE = process.platform === "win32" ? "r-engine.exe" : "r-engine";
 
 function rEngineBinary(context) {
-	const given = context.args.rEngine || process.env.R_ENGINE_BIN;
+	const given = context.args["r-engine"] || process.env.R_ENGINE_BIN;
 	const binary = path.resolve(given || path.join(context.repo, "target", "release", EXE));
 	if (!fs.existsSync(binary)) throw new Error(`tools/resources: no r-engine at ${binary} (cargo build --release, or pass --r-engine <exe>)`);
 	return binary;
@@ -174,7 +175,10 @@ export function sampled(names, size) {
 	return ranked.slice(0, size).map(entry => entry.name).sort();
 }
 
-// `node tools/parity/run.mjs` over the `sample` probes `sampled` picks (all of them when `sample` is not given)
+// `node tools/parity/run.mjs` over the `sample` probes `sampled` picks (all of them when `sample` is not given).
+// Against the baseline a probe whose answer differs fails the run. Where two builds are compared (--compare none for the first,
+// its run file for the second) both run this checkout's probes, and one of them need not give an answer the other's change
+// brought: a difference there leaves the figures good, and says nothing about them. Every probe has to have run either way.
 function parityWorkload({ id, title, about, sample }) {
 	return {
 		id, title, about,
@@ -185,7 +189,18 @@ function parityWorkload({ id, title, about, sample }) {
 			fs.mkdirSync(state, { recursive: true });
 			const probes = fs.readdirSync(path.join(context.repo, "tools", "parity", "probes")).filter(name => name.endsWith(".luau")).map(name => name.slice(0, -5)).sort();
 			const chosen = sample ? sampled(probes, sample) : [];
-			return { argv: [context.node, path.join(context.repo, "tools", "parity", "run.mjs"), ...chosen, "--r-engine", rEngine], cwd: context.repo, folders: folders(context, id, state), env: { R_INTERFACE_STATE_DIR: state } };
+			return {
+				argv: [context.node, path.join(context.repo, "tools", "parity", "run.mjs"), ...chosen, "--r-engine", rEngine], cwd: context.repo,
+				folders: folders(context, id, state), env: { R_INTERFACE_STATE_DIR: state }, log: path.join(context.work, id, "command.log"),
+				acceptExit: (context.args.compare || "baseline") === "baseline" ? [0] : [0, 1],
+			};
+		},
+		// (run.mjs prints a row a probe, its status second, and a total when all of them have run)
+		verify(prepared) {
+			const log = fs.readFileSync(prepared.log, "utf8");
+			if (!/^total\s/m.test(log)) return "the probes did not run to the end";
+			const failed = log.match(/^\S+ +error /gm)?.length;
+			return failed ? `${failed} probes did not run to their end` : null;
 		},
 	};
 }

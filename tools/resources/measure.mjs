@@ -45,6 +45,10 @@ const BASELINE = path.join(HERE, "baseline.json");
 // A service or worker that has just exited can hold a handle in the run's folder for a few ms more on Windows (EBUSY,
 // EPERM): its removal is tried again
 const REMOVE_WORK = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 };
+// The options: FLAGS stand alone, OPTIONS take a value, and suite.mjs names this repository's own. Any other is an error: one
+// that did nothing would leave a measurement of something else than was asked for
+const FLAGS = ["list", "keep", "write-baseline", "run", ...suite.FLAGS];
+const OPTIONS = ["suite", "workload", "compare", "repeat", "out", "summary", "history", "work", "from", "cpus", "where", "check", "watch", "tools", ...suite.OPTIONS];
 
 function parseArgs(argv) {
 	const args = { watch: [], rest: null };
@@ -56,7 +60,8 @@ function parseArgs(argv) {
 		}
 		if (!arg.startsWith("--")) throw usage(`unexpected argument ${arg}`);
 		const [key, inline] = arg.slice(2).split(/=(.*)/s);
-		const flag = ["list", "keep", "write-baseline", "run"].includes(key) || suite.FLAGS?.includes(key);
+		const flag = FLAGS.includes(key);
+		if (!flag && !OPTIONS.includes(key)) throw usage(`unknown option --${key}`);
 		const value = flag ? true : inline ?? argv[++i];
 		if (value === undefined) throw usage(`--${key} needs a value`);
 		if (key === "watch") args.watch.push(value);

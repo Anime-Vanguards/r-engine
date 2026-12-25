@@ -261,6 +261,58 @@ test("the parity sample keeps its size as probes are added: a new probe moves at
 	assert.deepEqual(sampled(["b", "a"], 23), ["a", "b"], "fewer probes than the size: all of them");
 });
 
+test("--r-engine names the build that is measured, and an option the tool does not have is an error", () => {
+	const dir = temp("options");
+	const exe = path.join(dir, "another-build.exe");
+	const measured = (...args) => spawnSync(process.execPath, [path.join(HERE, "measure.mjs"), ...args], { encoding: "utf8", windowsHide: true });
+	const files = ["--out", path.join(dir, "run.json"), "--work", path.join(dir, "work")];
+	try {
+		// (no such file: the run stops at the build it was to measure, whatever target/release holds)
+		for (const args of [
+			["--suite", "ci", "--r-engine", exe, ...files, "--history", path.join(dir, "history.jsonl"), "--summary", path.join(dir, "summary.md")],
+			["--suite", "ci", "--r-engine", exe, "--compare", "none", "--repeat", "3", ...files, "--keep"],
+			["--workload", "parity-sample", `--r-engine=${exe}`, ...files],
+		]) {
+			const run = measured(...args);
+			assert.equal(run.status, 1, run.stderr);
+			assert.ok(run.stderr.includes(`no r-engine at ${exe} `), run.stderr);
+		}
+		for (const option of ["--rEngine", "--engine", "--repeats"]) {
+			const run = measured("--suite", "ci", option, exe, ...files);
+			assert.equal(run.status, 2, run.stderr);
+			assert.ok(run.stderr.startsWith(`unknown option ${option}\n`), run.stderr);
+		}
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a probe's answer fails the parity workload against the baseline, not where two builds are compared; a probe that did not run always does", () => {
+	const dir = temp("parity");
+	const repo = path.resolve(HERE, "..", "..");
+	const parity = workloads().find(workload => workload.id === "parity-sample");
+	const prepared = compare => parity.prepare({ repo, work: dir, node: process.execPath, args: { "r-engine": process.execPath, compare } });
+	try {
+		assert.deepEqual([undefined, "baseline", "none", "../before.json"].map(compare => prepared(compare).acceptExit), [[0], [0], [0, 1], [0, 1]]);
+		// what run.mjs prints of the sample's first probe with an engine that does not run (node, here), and the same table of one
+		// whose answer differs
+		const run = prepared("none");
+		const [, script, probe] = run.argv;
+		const table = spawnSync(process.execPath, [script, probe, "--r-engine", process.execPath], { encoding: "utf8", windowsHide: true });
+		assert.equal(table.status, 1, table.stderr);
+		fs.mkdirSync(path.dirname(run.log), { recursive: true });
+		const verdict = text => {
+			fs.writeFileSync(run.log, text);
+			return parity.verify(run);
+		};
+		assert.equal(verdict(table.stdout), "1 probes did not run to their end");
+		assert.equal(verdict(table.stdout.replace(/^(\S+ +)error /m, "$1diff  ")), null);
+		assert.equal(verdict(table.stdout.replace(/^total[^]*/m, "")), "the probes did not run to the end");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("a measured process tree reports its processes, the data they wrote and their memory", { skip: !["win32", "linux"].includes(process.platform) }, async () => {
 	const dir = temp("tree");
 	const script = path.join(dir, "tree.mjs");
