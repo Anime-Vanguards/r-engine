@@ -118,6 +118,7 @@ pub mod animation {
 pub mod record {
     pub use r_engine::record::*;
     pub use r_engine::record::encode::to_json;
+    pub use r_engine::world::frame;
     pub(crate) mod tests;
     pub(crate) mod sound_log_tests;
     pub(crate) mod stream_tests;

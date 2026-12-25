@@ -408,7 +408,8 @@ pub struct Record {
     class_name: String,
     /// The copy's name in the scene (unique among its siblings)
     name: String,
-    path: String,
+    #[doc(hidden)]
+    pub path: String,
     parent: Option<usize>,
     appear: u32,
     visibility: Visibility,
@@ -431,7 +432,8 @@ pub struct Record {
     /// Its instance references the file holds (a beam's attachments, a model's PrimaryPart, a GUI's
     /// Adornee), as last recorded, and their changes after it appeared: (frame, property, the instance
     /// it then names), set actions naming that instance's path or none
-    refs: Vec<(NameId, Option<InstanceId>)>,
+    #[doc(hidden)]
+    pub refs: Vec<(NameId, Option<InstanceId>)>,
     ref_changes: Vec<(u32, NameId, Option<InstanceId>)>,
     /// World CFrame at appearance (parts, attachments) and over time
     rest: Option<Affine3A>,
@@ -465,7 +467,7 @@ pub struct Record {
 /// (none when nothing the scene holds) at each frame one changes.
 struct PlayerTrack {
     record: usize,
-    refs: [Vec<(u32, Option<usize>)>; 2],
+    pub refs: [Vec<(u32, Option<usize>)>; 2],
 }
 
 /// The sound log's version (events.json `soundVersion`): 2, a row per change of what a mixer plays ([`SoundRow`]); a sidecar
@@ -491,7 +493,8 @@ pub enum SoundEvent {
 
 impl SoundEvent {
     #[inline]
-    fn as_str(self) -> &'static str {
+    #[doc(hidden)]
+    pub fn as_str(self) -> &'static str {
         match self {
             SoundEvent::Play => "play",
             SoundEvent::Resume => "resume",
@@ -616,7 +619,8 @@ pub enum EmitterKind {
 
 impl EmitterKind {
     #[inline]
-    const fn as_str(self) -> &'static str {
+    #[doc(hidden)]
+    pub const fn as_str(self) -> &'static str {
         match self {
             EmitterKind::None => "",
             EmitterKind::BasePart => "BasePart",
@@ -736,7 +740,7 @@ pub struct SoundRowSer<'a>(#[doc(hidden)] pub &'a SoundRow, #[doc(hidden)] pub &
 
 struct EmitterSer<'a> {
     kind: &'static str,
-    path: &'a str,
+    pub path: &'a str,
     position: [f64; 3],
 }
 
@@ -1009,7 +1013,8 @@ pub struct Records {
 impl Records {
     const BLOCK: usize = 1024;
 
-    fn len(&self) -> usize {
+    #[doc(hidden)]
+    pub fn len(&self) -> usize {
         self.blocks.last().map_or(0, |last| (self.blocks.len() - 1) * Self::BLOCK + last.len())
     }
 
@@ -6732,7 +6737,7 @@ pub struct TweenKey<'a> {
 #[derive(Serialize)]
 struct TweenTrack<'a> {
     keys: &'a [TweenKey<'a>],
-    property: &'a str,
+    pub property: &'a str,
     target: &'a str,
 }
 
