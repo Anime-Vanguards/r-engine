@@ -11,6 +11,10 @@ local function Show(Label, Function)
 end
 -- a character of the local player's, made here: a Humanoid, a HumanoidRootPart, a Head, a Torso and a right arm
 local Player = game:GetService("Players").LocalPlayer
+if not Player then
+	print("no local player")
+	return
+end
 local function Rig()
 	local Model = Instance.new("Model")
 	Model.Name = "DocsRig"

@@ -9,7 +9,12 @@ local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
 local Registry = game:GetService("SharedTableRegistry")
 -- (the workers are LocalScripts in the player's PlayerScripts, where a client runs them: a game script may not write RunContext)
-local Home = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
+local Player = game:GetService("Players").LocalPlayer
+if not Player then
+	print("no local player")
+	return
+end
+local Home = Player:WaitForChild("PlayerScripts")
 local HomeName = Home:GetFullName()
 local function Plain(Text)
 	local Start, Finish = string.find(Text, HomeName, 1, true)

@@ -4,7 +4,12 @@
 -- argument checks against the refusal to wait (CreateEditableMeshAsync given nothing and a table). Only identity 4 may write
 -- Source: the worker is a clone of the place's template (P.script), a LocalScript in an Actor in the player's PlayerScripts,
 -- and logs through a SharedTable.
-local Home = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
+local Player = game:GetService("Players").LocalPlayer
+if not Player then
+	print("no local player")
+	return
+end
+local Home = Player:WaitForChild("PlayerScripts")
 local Shared = SharedTable.new()
 game:GetService("SharedTableRegistry"):SetSharedTable("ParityParallelYield", Shared)
 Shared.N = 0

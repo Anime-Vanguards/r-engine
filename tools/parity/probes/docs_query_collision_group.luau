@@ -1,10 +1,16 @@
 -- The CollisionGroup of RaycastParams and OverlapParams (https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams#CollisionGroup):
 -- a query with none set runs as the Default group and skips parts in a group set not to collide with Default; a query in
 -- that group hits its own group (groups collide by default) and skips Default; once the group is set not to collide with
--- itself the query hits nothing. Checked as a server script (the docs say nothing of a client registering groups). Two
+-- itself the query hits nothing. Checked as a server script (a client may not register groups, says so and stops). Two
 -- anchored boxes stacked under a downward ray and inside one query box; the scene is 256 studs out.
 local Group = "DocsQueryGhost"
-workspace:RegisterCollisionGroup(Group)
+local Registered, Refusal = pcall(function()
+	workspace:RegisterCollisionGroup(Group)
+end)
+if not Registered then
+	print("register error " .. P.err(Refusal))
+	return
+end
 workspace:CollisionGroupSetCollidable(Group, "Default", false)
 local Root = Instance.new("Folder")
 Root.Name = "DocsQueryCollisionGroup"

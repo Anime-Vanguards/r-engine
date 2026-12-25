@@ -2,7 +2,12 @@
 -- a game script may clear and register them, and what a call refuses; reading the lists and connecting the Registered events
 -- are Roblox's own code's (RobloxScript).
 P.sync()
-local PlayerScripts = game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
+local Player = game:GetService("Players").LocalPlayer
+if not Player then
+	print("no local player")
+	return
+end
+local PlayerScripts = Player:WaitForChild("PlayerScripts")
 local KINDS = {
 	{ "ComputerCameraMovementMode", { "Follow", "Classic", "Follow", "Default", "CameraToggle" } },
 	{ "ComputerMovementMode", { "KeyboardMouse", "ClickToMove", "KeyboardMouse" } },
