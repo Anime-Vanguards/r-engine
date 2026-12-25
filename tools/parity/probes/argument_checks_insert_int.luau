@@ -1,6 +1,6 @@
 -- What an int parameter of a method that yields takes (InsertService:GetFreeDecals' page), as argument_checks.luau asks of the other
--- parameter types: an accepted value is shown by the first argument's error. In a probe of its own, as a Studio recording names no
--- InsertService. Nothing runs.
+-- parameter types: an accepted value is shown by the first argument's error. Then the text of a number, and a thread that cannot
+-- yield. In a probe of its own, as a Studio recording names no InsertService. Nothing runs.
 local Inserts, Part = game:GetService("InsertService"), Instance.new("Part")
 local Values = {
 	{ "nil", function() return nil end },
@@ -75,3 +75,12 @@ end
 for _, Result in Order do
 	print("int yields: " .. Result .. " <- " .. table.concat(Groups[Result], "  "))
 end
+
+-- the text of a number (argument_checks.luau has the same texts for the other number types)
+for _, Value in { "-5", "+5", "5.", ".5", ".", "-", "+", "e5", "5e", "5e+", "inf", "infx", "Infinity", "nanx", "1e400", "0x", "0xg", "0x.8", "0b1", "5 5", "5x", "x5", "\t5", "5\0", "5\0x", "\0", " ", "1_000", "-0x10", "0x1p4", "0x1p", "0x1P-2z", "- 5", "--5", "1,5" } do
+	print(`text {(string.gsub(Value, "[%z\t]", "?"))}: {P.try(Inserts.GetFreeDecals, Inserts, nil, Value)}`)
+end
+-- where the thread cannot yield
+print("still list: " .. P.try(function()
+	return setmetatable({}, { __index = function() return Inserts:GetFreeDecals() end }).x
+end))

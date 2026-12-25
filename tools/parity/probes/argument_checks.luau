@@ -1,7 +1,7 @@
 -- How a client checks the arguments of a reflected method before the method does anything, on methods r-engine does not emulate: what each
 -- parameter type takes, nil and no argument, the order, what a table's copy raises, what a string parameter warns about, self, and a
 -- thread that cannot yield. An accepted value is shown by another parameter's error (the one before it is given what no cast takes), so
--- nothing runs.
+-- nothing runs. (An int parameter of a method that yields, InsertService's: argument_checks_insert_int.luau)
 local LogService = game:GetService("LogService")
 local function Service(Name)
 	return game:GetService(Name)
@@ -18,6 +18,13 @@ end)
 local function Text(Method, ...)
 	local Ok, Message = pcall(Method, ...)
 	return if Ok then "ran" else tostring(Message)
+end
+-- one case: an error of its own (a method the engine lacks) is its line, and the next case still runs
+local function Case(Label, Run)
+	local Ok, Message = pcall(Run)
+	if not Ok then
+		print(Label .. " error " .. P.err(Message))
+	end
 end
 local Values = {
 	{ "nil", function() return nil end },
@@ -140,16 +147,19 @@ Kinds("more than it takes", Humanoid, "AddCustomStatus", 2, { nil, nil, n = 2 })
 -- the text of a number
 for _, Value in { "-5", "+5", "5.", ".5", ".", "-", "+", "e5", "5e", "5e+", "inf", "infx", "Infinity", "nanx", "1e400", "0x", "0xg", "0x.8", "0b1", "5 5", "5x", "x5", "\t5", "5\0", "5\0x", "\0", " ", "1_000", "-0x10", "0x1p4", "0x1p", "0x1P-2z", "- 5", "--5", "1,5" } do
 	local Shown = string.gsub(Value, "[%z\t]", "?")
-	print(`text {Shown}: int {Text(Analytics.FireInGameEconomyEvent, Analytics, 5, "a", Enum.AnalyticsEconomyAction.Spend, nil, Value, "c")}`
-		.. ` | float {Text(Filter.GetGainAt, Filter, Value)} | int yields {Text(Inserts.GetFreeDecals, Inserts, nil, Value)}`
-		.. ` | int64 {Text(Market.PromptBundlePurchase, Market, 5, Value)}`)
+	Case(`text {Shown}:`, function()
+		print(`text {Shown}: int {Text(Analytics.FireInGameEconomyEvent, Analytics, 5, "a", Enum.AnalyticsEconomyAction.Spend, nil, Value, "c")}`
+			.. ` | float {Text(Filter.GetGainAt, Filter, Value)} | int64 {Text(Market.PromptBundlePurchase, Market, 5, Value)}`)
+	end)
 end
 
 -- the text of a datatype
 for _, Value in { "1", "1,2", "1;2", "1 2", ",", "1,2,3", "1,2;3", "a,b,c", ",,", "1|2|3", "0,0,0", "0,0,0,0", "{0, 0}, {0, 0}", "0;0;0;0", "#ff0000", "#gg0000", "# ff000", "#fff", "#ff00000", "ff0000", "0xff0000", "Really red", "Arial", "" } do
-	print(`text {Value}: Vector3 {Text(Dragger.MouseDown, Dragger, 5, Value, {})} | Vector3int16 {Text(workspace.Terrain.PasteRegion, workspace.Terrain, 5, Value, true)}`
-		.. ` | Color3 {Text(workspace.Terrain.SetMaterialColor, workspace.Terrain, "no such item", Value)} | Color3 yields {Text(Creation.PromptCreateMakeupAsync, Creation, 5, 5, Value)}`
-		.. ` | UDim2 {Text(Service("ContextActionService").SetPosition, Service("ContextActionService"), nil, Value)} | CFrame {Text(Sensor.EvaluateAsync, Sensor, 5, 5, Value)}`)
+	Case(`text {Value}:`, function()
+		print(`text {Value}: Vector3 {Text(Dragger.MouseDown, Dragger, 5, Value, {})} | Vector3int16 {Text(workspace.Terrain.PasteRegion, workspace.Terrain, 5, Value, true)}`
+			.. ` | Color3 {Text(workspace.Terrain.SetMaterialColor, workspace.Terrain, "no such item", Value)} | Color3 yields {Text(Creation.PromptCreateMakeupAsync, Creation, 5, 5, Value)}`
+			.. ` | UDim2 {Text(Service("ContextActionService").SetPosition, Service("ContextActionService"), nil, Value)} | CFrame {Text(Sensor.EvaluateAsync, Sensor, 5, 5, Value)}`)
+	end)
 end
 
 -- a table's copy
@@ -171,52 +181,69 @@ local Tables = {
 	{ "userdata within", { a = newproxy(), b = coroutine.create(print) } },
 }
 for _, Entry in Tables do
-	print(`copy {Entry[1]}: Variant {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Entry[2])} | Dictionary {Text(Avatars.PromptCreateOutfit, Avatars, 5, {}, Entry[2])}`
-		.. ` | Object {Text(Humanoid.EquipTool, Humanoid, Entry[2])} | string {Text(Analytics.FireEvent, Analytics, nil, Entry[2])}`
-		.. ` | Tuple {Text(Chat.InvokeChatCallback, Chat, 5, Entry[2])} | Objects {Text(Dragger.MouseDown, Dragger, nil, 5, Entry[2])}`)
+	Case(`copy {Entry[1]}:`, function()
+		print(`copy {Entry[1]}: Variant {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Entry[2])} | Dictionary {Text(Avatars.PromptCreateOutfit, Avatars, 5, {}, Entry[2])}`
+			.. ` | Object {Text(Humanoid.EquipTool, Humanoid, Entry[2])} | string {Text(Analytics.FireEvent, Analytics, nil, Entry[2])}`
+			.. ` | Tuple {Text(Chat.InvokeChatCallback, Chat, 5, Entry[2])} | Objects {Text(Dragger.MouseDown, Dragger, nil, 5, Entry[2])}`)
+	end)
 end
 for _, Depth in { 294, 295, 296, 297, 298, 299, 300 } do
 	local Deep = {}
 	for _ = 2, Depth do
 		Deep = { Deep }
 	end
-	print(`deep {Depth}: {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Deep)} | {Text(Humanoid.EquipTool, Humanoid, Deep)}`)
+	Case(`deep {Depth}:`, function()
+		print(`deep {Depth}: {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Deep)} | {Text(Humanoid.EquipTool, Humanoid, Deep)}`)
+	end)
 end
 for _, Depth in { 147, 148, 149, 150 } do
 	local Deep = {}
 	for _ = 2, Depth do
 		Deep = { a = Deep }
 	end
-	print(`deep dictionary {Depth}: {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Deep)} | {Text(Humanoid.EquipTool, Humanoid, Deep)}`)
+	Case(`deep dictionary {Depth}:`, function()
+		print(`deep dictionary {Depth}: {Text(Analytics.FireCustomEvent, Analytics, nil, nil, Deep)} | {Text(Humanoid.EquipTool, Humanoid, Deep)}`)
+	end)
 end
 
 -- the order: the last first, a string's warning among them, and nothing looked at past the first that fails
-local function Ordered(Label, Method, Object, ...)
-	table.clear(Warned)
-	local Result = Text(Method, Object, ...)
-	task.wait()
-	print(`order {Label}: {Result} [{table.concat(Warned, " / ")}]`)
+local function Ordered(Label, Object, Name, ...)
+	local Arguments = table.pack(...)
+	Case(`order {Label}:`, function()
+		table.clear(Warned)
+		local Result = Text(Object[Name], Object, table.unpack(Arguments, 1, Arguments.n))
+		task.wait()
+		print(`order {Label}: {Result} [{table.concat(Warned, " / ")}]`)
+	end)
 end
-Ordered("two strings", Analytics.FirePlayerProgressionEvent, Analytics, 5, {}, "no such item")
-Ordered("warned then cast", Analytics.FirePlayerProgressionEvent, Analytics, 5, {}, 0)
-Ordered("none past the error", Analytics.FireInGameEconomyEvent, Analytics, 5, {}, "x", {}, "x", {})
-Ordered("all strings", Analytics.FireInGameEconomyEvent, Analytics, 5, {}, 0, Vector3.one, 1, Part)
-Ordered("missing after a warning", Analytics.FireInGameEconomyEvent, Analytics, 5, {}, 0, nil, 1, Part)
-Ordered("optional ones left out", Analytics.FireCustomEvent, Analytics, 5, "a")
-Ordered("optional ones nil", Analytics.FireCustomEvent, Analytics, 5, "a", nil)
-Ordered("past the last", Humanoid.AddAccessory, Humanoid, 5, { [true] = 1 })
-Ordered("a tuple's last first", Chat.InvokeChatCallback, Chat, 5, Cycle, { [true] = 1 })
+Ordered("two strings", Analytics, "FirePlayerProgressionEvent", 5, {}, "no such item")
+Ordered("warned then cast", Analytics, "FirePlayerProgressionEvent", 5, {}, 0)
+Ordered("none past the error", Analytics, "FireInGameEconomyEvent", 5, {}, "x", {}, "x", {})
+Ordered("all strings", Analytics, "FireInGameEconomyEvent", 5, {}, 0, Vector3.one, 1, Part)
+Ordered("missing after a warning", Analytics, "FireInGameEconomyEvent", 5, {}, 0, nil, 1, Part)
+Ordered("optional ones left out", Analytics, "FireCustomEvent", 5, "a")
+Ordered("optional ones nil", Analytics, "FireCustomEvent", 5, "a", nil)
+Ordered("past the last", Humanoid, "AddAccessory", 5, { [true] = 1 })
+Ordered("a tuple's last first", Chat, "InvokeChatCallback", 5, Cycle, { [true] = 1 })
 
 -- nil itself, no argument, and an Instance of another class
-for _, Case in { { "EquipTool", Humanoid.EquipTool, Humanoid }, { "OpenShop", Market.OpenShop, Market }, { "GetAudibilityFor", Instance.new("AudioEmitter").GetAudibilityFor, Instance.new("AudioEmitter") } } do
-	print(`object {Case[1]}: none {Text(Case[2], Case[3])} | nil {Text(Case[2], Case[3], nil)} | number {Text(Case[2], Case[3], 5)}`)
+for _, Entry in { { "EquipTool", Humanoid }, { "OpenShop", Market }, { "GetAudibilityFor", Instance.new("AudioEmitter") } } do
+	local Name, Object = Entry[1], Entry[2]
+	Case(`object {Name}:`, function()
+		print(`object {Name}: none {Text(Object[Name], Object)} | nil {Text(Object[Name], Object, nil)} | number {Text(Object[Name], Object, 5)}`)
+	end)
 end
-print("object yields: none " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation) .. " | nil " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation, nil)
-	.. " | Part " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation, Part))
+Case("object yields:", function()
+	print("object yields: none " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation) .. " | nil " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation, nil)
+		.. " | Part " .. Text(Creation.PrepareAvatarForPreviewAsync, Creation, Part))
+end)
 
 -- self, checked before the arguments
-for _, Case in { { "EquipTool", Humanoid.EquipTool }, { "AwardBadgeAsync", Badges.AwardBadgeAsync }, { "UnequipTools", Humanoid.UnequipTools }, { "GetBodyPartR15", Humanoid.GetBodyPartR15 } } do
-	print(`self {Case[1]}: none {Text(Case[2])} | nil {Text(Case[2], nil, 5)} | number {Text(Case[2], 5, 5)} | another class {Text(Case[2], workspace, 5)}`)
+for _, Entry in { { "EquipTool", Humanoid }, { "AwardBadgeAsync", Badges }, { "UnequipTools", Humanoid }, { "GetBodyPartR15", Humanoid } } do
+	local Name, Object = Entry[1], Entry[2]
+	Case(`self {Name}:`, function()
+		print(`self {Name}: none {Text(Object[Name])} | nil {Text(Object[Name], nil, 5)} | number {Text(Object[Name], 5, 5)} | another class {Text(Object[Name], workspace, 5)}`)
+	end)
 end
 
 -- `:` calls, lower-case names, and a thread that cannot yield
@@ -231,5 +258,4 @@ local function Still(Function)
 end
 print("still none: " .. Still(function() return Badges:AwardBadgeAsync() end))
 print("still cast: " .. Still(function() return Badges:AwardBadgeAsync({}, 1) end))
-print("still list: " .. Still(function() return Inserts:GetFreeDecals() end))
 Listener:Disconnect()
