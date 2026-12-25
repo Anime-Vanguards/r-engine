@@ -367,3 +367,174 @@ end
     assert_eq!(lines[3], "3.0 print xpcall true 2");
     assert_eq!(lines[4], "3.0 print argument false invalid argument #1 to 'wait' (number expected, got string)");
 }
+
+/// Unanchored CanCollide=true parts (including one with stored velocity) and a CanCollide=false part held by a BodyVelocity stay
+/// stationary without joints: Context.Advance skips idle spans across timer flips, ResetPropertyToDefault, paused flight, ancestor
+/// moves to a WorldModel inside Workspace (requiring `left_flight` cleanup on re-entry), anchoring, and mover removal, matching
+/// stepping every frame. Fails before the skip-boundary inert proof (`skipped == 0`).
+const STATIONARY_LOOSE: &str = r#"
+return function(Context)
+	local Folder = Instance.new("Folder")
+	local Part
+	for Index = 1, 32 do
+		Part = Instance.new("Part")
+		Part.Position = Vector3.new(Index * 10, 100, 0)
+		Part.Anchored = false
+		Part.CanCollide = true
+		Part.Parent = Folder
+	end
+	local Fast = Instance.new("Part")
+	Fast.Position = Vector3.new(0, 120, 0)
+	Fast.Anchored = false
+	Fast.CanCollide = true
+	Fast.AssemblyLinearVelocity = Vector3.new(12, 0, 0)
+	Fast.Parent = Folder
+	local Held = Instance.new("Part")
+	Held.Position = Vector3.new(0, 140, 0)
+	Held.Anchored = false
+	Held.CanCollide = false
+	local Mover = Instance.new("BodyVelocity")
+	Mover.Parent = Held
+	Held.Parent = Folder
+	Folder.Parent = workspace
+	local World = Instance.new("WorldModel")
+	World.Parent = workspace
+	local function Snap(Label)
+		Clocks(string.format("%s %.9f %.9f %.9f %.9f", Label, Part.Position.Y, Part.AssemblyLinearVelocity.Y, Fast.Position.X, Held.Position.Y))
+	end
+	task.delay(200, function()
+		Snap("held")
+		assert(Part.Position.Y == 100 and Fast.Position.X == 0 and Held.Position.Y == 140)
+		Part.CanCollide = false
+	end)
+	task.delay(200.25, function()
+		Snap("fall")
+		assert(Part.Position.Y < 100)
+		Part:ResetPropertyToDefault("CanCollide")
+	end)
+	task.delay(300, function()
+		Snap("worldmodel-before")
+		Folder.Parent = World
+	end)
+	task.delay(310, function()
+		Snap("worldmodel-after")
+		Part.CanCollide = false
+		Folder.Parent = workspace
+	end)
+	task.delay(310.25, function()
+		Snap("reentered")
+		Part.Anchored = true
+	end)
+	task.delay(400, function()
+		Snap("mover-before")
+		assert(Held.Position.Y == 140)
+		Mover.Parent = nil
+	end)
+	task.delay(400.25, function()
+		Snap("mover-fell")
+		assert(Held.Position.Y < 140)
+		Held.Anchored = true
+	end)
+	Clocks(string.format("advanced %.17g %.9f %.9f %.9f", Advance(600), Part.Position.Y, Fast.Position.X, Held.Position.Y))
+end
+"#;
+
+#[test]
+fn advance_skips_with_stationary_loose_parts() {
+    assert_advance_matches_wait("stationary-loose", STATIONARY_LOOSE);
+}
+
+/// Direct boundary checks on `scheduler::frame_idle`, `scheduler::skip_idle`, and `world::gravity::loose_inert` without
+/// `record::run`'s quiet gate: stationary loose parts pass (fails before fix), while zero-G active flight, pending `gone` /
+/// `left_flight` cleanup, mover removal, pending impulses, collection-due frames, next-frame timers, and rigid joints reject.
+#[test]
+fn frame_idle_checks_loose_inert_timers_collect_and_joints() {
+    let engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    crate::lua::start(&lua, &engine).expect("start");
+    let advance = crate::lua::globals::advance(&lua, &engine, |_| true).unwrap();
+    let globals = engine.lua.borrow().shared.clone().unwrap();
+    let run = |code: &str| {
+        let chunk = lua.load(code).set_environment(globals.clone()).into_function().unwrap();
+        let call = crate::lua::globals::call(&lua, &engine, chunk, LuaMultiValue::new()).unwrap();
+        assert!(matches!(call.outcome().unwrap(), crate::lua::globals::CallOutcome::Finished(_)), "script failed: {code}");
+    };
+    let harness = lua.load("local Advance = ... Advance(60)").set_environment(globals.clone()).into_function().unwrap();
+    crate::lua::globals::call(&lua, &engine, harness, LuaMultiValue::from_iter([LuaValue::Function(advance)])).unwrap();
+    run(r#"
+local Folder = Instance.new("Folder"); Folder.Name = "F"
+local Part = Instance.new("Part"); Part.Name = "P"; Part.Anchored = false; Part.CanCollide = true; Part.Parent = Folder
+local Held = Instance.new("Part"); Held.Name = "H"; Held.Anchored = false; Held.CanCollide = false
+local Mover = Instance.new("BodyVelocity"); Mover.Name = "M"; Mover.Parent = Held
+local Attached = Instance.new("Part"); Attached.Name = "A"; Attached.Anchored = false; Attached.CanCollide = false
+local Attach = Instance.new("Attachment"); Attach.Name = "At"; Attach.Parent = Attached
+local SubMover = Instance.new("BodyVelocity"); SubMover.Name = "M"; SubMover.Parent = Attach
+Held.Parent = Folder; Attached.Parent = Folder; Folder.Parent = workspace
+local World = Instance.new("WorldModel"); World.Name = "W"; World.Parent = workspace
+"#);
+    let inert = || crate::world::gravity::loose_inert(&engine.state.borrow(), &engine);
+
+    scheduler::run_until(&lua, &engine, 0.2).unwrap();
+    let before = crate::lua::raw::frames_before_collect(&engine);
+    assert!(before > 0 && before < 30);
+    assert_eq!(scheduler::frame_idle(&engine), Some(before));
+
+    // Collection-due frame rejects without skipping, then recovers once collection steps.
+    crate::lua::raw::skip_collect_frames(&engine, before);
+    assert_eq!(crate::lua::raw::frames_before_collect(&engine), 0);
+    assert!(scheduler::frame_idle(&engine).is_none());
+    assert_eq!(scheduler::skip_idle(&lua, &engine, [1.0 / 60.0]), 0);
+    scheduler::step(&lua, &engine, None).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_some());
+
+    // Zero-gravity active flight rejects both before and after stepping, while paused flight is inert.
+    run("workspace.Gravity = 0; workspace.F.P.CanCollide = false");
+    assert!(!inert());
+    scheduler::run_until(&lua, &engine, 0.4).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_none());
+    assert!(!inert());
+    run("workspace.F.P.CanCollide = true");
+    scheduler::run_until(&lua, &engine, 0.6).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_some());
+
+    // Ancestor moves out of Workspace / into WorldModel, anchoring, and mover removal reject immediately.
+    for (mutate, restore) in [
+        ("workspace.F.Parent = game:GetService('ReplicatedStorage')", "game:GetService('ReplicatedStorage').F.Parent = workspace"),
+        ("workspace.F.Parent = workspace.W", "workspace.W.F.Parent = workspace"),
+        ("workspace.F.P.Anchored = true", "workspace.F.P.Anchored = false"),
+        ("workspace.F.H.M.Parent = game:GetService('ReplicatedStorage')", "game:GetService('ReplicatedStorage').M.Parent = workspace.F.H"),
+        ("workspace.F.A.At.M.Parent = game:GetService('ReplicatedStorage')", "game:GetService('ReplicatedStorage').M.Parent = workspace.F.A.At"),
+    ] {
+        run(mutate);
+        assert!(!inert(), "must reject: {mutate}");
+        scheduler::step(&lua, &engine, None).unwrap();
+        run(restore);
+        scheduler::step(&lua, &engine, None).unwrap();
+        assert!(inert(), "must recover after: {restore}");
+    }
+    crate::lua::raw::collect(&lua, &engine).unwrap();
+
+    // Pending impulse rejects until consumed; next-frame timer rejects in skip_idle while frame_idle stays Some.
+    run("workspace.F.P:ApplyImpulse(Vector3.new(0, 10, 0))");
+    assert!(!inert());
+    scheduler::run_until(&lua, &engine, 0.8).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_none());
+    run("workspace.F.P.CanCollide = false");
+    scheduler::step(&lua, &engine, None).unwrap();
+    run("workspace.F.P.CanCollide = true");
+    scheduler::run_until(&lua, &engine, 1.0).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_some());
+
+    run("task.delay(0.25, function() end)");
+    scheduler::run_until(&lua, &engine, 1.05).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_some());
+    assert_eq!(scheduler::skip_idle(&lua, &engine, []), 0);
+    assert_eq!(scheduler::skip_idle(&lua, &engine, [0.5]), 0);
+    assert_eq!(scheduler::skip_idle(&lua, &engine, [1.0 / 60.0]), 1);
+
+    // Creating a rigid joint disables the zero-joint loose-inert fast path.
+    run("local w = Instance.new('WeldConstraint'); w.Parent = workspace.F.P");
+    assert!(!inert());
+    scheduler::run_until(&lua, &engine, 1.4).unwrap();
+    assert!(scheduler::frame_idle(&engine).is_none());
+}
