@@ -41,6 +41,7 @@ rayon = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rbx_reflection = { workspace = true }
 rbx_reflection_database = { workspace = true }
+rbx_types = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
