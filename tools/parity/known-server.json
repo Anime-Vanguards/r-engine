@@ -105,6 +105,24 @@
 			"why": "a character that stood still for 2 s and has no mover leaves the floor one tick of gravity faster in Studio: 53.8 studs/s at the end of the jump's first tick, on a client and a server; with a BodyForce of 0.8 to 3 weights 53, as r-engine launches every jump. Not one of the movers' rules; what else tells the two apart is not measured (recording 2026-12-26)"
 		}
 	],
+	"reset_views": [
+		{
+			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitEnabled written, LimitEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
+			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
+		},
+		{
+			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitEnabled written, LimitsEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
+			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
+		},
+		{
+			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitsEnabled written, LimitEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
+			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
+		},
+		{
+			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitsEnabled written, LimitsEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
+			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
+		}
+	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: ",

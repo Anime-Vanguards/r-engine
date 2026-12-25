@@ -1330,7 +1330,10 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
                 return Ok(values([LuaValue::Boolean(true)]));
             }
         }
-        let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
+        let modified = match view_of(engine, id, name) {
+            Some(view) => view.differs_from_default(&engine.state.borrow(), id),
+            None => !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name),
+        };
         Ok(values([LuaValue::Boolean(modified)]))
     })));
     behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {
@@ -1363,18 +1366,43 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             crate::services::write_constrained(engine, id, default);
             return Ok(none());
         }
+        // a view (ImageContent of Image, BrickColor of Color, Position of CFrame) is written what it reads on a new instance, as
+        // any value is written to it: of a CFrame it changes its own part, and a BorderColor reset leaves BorderColor3 the brick
+        // colour's floats, a step off its own default (measured in Studio 0.751, a client and a server:
+        // tools/parity/probes/reset_views.luau, 26 pairs, and reset_view_parts.luau, 8 that are a part of a CFrame)
+        if let Some(view) = view_of(engine, id, name) {
+            super::stubs::unshow_image(engine, id, view.source)?;
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            let default = view.default(&state, class);
+            (view.write)(&mut state, &engine.reflection, &hooks, id, default);
+            return Ok(none());
+        }
         // (measured: editable_image_kept.luau)
         super::stubs::unshow_image(engine, id, name)?;
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
         // (a value that was the default stays what it was: no Changed)
         let differed = differs_from_default(&state, id, name);
+        let old = state.dom.raw_get(id, name).cloned();
         if state.dom.at_mut(id).unstore(name).is_some() && differed {
             if name == K::Name as NameId {
                 state.dom.refresh_name(&engine.reflection, id);
             }
             state.dom.bump_version(id);
-            core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, None);
+            // (an Attachment's CFrame fires the events of what changed, as a write does, but none for SecondaryAxis even where that
+            // turned: reset_view_parts.luau)
+            if name == crate::world::cframe_name(engine)
+                && engine.reflection.class(class).flags & crate::reflection::class_flags::ATTACHMENT != 0
+                && let Some(Value::Dom(now)) = state.dom.raw_get(id, name)
+                && let rbx_dom_weak::types::Variant::CFrame(now) = &**now
+            {
+                let now = *now;
+                state.secondary_refused = Some((id, now));
+            }
+            core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, old);
+            // (it was for these events alone, which nobody may have listened to)
+            state.secondary_refused = None;
         }
         Ok(none())
     })));
@@ -1484,6 +1512,12 @@ fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, 
 /// The name an instance keeps property `name`'s value under (a constrained value's ConstrainedValue is its Value)
 fn stored_name(engine: &Engine, id: InstanceId, name: NameId) -> NameId {
     engine.member_name(engine.state.borrow().dom.at(id).class, name)
+}
+
+/// The view of another property that property `name` of an instance is, if it is one (derived.rs)
+fn view_of(engine: &Engine, id: InstanceId, name: NameId) -> Option<Rc<crate::derived::DerivedView>> {
+    let class = engine.state.borrow().dom.at(id).class;
+    engine.hooks.borrow().derived.named(&engine.reflection, class, name)
 }
 
 /// Whether an instance's own value of `name` differs from its class's default: what IsPropertyModified answers. A written default, or

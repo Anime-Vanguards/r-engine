@@ -30,6 +30,19 @@ pub struct DerivedView {
     pub write: WriteFn,
 }
 
+impl DerivedView {
+    /// What it reads on a new instance of `class`
+    pub fn default(&self, state: &State, class: ClassId) -> Value {
+        (self.read)(state.dom.defaults.get(class, self.source))
+    }
+
+    /// Whether it reads another value than on a new instance: what IsPropertyModified answers for it (a Frame's BorderColor can
+    /// be the default brick colour while its BorderColor3 is a float step off its own default)
+    pub fn differs_from_default(&self, state: &State, id: InstanceId) -> bool {
+        !(self.read)(state.dom.raw_get(id, self.source)).same(&self.default(state, state.dom.at(id).class))
+    }
+}
+
 /// The views one source change must consider, shared ([`DerivedViews::views_for`])
 #[doc(hidden)]
 pub type ViewList = Rc<[Rc<DerivedView>]>;
@@ -41,6 +54,9 @@ pub struct DerivedViews {
     pub accessories: Option<Rc<AccessoryFields>>,
     #[doc(hidden)]
     pub by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
+    /// The same views by the class that declares them and their own name ([`DerivedViews::named`])
+    #[doc(hidden)]
+    pub by_name: FxHashMap<(ClassId, NameId), Rc<DerivedView>>,
     #[doc(hidden)]
     pub cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
@@ -71,6 +87,7 @@ impl Default for DerivedViews {
         DerivedViews {
             accessories: None,
             by_class: FxHashMap::default(),
+            by_name: FxHashMap::default(),
             renamed: None,
             cache: RefCell::new(FxHashMap::default()),
             has_source: Vec::new(),
@@ -92,8 +109,22 @@ impl DerivedViews {
             self.has_source.resize(source + 1, false);
         }
         self.has_source[source] = true;
-        self.by_class.entry((class, view.source)).or_default().push(Rc::new(view));
+        let view = Rc::new(view);
+        self.by_name.insert((class, view.name), view.clone());
+        self.by_class.entry((class, view.source)).or_default().push(view);
         self.cache.borrow_mut().clear();
+    }
+
+    /// The view property `name` of `class` is (its own class's first), if it is one
+    pub fn named(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<Rc<DerivedView>> {
+        let mut current = Some(class);
+        while let Some(id) = current {
+            if let Some(view) = self.by_name.get(&(id, name)) {
+                return Some(view.clone());
+            }
+            current = reflection.class(id).superclass;
+        }
+        None
     }
 
     /// Whether `source` is a derived-view source on any class (flat lookup, no `Rc` clone)

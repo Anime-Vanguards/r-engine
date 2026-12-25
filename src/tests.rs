@@ -9131,6 +9131,54 @@ fn a_pivot_and_a_sounds_asset_fire_in_a_clients_order() {
     }
 }
 
+/// Two properties that are one value under two names: IsPropertyModified answers for both, and a reset of either writes what a new
+/// instance reads under that name (Studio 0.751, a client and a server alike: tools/parity/probes/reset_views.luau)
+#[test]
+fn a_reset_goes_by_the_name_it_is_given() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Asset = "rbxasset://textures/face.png"
+        local Image = Instance.new("ImageLabel")
+        Image.Image = Asset
+        assert(Image:IsPropertyModified("Image") and Image:IsPropertyModified("ImageContent"), "written")
+        Image:ResetPropertyToDefault("ImageContent")
+        assert(Image.Image == "" and Image.ImageContent == Content.none, Image.Image)
+        assert(not Image:IsPropertyModified("Image") and not Image:IsPropertyModified("ImageContent"), "reset")
+        assert(Image:Clone().Image == "", "its clone")
+
+        -- (Transparency writes both, reads the background's)
+        local Label = Instance.new("TextLabel")
+        Label.Transparency = 0.5
+        Label:ResetPropertyToDefault("TextTransparency")
+        assert(Label.Transparency == 0.5 and Label.TextTransparency == 0 and Label:IsPropertyModified("Transparency"), "the text's")
+        Label.TextTransparency = 0.5
+        Label:ResetPropertyToDefault("Transparency")
+        assert(Label.TextTransparency == 0 and Label.BackgroundTransparency == 0, "both")
+
+        -- (the brick colour's floats, n * (1 / 255), where a new Frame has n / 255)
+        local Frame = Instance.new("Frame")
+        Frame.BorderColor3 = Color3.new(1, 0, 0)
+        Frame:ResetPropertyToDefault("BorderColor")
+        assert(string.format("%.9g %.9g", Frame.BorderColor3.R, Frame.BorderColor3.B) == "0.105882362 0.207843155", string.format("%.9g %.9g", Frame.BorderColor3.R, Frame.BorderColor3.B))
+        assert(Frame:IsPropertyModified("BorderColor3") and not Frame:IsPropertyModified("BorderColor"), "a float step off")
+        Frame:ResetPropertyToDefault("BorderColor3")
+        assert(string.format("%.9g", Frame.BorderColor3.R) == "0.105882354" and not Frame:IsPropertyModified("BorderColor3"), "BorderColor3's own")
+
+        -- (a part of a CFrame: the rest stays, reset_view_parts.luau)
+        local Part = Instance.new("Part")
+        Part.CFrame = CFrame.new(1, 2, 3) * CFrame.Angles(0, math.pi / 2, 0)
+        Part:ResetPropertyToDefault("Position")
+        assert(Part.Position == Vector3.zero and math.abs(Part.Orientation.Y - 90) < 1e-3, tostring(Part.CFrame))
+        assert(not Part:IsPropertyModified("Position") and Part:IsPropertyModified("Orientation") and Part:IsPropertyModified("CFrame"), "Position's")
+        print("by its name")
+        "#,
+    );
+    assert!(output.contains(&"print: by its name".to_string()), "{output:?}");
+}
+
 /// Studio has Instance:QueryDescendants and no QueryFirstDescendant ("QueryFirstDescendant is not a valid member of
 /// Folder", an empty test place, 2026-10-23); r-engine had its own, which let a script run here that errors there (neither
 /// r-interface nor the games it was checked against use it).
