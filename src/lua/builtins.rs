@@ -326,6 +326,9 @@ const PHASE: c_int = 2;
 // (phases are the VM's integer, which is i32 on wasm32: the browser build matches them against lua_tointegerx)
 /// Waiting on a module's load: ask again when resumed
 const WAITING: ffi::lua_Integer = 1;
+/// Cached `ModuleScript` string results from this byte length upward reuse the already-interned `TString` via `api.push_bridged`
+/// instead of re-hashing every byte in `lua_pushlstring_`, keeping shorter strings on the direct push.
+const BRIDGED_STRING_MIN: usize = 256;
 
 unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
     unsafe {
@@ -379,8 +382,13 @@ unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
                     }
                     Some(LuaValue::String(s)) => {
                         let bytes = s.as_bytes();
-                        ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
-                        true
+                        if bytes.len() < BRIDGED_STRING_MIN {
+                            ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
+                            true
+                        } else {
+                            drop(bytes);
+                            api.push_bridged(state, s)
+                        }
                     }
                     Some(other) => api.push_bridged(state, other),
                 };
@@ -510,5 +518,205 @@ unsafe fn coroutine_body(state: *mut ffi::lua_State) -> c_int {
             }
         }
         1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Emulator, Engine, InstanceId, Options, mount::ProjectSpec};
+
+    /// Unregistered C wrapper over `require_body` so `luaS_newlstr` reports into `LUA_WORK_STRBYTES`.
+    unsafe extern "C-unwind" fn probe_require(state: *mut ffi::lua_State) -> c_int {
+        // SAFETY: invoked by Luau with the same upvalues as `require_function_for`.
+        unsafe { require_body(state) }
+    }
+
+    fn make_module(lua: &Lua, engine: &Engine, name: &str, source: &str) -> (InstanceId, LuaValue) {
+        let parent = engine.world().workspace;
+        let id = {
+            let mut state = engine.state.borrow_mut();
+            let class = engine.reflection.class_id("ModuleScript").unwrap();
+            let id = crate::instance::create_named(&mut state, &engine.reflection, class, name);
+            state.dom.at_mut(id).set_source(Some(std::rc::Rc::from(source.as_bytes())));
+            crate::instance::set_parent(&mut state, &engine.reflection, &engine.hooks.borrow(), id, Some(parent)).unwrap();
+            id
+        };
+        (id, crate::lua::instance_value(lua, engine, id).unwrap())
+    }
+
+    fn eval_in<R: FromLuaMulti>(lua: &Lua, env: &LuaTable, owner: u32, source: &str, args: impl IntoLuaMulti) -> LuaResult<R> {
+        let func = lua.load(source).set_name("=test").set_environment(env.clone()).into_function()?;
+        let thread = lua.create_thread(func)?;
+        crate::scripts::set_thread(lua, &thread, Some(env), owner);
+        thread.resume(args)
+    }
+
+    fn require_probe(lua: &Lua, engine: &Engine) -> LuaFunction {
+        let api = crate::lua::raw::api(engine).expect("raw api");
+        let api_val = LuaValue::LightUserData(mlua::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void));
+        let fail_begin = lua.create_function(|_, _: LuaMultiValue| -> LuaResult<()> { Err(LuaError::runtime("fell back to require_ask")) }).unwrap();
+        // SAFETY: all five upvalues match `require_function_for` and are consumed by `lua_pushcclosurek`.
+        unsafe {
+            lua.exec_raw(
+                LuaMultiValue::from_vec(vec![LuaValue::Nil, LuaValue::Nil, LuaValue::Function(fail_begin), LuaValue::Nil, api_val]),
+                |state| {
+                    ffi::lua_pushcclosurek(state, probe_require, c"require_probe".as_ptr(), 5, None);
+                },
+            )
+        }
+        .unwrap()
+    }
+
+    fn strbytes(lua: &Lua) -> u64 {
+        let mut total = 0;
+        // SAFETY: reads the VM's global work counters without changing the stack.
+        unsafe {
+            lua.exec_raw::<()>((), |state| total = (*crate::cost::lua_workcounters(state)).hostops[crate::cost::STRBYTES_SLOT]).unwrap();
+        }
+        total
+    }
+
+    /// Cached `ModuleScript` strings below [`BRIDGED_STRING_MIN`] stay on `lua_pushlstring_`, strings at or above it reuse the
+    /// interned `TString` via `api.push_bridged` without re-hashing bytes, and real `require` keeps exact work-clock parity.
+    #[test]
+    fn cached_long_string_require_reuses_interned_string_via_bridge() {
+        let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+        let (lua, engine) = (&*emulator.lua, &emulator.engine);
+        crate::scheduler::step(lua, engine, Some(1.0 / 60.0)).unwrap();
+        let env = crate::lua::modules::environment_in(lua, engine, engine.world().workspace, crate::lua::vms::Vm::Game).unwrap();
+
+        let cases: [(&str, String, Vec<u8>, u64); 5] = [
+            ("Empty", r#"return """#.into(), b"".to_vec(), 0),
+            ("ShortBin", r#"return "a\x00\xff\xfe\x80\x00z""#.into(), b"a\x00\xff\xfe\x80\x00z".to_vec(), 7),
+            ("BelowCutoff", format!(r#"return string.rep("s", {})"#, BRIDGED_STRING_MIN - 1), vec![b's'; BRIDGED_STRING_MIN - 1], (BRIDGED_STRING_MIN - 1) as u64),
+            ("AtCutoff", format!(r#"return string.rep("b", {BRIDGED_STRING_MIN})"#), vec![b'b'; BRIDGED_STRING_MIN], 0),
+            ("LargeBin", r#"return string.rep("\x00\xff\xfe\x80", 1024)"#.into(), b"\x00\xff\xfe\x80".repeat(1024), 0),
+        ];
+        let probe = require_probe(lua, engine);
+        let loop_req: LuaFunction = lua
+            .load("return function(req, m, n) local out for _ = 1, n do out = req(m) end return out end")
+            .set_name("=loop_req")
+            .set_environment(env.clone())
+            .eval()
+            .unwrap();
+
+        let mut mods = Vec::new();
+        for (name, src, expected, per_call_strbytes) in cases {
+            let (_, module) = make_module(lua, engine, name, &src);
+            let first: LuaString = eval_in(lua, &env, 0, "local m = ... return require(m)", module.clone()).unwrap();
+            assert_eq!(&*first.as_bytes(), expected.as_slice(), "{name}: first require bytes");
+            let _: LuaString = lua.create_thread(loop_req.clone()).unwrap().resume((probe.clone(), module.clone(), 1usize)).unwrap();
+            let before = strbytes(lua);
+            let got: LuaString = lua.create_thread(loop_req.clone()).unwrap().resume((probe.clone(), module.clone(), 16usize)).unwrap();
+            assert_eq!(strbytes(lua) - before, per_call_strbytes * 16, "{name}: STRBYTES delta");
+            assert_eq!(got, first, "{name}: cached string identity");
+            assert_eq!(&*got.as_bytes(), expected.as_slice(), "{name}: cached string bytes");
+            mods.push(module);
+        }
+
+        // Non-string control and real `require` work-clock parity across short string, bridged string, and table hits.
+        let (_, tbl_mod) = make_module(lua, engine, "TblCtrl", "return { ok = true }");
+        let work_fn: LuaFunction = lua
+            .load("return function(m, n) local _ = require(m) local t0 = os.clock() local out for _ = 1, n do out = require(m) end return os.clock() - t0 end")
+            .set_name("=work_parity")
+            .set_environment(env)
+            .eval()
+            .unwrap();
+        let _: f64 = lua.create_thread(work_fn.clone()).unwrap().resume((tbl_mod.clone(), 2usize)).unwrap();
+        let before_real = strbytes(lua);
+        let w_short: f64 = lua.create_thread(work_fn.clone()).unwrap().resume((mods[1].clone(), 100usize)).unwrap();
+        let w_large: f64 = lua.create_thread(work_fn.clone()).unwrap().resume((mods[4].clone(), 100usize)).unwrap();
+        let w_tbl: f64 = lua.create_thread(work_fn).unwrap().resume((tbl_mod, 100usize)).unwrap();
+        assert_eq!(strbytes(lua) - before_real, 0, "real require never leaks STRBYTES");
+        assert!(w_large >= 100.0 * crate::cost::REQUIRE_KEPT);
+        // (os.clock() carries a ~10^4 s base offset whose 1 ULP is 2^-39 ~= 1.82e-12 s)
+        assert!((w_large - w_tbl).abs() < 1e-11 && (w_short - w_tbl).abs() < 1e-11, "w_short={w_short:.15} w_large={w_large:.15} w_tbl={w_tbl:.15}");
+    }
+
+    /// Bridged cached strings preserve `.config` checks, Game/Actor/Studio/`setfenv` and harness realm isolation, bridge slot
+    /// clearing across GC and `modules::reset`, and fallback to `require_ask` when `api.push_bridged` returns `false`.
+    #[test]
+    fn cached_bridged_string_preserves_config_vm_harness_gc_and_fallback() {
+        let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+        let (lua, engine) = (&*emulator.lua, &emulator.engine);
+        let caller = engine.world().workspace;
+        let game_env = crate::lua::modules::environment_in(lua, engine, caller, crate::lua::vms::Vm::Game).unwrap();
+        let req_str = |env: &LuaTable, owner: u32, m: &LuaValue| eval_in::<LuaString>(lua, env, owner, "local m = ... return require(m)", m.clone());
+
+        // 1. `.config` rename rejects without clearing or re-executing the cached bridged string.
+        let (cfg_id, cfg_mod) = make_module(lua, engine, "CfgStr", &format!(r#"_G.cfg_loads = (_G.cfg_loads or 0) + 1 return "cfg\x00\xff" .. string.rep("c", {BRIDGED_STRING_MIN})"#));
+        let cfg_ref = req_str(&game_env, 0, &cfg_mod).unwrap();
+        assert_eq!(req_str(&game_env, 0, &cfg_mod).unwrap(), cfg_ref);
+        let err: LuaString = eval_in(lua, &game_env, 0, r#"local m = ... m.Name = ".config" local ok, e = pcall(require, m) assert(not ok) m.Name = "CfgStr" return tostring(e)"#, cfg_mod.clone()).unwrap();
+        assert!(err.to_string_lossy().contains(".config"));
+        assert_eq!(req_str(&game_env, 0, &cfg_mod).unwrap(), cfg_ref);
+        assert_eq!(eval_in::<i64>(lua, &game_env, 0, "return _G.cfg_loads", ()).unwrap(), 1);
+
+        // 2. Game / Actor / Studio / `setfenv(1, {})` VM isolation.
+        let (_, vm_mod) = make_module(lua, engine, "VmStr", &format!(r#"return (_G.tag or "none") .. ":" .. string.rep("v", {BRIDGED_STRING_MIN})"#));
+        let actor_env = crate::lua::modules::environment_in(lua, engine, caller, crate::lua::vms::Vm::Actor(7)).unwrap();
+        let studio_env = crate::lua::modules::environment_in(lua, engine, caller, crate::lua::vms::Vm::Studio).unwrap();
+        let mut game_s = None;
+        for (env, owner, tag) in [(&game_env, 0, "game"), (&actor_env, 0, "actor7"), (&studio_env, crate::lua::vms::STUDIO, "studio")] {
+            eval_in::<()>(lua, env, owner, &format!(r#"_G.tag = "{tag}""#), ()).unwrap();
+            let s1 = req_str(env, owner, &vm_mod).unwrap();
+            assert_eq!(req_str(env, owner, &vm_mod).unwrap(), s1);
+            assert!(s1.as_bytes().starts_with(format!("{tag}:").as_bytes()));
+            if tag == "game" {
+                game_s = Some(s1);
+            }
+        }
+        let blank_s: LuaString = eval_in(lua, &actor_env, 0, "local m = ... local r = require setfenv(1, {}) return r(m)", vm_mod).unwrap();
+        assert_eq!(blank_s, game_s.unwrap());
+
+        // 3. Harness-owned module stays isolated between private and game realms.
+        let (h_id, h_mod) = make_module(lua, engine, "HarnessStr", &format!(r#"_G.hl = (_G.hl or 0) + 1 return "h" .. _G.hl .. ":" .. string.rep("h", {BRIDGED_STRING_MIN})"#));
+        crate::lua::modules::mark_harness_tree(engine, h_id);
+        let h_env = crate::lua::modules::environment_with(lua, engine, caller, crate::lua::vms::Vm::Game, true).unwrap();
+        let (hp, hg) = (req_str(&h_env, 0, &h_mod).unwrap(), req_str(&game_env, 0, &h_mod).unwrap());
+        assert_eq!(req_str(&h_env, 0, &h_mod).unwrap(), hp);
+        assert_eq!(req_str(&game_env, 0, &h_mod).unwrap(), hg);
+        assert_ne!(hp, hg);
+
+        // 4. Bridge clears slot 1, cached string survives GC, readonly bridge falls back to `require_ask`, and `modules::reset` releases it.
+        let bridge_ref = crate::lua::raw::registry_names(engine).into_iter().find_map(|(slot, n)| (n == "r-engine bridge").then_some(slot)).expect("bridge ref");
+        let with_bridge = |f: fn(*mut ffi::lua_State) -> c_int| unsafe {
+            let mut out = ffi::LUA_TNONE;
+            lua.exec_raw::<()>((), |state| {
+                assert_eq!(ffi::lua_rawgeti_(state, ffi::LUA_REGISTRYINDEX, bridge_ref), ffi::LUA_TTABLE);
+                out = f(state);
+                ffi::lua_pop(state, 1);
+            })
+            .unwrap();
+            out
+        };
+        assert_eq!(
+            with_bridge(|state| unsafe {
+                let kind = ffi::lua_rawgeti_(state, -1, 1);
+                ffi::lua_pop(state, 1);
+                kind
+            }),
+            ffi::LUA_TNIL,
+            "BridgeSlot::push must clear slot 1",
+        );
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        assert_eq!(req_str(&game_env, 0, &cfg_mod).unwrap(), cfg_ref);
+
+        let probe = require_probe(lua, engine);
+        with_bridge(|state| unsafe { ffi::lua_setreadonly(state, -1, 1); 0 });
+        let probe_res = eval_in::<LuaString>(lua, &game_env, 0, "local req, m = ... return req(m)", (probe, cfg_mod.clone()));
+        let fallback_res = req_str(&game_env, 0, &cfg_mod);
+        with_bridge(|state| unsafe { ffi::lua_setreadonly(state, -1, 0); 0 });
+        assert!(probe_res.unwrap_err().to_string().contains("fell back to require_ask"));
+        assert_eq!(fallback_res.unwrap(), cfg_ref);
+
+        drop(cfg_ref);
+        crate::lua::modules::reset(engine, cfg_id);
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        let _ = req_str(&game_env, 0, &cfg_mod).unwrap();
+        assert_eq!(eval_in::<i64>(lua, &game_env, 0, "return _G.cfg_loads", ()).unwrap(), 2);
     }
 }
