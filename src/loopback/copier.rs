@@ -67,6 +67,7 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
     .map_err(|error| error.to_string())?;
     if let Some(message) = walk.error {
         if message == FALLBACK {
+            drop(objects);
             (walk.tally.values, walk.tally.bytes) = counted;
             return super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, walk.tally);
         }
@@ -78,10 +79,21 @@ fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize, ta
         for index in 1..=walk.objects {
             let value: LuaValue = objects.raw_get(index).map_err(|error| error.to_string())?;
             // (an object, counted by the walk: no table)
-            finished.push(super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?);
+            let captured = super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?;
+            if matches!(captured, Wire::Nil) {
+                // (non-sendable userdata such as SharedTable or RaycastParams are omitted from arrays/dicts
+                // and must not shadow colliding keys: reuse the typed copier from the saved tally)
+                drop(tree);
+                drop(finished);
+                drop(objects);
+                (walk.tally.values, walk.tally.bytes) = counted;
+                return super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, walk.tally);
+            }
+            finished.push(captured);
         }
         let mut next = finished.into_iter();
         fill_objects(&mut tree, &mut next);
+        debug_assert!(next.next().is_none(), "every side object should be consumed");
     }
     Ok(tree)
 }
@@ -140,6 +152,7 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
             }
         } else {
             // (only a number key can name the same text as another key: string keys are unique)
+            let objects_before = walk.objects;
             let mut numbered = false;
             ffi::lua_pushnil(state);
             while ffi::lua_next(state, index) != 0 {
@@ -163,8 +176,14 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                     entries.push((Key::Name(key), wire));
                 }
             }
-            if numbered {
+            if numbered && entries.len() > 1 {
+                let before = entries.len();
                 keep_later(&mut entries);
+                // (dropping a colliding entry whose subtree queued side objects would shift later placeholders
+                // or let a post-resolve Wire::Nil shadow an earlier entry: fall back to the typed copier)
+                if entries.len() < before && walk.objects > objects_before {
+                    return Err(FALLBACK.into());
+                }
             }
         }
         ancestors.pop();
@@ -229,7 +248,7 @@ unsafe fn slow_key(state: *mut ffi::lua_State, index: c_int) -> Result<Str, Stri
     }
 }
 
-/// The walk met a key the typed copier names
+/// The walk hit a case the typed copier handles (a slow key, or a colliding dictionary whose subtree queued side objects)
 const FALLBACK: &str = "\u{0}fallback";
 
 /// The value at stack slot `index`, whose type is `kind` (wire.rs `capture`'s rules): an object other than an instance goes
@@ -365,6 +384,156 @@ unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
                     ffi::lua_pushnil(state);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mlua::prelude::*;
+
+    use super::{Wire, capture_all, capture_table, rebuild_table};
+    use crate::{Emulator, Engine, Options, lua::bindable::{self, Refused, Tally}, mount::ProjectSpec};
+
+    fn harness() -> (Emulator, LuaTable) {
+        let emu = Emulator::start(Engine::new(Options::default()).expect("engine"), &ProjectSpec::default()).expect("start");
+        let env = crate::lua::modules::environment(&emu.lua, &emu.engine, emu.engine.world().game).expect("env");
+        (emu, env)
+    }
+
+    fn has_table_nil(wire: &Wire) -> bool {
+        matches!(wire, Wire::Table(entries) if entries.iter().any(|(_, item)| matches!(item, Wire::Nil) || has_table_nil(item)))
+    }
+
+    fn assert_matches_typed(emu: &Emulator, table: &LuaTable, label: &str) -> Wire {
+        let (mut fast_t, mut typed_t) = (Tally { values: 10, bytes: 25 }, Tally { values: 10, bytes: 25 });
+        let fast = capture_table(&emu.lua, &emu.engine, table, 2, &mut fast_t).unwrap_or_else(|e| panic!("{label}: fast failed: {e:?}"));
+        let typed = super::super::wire::capture(&emu.lua, &emu.engine, &LuaValue::Table(table.clone()), &mut Vec::new(), 2, &mut typed_t)
+            .unwrap_or_else(|e| panic!("{label}: typed failed: {e:?}"));
+        assert!(!has_table_nil(&fast), "{label}: stray Wire::Nil in {fast:?}");
+        assert_eq!(format!("{fast:?}"), format!("{typed:?}"), "{label}: wire mismatch");
+        assert_eq!(super::super::wire::encoded_size(std::slice::from_ref(&fast)), super::super::wire::encoded_size(std::slice::from_ref(&typed)), "{label}: size mismatch");
+        assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}: tally mismatch");
+        fast
+    }
+
+    fn assert_refused_matches_typed(emu: &Emulator, table: &LuaTable, start: (u64, u64), label: &str) {
+        let (mut fast_t, mut typed_t) = (Tally { values: start.0, bytes: start.1 }, Tally { values: start.0, bytes: start.1 });
+        let fast = capture_table(&emu.lua, &emu.engine, table, 2, &mut fast_t);
+        let typed = super::super::wire::capture(&emu.lua, &emu.engine, &LuaValue::Table(table.clone()), &mut Vec::new(), 2, &mut typed_t);
+        match (fast, typed) {
+            (Err(Refused::Message(a)), Err(Refused::Message(b))) => assert_eq!(a, b, "{label}: message mismatch"),
+            (Err(Refused::Raised(a)), Err(Refused::Raised(b))) => assert_eq!(a, b, "{label}: raised mismatch"),
+            (fast, typed) => panic!("{label}: refusal mismatch: fast={fast:?}, typed={typed:?}"),
+        }
+        assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}: tally mismatch");
+    }
+
+    /// Colliding numeric/string dicts with side objects and post-resolve non-sendable userdata match `wire::capture`
+    /// without placeholder drift, stray `Wire::Nil` entries, or metamethod side effects.
+    #[test]
+    fn colliding_dicts_and_unsupported_values_match_typed_copier() {
+        let (emu, env) = harness();
+        let (table, proxy_hits): (LuaTable, LuaFunction) = emu.lua.load(r#"
+            local hits = 0
+            local proxy = newproxy(true)
+            local mt = getmetatable(proxy)
+            mt.__index = function() hits += 1 end
+            mt.__tostring = function() hits += 1 return "p" end
+            local users, folder = {}, Instance.new("Folder")
+            for i = 1, 16 do users[1000000 + i] = CFrame.new(i, i * 2, i * 3) end
+            return {
+                { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) },
+                { [2] = Color3.new(0, 0, 1), ["2"] = CFrame.new(1, 2, 3) },
+                { [math.huge] = Color3.new(1, 0, 0), [-2 ^ 63] = CFrame.new(4, 5, 6), ["-9223372036854775808"] = UDim2.new(0, 1, 0, 2) },
+                { [1.2] = { Color3.new(1, 0, 0) }, [1.8] = 42 }, { [1.8] = { Color3.new(0, 1, 0) }, [1.2] = 99 },
+                { [1.2] = "keepA", [1.8] = SharedTable.new({ x = 1 }) }, { [1.8] = "keepB", [1.2] = SharedTable.new({ x = 2 }) },
+                { [1.2] = Color3.new(1, 0, 0), [1.8] = RaycastParams.new() }, { [1.8] = Color3.new(0, 1, 0), [1.2] = RaycastParams.new() },
+                { [1.2] = SharedTable.new(), [1.8] = OverlapParams.new() }, { [1.2] = "keepF", [1.5] = Enum.Material, [1.8] = proxy },
+                { [1.2] = "old", [1.8] = { SharedTable.new() } }, { [1.8] = "old", [1.2] = { SharedTable.new() } },
+                { Color3.new(1, 0, 0), SharedTable.new(), RaycastParams.new(), Enum.Material.Wood },
+                users, { [42] = CFrame.new(7, 8, 9) }, { [1.2] = "a", [1.8] = "b" },
+                { [1.2] = Color3.new(1, 0, 0), [1.8] = print }, { [1.8] = Color3.new(0, 1, 0), [1.2] = print },
+                { a = Color3.new(1, 0, 0), b = folder }, { [1] = Color3.new(1, 0, 0), [2] = print, [3] = Enum.Material.Wood },
+                Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") },
+            }, function() return hits end
+        "#).set_environment(env.clone()).eval().expect("table");
+        let wire = assert_matches_typed(&emu, &table, "collisions and unsupported values");
+        assert_eq!(proxy_hits.call::<i64>(()).expect("hits"), 0, "newproxy metamethods must not run");
+        let rebuilt = rebuild_table(&emu.lua, &emu.engine, &wire, &|id| Some(id)).expect("rebuild");
+        let check: LuaFunction = emu.lua.load(r#"return function(v)
+            assert(v[6]["1"] == "keepA" and v[7]["1"] == "keepB" and v[8]["1"] == Color3.new(1, 0, 0) and v[9]["1"] == Color3.new(0, 1, 0))
+            assert(next(v[10]) == nil and v[11]["1"] == "keepF" and v[15]["1000016"] == CFrame.new(16, 32, 48))
+            assert(v[18]["1"] == Color3.new(1, 0, 0) and v[19]["1"] == Color3.new(0, 1, 0))
+            assert(v[22] == Enum.Material.Wood and v[23] == CFrame.new(3, 4, 5) and v[24][1] == BrickColor.new("Really red"))
+        end"#).set_environment(env.clone()).eval().expect("check");
+        check.call::<()>(rebuilt).expect("rebuilt");
+
+        for (label, source) in [
+            ("dict nil ud", r#"return { [string.rep("x", 995)] = SharedTable.new({ a = 1 }) }"#),
+            ("array nil ud", r#"return table.create(1000, SharedTable.new({ b = 2 }))"#),
+        ] {
+            let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+            let w = assert_matches_typed(&emu, &t, label);
+            assert_eq!(super::super::wire::encoded_size(std::slice::from_ref(&w)), 2, "{label}");
+        }
+
+        let args: Vec<LuaValue> = emu.lua
+            .load(r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, Enum.Material.Wood }, CFrame.new(9, 8, 7), { s = SharedTable.new(), keep = BrickColor.new("Really red") }"#)
+            .set_environment(env).eval::<LuaMultiValue>().expect("args").into_iter().collect();
+        let fast_all = capture_all(&emu.lua, &emu.engine, &args, 4).expect("capture_all");
+        let mut typed_t = Tally::default();
+        let typed_all: Vec<Wire> = args.iter().map(|v| {
+            typed_t.add(super::super::wire::bytes_of(v)).expect("tally");
+            super::super::wire::capture(&emu.lua, &emu.engine, v, &mut Vec::new(), 4, &mut typed_t).expect("typed")
+        }).collect();
+        assert_eq!(format!("{fast_all:?}"), format!("{typed_all:?}"));
+        assert_eq!(super::super::wire::encoded_size(&fast_all), super::super::wire::encoded_size(&typed_all));
+    }
+
+    /// Fallback paths preserve exact tally limits, refusal precedence, and single execution of key `__tostring`.
+    #[test]
+    fn fallback_preserves_tally_limits_errors_and_single_tostring() {
+        let (emu, env) = harness();
+        for (label, source) in [
+            ("cycle a", r#"local c = {} c.self = c return { [1.2] = c, [1.8] = Color3.new(0, 1, 0) }"#),
+            ("cycle b", r#"local c = {} c.self = c return { [1.8] = c, [1.2] = Color3.new(0, 1, 0) }"#),
+            ("deep", r#"local t = {} local cur = t for _ = 1, 305 do cur[1] = {} cur = cur[1] end return { [1.2] = t, [1.8] = Color3.new(0, 1, 0) }"#),
+            ("shadowed bool", r#"return { [1.2] = { [true] = 1 }, [1.8] = Color3.new(0, 1, 0) }"#),
+            ("bool key", r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [true] = 1 } }"#),
+            ("tostring err", r#"local e = { code = 7 } local k = setmetatable({}, { __tostring = function() error(e) end }) return { { SharedTable.new() }, { [k] = 1 } }"#),
+        ] {
+            let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+            assert_refused_matches_typed(&emu, &t, (10, 25), label);
+        }
+
+        for (label, source) in [
+            ("tally collide", r#"return { [1.2] = "abcd", [1.8] = Color3.new(0, 1, 0) }"#),
+            ("tally nil ud", r#"return { a = "abcd", b = SharedTable.new() }"#),
+        ] {
+            let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+            for (ok_start, err_start) in [((bindable::COPY_VALUES - 2, 25), (bindable::COPY_VALUES - 1, 25)), ((10, bindable::COPY_BYTES - 6), (10, bindable::COPY_BYTES - 5))] {
+                let (mut fast_t, mut typed_t) = (Tally { values: ok_start.0, bytes: ok_start.1 }, Tally { values: ok_start.0, bytes: ok_start.1 });
+                let fast = capture_table(&emu.lua, &emu.engine, &t, 2, &mut fast_t).expect("exact limit");
+                let typed = super::super::wire::capture(&emu.lua, &emu.engine, &LuaValue::Table(t.clone()), &mut Vec::new(), 2, &mut typed_t).expect("typed limit");
+                assert_eq!(format!("{fast:?}"), format!("{typed:?}"), "{label}");
+                assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}");
+                assert_refused_matches_typed(&emu, &t, err_start, label);
+            }
+        }
+
+        for (label, source) in [
+            ("after nil ud", r#"local n = 0 local k = setmetatable({}, { __tostring = function() n += 1 return "k" end }) return { { SharedTable.new() }, { [k] = 1 } }, function() return n end"#),
+            ("after collide", r#"local n = 0 local k = setmetatable({}, { __tostring = function() n += 1 return "k" end }) return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [k] = 1 } }, function() return n end"#),
+        ] {
+            let (t, calls): (LuaTable, LuaFunction) = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+            let (mut fast_t, mut typed_t) = (Tally::default(), Tally::default());
+            let fast = capture_table(&emu.lua, &emu.engine, &t, 2, &mut fast_t).expect(label);
+            assert_eq!(calls.call::<i64>(()).expect("calls"), 1, "{label}: __tostring ran more than once");
+            let typed = super::super::wire::capture(&emu.lua, &emu.engine, &LuaValue::Table(t.clone()), &mut Vec::new(), 2, &mut typed_t).expect(label);
+            assert_eq!(calls.call::<i64>(()).expect("calls"), 2);
+            assert_eq!(format!("{fast:?}"), format!("{typed:?}"), "{label}");
+            assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}");
         }
     }
 }
