@@ -190,7 +190,7 @@ pub struct Interact {
     pub player_mouse: Option<InstanceId>,
     names: Option<Rc<Names>>,
     /// Where the mouse is in the viewport, none off the world (over a GUI that takes it, or out of the window)
-    mouse: Option<(f32, f32)>,
+    pub(crate) mouse: Option<(f32, f32)>,
     hovered: Option<InstanceId>,
     /// The detectors MouseButton1 and MouseButton2 went down over
     pressed: [Option<InstanceId>; 2],

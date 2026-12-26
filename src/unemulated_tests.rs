@@ -1139,6 +1139,27 @@ end
     assert_eq!(summary["unemulated"][0]["count"], 3, "{summary}");
 }
 
+#[test]
+fn mouse_location_reports_only_when_the_pointer_is_unknown() {
+    let summary = run_harness(
+        "Pointer",
+        r#"return function(Context)
+	local Input = game:GetService("UserInputService")
+	Context.Pointer(321, 234)
+	print(Input:GetMouseLocation())
+	Context.Pointer(0, 0)
+	print(Input:GetMouseLocation())
+	Context.Pointer(nil, nil)
+	print(Input:GetMouseLocation())
+end
+"#,
+        &["--mouse"],
+    );
+    assert_eq!(summary["errors"], 0, "{summary}");
+    assert_eq!(other_lines(&summary), ["print: 321, 234", "print: 0, 0", "print: -1000, -1000"]);
+    assert_eq!(summary["unemulated"], json!([{ "member": "UserInputService.GetMouseLocation", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.Pointer:8" }]));
+}
+
 /// The host's fixed answers in place of a value the engine cannot know report like any stand-in
 #[test]
 fn strict_a_host_fallback_raises() {
