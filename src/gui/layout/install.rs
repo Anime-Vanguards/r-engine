@@ -550,7 +550,13 @@ pub fn publish_text(engine: &Engine, id: InstanceId) {
         with_pass(engine, |pass| {
             for name in [pass.l.ids.n.TextBounds, pass.l.ids.n.TextFits] {
                 if let Some(value) = pass.l.pending_text.remove(&(id, name)) {
-                    crate::instance::raw_set(pass.state, pass.reflection, pass.hooks, id, name, value);
+                    // gui_starter_signals: reading a template's pending bounds fires on a disabled
+                    // client GUI, but neither server read fires, even when the bounds changed.
+                    if pass.l.server && name == pass.l.ids.n.TextBounds {
+                        crate::instance::raw_set_silent(pass.state, pass.reflection, id, name, value);
+                    } else {
+                        crate::instance::raw_set(pass.state, pass.reflection, pass.hooks, id, name, value);
+                    }
                 }
             }
         });

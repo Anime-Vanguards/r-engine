@@ -1572,6 +1572,41 @@ fn starter_gui_layout_signals_follow_the_frame_and_enabled_state() {
     }
 }
 
+/// gui_starter_signals: the server's geometry pass leaves readable bounds without a second notification.
+#[test]
+fn starter_gui_server_reads_pending_bounds_quietly() {
+    let (lines, ..) = run_plain(server_options(), r#"
+        for _, Enabled in {true, false} do
+            local Gui = Instance.new("ScreenGui")
+            Gui.Enabled = Enabled
+            local Label = Instance.new("TextLabel", Gui)
+            Label.Size = UDim2.fromOffset(200, 80)
+            Label.Text = "sample"
+            local Count = 0
+            Label.Changed:Connect(function(Key)
+                if Key == "TextBounds" then Count += 1 end
+            end)
+            Label:GetPropertyChangedSignal("TextBounds"):Connect(function() Count += 1 end)
+            Gui.Parent = game:GetService("StarterGui")
+            local _ = Label.AbsoluteSize
+            task.wait()
+            Label.Size = UDim2.fromOffset(5, 5)
+            Label.Text = "longer sample"
+            task.wait()
+            _ = Label.AbsoluteSize
+            task.wait()
+            local Bounds = Label.TextBounds
+            task.wait()
+            task.wait()
+            print(Enabled, Bounds.X > 0 and Bounds.Y > 0, Count)
+            Gui:Destroy()
+        end
+    "#, 0.5);
+    for enabled in [true, false] {
+        assert!(lines.contains(&format!("print: {enabled} true 0")), "{lines:#?}");
+    }
+}
+
 /// gui_starter_watch: a listener on an already mounted object starts server updates without a read.
 #[test]
 fn starter_gui_server_observes_a_mounted_scroller_without_a_read() {
