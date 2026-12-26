@@ -91,7 +91,7 @@ pub use r_engine_services::world::humanoid::in_services;
 pub(crate) use in_kinds::{CLIMBING, JUMPING, RUNNING};
 use in_kinds::{Corpse, Walk};
 pub(crate) use in_engine::SWIMMING;
-pub use in_engine::{Humanoids, Names, unsaved};
+pub use in_engine::{Humanoids, Names};
 pub(crate) use in_services::{
     DEAD, FALLING_DOWN, FLYING, FREEFALL, GETTING_UP, LANDED, PHYSICS, PLATFORM_STANDING, RAGDOLL, SEATED,
     state_now,
@@ -119,9 +119,6 @@ fn walk_reach(state: &State, names: &Names, root: InstanceId) -> f32 {
 /// 0.0031623 is not)
 const MOVE_LIMIT: f32 = 1e6;
 const MOVE_DEAD: f32 = 1e-5;
-
-/// The properties a place does not save, which a clone starts without (measured; Health is saved as Health_XML and copied)
-const UNSAVED: [&str; 8] = ["WalkToPoint", "WalkToPart", "PlatformStand", "Sit", "Jump", "MoveDirection", "CameraOffset", "TargetPoint"];
 
 /// The states physics moves a character on from (module documentation): asking for one reports itself.
 const PHYSICAL: [u8; 8] = [FALLING_DOWN, RAGDOLL, JUMPING, SWIMMING, FREEFALL, FLYING, LANDED, CLIMBING];
@@ -1466,7 +1463,6 @@ pub(super) fn install(engine: &Rc<Engine>) {
     {
         let humanoids = &mut engine.state.borrow_mut().humanoids;
         (humanoids.names, humanoids.class) = (Some(names.clone()), Some(humanoid));
-        humanoids.unsaved = UNSAVED.iter().filter_map(|text| reflection.name_id(text)).collect();
     }
     let mut behaviors = engine.behaviors.borrow_mut();
     let mut add = |text: &str, method: crate::services::MethodFn| {

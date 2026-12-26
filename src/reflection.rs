@@ -82,6 +82,7 @@ macro_rules! known_names {
     };
 }
 
+
 known_names!(
     // Instance
     Name, Parent, ClassName, Archivable, Changed, ChildAdded, ChildRemoved, DescendantAdded,
@@ -492,6 +493,9 @@ pub struct ClassInfo {
     pub parent_lock: ParentLock,
     /// Its instances are copied by nothing ([`crate::instance::UNCOPIED`])
     pub uncopied: bool,
+    /// Its properties a clone does not copy, its ancestors' too ([`crate::instance::UNSAVED`])
+    #[doc(hidden)]
+    pub unsaved: Box<[NameId]>,
     /// Hot-path class flags ([`class_flags`])
     #[doc(hidden)]
     pub flags: u32,
@@ -1639,8 +1643,13 @@ impl Reflection {
             crate::sort::by(&mut list, |&a, &b| self.classes[a as usize].name.cmp(&self.classes[b as usize].name));
             self.classes[id].subclasses = list.into_boxed_slice();
         }
+        let unsaved: Vec<(ClassId, Vec<NameId>)> = crate::instance::UNSAVED
+            .iter()
+            .filter_map(|(owner, names)| Some((self.class_id(owner)?, names.iter().filter_map(|name| self.name_id(name)).collect())))
+            .collect();
         for class in &mut self.classes {
             class.uncopied = crate::instance::UNCOPIED.contains(&&*class.name);
+            class.unsaved = unsaved.iter().filter(|(owner, _)| class.is_a(*owner)).flat_map(|(_, names)| names).copied().collect();
             class.parent_lock = if CLASS_LOCKED.contains(&&*class.name) {
                 ParentLock::Class
             } else if class.service && !INSTANCE_LOCKED_SERVICES.contains(&&*class.name) {
@@ -1700,6 +1709,7 @@ impl Reflection {
             not_replicated: false,
             parent_lock: ParentLock::Instance,
             uncopied: false,
+            unsaved: Box::new([]),
             flags: 0,
             parent_rule: 0,
             ancestors: Box::new([]),

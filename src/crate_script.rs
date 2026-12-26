@@ -375,7 +375,10 @@ pub mod record {
         pub use r_engine_kinds::record::run::in_kinds;
     }
 }
-pub use r_engine_base::reflection;
+pub mod reflection {
+    pub use r_engine_base::reflection::*;
+    pub use r_engine_engine::reflection::in_engine;
+}
 pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_engine::scheduler::*;

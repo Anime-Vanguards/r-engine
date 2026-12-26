@@ -64,6 +64,7 @@ pub mod instance {
     #[doc(hidden)]
     pub mod in_base;
     #[allow(unused_imports)] pub(crate) use crate::instance::in_base::UNCOPIED;
+    #[allow(unused_imports)] pub(crate) use crate::instance::in_base::UNSAVED;
 }
 pub mod launch {
     #[doc(hidden)]

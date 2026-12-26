@@ -566,7 +566,10 @@ pub mod record {
         pub use r_engine_top::record::run::in_top::cli_in_process;
     }
 }
-pub use r_engine_base::reflection;
+pub mod reflection {
+    pub use r_engine_base::reflection::*;
+    #[doc(hidden)] pub use r_engine_engine::reflection::in_engine;
+}
 pub use r_engine_project::rojo;
 pub mod scheduler {
     #[doc(hidden)] pub use r_engine_anim::scheduler::in_anim;

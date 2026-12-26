@@ -16,7 +16,7 @@ pub use r_engine_base::instance::in_base;
 pub use r_engine_luacore::instance::in_luacore;
 #[doc(hidden)]
 pub use r_engine_kinds::instance::in_kinds;
-pub use in_base::UNCOPIED;
+pub use in_base::{UNCOPIED, UNSAVED};
 pub(crate) use in_luacore::is_value_object;
 use in_luacore::{
     AncestryChain, CopySeen, CopyStep, Lock, OPEN_PROPERTIES,
@@ -25,6 +25,7 @@ use in_luacore::{
 pub use in_luacore::{Member, WriteGate, makes};
 use in_kinds::{CARRY_WALK, COPY_WALK, MOVE_WALK};
 pub use in_kinds::new_refusal;
+use crate::reflection::in_engine::ClassInfoInEngine as _;
 
 impl Engine {
     /// ResolveMember: property (reflection), behaviour method, reflected method, event, callback,
@@ -1114,23 +1115,11 @@ fn copy_one(
 ) -> Option<InstanceId> {
     let source = state.dom.at(original);
     let class = source.class;
-    if reflection.class(class).uncopied {
+    let info = reflection.class(class);
+    if info.uncopied {
         return None;
     }
-    let mut props = source.props().copied_without(K::Parent as NameId);
-    // (what a place does not save of it: a Humanoid's, world/humanoid.rs)
-    let unsaved = crate::world::humanoid::unsaved(state, class);
-    if unsaved.iter().any(|&name| props.get(name).is_some()) {
-        props.own_mut().retain(|(name, _)| !unsaved.contains(name));
-    }
-    // (nor a ViewportFrame's CurrentCamera: the copy's reads nil, StarterGui's copy into a PlayerGui too (measured, Studio 0.751,
-    // a server: tools/parity/probes/loopback/camera_not_replicated.luau))
-    if props.get(K::CurrentCamera as NameId).is_some() && &*reflection.class(class).name == "ViewportFrame" {
-        props.own_mut().retain(|(name, _)| *name != K::CurrentCamera as NameId);
-    }
-    if let Some(angle) = crate::world::joints::unsaved_angle(state, reflection, class).filter(|&angle| props.get(angle).is_some()) {
-        props.own_mut().retain(|(name, _)| *name != angle);
-    }
+    let props = info.saved(source.props().copied_without(K::Parent as NameId));
     let copied_flags = source.flags
         & (flags::SCRIPT_CREATED | flags::STUDIO_ONLY | flags::MATERIALIZED | flags::JSON_MODULE | flags::HOLDS_REFS);
     seen.refs |= copied_flags & flags::HOLDS_REFS != 0;
@@ -1274,7 +1263,7 @@ impl KeptTree {
             let bare = bare && made.is_empty();
             {
                 let target = state.dom.at_mut(copy);
-                target.set_props(node.props.copied_without(if bare { K::Name as NameId } else { K::Parent as NameId }));
+                target.set_props(reflection.class(node.class).saved(node.props.copied_without(if bare { K::Name as NameId } else { K::Parent as NameId })));
                 if !bare {
                     target.set_attributes(node.attributes.copied());
                     target.set_tags(node.tags.clone());

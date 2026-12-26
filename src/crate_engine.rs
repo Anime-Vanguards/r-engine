@@ -422,7 +422,11 @@ pub mod record {
     #[allow(unused_imports)] pub(crate) use crate::record::in_engine::attribute_variant;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
 }
-pub use r_engine_base::reflection;
+pub mod reflection {
+    pub use r_engine_base::reflection::*;
+    #[doc(hidden)]
+    pub mod in_engine;
+}
 pub use r_engine_project::rojo;
 pub mod scheduler;
 pub mod scripts;
@@ -824,9 +828,7 @@ pub mod world {
     pub mod humanoid {
         #[doc(hidden)]
         pub mod in_engine;
-        #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::world::humanoid::in_engine::Humanoids;
-        #[allow(unused_imports)] pub(crate) use crate::world::humanoid::in_engine::unsaved;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
@@ -877,7 +879,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::rotate_parts;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::setup_of;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::stored;
-        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::unsaved_angle;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::world_root;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::CONSTRAINT;
         #[allow(unused_imports)] pub(crate) use glam::Affine3A;

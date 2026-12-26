@@ -425,7 +425,10 @@ pub mod record {
         #[allow(unused_imports)] pub(crate) use r_engine_motion::launch::Host;
     }
 }
-pub use r_engine_base::reflection;
+pub mod reflection {
+    pub use r_engine_base::reflection::*;
+    pub use r_engine_engine::reflection::in_engine;
+}
 pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_anim::scheduler::in_anim;

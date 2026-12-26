@@ -118,9 +118,6 @@ pub struct Humanoids {
     /// The Humanoid class, for the walk of a tree that comes into the Workspace (gravity.rs)
     #[doc(hidden)]
     pub class: Option<ClassId>,
-    /// What a clone of one does not copy (module documentation)
-    #[doc(hidden)]
-    pub unsaved: Vec<NameId>,
     /// The Workspace's first ones were listed (the first step)
     #[doc(hidden)]
     pub scanned: bool,
@@ -143,9 +140,4 @@ impl Names {
     pub fn item(&self, state: u8) -> Value {
         self.items.get(state as usize).copied().flatten().map_or(Value::Nil, Value::EnumItem)
     }
-}
-
-/// What a copy of an instance of `class` leaves out of its properties (a Humanoid's [`UNSAVED`]).
-pub fn unsaved(state: &State, class: ClassId) -> &[NameId] {
-    if Some(class) == state.humanoids.class { &state.humanoids.unsaved } else { &[] }
 }
