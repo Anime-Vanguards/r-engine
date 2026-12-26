@@ -3325,6 +3325,76 @@ fn a_part_physics_moves_marks_where_its_motion_turns_physical() {
     assert!(steered[0].get("physicsFrom").is_none(), "a steered fall marked physical: {}", steered[0]);
 }
 
+/// Parts given velocities, some with emitters whose particles take them over; `SHARE` is what those emitters inherit.
+pub(super) const LENT_VELOCITIES: &str = r#"
+    local function Made(Name, Under, Share)
+        local Part = Instance.new("Part")
+        Part.Name, Part.Anchored, Part.CanCollide = Name, true, false
+        local Emitter = Instance.new("ParticleEmitter")
+        Emitter.Name, Emitter.VelocityInheritance = "Dust", Share
+        Emitter.Parent = Part
+        if Under then
+            local Held = Instance.new("Attachment")
+            Held.Name, Held.Parent = "Held", Part
+            Emitter.Parent = Held
+        end
+        Part.Parent = workspace
+        return Part, Emitter
+    end
+    local Set = Made("Set", false, SHARE)
+    local Held = Made("Held", true, SHARE)
+    local None = Made("None", false, 0)
+    local Later, LaterDust = Made("Later", false, 0)
+    Later.AssemblyLinearVelocity = Vector3.new(0, 0, 7)
+    local Still = Made("Still", false, SHARE)
+    local Root, Top = Made("Root", false, 0), Made("Top", false, SHARE)
+    Root.RootPriority, Top.Anchored, Top.Position = 100, false, Vector3.new(0, 4, 0)
+    local Weld = Instance.new("WeldConstraint")
+    Weld.Part0, Weld.Part1, Weld.Parent = Root, Top, Root
+    task.delay(0.1, function()
+        for _, Part in { Set, Held, None } do
+            Part.AssemblyLinearVelocity = Vector3.new(2, 0, 0)
+        end
+        Root.AssemblyAngularVelocity = Vector3.new(0, 0, 0.5)
+        LaterDust.VelocityInheritance = SHARE
+        task.wait(0.1)
+        Set.AssemblyLinearVelocity = Vector3.zero
+        LaterDust.VelocityInheritance = 0
+        task.wait()
+        Later.AssemblyLinearVelocity = Vector3.new(0, 0, 9)
+    end)
+"#;
+
+/// A part's Velocity and RotVelocity are recorded while it holds an emitter with a VelocityInheritance, itself or in an attachment, as a
+/// script reads them: at the part's own centre, so one welded 4 studs over a turning root is recorded as going. Not a still part's, and
+/// not one's whose emitters inherit nothing, which leaves such a recording as it was.
+#[test]
+fn a_parts_velocity_is_recorded_for_the_particles_that_take_it_over() {
+    let (playback, _, _, summary) = record(&LENT_VELOCITIES.replace("SHARE", "1"), 20);
+    let sets = |part: &str, name: &str| -> Vec<(f64, Json)> {
+        find(&playback["actions"], |action| action["target"] == part && !action["set"][name].is_null())
+            .iter()
+            .map(|action| (action["at"].as_f64().unwrap(), action["set"][name].clone()))
+            .collect()
+    };
+    let values = |part: &str, name: &str| sets(part, name).into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+    assert_eq!(values("Set", "Velocity"), [json!([2.0, 0.0, 0.0]), json!([0.0, 0.0, 0.0])], "{}", playback["actions"]);
+    let first = sets("Set", "Velocity")[0].0;
+    assert!((first - 0.1).abs() < 0.02, "set at {first}");
+    assert_eq!(values("Held", "Velocity"), [json!([2.0, 0.0, 0.0])]);
+    // from when its emitter inherits, though it went from the start, and no longer once it doesn't
+    assert_eq!(values("Later", "Velocity"), [json!([0.0, 0.0, 7.0])]);
+    // 2 studs over its assembly's centre of mass
+    assert_eq!(values("Top", "Velocity"), [json!([-1.0, 0.0, 0.0])]);
+    assert_eq!(values("Top", "RotVelocity"), [json!([0.0, 0.0, 0.5])]);
+    for (part, name) in [("Set", "RotVelocity"), ("Later", "RotVelocity"), ("None", "Velocity"), ("Still", "Velocity"), ("Still", "RotVelocity"), ("Root", "RotVelocity"), ("Root", "Velocity")] {
+        assert!(values(part, name).is_empty(), "{part}.{name}");
+    }
+    assert!(summary["unsupported"].as_array().unwrap().is_empty(), "{summary}");
+    let (playback, ..) = record(&LENT_VELOCITIES.replace("SHARE", "0"), 20);
+    assert!(!playback.to_string().contains("Velocity\""), "{playback}");
+}
+
 /// Each `emit` action carries where its emitter was at the call (`cframe`, `partSize`): an attachment moved to four corners in
 /// one frame, emitting after each move, records four bursts at four corners, and a part resized and moved between two emits
 /// records each over the part as it was then. The frame's motion holds only the last place. (A client spawns all of a frame's

@@ -65,6 +65,9 @@
 //!   so its sample writes where each heard playhead is ([`sound_frame`]).
 //! - A part's or decal's Transparency is recorded as drawn, with its LocalTransparencyModifier, in the
 //!   scene file as in the playback.
+//! - How fast a part goes and turns (its Velocity and RotVelocity) is recorded while it holds, itself or in an Attachment, a
+//!   ParticleEmitter with a VelocityInheritance other than 0, whose particles take it over as they are born
+//!   ([`sample_velocities`]). Any other part's is not.
 //! - A FaceControls' values (the face a client poses a dynamic head's mesh with) are followed as `set` actions or
 //!   tweens, the values it has when it appears among them: files keep none, so r-object reads 0 for each until a set.
 //!
@@ -1089,6 +1092,10 @@ pub struct Inner {
     pseudo_dirty: FxHashSet<InstanceId>,
     /// The WireframeHandleAdornments whose lines were written ([`sample_wireframes`])
     wired: FxHashSet<InstanceId>,
+    /// The records of the ParticleEmitters with a VelocityInheritance ([`sample_velocities`]), and each part's
+    /// velocity or spin that was not zero as it appeared, which the scene file holds
+    lenders: std::collections::BTreeSet<usize>,
+    moving_in_file: FxHashSet<(InstanceId, NameId)>,
     frame: u32,
     fps: f64,
     /// The moments of frames 1.. when they are not every 1 / fps
@@ -1358,6 +1365,10 @@ struct FrameIds {
     model: Option<ClassId>,
     worldroot: Option<ClassId>,
     pv: Option<ClassId>,
+    emitter: Option<ClassId>,
+    velocity_inheritance: Option<NameId>,
+    /// [`VELOCITIES`]
+    velocities: [Option<NameId>; 2],
 }
 
 /// Records the Workspace of one engine (create it before the run builds anything, then call
@@ -1392,6 +1403,12 @@ impl Recorder {
         }
         state.property_names.insert(WIRE_LINES, WIRE_LINES_NAME.to_string());
         state.names_of.insert(WIRE_LINES, WIRE_LINES_NAME.into());
+        for property in VELOCITIES {
+            if let Some(name) = engine.reflection.name_id(property) {
+                state.property_names.insert(name, property.to_string());
+                state.names_of.insert(name, property.into());
+            }
+        }
         for property in ["Transparency", "Enabled", "Visible", "CameraCFrame", "CameraFieldOfView"] {
             if let Some(name) = engine.reflection.name_id(property) {
                 state.property_names.insert(name, property.to_string());
@@ -1451,6 +1468,9 @@ impl Recorder {
             model: engine.reflection.class_id("Model"),
             worldroot: engine.reflection.class_id("WorldRoot"),
             pv: engine.reflection.class_id("PVInstance"),
+            emitter: engine.reflection.class_id("ParticleEmitter"),
+            velocity_inheritance: engine.reflection.name_id("VelocityInheritance"),
+            velocities: VELOCITIES.map(|name| engine.reflection.name_id(name)),
         };
         let lighting_id = state.lighting_id;
         let lighting_class = engine.reflection.class_id("Lighting");
@@ -4456,6 +4476,12 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     }
     inner.records.push(record);
     inner.by_id.insert(id, index);
+    if inherits_velocity(inner.frame_ids, state, id) {
+        inner.lenders.insert(index);
+    }
+    if is_part {
+        inner.moving_in_file.extend(inner.frame_ids.velocities.into_iter().flatten().filter(|&name| moves(state, id, name)).map(|name| (id, name)));
+    }
     // an attachment hanging off something that is not a part is not carried by a part's motion
     if is_attachment && !state.dom.parent_of(id).is_some_and(|p| is_a(engine, state.dom.at(p).class, "BasePart") || is_a(engine, state.dom.at(p).class, "Attachment")) {
         inner.mark_sampled(index);
@@ -4648,6 +4674,9 @@ fn sample(inner: &mut Inner, engine: &Rc<Engine>) {
     // (styled GUI: the pseudo-instances a client draws)
     if !inner.pseudo.is_empty() || !inner.pseudo_dirty.is_empty() {
         sample_pseudo(inner, &state, engine, walk);
+    }
+    if !inner.lenders.is_empty() {
+        sample_velocities(inner, &state, engine);
     }
     // (the lines WireframeHandleAdornments draw)
     if !state.wireframes.is_empty() || !inner.wired.is_empty() {
@@ -5674,6 +5703,9 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
             continue;
         }
         let Some(&index) = inner.by_id.get(&id) else { continue };
+        if Some(name) == frame_ids.velocity_inheritance && inherits_velocity(frame_ids, state, id) {
+            inner.lenders.insert(index);
+        }
         if !inner.present.get(index).copied().unwrap_or(false) || inner.records[index].appear >= frame {
             continue;
         }
@@ -5963,6 +5995,52 @@ fn sample_wireframes(inner: &mut Inner, state: &State) {
             inner.mark_touched(index);
         }
     }
+}
+
+/// How fast a part goes at its own centre and how it turns, as a script reads them: written as sets of these names, which move nothing.
+const VELOCITIES: [&str; 2] = ["Velocity", "RotVelocity"];
+
+/// Whether `id` is a ParticleEmitter whose particles take over a share of a part's velocity.
+fn inherits_velocity(ids: FrameIds, state: &State, id: InstanceId) -> bool {
+    state.dom.get(id).is_some_and(|instance| Some(instance.class) == ids.emitter)
+        && ids.velocity_inheritance.and_then(|name| state.dom.raw_get(id, name)).is_some_and(|share| !matches!(share, Value::Number(share) if *share == 0.0))
+}
+
+fn moves(state: &State, part: InstanceId, name: NameId) -> bool {
+    state.dom.raw_get(part, name).and_then(frame::vector_of).is_some_and(|velocity| velocity != glam::Vec3::ZERO)
+}
+
+/// The velocity and the spin ([`VELOCITIES`]) of each part that holds an emitter whose particles take them over: from the first frame
+/// either is not zero, then as they change. A Roblox client's particle takes over the velocity set on an anchored part as well, and
+/// none of a part's motion by its CFrame, so no motion track tells it (Studio 0.751; r-object's docs/playback.md).
+fn sample_velocities(inner: &mut Inner, state: &State, engine: &Engine) {
+    let ids = inner.frame_ids;
+    let frame = inner.frame;
+    let mut lenders = std::mem::take(&mut inner.lenders);
+    lenders.retain(|&emitter| inherits_velocity(ids, state, inner.records[emitter].id));
+    for &emitter in &lenders {
+        if !inner.present.get(emitter).copied().unwrap_or(false) {
+            continue;
+        }
+        let is = |id: InstanceId, class: &str| is_a(engine, state.dom.at(id).class, class);
+        let mut holder = state.dom.parent_of(inner.records[emitter].id);
+        while let Some(id) = holder.filter(|&id| is(id, "Attachment")) {
+            holder = state.dom.parent_of(id);
+        }
+        let Some(part) = holder.filter(|&id| is(id, "BasePart")) else { continue };
+        let Some(index) = inner.by_id.get(&part).copied().filter(|&index| inner.present.get(index).copied().unwrap_or(false)) else { continue };
+        for name in ids.velocities.into_iter().flatten() {
+            if !moves(state, part, name) && !inner.records[index].last.contains_key(&name) && !inner.moving_in_file.contains(&(part, name)) {
+                continue;
+            }
+            let Some(value) = state.dom.raw_get(part, name).and_then(|value| to_json(engine, value)) else { continue };
+            let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+            if change_with_cursor(&mut inner.records[index], name, Track::Plain, value, frame, cursor) {
+                inner.mark_touched(index);
+            }
+        }
+    }
+    inner.lenders = lenders;
 }
 
 /// The pseudo-instances (styles::pseudo) of the recorded instances: each a copy of its class under its instance's copy, made when

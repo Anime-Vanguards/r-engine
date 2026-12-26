@@ -316,6 +316,31 @@ fn a_frames_clears_and_emits_are_handed_over_in_the_scripts_order() {
     super::tests::assert_clears_and_emits(&Json::Array(calls.collect()));
 }
 
+/// The takes hand over the velocities particles take over at the frames the written recording has them.
+#[test]
+fn the_velocities_particles_take_over_are_handed_over_as_written() {
+    let script = super::tests::LENT_VELOCITIES.replace("SHARE", "1");
+    let velocities = |actions: &[Json]| -> Vec<String> {
+        let mut sets: Vec<String> = actions
+            .iter()
+            .flat_map(|action| ["Velocity", "RotVelocity"].map(|name| (action, name)))
+            .filter(|(action, name)| !action["set"][*name].is_null())
+            .map(|(action, name)| format!("{} {} {name} {}", action["at"], action["target"], action["set"][name]))
+            .collect();
+        sets.sort();
+        sets
+    };
+    let (taken, _, written, _) = run_script_serialized(&script, 20, StreamOptions::default());
+    let actions: Vec<Json> = taken.iter().flat_map(|take| serde_json::from_slice::<Json>(&take.playback).unwrap()["actions"].as_array().unwrap().clone()).collect();
+    let whole = velocities(serde_json::from_slice::<Json>(&written).unwrap()["actions"].as_array().unwrap());
+    assert_eq!(whole.len(), 6, "{whole:?}");
+    assert_eq!(velocities(&actions), whole);
+    if super::typed_delta_enabled() {
+        let (_, _, typed, _) = run_script_typed(&script, 20, StreamOptions::default());
+        assert_eq!(typed, written, "playback.json bytes differed between take_typed and take");
+    }
+}
+
 /// The takes' hash tells the order of an emitter's own Clear()s and Emit()s, and nothing else of the order of a take's actions.
 #[test]
 fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
