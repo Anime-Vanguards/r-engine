@@ -356,11 +356,7 @@ fn a_read_made_ahead_is_handed_over_only_for_the_file_as_it_was_read() {
     // (its stamp fresh when it is read ahead: a modification time ahead of the clock)
     set_modified(&files[2], std::time::SystemTime::now() + std::time::Duration::from_secs(3600));
     let prefetch = Prefetch::start_with(Some(store::Store::open_at(folder.clone(), [13u8; 32])), paths.clone());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    while prefetch.ready.lock().unwrap().len() < paths.len() {
-        assert!(std::time::Instant::now() < deadline, "the reads ahead never finished");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    crate::test_wait::until("the reads ahead", || prefetch.ready.lock().unwrap().len() >= paths.len());
     let plain = crate::files::stamp(&files[1]);
     let modified = std::fs::metadata(&files[1]).unwrap().modified().unwrap();
     std::fs::write(&files[1], b"return 'ahead b'").unwrap();
@@ -715,7 +711,7 @@ fn a_single_flights_owner_that_panics_wakes_its_waiters_and_frees_the_key() {
     assert!(owner.join().expect("the owner's thread"), "the owner's work panicked");
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || sender.send(waiter.join()).ok());
-    let waited = receiver.recv_timeout(std::time::Duration::from_secs(20)).expect("the waiter returned").expect("the waiter's thread");
+    let waited = crate::test_wait::sent("the waiter's return", || receiver.try_recv()).expect("the waiter's thread");
     assert_eq!(waited, Err(FLIGHT_OWNER_UNWOUND.to_string()));
     assert!(flight.inflight.lock().unwrap().is_empty(), "the key is free");
     assert_eq!(flight.run("key", || Ok(9)), Ok(9), "the key's next run does its own work");

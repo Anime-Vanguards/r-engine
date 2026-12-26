@@ -635,11 +635,8 @@ return {
 "#;
     std::fs::write(&harness, source).unwrap();
     let wait_for_ticks = |ticks: u64| {
-        let (before, deadline) = (luau_profile::ticks(), std::time::Instant::now() + std::time::Duration::from_secs(20));
-        while luau_profile::ticks().saturating_sub(before) < ticks {
-            assert!(std::time::Instant::now() < deadline, "the host-time ticker did not advance");
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
+        let before = luau_profile::ticks();
+        crate::test_wait::until("the host-time ticker's ticks", || luau_profile::ticks().saturating_sub(before) >= ticks);
     };
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
     for threaded in [false, true] {

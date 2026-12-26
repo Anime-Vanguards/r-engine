@@ -674,14 +674,12 @@ fn killed_process_holding_flush_lock_releases_lock_for_next_flush() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !ready_path.is_file() {
-        assert!(Instant::now() < deadline, "lock-holder child did not acquire flush.lock in time");
+    crate::test_wait::until("the lock-holder child's flush.lock", || {
         if let Ok(Some(status)) = child.try_wait() {
             panic!("lock-holder child exited early with {status}");
         }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+        ready_path.is_file()
+    });
     let store = Store::open_at(dir.clone(), *abi);
     for index in 0..8 {
         store.put(stress_key(index), Arc::from(format!("after-kill-{index}").into_bytes()));

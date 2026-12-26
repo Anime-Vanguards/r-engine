@@ -131,7 +131,7 @@ fn a_binary_published_a_moment_ago_is_not_removed_by_another_builds_start() {
     assert!(first.exists(), "the binary is there while its starter holds the lock");
     // (a stand-in for the start: the first starter's process is made, then the lock is let go)
     drop(held);
-    receiver.recv_timeout(Duration::from_secs(20)).expect("the second starter goes on once the lock is free");
+    crate::test_wait::sent("the second starter's end, once the lock is free", || receiver.try_recv());
     let second = second.join().unwrap();
     assert!(second.exists() && !first.exists(), "a build with no service and no start under way is removed, as before");
     // a build that is being started (its start lock) keeps its file through another build's start
@@ -195,15 +195,12 @@ fn a_binary_is_removed_and_built_again_while_a_service_runs_from_its_link() {
     service.kill().unwrap();
     service.wait().unwrap();
     // (the system lets a program's file go a moment after its process ended)
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let next = loop {
-        let next = service_binary(&exe, &state.join("state"), "c", true).unwrap();
-        if !link.exists() || Instant::now() > deadline {
-            break next;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(next.exists() && !link.exists(), "once it exited its file goes, as another build's does");
+    let mut next = None;
+    crate::test_wait::until("the end of the exited service's file, as another build's goes", || {
+        next = Some(service_binary(&exe, &state.join("state"), "c", true).unwrap());
+        !link.exists()
+    });
+    assert!(next.unwrap().exists(), "the next build's file is there");
 }
 
 /// A lone job runs in its client; one within [`BURST`] of the last (this build and environment)

@@ -49,9 +49,14 @@ impl Gate {
         let mut state = self.state.lock().unwrap();
         state.0 += 1;
         self.changed.notify_all();
-        let (state, waited) = self.changed.wait_timeout_while(state, Duration::from_secs(20), |(running, open)| *running < together || !*open).unwrap();
-        drop(state);
-        if waited.timed_out() { Err("the downloads did not run at once".into()) } else { Ok(()) }
+        // (given up after 3,000 waits of 20 ms: a minute, and longer on a PC that holds every thread up)
+        for _ in 0..3_000 {
+            if state.0 >= together && state.1 {
+                return Ok(());
+            }
+            state = self.changed.wait_timeout(state, Duration::from_millis(20)).unwrap().0;
+        }
+        Err("the downloads did not run at once".into())
     }
 
     fn open(&self) {

@@ -136,12 +136,7 @@ fn sampling_estimates_the_bytes_within_five_percent_and_the_counts_within_their_
 fn the_engine_step_has_its_own_row_in_the_host_time_profile() {
     fn wait_for_ticks() {
         let before = luau_profile::ticks();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        // A busy host can delay the ticker's first scheduling beyond a fixed sleep.
-        while luau_profile::ticks().saturating_sub(before) < 100 {
-            assert!(std::time::Instant::now() < deadline, "the host-time ticker did not advance");
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
+        crate::test_wait::until("the host-time ticker's ticks", || luau_profile::ticks().saturating_sub(before) >= 100);
     }
     let temp = crate::test_temp::Temp::new("time-profile");
     let path = temp.join("data");

@@ -889,11 +889,7 @@ fn a_client_that_went_away_is_seen() {
     assert!(!http::closed(&server), "a client waiting for its reply");
     assert!(!http::closed(&server), "asked again");
     drop(client);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !http::closed(&server) {
-        assert!(Instant::now() < deadline, "the closed connection was never seen");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    crate::test_wait::until("the client's end", || http::closed(&server));
 }
 
 /// A job whose client has gone stops at its next frame (exit 125, no files); one whose client waits runs to its end

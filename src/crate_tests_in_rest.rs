@@ -18,6 +18,7 @@ fn the_switch_of_the_tests_is_on() {
 pub use r_engine::*;
 mod test_temp_tests;
 pub use r_engine_test_help::test_temp;
+pub use r_engine_test_help::test_wait;
 pub mod cost {
     pub use r_engine::cost::*;
     pub use r_engine::reflection::ClassId;
@@ -114,10 +115,7 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
                     || {
                         started.send(()).unwrap();
                         // (until the waiters wait on this flight's slot: its map entry, this owner and the two of them)
-                        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-                        while flights.slots.lock().unwrap().get("root").is_some_and(|slot| std::sync::Arc::strong_count(slot) < 4) && std::time::Instant::now() < deadline {
-                            std::thread::sleep(std::time::Duration::from_millis(2));
-                        }
+                        crate::test_wait::until("the two waiters", || flights.slots.lock().unwrap().get("root").is_none_or(|slot| std::sync::Arc::strong_count(slot) >= 4));
                         panic!("the scan panics (expected by this test)")
                     },
                     |made: &u32| *made,

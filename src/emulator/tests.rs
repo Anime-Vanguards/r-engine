@@ -100,11 +100,7 @@ fn a_project_mounts_on_a_pool_of_the_mounting_thread_alone() {
         let finished = call.is_finished().unwrap();
         drop(send.send((finished, emulator.output().iter().map(|line| format!("{}: {}", line.kind, line.message)).collect::<Vec<_>>())));
     });
-    let (finished, lines) = match receive.recv_timeout(std::time::Duration::from_secs(30)) {
-        Ok(result) => result,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("the mount waited 30 s for a listing no thread ran"),
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("the mounting thread failed"),
-    };
+    let (finished, lines) = crate::test_wait::sent("the mount (it waits for a listing no thread runs)", || receive.try_recv());
     assert!(finished && lines.iter().any(|line| line == "print: 4"), "{lines:?}");
 }
 

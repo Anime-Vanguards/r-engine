@@ -559,7 +559,7 @@ fn every_call_waiting_behind_a_lost_session_hears_it() {
         .collect();
     let mut gone = 0;
     for _ in 0..4 {
-        let result = receiver.recv_timeout(Duration::from_secs(10)).expect("every call returns");
+        let result = crate::test_wait::sent("every call's return", || receiver.try_recv());
         gone += usize::from(result.unwrap_err().starts_with("the connection to the host is gone"));
     }
     assert_eq!(gone, 3);
