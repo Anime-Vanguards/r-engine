@@ -4,6 +4,24 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
+#[test]
+fn merge_vertices_moves_each_corner_one_step_in_slot_order() {
+    let mut mesh = Mesh::default();
+    let [a, b, c, d, e] = [0.0, 0.75, 1.5, 0.75, 1.5].map(|x| mesh.positions.add(Vec3::X * x));
+    let first = mesh.new_face(&[a, b, c]);
+    let f = mesh.faces.add(first);
+    let second = mesh.new_face(&[b, d, e]);
+    let g = mesh.faces.add(second);
+    let (map, compared) = mesh.merge_vertices(1.0);
+    let id = |v| mesh.positions.id(VERTEX, v);
+    assert_eq!(compared, 5);
+    assert_eq!(map, [(id(b), id(a)), (id(c), id(b)), (id(d), id(a)), (id(e), id(b))]);
+    assert_eq!(mesh.corners_of(a), [(g, 1), (f, 1), (g, 0), (f, 0)]);
+    assert_eq!(mesh.corners_of(b), [(g, 2), (f, 2)]);
+    mesh.merge_vertices(1.0);
+    assert_eq!(mesh.corners_of(a), [(f, 2), (g, 2), (g, 1), (f, 1), (g, 0), (f, 0)]);
+}
+
 /// mlua hands a whole Luau number over as its Integer when it fits one, else as a Number. Its Integer is 64 bits on
 /// most targets but 32 on wasm32 (a browser build), where every id past 2^31 (each EditableMesh id) arrives as a
 /// Number: the id readers give the same id from either.

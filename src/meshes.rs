@@ -239,7 +239,8 @@ impl<T> Slots<T> {
 /// A face: a triangle or a quad (measured in a 0.747 client: AddFace, BatchAdd and SetFaceVertices take 3 or 4 vertices, and a
 /// quad is one face of four corners; tools/parity/probes/editable_mesh_quads.luau).
 #[derive(Clone, Copy, Debug)]
-struct Face {
+#[doc(hidden)]
+pub struct Face {
     /// Its corners: 3 or 4
     count: u8,
     vertices: [u32; 4],
@@ -288,7 +289,8 @@ pub struct Mesh {
     normals: Slots<Option<Vec3>>,
     colors: Slots<([f32; 3], f32)>,
     uvs: Slots<[f32; 2]>,
-    faces: Slots<Face>,
+    #[doc(hidden)]
+    pub faces: Slots<Face>,
     bones: Slots<Bone>,
     /// Per vertex index: its bones (indices) and weights, when it has any
     skin: FxHashMap<u32, (Vec<u32>, Vec<f32>)>,
@@ -450,7 +452,8 @@ impl Mesh {
     /// (a face over it twice, twice), and a corner comes to the front when its face is made (its corners in order, so a
     /// face over a vertex twice lists its second corner first), when its face's vertices are set (all its corners, the same
     /// ones too), or when its normal, uv or colour is set to another one; a removed face's corners leave the rest in order.
-    fn corners_of(&self, v: u32) -> Vec<(u32, usize)> {
+    #[doc(hidden)]
+    pub fn corners_of(&self, v: u32) -> Vec<(u32, usize)> {
         self.corners_where(|face, corner| face.vertices[corner] == v)
     }
 
@@ -573,7 +576,8 @@ impl Mesh {
     /// A new face over `vertices` (3 or 4): each corner takes what the corner at the front of its vertex's corners uses (a
     /// vertex twice in the face shares it), else a new automatic normal, a (0, 0) uv and a white opaque colour, made corner
     /// by corner.
-    fn new_face(&mut self, vertices: &[u32]) -> Face {
+    #[doc(hidden)]
+    pub fn new_face(&mut self, vertices: &[u32]) -> Face {
         let count = vertices.len();
         let mut attributes = [[0u32; 3]; 4];
         for corner in 0..count {
@@ -702,40 +706,60 @@ impl Mesh {
     /// face uses). The answer maps the ids of the vertices merged into one that took two or more, by their id's text, to that
     /// one's id (measured in a 0.747 client, 16 meshes: a vertex that took one alone is left out of it, a chain of merges goes
     /// one step each). Also the vertices compared, for the price.
-    fn merge_vertices(&mut self, tolerance: f32) -> (Vec<(f64, f64)>, usize) {
+    #[doc(hidden)]
+    pub fn merge_vertices(&mut self, tolerance: f32) -> (Vec<(f64, f64)>, usize) {
         let reach = tolerance * tolerance;
         let cell = tolerance.abs().max(1e-6);
         let key = |p: Vec3| ((p.x / cell).floor() as i64, (p.y / cell).floor() as i64, (p.z / cell).floor() as i64);
-        let vertices: Vec<(u32, Vec3)> = self.positions.by_slot().map(|(slot, &p)| (slot, p)).collect();
         let mut grid: FxHashMap<(i64, i64, i64), Vec<u32>> = FxHashMap::default();
+        let mut matched = FxHashMap::default();
         let mut targets: Vec<(u32, u32)> = Vec::new();
-        for &(slot, p) in &vertices {
+        for (slot, &p) in self.positions.by_slot() {
+            // A later copy can never improve on the earliest match at this exact position.
+            let bits = p.to_array().map(f32::to_bits);
+            if let Some(&target) = matched.get(&bits) {
+                targets.push((slot, target));
+                continue;
+            }
             let (x, y, z) = key(p);
             let mut found: Option<u32> = None;
             for dx in -1..=1 {
                 for dy in -1..=1 {
                     for dz in -1..=1 {
                         for &other in grid.get(&(x + dx, y + dy, z + dz)).into_iter().flatten() {
+                            // Each cell lists its vertices in increasing slot order.
+                            if found.is_some_and(|first| other >= first) {
+                                break;
+                            }
                             let q = *self.positions.get(other).expect("live");
-                            if (p - q).length_squared() <= reach && found.is_none_or(|first| other < first) {
+                            if (p - q).length_squared() <= reach {
                                 found = Some(other);
+                                break;
                             }
                         }
                     }
                 }
             }
             if let Some(target) = found {
+                matched.insert(bits, target);
                 targets.push((slot, target));
-                for (f, corner) in self.corners_of(slot) {
-                    if let Some(face) = self.faces.get_mut(f) {
-                        face.vertices[corner] = target;
-                    }
-                    self.touch(f, corner);
-                }
             }
             grid.entry((x, y, z)).or_default().push(slot);
         }
+        drop((grid, matched));
         self.faces_moved();
+        // A corner moves only to an earlier slot, whose turn has passed. Each source therefore
+        // still owns exactly its original corners when visited, even along a chain of merges.
+        if !targets.is_empty() && self.faces.count() != 0 {
+            let sources: Vec<_> = targets.iter().map(|&(slot, _)| slot).collect();
+            let corners = self.corners_of_all(&sources);
+            for &(slot, target) in &targets {
+                for &(f, corner) in &corners[&slot] {
+                    self.faces.get_mut(f).expect("live").vertices[corner] = target;
+                    self.touch(f, corner);
+                }
+            }
+        }
         let mut taken: FxHashMap<u32, usize> = FxHashMap::default();
         for &(_, target) in &targets {
             *taken.entry(target).or_default() += 1;
@@ -745,7 +769,7 @@ impl Mesh {
             .filter(|(_, target)| taken[target] >= 2)
             .map(|(slot, target)| (self.positions.id(VERTEX, slot), self.positions.id(VERTEX, target)))
             .collect();
-        (map, vertices.len())
+        (map, self.positions.count())
     }
 
     /// Takes bone `slot` out of every FACS pose (it was removed or made not virtual).
