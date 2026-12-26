@@ -16,6 +16,11 @@
 // Its tests are crates of their own (crates/r-engine-tests-*). `cargo test <name>` and `--all-targets` build a test program of the
 // library whatever Cargo.toml says: this leaves it empty, so nothing here is compiled a second time.
 #![cfg(not(test))]
+// These examples use the public API across crates. Run them here and display them on the items they describe.
+#![cfg_attr(doctest, doc = include_str!("../docs/examples/emulator.md"))]
+#![cfg_attr(doctest, doc = include_str!("../docs/examples/mount.md"))]
+#![cfg_attr(doctest, doc = include_str!("../docs/examples/reflection.md"))]
+#![cfg_attr(doctest, doc = include_str!("../docs/examples/query.md"))]
 
 pub use r_engine_base::alloc;
 pub mod animation {

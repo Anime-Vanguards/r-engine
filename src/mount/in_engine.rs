@@ -65,15 +65,7 @@ pub type MountingFinish = fn(Mounting, &Rc<Engine>, &ProjectSpec) -> Result<Proj
 /// new job batch), which costs one listing. While a thread notes what its engine reads ([`crate::files`]), its mounts
 /// read the files themselves.
 ///
-/// ```no_run
-/// use r_engine::{Emulator, Engine, Options, mount::{DomTemplate, ProjectSpec}};
-/// let template = DomTemplate::new(ProjectSpec { roots: vec!["game/src".into()], ..Default::default() });
-/// for _ in 0..8 {
-///     let emulator = Emulator::from_template(Engine::new(Options::default())?, &template)?;
-///     emulator.run("Job", "print(#game.ReplicatedStorage:GetChildren())")?;
-/// }
-/// # Ok::<(), String>(())
-/// ```
+#[cfg_attr(not(doctest), doc = include_str!("../../docs/examples/mount.md"))]
 pub struct DomTemplate {
     #[doc(hidden)]
     pub spec: ProjectSpec,
