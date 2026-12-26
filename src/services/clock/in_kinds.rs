@@ -24,7 +24,8 @@ pub fn from_clock(clock: f64) -> i64 {
     if !clock.is_nan() && !(0.0..24.0).contains(&clock) {
         return 0;
     }
-    wrap(int32((f64::from(clock) * 3600.0).floor()))
+    // (the product is a 32-bit one: 12.28 h times 3600 is 44208, 44207.999 in 64 bits)
+    wrap(int32(f64::from((clock * 3600.0).floor())))
 }
 
 /// "HH:MM:SS" of a second of the day.

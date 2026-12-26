@@ -3,8 +3,9 @@
 //! 2026-11-30; probe in docs/engine.md "Lighting's time of day"):
 //! - ClockTime reads the second / 3600 as a float32 (13:42:36 is 13.710000038146973), TimeOfDay as "HH:MM:SS", and
 //!   GetMinutesAfterMidnight the second / 60 (822.6). A place that stores none reads 14:00:00 (the class default).
-//! - Writing ClockTime: a value outside [0, 24) is 0 (25.5, 24, 24.0001, -0.0001, inf: no wrap); else the float32 value's
-//!   seconds, floored (23.9999 is 23:59:59; 13.9999999 is 14:00:00, the float32 being 14; 1.5 s is 1). NaN is 20:45:52: the
+//! - Writing ClockTime: a value outside [0, 24) is 0 (25.5, 24, 24.0001, -0.0001, inf: no wrap); else the float32 value
+//!   times 3600 as a float32, floored (12.28 is 12:16:48: the product rounds to 44208, in 64 bits it is 44207.999; 17.3 is
+//!   17:17:59; 23.9999 is 23:59:59; 13.9999999 is 14:00:00, the float32 being 14; 1.5 s is 1). NaN is 20:45:52: the
 //!   32-bit conversion's INT_MIN seconds, wrapped into the day.
 //! - Writing TimeOfDay reads the text as boost's duration_from_string: fields split at any of `- : , .` (empty ones
 //!   dropped), the hours, minutes, seconds and a fraction (any more are ignored), a leading `-` negating the whole; the
