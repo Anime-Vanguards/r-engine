@@ -380,7 +380,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 	local Pivot = Self:GetPivot()
 	local Looked, Parts, Attachments, Joints, Held = 0, 0, 0, 0, nil
 	local function Scaled(Transform)
-		return Transform.Rotation + Transform.Position / Old * Scale -- (scale 1 first, so ScaleTo(1) after ScaleTo(1.7) is exact)
+		return Transform.Rotation + Transform.Position / Old * Scale -- (scale 1 first, so ScaleTo(1) after ScaleTo(1.7) comes back as near as floats do)
 	end
 	Together(function() R.ScaleMembers(Self, Self, Old, Scale) -- (a Tool's Grip, a ProceduralModel's Size)
 		for _, Descendant in Self:GetDescendants() do
@@ -396,7 +396,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 				Descendant.PivotOffset = Scaled(Descendant.PivotOffset)
 			elseif Descendant:IsA("Model") then
 				-- (measured 2026-10-16: a nested model's stored pivot scales about the pivot like its parts; measured 2026-11-30 in a playing client, Roblox 0.747: its own scale goes with it, an inner model reading the outer ratio)
-				local Inner = StoredPivot(Descendant); RawSet(Descendant, "Scale", Descendant:GetScale() * Ratio, "unsignalled")
+				local Inner = StoredPivot(Descendant); RawSet(Descendant, "Scale", Descendant:GetScale() / Old * Scale, "unsignalled")
 				if Inner then
 					StorePivot(Descendant, Pivot * Scaled(Pivot:ToObjectSpace(Inner)))
 				end
@@ -5754,7 +5754,7 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		Turns[Model] = (Turns[Model] or 0) + 1
 	end
 	local Class = Self.ClassName
-	local Powers = ScalePowers[Class] or Class == "NumberValue" and Self.Parent:IsA("Humanoid") and BodyScales[Self.Name]
+	local Powers = ScalePowers[Class] or Class == "NumberValue" and Self.Parent and Self.Parent:IsA("Humanoid") and BodyScales[Self.Name]
 	if not Powers then
 		return
 	end
