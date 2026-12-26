@@ -1,0 +1,21 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording special-mesh-type-2026-12-25 (captured by hand)
+# captured: 2026-12-25
+mesh-id FileMesh MeshType signal-MeshType MeshContent signal-MeshContent MeshId signal-MeshId
+mesh-content FileMesh MeshType signal-MeshType MeshContent signal-MeshContent MeshId signal-MeshId
+texture-id FileMesh MeshType signal-MeshType TextureContent signal-TextureContent TextureId signal-TextureId
+texture-content FileMesh MeshType signal-MeshType TextureContent signal-TextureContent TextureId signal-TextureId
+mesh-id-empty-already Head 
+brick-texture-id FileMesh MeshType signal-MeshType TextureContent signal-TextureContent TextureId signal-TextureId
+file-mesh-mesh-id FileMesh MeshContent signal-MeshContent MeshId signal-MeshId
+mesh-id-then-shape Sphere MeshType signal-MeshType MeshContent signal-MeshContent MeshId signal-MeshId MeshType signal-MeshType
+same-mesh-id Sphere 
+same-texture-id Brick 
+mesh-id-emptied FileMesh MeshType signal-MeshType MeshContent signal-MeshContent MeshId signal-MeshId
+texture-id-emptied FileMesh MeshType signal-MeshType TextureContent signal-TextureContent TextureId signal-TextureId
+vertex-color Head VertexColor
+copy Sphere MeshId FileMesh FileMesh
+copy Sphere TextureId FileMesh FileMesh
+copy Sphere none Sphere Sphere
+copy Head MeshId FileMesh FileMesh
+copy Head TextureId FileMesh FileMesh
+copy Head none Head Head

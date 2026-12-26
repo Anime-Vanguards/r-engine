@@ -1,0 +1,82 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and client, run through a Studio MCP server that calls documented scripting APIs only; three play tests in two sessions agree on every line, recording special-mesh-type-loopback-2026-12-25 (captured by hand)
+# captured: 2026-12-25
+server: joined mesh-id: FileMesh [rbxassetid://1] []
+server: joined mesh-id-then-shape: Sphere [rbxassetid://1] []
+server: joined shape-then-mesh-id: FileMesh [rbxassetid://1] []
+server: joined texture-id-then-shape: Brick [] [rbxassetid://1]
+server: joined both-then-shape: Sphere [rbxassetid://1] [rbxassetid://1]
+server: joined shape-mesh-id-shape: Brick [rbxassetid://1] []
+server: joined mesh-id-then-head: Head [rbxassetid://1] []
+server: joined shape: Sphere [] []
+server: later mesh-id: FileMesh [rbxassetid://1] []
+server: later mesh-id-then-shape: Sphere [rbxassetid://1] []
+server: later shape-then-mesh-id: FileMesh [rbxassetid://1] []
+server: later texture-id-then-shape: Brick [] [rbxassetid://1]
+server: later both-then-shape: Sphere [rbxassetid://1] [rbxassetid://1]
+server: later shape-mesh-id-shape: Brick [rbxassetid://1] []
+server: later mesh-id-then-head: Head [rbxassetid://1] []
+server: later shape: Sphere [] []
+server: written mesh-id: FileMesh [rbxassetid://1] []
+server: written mesh-id-then-shape: Sphere [rbxassetid://1] []
+server: written shape-then-mesh-id: FileMesh [rbxassetid://1] []
+server: written texture-id-then-shape: Brick [] [rbxassetid://1]
+server: written both-then-shape: Sphere [rbxassetid://1] [rbxassetid://1]
+server: written shape-mesh-id-shape: Brick [rbxassetid://1] []
+server: written mesh-id-then-head: Head [rbxassetid://1] []
+server: written shape: Sphere [] []
+server: back mesh-id: FileMesh [rbxassetid://1] []
+server: back mesh-id-then-shape: Sphere [rbxassetid://1] []
+server: back shape-then-mesh-id: FileMesh [rbxassetid://1] []
+server: back texture-id-then-shape: Brick [] [rbxassetid://1]
+server: back both-then-shape: Sphere [rbxassetid://1] [rbxassetid://1]
+server: back shape-mesh-id-shape: Brick [rbxassetid://1] []
+server: back mesh-id-then-head: Head [rbxassetid://1] []
+server: back shape: Sphere [] []
+server: back changed mesh-id: Wedge [rbxassetid://2] []
+server: back changed mesh-id-then-shape: Wedge [rbxassetid://2] []
+server: back changed shape-then-mesh-id: Wedge [rbxassetid://2] []
+server: back changed texture-id-then-shape: Wedge [rbxassetid://2] [rbxassetid://1]
+server: back changed both-then-shape: Wedge [rbxassetid://2] [rbxassetid://1]
+server: back changed shape-mesh-id-shape: Wedge [rbxassetid://2] []
+server: back changed mesh-id-then-head: Wedge [rbxassetid://2] []
+server: back changed shape: Wedge [rbxassetid://2] []
+client: joined mesh-id: FileMesh [rbxassetid://1] []
+client: joined mesh-id-then-shape: FileMesh [rbxassetid://1] []
+client: joined shape-then-mesh-id: FileMesh [rbxassetid://1] []
+client: joined texture-id-then-shape: FileMesh [] [rbxassetid://1]
+client: joined both-then-shape: FileMesh [rbxassetid://1] [rbxassetid://1]
+client: joined shape-mesh-id-shape: FileMesh [rbxassetid://1] []
+client: joined mesh-id-then-head: FileMesh [rbxassetid://1] []
+client: joined shape: Sphere [] []
+client: later mesh-id: FileMesh [rbxassetid://1] []
+client: later mesh-id-then-shape: FileMesh [rbxassetid://1] []
+client: later shape-then-mesh-id: FileMesh [rbxassetid://1] []
+client: later texture-id-then-shape: FileMesh [] [rbxassetid://1]
+client: later both-then-shape: FileMesh [rbxassetid://1] [rbxassetid://1]
+client: later shape-mesh-id-shape: FileMesh [rbxassetid://1] []
+client: later mesh-id-then-head: FileMesh [rbxassetid://1] []
+client: later shape: Sphere [] []
+client: written mesh-id: FileMesh [rbxassetid://1] [] heard MeshType MeshContent MeshId
+client: written mesh-id-then-shape: FileMesh [rbxassetid://1] [] heard MeshType MeshType MeshContent MeshId
+client: written shape-then-mesh-id: FileMesh [rbxassetid://1] [] heard MeshType MeshContent MeshId
+client: written texture-id-then-shape: FileMesh [] [rbxassetid://1] heard MeshType MeshType TextureContent TextureId
+client: written both-then-shape: FileMesh [rbxassetid://1] [rbxassetid://1] heard MeshType MeshType MeshContent MeshId TextureContent TextureId
+client: written shape-mesh-id-shape: FileMesh [rbxassetid://1] [] heard MeshType MeshType MeshContent MeshId
+client: written mesh-id-then-head: FileMesh [rbxassetid://1] [] heard MeshType MeshContent MeshId
+client: written shape: Sphere [] [] heard MeshType
+client: back mesh-id: FileMesh [rbxassetid://1] [] heard Parent Parent
+client: back mesh-id-then-shape: Sphere [rbxassetid://1] [] heard Parent MeshType Parent
+client: back shape-then-mesh-id: FileMesh [rbxassetid://1] [] heard Parent Parent
+client: back texture-id-then-shape: Brick [] [rbxassetid://1] heard Parent MeshType Parent
+client: back both-then-shape: Sphere [rbxassetid://1] [rbxassetid://1] heard Parent MeshType Parent
+client: back shape-mesh-id-shape: Brick [rbxassetid://1] [] heard Parent MeshType Parent
+client: back mesh-id-then-head: Head [rbxassetid://1] [] heard Parent MeshType Parent
+client: back shape: Sphere [] [] heard Parent Parent
+client: back changed mesh-id: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed mesh-id-then-shape: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed shape-then-mesh-id: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed texture-id-then-shape: FileMesh [rbxassetid://2] [rbxassetid://1] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed both-then-shape: FileMesh [rbxassetid://2] [rbxassetid://1] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed shape-mesh-id-shape: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed mesh-id-then-head: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent
+client: back changed shape: FileMesh [rbxassetid://2] [] heard Parent MeshType MeshType MeshContent MeshId Parent

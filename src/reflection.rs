@@ -148,6 +148,8 @@ known_names!(
     Health, MaxHealth, WalkToPoint,
     // A text object's ContentText (gui/rich_text.rs)
     ContentText,
+    // A SpecialMesh's shape and the ids that make it a FileMesh (derived::file_mesh)
+    MeshType, MeshId, TextureId,
 );
 
 /// A property's script-visible type as `Coerce` distinguishes it.

@@ -18,7 +18,7 @@ use super::{
     ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State,
     instance as core,
     lua::{convert, raise},
-    reflection::ScriptType,
+    reflection::{K, ScriptType},
     services::{GetterFn, SetterFn},
     value::{ContentValue, Str, Value},
 };
@@ -225,6 +225,33 @@ impl DerivedViews {
                 self.part_companions.insert(source, Rc::new(Companions { before: names(before), after: names(after) }));
             }
         }
+    }
+}
+
+/// What a SpecialMesh's MeshType becomes when it is given a MeshId or a TextureId: FileMesh, whatever shape it had (measured, Studio
+/// 0.751: tools/parity/probes/studio_special_mesh_type.luau). A write that changes MeshId, MeshContent, TextureId or TextureContent, to
+/// empty too, sets it before the id's own events; a MeshType written later stays, until the next id. None for another class or property.
+pub(crate) fn file_mesh(reflection: &Reflection, class: ClassId, name: NameId) -> Option<Value> {
+    if (name != K::MeshId as NameId && name != K::TextureId as NameId) || &*reflection.class(class).name != "SpecialMesh" {
+        return None;
+    }
+    reflection.enum_item("MeshType", "FileMesh").map(Value::EnumItem)
+}
+
+/// Makes a copy that has its original's values a FileMesh when it is a SpecialMesh with one of `ids` that isn't empty, as it takes them
+/// after its MeshType, with no event: both ids for a Clone and for a client's copy of the server's (which ends as a FileMesh where the
+/// server's keeps the shape it was given last: tools/parity/probes/loopback/special_mesh_type.luau). A file's properties come in the
+/// order of their names, MeshId, MeshType, TextureId, so there only the TextureId does it.
+pub(crate) fn copied_file_mesh(state: &mut State, reflection: &Reflection, copy: InstanceId, ids: &[K]) {
+    let instance = state.dom.at(copy);
+    if &*reflection.class(instance.class).name != "SpecialMesh" {
+        return;
+    }
+    let Some(&id) = ids.iter().find(|&&id| instance.props().get(id as NameId).and_then(Value::as_str).is_some_and(|id| !id.is_empty())) else { return };
+    let Some(shape) = file_mesh(reflection, instance.class, id as NameId) else { return };
+    // (writing an equal value stores nothing, but gives a copy that shares its properties with a plan a table of its own)
+    if instance.props().get(K::MeshType as NameId).is_none_or(|held| !held.same(&shape)) {
+        core::raw_set_silent(state, reflection, copy, K::MeshType as NameId, shape);
     }
 }
 

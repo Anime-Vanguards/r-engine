@@ -985,6 +985,47 @@ fn a_services_path_to_a_model_file_gives_the_service_its_contents() {
     assert!(warnings.len() == 1 && warnings[0].contains(r#"Teams has "$className": "Teams" and a $path to "#) && warnings[0].contains("Rojo refuses the build"), "{lines:?}");
 }
 
+/// A model file's SpecialMesh with a TextureId is a FileMesh whatever MeshType the file or a project over it gives it, and one with a
+/// MeshId alone keeps it, as Studio reads a file's properties in the order of their names (Studio 0.751, an edit session's
+/// SerializationService, two sessions: a Sphere and a Head with each id, both and none)
+#[test]
+fn a_model_files_special_mesh_with_a_texture_is_a_file_mesh() {
+    let root = scratch("special-mesh-file");
+    let game = root.join("game");
+    let mesh = |name: &str, ids: &[&str]| {
+        let ids: String = ids.iter().map(|id| format!(r#"<Content name="{id}"><url>rbxassetid://1</url></Content>"#)).collect();
+        format!(r#"<Item class="SpecialMesh" referent="{name}"><Properties><string name="Name">{name}</string><token name="MeshType">3</token>{ids}</Properties></Item>"#)
+    };
+    let meshes = [mesh("Mesh", &["MeshId"]), mesh("Texture", &["TextureId"]), mesh("Both", &["MeshId", "TextureId"]), mesh("None", &[])].concat();
+    let model = format!(r#"<roblox version="4"><Item class="Folder" referent="Root"><Properties><string name="Name">Meshes</string></Properties>{meshes}</Item></roblox>"#);
+    let shaped = format!(r#"<roblox version="4">{}</roblox>"#, mesh("Shaped", &["TextureId"]));
+    write(
+        &game,
+        &[
+            ("default.project.json", r#"{ "name": "Meshes", "tree": { "$className": "DataModel", "ReplicatedStorage": { "Meshes": { "$path": "Meshes.rbxmx" }, "Shaped": { "$path": "Shaped.rbxmx", "$properties": { "MeshType": "Brick" } } } } }"#),
+            ("Meshes.rbxmx", &model),
+            ("Shaped.rbxmx", &shaped),
+        ],
+    );
+    write(
+        &root,
+        &[(
+            "Harness.luau",
+            "return function(Context)\n\
+             local Storage = game:GetService('ReplicatedStorage')\n\
+             local Meshes = Storage.Meshes\n\
+             print(Meshes.Mesh.MeshType.Name, Meshes.Texture.MeshType.Name, Meshes.Both.MeshType.Name, Meshes.None.MeshType.Name, Storage.Shaped.MeshType.Name)\n\
+             end",
+        )],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let project = game.join("default.project.json").to_string_lossy().into_owned();
+    let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    assert!(lines.iter().any(|line| line == "print: Sphere FileMesh FileMesh Sphere FileMesh"), "{lines:?}");
+}
+
 /// What Rojo builds as something other than the service, when a service's `$path` is a file, is refused, saying so: a script (an
 /// instance of its class named after the service), a model whose top instance is another class's (a Model named Workspace), a
 /// `.rbxmx` with two top instances (Rojo refuses it); a `.model.json` of white space leaves the service as it is
