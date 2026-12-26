@@ -371,16 +371,33 @@ local function ScaleEffect(Model, Descendant, Ratio, Old, Scale) R.ScaleMembers(
 		Descendant.StudsOffsetWorldSpace = Descendant.StudsOffsetWorldSpace / Old * Scale
 	end
 end
--- A model sizes each part it scales from the part's size at scale 1, in doubles, while the part keeps the size the model last gave it and its parent (measured in a playing client, Roblox 0.747: 4x1x10 at ScaleTo(1e-4) reads 0.001 each way, past Size's 0.001-2048 hold, and is 4x1x10 again at 1; 30 steps from 1e-4 to 1 end at 8x1x30 exactly);
--- another Size, a clone, a nested model's own ScaleTo or leaving the model starts again from Size / scale: a part that leaves and comes back to the same parent before the next ScaleTo keeps it here, where the client drops it
-local HeldSizes = setmetatable({}, { __mode = "k" })
+-- A model sizes each part it scales from the part's size at scale 1, while the part keeps the size the model last gave it and stays in the model (and so with where a part, an attachment or a joint stands: all come back from 1.7 to the last bit, studio_scale_to_kept "place"; measured in a playing client, Roblox 0.747: 4x1x10 at ScaleTo(1e-4) reads 0.001 each way, past Size's 0.001-2048 hold, and is 4x1x10 again at 1; 30 steps from 1e-4 to 1 end at 8x1x30 exactly);
+-- another Size, a clone, a nested model's own ScaleTo or leaving the model, also to come back, starts again from Size times the scale's inverse, a float (a clone of 3.4 studs at 1.7 is 1.9999999 at 1, "clone"; R.AtScaleOne: lua/stubs/scale_to.rs)
+local SCALED_PLACE, SCALED_OFFSET = 1001, 1002 -- (slots past the places in ScalePowers)
 Method("Model", "ScaleTo", Priced(function(Self, Scale)
 	if Scale ~= Scale then return end if type(Scale) == "number" then Scale = vector.create(Scale, 0, 0).x end if type(Scale) ~= "number" or Scale <= 0 then error("Only positive non-zero scale values are allowed.", 0) elseif Scale == math.huge then return end -- (the scale is a float: one too small for it raises as 0 does, one too large changes nothing; Studio 0.751: studio_scale_to_members, and zero, negative and NaN: studio_model_mesh_decal_edges)
 	local Old = Self:GetScale(); local Ratio = Scale / Old
 	local Pivot = Self:GetPivot()
-	local Looked, Parts, Attachments, Joints, Held = 0, 0, 0, 0, nil
-	local function Scaled(Transform)
-		return Transform.Rotation + Transform.Position / Old * Scale -- (scale 1 first, so ScaleTo(1) after ScaleTo(1.7) comes back as near as floats do)
+	local Looked, Parts, Attachments, Joints = 0, 0, 0, 0
+	local Inverse = vector.create(1 / Old, 0, 0).x
+	local function Scaled(Transform, Thing, Slot)
+		if Old == Scale then return Transform end
+		local Position = Transform.Position
+		local X, Y, Z = nil, nil, nil
+		if Thing then X, Y, Z = R.AtScaleOne(Self, Thing, Slot, Old, Position) end
+		local First = if X then vector.create(X, Y, Z) else Position * Inverse
+		if Thing then R.KeepAtScaleOne(Self, Thing, Slot, Scale, First * Scale, First.X, First.Y, First.Z) end
+		return Transform.Rotation + First * Scale
+	end
+	-- (a part's place from the pivot, kept while it stands where the model put it from this pivot)
+	local function Placed(Part)
+		local At = RawGet(Part, "CFrame")
+		local From = Pivot:ToObjectSpace(At)
+		if Old == Scale then return end
+		local X, Y, Z = R.AtScaleOne(Self, Part, SCALED_PLACE, Old, At.Position)
+		local First = if X and Pivot * (vector.create(X, Y, Z) * Old) == At.Position then vector.create(X, Y, Z) else From.Position * Inverse
+		Part.CFrame = Pivot * (From.Rotation + First * Scale)
+		R.KeepAtScaleOne(Self, Part, SCALED_PLACE, Scale, RawGet(Part, "CFrame").Position, First.X, First.Y, First.Z)
 	end
 	Together(function() R.ScaleMembers(Self, Self, Old, Scale) -- (a Tool's Grip, a ProceduralModel's Size)
 		for _, Descendant in Self:GetDescendants() do
@@ -388,12 +405,15 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 			ScaleEffect(Self, Descendant, Ratio, Old, Scale)
 			if Descendant:IsA("BasePart") then
 				Parts += 1
-				local Kept = HeldSizes[Self] and HeldSizes[Self][Descendant] -- ({ x, y, z at scale 1, the size it gave, parent })
-				local From = if Kept and Kept[4] == Descendant.Size and Kept[5] == Descendant.Parent then Kept else { Descendant.Size.X / Old, Descendant.Size.Y / Old, Descendant.Size.Z / Old }
-				Descendant.Size = Vector3.new(From[1] * Scale, From[2] * Scale, From[3] * Scale)
-				Held = Held or setmetatable({}, { __mode = "k" }); Held[Descendant] = { From[1], From[2], From[3], Descendant.Size, Descendant.Parent }
-				Descendant.CFrame = Pivot * Scaled(Pivot:ToObjectSpace(RawGet(Descendant, "CFrame")))
-				Descendant.PivotOffset = Scaled(Descendant.PivotOffset)
+				local Size = Descendant.Size
+				local X, Y, Z = R.AtScaleOne(Self, Descendant, 0, Old, Size)
+				local First = if X then vector.create(X, Y, Z) elseif Old == Scale then nil else Size * Inverse
+				if First then
+					Descendant.Size = First * Scale
+					R.KeepAtScaleOne(Self, Descendant, 0, Scale, Descendant.Size, First.X, First.Y, First.Z)
+				end
+				Placed(Descendant)
+				Descendant.PivotOffset = Scaled(Descendant.PivotOffset, Descendant, SCALED_OFFSET)
 			elseif Descendant:IsA("Model") then
 				-- (measured 2026-10-16: a nested model's stored pivot scales about the pivot like its parts; measured 2026-11-30 in a playing client, Roblox 0.747: its own scale goes with it, an inner model reading the outer ratio)
 				local Inner = StoredPivot(Descendant); RawSet(Descendant, "Scale", Descendant:GetScale() / Old * Scale, "unsignalled")
@@ -402,15 +422,15 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 				end
 			elseif Descendant:IsA("Attachment") then
 				Attachments += 1
-				Descendant.CFrame = Scaled(Descendant.CFrame)
+				Descendant.CFrame = Scaled(Descendant.CFrame, Descendant, SCALED_PLACE)
 			elseif Descendant:IsA("JointInstance") then
 				Joints += 1
-				Descendant.C0 = Scaled(Descendant.C0)
-				Descendant.C1 = Scaled(Descendant.C1)
+				Descendant.C0 = Scaled(Descendant.C0, Descendant, SCALED_PLACE)
+				Descendant.C1 = Scaled(Descendant.C1, Descendant, SCALED_OFFSET)
 			elseif Descendant:IsA("WeldConstraint") then
 				-- its parts' relative CFrame, once it took one (State bit 2; world/joints.rs)
 				if bit32.band(RawGet(Descendant, "State") or 0, 2) ~= 0 then
-					RawSet(Descendant, "CFrame0", Scaled(RawGet(Descendant, "CFrame0")), "unsignalled")
+					RawSet(Descendant, "CFrame0", Scaled(RawGet(Descendant, "CFrame0"), Descendant, SCALED_PLACE), "unsignalled")
 				end
 			elseif Descendant:IsA("DataModelMesh") then
 				-- Only a file mesh's Scale is in studs: the other shapes scale with their part's Size, so
@@ -423,7 +443,6 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		end
 	end)
 	RawSet(Self, "Scale", Scale, "unsignalled") if Ratio ~= 1 then R.ReadPlaces(Self) end
-	HeldSizes[Self] = Held -- (only the parts this call scaled: one that left the model starts from its Size)
 	-- (Studio looks at every descendant either way; a rescale costs more for the parts, attachments and joints it rewrites, a placed model's parts most)
 	local Cost_ = Looked * Cost.ScaleScanned
 	if Ratio ~= 1 then
@@ -5094,7 +5113,8 @@ end
 -- Humanoid:ReplaceBodyPartR15: "Dynamically replaces a R15/Rthro limb part in a Humanoid with a different part", "which will be parented
 -- to the character"; it "returns false if the specified body part could not be found in the character", "Unknown will fail", and "The
 -- name of the part passed in should match with the name of the BodyPartR15 Enum passed in". The joints of the old part go to the new
--- one, at the new one's own rig attachments, and the old part is destroyed: r-engine's own choice where the reference is silent.
+-- one, at the new one's own rig attachments, and the old part is destroyed: r-engine's own choice where the reference is silent. The
+-- body's scales size the new part (rigs.luau SizeReplaced).
 Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
 	if Part == nil then
 		error("Argument 2 missing or nil", 0)
@@ -5109,17 +5129,24 @@ Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
 	then
 		return false
 	end
-	for _, Scale in { "BodyDepthScale", "BodyHeightScale", "BodyWidthScale", "HeadScale" } do
-		local Value = Self:FindFirstChild(Scale)
-		if Value and Value:IsA("NumberValue") and Value.Value ~= 1 then
-			Missing("Humanoid", "ReplaceBodyPartR15 (scaling the new part)")
-			break
-		end
-	end
 	Part.CFrame = Old.CFrame
 	Part.Parent = Model
+	R.Rigs().SizeReplaced(Self, Part, Old)
 	for _, Joint in Model:GetDescendants() do
-		if not Joint:IsA("JointInstance") then
+		if Joint:IsA("AnimationConstraint") then
+			-- (an upgraded rig's joint: from the old part's attachment to the new one's of that name)
+			for _, Side in { "Attachment0", "Attachment1" } do
+				local From = (Joint :: any)[Side]
+				local At = From and From.Parent == Old and Part:FindFirstChild(From.Name)
+				if At and At:IsA("Attachment") then
+					(Joint :: any)[Side] = At
+				end
+			end
+			if Joint.Parent == Old then
+				Joint.Parent = Part
+			end
+			continue
+		elseif not Joint:IsA("JointInstance") then
 			continue
 		end
 		for Side, Offset in { Part0 = "C0", Part1 = "C1" } do
@@ -5739,32 +5766,19 @@ local function Powered(Value, Power, By, Single)
 	return Value * (if Power == 3 then vector.create(Square * By, 0, 0).x else Square)
 end
 -- The model keeps each value at scale 1 (Powered by the old scale's inverse) and scales that one on, as it does a part's size, while the
--- property reads what the model last gave it and the instance keeps its parent: so a spring's FreeLength, held at 0.1, a MaxForce too
+-- property reads what the model last gave it and the instance stays in the model: so a spring's FreeLength, held at 0.1, a MaxForce too
 -- small for a float and any value at 1.7 are what they were again at 1. Another value, a clone, a nested model's own ScaleTo
--- and leaving the model start again from the value it reads (Studio 0.751, client and server: studio_scale_to_members "exact" and "back";
--- one that comes back to the same parent before the next ScaleTo keeps its value here, as a part its size).
--- HeldMembers: by instance, the model that last scaled it (true for itself), in which of that model's `Turns` (one ScaleTo, which begins
--- with the model itself), its parent then, and for each property the value at scale 1 and the one it read afterwards.
-local HeldMembers, Turns = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+-- and leaving the model, also to come back, start again from the value it reads (Studio 0.751, client and server: studio_scale_to_members
+-- "exact" and "back", studio_scale_to_kept "kept"). R.AtScaleOne and R.KeepAtScaleOne hold them, by instance and the property's place in ScalePowers.
 R.ScaleMembers = function(Model, Self, Old, Scale)
 	if Old == Scale then
 		return
-	end
-	if Self == Model then
-		Turns[Model] = (Turns[Model] or 0) + 1
 	end
 	local Class = Self.ClassName
 	local Powers = ScalePowers[Class] or Class == "NumberValue" and Self.Parent and Self.Parent:IsA("Humanoid") and BodyScales[Self.Name]
 	if not Powers then
 		return
 	end
-	local By, Parent, Turn = if Self == Model then true else Model, if Self == Model then nil else Self.Parent, Turns[Model]
-	local Kept = HeldMembers[Self]
-	if not Kept or Kept.By ~= By or Kept.Turn ~= Turn - 1 or Kept.Parent ~= Parent then
-		Kept = { By = By, Parent = Parent }
-		HeldMembers[Self] = Kept
-	end
-	Kept.Turn = Turn
 	local Inverse, Single = vector.create(1 / Old, 0, 0).x, OneByOne[Class]
 	for Index = 1, #Powers, 2 do
 		local Name, Power = Powers[Index], Powers[Index + 1]
@@ -5773,12 +5787,10 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 			Value = Self[Name]
 		end
 		local Kind = typeof(Value)
-		if Kept[Index] == nil or Kept[Index + 1] ~= Value then
-			-- (a number in a vector: its products are floats)
-			local From = if Kind == "number" then vector.create(Value, 0, 0) elseif Kind == "CFrame" then Value.Position else Value
-			Kept[Index] = Powered(From, Power, Inverse, Single)
-		end
-		local New = Powered(Kept[Index], Power, Scale, Single)
+		-- (a number in a vector: its products are floats)
+		local X, Y, Z = R.AtScaleOne(Model, Self, Index, Old, Value)
+		local First = if X then (if Kind == "Vector2" then Vector2.new(X, Y) else vector.create(X, Y, Z)) else Powered(if Kind == "number" then vector.create(Value, 0, 0) elseif Kind == "CFrame" then Value.Position else Value, Power, Inverse, Single)
+		local New = Powered(First, Power, Scale, Single)
 		if Kind == "number" then
 			New = New.x
 		elseif Kind == "CFrame" then
@@ -5793,7 +5805,7 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		else
 			Self[Name] = New
 		end
-		Kept[Index + 1] = RawGet(Self, Name)
+		R.KeepAtScaleOne(Model, Self, Index, Scale, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
 	end
 end
 return true

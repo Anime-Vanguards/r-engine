@@ -964,6 +964,61 @@ fn an_r15_body_part_gives_its_joints_to_the_one_that_replaces_it() {
     assert_eq!(missing, NOTHING);
 }
 
+/// The new part is sized by the body's scales from the size it came with, and an upgraded rig's joint goes to it (Studio 0.751, client
+/// and server: studio_scale_to_kept "replace").
+#[test]
+fn a_replaced_body_part_takes_the_bodys_scale() {
+    let missing = run(
+        // (a body takes a scale value written to it in the Humanoid's step)
+        Options { physics: true, ..client() },
+        r##"
+        local Model = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+        Model.Parent = workspace
+        Model.Humanoid.HeadScale.Value = 1.5
+        task.wait()
+        local Old, New = Model.Head, Instance.new("Part")
+        New.Name, New.Size = "Head", Old.OriginalSize.Value
+        local Held = Instance.new("Attachment")
+        Held.Name, Held.Position, Held.Parent = "NeckRigAttachment", Old.NeckRigAttachment.OriginalPosition.Value, New
+        local Want, At = Old.Size, Old.NeckRigAttachment.Position
+        assert(Model.Humanoid:ReplaceBodyPartR15(Enum.BodyPartR15.Head, New))
+        assert((New.Size - Want).Magnitude < 1e-5 and New.OriginalSize.Value ~= New.Size, tostring(New.Size))
+        assert((Held.Position - At).Magnitude < 1e-5, tostring(Held.Position))
+        local Neck = Model:FindFirstChild("Neck", true)
+        assert(Neck and Neck.Parent == New, "the joint went with the old head")
+        if Neck:IsA("AnimationConstraint") then assert(Neck.Attachment1 == Held) end
+        "##,
+        0.2,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
+/// A scale value written before the body comes into the Workspace sizes it there, an anchored body too (Studio 0.751, client and
+/// server: studio_scale_to_kept "head").
+#[test]
+fn a_body_takes_a_scale_written_before_it_came_in() {
+    let missing = run(
+        Options { physics: true, ..client() },
+        r##"
+        for _, Anchored in { true, false } do
+            local Model = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+            for _, Part in Model:GetChildren() do
+                if Part:IsA("BasePart") then Part.Anchored = Anchored end
+            end
+            local Before, Torso = Model.Head.Size, Model.UpperTorso.Size
+            Model.Humanoid.HeadScale.Value = 0.95
+            Model.Parent = workspace
+            task.wait() task.wait()
+            assert((Model.Head.Size - Before * 0.95).Magnitude < 1e-5, `anchored {Anchored}: {Model.Head.Size} of {Before}`)
+            assert((Model.UpperTorso.Size - Torso).Magnitude < 1e-5, tostring(Model.UpperTorso.Size))
+            Model:Destroy()
+        end
+        "##,
+        0.3,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
 #[test]
 fn a_rig_is_joined_from_its_attachments() {
     let missing = run(

@@ -779,36 +779,10 @@
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		}
 	],
-	"studio_scale_to_members": [
+	"studio_scale_to_kept": [
 		{
-			"line": "back SpringConstraint FreeLength out of the model and in: 10 | 3",
-			"why": "Studio starts over from the value an instance reads once it has left the model; r-engine sees that only when it has another parent at the next ScaleTo, as with a part's size (services.luau ScaleTo)"
-		},
-		{
-			"line": "back LinearVelocity MaxForce out of the model and in: 3 | 2.9999995231628418",
-			"why": "Studio starts over from the value an instance reads once it has left the model; r-engine sees that only when it has another parent at the next ScaleTo, as with a part's size (services.luau ScaleTo)"
-		},
-		{
-			"line": "back Explosion BlastRadius out of the model and in: 79.999992370605469 | 58.823524475097656",
-			"why": "Studio starts over from the value an instance reads once it has left the model; r-engine sees that only when it has another parent at the next ScaleTo, as with a part's size (services.luau ScaleTo)"
-		},
-		{
-			"line": "back Fire Size out of the model and in: 19.999998092651367 | 19.999998092651367",
-			"why": "Studio starts over from the value an instance reads once it has left the model; r-engine sees that only when it has another parent at the next ScaleTo, as with a part's size (services.luau ScaleTo)"
-		}
-	],
-	"studio_scale_to_hip_height": [
-		{
-			"line": "rig without originals, scaled inside, placed: UpperTorso 1.888,1.802,1.008 of 1.943,1.698,1.004, Head 1.123,1.161,1.125 of 1.159,1.182,1.161, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.405, values 1 1 1 1, scale 1",
-			"why": "an R15 without OriginalSizes that comes into the Workspace at scales of 1: Studio sizes its parts' width and depth by BodyTypeScale and BodyProportionScale too, r-engine their height alone (rigs.luau ChangeHeight)"
-		},
-		{
-			"line": "rig without originals, scaled inside, at 2: UpperTorso 3.776,3.604,2.016 of 1.943,1.698,1.004, Head 2.246,2.323,2.249 of 1.159,1.182,1.161, HumanoidRootPart 4,4,2 of 2,2,1, Handle 1.938,0.9826,1.938 of 1,0.5,1, hip 4.809, values 2 2 2 2, scale 2",
-			"why": "an R15 without OriginalSizes that comes into the Workspace at scales of 1: Studio sizes its parts' width and depth by BodyTypeScale and BodyProportionScale too, r-engine their height alone (rigs.luau ChangeHeight)"
-		},
-		{
-			"line": "rig without originals, scaled inside, back at 1: UpperTorso 1.888,1.802,1.008 of 1.943,1.698,1.004, Head 1.123,1.161,1.125 of 1.159,1.182,1.161, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.405, values 1 1 1 1, scale 1",
-			"why": "an R15 without OriginalSizes that comes into the Workspace at scales of 1: Studio sizes its parts' width and depth by BodyTypeScale and BodyProportionScale too, r-engine their height alone (rigs.luau ChangeHeight)"
+			"line": "replace LeftFoot at 2 without originals: hip 4.4033021926879883",
+			"why": "another foot at twice the height raises Studio's HipHeight a little; at scale 1 it does not, and one recording does not tell the rule. HipHeight stays as it was here, and the call reports itself"
 		}
 	]
 }

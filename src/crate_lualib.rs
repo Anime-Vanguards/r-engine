@@ -369,6 +369,8 @@ pub mod lua {
         pub use r_engine_kinds::lua::stubs::in_kinds;
         #[doc(hidden)]
         pub mod in_lualib;
+        #[doc(hidden)]
+        pub mod scale_to;
         #[allow(unused_imports)] pub(crate) use crate::lua::modules;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::add_joined_profile;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::set_missing;

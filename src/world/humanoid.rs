@@ -390,6 +390,7 @@ pub(super) fn entered(state: &mut State, reflection: &Reflection, node: Instance
         core::fire_computed_changed(state, reflection, node, jump);
     }
     start_over(state, node, with_model);
+    super::physics::humanoid::scale::entered(state, node);
 }
 
 /// The end of a physics frame: Jump goes back to false on each swimmer it pushed.

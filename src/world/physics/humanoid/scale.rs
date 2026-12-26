@@ -27,6 +27,14 @@ pub(super) fn placed(state: &mut State, h: InstanceId) {
     if scaled(state, h) { state.humanoids.scales.add(h, true); }
 }
 
+/// A Humanoid came into the Workspace: a body whose root is anchored is no rig physics drives, whose scale values are taken as it is
+/// made one ([`placed`]), and takes them all the same (Studio 0.751, client and server: studio_scale_to_kept "head").
+pub(in crate::world) fn entered(state: &mut State, h: InstanceId) {
+    let Some(anchored) = state.humanoids.names.as_ref().filter(|_| state.humanoids.control.is_some()).map(|names| names.anchored) else { return };
+    let root = state.dom.get(h).and_then(|humanoid| humanoid.parent).and_then(|body| state.dom.find_child(body, b"HumanoidRootPart"));
+    if root.is_some_and(|root| state.dom.boolean(root, anchored) == Some(true)) { placed(state, h); }
+}
+
 pub(super) fn install(engine: &Rc<Engine>) {
     let reflection = &engine.reflection;
     let (Some(humanoid), Some(number), Some(value), Some(name), Some(enabled), Some(rig_type)) = (

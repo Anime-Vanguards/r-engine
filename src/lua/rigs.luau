@@ -624,7 +624,7 @@ end
 -- HipHeight the lesser of the two legs' lengths from the root's bottom to the foot's (unchanged when no part changes height).
 local SCALING = {
 	-- { Normal, Slender }: measured at BodyTypeScale 1 with ProportionScale 0 and 1 (each factor's float32 bits)
-	Head = { V(0.942, 0.942, 0.942), V(0.8962891697883606, 0.942, 0.8962892293930054) },
+	Head = { V(0.942, 0.942, 0.942), V(0.8962892293930054, 0.942, 0.8962892293930054) },
 	UpperTorso = { V(1.033, 1.309, 1.14), V(0.905346155166626, 1.204231858253479, 1.0133333206176758) },
 	LowerTorso = { V(1.033, 1.309, 1.14), V(0.9856870174407959, 1.0046048164367676, 1.0133333206176758) },
 	UpperArm = { V(1.129, 1.342, 1.132), V(1.0035555362701416, 1.2079209089279175, 1.0062222480773926) },
@@ -949,8 +949,8 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		return if Value and Value:IsA("NumberValue") and Value.Value == Value.Value then Value.Value else Default
 	end
 	local Width, Depth, Head = Read("BodyWidthScale", 1), Read("BodyDepthScale", 1), Read("HeadScale", 1)
-	if not (Initial and Root:FindFirstChild("OriginalSize") and Humanoid:FindFirstChildOfClass("HumanoidDescription")) and (Width ~= 1 or Depth ~= 1 or Head ~= 1) then
-		return Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head)
+	if Width ~= 1 or Depth ~= 1 or Head ~= 1 then
+		return Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head, true)
 	end
 	if not Setting or not Setting:IsA("NumberValue") then return end
 	-- A description's saved body is already at its authored scale when it joins the world.
@@ -972,9 +972,21 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 		local Kind = KindOf(Part.Name)
 		if not Part:IsA("BasePart") or (Part ~= Root and Kind == nil) then continue end
 		local Size = Part.Size
+		-- (a body without its originals takes the whole size its BodyTypeScale and BodyProportionScale give it as they are saved, not its
+		-- height alone: studio_scale_to_hip_height "rig without originals", loopback/scale_to_values)
+		local Fresh = not Part:FindFirstChild("OriginalSize")
 		local Original = KeepVector(Part, "OriginalSize", Size)
 		for _, A in Part:GetDescendants() do
 			if A:IsA("Attachment") and not A:FindFirstChild("OriginalPosition") then SaveVector(A, "OriginalPosition", PositionOf(A)) end
+		end
+		if Fresh and Kind then
+			local Whole = BodyFactor(Kind, BodyType, Proportion)
+			if Kind ~= "Head" then Whole = V(Whole.X, 1, Whole.Z) end
+			Size = Original * Whole
+			Part.Size, Sized = Size, true
+			for _, A in Part:GetChildren() do
+				if A:IsA("Attachment") then MoveTo(A, RawGet(A, "CFrame").Position * Whole, true) end
+			end
 		end
 		if Kind == "Head" then continue end
 		local Factor, Stretch = VerticalFactor(Kind, BodyType, Proportion), Correction and Correction[Part]
@@ -1232,55 +1244,83 @@ end
 -- HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size / OriginalSize, times the
 -- scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
 -- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
-local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
-	local Type, ProportionClamped = math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1)
+-- (RescalePart: one part of it, a body part's Kind or the root's nil; whether its Size changed)
+local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
 	local Default = BodyType == DEFAULT_BODY_TYPE and Proportion == 1 and Width == 1 and Height == 1 and Depth == 1 and HeadScale == 1
-	local Body, Sized = V(Width, Height, Depth), false
+	local Factor, Axes = Vector3.one, V(Width, Height, Depth)
+	if Kind then
+		Factor = BodyFactor(Kind, math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1))
+		if Kind == "Head" then
+			Axes = V(HeadScale, HeadScale, HeadScale)
+		end
+	end
+	for _, X in Part:GetDescendants() do
+		if X:IsA("Attachment") then
+			KeepVector(X, "OriginalPosition", PositionOf(X))
+		end
+	end
+	local Before = Part.Size
+	local Original = KeepVector(Part, "OriginalSize", Before)
+	local Size = (Original * Factor) * Axes
+	local Was = Before / Original
+	-- (Live, a scale value of a body in the world: a size, a place or a HipHeight that nearly holds already isn't written, a last bit off it stays,
+	-- studio_scale_to_kept "clone" and "replace". How much more counts as nearly is not measured: Vector3:FuzzyEq's own 1e-5)
+	local function Holds(Has, Wants)
+		return Has == Wants or Live and Has:FuzzyEq(Wants)
+	end
+	if Holds(Before, Size) then
+		Size = Before
+	else
+		Part.Size = Size
+	end
+	for _, X in Part:GetChildren() do
+		if X:IsA("Attachment") then
+			local To = if Kind then (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes else (PositionOf(X) / Was) * Axes
+			if not Holds(RawGet(X, "CFrame").Position, To) then
+				MoveTo(X, To, true)
+			end
+		elseif X:IsA("BallSocketConstraint") and Size ~= Before then
+			X.MaxFrictionTorque = if Default and DEFAULT_FRICTION[Kind] then DEFAULT_FRICTION[Kind] else X.MaxFrictionTorque * Volume(Size) / Volume(Before)
+		end
+	end
+	return Size ~= Before
+end
+local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
+	local Sized = false
 	local Root = Model:FindFirstChild("HumanoidRootPart")
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
-		if not Part:IsA("BasePart") or (Kind == nil and Part ~= Root) then
-			continue
-		end
-		local Factor, Axes = Vector3.one, Body
-		if Kind then
-			Factor = BodyFactor(Kind, Type, ProportionClamped)
-			if Kind == "Head" then
-				Axes = V(HeadScale, HeadScale, HeadScale)
-			end
-		end
-		for _, X in Part:GetDescendants() do
-			if X:IsA("Attachment") then
-				KeepVector(X, "OriginalPosition", PositionOf(X))
-			end
-		end
-		local Before = Part.Size
-		local Original = KeepVector(Part, "OriginalSize", Before)
-		local Size = (Original * Factor) * Axes
-		local Was = Before / Original
-		if Size ~= Before then
-			Part.Size, Sized = Size, true
-		end
-		for _, X in Part:GetChildren() do
-			if X:IsA("Attachment") then
-				local To = if Kind then (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes else (PositionOf(X) / Was) * Axes
-				if RawGet(X, "CFrame").Position ~= To then
-					MoveTo(X, To, true)
-				end
-			elseif X:IsA("BallSocketConstraint") and Size ~= Before then
-				X.MaxFrictionTorque = if Default and DEFAULT_FRICTION[Kind] then DEFAULT_FRICTION[Kind] else X.MaxFrictionTorque * Volume(Size) / Volume(Before)
-			end
+		if Part:IsA("BasePart") and (Kind ~= nil or Part == Root) then
+			Sized = RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live) or Sized
 		end
 	end
 	UpdateMotorOffsets(Model, true)
 	local Hip = Root and SizedHipHeight(Model, Root)
-	if Hip then
+	if Hip and not (Live and math.abs(Hip - Humanoid.HipHeight) <= 1e-5) then
 		Humanoid.HipHeight = Hip
 	end
 	return Sized
 end
 
 Rigs.Rescale = Rescale
+
+-- Humanoid:ReplaceBodyPartR15's new part takes the size the body's scale values give it at once, from its OriginalSize or, without one,
+-- the Size it came with, which is saved then (Studio 0.751, client and server: studio_scale_to_kept "replace"). A body without the
+-- values, or whose AutomaticScalingEnabled is off, leaves it as it is.
+function Rigs.SizeReplaced(Humanoid, Part, Old)
+	local function Read(Name, Default)
+		local Value = Humanoid:FindFirstChild(Name)
+		return if Value and Value:IsA("NumberValue") and Value.Value == Value.Value then Value.Value else Default
+	end
+	local Height = Read("BodyHeightScale", nil)
+	if not Height or not Humanoid.AutomaticScalingEnabled then return end
+	local Kind = KindOf(Part.Name)
+	RescalePart(Part, Kind, Read("BodyTypeScale", 0), Read("BodyProportionScale", 0), Read("BodyWidthScale", 1), Height, Read("BodyDepthScale", 1), Read("HeadScale", 1), true)
+	-- (another foot at twice the height raised HipHeight by a rule its one recording doesn't tell; at 1 it stayed)
+	if Height ~= 1 and Part.Size.Y ~= Old.Size.Y and (Kind == nil or Kind == "Foot" or Kind == "LowerTorso" or string.find(Kind, "Leg", 1, true)) then
+		Missing("Humanoid", "ReplaceBodyPartR15 (HipHeight with a leg of another height)")
+	end
+end
 
 -- ApplyDescriptionReset(Async)'s body: each R15 part but the HumanoidRootPart is destroyed and a default one put in its place, one
 -- after the other in this order, then each of these values of its Animate (Studio 0.751, a play test's client and server alike:

@@ -5883,8 +5883,100 @@ fn scale_to_scales_effect_geometry() {
     );
 }
 
+/// What ScaleTo keeps is the instance's, not its handle's: with every reference collected between two calls, a part and a
+/// spring that were held at their least still come back to what they were (Studio 0.751: studio_scale_to_kept "unheld").
+#[test]
+fn scale_to_keeps_its_values_while_no_script_holds_the_model() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local Model, Part, Spring = Instance.new("Model"), Instance.new("Part"), Instance.new("SpringConstraint")
+        Part.Size, Spring.FreeLength = Vector3.new(0.05, 0.05, 0.05), 1
+        Part.Parent, Spring.Parent = Model, Model
+        Model.Name, Model.Parent = "Unheld", workspace
+        Model:ScaleTo(0.01)
+        assert(Part.Size.X < 0.0011 and math.abs(Spring.FreeLength - 0.1) < 1e-6)
+        shared.Handles = setmetatable({ [Part] = true, [Spring] = true, [Model] = true }, { __mode = "k" })
+    "#);
+    held(&lua, &engine);
+    held(&lua, &engine);
+    run(&lua, &engine, r#"
+        assert(next(shared.Handles) == nil, "a handle lived on: this tests nothing")
+        local Model = workspace.Unheld
+        Model:ScaleTo(1)
+        assert(math.abs(Model.Part.Size.X - 0.05) < 1e-6, "the part: " .. Model.Part.Size.X)
+        assert(math.abs(Model.SpringConstraint.FreeLength - 1) < 1e-6, "the spring: " .. Model.SpringConstraint.FreeLength)
+    "#);
+}
+
+/// A property of two numbers scales with the others, and what stands in the model is back at 1 to the last bit: a place, an attachment, a
+/// joint (Studio 0.751, client and server: studio_scale_to_members, studio_scale_to_kept "place"). A clone starts from what it reads,
+/// times the scale's inverse as a float (studio_scale_to_kept "clone").
+#[test]
+fn scale_to_brings_places_and_pairs_back_exactly() {
+    assert_script(
+        r#"
+        local Model, Pivot = Instance.new("Model"), Instance.new("Part")
+        Pivot.Size, Pivot.Position, Pivot.Parent, Model.PrimaryPart = Vector3.one * 2, Vector3.new(0.1, 3000, 0.3), Model, Pivot
+        local Force = Instance.new("LinearVelocity")
+        Force.PlaneVelocity, Force.MaxPlanarAxesForce, Force.Parent = Vector2.new(3, 7), Vector2.new(5, 11), Pivot
+        local Line, Things = Random.new(5), {}
+        local function Near() return Vector3.new(Line:NextNumber(-20, 20), Line:NextNumber(-20, 20), Line:NextNumber(-20, 20)) end
+        for _ = 1, 12 do
+            local Part, Held, Weld = Instance.new("Part"), Instance.new("Attachment"), Instance.new("Weld")
+            Part.Anchored, Part.Position, Part.Parent = true, Pivot.Position + Near(), Model
+            Held.Position, Held.Parent, Weld.C0, Weld.C1, Weld.Parent = Near(), Part, CFrame.new(Near()), CFrame.new(Near()), Part
+            table.insert(Things, { Part, Held, Weld, Part.Position, Held.Position, Weld.C0, Weld.C1 })
+        end
+        Pivot.Anchored, Model.Parent = true, workspace
+        Model:ScaleTo(1.7)
+        assert((Force.PlaneVelocity - Vector2.new(3, 7) * 1.7).Magnitude < 1e-5, tostring(Force.PlaneVelocity))
+        local Copy = Model:Clone()
+        Model:ScaleTo(1)
+        assert(Force.PlaneVelocity == Vector2.new(3, 7) and Force.MaxPlanarAxesForce == Vector2.new(5, 11), "the pairs")
+        for Index, Thing in Things do
+            assert(Thing[1].Position == Thing[4], `part {Index}: {Thing[1].Position} {Thing[4]}`)
+            assert(Thing[2].Position == Thing[5], `attachment {Index}`)
+            assert(Thing[3].C0 == Thing[6] and Thing[3].C1 == Thing[7], `joint {Index}`)
+        end
+        Copy:ScaleTo(1)
+        assert(Copy.PrimaryPart.Size.X == 1.9999998807907104, "a clone's size: " .. Copy.PrimaryPart.Size.X)
+        -- one moved between the calls starts from where it stands
+        Model:ScaleTo(2)
+        local Part = Things[1][1]
+        Part.Position = Pivot.Position + Vector3.new(4, 0, 0)
+        Model:ScaleTo(1)
+        assert((Part.Position - Pivot.Position - Vector3.new(2, 0, 0)).Magnitude < 1e-3, tostring(Part.Position))
+        "#,
+    );
+}
+
+/// What a model scaled starts over once it has left the model, on its own or in a folder, and nothing else that moves it does
+/// (Studio 0.751, client and server: studio_scale_to_kept "kept").
+#[test]
+fn scale_to_starts_over_what_left_the_model() {
+    assert_script(
+        r#"
+        local function Reads(Step)
+            local Model, Folder, Other = Instance.new("Model"), Instance.new("Folder"), Instance.new("Folder")
+            local Part = Instance.new("Part")
+            Part.Size, Part.Parent = Vector3.new(0.05, 0.05, 0.05), Folder
+            Folder.Parent, Other.Parent, Model.Parent = Model, Model, workspace
+            Model:ScaleTo(0.01)
+            Step(Model, Folder, Other, Part)
+            Model:ScaleTo(1)
+            return math.round(Part.Size.X * 1000) / 1000
+        end
+        assert(Reads(function(_, Folder, _, Part) Part.Parent = nil Part.Parent = Folder end) == 0.1, "out and in")
+        assert(Reads(function(Model, Folder) Folder.Parent = workspace Folder.Parent = Model end) == 0.1, "its folder out and in")
+        assert(Reads(function(_, _, Other, Part) Part.Parent = Other end) == 0.05, "to another folder")
+        assert(Reads(function(_, Folder, Other) Folder.Parent = Other end) == 0.05, "its folder into another")
+        assert(Reads(function(Model) Model.Parent = nil Model.Parent = workspace end) == 0.05, "the model out and in")
+        "#,
+    );
+}
+
 /// Model:ScaleTo scales a part on from its size before Size's 0.001-2048 hold, as long as the part keeps the size the model
-/// gave it and its parent (measured in a playing client, Roblox 0.747.0.7471481): an effect that grows a model from
+/// gave it and stays in the model (measured in a playing client, Roblox 0.747.0.7471481): an effect that grows a model from
 /// ScaleTo(~0) kept every part at 0.001 x 0.001 x 0.001 and then grew them as cubes, 47 studs across where the client's
 /// were 1.8 x 0.46 x 4.1, filling a cutscene's whole view.
 #[test]

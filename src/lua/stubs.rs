@@ -18,6 +18,7 @@ pub use r_engine_sound::lua::stubs::in_sound;
 pub use r_engine_services::lua::stubs::in_services;
 #[doc(hidden)]
 pub use r_engine_lualib::lua::stubs::in_lualib;
+use r_engine_lualib::lua::stubs::scale_to;
 pub(crate) use in_kinds::{RIGS_SOURCE, SERVER, SERVICES};
 use in_kinds::LOG_ERROR_TEXTS;
 pub use in_kinds::{log_error_texts, take_log_error_context, uncaught_log_error};
@@ -635,6 +636,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    scale_to::install(lua, engine, &r)?;
     // (every part of a model is read: world/joints/unread.rs)
     let e = engine.clone();
     r.set(
