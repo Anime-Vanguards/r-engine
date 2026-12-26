@@ -319,7 +319,7 @@ end))
 Method("Model", "GetScale", function(Self)
 	Charge(Cost.ModelQuery)
 	local Scale = RawGet(Self, "Scale")
-	return if type(Scale) == "number" and Scale > 0 then Scale else 1
+	return if type(Scale) == "number" and Scale > 0 then vector.create(Scale, 0, 0).x else 1 -- (a float)
 end)
 -- ScaleTo scales every property with a geometric meaning (Model:ScaleTo's documentation: joint lengths,
 -- particle sizes, sound roll-off; the Model Scale API announcement: "sizes, forces, speeds", Textures and
@@ -339,11 +339,11 @@ end
 local function ScaledUDim2(Size, Ratio)
 	return UDim2.new(Size.X.Scale * Ratio, Size.X.Offset, Size.Y.Scale * Ratio, Size.Y.Offset)
 end
-local function ScaleEffect(Descendant, Ratio)
+local function ScaleEffect(Descendant, Ratio, Old, Scale) R.ScaleMembers(Descendant, Ratio, Old, Scale)
 	if Descendant:IsA("ParticleEmitter") then
 		Descendant.Size = ScaledSequence(Descendant.Size, Ratio)
 		Descendant.Speed = NumberRange.new(Descendant.Speed.Min * Ratio, Descendant.Speed.Max * Ratio)
-		Descendant.Acceleration *= Ratio
+		Descendant.Acceleration = Descendant.Acceleration / Old * Scale
 	elseif Descendant:IsA("Beam") then
 		Descendant.Width0 *= Ratio
 		Descendant.Width1 *= Ratio
@@ -358,46 +358,33 @@ local function ScaleEffect(Descendant, Ratio)
 		if Descendant.TextureMode ~= Enum.TextureMode.Stretch then
 			Descendant.TextureLength *= Ratio
 		end
-	elseif Descendant:IsA("Fire") then
-		Descendant.Size *= Ratio
-		Descendant.Heat *= Ratio
-	elseif Descendant:IsA("Smoke") then
-		Descendant.Size *= Ratio
-		Descendant.RiseVelocity *= Ratio
-	elseif Descendant:IsA("Sound") then
-		Descendant.RollOffMinDistance *= Ratio
-		Descendant.RollOffMaxDistance *= Ratio
 	elseif Descendant:IsA("Texture") then
 		Descendant.StudsPerTileU *= Ratio
 		Descendant.StudsPerTileV *= Ratio
 		Descendant.OffsetStudsU *= Ratio
 		Descendant.OffsetStudsV *= Ratio
-	elseif Descendant:IsA("SurfaceGui") then
-		if Descendant.SizingMode == Enum.SurfaceGuiSizingMode.PixelsPerStud then
-			Descendant.PixelsPerStud /= Ratio
-		end
 	elseif Descendant:IsA("BillboardGui") then
 		-- (a size's Scale is studs; its Offset pixels)
 		Descendant.Size = ScaledUDim2(Descendant.Size, Ratio)
-		Descendant.StudsOffset *= Ratio
-		Descendant.StudsOffsetWorldSpace *= Ratio
+		Descendant.StudsOffset = Descendant.StudsOffset / Old * Scale
+		Descendant.StudsOffsetWorldSpace = Descendant.StudsOffsetWorldSpace / Old * Scale
 	end
 end
 -- A model sizes each part it scales from the part's size at scale 1, in doubles, while the part keeps the size the model last gave it and its parent (measured in a playing client, Roblox 0.747: 4x1x10 at ScaleTo(1e-4) reads 0.001 each way, past Size's 0.001-2048 hold, and is 4x1x10 again at 1; 30 steps from 1e-4 to 1 end at 8x1x30 exactly);
 -- another Size, a clone, a nested model's own ScaleTo or leaving the model starts again from Size / scale: a part that leaves and comes back to the same parent before the next ScaleTo keeps it here, where the client drops it
 local HeldSizes = setmetatable({}, { __mode = "k" })
 Method("Model", "ScaleTo", Priced(function(Self, Scale)
-	if Scale ~= Scale then return end if type(Scale) ~= "number" or Scale <= 0 then error("Only positive non-zero scale values are allowed.", 0) end assert(Scale < math.huge, "Scale must be positive and finite") -- (zero, negative and NaN as a Studio 0.751 play test: studio_model_mesh_decal_edges)
+	if Scale ~= Scale then return end if type(Scale) == "number" then Scale = vector.create(Scale, 0, 0).x end if type(Scale) ~= "number" or Scale <= 0 then error("Only positive non-zero scale values are allowed.", 0) elseif Scale == math.huge then return end -- (the scale is a float: one too small for it raises as 0 does, one too large changes nothing; Studio 0.751: studio_scale_to_members, and zero, negative and NaN: studio_model_mesh_decal_edges)
 	local Old = Self:GetScale(); local Ratio = Scale / Old
 	local Pivot = Self:GetPivot()
 	local Looked, Parts, Attachments, Joints, Held = 0, 0, 0, 0, nil
 	local function Scaled(Transform)
-		return Transform.Rotation + Transform.Position * Ratio
+		return Transform.Rotation + Transform.Position / Old * Scale -- (scale 1 first, so ScaleTo(1) after ScaleTo(1.7) is exact)
 	end
 	Together(function()
 		for _, Descendant in Self:GetDescendants() do
 			Looked += 1
-			ScaleEffect(Descendant, Ratio)
+			ScaleEffect(Descendant, Ratio, Old, Scale)
 			if Descendant:IsA("BasePart") then
 				Parts += 1
 				local Kept = HeldSizes[Self] and HeldSizes[Self][Descendant] -- ({ x, y, z at scale 1, the size it gave, parent })
@@ -427,10 +414,10 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 			elseif Descendant:IsA("DataModelMesh") then
 				-- Only a file mesh's Scale is in studs: the other shapes scale with their part's Size, so
 				-- ScaleTo keeps it (measured in Studio 2026-10-11: Head and Sphere stay 1.25, FileMesh 2.5)
-				if Descendant:IsA("SpecialMesh") and Descendant.MeshType == Enum.MeshType.FileMesh then
-					Descendant.Scale *= Ratio
+				if Descendant.ClassName == "FileMesh" or Descendant:IsA("SpecialMesh") and Descendant.MeshType == Enum.MeshType.FileMesh then
+					Descendant.Scale = Descendant.Scale / Old * Scale
 				end
-				Descendant.Offset *= Ratio
+				Descendant.Offset = Descendant.Offset / Old * Scale
 			end
 		end
 	end)
@@ -5602,4 +5589,125 @@ Getter("Terrain", "ResizeableFaces", function()
 	return Faces.new()
 end)
 
+-- What Model:ScaleTo scales besides the parts, attachments, joints and effects above, each property by a power of the ratio: a length or
+-- a speed by the ratio, a force, a torque or an impulse's limit by its cube, a spring's stiffness and a mover's P by its square,
+-- a damping and a mover's D by its 2.5th power, JumpPower by its square root, PixelsPerStud by its inverse whatever the
+-- SizingMode (every scriptable number, vector and CFrame property of every class Instance.new makes, at 2, 0.5 and 1 in Studio 0.751, a
+-- client and a server: tools/parity/probes/studio_scale_to_members.luau). A CFrame scales its position. The value goes
+-- back to scale 1 first, then to the new one, in floats, so a model scaled back holds what it held but for a last bit. Not scaled: a Light's Range, a ZOffset, a BillboardGui's ExtentsOffset and SizeOffset, an angular speed, a Responsiveness,
+-- Motor6D's and Bone's Transform.
+local ScalePowers = {
+	AirController = { LinearImpulse = 1, BalanceMaxTorque = 3, MoveMaxForce = 3, TurnMaxTorque = 3 },
+	AlignOrientation = { MaxTorque = 3 },
+	AlignPosition = { MaxVelocity = 1, MaxAxesForce = 3, MaxForce = 3 },
+	AngularVelocity = { MaxTorque = 3 },
+	AnimationConstraint = { Transform = 1, MaxForce = 3, MaxTorque = 3 },
+	BallSocketConstraint = { Radius = 1, MaxFrictionTorque = 3 },
+	BillboardGui = { DistanceLowerLimit = 1, DistanceStep = 1, DistanceUpperLimit = 1, MaxDistance = 1 },
+	BodyAngularVelocity = { P = 2, MaxTorque = 3 },
+	BodyForce = { Force = 3 },
+	BodyGyro = { P = 2, D = 2.5, MaxTorque = 3 },
+	BodyPosition = { P = 2, D = 2.5, MaxForce = 3 },
+	BodyThrust = { Location = 1, Force = 3 },
+	BodyVelocity = { Velocity = 1, P = 2, MaxForce = 3 },
+	ClickDetector = { MaxActivationDistance = 1 },
+	ClimbController = { BalanceMaxTorque = 3, MoveMaxForce = 3 },
+	ControllerManager = { BaseMoveSpeed = 1 },
+	ControllerPartSensor = { SearchDistance = 1 },
+	CylindricalConstraint = { LowerLimit = 1, UpperLimit = 1, Size = 1, Speed = 1, TargetPosition = 1, Velocity = 1, MotorMaxForce = 3, MotorMaxTorque = 3, ServoMaxForce = 3, ServoMaxTorque = 3 },
+	Dialog = { TriggerOffset = 1 },
+	DigitsRigDescription = {},
+	DragDetector = { DragFrame = 1, MaxDragTranslation = 1, MinDragTranslation = 1, MaxActivationDistance = 1 },
+	Explosion = { BlastRadius = 1, BlastPressure = 2 },
+	Fire = { Size = 1, Heat = 1 },
+	GroundController = { GroundOffset = 1, StandSpeed = 1, BalanceMaxTorque = 3, StandForce = 3 },
+	HingeConstraint = { Radius = 1, MotorMaxTorque = 3, ServoMaxTorque = 3 },
+	Humanoid = { CameraOffset = 1, HealthDisplayDistance = 1, HipHeight = 1, JumpHeight = 1, NameDisplayDistance = 1, WalkSpeed = 1, JumpPower = 0.5 },
+	HumanoidRigDescription = {},
+	IKControl = { EndEffectorOffset = 1, Offset = 1 },
+	LineForce = { Magnitude = 1, MaxForce = 3 },
+	LinearVelocity = { LineVelocity = 1, PlaneVelocity = 1, VectorVelocity = 1, MaxAxesForce = 3, MaxForce = 3, MaxPlanarAxesForce = 3 },
+	PrismaticConstraint = { LowerLimit = 1, UpperLimit = 1, Size = 1, Speed = 1, TargetPosition = 1, Velocity = 1, MotorMaxForce = 3, ServoMaxForce = 3 },
+	ProceduralModel = { Size = 1 },
+	ProximityPrompt = { MaxActivationDistance = 1 },
+	RocketPropulsion = { MaxSpeed = 1, ThrustP = 2, TurnP = 2, ThrustD = 2.5, TurnD = 2.5, MaxThrust = 3, MaxTorque = 3 },
+	RodConstraint = { Length = 1, Thickness = 1 },
+	RopeConstraint = { Length = 1, Thickness = 1, WinchSpeed = 1, WinchTarget = 1, WinchForce = 3 },
+	Smoke = { Size = 1, RiseVelocity = 1 },
+	Sound = { RollOffMinDistance = 1, RollOffMaxDistance = 1 },
+	SpringConstraint = { FreeLength = 1, MaxLength = 1, MinLength = 1, Radius = 1, Thickness = 1, Stiffness = 2, Damping = 2.5, MaxForce = 3 },
+	SurfaceGui = { PixelsPerStud = -1 },
+	SwimController = { PitchMaxTorque = 3, RollMaxTorque = 3 },
+	Tool = { Grip = 1 },
+	Torque = { Torque = 3 },
+	TorsionSpringConstraint = { Radius = 1, Stiffness = 2, Damping = 2.5, MaxTorque = 3 },
+	UniversalConstraint = { Radius = 1 },
+	VectorForce = { Force = 3 },
+	VehicleSeat = { MaxSpeed = 1, Torque = 3 },
+}
+ScalePowers.Flag = ScalePowers.Tool
+for _, Name in { "Accessory", "Accoutrement", "Hat" } do
+	ScalePowers[Name] = { AttachmentPoint = 1 }
+end
+for _, Name in { "Index", "Middle", "Pinky", "Ring", "Thumb" } do
+	ScalePowers.DigitsRigDescription[Name .. "Range"] = 1
+	for Joint = 1, 3 do
+		ScalePowers.DigitsRigDescription[`{Name}{Joint}TposeAdjustment`] = 1
+	end
+end
+for _, Name in { "Chest", "HeadBase", "Neck", "Root", "Spine", "Waist" } do
+	ScalePowers.HumanoidRigDescription[Name .. "TposeAdjustment"] = 1
+end
+for _, Name in { "Ankle", "Clavicle", "Elbow", "Hip", "Knee", "Shoulder", "ToeBase", "Wrist" } do
+	ScalePowers.HumanoidRigDescription[`Left{Name}TposeAdjustment`] = 1
+	ScalePowers.HumanoidRigDescription[`Right{Name}TposeAdjustment`] = 1
+end
+-- (kept past the range a script's write is held in, as Studio: a Fire of Size 20 reads 40 at 2 and 20 again at 1; PixelsPerStud reads
+-- at least 1 and BlastRadius at most 100, and each keeps what is past it)
+local ScaledPastLimits = { Explosion = true, Fire = true, Smoke = true, SurfaceGui = true }
+-- An R15's scale values go by the ratio too, but not its BodyTypeScale and BodyProportionScale; its OriginalSizes stay (stored with no
+-- event: what a written scale does, a resize from the originals, ScaleTo has done).
+local BodyScales = { BodyWidthScale = true, BodyHeightScale = true, BodyDepthScale = true, HeadScale = true }
+R.ScaleMembers = function(Self, Ratio, Old, Scale)
+	local Class = Self.ClassName
+	if Class == "NumberValue" and BodyScales[Self.Name] and Self.Parent:IsA("Humanoid") then
+		RawSet(Self, "Value", Self.Value * Ratio, true)
+	end
+	local Powers = ScalePowers[Class]
+	if not Powers or Ratio == 1 then
+		return
+	end
+	for Name, Power in Powers do
+		local Value = RawGet(Self, Name)
+		if Value == nil then
+			Value = Self[Name]
+		end
+		local Down, Up = vector.create(Old ^ Power, 0, 0).x, vector.create(Scale ^ Power, 0, 0).x
+		if Power < 0 then
+			Down, Up = Scale, Old
+		end
+		if Down == 0 or Down == math.huge or Up == math.huge then -- (a power no float holds)
+			Down, Up = 1, vector.create(Ratio ^ Power, 0, 0).x
+		end
+		local New
+		if typeof(Value) == "CFrame" then
+			New = Value.Rotation + Value.Position / Down * Up
+		elseif type(Value) == "number" then
+			New = vector.create(Value / Down, 0, 0).x * Up
+		else
+			New = Value / Down * Up
+		end
+		if ScaledPastLimits[Class] then
+			RawSet(Self, Name, vector.create(New, 0, 0).x)
+		else
+			Self[Name] = New
+		end
+	end
+end
+R.ContentGetter("SurfaceGui", "PixelsPerStud", function(_, Value)
+	return math.max(Value, 1)
+end)
+R.ContentGetter("Explosion", "BlastRadius", function(_, Value)
+	return math.min(Value, 100)
+end)
 return true
