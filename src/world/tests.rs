@@ -3053,6 +3053,39 @@ fn join_to_outsiders_welds_listed_parts_to_the_faces_they_touch() {
     );
 }
 
+/// JoinToOutsiders and Model:move weld each free part of a list to the part they all touch, not the first alone (Roblox 0.751, a client
+/// and a server alike: tools/parity/probes/weld_model_moves_after.luau, move, free).
+#[test]
+fn every_free_part_joins_the_outsider_they_all_touch() {
+    check_running(
+        "play",
+        r##"
+        workspace.Gravity = 0
+        for Index, Way in { "JoinToOutsiders", "move" } do
+            local At = Vector3.new(Index * 60, 100, 0)
+            local Model, Wall = Instance.new("Model"), Instance.new("Part")
+            Wall.Name, Wall.Size, Wall.Position, Wall.Anchored, Wall.Parent = "Wall", Vector3.new(12, 4, 4), At, true, workspace
+            for Side = -1, 1 do
+                local Part = Instance.new("Part")
+                Part.Name, Part.Size, Part.Position, Part.Parent = `Part{Side}`, Vector3.one * 2, At + Vector3.new(Side * 4, 0, if Way == "move" then 15 else 3), Model
+            end
+            Model.PrimaryPart = Model:FindFirstChild("Part0")
+            Model.Parent = workspace
+            if Way == "move" then
+                (Model :: any):move(At + Vector3.zAxis * 3)
+            else
+                workspace:JoinToOutsiders({ Model }, Enum.JointCreationMode.All)
+            end
+            for _, Part in Model:GetChildren() do
+                local Weld = Part:FindFirstChildOfClass("Weld")
+                assert(Weld and Weld.Part0 == Part and Weld.Part1 == Wall, `{Way}: {Part.Name}`)
+            end
+        end
+        "##,
+        0.1,
+    );
+}
+
 /// r-engine public issue 101: BasePart:MakeJoints and Model:MakeJoints join touching faces by their surfaces, as Studio 0.747 does
 /// (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau, whose notes these lines are; a Glue's C1 differs
 /// there in the signs of its zeros)

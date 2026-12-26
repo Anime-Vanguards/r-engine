@@ -1173,6 +1173,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::Setup;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::alive;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::ensure_scanned;

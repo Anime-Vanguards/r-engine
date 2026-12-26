@@ -255,10 +255,14 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
     let mut held: Option<FxHashSet<(InstanceId, InstanceId)>> = None;
     let mut looked: FxHashSet<InstanceId> = FxHashSet::default();
     let mut welding = false;
+    let there = |state: &State, part: InstanceId| state.dom.get(part).is_some() && world_of(state, reflection, &setup, part) == Some(workspace);
+    // (every part's neighbours before the first weld: a weld takes its parts' assemblies out of the grid until the next query, so what a
+    // free part was welded to was no neighbour of the next one's. tools/parity/probes/weld_model_moves_after.luau, move, free)
+    let mut around = Vec::with_capacity(parts.len());
     for part in parts {
         let (body, near) = {
             let mut state = engine.state.borrow_mut();
-            if state.dom.get(part).is_none() || world_of(&state, reflection, &setup, part) != Some(workspace) {
+            if !there(&state, part) {
                 continue;
             }
             let body = shapes.body(&state, reflection, &setup, part);
@@ -286,10 +290,13 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
             (body, old)
         };
         super::super::query::charge_query(engine, near.len() as f64 * crate::cost::JOIN_CANDIDATE);
+        around.push((part, body, near));
+    }
+    for (part, body, near) in around {
         for other in near {
             let (face, theirs, other_body, joint) = {
                 let mut state = engine.state.borrow_mut();
-                if state.dom.get(other).is_none() || world_of(&state, reflection, &setup, other) != Some(workspace) {
+                if !there(&state, part) || !there(&state, other) {
                     continue;
                 }
                 if joined(&mut state, reflection, &setup, workspace, part, other, &mut held) {
