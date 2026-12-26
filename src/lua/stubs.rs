@@ -396,6 +396,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             })
         })?,
     )?;
+    let e = engine.clone();
+    r.set(
+        "WriteBodyScale",
+        super::lua_fn(lua, move |_, (value, scale): (LuaValue, f64)| {
+            crate::world::humanoid::write_body_scale(&e, instance_of(&value)?, scale);
+            Ok(())
+        })?,
+    )?;
     // WireframeHandleAdornment:AddLine, AddLines and AddPath (`joined`: "pairs", "path" or "loop"; the points as x, y, z each), AddText
     // and Clear: world/wireframe.rs
     let e = engine.clone();

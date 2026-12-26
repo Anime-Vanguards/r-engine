@@ -1,0 +1,412 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording scale-to-members-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+AlignPosition order MaxForce MaxAxesForce MaxVelocity
+AlignPosition MaxForce 3 | 24 | 0.375 | 3
+AlignPosition MaxVelocity 3 | 6 | 1.5 | 3
+AlignPosition MaxAxesForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+AlignPosition Responsiveness kept
+AlignPosition Position kept
+AlignOrientation MaxTorque 3 | 24 | 0.375 | 3
+AlignOrientation MaxAngularVelocity kept
+AlignOrientation Responsiveness kept
+LinearVelocity order MaxForce MaxPlanarAxesForce MaxAxesForce LineVelocity PlaneVelocity VectorVelocity
+LinearVelocity MaxForce 3 | 24 | 0.375 | 3
+LinearVelocity VectorVelocity 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+LinearVelocity LineVelocity 3 | 6 | 1.5 | 3
+LinearVelocity PlaneVelocity 2,3 | 4,6 | 1,1.5 | 2,3
+LinearVelocity MaxAxesForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+LinearVelocity MaxPlanarAxesForce 2,3 | 16,24 | 0.25,0.375 | 2,3
+AngularVelocity AngularVelocity kept
+AngularVelocity MaxTorque 3 | 24 | 0.375 | 3
+VectorForce Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+Torque Torque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+LineForce order Magnitude MaxForce
+LineForce Magnitude 3 | 6 | 1.5 | 3
+LineForce MaxForce 3 | 24 | 0.375 | 3
+SpringConstraint order Radius Thickness MaxLength MinLength Damping FreeLength MaxForce Stiffness
+SpringConstraint FreeLength 3 | 6 | 1.5 | 3
+SpringConstraint MinLength 1 | 2 | 0.5 | 1
+SpringConstraint MaxLength 5 | 10 | 2.5 | 5
+SpringConstraint Radius 0.5 | 1 | 0.25 | 0.5
+SpringConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+SpringConstraint Stiffness 100 | 400 | 25 | 100
+SpringConstraint Damping 10 | 56.569 | 1.7678 | 10
+SpringConstraint MaxForce 1000 | 8000 | 125 | 1000
+SpringConstraint Coils kept
+TorsionSpringConstraint order Radius Damping MaxTorque Stiffness
+TorsionSpringConstraint Radius 0.5 | 1 | 0.25 | 0.5
+TorsionSpringConstraint Stiffness 100 | 400 | 25 | 100
+TorsionSpringConstraint Damping 10 | 56.569 | 1.7678 | 10
+TorsionSpringConstraint MaxTorque 1000 | 8000 | 125 | 1000
+RopeConstraint order Thickness Length WinchForce WinchSpeed WinchTarget
+RopeConstraint Length 5 | 10 | 2.5 | 5
+RopeConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+RopeConstraint WinchForce 100 | 800 | 12.5 | 100
+RopeConstraint WinchSpeed 2 | 4 | 1 | 2
+RopeConstraint WinchTarget 5 | 10 | 2.5 | 5
+RopeConstraint Restitution kept
+RodConstraint order Length Thickness
+RodConstraint Length 5 | 10 | 2.5 | 5
+RodConstraint Thickness 0.25 | 0.5 | 0.125 | 0.25
+BallSocketConstraint order Radius MaxFrictionTorque
+BallSocketConstraint Radius 0.5 | 1 | 0.25 | 0.5
+BallSocketConstraint MaxFrictionTorque 10 | 80 | 1.25 | 10
+BallSocketConstraint UpperAngle kept
+HingeConstraint order Radius MotorMaxTorque ServoMaxTorque
+HingeConstraint Radius 0.5 | 1 | 0.25 | 0.5
+HingeConstraint MotorMaxTorque 10 | 80 | 1.25 | 10
+HingeConstraint ServoMaxTorque 10 | 80 | 1.25 | 10
+HingeConstraint AngularVelocity kept
+HingeConstraint AngularSpeed kept
+UniversalConstraint Radius 0.5 | 1 | 0.25 | 0.5
+PrismaticConstraint order Size LowerLimit UpperLimit MotorMaxForce Velocity ServoMaxForce Speed TargetPosition
+PrismaticConstraint LowerLimit 1 | 2 | 0.5 | 1
+PrismaticConstraint UpperLimit 6 | 12 | 3 | 6
+PrismaticConstraint Size 0.5 | 1 | 0.25 | 0.5
+PrismaticConstraint Speed 2 | 4 | 1 | 2
+PrismaticConstraint Velocity 2 | 4 | 1 | 2
+PrismaticConstraint TargetPosition 3 | 6 | 1.5 | 3
+PrismaticConstraint MotorMaxForce 10 | 80 | 1.25 | 10
+PrismaticConstraint ServoMaxForce 10 | 80 | 1.25 | 10
+PrismaticConstraint MotorMaxAcceleration kept
+CylindricalConstraint order Size LowerLimit UpperLimit MotorMaxForce Velocity ServoMaxForce Speed TargetPosition MotorMaxTorque ServoMaxTorque
+CylindricalConstraint LowerLimit 1 | 2 | 0.5 | 1
+CylindricalConstraint UpperLimit 6 | 12 | 3 | 6
+CylindricalConstraint Size 0.5 | 1 | 0.25 | 0.5
+CylindricalConstraint Speed 2 | 4 | 1 | 2
+CylindricalConstraint Velocity 2 | 4 | 1 | 2
+CylindricalConstraint TargetPosition 3 | 6 | 1.5 | 3
+CylindricalConstraint MotorMaxForce 10 | 80 | 1.25 | 10
+CylindricalConstraint ServoMaxForce 10 | 80 | 1.25 | 10
+CylindricalConstraint MotorMaxTorque 10 | 80 | 1.25 | 10
+CylindricalConstraint ServoMaxTorque 10 | 80 | 1.25 | 10
+AnimationConstraint order MaxForce MaxTorque
+AnimationConstraint MaxForce 10 | 80 | 1.25 | 10
+AnimationConstraint MaxTorque 10 | 80 | 1.25 | 10
+AnimationConstraint Transform 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D order C0 C1
+Motor6D C0 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D C1 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Motor6D Transform kept
+BodyVelocity order Velocity MaxForce P
+BodyVelocity Velocity 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+BodyVelocity MaxForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyVelocity P 100 | 400 | 25 | 100
+BodyPosition order MaxForce P D
+BodyPosition Position kept
+BodyPosition MaxForce 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyPosition P 100 | 400 | 25 | 100
+BodyPosition D 10 | 56.569 | 1.7678 | 10
+BodyGyro order MaxTorque P D
+BodyGyro MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyGyro P 100 | 400 | 25 | 100
+BodyGyro D 10 | 56.569 | 1.7678 | 10
+BodyAngularVelocity order MaxTorque P
+BodyAngularVelocity AngularVelocity kept
+BodyAngularVelocity MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyAngularVelocity P 100 | 400 | 25 | 100
+BodyForce Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyThrust order Location Force
+BodyThrust Force 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+BodyThrust Location 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+RocketPropulsion order MaxSpeed MaxThrust ThrustP ThrustD TurnP TurnD MaxTorque
+RocketPropulsion MaxSpeed 30 | 60 | 15 | 30
+RocketPropulsion MaxThrust 40 | 320 | 5 | 40
+RocketPropulsion MaxTorque 2,3,4 | 16,24,32 | 0.25,0.375,0.5 | 2,3,4
+RocketPropulsion ThrustP 5 | 20 | 1.25 | 5
+RocketPropulsion ThrustD 10 | 56.569 | 1.7678 | 10
+RocketPropulsion TurnP 30 | 120 | 7.5 | 30
+RocketPropulsion TurnD 50 | 282.84 | 8.8388 | 50
+RocketPropulsion CartoonFactor kept
+RocketPropulsion TargetOffset kept
+RocketPropulsion TargetRadius kept
+ClickDetector MaxActivationDistance 32 | 64 | 16 | 32
+ProximityPrompt MaxActivationDistance 10 | 20 | 5 | 10
+ProximityPrompt HoldDuration kept
+ProximityPrompt MaxIndicatorDistance kept
+DragDetector order MaxActivationDistance MinDragTranslation MaxDragTranslation DragFrame
+DragDetector MaxActivationDistance 32 | 64 | 16 | 32
+DragDetector MaxDragTranslation 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DragDetector MinDragTranslation -1,-1,-1 | -2,-2,-2 | -0.5,-0.5,-0.5 | -1,-1,-1
+DragDetector DragFrame 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DragDetector MaxForce kept
+BillboardGui order DistanceLowerLimit DistanceStep DistanceUpperLimit MaxDistance StudsOffset StudsOffsetWorldSpace
+BillboardGui MaxDistance 100 | 200 | 50 | 100
+BillboardGui DistanceLowerLimit 3 | 6 | 1.5 | 3
+BillboardGui DistanceUpperLimit 50 | 100 | 25 | 50
+BillboardGui DistanceStep 2 | 4 | 1 | 2
+BillboardGui StudsOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+BillboardGui ExtentsOffset kept
+BillboardGui SizeOffset kept
+BillboardGui StudsOffsetWorldSpace 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+BillboardGui ExtentsOffsetWorldSpace kept
+SurfaceGui PixelsPerStud 50 | 25 | 100 | 50
+SurfaceGui ZOffset kept
+SurfaceGui MaxDistance kept
+SurfaceGui ToolPunchThroughDistance kept
+SurfaceGui PixelsPerStud 1.5 | 1 | 3 | 1.5
+Sound order RollOffMinDistance RollOffMaxDistance
+Sound RollOffMinDistance 10 | 20 | 5 | 10
+Sound RollOffMaxDistance 100 | 200 | 50 | 100
+Sound Volume kept
+VideoFrame RollOffMinDistance kept
+VideoFrame RollOffMaxDistance kept
+Dialog TriggerOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Dialog ConversationDistance kept
+Fire order Heat Size
+Fire Size 20 | 40 | 10 | 20
+Fire Heat -20 | -40 | -10 | -20
+Smoke order RiseVelocity Size
+Smoke Size 60 | 120 | 30 | 60
+Smoke RiseVelocity 20 | 40 | 10 | 20
+Smoke Size 0.125 | 0.25 | 0.0625 | 0.125
+Explosion order BlastPressure BlastRadius
+Explosion BlastRadius 80 | 100 | 40 | 80
+Explosion BlastPressure 1000 | 4000 | 250 | 1000
+PointLight Range kept
+SpotLight Range kept
+SurfaceLight Range kept
+FileMesh order Offset Scale
+FileMesh Scale 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+FileMesh Offset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Bone CFrame 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Bone Transform kept
+BoxHandleAdornment Size kept
+BoxHandleAdornment CFrame kept
+SphereHandleAdornment Radius kept
+CylinderHandleAdornment Radius kept
+CylinderHandleAdornment InnerRadius kept
+CylinderHandleAdornment Height kept
+ConeHandleAdornment Radius kept
+ConeHandleAdornment Height kept
+LineHandleAdornment Length kept
+LineHandleAdornment Thickness kept
+ImageHandleAdornment Size kept
+PyramidHandleAdornment Size kept
+PyramidHandleAdornment Height kept
+WireframeHandleAdornment Scale kept
+WireframeHandleAdornment Thickness kept
+SelectionBox LineThickness kept
+Humanoid order HipHeight WalkSpeed JumpPower JumpHeight NameDisplayDistance HealthDisplayDistance
+Humanoid WalkSpeed 16 | 32 | 8 | 16
+Humanoid HipHeight 2 | 4 | 1 | 2
+Humanoid JumpHeight 8 | 16 | 4 | 8
+Humanoid JumpPower 50 | 70.711 | 35.355 | 50
+Humanoid CameraOffset 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+Humanoid NameDisplayDistance 100 | 200 | 50 | 100
+Humanoid HealthDisplayDistance 100 | 200 | 50 | 100
+Humanoid MaxHealth kept
+Tool Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Flag Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Accessory AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Accoutrement AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+Hat AttachmentPoint 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+ControllerManager BaseMoveSpeed 16 | 32 | 8 | 16
+ControllerManager BaseTurnSpeed kept
+GroundController order BalanceMaxTorque GroundOffset StandForce StandSpeed
+GroundController GroundOffset 2 | 4 | 1 | 2
+GroundController StandForce 100 | 800 | 12.5 | 100
+GroundController StandSpeed 10 | 20 | 5 | 10
+GroundController BalanceMaxTorque 10 | 80 | 1.25 | 10
+GroundController Friction kept
+AirController order TurnMaxTorque BalanceMaxTorque LinearImpulse MoveMaxForce
+AirController LinearImpulse 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+AirController MoveMaxForce 10 | 80 | 1.25 | 10
+AirController TurnMaxTorque 10 | 80 | 1.25 | 10
+AirController BalanceMaxTorque 10 | 80 | 1.25 | 10
+ClimbController order BalanceMaxTorque MoveMaxForce
+ClimbController MoveMaxForce 10 | 80 | 1.25 | 10
+ClimbController BalanceMaxTorque 10 | 80 | 1.25 | 10
+SwimController order PitchMaxTorque RollMaxTorque
+SwimController PitchMaxTorque 10 | 80 | 1.25 | 10
+SwimController RollMaxTorque 10 | 80 | 1.25 | 10
+ControllerPartSensor SearchDistance 2 | 4 | 1 | 2
+ControllerPartSensor LadderSearchHeight kept
+ControllerPartSensor LadderSearchOffset kept
+IKControl order EndEffectorOffset Offset
+IKControl Offset 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+IKControl EndEffectorOffset 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+IKControl Weight kept
+VehicleSeat order MaxSpeed Torque
+VehicleSeat MaxSpeed 25 | 50 | 12.5 | 25
+VehicleSeat Torque 10 | 80 | 1.25 | 10
+VehicleSeat TurnSpeed kept
+ProceduralModel Size 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription order Thumb1TposeAdjustment Thumb2TposeAdjustment Thumb3TposeAdjustment Index1TposeAdjustment Index2TposeAdjustment Index3TposeAdjustment Middle1TposeAdjustment Middle2TposeAdjustment Middle3TposeAdjustment Ring1TposeAdjustment Ring2TposeAdjustment Ring3TposeAdjustment Pinky1TposeAdjustment Pinky2TposeAdjustment Pinky3TposeAdjustment ThumbRange IndexRange MiddleRange RingRange PinkyRange
+DigitsRigDescription IndexRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Index1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Index2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Index3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription MiddleRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Middle1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Middle2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Middle3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription PinkyRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Pinky1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Pinky2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Pinky3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription RingRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Ring1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Ring2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Ring3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription ThumbRange 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+DigitsRigDescription Thumb1TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Thumb2TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+DigitsRigDescription Thumb3TposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription order RootTposeAdjustment WaistTposeAdjustment SpineTposeAdjustment ChestTposeAdjustment NeckTposeAdjustment HeadBaseTposeAdjustment LeftClavicleTposeAdjustment LeftShoulderTposeAdjustment LeftElbowTposeAdjustment LeftWristTposeAdjustment RightClavicleTposeAdjustment RightShoulderTposeAdjustment RightElbowTposeAdjustment RightWristTposeAdjustment LeftHipTposeAdjustment LeftKneeTposeAdjustment LeftAnkleTposeAdjustment LeftToeBaseTposeAdjustment RightHipTposeAdjustment RightKneeTposeAdjustment RightAnkleTposeAdjustment RightToeBaseTposeAdjustment
+HumanoidRigDescription ChestTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription HeadBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription NeckTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RootTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription SpineTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription WaistTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftAnkleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightAnkleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftClavicleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightClavicleTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftElbowTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightElbowTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftHipTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightHipTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftKneeTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightKneeTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftShoulderTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightShoulderTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftToeBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightToeBaseTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription LeftWristTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+HumanoidRigDescription RightWristTposeAdjustment 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+itself Tool Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+itself Flag Grip 2,3,4 turned 0.47943 | 4,6,8 turned 0.47943 | 1,1.5,2 turned 0.47943 | 2,3,4 turned 0.47943
+itself ProceduralModel Size 2,3,4 | 4,6,8 | 1,1.5,2 | 2,3,4
+exact SpringConstraint FreeLength 0.01: 0.10000000149011612, 0.1: 0.30000001192092896, 1: 3
+exact SpringConstraint MaxLength 0.01: 0.10000000149011612, 0.1: 0.5, 1: 5
+exact SpringConstraint Radius 0.01: 0.00699999975040555, 0.1: 0.070000000298023224, 1: 0.69999998807907104
+exact SpringConstraint Damping 0.01: 2.9999999242136255e-05, 0.1: 0.0094868335872888565, 1: 3
+exact SpringConstraint Stiffness 0.01: 0.00029999998514540493, 0.1: 0.030000001192092896, 1: 3
+exact SpringConstraint MaxForce 0.01: 2.9999998787388904e-06, 0.1: 0.0030000002589076757, 1: 3
+exact RodConstraint Length 0.01: 0.20000000298023224, 0.1: 0.5, 1: 5
+exact LinearVelocity MaxForce 0.01: 3.0000001061125658e-06, 0.1: 0.0030000000260770321, 1: 3
+exact LinearVelocity LineVelocity 0.01: 0.029999999329447746, 0.1: 0.30000001192092896, 1: 3
+exact AngularVelocity MaxTorque 0.01: 2.9999998787388904e-06, 0.1: 0.0030000002589076757, 1: 3
+exact TorsionSpringConstraint Stiffness 0.01: 0.00029999998514540493, 0.1: 0.030000001192092896, 1: 3
+exact Humanoid JumpPower 0.01: 5, 0.1: 15.81138801574707, 1: 50
+exact Humanoid WalkSpeed 0.01: 0.029999999329447746, 0.1: 0.30000001192092896, 1: 3
+exact SurfaceGui PixelsPerStud 0.01: 150, 0.1: 15, 1: 1.5
+exact Explosion BlastRadius 0.01: 0.79999995231628418, 0.1: 8, 1: 80
+exact Fire Size 0.01: 0.19999998807907104, 0.1: 2, 1: 20
+exact SpringConstraint FreeLength 1.7: 5.1000003814697266, 1: 3, 1e-20: 0.10000000149011612, 1: 3
+exact SpringConstraint MaxLength 1.7: 8.5, 1: 5, 1e-20: 0.10000000149011612, 1: 5
+exact SpringConstraint Radius 1.7: 1.190000057220459, 1: 0.69999998807907104, 1e-20: 6.9999997778586578e-21, 1: 0.69999998807907104
+exact SpringConstraint Damping 1.7: 11.304298400878906, 1: 3, 1e-20: 0, 1: 3
+exact SpringConstraint Stiffness 1.7: 8.6700010299682617, 1: 3, 1e-20: 0, 1: 3
+exact SpringConstraint MaxForce 1.7: 14.739002227783203, 1: 3, 1e-20: 0, 1: 3
+exact RodConstraint Length 1.7: 8.5, 1: 5, 1e-20: 0.20000000298023224, 1: 5
+exact LinearVelocity MaxForce 1.7: 14.73900032043457, 1: 3, 1e-20: 0, 1: 3
+exact LinearVelocity LineVelocity 1.7: 5.1000003814697266, 1: 3, 1e-20: 2.9999999047965676e-20, 1: 3
+exact AngularVelocity MaxTorque 1.7: 14.739002227783203, 1: 3, 1e-20: 0, 1: 3
+exact TorsionSpringConstraint Stiffness 1.7: 8.6700000762939453, 1: 3, 1e-20: 0, 1: 3
+exact Humanoid JumpPower 1.7: 65.192024230957031, 1: 50, 1e-20: 4.9999999696126451e-09, 1: 50
+exact Humanoid WalkSpeed 1.7: 5.1000003814697266, 1: 3, 1e-20: 2.9999999047965676e-20, 1: 3
+exact SurfaceGui PixelsPerStud 1.7: 1, 1: 1.5, 1e-20: 10000, 1: 1.5
+exact Explosion BlastRadius 1.7: 100, 1: 80, 1e-20: 7.9999997461241803e-19, 1: 80
+exact Fire Size 1.7: 34, 1: 20, 1e-20: 1.9999999365310451e-19, 1: 20
+exact SpringConstraint FreeLength 30: 90, 1: 3
+exact SpringConstraint MaxLength 30: 150, 1: 5
+exact SpringConstraint Radius 30: 21, 1: 0.69999998807907104
+exact SpringConstraint Damping 30: 14788.5087890625, 1: 3
+exact SpringConstraint Stiffness 30: 2700, 1: 3
+exact SpringConstraint MaxForce 30: 81000, 1: 3
+exact RodConstraint Length 30: 150, 1: 5
+exact LinearVelocity MaxForce 30: 81000, 1: 3
+exact LinearVelocity LineVelocity 30: 90, 1: 3
+exact AngularVelocity MaxTorque 30: 81000, 1: 3
+exact TorsionSpringConstraint Stiffness 30: 2700, 1: 3
+exact Humanoid JumpPower 30: 273.86129760742188, 1: 50
+exact Humanoid WalkSpeed 30: 90, 1: 3
+exact SurfaceGui PixelsPerStud 30: 1, 1: 1.5
+exact Explosion BlastRadius 30: 100, 1: 80
+exact Fire Size 30: 600, 1: 20
+back SpringConstraint FreeLength nothing: 3 | 3
+back SpringConstraint FreeLength the same value written: 3 | 3
+back SpringConstraint FreeLength another value written: 50 | 0.29411762952804565
+back SpringConstraint FreeLength another property written: 3 | 3
+back SpringConstraint FreeLength a clone: 10 | 3
+back SpringConstraint FreeLength out of the model and in: 10 | 3
+back SpringConstraint FreeLength the model out of the Workspace and in: 3 | 3
+back SpringConstraint FreeLength its inner model scaled to 1: 10 | 3
+back SpringConstraint FreeLength its inner model scaled to 2: 2000 | 3.5294115543365479
+back SpringConstraint Damping nothing: 3 | 3
+back SpringConstraint Damping the same value written: 3 | 3
+back SpringConstraint Damping another value written: 50000 | 0.13269288837909698
+back SpringConstraint Damping another property written: 3 | 3
+back SpringConstraint Damping a clone: 3 | 3
+back SpringConstraint Damping out of the model and in: 3 | 3
+back SpringConstraint Damping the model out of the Workspace and in: 3 | 3
+back SpringConstraint Damping its inner model scaled to 1: 3 | 3
+back SpringConstraint Damping its inner model scaled to 2: 1697056.25 | 4.5037455558776855
+back LinearVelocity MaxForce nothing: 3 | 3
+back LinearVelocity MaxForce the same value written: 3 | 3
+back LinearVelocity MaxForce another value written: 500000 | 0.1017707958817482
+back LinearVelocity MaxForce another property written: 3 | 3
+back LinearVelocity MaxForce a clone: 3 | 2.9999995231628418
+back LinearVelocity MaxForce out of the model and in: 3 | 2.9999995231628418
+back LinearVelocity MaxForce the model out of the Workspace and in: 3 | 3
+back LinearVelocity MaxForce its inner model scaled to 1: 3 | 2.9999995231628418
+back LinearVelocity MaxForce its inner model scaled to 2: 24000000 | 4.8849973678588867
+back Humanoid WalkSpeed nothing: 3 | 3
+back Humanoid WalkSpeed the same value written: 3 | 3
+back Humanoid WalkSpeed another value written: 50 | 0.29411762952804565
+back Humanoid WalkSpeed another property written: 3 | 3
+back Humanoid WalkSpeed a clone: 3 | 3
+back Humanoid WalkSpeed out of the model and in: 3 | 3
+back Humanoid WalkSpeed the model out of the Workspace and in: 3 | 3
+back Humanoid WalkSpeed its inner model scaled to 1: 3 | 3
+back Humanoid WalkSpeed its inner model scaled to 2: 600 | 3.5294115543365479
+back Explosion BlastRadius nothing: 80 | 80
+back Explosion BlastRadius the same value written: 80 | 80
+back Explosion BlastRadius another value written: 50 | 0.29411762952804565
+back Explosion BlastRadius another property written: 80 | 80
+back Explosion BlastRadius a clone: 79.999992370605469 | 58.823524475097656
+back Explosion BlastRadius out of the model and in: 79.999992370605469 | 58.823524475097656
+back Explosion BlastRadius the model out of the Workspace and in: 80 | 80
+back Explosion BlastRadius its inner model scaled to 1: 79.999992370605469 | 58.823524475097656
+back Explosion BlastRadius its inner model scaled to 2: 100 | 58.823524475097656
+back Fire Size nothing: 20 | 20
+back Fire Size the same value written: 200 | 17.647058486938477
+back Fire Size another value written: 200 | 1.1764705181121826
+back Fire Size another property written: 20 | 20
+back Fire Size a clone: 19.999998092651367 | 19.999998092651367
+back Fire Size out of the model and in: 19.999998092651367 | 19.999998092651367
+back Fire Size the model out of the Workspace and in: 20 | 20
+back Fire Size its inner model scaled to 1: 19.999998092651367 | 19.999998092651367
+back Fire Size its inner model scaled to 2: 3999.99951171875 | 23.529407501220703
+put in SpringConstraint FreeLength 1.7647057771682739 | 0.65294116735458374 | 300 | 111 | 0.10000000894069672 | 0.10000000149011612
+put in SpringConstraint MaxLength 2.9411764144897461 | 1.0882352590560913 | 500 | 185 | 0.1666666716337204 | 0.10000000149011612
+put in SpringConstraint Radius 0.41176468133926392 | 0.15235292911529541 | 70 | 25.899999618530273 | 0.023333333432674408 | 0.008633333258330822
+put in SpringConstraint Damping 0.7961573600769043 | 0.066298432648181915 | 300000 | 24981.90625 | 0.00060858071083202958 | 5.0678354455158114e-05
+put in SpringConstraint Stiffness 1.0380622148513794 | 0.14211072027683258 | 30000 | 4107 | 0.0033333338797092438 | 0.00045633345143869519
+put in SpringConstraint MaxForce 0.61062479019165039 | 0.030929978936910629 | 3000000 | 151959 | 0.00011111113417427987 | 5.6281128308910411e-06
+put in RodConstraint Length 2.9411764144897461 | 1.0882352590560913 | 500 | 185 | 0.20000000298023224 | 0.20000000298023224
+put in LinearVelocity MaxForce 0.61062479019165039 | 0.030929978936910629 | 3000000 | 151959.015625 | 0.00011111113417427987 | 5.6281128308910411e-06
+put in LinearVelocity LineVelocity 1.7647057771682739 | 0.65294116735458374 | 300 | 111 | 0.10000000894069672 | 0.037000004202127457
+put in AngularVelocity MaxTorque 0.61062479019165039 | 0.030929978936910629 | 3000000 | 151959 | 0.00011111113417427987 | 5.6281128308910411e-06
+put in TorsionSpringConstraint Stiffness 1.0380622148513794 | 0.14211072027683258 | 30000 | 4107 | 0.0033333338797092438 | 0.00045633342233486474
+put in Humanoid JumpPower 38.348247528076172 | 23.326328277587891 | 500 | 304.13812255859375 | 9.1287097930908203 | 5.5527772903442383
+put in Humanoid WalkSpeed 1.7647057771682739 | 0.65294116735458374 | 300 | 111 | 0.10000000894069672 | 0.037000004202127457
+put in SurfaceGui PixelsPerStud 2.5500001907348633 | 6.8918924331665039 | 1 | 1 | 44.999996185302734 | 121.62161254882812
+put in Explosion BlastRadius 47.058822631835938 | 17.411764144897461 | 100 | 100 | 2.6666667461395264 | 0.98666667938232422
+put in Fire Size 11.764705657958984 | 4.3529410362243652 | 2000 | 740 | 0.66666668653488159 | 0.24666666984558105
+value BodyWidthScale 1.5
+value BodyHeightScale 1.5
+value BodyDepthScale 1.5
+value HeadScale 1.5
+value BodyTypeScale 0.75
+value BodyProportionScale 0.75
+value Other 0.75
+value beside the Humanoid 0.75
+scale 0.10000000149011612
+scale 1e-46 error Only positive non-zero scale values are allowed. 0.10000000149011612
+scale 1e-50 error Only positive non-zero scale values are allowed. 0.10000000149011612
+scale 1e+39 ok  0.10000000149011612
+scale 1e+300 ok  0.10000000149011612

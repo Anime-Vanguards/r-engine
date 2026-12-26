@@ -8,10 +8,13 @@ use crate::{Engine, InstanceId, State};
 pub(in crate::world) struct Changes {
     pending: Vec<InstanceId>,
     slots: Vec<Option<(InstanceId, bool)>>,
+    /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
+    sized: bool,
 }
 
 impl Changes {
     fn add(&mut self, humanoid: InstanceId, initial: bool) {
+        if self.sized { return; }
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
         if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
@@ -37,6 +40,14 @@ const SCALES: [&[u8]; 6] = [b"BodyHeightScale", b"BodyWidthScale", b"BodyDepthSc
 
 fn scaled(state: &State, h: InstanceId) -> bool {
     SCALES.iter().any(|name| state.dom.find_child(h, name).is_some())
+}
+
+/// Writes a scale value with its Changed and without the resize a script's write asks for. One asked for before stays.
+pub(in crate::world) fn write_sized(engine: &Engine, value: InstanceId, scale: f64) {
+    let Some(name) = engine.reflection.name_id("Value") else { return };
+    engine.state.borrow_mut().humanoids.scales.sized = true;
+    crate::lua::instance::set_property(engine, value, name, crate::Value::Number(scale));
+    engine.state.borrow_mut().humanoids.scales.sized = false;
 }
 
 pub(super) fn placed(state: &mut State, h: InstanceId) {

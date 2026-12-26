@@ -342,6 +342,8 @@ impl Limits {
             ("Clouds", "Cover") => Limits::Range(0.0, 1.0),
             ("Sky", "StarCount") => Limits::Range(0.0, 5000.0),
             ("Explosion", "BlastRadius") => Limits::Range(0.0, 100.0),
+            // (studio_scale_to_members, Studio 0.751)
+            ("SurfaceGui", "PixelsPerStud") => Limits::Range(1.0, 10000.0),
             ("Explosion", "DestroyJointRadiusPercent") => Limits::Range(0.0, 1.0),
             ("Trail", "Lifetime") => Limits::Range(0.01_f32 as f64, 20.0),
             ("Trail" | "Beam", "Brightness") => Limits::Range(0.0, 10000.0),

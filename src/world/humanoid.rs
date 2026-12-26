@@ -1663,6 +1663,11 @@ pub(super) fn install(engine: &Rc<Engine>) {
     }));
 }
 
+/// Model:ScaleTo writes a scale value of a body it sizes itself (services.luau R.ScaleMembers)
+pub(crate) fn write_body_scale(engine: &Engine, value: InstanceId, scale: f64) {
+    super::physics::humanoid::scale::write_sized(engine, value, scale);
+}
+
 /// A script wrote a Humanoid's WalkToPoint the point it holds: as a new point, a walk starts over and MoveDirection goes, with no
 /// WalkToPoint Changed (Studio 0.751, a play test's client and server: tools/parity/probes/humanoid_move.luau `walktopoint the same`)
 pub(crate) fn point_rewritten(engine: &Engine, state: &mut State, id: InstanceId) {
