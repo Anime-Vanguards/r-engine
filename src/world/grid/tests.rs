@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
 #[test]
@@ -223,4 +225,143 @@ fn the_walks_give_what_a_walk_of_every_cell_gives() {
             }
         }
     }
+}
+
+/// Crowded cells keep exact swap-remove order across sparse/indexed transitions, threshold oscillation,
+/// duplicates, and live Grid walks without growing CellList or pinning peak storage on drain
+#[test]
+fn crowded_cell_preserves_swap_remove_order_and_releases_storage() {
+    #[allow(dead_code)]
+    enum UnindexedCellList { Empty, One(u32), Many(Vec<u32>) }
+    assert!(std::mem::size_of::<CellList>() <= std::mem::size_of::<UnindexedCellList>());
+
+    let push = |list: &mut CellList, expected: &mut Vec<u32>, entry: u32| {
+        list.push(entry);
+        expected.push(entry);
+        assert_eq!(list.as_slice(), expected.as_slice());
+        list.check().expect("sound");
+    };
+    let take = |list: &mut CellList, expected: &mut Vec<u32>, entry: u32| {
+        list.take(entry);
+        if let Some(at) = expected.iter().position(|&e| e == entry) { expected.swap_remove(at); }
+        assert_eq!(list.as_slice(), expected.as_slice());
+        list.check().expect("sound");
+    };
+
+    // sparse -> promoted (64) -> tail moves/reinserts/absent -> hysteresis at 64 & 16 -> drain
+    let (mut list, mut expected) = (CellList::default(), Vec::new());
+    take(&mut list, &mut expected, 999);
+    push(&mut list, &mut expected, 10);
+    take(&mut list, &mut expected, 10);
+    for entry in 0..96u32 { push(&mut list, &mut expected, entry); }
+    assert!(matches!(list, CellList::Indexed(_)));
+    for entry in [0u32, 95, 94, 40, 0, 999_999] { take(&mut list, &mut expected, entry); }
+    for entry in [0u32, 95, 40] { push(&mut list, &mut expected, entry); }
+    while expected.len() > 64 { let e = expected[expected.len() / 2]; take(&mut list, &mut expected, e); }
+    for step in 0..32u32 {
+        let probe = expected[32];
+        take(&mut list, &mut expected, probe);
+        assert!(matches!(list, CellList::Indexed(_)));
+        push(&mut list, &mut expected, probe);
+        assert!(matches!(list, CellList::Indexed(_)));
+        take(&mut list, &mut expected, 800_000 + step);
+    }
+    while expected.len() > 16 { let e = expected[0]; take(&mut list, &mut expected, e); }
+    assert!(matches!(list, CellList::Many(_)));
+    for step in 0..32u32 {
+        push(&mut list, &mut expected, 700_000 + step);
+        assert!(matches!(list, CellList::Many(_)));
+        take(&mut list, &mut expected, 700_000 + step);
+        assert!(matches!(list, CellList::Many(_)));
+    }
+    while !expected.is_empty() { let e = expected[0]; take(&mut list, &mut expected, e); }
+
+    // duplicates before, at, and after promotion keep exact first-match swap_remove order
+    for (prefix, dup, suffix) in [(10u32, 5u32, 70u32), (63, 7, 70), (70, 12, 72)] {
+        let (mut dl, mut de) = (CellList::default(), Vec::new());
+        for entry in 0..prefix { push(&mut dl, &mut de, entry); }
+        push(&mut dl, &mut de, dup);
+        for entry in prefix..suffix { push(&mut dl, &mut de, entry); }
+        for _ in 0..3 { take(&mut dl, &mut de, dup); }
+        while !de.is_empty() { let e = de[0]; take(&mut dl, &mut de, e); }
+    }
+
+    // live Grid file/move_cells/unfile and box/ray walks across crowded level-0 cells
+    let cell = |x: f32, list: u8| Filing::of(&Affine3A::from_translation(Vec3::new(x, 4.0, 4.0)), Vec3::splat(0.2), list, false).expect("finite");
+    let (a_free, a_fix, b_free, b_fix) = (cell(4.0, UNANCHORED), cell(4.0, ANCHORED), cell(12.0, UNANCHORED), cell(12.0, ANCHORED));
+    let ab_free = Filing { hi: [1, 0, 0], ..a_free };
+    let (mut grid, mut held, mut order_a) = (Grid::default(), vec![None; 160], Vec::new());
+    for entry in 0..80u32 { grid.file(entry, &a_free, 1); held[entry as usize] = Some(a_free); order_a.push(entry); }
+    for entry in 80..160u32 { grid.file(entry, &a_fix, 1); held[entry as usize] = Some(a_fix); }
+    for entry in [0u32, 79, 40] {
+        grid.unfile(entry, &a_free, 1);
+        held[entry as usize] = None;
+        if let Some(at) = order_a.iter().position(|&e| e == entry) { order_a.swap_remove(at); }
+    }
+    grid.move_cells(10, &a_free, &ab_free, 1);
+    held[10] = Some(ab_free);
+    grid.move_cells(10, &ab_free, &b_free, 1);
+    held[10] = Some(b_free);
+    if let Some(at) = order_a.iter().position(|&e| e == 10) { order_a.swap_remove(at); }
+    grid.move_cells(90, &a_fix, &b_fix, 1);
+    held[90] = Some(b_fix);
+    let filed: Vec<(u32, Filing)> = held.iter().enumerate().filter_map(|(i, f)| f.map(|f| (i as u32, f))).collect();
+    grid.check(&filed).expect("sound crowded grid");
+    assert_eq!(grid.levels[0][&[0, 0, 0]].lists[UNANCHORED as usize].as_slice(), order_a.as_slice());
+    for first in [UNANCHORED, ANCHORED] {
+        let mut got = Vec::new();
+        let walked = grid.walk_box(Vec3::splat(1.0), Vec3::new(15.0, 7.0, 7.0), 1, 160, first, |e| { got.push(e); true });
+        assert_eq!((got, walked), grid.walk_box_reference(Vec3::splat(1.0), Vec3::new(15.0, 7.0, 7.0), 1, 160, first));
+    }
+    let (mut passed, mut out) = (Vec::new(), Vec::new());
+    grid.walk_ray(Vec3::new(1.0, 4.0, 4.0), Vec3::new(14.0, 0.0, 0.0), 1, 160, &mut passed, &mut out);
+    assert_eq!((passed, out), grid.walk_ray_reference(Vec3::new(1.0, 4.0, 4.0), Vec3::new(14.0, 0.0, 0.0), 1, 160));
+
+    // draining releases peak storage on partial drain, demotion, 1-left, empty, and surviving-node empty list
+    let mut drain = CellList::default();
+    for entry in 0..4096u32 { drain.push(entry); }
+    for entry in 0..3968u32 { drain.take(entry); }
+    assert!(matches!(&drain, CellList::Indexed(i) if i.entries.capacity() <= 512 && i.positions.capacity() <= 512));
+    for entry in 3968..4080u32 { drain.take(entry); }
+    assert!(matches!(&drain, CellList::Many(v) if v.capacity() <= 64));
+    for entry in 4080..4095u32 { drain.take(entry); }
+    assert!(matches!(drain, CellList::One(4095)));
+    drain.take(4095);
+    assert!(matches!(drain, CellList::Empty));
+    let mut surviving = Grid::default();
+    surviving.file(0, &a_fix, 1);
+    for entry in 1..=4096u32 { surviving.file(entry, &a_free, 1); }
+    for entry in 1..=4096u32 { surviving.unfile(entry, &a_free, 1); }
+    surviving.check(&[(0, a_fix)]).expect("surviving anchored node");
+    assert!(matches!(surviving.levels[0][&[0, 0, 0]].lists[UNANCHORED as usize], CellList::Empty));
+}
+
+/// Unfiling a crowded cell stays linear in the cell's population instead of scanning quadratically
+#[test]
+fn crowded_cell_teardown_scales_linearly() {
+    let filing = Filing::of(&Affine3A::from_translation(Vec3::new(4.0, 4.0, 4.0)), Vec3::splat(0.2), UNANCHORED, false).expect("finite");
+    let measure = |n: u32, runs: usize| {
+        let mut grids: Vec<Grid> = (0..runs).map(|_| {
+            let mut grid = Grid::default();
+            for entry in 0..n { grid.file(entry, &filing, 1); }
+            grid
+        }).collect();
+        let start = std::time::Instant::now();
+        for grid in &mut grids {
+            for entry in (0..n).rev() { grid.unfile(entry, &filing, 1); }
+        }
+        let took = start.elapsed();
+        for grid in &grids {
+            grid.check(&[]).expect("empty grid");
+            assert_eq!(grid.counts(), [0; LEVELS]);
+        }
+        took
+    };
+    let small = (0..3).map(|_| measure(1024, 32)).min().expect("min");
+    let mut big = std::time::Duration::MAX;
+    for _ in 0..3 {
+        big = big.min(measure(32_768, 1));
+        if big < small * 6 { return; }
+    }
+    panic!("32,768 unfiles in one cell took {big:?}, 32x1,024 took {small:?}");
 }

@@ -26,7 +26,8 @@
 //! Host work: only cells that hold something exist (a map a level, each node with its lists and a mask of which of its eight
 //! children exist, kept up to level 7), so a walk descends only into what is there, and a range of many root cells is read from
 //! the level's nodes rather than cell by cell; what a client spends walking every cell in range is counted ([`Walked`]), not
-//! walked. A part's place in a list is found by a search of the list (lists are short).
+//! walked. A part's place in a short list is found by a search of the list; a crowded unique list keeps a position map so
+//! removal stays constant-time with the same swap-remove order.
 
 use glam::{Affine3A, Vec3};
 use rustc_hash::FxHashMap;
@@ -127,7 +128,8 @@ impl Filing {
 /// Flat x-outermost iterator over a [`Filing`]'s closed cell range.
 pub struct CellIter {
     lo: Key,
-    hi: Key,
+    #[doc(hidden)]
+    pub hi: Key,
     cur: Key,
     done: bool,
 }
@@ -246,22 +248,42 @@ pub fn count_ray(origin: Vec3, direction: Vec3, top: u8) -> u64 {
     (0..=top).map(|level| count(cells(lo - Vec3::splat(1e-3), hi + Vec3::splat(1e-3), level, false))).fold(0u64, u64::saturating_add)
 }
 
+/// Promote a unique cell list to a boxed position map at this length, and demote back to a plain vector at
+/// [`CELL_LIST_DEMOTE`] so oscillation near either threshold does not rebuild repeatedly.
+const CELL_LIST_PROMOTE: usize = 64;
+const CELL_LIST_DEMOTE: usize = 16;
+
+#[derive(Debug)]
+#[doc(hidden)]
+pub struct IndexedCellList {
+    #[doc(hidden)]
+    pub entries: Vec<u32>,
+    #[doc(hidden)]
+    pub positions: FxHashMap<u32, u32>,
+}
+
 /// Most newly entered cells on a walking path hold one assembly. Keep that
-/// entry in the node until a second assembly needs the same ordered list.
+/// entry in the node until a second assembly needs the same ordered list, and
+/// box a position map beside the dense vector only once a unique list grows crowded.
 #[derive(Debug, Default)]
-enum CellList {
+#[doc(hidden)]
+pub enum CellList {
     #[default]
     Empty,
     One(u32),
     Many(Vec<u32>),
+    Indexed(Box<IndexedCellList>),
 }
 
 impl CellList {
-    fn as_slice(&self) -> &[u32] {
+    #[inline]
+    #[doc(hidden)]
+    pub fn as_slice(&self) -> &[u32] {
         match self {
             Self::Empty => &[],
             Self::One(only) => std::slice::from_ref(only),
             Self::Many(entries) => entries,
+            Self::Indexed(indexed) => &indexed.entries,
         }
     }
 
@@ -274,31 +296,99 @@ impl CellList {
                 entries.extend([*only, entry]);
                 *self = Self::Many(entries);
             }
-            Self::Many(entries) => entries.push(entry),
+            Self::Many(entries) => {
+                entries.push(entry);
+                if entries.len() == CELL_LIST_PROMOTE {
+                    let mut positions = FxHashMap::with_capacity_and_hasher(entries.len(), Default::default());
+                    if entries.iter().enumerate().all(|(at, &e)| positions.insert(e, at as u32).is_none()) {
+                        let entries = std::mem::take(entries);
+                        *self = Self::Indexed(Box::new(IndexedCellList { entries, positions }));
+                    }
+                }
+            }
+            Self::Indexed(indexed) => {
+                let at = indexed.entries.len() as u32;
+                indexed.entries.push(entry);
+                if indexed.positions.insert(entry, at).is_some() {
+                    let entries = std::mem::take(&mut indexed.entries);
+                    *self = Self::Many(entries);
+                }
+            }
         }
     }
 
-    fn take(&mut self, entry: u32) {
+    #[doc(hidden)]
+    pub fn take(&mut self, entry: u32) {
         match self {
             Self::One(only) if *only == entry => *self = Self::Empty,
             Self::Many(entries) => {
-                if let Some(at) = entries.iter().position(|&e| e == entry) { entries.swap_remove(at); }
+                let Some(at) = entries.iter().position(|&e| e == entry) else { return };
+                entries.swap_remove(at);
+                if entries.is_empty() {
+                    *self = Self::Empty;
+                } else if entries.len() == 1 && entries.capacity() > CELL_LIST_DEMOTE {
+                    let only = entries[0];
+                    *self = Self::One(only);
+                } else {
+                    let floor = entries.len().max(CELL_LIST_PROMOTE);
+                    if entries.capacity() > floor * 4 { entries.shrink_to(floor * 2); }
+                }
+            }
+            Self::Indexed(indexed) => {
+                let Some(at) = indexed.positions.remove(&entry) else { return };
+                let at = at as usize;
+                indexed.entries.swap_remove(at);
+                if let Some(&moved) = indexed.entries.get(at) {
+                    *indexed.positions.get_mut(&moved).expect("indexed entry") = at as u32;
+                }
+                let len = indexed.entries.len();
+                if len <= CELL_LIST_DEMOTE {
+                    let mut entries = std::mem::take(&mut indexed.entries);
+                    if entries.capacity() > CELL_LIST_DEMOTE * 4 { entries.shrink_to(CELL_LIST_DEMOTE * 2); }
+                    *self = Self::Many(entries);
+                } else {
+                    let floor = len.max(CELL_LIST_PROMOTE);
+                    if indexed.entries.capacity() > floor * 4 { indexed.entries.shrink_to(floor * 2); }
+                    if indexed.positions.capacity() > floor * 4 { indexed.positions.shrink_to(floor + floor / 2); }
+                }
             }
             _ => {}
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn check(&self) -> Result<(), String> {
+        match self {
+            Self::Many(entries) if entries.is_empty() => Err("an empty Many cell list".to_string()),
+            Self::Indexed(indexed) => {
+                if indexed.entries.len() <= CELL_LIST_DEMOTE || indexed.positions.len() != indexed.entries.len() {
+                    return Err(format!("indexed len {} map {}", indexed.entries.len(), indexed.positions.len()));
+                }
+                for (at, &entry) in indexed.entries.iter().enumerate() {
+                    if indexed.positions.get(&entry).copied() != Some(at as u32) {
+                        return Err(format!("entry {entry} at {at} mapped to {:?}", indexed.positions.get(&entry)));
+                    }
+                }
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
 }
 
 #[derive(Default, Debug)]
-struct Node {
+#[doc(hidden)]
+pub struct Node {
     /// Its two lists (by [`UNANCHORED`], [`ANCHORED`])
-    lists: [CellList; 2],
+    #[doc(hidden)]
+    pub lists: [CellList; 2],
     /// Which of its eight children exist (bit m: child m in Morton order)
     children: u8,
 }
 
 impl Node {
-    fn is_empty(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_empty(&self) -> bool {
         self.children == 0 && !self.holds_parts()
     }
 
@@ -353,7 +443,8 @@ pub struct Passed {
 /// One world's grid
 #[derive(Default)]
 pub struct Grid {
-    levels: [FxHashMap<Key, Node>; LEVELS],
+    #[doc(hidden)]
+    pub levels: [FxHashMap<Key, Node>; LEVELS],
     /// The parts filed on each level (with any cell)
     counts: [u32; LEVELS],
     /// The frame `top` is for, and the top level then
@@ -472,7 +563,8 @@ impl Grid {
         }
     }
 
-    fn take(&mut self, level: u8, key: Key, list: u8, entry: u32) {
+    #[doc(hidden)]
+    pub fn take(&mut self, level: u8, key: Key, list: u8, entry: u32) {
         use std::collections::hash_map::Entry;
         let map = &mut self.levels[level as usize];
         if let Entry::Occupied(mut occupied) = map.entry(key) {
@@ -709,6 +801,9 @@ impl Grid {
             for (key, node) in map {
                 if node.is_empty() {
                     return Err(format!("an empty node at level {level} {key:?}"));
+                }
+                for (list, entries) in node.lists.iter().enumerate() {
+                    entries.check().map_err(|error| format!("level {level} {key:?} list {list}: {error}"))?;
                 }
                 for m in 0..8u8 {
                     let exists = level > 0 && self.levels[level - 1].contains_key(&child(*key, m));
