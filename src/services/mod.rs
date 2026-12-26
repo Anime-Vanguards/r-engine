@@ -1497,7 +1497,7 @@ fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &
             let reflection_for_enter = engine.reflection.clone();
             let server = options.server();
             players::install(&mut engine.state.borrow_mut(), reflection, server);
-            tools::install(&mut engine.state.borrow_mut(), reflection, server);
+            tools::install(&mut engine.state.borrow_mut(), reflection, server, options.edit_mode());
             accessories::install(&mut engine.state.borrow_mut(), reflection, server);
             let mut hooks = engine.hooks.borrow_mut();
             // Joining player setup (containers, team auto-assignment + Team.PlayerAdded, Players.PlayerAdded) runs before
