@@ -132,6 +132,67 @@ use r_engine::lua::shared_table::TrieInLualib as _;
         assert!(found.len() > 100, "only {} test files found: this check reads the roots wrongly", found.len());
     }
 
+    /// The script machine, the engine and the timeout know a C function by its address (cost.rs `mark_host_functions`,
+    /// lua/cfunction.rs, watchdog.rs), and Rust gives a function one address only when it is neither generic nor `#[inline]`: else
+    /// each compile unit may get a copy, and which one is marked and which one runs is luck
+    fn many_addresses(file: &str, text: &str) -> Vec<String> {
+        let lines: Vec<&str> = text.lines().map(str::trim_start).collect();
+        let mut out = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            let Some((_, head)) = ["extern \"C-unwind\" fn ", "extern \"C\" fn "].iter().find_map(|start| line.split_once(start)) else { continue };
+            if line.starts_with("//") {
+                continue;
+            }
+            // (`<'a>` alone makes no copies)
+            let kinds = head.split('(').next().and_then(|name| name.split_once('<')).map_or("", |(_, kinds)| kinds);
+            let generic = kinds.split(',').any(|kind| !kind.trim().is_empty() && !kind.trim_start().starts_with('\''));
+            let mut above = lines[..index].iter().rev().take_while(|line| line.starts_with("#[") || line.starts_with("//"));
+            if generic || above.any(|line| line.starts_with("#[inline]") || line.starts_with("#[inline(always)]")) {
+                out.push(format!("{file}:{}: a generic or #[inline] C function can have several addresses, and it is known by one: take that off", index + 1));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_c_function_has_one_address() {
+        let top = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let (mut problems, mut with, mut folders) = (Vec::new(), 0, vec![top.join("src"), top.join("vendor/lune-roblox/src"), top.join("vendor/lune-utils/src")]);
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())).flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|extension| extension == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    with += usize::from(text.contains("extern \"C-unwind\" fn "));
+                    problems.extend(many_addresses(&path.strip_prefix(top).unwrap().to_string_lossy().replace('\\', "/"), &text));
+                }
+            }
+        }
+        problems.sort();
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+        assert!(with > 5, "only {with} files with C functions found: this check reads the sources wrongly");
+    }
+
+    #[test]
+    fn a_c_function_with_many_addresses_is_found() {
+        for bad in [
+            "#[inline]\npub unsafe extern \"C-unwind\" fn index(state: *mut State) -> c_int {\n",
+            "    #[inline(always)]\n    /// What it does\n    #[doc(hidden)]\n    unsafe extern \"C\" fn index() {\n",
+            "unsafe extern \"C-unwind\" fn index<T: Kind>(state: *mut State) {\n",
+        ] {
+            assert_eq!(many_addresses("a.rs", bad).len(), 1, "{bad}");
+        }
+        for good in [
+            "#[inline]\nfn near() {}\n\n#[inline(never)]\nunsafe extern \"C-unwind\" fn index(state: *mut State) {\n",
+            "type Hook = unsafe extern \"C-unwind\" fn(*mut State);\n",
+            "extern \"C\" fn index<'a>(at: &'a u8) {\n",
+        ] {
+            assert!(many_addresses("a.rs", good).is_empty(), "{good}");
+        }
+    }
+
     #[test]
     fn a_roots_modules_name_their_files() {
         let text = "pub mod world {\n    mod tests;\n#[test]\nfn stray() {\n    if true {\n    }\n}\n    pub mod physics {\n        mod tests;\n    }\n}\nmod tests;\n";

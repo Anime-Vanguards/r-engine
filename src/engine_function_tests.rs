@@ -558,3 +558,97 @@ fn players_friends_methods_answer_as_a_client_and_a_server_do_for_the_offline_pl
         ]
     );
 }
+
+/// The script machine and the engine recognise the engine's own C functions by address (cost.rs `mark_host_functions`,
+/// lua/cfunction.rs `is_trampoline`), so the closure a script calls has to hold the very address that was marked. Two of them were
+/// `#[inline]` for a while: each compile unit had a copy, and a call that ran through another one than the marked was priced as a
+/// library's (GetFullName 7.59 us, not 5.73). The addresses are read here from what a script holds, and they are the whole table: a
+/// function marked and not looked at fails too. tests/mode reads the sources for what this can only find by luck.
+#[test]
+fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
+    use engine_lua::cfunction::{self, Kind};
+    use mlua::ffi;
+    use std::collections::BTreeSet;
+    use std::ffi::{CStr, c_int};
+
+    fn address(lua: &Lua, function: &LuaFunction) -> Option<ffi::lua_CFunction> {
+        let mut found = None;
+        // SAFETY: the function is pushed as the argument; its address is read and nothing is left but it
+        unsafe { lua.exec_raw::<()>(function, |state| found = ffi::lua_tocfunction(state, -1)) }.expect("address");
+        found
+    }
+    fn metamethod(lua: &Lua, value: LuaValue, name: &CStr) -> Option<ffi::lua_CFunction> {
+        let mut found = None;
+        // SAFETY: the value is pushed as the argument; its metatable is asked for one field, whose address is read
+        unsafe {
+            lua.exec_raw::<()>(value, |state| {
+                if ffi::lua_getmetatable(state, -1) != 0 {
+                    ffi::lua_pushstring(state, name.as_ptr());
+                    ffi::lua_rawget(state, -2);
+                    found = ffi::lua_tocfunction(state, -1);
+                }
+            })
+        }
+        .expect("metamethod");
+        found
+    }
+
+    let (lua, engine) = start(RunContext::Client);
+    let script = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("ModuleScript").unwrap();
+        super::instance::create_named(&mut state, &engine.reflection, class, "Test")
+    };
+    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let source = "return { part = Instance.new('Part'), new = Instance.new, typeof = typeof, signal = workspace.Changed, vector = Vector3.new(1, 2, 3),
+        frame = CFrame.new(1, 2, 3), increment = SharedTable.increment, update = SharedTable.update }";
+    let held: LuaTable = lua.load(source).set_name("=Test").set_environment(env).eval().expect("what a script holds");
+    let value = |name: &str| held.get::<LuaValue>(name).unwrap();
+    let function = |name: &str| address(&lua, &held.get::<LuaFunction>(name).unwrap());
+    let create = engine.lua.borrow().raw.as_ref().and_then(|api| api.create.borrow().clone()).expect("the maker of Instances");
+    let found = [
+        ("an Instance's __index", metamethod(&lua, value("part"), c"__index")),
+        ("an Instance's __newindex", metamethod(&lua, value("part"), c"__newindex")),
+        ("an Instance's __namecall", metamethod(&lua, value("part"), c"__namecall")),
+        ("an Instance's __tostring", metamethod(&lua, value("part"), c"__tostring")),
+        ("a signal's __namecall", metamethod(&lua, value("signal"), c"__namecall")),
+        ("a vector's __namecall", metamethod(&lua, value("vector"), c"__namecall")),
+        ("a CFrame's __namecall", metamethod(&lua, value("frame"), c"__namecall")),
+        ("Instance.new", function("new")),
+        ("typeof", function("typeof")),
+        ("SharedTable.increment", function("increment")),
+        ("SharedTable.update", function("update")),
+        ("the maker of Instances", address(&lua, &create)),
+        ("a Rust callback", address(&lua, &lua.create_function(|_, ()| Ok(())).unwrap())),
+    ];
+    let marked = crate::cost::host_functions();
+    for (name, function) in &found {
+        let function = function.unwrap_or_else(|| panic!("{name} is no C function"));
+        assert!(marked.contains(&(function as *const () as usize)), "{name} has an address the script machine doesn't know");
+    }
+    let looked_at: BTreeSet<usize> = found.iter().map(|(_, function)| function.unwrap() as *const () as usize).collect();
+    assert_eq!(looked_at, marked, "a marked function isn't looked at here, or two were folded into one");
+
+    // (the engine functions' trampolines, each made as the engine makes it, and copied as a method read as a value is)
+    unsafe fn nothing(_: *mut ffi::lua_State) -> c_int {
+        0
+    }
+    let body = || lua.create_function(|_, ()| Ok(())).unwrap();
+    let mut made = Vec::new();
+    for kind in [Kind::Library, Kind::Served] {
+        made.push(("over Rust", kind, false, cfunction::over_rust(&lua, "Rust", kind, body()).unwrap()));
+        made.push(("over Luau", kind, false, cfunction::over_luau(&lua, "Luau", kind, body()).unwrap()));
+        made.push(("raw", kind, true, cfunction::raw(&lua, "Raw", kind, nothing, None, Vec::new()).unwrap()));
+    }
+    let (method, class) = (engine.reflection.name_id("Destroy").unwrap(), engine.reflection.class_id("Part").unwrap());
+    made.push(("a method over Luau", Kind::Served, false, cfunction::over_luau_method(&lua, "Method", method, class, body(), None, None).unwrap()));
+    for (name, kind, raw, function) in &made {
+        for function in [function.clone(), cfunction::copy(&lua, function).unwrap()] {
+            let mut known = false;
+            // SAFETY: the function is pushed as the argument, a valid index
+            unsafe { lua.exec_raw::<()>(&function, |state| known = cfunction::is_engine_function(state, -1)) }.unwrap();
+            assert!(known, "{name}, {kind:?}: not known as an engine function");
+            assert_eq!(cfunction::in_luacore::is_raw(address(&lua, &function).unwrap()), *raw, "{name}, {kind:?}: raw or not");
+        }
+    }
+}

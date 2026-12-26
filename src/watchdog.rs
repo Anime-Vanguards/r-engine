@@ -607,6 +607,7 @@ pub fn watchdog() {
     }
 }
 
+#[inline(never)]
 unsafe extern "C-unwind" fn timeout_interrupt(state: *mut lua_State, gc: c_int) {
     // never raise from a GC interrupt (as mlua and r-interface's cancellation interrupt)
     if gc >= 0 {

@@ -41,7 +41,7 @@ unsafe fn namecall_replaced(state: *mut ffi::lua_State, slot: c_int) -> c_int {
 // __namecall
 
 #[doc(hidden)]
-#[inline]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn meta_namecall(state: *mut ffi::lua_State) -> c_int {
     crate::trace::enter(state);
     crate::boundary::enter(state);

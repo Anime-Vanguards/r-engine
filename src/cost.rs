@@ -4035,9 +4035,20 @@ unsafe extern "C-unwind" {
     fn lua_sethostcfunctions(functions: *const mlua::ffi::lua_CFunction, count: std::ffi::c_int, trampoline: mlua::ffi::lua_CFunction);
 }
 
+/// The addresses [`mark_host_functions`] has marked: what the VM knows the engine's own C functions by
+static HOST_FUNCTIONS: std::sync::Mutex<std::collections::BTreeSet<usize>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// The addresses the VM knows the engine's own C functions by, for the test that looks each of them up from what a script holds
+/// (engine_function_tests.rs)
+#[doc(hidden)]
+pub fn host_functions() -> std::collections::BTreeSet<usize> {
+    HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).clone()
+}
+
 /// Marks the engine's own C functions (`functions`, and the C function mlua's Rust callbacks run through) for the VM's library counts:
 /// the objects one makes for a script are part of the operation the engine prices whole (patches/luau/15-input-size-work.patch
 /// lua_sethostcfunctions), so only the VM's library functions' objects are priced as allocations.
+/// The VM knows them by address, so each has to be a function with one: not generic, not `#[inline]` (tests/mode looks).
 pub fn mark_host_functions(lua: &mlua::Lua, functions: &[mlua::ffi::lua_CFunction]) -> mlua::Result<()> {
     // Every function mlua makes from a Rust closure is a C closure of one trampoline. Ask for it through a closure made here, and
     // register it with the functions in one call, before a script can have a closure classified.
@@ -4045,6 +4056,7 @@ pub fn mark_host_functions(lua: &mlua::Lua, functions: &[mlua::ffi::lua_CFunctio
     unsafe {
         lua.exec_raw::<()>(&probe, |state| {
             if let Some(trampoline) = mlua::ffi::lua_tocfunction(state, -1) {
+                HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).extend(functions.iter().chain([&trampoline]).map(|&function| function as *const () as usize));
                 lua_sethostcfunctions(functions.as_ptr(), functions.len() as std::ffi::c_int, trampoline);
             }
         })?;

@@ -10,11 +10,13 @@ use std::ffi::c_int;
 // (each kind's trampoline is a function of its own, which the VM tells apart by its address: the kind is kept in its code, as an
 // operand the optimizer cannot drop, so identical-code folding cannot merge a library trampoline with a served one)
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn rust_library(state: *mut ffi::lua_State) -> c_int {
     unsafe { rust_call(state, Kind::Library) }
 }
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn rust_served(state: *mut ffi::lua_State) -> c_int {
     unsafe { rust_call(state, Kind::Served) }
 }

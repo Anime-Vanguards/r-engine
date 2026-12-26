@@ -243,6 +243,7 @@ fn closure(lua: &Lua, name: &str, trampoline: ffi::lua_CFunction, continuation: 
     }
 }
 
+#[inline(never)]
 unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_type(state, ffi::lua_upvalueindex(6)) == ffi::LUA_TFUNCTION {

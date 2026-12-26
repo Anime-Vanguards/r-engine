@@ -104,11 +104,13 @@ pub unsafe fn at_caller(state: *mut ffi::lua_State) -> bool {
 // Over Luau
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn luau_library(state: *mut ffi::lua_State) -> c_int {
     unsafe { luau_call(state, Kind::Library) }
 }
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn luau_served(state: *mut ffi::lua_State) -> c_int {
     unsafe { luau_call(state, Kind::Served) }
 }
@@ -129,11 +131,13 @@ pub unsafe fn luau_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
 // Raw
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn raw_library(state: *mut ffi::lua_State) -> c_int {
     unsafe { raw_call(state, Kind::Library) }
 }
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn raw_served(state: *mut ffi::lua_State) -> c_int {
     unsafe { raw_call(state, Kind::Served) }
 }

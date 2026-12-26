@@ -679,6 +679,7 @@ unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: O
 
 /// `create(index, generation)`: the userdata factory Rust callers use.
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn create_instance(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let api = &*(ffi::lua_touserdata(state, ffi::lua_upvalueindex(1)) as *const Api);
@@ -840,6 +841,7 @@ pub fn is_a_bytes(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> boo
 /// `typeof` (prelude.luau Typeof): a registered table / proxy type, Vector3 for native vectors,
 /// else Luau's typeof (a userdata's `__type`, an Instance's too, except for newproxy proxies). Upvalue: the registry.
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         // `typeof()` raises "missing argument #1", as type() does, at the line that called it, none from pcall(typeof) (measured
@@ -890,6 +892,7 @@ pub fn typeof_function(lua: &Lua, registry: LuaTable) -> LuaResult<LuaFunction> 
 // __tostring
 
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn meta_tostring(state: *mut ffi::lua_State) -> c_int {
     let out = guard(|| unsafe {
         let Some((api, id)) = this(state) else { return Out::Raise("invalid Instance".into(), 0) };

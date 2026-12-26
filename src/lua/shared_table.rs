@@ -1418,6 +1418,7 @@ fn update_commit(lua: &Lua, library: &Library, updating: &mut Option<Updating>) 
 /// calls; here they stop at the same limit, at a depth that depends on the C calls the thread already holds), where it cannot
 /// yield (its count of C calls is above the thread's base).
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let library = library(state);
@@ -1470,6 +1471,7 @@ pub unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
 /// this frame ([`Library`]): the old value, or its error raised from here at the script's line (level 1) or as it is (level 0:
 /// a message made of the key's own bytes).
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let library = library(state);

@@ -173,6 +173,7 @@ pub fn namecall(lua: &Lua, extras: LuaTable) -> LuaResult<LuaFunction> {
     }
 }
 
+#[inline(never)]
 pub unsafe extern "C-unwind" fn vector_namecall(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let key = ffi::lua_namecallatom(state, std::ptr::null_mut());

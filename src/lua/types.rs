@@ -566,8 +566,8 @@ const EN_DAYS_MIN: [&str; 7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 /// Measured in a playing client (Studio 0.747: tools/parity/probes/datetime.luau, buffer_vector_time.luau, and
 /// per-month/day/token measurements for en-us, en-gb, fr-fr, de-de, ja-jp). Unknown or bare language tags ("fr", "")
-/// fall back to en-us.
-const LOCALE_EN_US: DateLocale = DateLocale {
+/// fall back to en-us. (Statics: a locale is told apart by its address, which a const doesn't have one of.)
+static LOCALE_EN_US: DateLocale = DateLocale {
     months: EN_MONTHS,
     months_short: EN_MONTHS_SHORT,
     days: EN_DAYS,
@@ -589,7 +589,7 @@ const LOCALE_EN_US: DateLocale = DateLocale {
     ],
 };
 
-const LOCALE_EN_GB: DateLocale = DateLocale {
+static LOCALE_EN_GB: DateLocale = DateLocale {
     months: EN_MONTHS,
     months_short: EN_MONTHS_SHORT,
     days: EN_DAYS,
@@ -611,7 +611,7 @@ const LOCALE_EN_GB: DateLocale = DateLocale {
     ],
 };
 
-const LOCALE_FR_FR: DateLocale = DateLocale {
+static LOCALE_FR_FR: DateLocale = DateLocale {
     months: [
         "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
         "décembre",
@@ -638,7 +638,7 @@ const LOCALE_FR_FR: DateLocale = DateLocale {
     ],
 };
 
-const LOCALE_DE_DE: DateLocale = DateLocale {
+static LOCALE_DE_DE: DateLocale = DateLocale {
     months: [
         "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
         "Dezember",
@@ -665,7 +665,7 @@ const LOCALE_DE_DE: DateLocale = DateLocale {
     ],
 };
 
-const LOCALE_JA_JP: DateLocale = DateLocale {
+static LOCALE_JA_JP: DateLocale = DateLocale {
     months: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
     months_short: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
     days: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
@@ -688,7 +688,7 @@ const LOCALE_JA_JP: DateLocale = DateLocale {
 };
 
 /// The forms the reference's String Format tables give for zh-cn (the rest of the months and weekdays as they name the first)
-const LOCALE_ZH_CN: DateLocale = DateLocale {
+static LOCALE_ZH_CN: DateLocale = DateLocale {
     months: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
     months_short: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
     days: ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"],

@@ -158,6 +158,7 @@ pub(crate) unsafe fn reveal_stack_arguments(state: *mut ffi::lua_State) {
 /// Instance of type "X"` comes first; measured, Studio 0.748, a client and a server alike:
 /// tools/parity/probes/object_parameter_casts.luau).
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_int {
     crate::boundary::enter(state);
     // (host time: the call's time is its line's)
@@ -323,7 +324,7 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
 // __index
 
 #[doc(hidden)]
-#[inline]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn meta_index(state: *mut ffi::lua_State) -> c_int {
     crate::boundary::enter(state);
     crate::boundary::access_begin(state);
@@ -761,6 +762,7 @@ pub(crate) unsafe fn charge_luau_value_call(state: *mut ffi::lua_State, name: Na
 /// RBXScriptConnection). Upvalues: 1 = methods (name -> function; protocol results are checked),
 /// 2 = the type name, 3 = properties (name -> the Luau type name of its value).
 #[doc(hidden)]
+#[inline(never)]
 pub unsafe extern "C-unwind" fn table_namecall(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let key = ffi::lua_namecallatom(state, std::ptr::null_mut());
