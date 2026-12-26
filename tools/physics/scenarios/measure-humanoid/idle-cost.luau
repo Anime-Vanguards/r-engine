@@ -40,13 +40,16 @@ PH.at(101, function()
 	walker = place(V(0, 35, -12))
 	walker.Humanoid:Move(Vector3.xAxis)
 end)
-PH.at(232, function()
-	walker.Humanoid:Move(Vector3.zero)
-	for i = 0, 198 do
-		sleeper = place(V(math.floor(i / 20) * 8, 35, (i % 20) * 8))
-	end
-	template:Destroy()
-end)
+PH.at(232, function() walker.Humanoid:Move(Vector3.zero) end)
+-- five a frame, all in by frame 272: 199 at once take one frame longer than a step may be
+for batch = 0, 39 do
+	PH.at(233 + batch, function()
+		for i = batch * 5, math.min(batch * 5 + 4, 198) do
+			sleeper = place(V(math.floor(i / 20) * 8, 35, (i % 20) * 8))
+		end
+		if batch == 39 then template:Destroy() end
+	end)
+end
 PH.at(392, function() walker.Humanoid:Move(Vector3.xAxis) end)
 
 for _, last in { 90, 230, 390, 520 } do

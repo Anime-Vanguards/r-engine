@@ -50,14 +50,19 @@ for k, n in crowds do
 	PH.at(first, function()
 		for _, model in models do model:Destroy() end
 		table.clear(models)
-		for j = 1, n do
-			local x = math.floor((j - 1) / 20) * 30
-			local z = ((j - 1) % 20) * 8
-			local h, _, model = makeRig("Walker", V(x, 35, z))
-			h:Move(Vector3.xAxis)
-			models[j] = model
-		end
 	end)
+	-- ten a frame, 200 in 20 frames, before the scored ones: all at once take one frame longer than a step may be
+	for from = 1, n, 10 do
+		PH.at(first + 1 + from // 10, function()
+			for j = from, math.min(from + 9, n) do
+				local x = math.floor((j - 1) / 20) * 30
+				local z = ((j - 1) % 20) * 8
+				local h, _, model = makeRig("Walker", V(x, 35, z))
+				h:Move(Vector3.xAxis)
+				models[j] = model
+			end
+		end)
+	end
 	PH.at(first + 98, function()
 		local m = models[n]
 		if m then
