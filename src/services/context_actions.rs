@@ -21,7 +21,7 @@
 //!   gone; a bind of a bound name does both. UnbindAllActions calls none. Each Cancel comes inside the call, on a thread of its own,
 //!   with an InputObject of its own (parentless, UserInputType and KeyCode None, UserInputState Cancel, Position and Delta 0). What a
 //!   handler binds or unbinds meanwhile counts: the bind goes on with the bindings as they are then.
-//! - **A selection's start** ([`selection_started`], the host's): GuiService.SelectedObject going from nil to an object while
+//! - **A selection's start** ([`selection_started`]): GuiService.SelectedObject going from nil to an object while
 //!   GuiNavigationEnabled is true cancels the top binding of each of [`NAVIGATION_KEYS`], in that order, as a bind of them would.
 //! - **A handler** runs on a new thread each time, whose bottom it is, with the binding script's identity and globals, and may yield. Its
 //!   first value passes the input on only when it is Enum.ContextActionResult.Pass: anything else, nothing, a yield and an error sink
@@ -696,49 +696,24 @@ pub fn call(lua: &Lua, engine: &Rc<Engine>, name: &LuaString, state: &str, input
     Ok(true)
 }
 
-/// A host's GUI selection started: GuiService.SelectedObject went from nil to an object while GuiNavigationEnabled was true (a
-/// script's write, GuiService:Select, ButtonSelect's pick). As in a client, the top binding of each of [`NAVIGATION_KEYS`], in that
-/// order, gets a Cancel, as a bind of the key would send it: a binding of several of them, or of their UserInputType or PlayerActions
-/// item, gets one for each, and what a handler binds or unbinds meanwhile counts. Nothing else cancels them: a selection moved to
-/// another object, a clear, GuiNavigationEnabled switched on during a selection. A host calls it with no engine borrow held, after
-/// its write of SelectedObject (the handlers read the new selection) and before the write's events, inside the script's call or the
-/// input that selected.
+/// A script or host starts GUI selection with navigation enabled. Cancel the top binding for each navigation
+/// key in order. Look again after each handler as it can bind or unbind actions. Call without an engine borrow,
+/// after storing the selection and before its deferred events run.
 pub fn selection_started(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let mut names: Option<Rc<Names>> = None;
+    let state = engine.state.borrow();
+    if state.context_actions.bound.is_empty() { return Ok(()); }
+    let Some(names) = state.context_actions.names.clone() else { return Ok(()) };
     let mut nested = false;
-    let mut idx = 0usize;
-    loop {
-        let hit = {
-            let state = engine.state.borrow();
-            let bound = &state.context_actions.bound;
-            if bound.is_empty() {
-                return Ok(());
-            }
-            let names_ref = match &names {
-                Some(held) => held,
-                None => {
-                    let Some(held) = state.context_actions.names.clone() else { return Ok(()) };
-                    state.sched.visit_resuming(&mut |_| nested = true);
-                    names.insert(held)
-                }
-            };
-            let nav = &names_ref.nav_keys;
-            let mut found = None;
-            while idx < nav.len() {
-                let input = Input::Item(nav[idx]);
-                idx += 1;
-                if let Some(binding) = bound.iter().rev().find(|b| b.inputs.iter().any(|held| covers(&engine.reflection, names_ref, &input, held))) {
-                    found = Some((binding.name.clone(), binding.handler.clone()));
-                    break;
-                }
-            }
-            found
-        };
-        match hit {
-            Some((name, handler)) => cancel(lua, engine, names.as_ref().unwrap(), &name, &handler, nested)?,
-            None => return Ok(()),
+    state.sched.visit_resuming(&mut |_| nested = true);
+    drop(state);
+    for &key in &names.nav_keys {
+        let (hit, looked) = covered(engine, &names, &Input::Item(key));
+        charge(engine, looked as f64 * cost::ACTION_INPUT_COMPARED);
+        if let Some((name, handler)) = hit {
+            cancel(lua, engine, &names, &name, &handler, nested)?;
         }
     }
+    Ok(())
 }
 
 /// The local player's character

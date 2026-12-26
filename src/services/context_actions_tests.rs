@@ -361,6 +361,12 @@ fn a_selections_start_cancels_the_navigation_keys_top_bindings() {
         run.take();
     };
     assert_eq!(started(), "");
+    // Even a miss compares both bound inputs for every navigation key.
+    bound("CAS:BindAction('Other', H('Other'), false, Enum.KeyCode.Down, Enum.KeyCode.ButtonBack)");
+    let before = run.engine.state.borrow().sched.work_total();
+    assert_eq!(started(), "");
+    let elapsed = run.engine.state.borrow().sched.work_total() - before;
+    assert!((elapsed - 18.0 * 2.0 * crate::cost::ACTION_INPUT_COMPARED).abs() < 1e-12, "{elapsed}");
     // every KeyCode bound alone (nav5's I): the navigation's keys, in its order
     bound("for _, Code in Enum.KeyCode:GetEnumItems() do CAS:BindAction(Code.Name, H(Code.Name), false, Code) end");
     let all = "ButtonA:Cancel Thumbstick1:Cancel Left:Cancel ButtonLeft:Cancel DPadUp:Cancel DPadDown:Cancel DPadLeft:Cancel Right:Cancel D:Cancel DPadRight:Cancel Up:Cancel A:Cancel W:Cancel S:Cancel ButtonUp:Cancel ButtonDown:Cancel ButtonRight:Cancel ButtonCenter:Cancel";
