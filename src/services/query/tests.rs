@@ -3,6 +3,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
 use r_engine::services::query::ClassFilterInWorld as _;
 use super::*;
 use r_engine::services::query::watched::TEST_COUNTS;

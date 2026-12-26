@@ -10124,6 +10124,8 @@ fn a_selector_past_its_limits_raises() {
         end
         assert(#Root:QueryDescendants(Nested(63)) == 0 and #Root:QueryDescendants(Nested(64)) == 300, "nested")
         assert(#Root:QueryDescendants(Steps(256)) == 45, "steps")
+        -- (no Part anywhere: tried from every ancestor, each of the 32 lists would multiply the looks by the depth)
+        assert(#Root:QueryDescendants(string.rep("Folder:has(", 32) .. "Part" .. string.rep(")", 32)) == 0, "nested :has()")
         for _, Levels in { 65, 300000 } do
             local Ok, Message = pcall(function() return Root:QueryDescendants(Nested(Levels)) end)
             assert(not Ok and string.find(Message, "A selector may nest at most 64 :not() and :has() lists", 1, true), Message)
