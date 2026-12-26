@@ -265,7 +265,12 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod encoding {
+        pub use ::mlua::prelude::Lua;
+        pub use ::mlua::prelude::LuaMultiValue;
+        pub use ::mlua::prelude::LuaValue;
+        pub use r_engine::lua::Args;
         pub use r_engine::services::encoding::*;
+        mod tests;
         pub mod digest {
             pub use r_engine::services::encoding::digest::*;
             pub(crate) mod tests;
