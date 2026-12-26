@@ -26,7 +26,8 @@ fn writing_an_unchanged_character_preserves_the_join_load() {
             task.wait(0.3)
             assert(Added == 1 and Auto.Character ~= nil, "expected one automatic spawn")
             assert(Players:GetPlayerFromCharacter(Auto.Character) == Auto)
-            assert(Custom.Character == Model, "a script's character takes the place of the automatic spawn")
+            assert(Custom.Character ~= nil and Custom.Character ~= Model, "the automatic spawn takes the place of a script's character")
+            assert(Model.Parent == nil, "the script's character is taken out")
         "#).unwrap();
     call.finish(&emulator.lua, &engine).unwrap();
 }

@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 3 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; signed out, with the web), two sessions agree; recording automation/loopback/character_join_write_rig/20261226T095854Z-b9e7
+# captured: 2026-12-26
+server: nothing written: the write returned, added the engine's; in the end: the engine's
+server: a rig at the join: the write returned, added the script's, removing the script's, added the engine's; in the end: the engine's; the rig is out of the game
+server: a rig 16 frames after the join: the write returned, added the script's, removing the script's, added the engine's; in the end: the engine's; the rig is out of the game

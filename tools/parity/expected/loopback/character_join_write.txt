@@ -1,0 +1,6 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 3 clients, each with the client's half, our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; its web cut off), two sessions agree; recording automation/loopback/character_join_write/20261226T100002Z-e67f
+# captured: 2026-12-26
+server: nothing written: the write returned, added; after 3 s: a character
+server: nil: the write returned, added; after 3 s: a character
+server: LoadCharacter: the write returned, added, removing, added; after 3 s: a character

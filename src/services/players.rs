@@ -256,8 +256,9 @@ pub(crate) fn spawner_made(state: &State) -> bool {
 }
 
 /// A player joining a server's Players (services/mod.rs's join hook): with Players.CharacterAutoLoads its character loads at a
-/// network step [`JOIN_LOAD_DELAY`] on ([`network_step`]; its wait for the avatar's appearance is server.luau's), unless a script set
-/// its Character meanwhile ([`write_character`]).
+/// network step [`JOIN_LOAD_DELAY`] on ([`network_step`]; its wait for the avatar's appearance is server.luau's). A Character a script
+/// sets meanwhile, or takes out again, doesn't stop it: the load's character takes that one's place
+/// (loopback/character_join_write.luau, loopback/character_join_write_rig.luau).
 pub(crate) fn joined(state: &mut State, player: InstanceId) {
     if !state.collection.departures.server || state.collection.departures.names.is_none() {
         return;
@@ -304,7 +305,7 @@ pub fn humanoid_died(state: &mut State, humanoid: InstanceId) {
 }
 
 /// The characters whose load came due (a server's [`network_step`]): each still in Players, its Character still the dead one (or, for
-/// a join, CharacterAutoLoads still on and no character set), loads through the engine's Luau (server.luau R.AutoLoad), muted.
+/// a join, CharacterAutoLoads still on, whatever Character it holds), loads through the engine's Luau (server.luau R.AutoLoad), muted.
 #[doc(hidden)]
 pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let due: Vec<(InstanceId, bool)> = {
@@ -331,7 +332,7 @@ pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     Some(dead) => held == Some(dead),
                     None => {
                         let players = state.dom.at(load.player).parent;
-                        held.is_none() && players.is_some_and(|players| names.auto_loads.is_none_or(|name| state.dom.boolean(players, name) != Some(false)))
+                        players.is_some_and(|players| names.auto_loads.is_none_or(|name| state.dom.boolean(players, name) != Some(false)))
                     }
                 }
             })
@@ -383,11 +384,6 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
     };
     if held == wanted {
         return false;
-    }
-    // Only a character a script supplies replaces the join's automatic spawn. Writing the initial nil is a no-op
-    // (loopback/character_write.luau: unchanged Character; loopback/character_join.luau: the automatic load).
-    if spawn == Spawn::Spawn {
-        state.collection.departures.loads.retain(|load| load.player != player || load.after.is_some());
     }
     let old = held.filter(|&old| state.dom.get(old).is_some());
     if let Some(old) = old {

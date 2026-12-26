@@ -2324,7 +2324,8 @@ end
 		end
 		if Appearance and not R6 then
 			local Waits = R.AppearanceWait(Player, Kind, Description, JOIN_APPEARANCE) if Engines then Frames(Waits - 1) R.WaitFrameStart() else Frames(Waits) end
-			if Player.Parent ~= Players_ or (Engines and Player.Character ~= Held) then
+			-- (a join's load takes the place of a Character set while it waits: loopback/character_join_write_rig.luau)
+			if Player.Parent ~= Players_ or (Kind == "auto" and Player.Character ~= Held) then
 				return
 			end
 		end
