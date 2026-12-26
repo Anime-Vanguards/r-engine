@@ -13,8 +13,8 @@
 //!   how many more cells are like it; a 0 there says that the one cell holds water too, whose occupancy byte follows.
 //! - **An occupancy byte** is the one a [`Cell`] keeps.
 //!
-//! Not kept: the water in a cell that holds ground too, and cells of a 256th, which a [`Cell`] cannot hold. Not read: what
-//! SetMaterialSlot set (the Terrain's `Materials`), so a cell of a custom slot has the slot and no material for it.
+//! Not kept: the water in a cell that holds ground too, which a [`Cell`] cannot hold. Not read: what SetMaterialSlot set (the
+//! Terrain's `Materials`), so a cell of a custom slot has the slot and no material for it.
 use glam::IVec3;
 
 use super::terrain::{CHUNK, Cell};
@@ -109,7 +109,8 @@ pub fn runs(saved: &[u8], mut each: impl FnMut(usize, IVec3, usize, usize, Cell)
             if end > BLOCK_CELLS {
                 return None;
             }
-            if material != 0 && occupancy != 0 {
+            // (a cell of a 256th has the byte 0)
+            if material != 0 {
                 each(nth, block, at, end, Cell { material, occupancy });
             }
             at = end;

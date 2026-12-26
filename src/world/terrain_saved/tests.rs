@@ -26,11 +26,11 @@ fn block(x: i32, y: i32, z: i32, runs: &[u8], cells: usize) -> Vec<u8> {
     bytes
 }
 
-/// 40 cells of full Grass, over the end of a row; one of Rock at 100; Water at 9 for two; Sand at 200 with Water at 50 in it.
-/// Then, in a block at -1, 2, 300, one of Snow.
+/// 40 cells of full Grass, over the end of a row; one of Rock at 100; Water at 9 for two; Sand at 200 with Water at 50 in it;
+/// Grass at 0, a 256th. Then, in a block at -1, 2, 300, one of Snow.
 fn saved() -> Vec<u8> {
     let mut bytes = START.to_vec();
-    bytes.extend(block(3, 0, -1, &[2 | 128, 39, 8 | 64, 100, 1 | 64 | 128, 9, 1, 6 | 64 | 128, 200, 0, 50], 44));
+    bytes.extend(block(3, 0, -1, &[2 | 128, 39, 8 | 64, 100, 1 | 64 | 128, 9, 1, 6 | 64 | 128, 200, 0, 50, 2 | 64, 0], 45));
     bytes.extend(block(-4, 2, 301, &[10], 1));
     bytes
 }
@@ -45,16 +45,16 @@ fn cells(saved: &[u8]) -> Option<Vec<(IVec3, u8, u8)>> {
 fn blocks_and_runs_are_read() {
     let cells = cells(&saved()).unwrap();
     let at = |x: i32, z: i32| IVec3::new(96 + x, 0, z - 32);
-    assert_eq!(cells.len(), 45);
+    assert_eq!(cells.len(), 46);
     assert_eq!((cells[0], cells[31], cells[32]), ((at(0, 0), 2, 255), (at(31, 0), 2, 255), (at(0, 1), 2, 255)));
-    assert_eq!(cells[40..], [(at(8, 1), 8, 100), (at(9, 1), 1, 9), (at(10, 1), 1, 9), (at(11, 1), 6, 200), (IVec3::new(-32, 64, 9600), 10, 255)]);
+    assert_eq!(cells[40..], [(at(8, 1), 8, 100), (at(9, 1), 1, 9), (at(10, 1), 1, 9), (at(11, 1), 6, 200), (at(12, 1), 2, 0), (IVec3::new(-32, 64, 9600), 10, 255)]);
 }
 
 /// Bytes that are no such file, or not all of one, are refused at any length and never read past their end.
 #[test]
 fn broken_bytes_are_refused() {
     let whole = saved();
-    let first = START.len() + block(0, 0, 0, &[0; 11], 44).len();
+    let first = START.len() + block(0, 0, 0, &[0; 13], 45).len();
     for length in 0..whole.len() {
         assert_eq!(cells(&whole[..length]).is_some(), length == START.len() || length == first, "{length}");
     }
@@ -103,7 +103,7 @@ fn a_file_that_fills_too_much_is_refused_before_it_is_expanded() {
 fn a_places_cells_are_the_terrains() {
     let dir = std::env::temp_dir().join(format!("r-engine-terrain-saved-{}", std::process::id()));
     std::fs::create_dir_all(dir.join(".cache")).unwrap();
-    for (file, bytes, wanted) in [("place.rbxl", saved(), "44 Rock 101"), ("place.rbxlx", saved(), "44 Rock 101"), ("broken.rbxl", saved()[..20].to_vec(), "0 Air 0"), ("large.rbxl", full(MOST / 8 + 1, 1), "0 Air 0")] {
+    for (file, bytes, wanted) in [("place.rbxl", saved(), "45 Rock 101"), ("place.rbxlx", saved(), "45 Rock 101"), ("broken.rbxl", saved()[..20].to_vec(), "0 Air 0"), ("large.rbxl", full(MOST / 8 + 1, 1), "0 Air 0")] {
         let mut tree = WeakDom::new(InstanceBuilder::new("DataModel"));
         let workspace = tree.insert(tree.root_ref(), InstanceBuilder::new("Workspace").with_name("Workspace"));
         tree.insert(workspace, InstanceBuilder::new("Terrain").with_name("Terrain").with_property("SmoothGrid", BinaryString::from(bytes)));
