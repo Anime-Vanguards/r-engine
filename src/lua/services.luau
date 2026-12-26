@@ -2970,9 +2970,9 @@ end
 -- is no number skipped), and a write of that property keeps its type's matching children and appends new ones;
 -- a layered one is kept apart from the properties. GetAccessories(includeRigid) answers new tables, the list in order (the
 -- layered ones alone without includeRigid): AccessoryType, AssetId, IsLayered, Position (0, 0, 0), Rotation (0, 0, 0),
--- Scale (1, 1, 1) unless given, and a layered one's Order and Puffiness (1 unless given). SetAccessories(list, includeRigid)
--- puts the list's accessories in its order: with includeRigid every accessory (each rigid type's property written with its
--- ids, the others ""), else the layered ones alone, after the rigid ones kept. An entry is dropped unless it is a table with an
+-- Scale (1, 1, 1) and a layered one's Order and Puffiness (initially 1). SetAccessories(list, includeRigid)
+-- reuses children in place by id. Omitted transforms and puffiness keep their values. Without includeRigid only layered
+-- entries are processed. An entry is dropped unless it is a table with an
 -- AccessoryType item (not Unknown; a rigid one of the eight rigid types) and a number AssetId (rounded half away from zero). An
 -- entry with a number Order is layered (IsLayered may be left out), one without is rigid, and an IsLayered that says otherwise
 -- drops it. Saved properties without matching children are read in the properties' order.
@@ -3036,37 +3036,50 @@ local function ReplaceAccessories(Self, List, IncludeRigid, OnlyType)
 			if IncludeRigid or Child.IsLayered then table.insert(Old, Child) end
 		end
 	end
-	local Kept = {}
+	local Kept, Repeated = {}, false
 	for _, Entry in List do
-		-- Two rigid types can hold the same id. Keep track of the children separately so clearing removes both.
-		local Child = ById[Entry.AssetId]
-		if not Child or Kept[Child] and not Child.IsLayered and Child.AccessoryType ~= Entry.AccessoryType then
-			Child = Create("AccessoryDescription")
-		end
-		Kept[Child] = true
+		local Child = ById[Entry.AssetId] or Create("AccessoryDescription")
+		if Kept[Entry.AssetId] then Repeated = true end
+		Kept[Entry.AssetId] = true
 		ById[Entry.AssetId] = Child
-		Child.AssetId, Child.AccessoryType = Entry.AssetId, Entry.AccessoryType
-		Child.IsLayered = Entry.IsLayered
-		if Entry.IsLayered then
-			Child.Order, Child.Puffiness = Entry.Order, Entry.Puffiness or 1
-		end
+		Child.AssetId = Entry.AssetId
 		if Entry.Position then Child.Position = Entry.Position end
 		if Entry.Rotation then Child.Rotation = Entry.Rotation end
 		if Entry.Scale then Child.Scale = Entry.Scale end
+		Child.IsLayered = Entry.IsLayered
+		if Entry.IsLayered then Child.Order = Entry.Order end
+		Child.AccessoryType = Entry.AccessoryType
+		if Entry.Puffiness then Child.Puffiness = Entry.Puffiness end
 		if not Child.Parent then R.SetParent(Child, Self) end
 	end
-	local Removed = {}
+	local Changed = {}
 	for _, Child in Old do
-		if not Kept[Child] then
+		if not Kept[Child.AssetId] then
 			local Field = not Child.IsLayered and RigidField[Child.AccessoryType.Name]
-			if not OnlyType and Field and not table.find(Removed, Field) then table.insert(Removed, Field) end
+			if not OnlyType and Field then Changed[Field] = true end
 			Child:Destroy()
 		end
 	end
-	-- SetAccessories announces each removed rigid type once more after the individual removals (docs/engine.md).
-	for _, Field in Removed do
-		R.FireEvent(Self, "Changed", Field)
-		R.FireSignal(Self:GetPropertyChangedSignal(Field))
+	-- The last entry owns the original child. Studio then restores each displaced rigid id once, in property order.
+	for _, Type in RigidOrder do
+		local Field = RigidField[Type]
+		if Repeated and IncludeRigid then
+			local Restored = {}
+			for _, Entry in List do
+				local Id = Entry.AssetId
+				if not Entry.IsLayered and Entry.AccessoryType.Name == Type and not Restored[Id]
+					and (ById[Id].IsLayered or ById[Id].AccessoryType ~= Entry.AccessoryType) then
+					local Child = Create("AccessoryDescription")
+					Child.AssetId, Child.AccessoryType = Id, Entry.AccessoryType
+					R.SetParent(Child, Self)
+					Restored[Id], Changed[Field] = true, true
+				end
+			end
+		end
+		if Changed[Field] then
+			R.FireEvent(Self, "Changed", Field)
+			R.FireSignal(Self:GetPropertyChangedSignal(Field))
+		end
 	end
 end
 for _, Type in RigidOrder do

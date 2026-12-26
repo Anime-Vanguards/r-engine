@@ -2636,12 +2636,16 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|_, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
-        let state = engine.state.borrow();
-        let modified = !no_default(engine, id, name) && (differs_from_default(&state, id, name)
-            || engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| {
-                let owner = state.dom.at(id);
-                fields.owns(owner.class, name) && owner.children.slice().iter().any(|&part| fields.field(&state, part) == Some(name))
-            }));
+        let class = engine.state.borrow().dom.at(id).class;
+        let fields = engine.hooks.borrow().derived.accessories.clone();
+        if let Some(fields) = fields && fields.owns(class, name) {
+            materialize(engine, id);
+            let state = engine.state.borrow();
+            if state.dom.at(id).children.slice().iter().any(|&part| fields.field(&state, part) == Some(name)) {
+                return Ok(values([LuaValue::Boolean(true)]));
+            }
+        }
+        let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
         Ok(values([LuaValue::Boolean(modified)]))
     })));
     behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {

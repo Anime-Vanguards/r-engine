@@ -2660,6 +2660,86 @@ fn cloned_descriptions_keep_their_accessory_children() {
     }
 }
 
+/// Studio 0.751.0.7511605, Play server and client: the last entry edits the child, then missing rigid ids are restored.
+#[test]
+fn set_accessories_reuses_ids_in_place_and_restores_displaced_rigid_entries() {
+    run(RunContext::Server, r#"
+        local Hat = {AssetId = 25, AccessoryType = Enum.AccessoryType.Hat}
+        local Jacket = {AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 1}
+        local D = Instance.new("HumanoidDescription")
+        D.HatAccessory = "25"
+        local Original = D:GetChildren()[1]
+        local Signals = 0
+        D:GetPropertyChangedSignal("HatAccessory"):Connect(function() Signals += 1 end)
+        D:SetAccessories({Jacket}, false)
+        task.wait()
+        assert(Signals == 2 and D.HatAccessory == "" and #D:GetChildren() == 1)
+        assert(Original.Parent == D and Original.IsLayered and Original.AccessoryType == Jacket.AccessoryType)
+        for _, Case in {{{Jacket, Hat}, "Hat", 1}, {{Hat, Jacket}, "Jacket,Hat", 5}} do
+            local Copy = Instance.new("HumanoidDescription")
+            local Count = 0
+            Copy:GetPropertyChangedSignal("HatAccessory"):Connect(function() Count += 1 end)
+            Copy:SetAccessories(Case[1], true)
+            task.wait()
+            local Types = {}
+            for _, Entry in Copy:GetAccessories(true) do
+                assert(Entry.AssetId == 25)
+                table.insert(Types, Entry.AccessoryType.Name)
+            end
+            assert(table.concat(Types, ",") == Case[2] and Count == Case[3])
+        end
+        local Hair = {AssetId = 17, AccessoryType = Enum.AccessoryType.Hair}
+        local Other = {AssetId = 18, AccessoryType = Enum.AccessoryType.Hair}
+        D:SetAccessories({Hair, Hair}, true)
+        assert(#D:GetAccessories(true) == 1 and D.HairAccessory == "17")
+        D:SetAccessories({Hair, Other}, true)
+        D:SetAccessories({Other, Hair}, true)
+        assert(D.HairAccessory == "17,18")
+    "#, 0.2);
+}
+
+#[test]
+fn set_accessories_preserves_omitted_transforms_and_puffiness() {
+    run(RunContext::Client, r#"
+        local D = Instance.new("HumanoidDescription")
+        local Hair = {AssetId = 17, AccessoryType = Enum.AccessoryType.Hair}
+        local Jacket = {AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 1, Puffiness = 0.25}
+        D:SetAccessories({Hair, Jacket}, true)
+        local A, B = table.unpack(D:GetChildren())
+        local Count = 0
+        D:GetPropertyChangedSignal("HairAccessory"):Connect(function() Count += 1 end)
+        local V = Vector3.new(1, 2, 3)
+        for Index, Field in {"Position", "Rotation", "Scale"} do
+            A[Field] = V
+            task.wait()
+            assert(Count == Index and D.HairAccessory == "17")
+        end
+        Jacket.Puffiness = nil
+        D:SetAccessories({Hair, Jacket}, true)
+        assert(A.Parent == D and A.Position == V and A.Rotation == V and A.Scale == V)
+        assert(B.Parent == D and B.Puffiness == 0.25)
+    "#, 0.2);
+}
+
+#[test]
+fn accessory_properties_see_unopened_model_children() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Enum};
+    let (lua, engine) = start(RunContext::Server);
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let desc = dom.insert(dom.root_ref(), InstanceBuilder::new("HumanoidDescription").with_name("Saved"));
+    dom.insert(desc, InstanceBuilder::new("AccessoryDescription").with_property("AccessoryType", Enum::from_u32(2))
+        .with_property("AssetId", 19_i64));
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    let storage = engine.state.borrow().dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
+    plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage);
+    run_in(&lua, &engine, r#"
+        local D = game:GetService("ReplicatedStorage").Saved
+        assert(D.HairAccessory == "19" and D:IsPropertyModified("HairAccessory"))
+        D.HairAccessory = "19"
+        assert(#D:GetChildren() == 1)
+    "#, 0.1);
+}
+
 /// An id may occur on different rigid types. A copy without the children must not keep their ids as saved strings.
 #[test]
 fn accessory_properties_follow_which_children_are_copied_or_removed() {

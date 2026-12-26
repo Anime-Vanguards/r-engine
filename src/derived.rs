@@ -786,13 +786,18 @@ impl AccessoryFields {
 
     pub(crate) fn field(&self, state: &State, id: InstanceId) -> Option<NameId> {
         if state.dom.at(id).class != self.child || state.dom.raw_get(id, self.layered).and_then(Value::as_bool) == Some(true) { return None; }
+        self.type_field(state, id)
+    }
+
+    fn type_field(&self, state: &State, id: InstanceId) -> Option<NameId> {
         let kind = state.dom.raw_get(id, self.kind)?.as_enum()?;
         self.fields.iter().find_map(|&(item, name)| (item == kind).then_some(name))
     }
 
     pub(crate) fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, owner: InstanceId) {
         if state.dom.at(owner).class != self.parent { return; }
-        if let Some(name) = self.field(state, id) {
+        // IsLayered and Order can change before AccessoryType. Studio still signals the old rigid type then.
+        if let Some(name) = self.type_field(state, id) {
             // A child takes over from the older, saved string even when later removed.
             state.dom.at_mut(owner).unstore(name);
             core::fire_computed_changed(state, r, owner, name);
@@ -813,6 +818,7 @@ impl AccessoryFields {
         for &(_, name) in &parts.fields {
             let entries = parts.clone();
             engine.behaviors.borrow_mut().add_getter(parts.parent, name, Rc::new(move |lua, engine, id| {
+                crate::lua::instance::materialize(engine, id);
                 let state = engine.state.borrow();
                 let mut ids = String::new();
                 for &part in state.dom.at(id).children.slice() {
@@ -825,7 +831,7 @@ impl AccessoryFields {
                 Ok(mlua::Value::String(lua.create_string(ids)?))
             }));
         }
-        let watch: Vec<_> = ["AccessoryType", "IsLayered", "AssetId", "Position", "Rotation", "Scale"].iter().filter_map(|n| r.name_id(n)).collect();
+        let watch: Vec<_> = ["AccessoryType", "IsLayered", "AssetId", "Position", "Rotation", "Scale", "Order", "Puffiness"].iter().filter_map(|n| r.name_id(n)).collect();
         let entries = parts.clone();
         engine.hooks.borrow_mut().add_non_motion_hook(&watch, Box::new(move |state, id, _| {
             let part = state.dom.at(id);
