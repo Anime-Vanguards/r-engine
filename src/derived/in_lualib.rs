@@ -109,11 +109,8 @@ pub fn install(engine: &Rc<Engine>) {
         let source = name_of(&format!("{limb}Color3"));
         let read: ReadFn = Rc::new(nearest_brick_color);
         let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            if let (Value::Dom(variant), Some(source)) = (&value, source)
-                && let Variant::BrickColor(brick) = &**variant
-            {
-                let color = lune_roblox::datatypes::types::Color3::from(lune_roblox::datatypes::types::BrickColor::from(*brick));
-                raw_set(state, reflection, hooks, id, source, Value::Color3(dom::Color3::from(color)));
+            if let (Some(color), Some(source)) = (shown_brick_color(&value), source) {
+                raw_set(state, reflection, hooks, id, source, Value::Color3(color));
             }
         });
         derive(&mut views, "BodyColors", &format!("{limb}Color"), &format!("{limb}Color3"), ViewEvents::Before, read, write);

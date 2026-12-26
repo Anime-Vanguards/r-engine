@@ -27,6 +27,7 @@ pub mod derived {
     pub mod in_world;
     #[allow(unused_imports)] pub(crate) use crate::derived::in_world::color_view;
     #[allow(unused_imports)] pub(crate) use crate::derived::in_world::raw_set;
+    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::shown_brick_color;
     #[allow(unused_imports)] pub(crate) use crate::instance as core;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::brick_color3;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;

@@ -63,6 +63,7 @@ pub mod derived {
     pub use r_engine_world::derived::in_world;
     #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::color_view;
     #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::raw_set;
+    #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::shown_brick_color;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
