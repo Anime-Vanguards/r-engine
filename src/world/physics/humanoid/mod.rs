@@ -289,7 +289,6 @@ impl rows::Source for Motors {
             // external-forces/impulse-ledge lost Concrete at PH51 and entered
             // Freefall at PH57. Its spring had already let go at PH49.
             r.feedback.airborne = if sensed || suspended { 0.0 } else { r.feedback.airborne + step.dt };
-            r.feedback.upright = pose.rot.y_axis.y;
             r.feedback.speed = v.length();
             r.feedback.spin = spin.length();
             if !drive.driven() {

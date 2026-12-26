@@ -160,8 +160,8 @@ pub(super) fn limb_moved(engine: &Engine, state: &mut State, part: InstanceId, o
     if !ragdoll::is_limb(name.as_bytes()) {
         return;
     }
-    if state.dom.boolean(humanoid, names.evaluate) != Some(false) && let Some(all) = limb_flags(engine, state, &names, humanoid) {
-        ragdoll::flag_limb(engine, state, part, is_r15(state, &names, humanoid), all);
+    if state.dom.boolean(humanoid, names.evaluate) != Some(false) && let Some(mask) = limb_flags(engine, state, &names, humanoid) {
+        ragdoll::flag_limb(engine, state, part, is_r15(state, &names, humanoid), mask);
     }
     newest_limb(state, reflection, &names, holder, part);
 }
@@ -192,19 +192,14 @@ fn doubled(state: &State, holder: InstanceId, name: &[u8]) -> bool {
     })
 }
 
-/// Whether every limb collides in `state`, not the torso alone (Swimming: a still swimmer rests on its feet; Studio 0.752).
-pub(super) fn limbs_collide(state: u8) -> bool {
-    matches!(state, DEAD | RAGDOLL | PHYSICS | SWIMMING)
-}
-
-/// The collision flags a Humanoid in the Workspace gives its limbs where they stand: every limb's on ([`limbs_collide`]) or
-/// the torso's alone. None: it gives none (outside, or another side's).
-fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> Option<bool> {
+/// The collision flags a Humanoid in the Workspace gives its limbs where they stand, by its state. None: it gives none (outside, or
+/// another side's).
+fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> Option<ragdoll::Mask> {
     if !in_workspace(state, &engine.reflection, names, id) || crate::loopback::is_copy(engine, id) {
         return None;
     }
     let now = state.humanoids.kept.get(&id).map_or(RUNNING, |kept| kept.state);
-    Some(limbs_collide(now))
+    Some(ragdoll::Mask::of(now))
 }
 
 fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
@@ -222,12 +217,12 @@ pub(super) fn take_limbs(engine: &Engine, state: &mut State) {
     let Some(names) = state.humanoids.names.clone() else { return };
     for (id, with_model) in std::mem::take(&mut state.humanoids.arrived) {
         let Some(holder) = state.dom.get(id).and_then(|humanoid| humanoid.parent) else { continue };
-        let Some(all) = limb_flags(engine, state, &names, id) else { continue };
+        let Some(mask) = limb_flags(engine, state, &names, id) else { continue };
         let r15 = is_r15(state, &names, id);
         if !with_model {
             for &name in ragdoll::limbs(r15) {
                 if let Some(part) = part_named(state, &engine.reflection, &names, holder, name) {
-                    ragdoll::flag_limb(engine, state, part, r15, all);
+                    ragdoll::flag_limb(engine, state, part, r15, mask);
                 }
             }
             continue;
@@ -237,7 +232,7 @@ pub(super) fn take_limbs(engine: &Engine, state: &mut State) {
             ragdoll::is_limb(child.name.as_bytes()) && engine.reflection.class(child.class).is_a(names.base_part)
         }).collect();
         for part in parts {
-            ragdoll::flag_limb(engine, state, part, r15, all);
+            ragdoll::flag_limb(engine, state, part, r15, mask);
             newest_limb(state, &engine.reflection, &names, holder, part);
         }
     }
@@ -815,7 +810,17 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         // (one put in the water swims from its first step, and never says Running: tools/parity/probes/studio_humanoid_swim.luau)
         return if starts_wet && moves && kept.enabled(SWIMMING) { Next::Go(SWIMMING) } else { Next::Start };
     }
+    // (one that runs into water swims, however it stands: Feedback::next)
+    let swims = kept.state == RUNNING && kept.enabled(SWIMMING) && frame.physical.is_some_and(|sensors| sensors.water);
+    if moves && !swims && matches!(kept.state, RUNNING | LANDED | CLIMBING) && kept.enabled(FALLING_DOWN) && frame.physical.is_some()
+        && upright(state, names, frame.root) < TOPPLES {
+        return Next::Go(FALLING_DOWN);
+    }
+    let Some(kept) = state.humanoids.kept.get(&id) else { return Next::Stay };
     if moves && let Some(sensors) = frame.physical {
+        if kept.state == GETTING_UP {
+            return if kept.enabled(RUNNING) && upright(state, names, frame.root) > STANDS { Next::Go(RUNNING) } else { Next::Stay };
+        }
         return sensors.next(kept.state, kept.disabled).map_or(Next::Stay, Next::Go);
     }
     match kept.state {
@@ -825,6 +830,21 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         SWIMMING => Next::Go(GETTING_UP),
         _ => Next::Stay,
     }
+}
+
+/// A Humanoid falls over when its step finds the root's up less than this much of the world's: held at 45.5 degrees of tilt it stands, at 45.6 it falls
+/// (Studio 0.751, a play test's client and server alike: tools/parity/probes/studio_humanoid_falls_over.luau).
+const TOPPLES: f32 = 0.7;
+
+/// A Humanoid that gets up runs when its step finds the root's up more than this much of the world's: one held at a tilt, pitch or roll,
+/// ran at 0.9007 and went on getting up at 0.8997, at 240 frames a second and at 26, and one with an anchored part got up for as long as
+/// it lay tilted (the same probe).
+const STANDS: f32 = 0.9;
+
+/// How much of the world's up the root's is, as it stands at the Humanoid's step: a script's turn after the last simulation counts,
+/// before the Humanoid's own torque has righted it, and so does an anchored root's. 1 without a root.
+fn upright(state: &State, names: &Names, root: Option<InstanceId>) -> f32 {
+    root.map_or(1.0, |root| frame::affine_of(state.dom.raw_get(root, names.cframe)).matrix3.y_axis.y)
 }
 
 /// Moves a Humanoid to another state: what leaving and entering do, then the events.
@@ -859,10 +879,13 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
             }
         }
         // (Physics too: Studio 0.751, recording physics-probes/eng-phys/humanoid_states/2026-12-17-063503-63ffe7)
-        if engine.options.physics && (limbs_collide(to) || matches!((from, to), (RAGDOLL | PHYSICS, GETTING_UP | RUNNING) | (DEAD, RUNNING) | (SWIMMING, _)))
-            && let Some(root) = frame.root {
-            let r15 = engine.state.borrow().dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15;
-            ragdoll::set_collisions(engine, id, root, r15, to);
+        // (every change of state writes them, one between two states of the same flags too: studio_humanoid_falls_over.luau)
+        if engine.options.physics && from != to && let Some(root) = frame.root {
+            let (r15, breaks) = {
+                let state = engine.state.borrow();
+                (state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum) == names.r15, state.dom.boolean(id, names.break_joints) != Some(false))
+            };
+            ragdoll::set_collisions(engine, id, r15, to, (to == DEAD && breaks).then_some(root));
         }
         if to == DEAD && breaks && engine.options.physics {
             engine.state.borrow_mut().humanoids.corpses.push(Corpse { id, holder: None, head: None, stale: true, joints: 0 });

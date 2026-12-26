@@ -1,0 +1,92 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording studio_humanoid_falls_over-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+R6 pitch 30, held: stands
+R6 roll 30, held: stands
+R6 pitch 45.5, held: stands
+R6 roll 45.5, held: stands
+R6 pitch 45.6, held: FallingDown
+R6 roll 45.6, held: FallingDown
+R6 pitch 60, held: FallingDown
+R6 roll 60, held: FallingDown
+R6 pitch 90, held: FallingDown
+R6 roll 90, held: FallingDown
+R6 pitch 180, held: FallingDown
+R6 roll 180, held: FallingDown
+R6 getting up, held at 10: GettingUp > Running
+R6 getting up, held at 25.75: GettingUp > Running
+R6 getting up, held at 25.875: GettingUp
+R6 getting up, held at 40: GettingUp
+R6 Landed at 45.5, held: Landed > Running
+R6 Landed at 45.6, held: Landed > FallingDown
+R6 Climbing at 45.5, held: Climbing > Running
+R6 Climbing at 45.6, held: Climbing > FallingDown
+R6 falls and gets up on its front: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R6 falls and gets up on its back: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R6 falls and gets up on its side: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R6 anchored, tilted: FallingDown > GettingUp > 4.5 s > Running
+R6 walking: FallingDown
+R6 FallingDown disabled: stands
+R6 in the air: Freefall
+R6 platform standing: PlatformStanding
+R6 asked for FallingDown: FallingDown torso yes limbs yes root no
+R6 asked for Ragdoll: Ragdoll torso yes limbs yes root no > GettingUp torso yes limbs no root no
+R6 asked for Physics: Physics torso yes limbs yes root no
+R6 asked for Swimming: Swimming torso yes limbs yes root no > GettingUp torso yes limbs no root no
+R6 asked for Flying: Flying torso yes limbs yes root no > Running torso yes limbs no root no
+R6 asked for Jumping: Jumping torso no limbs no root no > Freefall torso yes limbs no root no
+R6 asked for Freefall: Freefall torso yes limbs no root no > Landed torso yes limbs no root no
+R6 asked for Seated: Seated torso yes limbs no root no > Running torso yes limbs no root no
+R6 asked for PlatformStanding: PlatformStanding torso yes limbs no root no > Running torso yes limbs no root no
+R6 asked for Climbing: Climbing torso yes limbs no root no > Running torso yes limbs no root no
+R6 asked for Dead: Dead torso yes limbs yes root no
+R6 Physics, flags turned over, Ragdoll: Physics > turned over torso no limbs no root yes head false > torso yes limbs yes root yes head false > Ragdoll
+R6 Seated, flags turned over, Landed: Seated > turned over torso no limbs yes root yes head false > torso yes limbs no root yes head false > Landed
+R6 dies: root true in Dead > Dead
+R6 dies, BreakJointsOnDeath off: root false in Dead > Dead
+R6 goes limp without a torso: root false in Ragdoll > Ragdoll
+R6 dies without a torso, BreakJointsOnDeath off: root false in Dead > Dead
+R15 pitch 30, held: stands
+R15 roll 30, held: stands
+R15 pitch 45.5, held: stands
+R15 roll 45.5, held: stands
+R15 pitch 45.6, held: FallingDown
+R15 roll 45.6, held: FallingDown
+R15 pitch 60, held: FallingDown
+R15 roll 60, held: FallingDown
+R15 pitch 90, held: FallingDown
+R15 roll 90, held: FallingDown
+R15 pitch 180, held: FallingDown
+R15 roll 180, held: FallingDown
+R15 getting up, held at 10: GettingUp > Running
+R15 getting up, held at 25.75: GettingUp > Running
+R15 getting up, held at 25.875: GettingUp
+R15 getting up, held at 40: GettingUp
+R15 Landed at 45.5, held: Landed > Running
+R15 Landed at 45.6, held: Landed > FallingDown
+R15 Climbing at 45.5, held: Climbing > Running
+R15 Climbing at 45.6, held: Climbing > FallingDown
+R15 falls and gets up on its front: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R15 falls and gets up on its back: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R15 falls and gets up on its side: FallingDown > 2.5 s > GettingUp > Running > 0.25 s
+R15 anchored, tilted: FallingDown > GettingUp > 4.5 s > Running
+R15 walking: FallingDown
+R15 FallingDown disabled: stands
+R15 in the air: Freefall
+R15 platform standing: PlatformStanding
+R15 asked for FallingDown: FallingDown torso yes limbs yes root no
+R15 asked for Ragdoll: Ragdoll torso yes limbs yes root no > GettingUp torso yes limbs no root no
+R15 asked for Physics: Physics torso yes limbs yes root no
+R15 asked for Swimming: Swimming torso yes limbs yes root no > GettingUp torso yes limbs no root no
+R15 asked for Flying: Flying torso yes limbs yes root no > Running torso yes limbs no root no
+R15 asked for Jumping: Jumping torso no limbs no root no > Freefall torso yes limbs no root no
+R15 asked for Freefall: Freefall torso yes limbs no root no > Landed torso yes limbs no root no
+R15 asked for Seated: Seated torso yes limbs no root no > Running torso yes limbs no root no
+R15 asked for PlatformStanding: PlatformStanding torso yes limbs no root no > Running torso yes limbs no root no
+R15 asked for Climbing: Climbing torso yes limbs no root no > Running torso yes limbs no root no
+R15 asked for Dead: Dead torso yes limbs yes root no
+R15 Physics, flags turned over, Ragdoll: Physics > turned over torso no limbs no root yes head false > torso yes limbs yes root yes head false > Ragdoll
+R15 Seated, flags turned over, Landed: Seated > turned over torso no limbs yes root yes head false > torso yes limbs no root yes head false > Landed
+R15 dies: root true in Dead > Dead
+R15 dies, BreakJointsOnDeath off: root false in Dead > Dead
+R15 goes limp without a torso: root false in Ragdoll > Ragdoll
+R15 dies without a torso, BreakJointsOnDeath off: root false in Dead > Dead
