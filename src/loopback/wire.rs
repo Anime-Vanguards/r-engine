@@ -10,7 +10,8 @@
 //! - A function, a thread, a newproxy userdata, an Enum, a RaycastParams and a SharedTable arrive as nil (a SharedTable alike over
 //!   every remote, each way, at any size and without a warning: Studio 0.748, a play session's server and client, two runs; in a
 //!   table it leaves a hole in an array, its dictionary entry is dropped, and as a key it is named `<SharedTable> (SharedTable:
-//!   0x...)`), and so do an RBXScriptSignal, an OverlapParams, a CatalogSearchParams, a DockWidgetPluginGuiInfo, a
+//!   0x...)`; one that is the later of two keys of the same text leaves neither: loopback/remote_table_edges.luau), and so do an
+//!   RBXScriptSignal, an OverlapParams, a CatalogSearchParams, a DockWidgetPluginGuiInfo, a
 //!   Path2DControlPoint and the curve keys (FloatCurveKey, RotationCurveKey, ValueCurveKey: Studio 0.747,
 //!   tools/parity/probes/loopback/remote_keys.luau). Color3, UDim, UDim2, Vector2, BrickColor, NumberRange,
 //!   NumberSequence, ColorSequence, Rect, Ray, Font, DateTime, PhysicalProperties, Random, TweenInfo and EnumItems arrive
@@ -123,16 +124,13 @@ fn item_height(item: &LuaValue, height: usize, array: bool) -> Result<usize, Str
 fn capture_entries(lua: &Lua, engine: &Engine, table: &LuaTable, ancestors: &mut Vec<*const std::ffi::c_void>, height: usize, tally: &mut Tally) -> Result<Vec<(Key, Wire)>, Refused> {
     let length = table.raw_len();
     if length > 0 {
-        // an array: indices 1 to the border, a value that does not arrive leaving a hole
+        // an array: indices 1 to the border, a value that does not arrive leaving a hole, which counts ([`size_of`])
         let mut entries = Vec::with_capacity(length.min(bindable::PRESIZE_LIMIT));
         for index in 1..=length {
             let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
             // (every slot, a hole too: walking it is the copy's work)
             tally.add(bytes_of(&item))?;
-            let wire = capture(lua, engine, &item, ancestors, item_height(&item, height, true)?, tally)?;
-            if !matches!(wire, Wire::Nil) {
-                entries.push((Key::Index(index as u32), wire));
-            }
+            entries.push((Key::Index(index as u32), capture(lua, engine, &item, ancestors, item_height(&item, height, true)?, tally)?));
         }
         return Ok(entries);
     }
@@ -141,12 +139,11 @@ fn capture_entries(lua: &Lua, engine: &Engine, table: &LuaTable, ancestors: &mut
         let (key, item) = pair.map_err(|error| error.to_string())?;
         let key = bindable::key_name(lua, engine, table, &key)?;
         tally.add(key.len() + bytes_of(&item))?;
-        let wire = capture(lua, engine, &item, ancestors, item_height(&item, height, false)?, tally)?;
-        if !matches!(wire, Wire::Nil) {
-            entries.push((Key::Name(Str::new(&key)), wire));
-        }
+        entries.push((Key::Name(Str::new(&key)), capture(lua, engine, &item, ancestors, item_height(&item, height, false)?, tally)?));
     }
+    // (then what doesn't arrive goes: it took an earlier entry of its name with it, as copier.rs `drop_entries` has it)
     keep_last_of_each_name(&mut entries);
+    entries.retain(|(_, item)| !matches!(item, Wire::Nil));
     Ok(entries)
 }
 

@@ -476,6 +476,7 @@ pub mod loopback {
         pub use ::mlua::prelude::LuaTable;
         pub use ::mlua::prelude::LuaValue;
         pub use r_engine::loopback::copier::*;
+        pub use r_engine::loopback::wire::Key;
         pub use r_engine::loopback::wire::Wire;
         mod tests;
     }

@@ -44,6 +44,10 @@ pub fn capture_iter<'a>(lua: &Lua, engine: &Engine, values: impl ExactSizeIterat
 struct Walk<'a> {
     error: Option<String>,
     objects: u32,
+    /// A dictionary has a number key, which can name the same text as another key (string keys are unique)
+    numbered: bool,
+    /// A dictionary's value doesn't arrive
+    lost: bool,
     /// What the call's copy has made so far
     tally: &'a mut Tally,
 }
@@ -56,7 +60,7 @@ pub fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize
         (target.values, target.bytes) = counted;
         super::wire::capture(lua, engine, &LuaValue::Table(table.clone()), &mut Vec::new(), height, target)
     };
-    let mut walk = Walk { error: None, objects: 0, tally };
+    let mut walk = Walk { error: None, objects: 0, numbered: false, lost: false, tally };
     let mut tree: Option<Wire> = None;
     // (the side table: the objects' values in the order the walk met them, finished by mlua below)
     let objects: LuaTable = unsafe {
@@ -87,19 +91,39 @@ pub fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize
         for index in 1..=walk.objects {
             let value: LuaValue = objects.raw_get(index).map_err(|error| error.to_string())?;
             // (an object, counted by the walk: no table)
-            let captured = super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?;
-            if matches!(captured, Wire::Nil) {
-                // (non-sendable userdata such as SharedTable or RaycastParams are omitted from arrays and dicts
-                // and follow wire.rs on colliding keys, though that collision case is not yet measured in Studio)
-                return fallback(walk.tally);
-            }
-            finished.push(captured);
+            finished.push(super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?);
         }
         let mut next = finished.into_iter();
         fill_objects(&mut tree, &mut next);
         debug_assert!(next.next().is_none(), "every side object should be consumed");
     }
+    // (once each object is in its place: an entry that goes takes its own with it. An object may be one that doesn't arrive)
+    if walk.numbered || walk.lost || walk.objects > 0 {
+        drop_entries(&mut tree, walk.numbered);
+    }
     Ok(tree)
+}
+
+/// Leaves a dictionary the entries that arrive, in every table of the tree: of the keys that name the same text the one the walk met
+/// last, and none for it when that one's value doesn't arrive (Roblox 0.751, a server and its client alike:
+/// tools/parity/probes/loopback/remote_table_edges.luau). An array keeps its holes, which count (wire.rs `size_of`).
+fn drop_entries(wire: &mut Wire, numbered: bool) {
+    let Wire::Table(entries) = wire else { return };
+    let items = Rc::get_mut(entries).expect("freshly walked table is unique");
+    for (_, item) in items.iter_mut() {
+        drop_entries(item, numbered);
+    }
+    let named = matches!(items.first(), Some((Key::Name(_), _)));
+    if !named || !(numbered || items.iter().any(|(_, item)| matches!(item, Wire::Nil))) {
+        return;
+    }
+    let mut left: Vec<(Key, Wire)> =
+        items.iter_mut().map(|(key, item)| (std::mem::replace(key, Key::Index(0)), std::mem::replace(item, Wire::Nil))).collect();
+    if numbered {
+        keep_later(&mut left);
+    }
+    left.retain(|(_, item)| !matches!(item, Wire::Nil));
+    *entries = Rc::from(left);
 }
 
 /// Replaces the walk's placeholders (in the walk's order) with the objects mlua captured
@@ -151,7 +175,6 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                 };
                 ffi::lua_settop(state, top - 1);
                 match wire? {
-                    Wire::Nil => {}
                     Wire::Number(number) if entries.is_empty() && numbers.len() + 1 == item => {
                         if numbers.is_empty() {
                             numbers.reserve_exact(length.min(bindable::PRESIZE_LIMIT));
@@ -172,13 +195,10 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                 return Ok(Wire::Numbers(Rc::from(numbers)));
             }
         } else {
-            // (only a number key can name the same text as another key: string keys are unique)
-            let objects_before = walk.objects;
-            let mut numbered = false;
             ffi::lua_pushnil(state);
             while ffi::lua_next(state, index) != 0 {
                 let top = ffi::lua_gettop(state);
-                numbered |= ffi::lua_type(state, top - 1) == ffi::LUA_TNUMBER;
+                walk.numbered |= ffi::lua_type(state, top - 1) == ffi::LUA_TNUMBER;
                 let key = match key_name(state, top - 1) {
                     Some(key) => key,
                     None => {
@@ -193,18 +213,8 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                 };
                 ffi::lua_settop(state, top - 1);
                 let wire = wire?;
-                if !matches!(wire, Wire::Nil) {
-                    entries.push((Key::Name(key), wire));
-                }
-            }
-            if numbered && entries.len() > 1 {
-                let before = entries.len();
-                keep_later(&mut entries);
-                // (dropping a colliding entry whose subtree queued side objects would shift later placeholders
-                // or let a post-resolve Wire::Nil shadow an earlier entry: fall back to the typed copier)
-                if entries.len() < before && walk.objects > objects_before {
-                    return Err(FALLBACK.into());
-                }
+                walk.lost |= matches!(wire, Wire::Nil);
+                entries.push((Key::Name(key), wire));
             }
         }
         ancestors.pop();
@@ -269,7 +279,7 @@ unsafe fn slow_key(state: *mut ffi::lua_State, index: c_int) -> Result<Str, Stri
     }
 }
 
-/// The walk hit a case the typed copier handles (a slow key, or a colliding dictionary whose subtree queued side objects)
+/// The walk met a key the typed copier names
 const FALLBACK: &str = "\u{0}fallback";
 
 /// The value at stack slot `index`, whose type is `kind` (wire.rs `capture`'s rules): an object other than an instance goes
@@ -280,10 +290,7 @@ unsafe fn walk_typed(state: *mut ffi::lua_State, index: c_int, kind: c_int, side
         Ok(match kind {
             ffi::LUA_TNIL => Wire::Nil,
             ffi::LUA_TBOOLEAN => Wire::Bool(ffi::lua_toboolean(state, index) != 0),
-            ffi::LUA_TNUMBER => {
-                let number = ffi::lua_tonumber(state, index);
-                Wire::Number(if number != 0.0 && number.is_finite() && number.abs() < f64::MIN_POSITIVE { 0.0 } else { number })
-            }
+            ffi::LUA_TNUMBER => Wire::Number(ffi::lua_tonumber(state, index)),
             ffi::LUA_TSTRING => {
                 let mut length = 0usize;
                 let text = ffi::lua_tolstring(state, index, &mut length) as *const u8;

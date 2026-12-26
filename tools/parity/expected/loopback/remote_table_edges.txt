@@ -1,0 +1,180 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 178 of 178 lines all 3 sessions print alike; recording automation/paired/remote_table_edges/2026-12-25-123506-77e6b8
+# captured: 2026-12-25
+server: sent 10 functions: no warning
+server: sent 900 functions: no warning
+server: sent 996 functions: no warning
+server: sent 997 functions: no warning
+server: sent 998 functions: over by 1
+server: sent 999 functions: over by 2
+server: sent 1000 functions: over by 3
+server: sent 10 functions, the last a number: no warning
+server: sent 900 functions, the last a number: no warning
+server: sent 996 functions, the last a number: over by 7
+server: sent 997 functions, the last a number: over by 8
+server: sent 998 functions, the last a number: over by 9
+server: sent 999 functions, the last a number: over by 10
+server: sent 1000 functions, the last a number: over by 11
+server: sent 997 SharedTables: no warning
+server: sent 998 SharedTables: over by 1
+server: sent 1000 SharedTables: over by 3
+server: sent 997 RaycastParams: no warning
+server: sent 998 RaycastParams: over by 1
+server: sent 1000 RaycastParams: over by 3
+server: 1.2 and 1.8, in turn: strings (loop: 1.2 1.8) -> {"1"="b"}
+server: 1.2 and 1.8, in turn: Color3s (loop: 1.2 1.8) -> {"1"=C2}
+server: 1.2 and 1.8, in turn: Color3s, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3 3=U4}
+server: 1.2 and 1.8, in turn: a Color3 and a string, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"="b"} 2=C3 3=U4}
+server: 1.2 and 1.8, in turn: a function and a string (loop: 1.2 1.8) -> {"1"="b"}
+server: 1.2 and 1.8, in turn: a function and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+server: 1.2 and 1.8, in turn: a SharedTable and a string (loop: 1.2 1.8) -> {"1"="b"}
+server: 1.2 and 1.8, in turn: a SharedTable and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+server: 1.2 and 1.8, in turn: a RaycastParams and a string (loop: 1.2 1.8) -> {"1"="b"}
+server: 1.2 and 1.8, in turn: a RaycastParams and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+server: 1.2 and 1.8, the other way round: strings (loop: 1.2 1.8) -> {"1"="a"}
+server: 1.2 and 1.8, the other way round: Color3s (loop: 1.2 1.8) -> {"1"=C1}
+server: 1.2 and 1.8, the other way round: Color3s, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C1} 2=C3 3=U4}
+server: 1.2 and 1.8, the other way round: a Color3 and a string, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C1} 2=C3 3=U4}
+server: 1.2 and 1.8, the other way round: a function and a string (loop: 1.2 1.8) -> {}
+server: 1.2 and 1.8, the other way round: a function and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+server: 1.2 and 1.8, the other way round: a SharedTable and a string (loop: 1.2 1.8) -> {}
+server: 1.2 and 1.8, the other way round: a SharedTable and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+server: 1.2 and 1.8, the other way round: a RaycastParams and a string (loop: 1.2 1.8) -> {}
+server: 1.2 and 1.8, the other way round: a RaycastParams and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+server: 1.8 and '1', in turn: strings (loop: 1.8 "1") -> {"1"="b"}
+server: 1.8 and '1', in turn: Color3s (loop: 1.8 "1") -> {"1"=C2}
+server: 1.8 and '1', in turn: Color3s, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3 3=U4}
+server: 1.8 and '1', in turn: a Color3 and a string, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"="b"} 2=C3 3=U4}
+server: 1.8 and '1', in turn: a function and a string (loop: 1.8 "1") -> {"1"="b"}
+server: 1.8 and '1', in turn: a function and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+server: 1.8 and '1', in turn: a SharedTable and a string (loop: 1.8 "1") -> {"1"="b"}
+server: 1.8 and '1', in turn: a SharedTable and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+server: 1.8 and '1', in turn: a RaycastParams and a string (loop: 1.8 "1") -> {"1"="b"}
+server: 1.8 and '1', in turn: a RaycastParams and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+server: 1.8 and '1', the other way round: strings (loop: 1.8 "1") -> {"1"="a"}
+server: 1.8 and '1', the other way round: Color3s (loop: 1.8 "1") -> {"1"=C1}
+server: 1.8 and '1', the other way round: Color3s, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C1} 2=C3 3=U4}
+server: 1.8 and '1', the other way round: a Color3 and a string, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C1} 2=C3 3=U4}
+server: 1.8 and '1', the other way round: a function and a string (loop: 1.8 "1") -> {}
+server: 1.8 and '1', the other way round: a function and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+server: 1.8 and '1', the other way round: a SharedTable and a string (loop: 1.8 "1") -> {}
+server: 1.8 and '1', the other way round: a SharedTable and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+server: 1.8 and '1', the other way round: a RaycastParams and a string (loop: 1.8 "1") -> {}
+server: 1.8 and '1', the other way round: a RaycastParams and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+server: -0.5 and '0', in turn: strings (loop: "0" -0.5) -> {"0"="a"}
+server: -0.5 and '0', in turn: Color3s (loop: "0" -0.5) -> {"0"=C1}
+server: -0.5 and '0', in turn: Color3s, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C1} 2=C3 3=U4}
+server: -0.5 and '0', in turn: a Color3 and a string, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C1} 2=C3 3=U4}
+server: -0.5 and '0', in turn: a function and a string (loop: "0" -0.5) -> {}
+server: -0.5 and '0', in turn: a function and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+server: -0.5 and '0', in turn: a SharedTable and a string (loop: "0" -0.5) -> {}
+server: -0.5 and '0', in turn: a SharedTable and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+server: -0.5 and '0', in turn: a RaycastParams and a string (loop: "0" -0.5) -> {}
+server: -0.5 and '0', in turn: a RaycastParams and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+server: -0.5 and '0', the other way round: strings (loop: "0" -0.5) -> {"0"="b"}
+server: -0.5 and '0', the other way round: Color3s (loop: "0" -0.5) -> {"0"=C2}
+server: -0.5 and '0', the other way round: Color3s, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3 3=U4}
+server: -0.5 and '0', the other way round: a Color3 and a string, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"="b"} 2=C3 3=U4}
+server: -0.5 and '0', the other way round: a function and a string (loop: "0" -0.5) -> {"0"="b"}
+server: -0.5 and '0', the other way round: a function and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+server: -0.5 and '0', the other way round: a SharedTable and a string (loop: "0" -0.5) -> {"0"="b"}
+server: -0.5 and '0', the other way round: a SharedTable and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+server: -0.5 and '0', the other way round: a RaycastParams and a string (loop: "0" -0.5) -> {"0"="b"}
+server: -0.5 and '0', the other way round: a RaycastParams and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+server: 1.2, 1.5 and 1.8, a SharedTable under 1.2, a Color3 after (loop: 1.8 1.2 1.5) -> {1={"1"=C2} 2=C3}
+server: 1.2, 1.5 and 1.8, a SharedTable under 1.5, a Color3 after (loop: 1.8 1.2 1.5) -> {1={} 2=C3}
+server: 1.2, 1.5 and 1.8, a SharedTable under 1.8, a Color3 after (loop: 1.8 1.2 1.5) -> {1={"1"=C2} 2=C3}
+server: two colliding tables, a Color3 after each (loop: 1.2 1.8, 2.2 2.8) -> {1={"1"=C2} 2=C3 3={"2"=C5} 4=C6}
+server: subnormals in an array -> {1=subnormal 5e-324 2=subnormal -2.2250738585072009e-308 3=1}
+server: subnormals in a dictionary -> {"a"=subnormal 5e-324 "b"=subnormal -2.2250738585072009e-308 "c"=1}
+server: a subnormal in a table in a table -> {1={"x"={1=subnormal 5e-324}}}
+server: a subnormal alone -> subnormal 5e-324
+server: arrays of functions got: length 0, 0 there; length 0, 0 there; length 0, 0 there; length 0, 0 there; length 10, 1 there; length 900, 1 there; length 0, 0 there; length 0, 0 there
+client: sent 10 functions: no warning
+client: sent 900 functions: no warning
+client: sent 996 functions: no warning
+client: sent 997 functions: no warning
+client: sent 998 functions: over by 1
+client: sent 999 functions: over by 2
+client: sent 1000 functions: over by 3
+client: sent 10 functions, the last a number: no warning
+client: sent 900 functions, the last a number: no warning
+client: sent 996 functions, the last a number: over by 7
+client: sent 997 functions, the last a number: over by 8
+client: sent 998 functions, the last a number: over by 9
+client: sent 999 functions, the last a number: over by 10
+client: sent 1000 functions, the last a number: over by 11
+client: sent 997 SharedTables: no warning
+client: sent 998 SharedTables: over by 1
+client: sent 1000 SharedTables: over by 3
+client: sent 997 RaycastParams: no warning
+client: sent 998 RaycastParams: over by 1
+client: sent 1000 RaycastParams: over by 3
+client: 1.2 and 1.8, in turn: strings (loop: 1.2 1.8) -> {"1"="b"}
+client: 1.2 and 1.8, in turn: Color3s (loop: 1.2 1.8) -> {"1"=C2}
+client: 1.2 and 1.8, in turn: Color3s, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3 3=U4}
+client: 1.2 and 1.8, in turn: a Color3 and a string, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"="b"} 2=C3 3=U4}
+client: 1.2 and 1.8, in turn: a function and a string (loop: 1.2 1.8) -> {"1"="b"}
+client: 1.2 and 1.8, in turn: a function and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+client: 1.2 and 1.8, in turn: a SharedTable and a string (loop: 1.2 1.8) -> {"1"="b"}
+client: 1.2 and 1.8, in turn: a SharedTable and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+client: 1.2 and 1.8, in turn: a RaycastParams and a string (loop: 1.2 1.8) -> {"1"="b"}
+client: 1.2 and 1.8, in turn: a RaycastParams and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={"1"=C2} 2=C3}
+client: 1.2 and 1.8, the other way round: strings (loop: 1.2 1.8) -> {"1"="a"}
+client: 1.2 and 1.8, the other way round: Color3s (loop: 1.2 1.8) -> {"1"=C1}
+client: 1.2 and 1.8, the other way round: Color3s, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C1} 2=C3 3=U4}
+client: 1.2 and 1.8, the other way round: a Color3 and a string, a Color3 and a UDim after (loop: 1.2 1.8) -> {1={"1"=C1} 2=C3 3=U4}
+client: 1.2 and 1.8, the other way round: a function and a string (loop: 1.2 1.8) -> {}
+client: 1.2 and 1.8, the other way round: a function and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+client: 1.2 and 1.8, the other way round: a SharedTable and a string (loop: 1.2 1.8) -> {}
+client: 1.2 and 1.8, the other way round: a SharedTable and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+client: 1.2 and 1.8, the other way round: a RaycastParams and a string (loop: 1.2 1.8) -> {}
+client: 1.2 and 1.8, the other way round: a RaycastParams and a Color3, a Color3 after (loop: 1.2 1.8) -> {1={} 2=C3}
+client: 1.8 and '1', in turn: strings (loop: 1.8 "1") -> {"1"="b"}
+client: 1.8 and '1', in turn: Color3s (loop: 1.8 "1") -> {"1"=C2}
+client: 1.8 and '1', in turn: Color3s, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3 3=U4}
+client: 1.8 and '1', in turn: a Color3 and a string, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"="b"} 2=C3 3=U4}
+client: 1.8 and '1', in turn: a function and a string (loop: 1.8 "1") -> {"1"="b"}
+client: 1.8 and '1', in turn: a function and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+client: 1.8 and '1', in turn: a SharedTable and a string (loop: 1.8 "1") -> {"1"="b"}
+client: 1.8 and '1', in turn: a SharedTable and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+client: 1.8 and '1', in turn: a RaycastParams and a string (loop: 1.8 "1") -> {"1"="b"}
+client: 1.8 and '1', in turn: a RaycastParams and a Color3, a Color3 after (loop: 1.8 "1") -> {1={"1"=C2} 2=C3}
+client: 1.8 and '1', the other way round: strings (loop: 1.8 "1") -> {"1"="a"}
+client: 1.8 and '1', the other way round: Color3s (loop: 1.8 "1") -> {"1"=C1}
+client: 1.8 and '1', the other way round: Color3s, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C1} 2=C3 3=U4}
+client: 1.8 and '1', the other way round: a Color3 and a string, a Color3 and a UDim after (loop: 1.8 "1") -> {1={"1"=C1} 2=C3 3=U4}
+client: 1.8 and '1', the other way round: a function and a string (loop: 1.8 "1") -> {}
+client: 1.8 and '1', the other way round: a function and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+client: 1.8 and '1', the other way round: a SharedTable and a string (loop: 1.8 "1") -> {}
+client: 1.8 and '1', the other way round: a SharedTable and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+client: 1.8 and '1', the other way round: a RaycastParams and a string (loop: 1.8 "1") -> {}
+client: 1.8 and '1', the other way round: a RaycastParams and a Color3, a Color3 after (loop: 1.8 "1") -> {1={} 2=C3}
+client: -0.5 and '0', in turn: strings (loop: "0" -0.5) -> {"0"="a"}
+client: -0.5 and '0', in turn: Color3s (loop: "0" -0.5) -> {"0"=C1}
+client: -0.5 and '0', in turn: Color3s, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C1} 2=C3 3=U4}
+client: -0.5 and '0', in turn: a Color3 and a string, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C1} 2=C3 3=U4}
+client: -0.5 and '0', in turn: a function and a string (loop: "0" -0.5) -> {}
+client: -0.5 and '0', in turn: a function and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+client: -0.5 and '0', in turn: a SharedTable and a string (loop: "0" -0.5) -> {}
+client: -0.5 and '0', in turn: a SharedTable and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+client: -0.5 and '0', in turn: a RaycastParams and a string (loop: "0" -0.5) -> {}
+client: -0.5 and '0', in turn: a RaycastParams and a Color3, a Color3 after (loop: "0" -0.5) -> {1={} 2=C3}
+client: -0.5 and '0', the other way round: strings (loop: "0" -0.5) -> {"0"="b"}
+client: -0.5 and '0', the other way round: Color3s (loop: "0" -0.5) -> {"0"=C2}
+client: -0.5 and '0', the other way round: Color3s, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3 3=U4}
+client: -0.5 and '0', the other way round: a Color3 and a string, a Color3 and a UDim after (loop: "0" -0.5) -> {1={"0"="b"} 2=C3 3=U4}
+client: -0.5 and '0', the other way round: a function and a string (loop: "0" -0.5) -> {"0"="b"}
+client: -0.5 and '0', the other way round: a function and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+client: -0.5 and '0', the other way round: a SharedTable and a string (loop: "0" -0.5) -> {"0"="b"}
+client: -0.5 and '0', the other way round: a SharedTable and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+client: -0.5 and '0', the other way round: a RaycastParams and a string (loop: "0" -0.5) -> {"0"="b"}
+client: -0.5 and '0', the other way round: a RaycastParams and a Color3, a Color3 after (loop: "0" -0.5) -> {1={"0"=C2} 2=C3}
+client: 1.2, 1.5 and 1.8, a SharedTable under 1.2, a Color3 after (loop: 1.8 1.2 1.5) -> {1={"1"=C2} 2=C3}
+client: 1.2, 1.5 and 1.8, a SharedTable under 1.5, a Color3 after (loop: 1.8 1.2 1.5) -> {1={} 2=C3}
+client: 1.2, 1.5 and 1.8, a SharedTable under 1.8, a Color3 after (loop: 1.8 1.2 1.5) -> {1={"1"=C2} 2=C3}
+client: two colliding tables, a Color3 after each (loop: 1.2 1.8, 2.2 2.8) -> {1={"1"=C2} 2=C3 3={"2"=C5} 4=C6}
+client: subnormals in an array -> {1=subnormal 5e-324 2=subnormal -2.2250738585072009e-308 3=1}
+client: subnormals in a dictionary -> {"a"=subnormal 5e-324 "b"=subnormal -2.2250738585072009e-308 "c"=1}
+client: a subnormal in a table in a table -> {1={"x"={1=subnormal 5e-324}}}
+client: a subnormal alone -> subnormal 5e-324
+client: arrays of functions got: length 0, 0 there; length 0, 0 there; length 0, 0 there; length 0, 0 there; length 10, 1 there; length 900, 1 there; length 0, 0 there; length 0, 0 there

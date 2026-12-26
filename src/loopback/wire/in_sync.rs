@@ -101,6 +101,7 @@ fn size_of(wire: &Wire, compress: bool) -> usize {
         Wire::NumberKeypoint(_) => 1 + 4 * 3,
         Wire::Proxy { fields, .. } => 1 + fields.iter().map(|field| size_of(field, compress)).sum::<usize>(),
         Wire::Numbers(numbers) => 1 + varint(numbers.len()) + 9 * numbers.len(),
+        // (a hole in an array counts as nil does, a byte: 998 functions are one byte over, loopback/remote_table_edges.luau)
         Wire::Table(entries) => {
             1 + varint(entries.len())
                 + entries

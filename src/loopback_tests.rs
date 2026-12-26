@@ -1248,11 +1248,86 @@ return {
     assert!(has(&lines, "client print: client got nil [1 nil 3] [nil 2] 3"), "{lines:?}");
 }
 
+/// What a table's copy over a remote decides, each way: of two number keys of the same text the one the sender's loop meets last, and
+/// neither when that one's value doesn't arrive; each datatype after them in its own place; a subnormal as it is; and a byte for each
+/// value of an array that doesn't arrive, over an UnreliableRemoteEvent's 1,000 (Roblox 0.751, a server and its client alike:
+/// tools/parity/probes/loopback/remote_table_edges.luau).
+#[test]
+fn a_tables_values_cross_remotes_in_their_own_places() {
+    let summary = run_pair(
+        "remote-table-edges",
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+local function Name(Value)
+	return if typeof(Value) == "Color3" then `C{math.round(Value.R * 10)}` elseif typeof(Value) == "UDim" then `U{Value.Offset}` else tostring(Value)
+end
+local function C(Number) return Color3.new(Number / 10, 0, 0) end
+-- (the values under the key met first and the one met last)
+local function Two(First, Last)
+	local Keys = {}
+	for Key in { [1.2] = true, [1.8] = true } do table.insert(Keys, Key) end
+	return { [Keys[1]] = First, [Keys[2]] = Last }
+end
+local function Send(Fire, Loose)
+	Fire("datatypes", { Two(C(1), C(2)), C(3), UDim.new(0, 4) })
+	Fire("lost first", { Two(SharedTable.new(), C(2)), C(3), UDim.new(0, 4) })
+	Fire("lost last", { Two(C(1), print), C(3), UDim.new(0, 4) })
+	Fire("lost last object", { Two(C(1), RaycastParams.new()), C(3), UDim.new(0, 4) })
+	local Sub = { 5e-324, x = nil }
+	Fire("subnormal", { Sub, { s = 5e-324 }, 5e-324 })
+	Loose(table.create(997, print))
+	Loose(table.create(998, print))
+end
+local function Got(Case, Value)
+	if Case == "subnormal" then
+		print("got", Case, Value[1][1] == 5e-324, Value[2].s == 5e-324, Value[3] > 0)
+	else
+		print("got", Case, Name(Value[1]["1"]), Name(Value[2]), Name(Value[3]))
+	end
+end
+return {
+	Server = function(Context)
+		local Remote, Loose = Instance.new("RemoteEvent"), Instance.new("UnreliableRemoteEvent")
+		Remote.Name, Loose.Name = "Edges", "Loose"
+		Loose.OnServerEvent:Connect(function() print("got an array") end)
+		Remote.OnServerEvent:Connect(function(Player, Case, Value)
+			Got(Case, Value)
+			if Case == "subnormal" then
+				Send(function(...) Remote:FireClient(Player, ...) end, function(...) Loose:FireClient(Player, ...) end)
+			end
+		end)
+		Loose.Parent, Remote.Parent = Storage, Storage
+	end,
+	Client = function(Context)
+		local Loose, Remote = Storage:WaitForChild("Loose"), Storage:WaitForChild("Edges")
+		Loose.OnClientEvent:Connect(function() print("got an array") end)
+		Remote.OnClientEvent:Connect(Got)
+		Send(function(...) Remote:FireServer(...) end, function(...) Loose:FireServer(...) end)
+		for _ = 1, 15 do task.wait() end
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:#?}");
+    for side in ["server", "client"] {
+        for got in ["datatypes C2 C3 U4", "lost first C2 C3 U4", "lost last nil C3 U4", "lost last object nil C3 U4", "subnormal true true true"] {
+            assert!(has(&lines, &format!("{side} print: got {got}")), "{side}: {got}\n{lines:#?}");
+        }
+        assert_eq!(lines.iter().filter(|line| line.as_str() == format!("{side} print: got an array")).count(), 1, "{side}\n{lines:#?}");
+        assert!(lines.iter().any(|line| line.starts_with(side) && line.contains("Payload went over by: 1 bytes")), "{side}\n{lines:#?}");
+    }
+}
+
 /// Colliding numeric/string dictionary keys with nested datatypes, non-sendable userdata (`SharedTable`,
 /// `RaycastParams`), and fast-path tables are sent as separate arguments so each table is captured
-/// independently, keeping sibling and tail objects aligned, avoiding shadowing sendable entries in either
-/// key order (matching `wire.rs`, not yet measured in Studio), pruning unsupported values before
-/// `UnreliableRemoteEvent`'s 1000-byte check, and invoking key `__tostring` once, each way.
+/// independently, keeping sibling and tail objects aligned, leaving no entry for keys of the same text when the
+/// last of them holds an unsupported value (tools/parity/probes/loopback/remote_table_edges.luau), pruning a
+/// dictionary's unsupported values before `UnreliableRemoteEvent`'s 1000-byte check, and invoking key
+/// `__tostring` once, each way.
 #[test]
 fn remote_tables_preserve_object_alignment_and_prune_unsupported_values_each_way() {
     let summary = run_pair(
@@ -1268,7 +1343,7 @@ local function Send(Reliable, Unreliable, Player)
 	local A2 = { { [2] = Color3.new(0, 0, 1), ["2"] = CFrame.new(1, 2, 3) }, CFrame.new(3, 4, 5) }
 	local A3 = { { [1.2] = { Color3.new(1, 0, 0) }, [1.8] = 42 }, BrickColor.new("Really red") }
 	local A4 = { { [1.8] = { Color3.new(0, 1, 0) }, [1.2] = 99 }, BrickColor.new("Really red") }
-	-- Keeping "keepA"/"keepB" when a colliding key holds a non-sendable value follows wire.rs (not yet measured in Studio).
+	-- (A5 to A8 and A10's third: the last of the two keys, as they are written, holds what doesn't arrive, and no entry does)
 	local A5 = { { [1.2] = "keepA", [1.8] = SharedTable.new({ x = 1 }) }, Enum.Material.Wood }
 	local A6 = { { [1.8] = "keepB", [1.2] = SharedTable.new({ x = 2 }) }, Enum.Material.Wood }
 	local A7 = { { [1.2] = Color3.new(1, 0, 0), [1.8] = RaycastParams.new() }, CFrame.new(3, 4, 5) }
@@ -1278,15 +1353,12 @@ local function Send(Reliable, Unreliable, Player)
 	local Single1 = { { SharedTable.new() }, { [Key1] = 1 }, Enum.Material.Wood }
 	local Single2 = { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [Key2] = 1 }, Enum.Material.Wood }
 	local EmptyDict = { [string.rep("x", 995)] = SharedTable.new({ a = 1 }) }
-	local EmptyArray = table.create(1000, SharedTable.new({ b = 2 }))
 	if Player then
 		Reliable:FireClient(Player, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") }, Single1, Single2)
 		Unreliable:FireClient(Player, "dict", EmptyDict)
-		Unreliable:FireClient(Player, "array", EmptyArray)
 	else
 		Reliable:FireServer(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Enum.Material.Wood, CFrame.new(3, 4, 5), { BrickColor.new("Really red") }, Single1, Single2)
 		Unreliable:FireServer("dict", EmptyDict)
-		Unreliable:FireServer("array", EmptyArray)
 	end
 	print("tostring", Hits)
 end
@@ -1295,12 +1367,12 @@ local function Check(Side, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, Wood, Cf, Br
 	assert((A2[1]["2"] == Color3.new(0, 0, 1) or A2[1]["2"] == CFrame.new(1, 2, 3)) and A2[2] == CFrame.new(3, 4, 5))
 	assert((A3[1]["1"] == 42 or (type(A3[1]["1"]) == "table" and A3[1]["1"][1] == Color3.new(1, 0, 0))) and A3[2] == BrickColor.new("Really red"))
 	assert((A4[1]["1"] == 99 or (type(A4[1]["1"]) == "table" and A4[1]["1"][1] == Color3.new(0, 1, 0))) and A4[2] == BrickColor.new("Really red"))
-	assert(A5[1]["1"] == "keepA" and A5[2] == Enum.Material.Wood)
-	assert(A6[1]["1"] == "keepB" and A6[2] == Enum.Material.Wood)
-	assert(A7[1]["1"] == Color3.new(1, 0, 0) and A7[2] == CFrame.new(3, 4, 5))
-	assert(A8[1]["1"] == Color3.new(0, 1, 0) and A8[2] == CFrame.new(3, 4, 5))
+	assert(A5[1]["1"] == nil and A5[2] == Enum.Material.Wood)
+	assert(A6[1]["1"] == nil and A6[2] == Enum.Material.Wood)
+	assert(A7[1]["1"] == nil and A7[2] == CFrame.new(3, 4, 5))
+	assert(A8[1]["1"] == nil and A8[2] == CFrame.new(3, 4, 5))
 	assert(A9[1] == Color3.new(1, 0, 0) and A9[2] == nil and A9[3] == nil and A9[4] == Enum.Material.Wood)
-	assert(A10[1]["42"] == CFrame.new(7, 8, 9) and (A10[2]["1"] == "a" or A10[2]["1"] == "b") and A10[3]["1"] == Color3.new(1, 0, 0) and A10[4] == Enum.Material.Wood)
+	assert(A10[1]["42"] == CFrame.new(7, 8, 9) and (A10[2]["1"] == "a" or A10[2]["1"] == "b") and A10[3]["1"] == nil and A10[4] == Enum.Material.Wood)
 	assert(Wood == Enum.Material.Wood and Cf == CFrame.new(3, 4, 5) and Brick[1] == BrickColor.new("Really red"))
 	assert(next(Single1[1]) == nil and Single1[2]["<Table> (k1)"] == 1 and Single1[3] == Enum.Material.Wood)
 	assert(typeof(Single2[1]["1"]) == "Color3" and Single2[2]["<Table> (k2)"] == 1 and Single2[3] == Enum.Material.Wood)
@@ -1346,11 +1418,9 @@ return {
         "client print: tostring 2",
         "server print: server reliable ok",
         "server print: server unreliable dict true",
-        "server print: server unreliable array true",
         "server print: tostring 2",
         "client print: client reliable ok",
         "client print: client unreliable dict true",
-        "client print: client unreliable array true",
     ] {
         assert!(has(&lines, wanted), "{wanted}: {lines:?}");
     }
