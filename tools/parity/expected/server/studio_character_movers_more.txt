@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 14 of 14 lines all 2 sessions print alike; recording automation/server/studio_character_movers_more/2026-12-27-235505-144f45
+# captured: 2026-12-26
+jump with a BodyForce of 0 weights up, height after ticks: 8 1.70, 16 3.20, 32 5.50, 60 7.40
+jump with a BodyForce of 0.8 weights up, height after ticks: 8 1.70, 16 3.50, 32 6.70, 60 12.00
+jump with a BodyForce of 1.1 weights up, height after ticks: 8 1.80, 16 3.60, 32 7.20, 60 13.90
+jump with a BodyForce of 1.5 weights up, height after ticks: 8 1.80, 16 3.70, 32 7.90, 60 16.30
+jump with a BodyForce of 3 weights up, height after ticks: 8 2.00, 16 4.40, 32 10.40, 60 25.30
+R6, VectorForce of 3.5 weights down: Running height -0.23
+R6, HipHeight 2, VectorForce of 3.5 weights down: Running height -0.23
+R15, VectorForce of 3.5 weights down: Running height -0.23
+R15, HipHeight 4, VectorForce of 3.5 weights down: Running height -0.23
+density 0.7, BodyForce of 12500 sideways, speed after ticks: 8 12.00, 24 35.40
+density 1.4, BodyForce of 20000 sideways, speed after ticks: 8 2.50, 24 2.50
+density 1.4, BodyForce of 50000 sideways, speed after ticks: 8 24.10, 24 70.70
+WalkSpeed 24: Running speed 24.00
+WalkSpeed 24, held weakly: Running speed 23.44

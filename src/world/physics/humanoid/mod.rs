@@ -91,9 +91,9 @@ use crate::world::physics::humanoid::in_services::RigInServices as _;
 use crate::world::physics::humanoid::translation::in_services::GroupsInServices as _;
 use crate::world::physics::terrain::in_motion::GroundInMotion as _;
 
-/// What other sources' rows do to a body ([`Motors::pushed`])
+/// What other sources' rows do to a body ([`Motors::acted`])
 #[derive(Clone, Copy, Default)]
-struct Push {
+struct Acted {
     /// The impulse of its BodyForces and BodyThrusts
     body_force: Vec3,
     /// Whether a constraint is solved on it: not the legacy movers, and not a force of its own size, as a VectorForce's
@@ -109,7 +109,7 @@ struct Motors {
     uses: Vec<(u64, u8)>,
     // The bodies an earlier source's rows act on this emission (a mover's, a constraint's), by generation. One a row only refers to
     // (its Jacobian zero: Attachment1's body where the reaction is off) is not.
-    pushed: Vec<(u64, Push)>,
+    acted: Vec<(u64, Acted)>,
     generation: u64,
 }
 
@@ -175,17 +175,20 @@ impl rows::Source for Motors {
         let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, pushes, .. } = &mut *controls;
         let mut last = (None, None);
         for row in rows.iter() {
+            // (the solver leaves such a row out, a BodyThrust's whose Location is not a number: it pushes nobody, where Studio's sends the
+            // character to a place that is no number and kills it)
+            if !row.valid() { continue; }
             if row.mechanism != last.0 { last = (row.mechanism, row.mechanism.and_then(|id| step.state.dom.get(id)).map(|i| i.class)); }
             let force = row.min_impulse == row.max_impulse;
             let body_force = force && last.1.is_some_and(|class| class == names.body_force || class == names.body_thrust);
             let solved = !force && last.1.is_some_and(|class| !names.body_movers.contains(&class));
             for (body, end) in row.bodies.into_iter().zip(&row.jacobian) {
                 if end.linear == Vec3::ZERO && end.angular == Vec3::ZERO { continue; }
-                if self.pushed.len() <= body { self.pushed.resize(body + 1, (0, Push::default())); }
-                if self.pushed[body].0 != self.generation { self.pushed[body] = (self.generation, Push::default()); }
-                let push = &mut self.pushed[body].1;
-                if body_force { push.body_force += end.linear * row.max_impulse; }
-                push.solved |= solved;
+                if self.acted.len() <= body { self.acted.resize(body + 1, (0, Acted::default())); }
+                if self.acted[body].0 != self.generation { self.acted[body] = (self.generation, Acted::default()); }
+                let acted = &mut self.acted[body].1;
+                if body_force { acted.body_force += end.linear * row.max_impulse; }
+                acted.solved |= solved;
             }
         }
         let trial = translation.enabled && translation.prepare(step, activity, slots, rigs);
@@ -215,8 +218,8 @@ impl rows::Source for Motors {
             // along, and an AlignOrientation turns it whatever AutoRotate says: the Humanoid's own forces are the ones it would use
             // alone, and the mover's come on top (Studio 0.751, a play test's client and server alike:
             // tools/parity/probes/studio_character_movers.luau).
-            let pushed = self.pushed.get(body).filter(|p| p.0 == self.generation).map(|p| p.1);
-            let fixed = incoming.is_some() || pushed.is_some();
+            let acted = self.acted.get(body).filter(|a| a.0 == self.generation).map(|a| a.1);
+            let fixed = incoming.is_some() || acted.is_some();
             let (drive_v, drive_spin) = if incoming.is_some() { step.drive_velocities(body) } else { (v, spin) };
             let reach = drive.material_reach(true).max(drive.clearance);
             r.parts_frame = Some(step.state.sched.frame);
@@ -308,21 +311,25 @@ impl rows::Source for Motors {
             // loose platform that is awake, whatever its mass, it does see each tick, and the platform bears the Humanoid's own force
             // alone. Asleep, a loose platform is like an anchored one. Off its feet it sees each tick too, and counts no BodyForce.
             // (Studio 0.751, a play test's client and server: tools/parity/probes/studio_character_movers.luau)
-            let held = pushed.is_some() && incoming.is_none() && drive.driven() && !r.launch_pending && !matches!(drive.state, JUMPING | CLIMBING) && !r.swims();
-            let push = pushed.unwrap_or_default();
+            let held = acted.is_some() && incoming.is_none() && drive.driven() && !r.launch_pending && !matches!(drive.state, JUMPING | CLIMBING) && !r.swims();
+            let acted = acted.unwrap_or_default();
             let ground = floor.filter(|_| sensed && drive.can_support);
             let traction = floor.filter(|_| sensed && (drive.state == RUNNING || ground.is_some()));
-            let body_force = traction.map_or(Vec3::ZERO, |_| push.body_force * step.inverse_mass(body));
-            let single = push.solved || traction.is_none() || ground.is_some() && lift > motion::PAIRED_SAG
+            let body_force = traction.map_or(Vec3::ZERO, |_| acted.body_force * step.inverse_mass(body));
+            // (and a walk that asks for 21 studs/s or more goes tick by tick, as it does alone: 1,000 N hold one of 24 to 23.44, not 23.18)
+            let single = acted.solved || traction.is_none() || ground.is_some() && lift > motion::PAIRED_SAG
+                || drive.walk.velocity(drive.speed).length() >= translation::FINE_SPEED
                 || floor.is_some_and(|s| step.awake(s.body) && step.inverse_mass(s.body) != 0.0);
             // (its second half is for the very next tick: asleep, seated or let go in between, the rider starts another)
             let half = r.pushed_pair.take().filter(|half| !single && half.0 == step.fine_tick()).map(|half| half.1);
+            // (above its standing height a character in the air falls, on its way up and down alike: the pull was measured on ones that stand)
+            let height = ground.map(|_| lift).filter(|&lift| lift >= -motion::SUPPORT_SLOP || drive.state != FREEFALL);
             let pushed_change = held.then(|| half.unwrap_or_else(|| {
                 let normal = traction.map_or(Vec3::Y, |s| r.walk_plane.map_or(s.normal, |p| p.normal));
                 let flat = motion::walk_velocity(drive.walk, drive.speed, normal, drive.slope_cos).with_y(0.0);
                 let acceleration = traction.map_or(motion::AIR_ACCELERATION, |s| motion::traction(s.friction, step.inverse_mass(body).recip()));
                 let start = if traction.is_some() { r.relative } else { v };
-                let pair = motion::pushed_change(start, flat, acceleration, ground.is_some().then_some(lift), drive.clearance, drive.gravity, body_force, if single { 1 } else { 2 }, step.dt);
+                let pair = motion::pushed_change(start, flat, acceleration, height, drive.clearance, drive.gravity, body_force, if single { 1 } else { 2 }, step.dt);
                 r.pushed_pair = (!single).then_some((step.fine_tick() + 1, pair));
                 pair
             }));
@@ -668,7 +675,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
             Ok(crate::lua::values([crate::lua::convert::to_lua(lua, engine, &frame::vector_value(v))?]))
         }));
     }
-    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), pushed: Vec::new(), generation: 0 });
+    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), acted: Vec::new(), generation: 0 });
     let properties: Vec<_> = ["RigType", "HipHeight", "WalkSpeed", "AutoRotate", "MaxSlopeAngle",
         "UseJumpPower", "JumpPower", "JumpHeight", "Gravity"].iter().filter_map(|s| engine.reflection.name_id(s)).collect();
     let gravity = controls.borrow().names.gravity;

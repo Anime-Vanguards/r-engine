@@ -1,0 +1,9 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 6 of 8 lines all 3 sessions print alike; recording automation/paired/studio_character_pairs/2026-12-27-000200-203236
+# captured: 2026-12-27
+server: a copy on the server pushed sideways: speed 2.35
+server: a copy on the server pushed up: height 0.10
+server: the player's character held by the server pushed sideways: speed 2.35
+client: the player's own character pushed sideways: speed 2.35
+client: a copy on the client pushed sideways: speed 2.35
+client: a copy on the client pushed up: height 0.10

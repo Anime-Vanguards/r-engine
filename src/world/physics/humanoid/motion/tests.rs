@@ -78,7 +78,8 @@ fn humanoid_motion_matches_the_measured_inputs_and_velocities() {
 
 /// Studio's heights after 8, 16, 24, 32 and 56 ticks from the header of tools/parity/probes/studio_character_movers.luau, for a
 /// VectorForce and a BodyForce of so many weights up. The position goes by the speed at the end of a pair here, as Studio's. The rest is
-/// from the same play tests: heights under a push down, and speeds sideways.
+/// from the same play tests: heights under a push down, and speeds sideways. Studio's numbers are rounded to 0.001, and the
+/// heights are the difference of two: 0.0011 off at the most, and twice that for the speeds past the grip, whose mass of 11.9 is rounded too.
 #[test]
 fn a_pushed_humanoid_rises_and_slides_as_far_as_studios() {
     let (h, g, still) = (1.0_f32 / 240.0, 196.2_f32, Vec3::ZERO);
@@ -148,4 +149,11 @@ fn a_pushed_humanoid_rises_and_slides_as_far_as_studios() {
             assert!((speed - studio).abs() < 0.0021, "{body} {force} after {pairs} pairs: {speed}, Studio {studio}");
         }
     }
+}
+
+/// A place file can hold a negative friction: such feet have no grip, and don't push away from where they should go.
+#[test]
+fn feet_with_a_negative_friction_give_nothing() {
+    let speed = Vec3::X * 3.0;
+    assert_eq!(drive_speed(speed, Vec3::ZERO, -500.0, 1.0 / 240.0), speed);
 }

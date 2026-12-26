@@ -130,9 +130,6 @@ impl Rider {
         }
         let tick = step.fine_tick();
         let starts_pair = step.starts_translation_pair(body);
-        // At WalkSpeed 21 the axis and diagonal goals reached 21, while the
-        // normalized 26.565-degree goal rounded below it (walking-rate-endpoints).
-        const FINE_SPEED: f32 = 21.0;
         // Going up steps of 0.3 to 2 studs at 16 studs/s, pairs held up to 5.26 studs/s of rise. The frames that began at 7.41 or
         // more had single advances, for at least 48 ticks.
         const FINE_RISE: f32 = 7.0;
@@ -169,6 +166,12 @@ impl Rider {
         (pose.pos.y, Some(true))
     }
 }
+
+/// The walk, in studs/s, from which a rider moves tick by tick. At WalkSpeed 21 the axis and diagonal goals reached 21, while the
+/// normalized 26.565-degree goal rounded below it (walking-rate-endpoints). One a mover holds back goes by it as well
+/// (tools/parity/probes/studio_character_movers_more.luau).
+#[doc(hidden)]
+pub const FINE_SPEED: f32 = 21.0;
 
 /// Whether the frame that starts at `next` ends on a whole pair.
 #[doc(hidden)]

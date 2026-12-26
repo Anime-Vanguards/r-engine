@@ -44,6 +44,7 @@ impl ControllersInMotion for Controllers {
                     r.onset = r.lowering.is_some() || drive.clearance > previous.clearance && r.support_speed.is_some();
                 } else { r.onset = false; }
                 r.pair_speed = None;
+                if previous.root != drive.root { r.pushed_pair = None; }
                 if previous.state != drive.state || previous.root != drive.root {
                     r.change_state(drive.state);
                 }

@@ -3318,3 +3318,71 @@ fn a_player_on_touch_controls_jumps_over_what_it_walks_into() {
         run(&lua, &engine, &format!("{RIG}\nlocal mine, auto, height, wanted = {mine}, {auto}, {height}, {wanted}\nframes(75)\n{case}"));
     }
 }
+
+/// The Humanoid pulls a character back that a BodyForce lifts off its feet, and lets one go that jumped.
+#[test]
+fn humanoid_jumps_away_under_a_body_force_that_doesnt_lift_it() {
+    check(RunContext::Server, r#"
+        local push = Instance.new("BodyForce")
+        push.Force = Vector3.yAxis * root.AssemblyMass * workspace.Gravity * 1.5
+        push.Parent = root
+        frames(60)
+        local from = root.Position.Y
+        assert(from < 3.1, `standing: {from}`)
+        h.Jump = true
+        local rise = 0
+        for _ = 1, 60 do
+            frames(1)
+            rise = math.max(rise, root.Position.Y - from)
+        end
+        assert(rise > 5, `rose {rise} studs`)
+    "#);
+}
+
+/// A BodyThrust whose Location is not a number pushes nobody, so the Humanoid holds against nothing.
+#[test]
+fn humanoid_ignores_a_push_the_solver_leaves_out() {
+    check(RunContext::Server, r#"
+        for _, weights in { 10, -10 } do
+            local from = root.Position.Y
+            local thrust = Instance.new("BodyThrust")
+            thrust.Force, thrust.Location = Vector3.yAxis * root.AssemblyMass * workspace.Gravity * weights, Vector3.new(0 / 0, 0, 0)
+            assert(thrust.Location.X ~= thrust.Location.X, "the Location is a number")
+            thrust.Parent = root
+            for _ = 1, 30 do
+                frames(1)
+                assert(math.abs(root.Position.Y - from) < 1e-3, `{weights} weights: from {from} to {root.Position.Y}`)
+            end
+            thrust:Destroy()
+        end
+    "#);
+}
+
+/// The second half of a pair is for the root it was worked out for: a part that becomes the root starts with a pair of its own.
+#[test]
+fn humanoid_forgets_half_a_pair_of_another_root() {
+    let speeds = [80, 81].map(|pushed| {
+        let (engine, lua) = scene(RunContext::Server);
+        run(&lua, &engine, &format!(r#"{RIG}
+            local spare = part(model, "Spare", Vector3.new(2, 2, 1), Vector3.new(0, 3, 20), false)
+            spare.Anchored = true
+            frames(20)
+            for _, to in {{ root, spare }} do
+                local push = Instance.new("VectorForce")
+                push.Attachment0, push.ApplyAtCenterOfMass, push.RelativeTo = Instance.new("Attachment", to), true, Enum.ActuatorRelativeTo.World
+                push.Force, push.Parent = Vector3.new(3000, 0, 0), to
+            end
+            shared.swap = function()
+                root.Name, spare.Name, spare.Anchored = "Old", "HumanoidRootPart", false
+                assert(h.RootPart == spare, "the root is " .. tostring(h.RootPart))
+            end
+            shared.speed = function() return spare.AssemblyLinearVelocity.X end
+        "#));
+        let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+        for _ in 0..pushed { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
+        shared.get::<mlua::Function>("swap").unwrap().call::<()>(()).unwrap();
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
+        shared.get::<mlua::Function>("speed").unwrap().call::<f64>(()).unwrap()
+    });
+    assert!(speeds[0] > 0.5 && (speeds[0] - speeds[1]).abs() < 1e-4, "{speeds:?}");
+}

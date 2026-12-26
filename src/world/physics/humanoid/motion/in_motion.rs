@@ -48,14 +48,14 @@ pub fn drive_speed(current: Vec3, target: Vec3, acceleration: f32, dt: f32) -> V
 }
 
 /// What the feet give toward a speed `error` away, and against the velocity a BodyForce gives in the same tick: no more than their grip
-/// has for both together.
+/// has for both together. (A place file can hold a negative friction: no grip, not one that pushes away.)
 fn drive_change(error: Vec3, body_force: Vec3, acceleration: f32, dt: f32) -> Vec3 {
-    (error * (150.0 * dt).min(1.0) - body_force).clamp_length_max(acceleration * dt)
+    (error * (150.0 * dt).min(1.0) - body_force).clamp_length_max((acceleration * dt).max(0.0))
 }
 
 /// How far below its height (in studs) a pushed character still gets two ticks at once: a VectorForce of 2.2 weights down holds it 0.19
 /// below in pairs, from 2.5 on it goes tick by tick once it is 0.20 to 0.21 down, and 10 weights hold it at 0.65, not the 0.85 of pairs
-/// (Studio 0.751, tools/parity/probes/studio_character_movers.luau).
+/// (Studio 0.751, tools/parity/probes/studio_character_movers.luau). A fit at one standing height, 3 studs, and one mass, 11.9.
 pub(crate) const PAIRED_SAG: f32 = 0.2;
 
 /// The velocity change a Humanoid gives in each of two ticks while a mover acts on its character (mod.rs `held`): the mean of the two
