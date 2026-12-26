@@ -235,6 +235,13 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
             Value::String(uri) => Cast::Value(Value::Content(Rc::new(ContentValue::Uri(uri.clone())))),
             _ => Cast::Failed(failed(value, "Content")),
         },
+        ScriptType::Vector3 => match value {
+            Value::Vector3(v) => {
+                let [x, y, z] = info.limits.direction([v.x, v.y, v.z]);
+                Cast::Value(Value::Vector3(rbx_dom_weak::types::Vector3::new(x, y, z)))
+            }
+            _ => Cast::Failed(failed(value, info.cast_type())),
+        },
         ScriptType::Instance => Cast::Failed(failed(value, "Object")),
         ScriptType::Any | ScriptType::Other => Cast::Value(value.clone()),
         kind => {
@@ -242,7 +249,6 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
                 (kind, value),
                 (ScriptType::UDim2, Value::UDim2(_))
                     | (ScriptType::UDim, Value::UDim(_))
-                    | (ScriptType::Vector3, Value::Vector3(_))
                     | (ScriptType::Rect, Value::Rect(_))
                     | (ScriptType::NumberRange, Value::NumberRange(_))
                     | (ScriptType::NumberSequence, Value::NumberSequence(_))

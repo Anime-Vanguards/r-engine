@@ -1,0 +1,39 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two takes agree, recording light_direction-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+new -1 -1 -1 false
+write 0 0 0 -> -1 -1 -1 false
+write 1e-30 0 0 -> -1 -1 -1 false
+write 0.00100000005 0 0 -> -1 -1 -1 false
+write 0.00300000003 0 0 -> -1 -1 -1 false
+write 0.00310000009 0 0 -> -1 -1 -1 false
+write 0.00319999992 0 0 -> 0.00319999992 0 0 true
+write 0 -0.00310000009 0 -> -1 -1 -1 false
+write 0 -0.00319999992 0 -> 0 -0.00319999992 0 true
+write 0 0 0.00310000009 -> -1 -1 -1 false
+write 0 0 0.00319999992 -> 0 0 0.00319999992 true
+write 0.00179999997 0.00179999997 0.00179999997 -> -1 -1 -1 false
+write 0.00190000003 0.00190000003 0.00190000003 -> 0.00190000003 0.00190000003 0.00190000003 true
+write 0.00200000009 0.00200000009 0 -> -1 -1 -1 false
+write 0.00300000003 0.00200000009 0 -> 0.00300000003 0.00200000009 0 true
+write 1 0 0 -> 1 0 0 true
+write 5 -3 2 -> 5 -3 2 true
+write 1.00000002e+30 0 0 -> 1.00000002e+30 0 0 true
+write nan 0 0 -> nan 0 0 true
+write 0 nan 1 -> 0 nan 1 true
+write inf 0 0 -> inf 0 0 true
+write -inf 0 inf -> -inf 0 inf true
+least along 1 0 0 is 0.00316229369 0 0 squared 1.0000101412888963e-05
+least along 0 1 0 is 0 0.00316229369 0 squared 1.0000101412888963e-05
+least along -0 -0 -1 is -0 -0 -0.00316229369 squared 1.0000101412888963e-05
+least along 1 1 0 is 0.00223607919 0.00223607919 0 squared 1.0000100303903772e-05
+least along 1 1 1 is 0.00182575115 0.00182575115 0.00182575115 squared 1.0000101836484733e-05
+least along 1 2 3 is 0.000845158531 0.00169031706 0.00253547565 squared 1.0000101487279398e-05
+fires 0 0 0 | LightDirection signal
+fires 0 0 0 | 
+fires 0.00100000005 0 0 | 
+fires -1 -1 -1 | 
+fires 0 1 0 | LightDirection signal
+clone 0 1 0 -1 -1 -1
+tween to zero -1 -1 -1
+reset -1 -1 -1
+styled zero -1 -1 -1 -1 -1 -1

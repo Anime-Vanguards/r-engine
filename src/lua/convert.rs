@@ -128,13 +128,15 @@ fn part_size_owner(engine: &Engine, info: &PropertyInfo) -> bool {
 }
 
 /// The Vector3 a Vector3 property stores (BasePart.Size holds each axis from 0.001 to 2048, a not-a-number axis left for
-/// lua/instance.rs size_as_stored, which keeps the part's Size: measured, Studio 0.747, tools/parity/probes/datatype_edges.luau).
+/// lua/instance.rs size_as_stored, which keeps the part's Size: measured, Studio 0.747, tools/parity/probes/datatype_edges.luau;
+/// ViewportFrame.LightDirection one that points somewhere: Limits::direction).
 #[inline]
 #[doc(hidden)]
 pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32) -> Value {
     if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {
         return Value::Vector3(dom::Vector3::new(x.clamp(0.001, 2048.0), y.clamp(0.001, 2048.0), z.clamp(0.001, 2048.0)));
     }
+    let [x, y, z] = info.limits.direction([x, y, z]);
     Value::Vector3(dom::Vector3::new(x, y, z))
 }
 
@@ -436,9 +438,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                     return Ok(Value::NumberRange(number_range_for(info, *v)));
                 }
                 if let Value::Vector3(v) = &converted {
-                    if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {
-                        return Ok(Value::Vector3(dom::Vector3::new(v.x.clamp(0.001, 2048.0), v.y.clamp(0.001, 2048.0), v.z.clamp(0.001, 2048.0))));
-                    }
+                    return Ok(vector3_for(engine, info, v.x, v.y, v.z));
                 }
                 return Ok(converted);
             }
