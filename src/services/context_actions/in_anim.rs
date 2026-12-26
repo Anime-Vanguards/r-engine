@@ -4,7 +4,7 @@ use super::*;
 use mlua::prelude::*;
 
 /// A number rounded half away from zero to a 32-bit int (non-finite or out-of-range values become -2147483648).
-/// Shared by `ContextActionService:BindActionAtPriority` and `RunService:BindToRenderStep` (Roblox 0.751).
+/// What an int parameter makes of it (Roblox 0.751).
 #[inline]
 #[doc(hidden)]
 pub fn round_int(number: f64) -> i32 {
@@ -12,7 +12,8 @@ pub fn round_int(number: f64) -> i32 {
     if (-2147483648.0..=2147483647.0).contains(&whole) { whole as i32 } else { i32::MIN }
 }
 
-/// The priority: a number rounded half away from zero (one an int cannot hold is -2147483648), the text of one, or a bool
+/// A priority, an int parameter: a number rounded half away from zero (one an int cannot hold, 0/0 too, is -2147483648), the text of
+/// one, or a bool (RunService's bindings alike: tools/parity/probes/render_step_priority.luau, step_binding_priority.luau)
 #[doc(hidden)]
 pub fn int_argument(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> Result<i32, Flow> {
     let number = match value {

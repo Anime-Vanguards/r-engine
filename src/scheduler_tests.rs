@@ -10,6 +10,8 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
+use r_engine::world::physics::terrain::RangesInMotion as _;
+#[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
@@ -1065,4 +1067,43 @@ fn a_render_event_connected_in_a_bindings_deferred_thread_waits_a_step() {
         other => panic!("{other:?}"),
     };
     assert_eq!(log.join(" "), "there1 RenderStepped2 PreRender2 there2");
+}
+
+/// The priority of a render step's, simulation's or animation's binding is an int's: rounded half away from zero, -2147483648 for one
+/// that an int cannot hold, 1 for true (Roblox 0.751: tools/parity/probes/render_step_priority.luau, step_binding_priority.luau).
+#[test]
+fn a_bindings_priority_is_rounded_to_an_int() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    run(
+        &lua,
+        &engine,
+        r#"
+        local RunService = game:GetService("RunService")
+        _G.Orders = {}
+        for Kind, Name in { "BindToRenderStep", "BindToSimulation", "BindToAnimation" } do
+            _G.Orders[Kind] = {}
+            for Index, Priority in { 2147483647, math.huge, 2, 1.9, 1, 1.4, 0, 0.5, true, -1, -0.5, -2, -1.9, -2147483647, 0 / 0, 2 ^ 31, "1.9" } do
+                local function Run() table.insert(_G.Orders[Kind], if Priority ~= Priority then "nan" else tostring(Priority)) end
+                if Kind == 1 then
+                    RunService:BindToRenderStep(tostring(Index), Priority, Run)
+                else
+                    RunService[Name](RunService, Run, Enum.StepFrequency.Hz60, Priority)
+                end
+            end
+        end
+        "#,
+    );
+    for _ in 0..2 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    }
+    let LuaValue::Table(orders) = global(&engine, "Orders") else { panic!("no orders") };
+    for kind in 1..=3 {
+        // (the first step that ran the 17)
+        let order: Vec<String> = orders.get::<LuaTable>(kind).unwrap().sequence_values::<String>().map(Result::unwrap).take(17).collect();
+        let order = order.join(" ");
+        assert_eq!(order, "inf nan 2147483648 -2147483647 -2 -1.9 -1 -0.5 0 1 1.4 0.5 true 2 1.9 1.9 2147483647", "binding {kind}");
+    }
 }

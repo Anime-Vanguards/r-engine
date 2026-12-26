@@ -809,7 +809,7 @@ pub struct StepBinding {
     #[doc(hidden)]
     pub every: u32,
     #[doc(hidden)]
-    pub priority: f64,
+    pub priority: i32,
     #[doc(hidden)]
     pub sequence: u64,
     /// The thread that bound it, as a render step's ([`RenderStep`])

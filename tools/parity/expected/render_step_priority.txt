@@ -1,0 +1,21 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 19 of 19 lines all 2 sessions print alike; recording automation/client/render_step_priority/2026-12-25-111453-34b5a5
+# captured: 2026-12-25
+0/0: as -2147483648
+-(0/0): as -2147483648
+math.huge: as -2147483648
+-math.huge: as -2147483648
+2^31: as -2147483648
+2^31 - 0.5: as -2147483648
+-2^31 - 1: as -2147483648
+2^32 + 1: as -2147483648
+2^63: as -2147483648
+1e300: as -2147483648
+1.9: as 2
+-1.9: as -2
+1.5: as 2
+1.4: as 1
+0.5: as 1
+-0.5: as -1
+-1.5: as -2
+1: as 1
+'1.9': as 2

@@ -1,0 +1,47 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 45 of 45 lines all 2 sessions print alike; recording automation/client/step_binding_priority/2026-12-25-114840-839992
+# captured: 2026-12-25
+BindToSimulation, 0/0: as -2147483648
+BindToSimulation, -(0/0): as -2147483648
+BindToSimulation, math.huge: as -2147483648
+BindToSimulation, -math.huge: as -2147483648
+BindToSimulation, 2^31: as -2147483648
+BindToSimulation, 2^31 - 0.5: as -2147483648
+BindToSimulation, -2^31 - 1: as -2147483648
+BindToSimulation, 2^32 + 1: as -2147483648
+BindToSimulation, 2^63: as -2147483648
+BindToSimulation, 1e300: as -2147483648
+BindToSimulation, 1.9: as 2
+BindToSimulation, -1.9: as -2
+BindToSimulation, 1.5: as 2
+BindToSimulation, 1.4: as 1
+BindToSimulation, 0.5: as 1
+BindToSimulation, -0.5: as -1
+BindToSimulation, -1.5: as -2
+BindToSimulation, 1: as 1
+BindToSimulation, '1.9': as 2
+BindToSimulation, nil: as 2000
+BindToAnimation, 0/0: as -2147483648
+BindToAnimation, -(0/0): as -2147483648
+BindToAnimation, math.huge: as -2147483648
+BindToAnimation, -math.huge: as -2147483648
+BindToAnimation, 2^31: as -2147483648
+BindToAnimation, 2^31 - 0.5: as -2147483648
+BindToAnimation, -2^31 - 1: as -2147483648
+BindToAnimation, 2^32 + 1: as -2147483648
+BindToAnimation, 2^63: as -2147483648
+BindToAnimation, 1e300: as -2147483648
+BindToAnimation, 1.9: as 2
+BindToAnimation, -1.9: as -2
+BindToAnimation, 1.5: as 2
+BindToAnimation, 1.4: as 1
+BindToAnimation, 0.5: as 1
+BindToAnimation, -0.5: as -1
+BindToAnimation, -1.5: as -2
+BindToAnimation, 1: as 1
+BindToAnimation, '1.9': as 2
+BindToAnimation, nil: as 2000
+BindToRenderStep, '3': as 3
+BindToRenderStep, '1.9': as 2
+BindToRenderStep, 'x': raises Unable to cast string to int
+BindToRenderStep, true: as 1
+BindToRenderStep, nil: raises Argument 2 missing or nil

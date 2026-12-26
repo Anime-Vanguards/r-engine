@@ -132,17 +132,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let LuaValue::Function(callback) = args.get(3).clone() else {
                 return raise("Argument 3 missing or nil");
             };
-            // (a priority that is no number raises "Unable to cast string to int": measured in a playing client, Studio 0.744,
-            // tools/parity/probes/frame_phases.luau, with "high"; a numeric string is read as its number)
-            let level = match args.get(2) {
-                LuaValue::String(_) => match lua.coerce_number(args.get(2).clone())? {
-                    Some(level) => level,
-                    None => return raise("Unable to cast string to int"),
-                },
-                _ => args.number(2).unwrap_or(0.0),
-            };
-            // (measured on a playing client, Roblox 0.751: rounded half away from zero, non-finite or out of range -> -2147483648)
-            let level = context_actions::round_int(level);
+            // ("3" is 3, true is 1, "high" raises "Unable to cast string to int": tools/parity/probes/render_step_priority.luau,
+            // step_binding_priority.luau, frame_phases.luau)
+            let level = context_actions::int_argument(lua, engine, args.get(2), 2)?;
             // (the name last, as a client casts the arguments from the last: services::cast_strings)
             let name = match args.get(1) {
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
@@ -161,11 +153,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let bindings = step_bindings.clone();
             behaviors.add_method(run_service, n, method(move |lua, engine, _, args| {
                 let priority = match args.get(3) {
-                    LuaValue::Nil => 2000.0,
-                    value => match lua.coerce_number(value.clone())? {
-                        Some(number) => number,
-                        None => return raise(format!("Unable to cast {} to double", cast_name(engine, value))),
-                    },
+                    LuaValue::Nil => 2000,
+                    // (as BindToRenderStep's: step_binding_priority.luau, a client and a server alike)
+                    value => context_actions::int_argument(lua, engine, value, 3)?,
                 };
                 // (no frequency is Hz60, as ReflectionService's DefaultValue and the reference give it; a 0.751.630 client ran it less often)
                 let every = match args.get(2) {
@@ -202,7 +192,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                         (&mut all.simulation, &mut all.simulation_snapshot)
                     };
                     list.push(binding);
-                    crate::sort::by(list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
+                    crate::sort::by(list, |a, b| a.priority.cmp(&b.priority).then(a.sequence.cmp(&b.sequence)));
                     *snap = Rc::from(list.as_slice());
                 }
                 let userdata = lua.create_any_userdata(crate::lua::types::LConnection(connection))?;
