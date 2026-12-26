@@ -841,7 +841,7 @@ const TOPPLES: f32 = 0.7;
 /// it lay tilted (the same probe).
 const STANDS: f32 = 0.9;
 
-/// How much of the world's up the root's is, as it stands at the Humanoid's step: a script's turn after the last simulation counts,
+/// How much of the world's up the root's is, by its CFrame and not its simulated body's, as it stands at the Humanoid's step: a script's turn after the last simulation counts,
 /// before the Humanoid's own torque has righted it, and so does an anchored root's. 1 without a root.
 fn upright(state: &State, names: &Names, root: Option<InstanceId>) -> f32 {
     root.map_or(1.0, |root| frame::affine_of(state.dom.raw_get(root, names.cframe)).matrix3.y_axis.y)

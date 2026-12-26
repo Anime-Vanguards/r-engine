@@ -107,7 +107,6 @@ pub struct Feedback {
     #[doc(hidden)]
     pub spin: f32,
     #[doc(hidden)]
-    #[doc(hidden)]
     pub sampled: bool,
     #[doc(hidden)]
     pub seat: Option<InstanceId>,
