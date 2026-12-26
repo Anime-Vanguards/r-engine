@@ -2967,77 +2967,130 @@ end
 -- HumanoidDescription:GetAccessories / SetAccessories (measured likewise): the description keeps one ordered list of
 -- accessories. A rigid one comes from its type's property (HatAccessory, HairAccessory, FaceAccessory, NeckAccessory,
 -- ShouldersAccessory, FrontAccessory, BackAccessory, WaistAccessory: ids separated by commas, spaces around them dropped, what
--- is no number skipped), and a write of that property takes its type's accessories out and puts the ones it names at the end;
+-- is no number skipped), and a write of that property keeps its type's matching children and appends new ones;
 -- a layered one is kept apart from the properties. GetAccessories(includeRigid) answers new tables, the list in order (the
 -- layered ones alone without includeRigid): AccessoryType, AssetId, IsLayered, Position (0, 0, 0), Rotation (0, 0, 0),
--- Scale (1, 1, 1) unless given, and a layered one's Order and Puffiness (1 unless given). SetAccessories(list, includeRigid)
--- puts the list's accessories in its order: with includeRigid every accessory (each rigid type's property written with its
--- ids, the others ""), else the layered ones alone, after the rigid ones kept. An entry is dropped unless it is a table with an
+-- Scale (1, 1, 1) and a layered one's Order and Puffiness (initially 1). SetAccessories(list, includeRigid)
+-- reuses children in place by id. Omitted transforms and puffiness keep their values. Without includeRigid only layered
+-- entries are processed. An entry is dropped unless it is a table with an
 -- AccessoryType item (not Unknown; a rigid one of the eight rigid types) and a number AssetId (rounded half away from zero). An
 -- entry with a number Order is layered (IsLayered may be left out), one without is rigid, and an IsLayered that says otherwise
--- drops it. A description's list is built from its properties, in the properties' order, when it is first used.
+-- drops it. Saved properties without matching children are read in the properties' order.
 local RigidOrder = { "Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist" }
 local RigidField = { Hat = "HatAccessory", Hair = "HairAccessory", Face = "FaceAccessory", Neck = "NeckAccessory", Shoulder = "ShouldersAccessory", Front = "FrontAccessory", Back = "BackAccessory", Waist = "WaistAccessory" }
+-- A rigid list keeps each numeric id once. Studio keeps no fixed order. Use the written order
+-- (Studio 0.751, client and server, tools/parity/probes/studio_anim_errors.luau).
 local function AccessoryIds(Text)
-	local Ids = {}
+	local Seen, Ids = {}, {}
 	for Part in string.gmatch(tostring(Text or ""), "[^,]+") do
 		local Id = tonumber((string.gsub(Part, "^%s*(.-)%s*$", "%1")))
-		if Id then
+		if Id and not Seen[Id] then
+			Seen[Id] = true
 			table.insert(Ids, Id)
 		end
 	end
 	return Ids
 end
--- A rigid list as a write stores it: each id it names once, joined by commas without spaces, what is no number left out (Studio
--- 0.751 reads "4819740796, 4819740797,4819740796" back as its two ids, a play test's client and server:
--- tools/parity/probes/studio_anim_errors.luau; Studio keeps no fixed order, this one keeps the written order)
-local function AccessoryText(Text)
-	local Seen, Kept = {}, {}
-	for Part in string.gmatch(tostring(Text or ""), "[^,]+") do
-		local Trimmed = string.gsub(Part, "^%s*(.-)%s*$", "%1")
-		local Id = tonumber(Trimmed)
-		if Id and not Seen[Id] then
-			Seen[Id] = true
-			table.insert(Kept, Trimmed)
-		end
+-- Studio 0.751.0.7511605 (docs/engine.md, #218): these entries are AccessoryDescription children. The same
+-- child keeps its place and transform across writes that keep its id. Clone copies the children, including layered ones.
+local function AccessoryTable(Child)
+	local Entry = {
+		AssetId = Child.AssetId, AccessoryType = Child.AccessoryType, IsLayered = Child.IsLayered,
+		Position = Child.Position, Rotation = Child.Rotation, Scale = Child.Scale,
+	}
+	if Entry.IsLayered then
+		Entry.Order, Entry.Puffiness = Child.Order, Child.Puffiness
 	end
-	return table.concat(Kept, ",")
-end
-local function TakeRigid(Found, Type, Text)
-	local Kept = {}
-	for _, Entry in Found.Accessories do
-		if Entry.Layered or Entry.Type ~= Type then
-			table.insert(Kept, Entry)
-		end
-	end
-	for _, Id in AccessoryIds(Text) do
-		table.insert(Kept, { Type = Type, AssetId = Id })
-	end
-	Found.Accessories = Kept
-	Found.Texts[RigidField[Type]] = Text
+	return Entry
 end
 local function Accessories(Self)
-	local Found = Extra(Self)
-	if not Found.Accessories then
-		Found.Accessories, Found.Texts = {}, {}
-		for _, Type in RigidOrder do
-			TakeRigid(Found, Type, RawGet(Self, RigidField[Type]))
+	local List, Present = {}, {}
+	for _, Child in Children(Self) do
+		if Child:IsA("AccessoryDescription") then
+			local Entry = AccessoryTable(Child)
+			table.insert(List, Entry)
+			if not Entry.IsLayered then Present[Entry.AccessoryType.Name] = true end
 		end
 	end
-	-- (a property changed by no script write since, by a clone or the engine: its type's accessories read again)
+	-- Older places can store a comma-separated property alone.
 	for _, Type in RigidOrder do
-		local Text = RawGet(Self, RigidField[Type])
-		if Text ~= Found.Texts[RigidField[Type]] then
-			TakeRigid(Found, Type, Text)
+		local Stored = RawGet(Self, RigidField[Type], true)
+		if not Present[Type] and Stored and Stored ~= "" then
+			for _, Id in AccessoryIds(Stored) do
+				table.insert(List, {
+					AssetId = Id, AccessoryType = Enum.AccessoryType[Type], IsLayered = false,
+					Position = Vector3.zero, Rotation = Vector3.zero, Scale = Vector3.one,
+				})
+			end
 		end
 	end
-	return Found
+	return List
+end
+
+-- A property write replaces its rigid type only. SetAccessories replaces all entries or just the layered ones.
+local function ReplaceAccessories(Self, List, IncludeRigid, OnlyType)
+	local ById, Old = {}, {}
+	for _, Child in Children(Self) do
+		if Child:IsA("AccessoryDescription") and (not OnlyType or not Child.IsLayered and Child.AccessoryType == OnlyType) then
+			ById[Child.AssetId] = Child
+			if IncludeRigid or Child.IsLayered then table.insert(Old, Child) end
+		end
+	end
+	local Kept, Repeated = {}, false
+	for _, Entry in List do
+		local Child = ById[Entry.AssetId] or Create("AccessoryDescription")
+		if Kept[Entry.AssetId] then Repeated = true end
+		Kept[Entry.AssetId] = true
+		ById[Entry.AssetId] = Child
+		Child.AssetId = Entry.AssetId
+		if Entry.Position then Child.Position = Entry.Position end
+		if Entry.Rotation then Child.Rotation = Entry.Rotation end
+		if Entry.Scale then Child.Scale = Entry.Scale end
+		Child.IsLayered = Entry.IsLayered
+		if Entry.IsLayered then Child.Order = Entry.Order end
+		Child.AccessoryType = Entry.AccessoryType
+		if Entry.Puffiness then Child.Puffiness = Entry.Puffiness end
+		if not Child.Parent then R.SetParent(Child, Self) end
+	end
+	local Changed = {}
+	for _, Child in Old do
+		if not Kept[Child.AssetId] then
+			local Field = not Child.IsLayered and RigidField[Child.AccessoryType.Name]
+			if not OnlyType and Field then Changed[Field] = true end
+			Child:Destroy()
+		end
+	end
+	-- The last entry owns the original child. Studio then restores each displaced rigid id once, in property order.
+	for _, Type in RigidOrder do
+		local Field = RigidField[Type]
+		if Repeated and IncludeRigid then
+			local Restored = {}
+			for _, Entry in List do
+				local Id = Entry.AssetId
+				if not Entry.IsLayered and Entry.AccessoryType.Name == Type and not Restored[Id]
+					and (ById[Id].IsLayered or ById[Id].AccessoryType ~= Entry.AccessoryType) then
+					local Child = Create("AccessoryDescription")
+					Child.AssetId, Child.AccessoryType = Id, Entry.AccessoryType
+					R.SetParent(Child, Self)
+					Restored[Id], Changed[Field] = true, true
+				end
+			end
+		end
+		if Changed[Field] then
+			R.FireEvent(Self, "Changed", Field)
+			R.FireSignal(Self:GetPropertyChangedSignal(Field))
+		end
+	end
 end
 for _, Type in RigidOrder do
 	ContentSetter("HumanoidDescription", RigidField[Type], function(Self, Value)
-		local Text = AccessoryText(if type(Value) == "number" then tostring(Value) else Value)
-		TakeRigid(Accessories(Self), Type, Text)
-		return Text
+		local List = {}
+		for _, Id in AccessoryIds(Value) do
+			table.insert(List, { AssetId = Id, AccessoryType = Enum.AccessoryType[Type], IsLayered = false })
+		end
+		ReplaceAccessories(Self, List, true, Enum.AccessoryType[Type])
+		-- The getter reads the children. Only a legacy file supplies an independent string.
+		return ""
 	end)
 end
 local function IncludeRigid(Value, Index)
@@ -3050,36 +3103,16 @@ local function IncludeRigid(Value, Index)
 	end
 	return Value
 end
-local function AccessoryTable(Entry)
-	local Item = if Entry.Layered then Entry.AccessoryType else Enum.AccessoryType[Entry.Type]
-	local Out = {
-		AccessoryType = Item,
-		AssetId = Entry.AssetId,
-		IsLayered = Entry.Layered == true,
-		Position = Entry.Position or Vector3.zero,
-		Rotation = Entry.Rotation or Vector3.zero,
-		Scale = Entry.Scale or Vector3.one,
-	}
-	if Entry.Layered then
-		Out.Order = Entry.Order
-		Out.Puffiness = Entry.Puffiness or 1
-	end
-	return Out
-end
 Method("HumanoidDescription", "GetAccessories", function(Self, Include)
 	Include = IncludeRigid(Include, 1)
 	local List = {}
-	for _, Entry in Accessories(Self).Accessories do
-		if Include or Entry.Layered then
-			table.insert(List, AccessoryTable(Entry))
+	for _, Entry in Accessories(Self) do
+		if Include or Entry.IsLayered then
+			table.insert(List, Entry)
 		end
 	end
 	return List
 end)
-local RigidType = {}
-for _, Type in RigidOrder do
-	RigidType[Enum.AccessoryType[Type]] = Type
-end
 local function AccessoryEntry(Given)
 	if type(Given) ~= "table" then
 		return nil
@@ -3092,57 +3125,38 @@ local function AccessoryEntry(Given)
 		local Value = rawget(Given, Key)
 		return if typeof(Value) == "Vector3" then Value else nil
 	end
-	local Entry = { AssetId = Round(Id), Position = Vector("Position"), Rotation = Vector("Rotation"), Scale = Vector("Scale") }
+	local Entry = { AccessoryType = Item, AssetId = Round(Id), Position = Vector("Position"), Rotation = Vector("Rotation"), Scale = Vector("Scale") }
 	local Order, Layered = rawget(Given, "Order"), rawget(Given, "IsLayered")
-	if Layered ~= nil and Layered ~= (type(Order) == "number") then
+	Entry.IsLayered = type(Order) == "number"
+	if Layered ~= nil and Layered ~= Entry.IsLayered then
 		return nil
 	end
-	if type(Order) == "number" then
-		Entry.Layered, Entry.AccessoryType, Entry.Order = true, Item, Order
+	if Entry.IsLayered then
+		Entry.Order = Round(Order)
 		local Puffiness = rawget(Given, "Puffiness")
 		Entry.Puffiness = if type(Puffiness) == "number" then Puffiness else nil
-	else
-		if not RigidType[Item] then
-			return nil
-		end
-		Entry.Type = RigidType[Item]
+	elseif not RigidField[Item.Name] then
+		return nil
 	end
 	return Entry
 end
 Method("HumanoidDescription", "SetAccessories", function(Self, List, Include)
 	Include = IncludeRigid(Include, 2)
 	Cast.Array(List, 1)
-	local Found = Accessories(Self)
 	local Kept = {}
-	if not Include then
-		for _, Entry in Found.Accessories do
-			if not Entry.Layered then
-				table.insert(Kept, Entry)
-			end
-		end
-	end
 	for Index = 1, rawlen(List) do
 		local Entry = AccessoryEntry(rawget(List, Index))
-		if Entry and (Include or Entry.Layered) then
+		if Entry and (Include or Entry.IsLayered) then
 			table.insert(Kept, Entry)
 		end
 	end
-	Found.Accessories = Kept
+	ReplaceAccessories(Self, Kept, Include)
 	if Include then
-		for _, Type in RigidOrder do
-			local Ids = {}
-			for _, Entry in Kept do
-				if not Entry.Layered and Entry.Type == Type then
-					table.insert(Ids, tostring(Entry.AssetId))
-				end
-			end
-			local Text = table.concat(Ids, ",")
-			Found.Texts[RigidField[Type]] = Text
-			RawSet(Self, RigidField[Type], Text)
+		for _, Field in RigidField do
+			if RawGet(Self, Field, true) then RawSet(Self, Field, "") end
 		end
 	end
 end)
-
 
 -- The data stores' and memory stores' synchronous members, a playing client's and a server's arguments alike (Studio 0.747 through
 -- the capture harness, whose stores' network members answer from its own Luau while their constructors and argument casts are the engine's:

@@ -1559,6 +1559,10 @@ fn reparent(
             fire_measured(state, signal, vec![Value::Instance(id)], SignalKind::ChildRemoved);
         }
     }
+    if let Some(fields) = &hooks.derived.accessories && id_class == fields.child {
+        if let Some(old) = old_parent { fields.notify(state, reflection, id, old); }
+        if let Some(parent) = new_parent { fields.notify(state, reflection, id, parent); }
+    }
     if let Some(parent) = new_parent {
         // (Studio: every DescendantAdded of the subtree, then any before-child-added setup such as Players.PlayerAdded, then ChildAdded)
         fire_descendant_events(state, &new_chain[..new_chain.len() - kept], id, K::DescendantAdded as NameId);

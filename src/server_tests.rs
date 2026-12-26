@@ -2619,6 +2619,188 @@ fn a_client_joins_the_accessories_a_character_brings() {
     }
 }
 
+/// Studio 0.751.0.7511605, Play server and client (docs/engine.md, #218): both rigid and layered entries are children,
+/// so their transforms and layering survive Clone even when the description has never been applied.
+#[test]
+fn cloned_descriptions_keep_their_accessory_children() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        D.HairAccessory = "17"
+        local Hair = D:FindFirstChildOfClass("AccessoryDescription")
+        print("hair", #D:GetChildren(), Hair and Hair.AssetId, #D:GetAccessories(true))
+        D:SetAccessories({
+            { AssetId = 17, AccessoryType = Enum.AccessoryType.Hair, Position = Vector3.new(1, 2, 3) },
+            { AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 3, Puffiness = 0.25 },
+        }, true)
+        local Copy = D:Clone()
+        local All = Copy:GetAccessories(true)
+        local Layered = Copy:GetAccessories(false)
+        print("copy", #D:GetChildren(), #Copy:GetChildren(), #All, #Layered)
+        print("position", All[1] and All[1].Position, Hair and Hair.Parent == D)
+        local Jacket = Layered[1]
+        print("jacket", Jacket and Jacket.AssetId, Jacket and Jacket.Order, Jacket and Jacket.Puffiness)
+        D:SetAccessories({}, false)
+        print("clear", #D:GetChildren(), D.HairAccessory, #Copy:GetAccessories(true))
+        D.HairAccessory = ""
+        print("removed", #D:GetChildren(), #D:GetAccessories(true), Copy.HairAccessory)
+        "#,
+        0.1,
+    );
+    for wanted in [
+        "print: hair 1 17 1",
+        "print: copy 2 2 2 1",
+        "print: position 1, 2, 3 true",
+        "print: jacket 25 3 0.25",
+        "print: clear 1 17 2",
+        "print: removed 0 0 17",
+    ] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}
+
+/// Studio 0.751.0.7511605, Play server and client: the last entry edits the child, then missing rigid ids are restored.
+#[test]
+fn set_accessories_reuses_ids_in_place_and_restores_displaced_rigid_entries() {
+    run(RunContext::Server, r#"
+        local Hat = {AssetId = 25, AccessoryType = Enum.AccessoryType.Hat}
+        local Jacket = {AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 1}
+        local D = Instance.new("HumanoidDescription")
+        D.HatAccessory = "25"
+        local Original = D:GetChildren()[1]
+        local Signals = 0
+        D:GetPropertyChangedSignal("HatAccessory"):Connect(function() Signals += 1 end)
+        D:SetAccessories({Jacket}, false)
+        task.wait()
+        assert(Signals == 2 and D.HatAccessory == "" and #D:GetChildren() == 1)
+        assert(Original.Parent == D and Original.IsLayered and Original.AccessoryType == Jacket.AccessoryType)
+        for _, Case in {{{Jacket, Hat}, "Hat", 1}, {{Hat, Jacket}, "Jacket,Hat", 5}} do
+            local Copy = Instance.new("HumanoidDescription")
+            local Count = 0
+            Copy:GetPropertyChangedSignal("HatAccessory"):Connect(function() Count += 1 end)
+            Copy:SetAccessories(Case[1], true)
+            task.wait()
+            local Types = {}
+            for _, Entry in Copy:GetAccessories(true) do
+                assert(Entry.AssetId == 25)
+                table.insert(Types, Entry.AccessoryType.Name)
+            end
+            assert(table.concat(Types, ",") == Case[2] and Count == Case[3])
+        end
+        local Hair = {AssetId = 17, AccessoryType = Enum.AccessoryType.Hair}
+        local Other = {AssetId = 18, AccessoryType = Enum.AccessoryType.Hair}
+        D:SetAccessories({Hair, Hair}, true)
+        assert(#D:GetAccessories(true) == 1 and D.HairAccessory == "17")
+        D:SetAccessories({Hair, Other}, true)
+        D:SetAccessories({Other, Hair}, true)
+        assert(D.HairAccessory == "17,18")
+    "#, 0.2);
+}
+
+#[test]
+fn set_accessories_preserves_omitted_transforms_and_puffiness() {
+    run(RunContext::Client, r#"
+        local D = Instance.new("HumanoidDescription")
+        local Hair = {AssetId = 17, AccessoryType = Enum.AccessoryType.Hair}
+        local Jacket = {AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 1, Puffiness = 0.25}
+        D:SetAccessories({Hair, Jacket}, true)
+        local A, B = table.unpack(D:GetChildren())
+        local Count = 0
+        D:GetPropertyChangedSignal("HairAccessory"):Connect(function() Count += 1 end)
+        local V = Vector3.new(1, 2, 3)
+        for Index, Field in {"Position", "Rotation", "Scale"} do
+            A[Field] = V
+            task.wait()
+            assert(Count == Index and D.HairAccessory == "17")
+        end
+        Jacket.Puffiness = nil
+        D:SetAccessories({Hair, Jacket}, true)
+        assert(A.Parent == D and A.Position == V and A.Rotation == V and A.Scale == V)
+        assert(B.Parent == D and B.Puffiness == 0.25)
+    "#, 0.2);
+}
+
+#[test]
+fn accessory_properties_see_unopened_model_children() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Enum};
+    let (lua, engine) = start(RunContext::Server);
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let desc = dom.insert(dom.root_ref(), InstanceBuilder::new("HumanoidDescription").with_name("Saved"));
+    dom.insert(desc, InstanceBuilder::new("AccessoryDescription").with_property("AccessoryType", Enum::from_u32(2))
+        .with_property("AssetId", 19_i64));
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    let storage = engine.state.borrow().dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
+    plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage);
+    run_in(&lua, &engine, r#"
+        local D = game:GetService("ReplicatedStorage").Saved
+        assert(D.HairAccessory == "19" and D:IsPropertyModified("HairAccessory"))
+        D.HairAccessory = "19"
+        assert(#D:GetChildren() == 1)
+    "#, 0.1);
+}
+
+/// An id may occur on different rigid types. A copy without the children must not keep their ids as saved strings.
+#[test]
+fn accessory_properties_follow_which_children_are_copied_or_removed() {
+    let lines = run(
+        RunContext::Client,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        D.HairAccessory, D.HatAccessory = "17", "17"
+        print("both", #D:GetChildren(), D.HairAccessory, D.HatAccessory)
+        D:SetAccessories({}, true)
+        print("empty", #D:GetChildren(), #D:GetAccessories(true))
+        D.HairAccessory = "23"
+        local Hair = D:FindFirstChildOfClass("AccessoryDescription")
+        if Hair then Hair.Archivable = false end
+        print("copies", #Instance.fromExisting(D):GetAccessories(true), #D:Clone():GetAccessories(true))
+        print("modified", D:IsPropertyModified("HairAccessory"), D:GetStyled("HairAccessory"))
+        D:ResetPropertyToDefault("HairAccessory")
+        print("reset", D:IsPropertyModified("HairAccessory"), #D:GetChildren(), #D:GetAccessories(true))
+        D.HairAccessory = "17,19"
+        local Events = {}
+        D.ChildRemoved:Connect(function() table.insert(Events, "-") end)
+        D.Changed:Connect(function(Property) table.insert(Events, Property) end)
+        D:GetPropertyChangedSignal("HairAccessory"):Connect(function() table.insert(Events, "H") end)
+        D:SetAccessories({}, true)
+        task.wait()
+        print("cleared", table.concat(Events, " "))
+        "#,
+        0.1,
+    );
+    for wanted in ["print: both 2 17 17", "print: empty 0 0", "print: copies 0 0", "print: modified true 23", "print: reset false 0 0"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+    assert!(has(&lines, "print: cleared - HairAccessory H - HairAccessory H HairAccessory H"), "{lines:?}");
+}
+
+/// The property follows a child attached by a script. A copied layered entry still needs an asset to dress a rig.
+#[test]
+fn accessory_description_edits_update_rigid_properties_and_layered_assets_are_reported() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        local Part = Instance.new("AccessoryDescription")
+        Part.AccessoryType, Part.AssetId, Part.Parent = Enum.AccessoryType.Hair, 17, D
+        Part.AssetId = 23
+        print("edit", D.HairAccessory, #D:GetAccessories(true))
+        Part.AccessoryType = Enum.AccessoryType.Face
+        print("move", D.HairAccessory == "", D.FaceAccessory)
+        Part.Parent = nil
+        print("detach", D.FaceAccessory == "", #D:GetAccessories(true))
+        D:SetAccessories({{ AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 3 }}, true)
+        game:GetService("Players"):CreateHumanoidModelFromDescription(D:Clone(), Enum.HumanoidRigType.R15)
+        "#,
+        0.1,
+    );
+    for wanted in ["print: edit 23 1", "print: move true 23", "print: detach true 0"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+    assert!(lines.iter().any(|line| line.contains("the description's assets: AccessoryDescription)")), "{lines:?}");
+}
+
 /// Humanoid:ApplyDescription(Async/Reset) of a description that names no asset, and GetAppliedDescription (rigs.luau; measured, a
 /// 0.747 server and client alike: tools/parity/probes/humanoid_descriptions.luau): out of the DataModel it raises; in it the R15
 /// scale values (the same NumberValues) take the description's scales and the body is sized from its originals, Body Colors and

@@ -1671,6 +1671,7 @@ fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaR
             })?,
         )?;
     }
+    let accessories = engine.hooks.borrow().derived.accessories.clone();
     let assets: Vec<(crate::NameId, &'static str)> = DESCRIPTION_ASSETS
         .iter()
         .filter_map(|&name| engine.reflection.name_id(name).map(|id| (id, name)))
@@ -1699,9 +1700,10 @@ fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaR
         "DescriptionAssets",
         super::lua_fn(lua, move |lua, target: LuaValue| {
             let id = instance_of(&target)?;
+            super::instance::materialize(&e, id);
             let state = e.state.borrow();
             let instance = state.dom.at(id);
-            if instance.props().is_empty() {
+            if instance.props().is_empty() && instance.children.is_empty() {
                 return Ok(LuaValue::Nil);
             }
             let mut named: Vec<&'static str> = Vec::new();
@@ -1715,6 +1717,15 @@ fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaR
                 };
                 if !empty {
                     named.push(name);
+                }
+            }
+            // Rigid ids can come from children alone. A layered accessory has no corresponding rigid property.
+            if let Some(fields) = &accessories {
+                for &part in instance.children.slice() {
+                    if state.dom.at(part).class != fields.child { continue; }
+                    let field = fields.field(&state, part);
+                    let name = assets.iter().find_map(|&(key, name)| (Some(key) == field).then_some(name)).unwrap_or("AccessoryDescription");
+                    if !named.contains(&name) { named.push(name); }
                 }
             }
             if named.is_empty() {
