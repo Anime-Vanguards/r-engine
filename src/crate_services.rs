@@ -1163,15 +1163,18 @@ pub mod world {
             pub use r_engine_physics::world::joints::listed::in_physics;
         }
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_services::join_moved;
         pub use crate::world::joints::in_services::join_to_outsiders;
         pub use crate::world::joints::in_services::make_joints;
         pub use crate::world::joints::in_services::make_model_joints;
         pub use crate::world::joints::in_services::unjoin_from_outsiders;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_services::unjoin_to_move;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::Setup;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::alive;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::ensure_scanned;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::grid_root;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::is_anchored;
@@ -1180,12 +1183,15 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::link_count;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::parts_of;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::world_of;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Kind;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::step;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::Surfaces;
         pub use r_engine_world::world::joints::in_world::install;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::joins_again;
         pub use r_engine_world::world::joints::in_world::move_alone;
         pub use r_engine_world::world::joints::in_world::property_changed;
         pub use r_engine_world::world::joints::in_world::reparented;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::take_up_at;
     }
     pub mod model_bounds {
         pub use r_engine_world::world::model_bounds::*;

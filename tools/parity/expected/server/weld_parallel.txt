@@ -1,0 +1,167 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 165 of 165 lines all 2 sessions print alike; recording automation/server/weld_parallel/2026-12-25-024403-4de1d1
+# captured: 2026-12-25
+made 6 8: put in 0 0 | 0 6 then 0 0 | 0 8
+made 6 8, put in 8 6: put in 0 0 | 0 8 then 0 0 | 0 8
+made 8 6, put in 6 8: put in 0 0 | 0 6 then 0 0 | 0 6
+made 6 8 10, put in 8 10 6: put in 0 0 | 0 8 then 0 0 | 0 10 then 0 0 | 0 10
+made 6 8, 6 off and on: put in 0 0 | 0 6 then 0 0 | 0 8 then 0 0 | 0 8 then 0 0 | 0 8
+made 6 8, no anchor: put in 0 0 | 0 6 then 0 0 | 0 8
+Weld Snap: put in 0 0 | 0 6 then 0 0 | 0 8
+Snap Weld: put in 0 0 | 0 6 then 0 0 | 0 8
+Weld ManualWeld: put in 0 0 | 0 6 then 0 0 | 0 8
+ManualWeld Weld: put in 0 0 | 0 6 then 0 0 | 0 8
+Weld Motor6D: put in 0 0 | 0 6 then 0 0 | 0 6
+Motor6D Weld: put in 0 0 | 0 6 then 0 0 | 0 8
+Weld Motor: put in 0 0 | 0 6 then 0 0 | 0 6
+Motor Weld: put in 0 0 | 0 6 then 0 0 | 0 8
+Motor Motor6D: put in 0 0 | 0 6 then 0 0 | 0 6
+Motor6D Motor: put in 0 0 | 0 6 then 0 0 | 0 8
+Motor6D Motor6D: put in 0 0 | 0 6 then 0 0 | 0 8
+WeldConstraint Weld: put in 0 0 | 0 6 then 0 0 | 0 8
+WeldConstraint Motor6D: put in 0 0 | 0 6 then 0 0 | 0 6
+Weld WeldConstraint, C0 to 8: put in 0 0 | 0 6 then 0 0 | 0 6 then 0 0 | 0 8
+Motor6D WeldConstraint, C0 to 8: put in 0 0 | 0 6 then 0 0 | 0 6 then 0 0 | 0 6
+AB BC AB 8: put in 0 0 | 0 6 | 0 12 then 0 0 | 0 6 | 0 12 then 0 0 | 0 8 | 0 14
+AB BC AB 8, put in last first: put in 0 0 | 0 8 | 0 12 then 0 0 | 0 8 | 0 14 then 0 0 | 0 8 | 0 14
+BC AB AB 8 BD: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 8 | 0 14 | 0 18 then 0 0 | 0 8 | 0 14 | 0 20
+AB AD BC DC 9: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 9 | 0 18
+AB AD DC 9 BC: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 9 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18
+BC DC 9 AB AD: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 3 | 0 9 | 0 18 then 0 0 | 0 6 | 0 12 | 0 21 then 0 0 | 0 6 | 0 9 | 0 18
+DC 9 BC AD AB: put in 0 0 | 0 6 | 0 9 | 0 18 then 0 0 | 0 3 | 0 9 | 0 18 then 0 0 | 0 3 | 0 9 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18
+AB AD BC DC 9, put in last first: put in 0 0 | 0 6 | 0 9 | 0 18 then 0 0 | 0 3 | 0 9 | 0 18 then 0 0 | 0 3 | 0 9 | 0 18 then 0 0 | 0 6 | 0 9 | 0 18
+AD AB BC DC 9, no anchor: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 9 | 0 18
+AB AD BC Motor6D DC 9: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 9 | 0 18
+AB AD BC DC 9 Motor6D: put in 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18 then 0 0 | 0 6 | 0 12 | 0 18
+AB Motor6D BC AC 13 Motor6D: put in 0 0 | 0 6 | 0 12 then 0 0 | 0 6 | 0 12 then 0 0 | 0 7 | 0 13
+made 6 8: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+made 6 8: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+made 6 8, put in 8 6: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, put in 8 6: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+made 6 8, put in 8 6: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, put in 8 6: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+made 8 6, put in 6 8: as made stands 0 0 | 0 6  joints 8 / 0 | 6 / 0
+made 8 6, put in 6 8: B.Position stands 0 0 | 0 10  joints 8 / -2 | 6 / -4
+made 8 6, put in 6 8: J1 off stands 0 0 | 0 6  joints 8 / 0 | 6 / 0
+made 8 6, put in 6 8: J2 off stands 0 0 | 0 8  joints 8 / 0 | 6 / 0
+made 6 8 10, put in 8 10 6: as made stands 0 0 | 0 10  joints 6 / 0 | 8 / 0 | 10 / 0
+made 6 8 10, put in 8 10 6: B.Position stands 0 0 | 0 14  joints 6 / -8 | 8 / -6 | 10 / -4
+made 6 8 10, put in 8 10 6: J1 off stands 0 0 | 0 10  joints 6 / 0 | 8 / 0 | 10 / 0
+made 6 8 10, put in 8 10 6: J2 off stands 0 0 | 0 10  joints 6 / 0 | 8 / 0 | 10 / 0
+made 6 8, 6 off and on: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, 6 off and on: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+made 6 8, 6 off and on: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, 6 off and on: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+made 6 8, no anchor: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, no anchor: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+made 6 8, no anchor: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+made 6 8, no anchor: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld Snap: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld Snap: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Weld Snap: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld Snap: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Snap Weld: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Snap Weld: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Snap Weld: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Snap Weld: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld ManualWeld: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld ManualWeld: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Weld ManualWeld: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld ManualWeld: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+ManualWeld Weld: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+ManualWeld Weld: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+ManualWeld Weld: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+ManualWeld Weld: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld Motor6D: as made stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld Motor6D: B.Position stands 0 0 | 0 10  joints 6 / -4 | 8 / -2
+Weld Motor6D: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld Motor6D: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor6D Weld: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Weld: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Motor6D Weld: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Weld: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld Motor: as made stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Weld Motor: B.Position stands 0 0 | 0 10  joints 6 / -4 | 8 / -2
+Weld Motor: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Weld Motor: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor Weld: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor Weld: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Motor Weld: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor Weld: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor Motor6D: as made stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor Motor6D: B.Position stands 0 0 | 0 10  joints 6 / -4 | 8 / -2
+Motor Motor6D: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor Motor6D: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor6D Motor: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Motor: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Motor6D Motor: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Motor: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+Motor6D Motor6D: as made stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Motor6D: B.Position stands 0 0 | 0 12  joints 6 / -6 | 8 / -4
+Motor6D Motor6D: J1 off stands 0 0 | 0 8  joints 6 / 0 | 8 / 0
+Motor6D Motor6D: J2 off stands 0 0 | 0 6  joints 6 / 0 | 8 / 0
+WeldConstraint Weld: as made stands 0 0 | 0 8  joints 8 / 0
+WeldConstraint Weld: B.Position stands 0 0 | 0 12  joints 8 / -4
+WeldConstraint Weld: J1 off stands 0 0 | 0 8  joints 8 / 0
+WeldConstraint Weld: J2 off stands 0 0 | 0 6  joints 8 / 0
+WeldConstraint Motor6D: as made stands 0 0 | 0 6  joints 8 / 0
+WeldConstraint Motor6D: B.Position stands 0 0 | 0 10  joints 8 / -2
+WeldConstraint Motor6D: J1 off stands 0 0 | 0 8  joints 8 / 0
+WeldConstraint Motor6D: J2 off stands 0 0 | 0 6  joints 8 / 0
+Weld WeldConstraint, C0 to 8: as made stands 0 0 | 0 8  joints 8 / 0
+Weld WeldConstraint, C0 to 8: B.Position stands 0 0 | 0 12  joints 8 / -4
+Weld WeldConstraint, C0 to 8: J1 off stands 0 0 | 0 6  joints 8 / 0
+Weld WeldConstraint, C0 to 8: J2 off stands 0 0 | 0 8  joints 8 / 0
+Motor6D WeldConstraint, C0 to 8: as made stands 0 0 | 0 6  joints 8 / 0
+Motor6D WeldConstraint, C0 to 8: B.Position stands 0 0 | 0 10  joints 8 / -2
+Motor6D WeldConstraint, C0 to 8: J1 off stands 0 0 | 0 6  joints 8 / 0
+Motor6D WeldConstraint, C0 to 8: J2 off stands 0 0 | 0 8  joints 8 / 0
+AB BC AB 8: as made stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+AB BC AB 8: B.Position stands 0 0 | 0 12 | 0 14  joints 6 / -6 | 2 / 0 | 8 / -4
+AB BC AB 8: J1 off stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+AB BC AB 8: J2 off stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+AB BC AB 8, put in last first: as made stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+AB BC AB 8, put in last first: B.Position stands 0 0 | 0 12 | 0 18  joints 6 / -6 | 6 / 0 | 8 / -4
+AB BC AB 8, put in last first: J1 off stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+AB BC AB 8, put in last first: J2 off stands 0 0 | 0 8 | 0 14  joints 6 / 0 | 6 / 0 | 8 / 0
+BC AB AB 8 BD: as made stands 0 0 | 0 8 | 0 14 | 0 20  joints 6 / 0 | 6 / 0 | 8 / 0 | 12 / 0
+BC AB AB 8 BD: B.Position stands 0 0 | 0 12 | 0 14 | 0 24  joints 2 / 0 | 6 / -6 | 8 / -4 | 12 / 0
+BC AB AB 8 BD: J1 off stands 0 0 | 0 8 | 0 14 | 0 20  joints 6 / 0 | 6 / 0 | 8 / 0 | 12 / 0
+BC AB AB 8 BD: J2 off stands 0 0 | 0 8 | 0 14 | 0 20  joints 6 / 0 | 6 / 0 | 8 / 0 | 12 / 0
+AB AD BC DC 9: as made stands 0 0 | 0 6 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9: B.Position stands 0 0 | 0 10 | 0 9 | 0 18  joints 6 / -4 | 18 / 0 | -1 / 0 | -9 / 0
+AB AD BC DC 9: J1 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9: J2 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD DC 9 BC: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 6 / 0 | 18 / 0 | -9 / 0 | 6 / 0
+AB AD DC 9 BC: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 6 / -4 | 18 / 0 | -9 / 0 | 6 / 0
+AB AD DC 9 BC: J1 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | -9 / 0 | 6 / 0
+AB AD DC 9 BC: J2 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 6 / 0 | 18 / 0 | -9 / 0 | 6 / 0
+BC DC 9 AB AD: as made stands 0 0 | 0 6 | 0 9 | 0 18  joints 6 / 0 | -9 / 0 | 6 / 0 | 18 / 0
+BC DC 9 AB AD: B.Position stands 0 0 | 0 10 | 0 9 | 0 18  joints -1 / 0 | -9 / 0 | 6 / -4 | 18 / 0
+BC DC 9 AB AD: J1 off stands 0 0 | 0 6 | 0 9 | 0 18  joints 6 / 0 | -9 / 0 | 6 / 0 | 18 / 0
+BC DC 9 AB AD: J2 off stands 0 0 | 0 6 | 0 12 | 0 18  joints 6 / 0 | -9 / 0 | 6 / 0 | 18 / 0
+DC 9 BC AD AB: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints -9 / 0 | 6 / 0 | 18 / 0 | 6 / 0
+DC 9 BC AD AB: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints -9 / 0 | 2 / 0 | 18 / 0 | 6 / -4
+DC 9 BC AD AB: J1 off stands 0 0 | 0 6 | 0 12 | 0 18  joints -9 / 0 | 6 / 0 | 18 / 0 | 6 / 0
+DC 9 BC AD AB: J2 off stands 0 0 | 0 6 | 0 9 | 0 18  joints -9 / 0 | 6 / 0 | 18 / 0 | 6 / 0
+AB AD BC DC 9, put in last first: as made stands 0 0 | 0 6 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9, put in last first: B.Position stands 0 0 | 0 10 | 0 9 | 0 18  joints 6 / -4 | 18 / 0 | -1 / 0 | -9 / 0
+AB AD BC DC 9, put in last first: J1 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9, put in last first: J2 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AD AB BC DC 9, no anchor: as made stands 0 0 | 0 6 | 0 9 | 0 18  joints 18 / 0 | 6 / 0 | 6 / 0 | -9 / 0
+AD AB BC DC 9, no anchor: B.Position stands 0 0 | 0 10 | 0 9 | 0 18  joints 18 / 0 | 6 / -4 | -1 / 0 | -9 / 0
+AD AB BC DC 9, no anchor: J1 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 18 / 0 | 6 / 0 | 6 / 0 | -9 / 0
+AD AB BC DC 9, no anchor: J2 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 18 / 0 | 6 / 0 | 6 / 0 | -9 / 0
+AB AD BC Motor6D DC 9: as made stands 0 0 | 0 6 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC Motor6D DC 9: B.Position stands 0 0 | 0 10 | 0 9 | 0 18  joints 6 / -4 | 18 / 0 | -1 / 0 | -9 / 0
+AB AD BC Motor6D DC 9: J1 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC Motor6D DC 9: J2 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9 Motor6D: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9 Motor6D: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 6 / -4 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9 Motor6D: J1 off stands 0 0 | 0 3 | 0 9 | 0 18  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB AD BC DC 9 Motor6D: J2 off stands 0 0 | 0 6 | 0 12 | 0 21  joints 6 / 0 | 18 / 0 | 6 / 0 | -9 / 0
+AB Motor6D BC AC 13 Motor6D: as made stands 0 0 | 0 7 | 0 13  joints 6 / 0 | 6 / 0 | 13 / 0
+AB Motor6D BC AC 13 Motor6D: B.Position stands 0 0 | 0 11 | 0 13  joints 6 / -5 | 2 / 0 | 13 / 0
+AB Motor6D BC AC 13 Motor6D: J1 off stands 0 0 | 0 7 | 0 13  joints 6 / 0 | 6 / 0 | 13 / 0
+AB Motor6D BC AC 13 Motor6D: J2 off stands 0 0 | 0 6 | 0 13  joints 6 / 0 | 6 / 0 | 13 / 0

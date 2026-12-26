@@ -1,0 +1,1017 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 1015 of 1015 lines all 2 sessions print alike; recording automation/server/weld_writes/2026-12-25-003358-d0e09d
+# captured: 2026-12-25
+Weld: A.CFrame, left said A moved
+Weld: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: A.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld: A.CFrame, read said A moved
+Weld: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: A.Position, left said A moved
+Weld: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+Weld: A.Position, read at once 0 4 | 0 6 | 0 12
+Weld: A.Position, read said A moved
+Weld: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+Weld: A.Orientation, left said A moved
+Weld: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+Weld: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+Weld: A.Orientation, read said A moved
+Weld: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+Weld: A:PivotTo, left said A moved
+Weld: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld: A:PivotTo, read said A moved
+Weld: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.CFrame, left said A moved
+Weld: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld: B.CFrame, read said A moved
+Weld: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.CFrame turned, left said A moved
+Weld: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+Weld: B.CFrame turned, read said A moved
+Weld: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.Position, left said nothing
+Weld: B.Position, left then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: B.Position, read at once 0 0 | 0 10 | 0 16
+Weld: B.Position, read said nothing
+Weld: B.Position, read then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: B.Orientation, left said nothing
+Weld: B.Orientation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Weld: B.Orientation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Weld: B.Orientation, read said nothing
+Weld: B.Orientation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Weld: B.Rotation, left said nothing
+Weld: B.Rotation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Weld: B.Rotation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Weld: B.Rotation, read said nothing
+Weld: B.Rotation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Weld: B.Position as it is, left said nothing
+Weld: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+Weld: B.Position as it is, read said nothing
+Weld: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B:PivotTo, left said A moved
+Weld: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld: B:PivotTo, read said A moved
+Weld: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: C.CFrame, left said A moved
+Weld: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: C.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld: C.CFrame, read said A moved
+Weld: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: C.Position, left said nothing
+Weld: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+Weld: C.Position, read at once 0 0 | 0 6 | 0 16
+Weld: C.Position, read said nothing
+Weld: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+Weld: C.Orientation, left said nothing
+Weld: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+Weld: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+Weld: C.Orientation, read said nothing
+Weld: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+Weld: B.Position, B.CFrame, left said A moved
+Weld: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 20
+Weld: B.Position, B.CFrame, read said A moved
+Weld: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: B.CFrame, B.Position, left said A moved
+Weld: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 20
+Weld: B.CFrame, B.Position, read said A moved
+Weld: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Weld: bulk A, left said A moved
+Weld: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk A, read at once 0 4 | 0 10 | 0 16
+Weld: bulk A, read said A moved
+Weld: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B, left said B moved
+Weld: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B, read at once 0 0 | 0 6 | 0 12
+Weld: bulk B, read said B moved
+Weld: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B, CFrame only, left said B CFrame
+Weld: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+Weld: bulk B, CFrame only, read said B CFrame
+Weld: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk C, left said C moved
+Weld: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk C, read at once 0 0 | 0 6 | 0 12
+Weld: bulk C, read said C moved
+Weld: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk A B, left said A moved
+Weld: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk A B, read at once 0 4 | 0 10 | 0 16
+Weld: bulk A B, read said A moved
+Weld: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B A, left said B moved, A moved
+Weld: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B A, read at once 0 4 | 0 10 | 0 16
+Weld: bulk B A, read said B moved, A moved
+Weld: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk A B C, left said A moved
+Weld: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk A B C, read at once 0 4 | 0 10 | 0 16
+Weld: bulk A B C, read said A moved
+Weld: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B C, left said B moved, C moved
+Weld: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: bulk B C, read at once 0 0 | 0 6 | 0 12
+Weld: bulk B C, read said B moved, C moved
+Weld: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:PivotTo, left said A CFrame
+Weld: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld: model:PivotTo, read said A CFrame
+Weld: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:TranslateBy, left said A moved, B moved, C moved
+Weld: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+Weld: model:TranslateBy, read said A moved, B moved, C moved
+Weld: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:MoveTo, left said A moved, B moved, C moved
+Weld: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+Weld: model:MoveTo, read said A moved, B moved, C moved
+Weld: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Weld: J1.C0, left said J1 C0
+Weld: J1.C0, left then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+Weld: J1.C0, read at once 0 0 | 0 10 | 0 16
+Weld: J1.C0, read said J1 C0
+Weld: J1.C0, read then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+Weld: J1.C1, left said J1 C1
+Weld: J1.C1, left then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+Weld: J1.C1, read at once 0 0 | 0 2 | 0 8
+Weld: J1.C1, read said J1 C1
+Weld: J1.C1, read then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+loose Weld: A.CFrame, left said A moved
+loose Weld: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: A.CFrame, read at once 0 4 | 0 10 | 0 16
+loose Weld: A.CFrame, read said A moved
+loose Weld: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: A.Position, left said A moved
+loose Weld: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+loose Weld: A.Position, read at once 0 4 | 0 6 | 0 12
+loose Weld: A.Position, read said A moved
+loose Weld: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+loose Weld: A.Orientation, left said A moved
+loose Weld: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+loose Weld: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+loose Weld: A.Orientation, read said A moved
+loose Weld: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+loose Weld: A:PivotTo, left said A moved
+loose Weld: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+loose Weld: A:PivotTo, read said A moved
+loose Weld: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.CFrame, left said A moved
+loose Weld: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.CFrame, read at once 0 4 | 0 10 | 0 16
+loose Weld: B.CFrame, read said A moved
+loose Weld: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.CFrame turned, left said A moved
+loose Weld: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+loose Weld: B.CFrame turned, read said A moved
+loose Weld: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.Position, left said nothing
+loose Weld: B.Position, left then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: B.Position, read at once 0 0 | 0 10 | 0 16
+loose Weld: B.Position, read said nothing
+loose Weld: B.Position, read then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: B.Orientation, left said nothing
+loose Weld: B.Orientation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+loose Weld: B.Orientation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+loose Weld: B.Orientation, read said nothing
+loose Weld: B.Orientation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+loose Weld: B.Rotation, left said nothing
+loose Weld: B.Rotation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+loose Weld: B.Rotation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+loose Weld: B.Rotation, read said nothing
+loose Weld: B.Rotation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+loose Weld: B.Position as it is, left said nothing
+loose Weld: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+loose Weld: B.Position as it is, read said nothing
+loose Weld: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B:PivotTo, left said A moved
+loose Weld: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+loose Weld: B:PivotTo, read said A moved
+loose Weld: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: C.CFrame, left said A moved
+loose Weld: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: C.CFrame, read at once 0 4 | 0 10 | 0 16
+loose Weld: C.CFrame, read said A moved
+loose Weld: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: C.Position, left said nothing
+loose Weld: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+loose Weld: C.Position, read at once 0 0 | 0 6 | 0 16
+loose Weld: C.Position, read said nothing
+loose Weld: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+loose Weld: C.Orientation, left said nothing
+loose Weld: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+loose Weld: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+loose Weld: C.Orientation, read said nothing
+loose Weld: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+loose Weld: B.Position, B.CFrame, left said A moved
+loose Weld: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 20
+loose Weld: B.Position, B.CFrame, read said A moved
+loose Weld: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: B.CFrame, B.Position, left said A moved
+loose Weld: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 20
+loose Weld: B.CFrame, B.Position, read said A moved
+loose Weld: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+loose Weld: bulk A, left said A moved
+loose Weld: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk A, read at once 0 4 | 0 10 | 0 16
+loose Weld: bulk A, read said A moved
+loose Weld: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B, left said B moved
+loose Weld: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B, read at once 0 0 | 0 6 | 0 12
+loose Weld: bulk B, read said B moved
+loose Weld: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B, CFrame only, left said B CFrame
+loose Weld: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+loose Weld: bulk B, CFrame only, read said B CFrame
+loose Weld: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk C, left said C moved
+loose Weld: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk C, read at once 0 0 | 0 6 | 0 12
+loose Weld: bulk C, read said C moved
+loose Weld: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk A B, left said A moved
+loose Weld: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk A B, read at once 0 4 | 0 10 | 0 16
+loose Weld: bulk A B, read said A moved
+loose Weld: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B A, left said B moved, A moved
+loose Weld: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B A, read at once 0 4 | 0 10 | 0 16
+loose Weld: bulk B A, read said B moved, A moved
+loose Weld: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk A B C, left said A moved
+loose Weld: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk A B C, read at once 0 4 | 0 10 | 0 16
+loose Weld: bulk A B C, read said A moved
+loose Weld: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B C, left said B moved, C moved
+loose Weld: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: bulk B C, read at once 0 0 | 0 6 | 0 12
+loose Weld: bulk B C, read said B moved, C moved
+loose Weld: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:PivotTo, left said A CFrame
+loose Weld: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+loose Weld: model:PivotTo, read said A CFrame
+loose Weld: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:TranslateBy, left said A moved, B moved, C moved
+loose Weld: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+loose Weld: model:TranslateBy, read said A moved, B moved, C moved
+loose Weld: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:MoveTo, left said A moved, B moved, C moved
+loose Weld: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+loose Weld: model:MoveTo, read said A moved, B moved, C moved
+loose Weld: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+loose Weld: J1.C0, left said J1 C0
+loose Weld: J1.C0, left then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+loose Weld: J1.C0, read at once 0 0 | 0 10 | 0 16
+loose Weld: J1.C0, read said J1 C0
+loose Weld: J1.C0, read then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+loose Weld: J1.C1, left said J1 C1
+loose Weld: J1.C1, left then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+loose Weld: J1.C1, read at once 0 0 | 0 2 | 0 8
+loose Weld: J1.C1, read said J1 C1
+loose Weld: J1.C1, read then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+Weld from below: A.CFrame, left said A moved
+Weld from below: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: A.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld from below: A.CFrame, read said A moved
+Weld from below: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: A.Position, left said A moved
+Weld from below: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 -6 / 0 -4 | 0 -6 / 0 0
+Weld from below: A.Position, read at once 0 4 | 0 6 | 0 12
+Weld from below: A.Position, read said A moved
+Weld from below: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 -6 / 0 -4 | 0 -6 / 0 0
+Weld from below: A.Orientation, left said A moved
+Weld from below: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints 0 -6 / 0 0 turned -90 | 0 -6 / 0 0
+Weld from below: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+Weld from below: A.Orientation, read said A moved
+Weld from below: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints 0 -6 / 0 0 turned -90 | 0 -6 / 0 0
+Weld from below: A:PivotTo, left said A moved
+Weld from below: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld from below: A:PivotTo, read said A moved
+Weld from below: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame, left said A moved
+Weld from below: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld from below: B.CFrame, read said A moved
+Weld from below: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame turned, left said A moved
+Weld from below: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+Weld from below: B.CFrame turned, read said A moved
+Weld from below: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Position, left said nothing
+Weld from below: B.Position, left then 0 0 | 0 10 | 0 16 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Position, read at once 0 0 | 0 10 | 0 16
+Weld from below: B.Position, read said nothing
+Weld from below: B.Position, read then 0 0 | 0 10 | 0 16 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Orientation, left said nothing
+Weld from below: B.Orientation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 6 0 turned -90 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Orientation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Weld from below: B.Orientation, read said nothing
+Weld from below: B.Orientation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 6 0 turned -90 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Rotation, left said nothing
+Weld from below: B.Rotation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 6 0 turned -90 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Rotation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Weld from below: B.Rotation, read said nothing
+Weld from below: B.Rotation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 6 0 turned -90 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Position as it is, left said nothing
+Weld from below: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+Weld from below: B.Position as it is, read said nothing
+Weld from below: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B:PivotTo, left said A moved
+Weld from below: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld from below: B:PivotTo, read said A moved
+Weld from below: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: C.CFrame, left said A moved
+Weld from below: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: C.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld from below: C.CFrame, read said A moved
+Weld from below: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: C.Position, left said nothing
+Weld from below: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 -6 / 0 0 | 0 -10 / 0 0
+Weld from below: C.Position, read at once 0 0 | 0 6 | 0 16
+Weld from below: C.Position, read said nothing
+Weld from below: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 -6 / 0 0 | 0 -10 / 0 0
+Weld from below: C.Orientation, left said nothing
+Weld from below: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 -6 / 0 0 | 6 0 turned -90 / 0 0
+Weld from below: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+Weld from below: C.Orientation, read said nothing
+Weld from below: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 -6 / 0 0 | 6 0 turned -90 / 0 0
+Weld from below: B.Position, B.CFrame, left said A moved
+Weld from below: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 20 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 20
+Weld from below: B.Position, B.CFrame, read said A moved
+Weld from below: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 20 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame, B.Position, left said A moved
+Weld from below: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 20 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 20
+Weld from below: B.CFrame, B.Position, read said A moved
+Weld from below: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 20 joints 0 -10 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A, left said A moved
+Weld from below: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A, read at once 0 4 | 0 10 | 0 16
+Weld from below: bulk A, read said A moved
+Weld from below: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B, left said B moved
+Weld from below: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B, read at once 0 0 | 0 6 | 0 12
+Weld from below: bulk B, read said B moved
+Weld from below: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B, CFrame only, left said B CFrame
+Weld from below: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+Weld from below: bulk B, CFrame only, read said B CFrame
+Weld from below: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk C, left said C moved
+Weld from below: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk C, read at once 0 0 | 0 6 | 0 12
+Weld from below: bulk C, read said C moved
+Weld from below: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A B, left said A moved
+Weld from below: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A B, read at once 0 4 | 0 10 | 0 16
+Weld from below: bulk A B, read said A moved
+Weld from below: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B A, left said B moved, A moved
+Weld from below: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B A, read at once 0 4 | 0 10 | 0 16
+Weld from below: bulk B A, read said B moved, A moved
+Weld from below: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A B C, left said A moved
+Weld from below: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk A B C, read at once 0 4 | 0 10 | 0 16
+Weld from below: bulk A B C, read said A moved
+Weld from below: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B C, left said B moved, C moved
+Weld from below: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: bulk B C, read at once 0 0 | 0 6 | 0 12
+Weld from below: bulk B C, read said B moved, C moved
+Weld from below: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:PivotTo, left said A CFrame
+Weld from below: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld from below: model:PivotTo, read said A CFrame
+Weld from below: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:TranslateBy, left said A moved, B moved, C moved
+Weld from below: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+Weld from below: model:TranslateBy, read said A moved, B moved, C moved
+Weld from below: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:MoveTo, left said A moved, B moved, C moved
+Weld from below: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+Weld from below: model:MoveTo, read said A moved, B moved, C moved
+Weld from below: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+Weld from below: J1.C0, left said J1 C0
+Weld from below: J1.C0, left then 0 0 | 0 2 | 0 8 joints 0 -2 / 0 0 | 0 -6 / 0 0
+Weld from below: J1.C0, read at once 0 0 | 0 2 | 0 8
+Weld from below: J1.C0, read said J1 C0
+Weld from below: J1.C0, read then 0 0 | 0 2 | 0 8 joints 0 -2 / 0 0 | 0 -6 / 0 0
+Weld from below: J1.C1, left said J1 C1
+Weld from below: J1.C1, left then 0 0 | 0 10 | 0 16 joints 0 -6 / 0 4 | 0 -6 / 0 0
+Weld from below: J1.C1, read at once 0 0 | 0 10 | 0 16
+Weld from below: J1.C1, read said J1 C1
+Weld from below: J1.C1, read then 0 0 | 0 10 | 0 16 joints 0 -6 / 0 4 | 0 -6 / 0 0
+Motor6D: A.CFrame, left said A moved
+Motor6D: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: A.CFrame, read at once 0 4 | 0 10 | 0 16
+Motor6D: A.CFrame, read said A moved
+Motor6D: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: A.Position, left said A moved
+Motor6D: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+Motor6D: A.Position, read at once 0 4 | 0 6 | 0 12
+Motor6D: A.Position, read said A moved
+Motor6D: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0 | 0 6 / 0 0
+Motor6D: A.Orientation, left said A moved
+Motor6D: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+Motor6D: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+Motor6D: A.Orientation, read said A moved
+Motor6D: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+Motor6D: A:PivotTo, left said A moved
+Motor6D: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+Motor6D: A:PivotTo, read said A moved
+Motor6D: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.CFrame, left said A moved
+Motor6D: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.CFrame, read at once 0 4 | 0 10 | 0 16
+Motor6D: B.CFrame, read said A moved
+Motor6D: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.CFrame turned, left said A moved
+Motor6D: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+Motor6D: B.CFrame turned, read said A moved
+Motor6D: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.Position, left said nothing
+Motor6D: B.Position, left then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: B.Position, read at once 0 0 | 0 10 | 0 16
+Motor6D: B.Position, read said nothing
+Motor6D: B.Position, read then 0 0 | 0 10 | 0 16 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: B.Orientation, left said nothing
+Motor6D: B.Orientation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Motor6D: B.Orientation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Motor6D: B.Orientation, read said nothing
+Motor6D: B.Orientation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Motor6D: B.Rotation, left said nothing
+Motor6D: B.Rotation, left then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Motor6D: B.Rotation, read at once 0 0 | 0 6 turned 90 | 6 6 turned 90
+Motor6D: B.Rotation, read said nothing
+Motor6D: B.Rotation, read then 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 turned -90 | 0 6 / 0 0
+Motor6D: B.Position as it is, left said nothing
+Motor6D: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+Motor6D: B.Position as it is, read said nothing
+Motor6D: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B:PivotTo, left said A moved
+Motor6D: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+Motor6D: B:PivotTo, read said A moved
+Motor6D: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: C.CFrame, left said A moved
+Motor6D: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: C.CFrame, read at once 0 4 | 0 10 | 0 16
+Motor6D: C.CFrame, read said A moved
+Motor6D: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: C.Position, left said nothing
+Motor6D: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+Motor6D: C.Position, read at once 0 0 | 0 6 | 0 16
+Motor6D: C.Position, read said nothing
+Motor6D: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 -4
+Motor6D: C.Orientation, left said nothing
+Motor6D: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+Motor6D: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+Motor6D: C.Orientation, read said nothing
+Motor6D: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+Motor6D: B.Position, B.CFrame, left said A moved
+Motor6D: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 20
+Motor6D: B.Position, B.CFrame, read said A moved
+Motor6D: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: B.CFrame, B.Position, left said A moved
+Motor6D: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 20
+Motor6D: B.CFrame, B.Position, read said A moved
+Motor6D: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 20 joints 0 6 / 0 -4 | 0 6 / 0 0
+Motor6D: bulk A, left said A moved
+Motor6D: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk A, read at once 0 4 | 0 10 | 0 16
+Motor6D: bulk A, read said A moved
+Motor6D: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B, left said B moved
+Motor6D: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B, read at once 0 0 | 0 6 | 0 12
+Motor6D: bulk B, read said B moved
+Motor6D: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B, CFrame only, left said B CFrame
+Motor6D: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+Motor6D: bulk B, CFrame only, read said B CFrame
+Motor6D: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk C, left said C moved
+Motor6D: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk C, read at once 0 0 | 0 6 | 0 12
+Motor6D: bulk C, read said C moved
+Motor6D: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk A B, left said A moved
+Motor6D: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk A B, read at once 0 4 | 0 10 | 0 16
+Motor6D: bulk A B, read said A moved
+Motor6D: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B A, left said B moved, A moved
+Motor6D: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B A, read at once 0 4 | 0 10 | 0 16
+Motor6D: bulk B A, read said B moved, A moved
+Motor6D: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk A B C, left said A moved
+Motor6D: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk A B C, read at once 0 4 | 0 10 | 0 16
+Motor6D: bulk A B C, read said A moved
+Motor6D: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B C, left said B moved, C moved
+Motor6D: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: bulk B C, read at once 0 0 | 0 6 | 0 12
+Motor6D: bulk B C, read said B moved, C moved
+Motor6D: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:PivotTo, left said A CFrame
+Motor6D: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+Motor6D: model:PivotTo, read said A CFrame
+Motor6D: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:TranslateBy, left said A moved, B moved, C moved
+Motor6D: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+Motor6D: model:TranslateBy, read said A moved, B moved, C moved
+Motor6D: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:MoveTo, left said A moved, B moved, C moved
+Motor6D: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+Motor6D: model:MoveTo, read said A moved, B moved, C moved
+Motor6D: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+Motor6D: J1.C0, left said J1 C0
+Motor6D: J1.C0, left then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+Motor6D: J1.C0, read at once 0 0 | 0 10 | 0 16
+Motor6D: J1.C0, read said J1 C0
+Motor6D: J1.C0, read then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+Motor6D: J1.C1, left said J1 C1
+Motor6D: J1.C1, left then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+Motor6D: J1.C1, read at once 0 0 | 0 2 | 0 8
+Motor6D: J1.C1, read said J1 C1
+Motor6D: J1.C1, read then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+WeldConstraint: A.CFrame, left said A moved
+WeldConstraint: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: A.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: A.CFrame, read said A moved
+WeldConstraint: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: A.Position, left said J1 Enabled, A moved, J1 Enabled
+WeldConstraint: A.Position, left then 0 4 | 0 6 | 0 12 joints 
+WeldConstraint: A.Position, read at once 0 4 | 0 6 | 0 12
+WeldConstraint: A.Position, read said J1 Enabled, A moved, J1 Enabled
+WeldConstraint: A.Position, read then 0 4 | 0 6 | 0 12 joints 
+WeldConstraint: A.Orientation, left said J1 Enabled, A moved, J1 Enabled
+WeldConstraint: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints 
+WeldConstraint: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+WeldConstraint: A.Orientation, read said J1 Enabled, A moved, J1 Enabled
+WeldConstraint: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints 
+WeldConstraint: A:PivotTo, left said A moved
+WeldConstraint: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: A:PivotTo, read said A moved
+WeldConstraint: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: B.CFrame, left said A moved
+WeldConstraint: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: B.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: B.CFrame, read said A moved
+WeldConstraint: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: B.CFrame turned, left said A moved
+WeldConstraint: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 
+WeldConstraint: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+WeldConstraint: B.CFrame turned, read said A moved
+WeldConstraint: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 
+WeldConstraint: B.Position, left said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Position, left then 0 0 | 0 10 | 0 12 joints 
+WeldConstraint: B.Position, read at once 0 0 | 0 10 | 0 12
+WeldConstraint: B.Position, read said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Position, read then 0 0 | 0 10 | 0 12 joints 
+WeldConstraint: B.Orientation, left said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Orientation, left then 0 0 | 0 6 turned 90 | 0 12 joints 
+WeldConstraint: B.Orientation, read at once 0 0 | 0 6 turned 90 | 0 12
+WeldConstraint: B.Orientation, read said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Orientation, read then 0 0 | 0 6 turned 90 | 0 12 joints 
+WeldConstraint: B.Rotation, left said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Rotation, left then 0 0 | 0 6 turned 90 | 0 12 joints 
+WeldConstraint: B.Rotation, read at once 0 0 | 0 6 turned 90 | 0 12
+WeldConstraint: B.Rotation, read said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.Rotation, read then 0 0 | 0 6 turned 90 | 0 12 joints 
+WeldConstraint: B.Position as it is, left said nothing
+WeldConstraint: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: B.Position as it is, read said nothing
+WeldConstraint: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: B:PivotTo, left said A moved
+WeldConstraint: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: B:PivotTo, read said A moved
+WeldConstraint: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: C.CFrame, left said A moved
+WeldConstraint: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: C.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: C.CFrame, read said A moved
+WeldConstraint: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: C.Position, left said J2 Enabled, C moved, J2 Enabled
+WeldConstraint: C.Position, left then 0 0 | 0 6 | 0 16 joints 
+WeldConstraint: C.Position, read at once 0 0 | 0 6 | 0 16
+WeldConstraint: C.Position, read said J2 Enabled, C moved, J2 Enabled
+WeldConstraint: C.Position, read then 0 0 | 0 6 | 0 16 joints 
+WeldConstraint: C.Orientation, left said J2 Enabled, C moved, J2 Enabled
+WeldConstraint: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 
+WeldConstraint: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+WeldConstraint: C.Orientation, read said J2 Enabled, C moved, J2 Enabled
+WeldConstraint: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 
+WeldConstraint: B.Position, B.CFrame, left said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled, A moved
+WeldConstraint: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 16 joints 
+WeldConstraint: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 16
+WeldConstraint: B.Position, B.CFrame, read said J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled, A moved
+WeldConstraint: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 16 joints 
+WeldConstraint: B.CFrame, B.Position, left said A moved, J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 16 joints 
+WeldConstraint: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 16
+WeldConstraint: B.CFrame, B.Position, read said A moved, J1 Enabled, J2 Enabled, B moved, J1 Enabled, J2 Enabled
+WeldConstraint: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 16 joints 
+WeldConstraint: bulk A, left said A moved
+WeldConstraint: bulk A, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk A, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: bulk A, read said A moved
+WeldConstraint: bulk A, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk B, left said B moved
+WeldConstraint: bulk B, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk B, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: bulk B, read said B moved
+WeldConstraint: bulk B, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk B, CFrame only, left said B CFrame
+WeldConstraint: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: bulk B, CFrame only, read said B CFrame
+WeldConstraint: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk C, left said C moved
+WeldConstraint: bulk C, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk C, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: bulk C, read said C moved
+WeldConstraint: bulk C, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk A B, left said A moved
+WeldConstraint: bulk A B, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk A B, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: bulk A B, read said A moved
+WeldConstraint: bulk A B, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk B A, left said B moved, A moved
+WeldConstraint: bulk B A, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk B A, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: bulk B A, read said B moved, A moved
+WeldConstraint: bulk B A, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk A B C, left said A moved
+WeldConstraint: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk A B C, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: bulk A B C, read said A moved
+WeldConstraint: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: bulk B C, left said B moved, C moved
+WeldConstraint: bulk B C, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: bulk B C, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: bulk B C, read said B moved, C moved
+WeldConstraint: bulk B C, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: model:PivotTo, left said A CFrame
+WeldConstraint: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: model:PivotTo, read said A CFrame
+WeldConstraint: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: model:TranslateBy, left said A moved, B moved, C moved
+WeldConstraint: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: model:TranslateBy, read said A moved, B moved, C moved
+WeldConstraint: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: model:MoveTo, left said A moved, B moved, C moved
+WeldConstraint: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint: model:MoveTo, read said A moved, B moved, C moved
+WeldConstraint: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 
+WeldConstraint: J1.C0, left said nothing
+WeldConstraint: J1.C0, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: J1.C0, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: J1.C0, read said nothing
+WeldConstraint: J1.C0, read then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: J1.C1, left said nothing
+WeldConstraint: J1.C1, left then 0 0 | 0 6 | 0 12 joints 
+WeldConstraint: J1.C1, read at once 0 0 | 0 6 | 0 12
+WeldConstraint: J1.C1, read said nothing
+WeldConstraint: J1.C1, read then 0 0 | 0 6 | 0 12 joints 
+Weld, WeldConstraint: A.CFrame, left said A moved
+Weld, WeldConstraint: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: A.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: A.CFrame, read said A moved
+Weld, WeldConstraint: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: A.Position, left said A moved
+Weld, WeldConstraint: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0
+Weld, WeldConstraint: A.Position, read at once 0 4 | 0 6 | 0 12
+Weld, WeldConstraint: A.Position, read said A moved
+Weld, WeldConstraint: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 2 / 0 0
+Weld, WeldConstraint: A.Orientation, left said A moved
+Weld, WeldConstraint: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0
+Weld, WeldConstraint: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+Weld, WeldConstraint: A.Orientation, read said A moved
+Weld, WeldConstraint: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints -6 0 turned -90 / 0 0
+Weld, WeldConstraint: A:PivotTo, left said A moved
+Weld, WeldConstraint: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: A:PivotTo, read said A moved
+Weld, WeldConstraint: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: B.CFrame, left said A moved
+Weld, WeldConstraint: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: B.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: B.CFrame, read said A moved
+Weld, WeldConstraint: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: B.CFrame turned, left said A moved
+Weld, WeldConstraint: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+Weld, WeldConstraint: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+Weld, WeldConstraint: B.CFrame turned, read said A moved
+Weld, WeldConstraint: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+Weld, WeldConstraint: B.Position, left said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Position, left then 0 0 | 0 10 | 0 12 joints 0 6 / 0 -4
+Weld, WeldConstraint: B.Position, read at once 0 0 | 0 10 | 0 12
+Weld, WeldConstraint: B.Position, read said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Position, read then 0 0 | 0 10 | 0 12 joints 0 6 / 0 -4
+Weld, WeldConstraint: B.Orientation, left said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Orientation, left then 0 0 | 0 6 turned 90 | 0 12 joints 0 6 / 0 0 turned -90
+Weld, WeldConstraint: B.Orientation, read at once 0 0 | 0 6 turned 90 | 0 12
+Weld, WeldConstraint: B.Orientation, read said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Orientation, read then 0 0 | 0 6 turned 90 | 0 12 joints 0 6 / 0 0 turned -90
+Weld, WeldConstraint: B.Rotation, left said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Rotation, left then 0 0 | 0 6 turned 90 | 0 12 joints 0 6 / 0 0 turned -90
+Weld, WeldConstraint: B.Rotation, read at once 0 0 | 0 6 turned 90 | 0 12
+Weld, WeldConstraint: B.Rotation, read said J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.Rotation, read then 0 0 | 0 6 turned 90 | 0 12 joints 0 6 / 0 0 turned -90
+Weld, WeldConstraint: B.Position as it is, left said nothing
+Weld, WeldConstraint: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+Weld, WeldConstraint: B.Position as it is, read said nothing
+Weld, WeldConstraint: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: B:PivotTo, left said A moved
+Weld, WeldConstraint: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: B:PivotTo, read said A moved
+Weld, WeldConstraint: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: C.CFrame, left said A moved
+Weld, WeldConstraint: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: C.CFrame, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: C.CFrame, read said A moved
+Weld, WeldConstraint: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: C.Position, left said J2 Enabled, C moved, J2 Enabled
+Weld, WeldConstraint: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: C.Position, read at once 0 0 | 0 6 | 0 16
+Weld, WeldConstraint: C.Position, read said J2 Enabled, C moved, J2 Enabled
+Weld, WeldConstraint: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: C.Orientation, left said J2 Enabled, C moved, J2 Enabled
+Weld, WeldConstraint: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0
+Weld, WeldConstraint: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+Weld, WeldConstraint: C.Orientation, read said J2 Enabled, C moved, J2 Enabled
+Weld, WeldConstraint: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0
+Weld, WeldConstraint: B.Position, B.CFrame, left said J2 Enabled, J2 Enabled, A moved
+Weld, WeldConstraint: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 16 joints 0 6 / 0 -4
+Weld, WeldConstraint: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 16
+Weld, WeldConstraint: B.Position, B.CFrame, read said J2 Enabled, J2 Enabled, A moved
+Weld, WeldConstraint: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 16 joints 0 6 / 0 -4
+Weld, WeldConstraint: B.CFrame, B.Position, left said A moved, J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 16 joints 0 6 / 0 -4
+Weld, WeldConstraint: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 16
+Weld, WeldConstraint: B.CFrame, B.Position, read said A moved, J2 Enabled, J2 Enabled
+Weld, WeldConstraint: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 16 joints 0 6 / 0 -4
+Weld, WeldConstraint: bulk A, left said A moved
+Weld, WeldConstraint: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk A, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: bulk A, read said A moved
+Weld, WeldConstraint: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B, left said B moved
+Weld, WeldConstraint: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B, read at once 0 0 | 0 6 | 0 12
+Weld, WeldConstraint: bulk B, read said B moved
+Weld, WeldConstraint: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B, CFrame only, left said B CFrame
+Weld, WeldConstraint: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+Weld, WeldConstraint: bulk B, CFrame only, read said B CFrame
+Weld, WeldConstraint: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk C, left said C moved
+Weld, WeldConstraint: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk C, read at once 0 0 | 0 6 | 0 12
+Weld, WeldConstraint: bulk C, read said C moved
+Weld, WeldConstraint: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk A B, left said A moved
+Weld, WeldConstraint: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk A B, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: bulk A B, read said A moved
+Weld, WeldConstraint: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B A, left said B moved, A moved
+Weld, WeldConstraint: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B A, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: bulk B A, read said B moved, A moved
+Weld, WeldConstraint: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk A B C, left said A moved
+Weld, WeldConstraint: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk A B C, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: bulk A B C, read said A moved
+Weld, WeldConstraint: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B C, left said B moved, C moved
+Weld, WeldConstraint: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: bulk B C, read at once 0 0 | 0 6 | 0 12
+Weld, WeldConstraint: bulk B C, read said B moved, C moved
+Weld, WeldConstraint: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+Weld, WeldConstraint: model:PivotTo, left said A CFrame
+Weld, WeldConstraint: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: model:PivotTo, read said A CFrame
+Weld, WeldConstraint: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: model:TranslateBy, left said A moved, B moved, C moved
+Weld, WeldConstraint: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: model:TranslateBy, read said A moved, B moved, C moved
+Weld, WeldConstraint: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: model:MoveTo, left said A moved, B moved, C moved
+Weld, WeldConstraint: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+Weld, WeldConstraint: model:MoveTo, read said A moved, B moved, C moved
+Weld, WeldConstraint: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+Weld, WeldConstraint: J1.C0, left said J1 C0
+Weld, WeldConstraint: J1.C0, left then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0
+Weld, WeldConstraint: J1.C0, read at once 0 0 | 0 10 | 0 16
+Weld, WeldConstraint: J1.C0, read said J1 C0
+Weld, WeldConstraint: J1.C0, read then 0 0 | 0 10 | 0 16 joints 0 10 / 0 0
+Weld, WeldConstraint: J1.C1, left said J1 C1
+Weld, WeldConstraint: J1.C1, left then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4
+Weld, WeldConstraint: J1.C1, read at once 0 0 | 0 2 | 0 8
+Weld, WeldConstraint: J1.C1, read said J1 C1
+Weld, WeldConstraint: J1.C1, read then 0 0 | 0 2 | 0 8 joints 0 6 / 0 4
+WeldConstraint, Weld: A.CFrame, left said A moved
+WeldConstraint, Weld: A.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: A.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: A.CFrame, read said A moved
+WeldConstraint, Weld: A.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: A.Position, left said J1 Enabled, A moved, J1 Enabled
+WeldConstraint, Weld: A.Position, left then 0 4 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: A.Position, read at once 0 4 | 0 6 | 0 12
+WeldConstraint, Weld: A.Position, read said J1 Enabled, A moved, J1 Enabled
+WeldConstraint, Weld: A.Position, read then 0 4 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: A.Orientation, left said J1 Enabled, A moved, J1 Enabled
+WeldConstraint, Weld: A.Orientation, left then 0 0 turned 90 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: A.Orientation, read at once 0 0 turned 90 | 0 6 | 0 12
+WeldConstraint, Weld: A.Orientation, read said J1 Enabled, A moved, J1 Enabled
+WeldConstraint, Weld: A.Orientation, read then 0 0 turned 90 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: A:PivotTo, left said A moved
+WeldConstraint, Weld: A:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: A:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: A:PivotTo, read said A moved
+WeldConstraint, Weld: A:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: B.CFrame, left said A moved
+WeldConstraint, Weld: B.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: B.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: B.CFrame, read said A moved
+WeldConstraint, Weld: B.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: B.CFrame turned, left said A moved
+WeldConstraint, Weld: B.CFrame turned, left then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+WeldConstraint, Weld: B.CFrame turned, read at once -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90
+WeldConstraint, Weld: B.CFrame turned, read said A moved
+WeldConstraint, Weld: B.CFrame turned, read then -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+WeldConstraint, Weld: B.Position, left said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Position, left then 0 0 | 0 10 | 0 12 joints 0 2 / 0 0
+WeldConstraint, Weld: B.Position, read at once 0 0 | 0 10 | 0 12
+WeldConstraint, Weld: B.Position, read said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Position, read then 0 0 | 0 10 | 0 12 joints 0 2 / 0 0
+WeldConstraint, Weld: B.Orientation, left said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Orientation, left then 0 0 | 0 6 turned 90 | 0 12 joints -6 0 turned -90 / 0 0
+WeldConstraint, Weld: B.Orientation, read at once 0 0 | 0 6 turned 90 | 0 12
+WeldConstraint, Weld: B.Orientation, read said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Orientation, read then 0 0 | 0 6 turned 90 | 0 12 joints -6 0 turned -90 / 0 0
+WeldConstraint, Weld: B.Rotation, left said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Rotation, left then 0 0 | 0 6 turned 90 | 0 12 joints -6 0 turned -90 / 0 0
+WeldConstraint, Weld: B.Rotation, read at once 0 0 | 0 6 turned 90 | 0 12
+WeldConstraint, Weld: B.Rotation, read said J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.Rotation, read then 0 0 | 0 6 turned 90 | 0 12 joints -6 0 turned -90 / 0 0
+WeldConstraint, Weld: B.Position as it is, left said nothing
+WeldConstraint, Weld: B.Position as it is, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: B.Position as it is, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: B.Position as it is, read said nothing
+WeldConstraint, Weld: B.Position as it is, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: B:PivotTo, left said A moved
+WeldConstraint, Weld: B:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: B:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: B:PivotTo, read said A moved
+WeldConstraint, Weld: B:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: C.CFrame, left said A moved
+WeldConstraint, Weld: C.CFrame, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: C.CFrame, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: C.CFrame, read said A moved
+WeldConstraint, Weld: C.CFrame, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: C.Position, left said nothing
+WeldConstraint, Weld: C.Position, left then 0 0 | 0 6 | 0 16 joints 0 6 / 0 -4
+WeldConstraint, Weld: C.Position, read at once 0 0 | 0 6 | 0 16
+WeldConstraint, Weld: C.Position, read said nothing
+WeldConstraint, Weld: C.Position, read then 0 0 | 0 6 | 0 16 joints 0 6 / 0 -4
+WeldConstraint, Weld: C.Orientation, left said nothing
+WeldConstraint, Weld: C.Orientation, left then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 turned -90
+WeldConstraint, Weld: C.Orientation, read at once 0 0 | 0 6 | 0 12 turned 90
+WeldConstraint, Weld: C.Orientation, read said nothing
+WeldConstraint, Weld: C.Orientation, read then 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0 turned -90
+WeldConstraint, Weld: B.Position, B.CFrame, left said J1 Enabled, J1 Enabled, A moved
+WeldConstraint, Weld: B.Position, B.CFrame, left then 0 4 | 0 14 | 0 16 joints 0 2 / 0 0
+WeldConstraint, Weld: B.Position, B.CFrame, read at once 0 4 | 0 14 | 0 16
+WeldConstraint, Weld: B.Position, B.CFrame, read said J1 Enabled, J1 Enabled, A moved
+WeldConstraint, Weld: B.Position, B.CFrame, read then 0 4 | 0 14 | 0 16 joints 0 2 / 0 0
+WeldConstraint, Weld: B.CFrame, B.Position, left said A moved, J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.CFrame, B.Position, left then 0 4 | 0 14 | 0 16 joints 0 2 / 0 0
+WeldConstraint, Weld: B.CFrame, B.Position, read at once 0 4 | 0 14 | 0 16
+WeldConstraint, Weld: B.CFrame, B.Position, read said A moved, J1 Enabled, J1 Enabled
+WeldConstraint, Weld: B.CFrame, B.Position, read then 0 4 | 0 14 | 0 16 joints 0 2 / 0 0
+WeldConstraint, Weld: bulk A, left said A moved
+WeldConstraint, Weld: bulk A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk A, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: bulk A, read said A moved
+WeldConstraint, Weld: bulk A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B, left said B moved
+WeldConstraint, Weld: bulk B, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: bulk B, read said B moved
+WeldConstraint, Weld: bulk B, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B, CFrame only, left said B CFrame
+WeldConstraint, Weld: bulk B, CFrame only, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B, CFrame only, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: bulk B, CFrame only, read said B CFrame
+WeldConstraint, Weld: bulk B, CFrame only, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk C, left said C moved
+WeldConstraint, Weld: bulk C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk C, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: bulk C, read said C moved
+WeldConstraint, Weld: bulk C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk A B, left said A moved
+WeldConstraint, Weld: bulk A B, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk A B, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: bulk A B, read said A moved
+WeldConstraint, Weld: bulk A B, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B A, left said B moved, A moved
+WeldConstraint, Weld: bulk B A, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B A, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: bulk B A, read said B moved, A moved
+WeldConstraint, Weld: bulk B A, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk A B C, left said A moved
+WeldConstraint, Weld: bulk A B C, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk A B C, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: bulk A B C, read said A moved
+WeldConstraint, Weld: bulk A B C, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B C, left said B moved, C moved
+WeldConstraint, Weld: bulk B C, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: bulk B C, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: bulk B C, read said B moved, C moved
+WeldConstraint, Weld: bulk B C, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: model:PivotTo, left said A CFrame
+WeldConstraint, Weld: model:PivotTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: model:PivotTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: model:PivotTo, read said A CFrame
+WeldConstraint, Weld: model:PivotTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: model:TranslateBy, left said A moved, B moved, C moved
+WeldConstraint, Weld: model:TranslateBy, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: model:TranslateBy, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: model:TranslateBy, read said A moved, B moved, C moved
+WeldConstraint, Weld: model:TranslateBy, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: model:MoveTo, left said A moved, B moved, C moved
+WeldConstraint, Weld: model:MoveTo, left then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: model:MoveTo, read at once 0 4 | 0 10 | 0 16
+WeldConstraint, Weld: model:MoveTo, read said A moved, B moved, C moved
+WeldConstraint, Weld: model:MoveTo, read then 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+WeldConstraint, Weld: J1.C0, left said nothing
+WeldConstraint, Weld: J1.C0, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: J1.C0, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: J1.C0, read said nothing
+WeldConstraint, Weld: J1.C0, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: J1.C1, left said nothing
+WeldConstraint, Weld: J1.C1, left then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+WeldConstraint, Weld: J1.C1, read at once 0 0 | 0 6 | 0 12
+WeldConstraint, Weld: J1.C1, read said nothing
+WeldConstraint, Weld: J1.C1, read then 0 0 | 0 6 | 0 12 joints 0 6 / 0 0

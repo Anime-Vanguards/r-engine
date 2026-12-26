@@ -1,0 +1,189 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 187 of 192 lines all 2 sessions print alike; recording automation/client/weld_model_moves_more/2026-12-25-032817-59a1bd
+# captured: 2026-12-25
+held to A and D: PivotTo as it is said nothing
+held to A and D: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2
+held to A and D: TranslateBy a little said nothing
+held to A and D: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2
+held to A and D: MoveTo said J1 Enabled, J2 Enabled, B moved, C moved
+held to A and D: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J3; C: J3; D: none
+held to A and D: MoveTo twice said J1 Enabled, J2 Enabled, B moved, C moved, B moved, C moved
+held to A and D: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J3; C: J3; D: none
+held to A and D: MoveTo, PivotTo said J1 Enabled, J2 Enabled, B moved, C moved, C CFrame
+held to A and D: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J3; C: J3; D: none
+held to A and D: ScaleTo as it is said nothing
+held to A and D: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2
+held to A and D: SetPrimaryPartCFrame as it is said nothing
+held to A and D: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2
+held to A and D: SetPrimaryPartCFrame turned said C moved, B moved
+held to A and D: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2
+held to A and D: MoveTo, a PrimaryPart said J1 Enabled, J2 Enabled, B moved, C moved
+held to A and D: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J3; C: J3; D: none
+held to D and A: PivotTo as it is said nothing
+held to D and A: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J2 J3; C: J1 J3; D: J1
+held to D and A: TranslateBy a little said nothing
+held to D and A: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J2 J3; C: J1 J3; D: J1
+held to D and A: MoveTo said J2 Enabled, J1 Enabled, B moved, C moved
+held to D and A: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J3; C: J3; D: none
+held to D and A: MoveTo twice said J2 Enabled, J1 Enabled, B moved, C moved, B moved, C moved
+held to D and A: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J3; C: J3; D: none
+held to D and A: MoveTo, PivotTo said J2 Enabled, J1 Enabled, B moved, C moved, C CFrame
+held to D and A: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J3; C: J3; D: none
+held to D and A: ScaleTo as it is said nothing
+held to D and A: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J2 J3; C: J1 J3; D: J1
+held to D and A: SetPrimaryPartCFrame as it is said nothing
+held to D and A: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J2 J3; C: J1 J3; D: J1
+held to D and A: SetPrimaryPartCFrame turned said C moved, B moved
+held to D and A: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J2 J3; C: J1 J3; D: J1
+held to D and A: MoveTo, a PrimaryPart said J2 Enabled, J1 Enabled, B moved, C moved
+held to D and A: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J3; C: J3; D: none
+both kinds on each: PivotTo as it is said nothing
+both kinds on each: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds on each: TranslateBy a little said nothing
+both kinds on each: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds on each: MoveTo said J2 Parent, J1 Enabled, J4 Parent, J3 Enabled, B moved, C moved
+both kinds on each: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: none; C: none; D: none
+both kinds on each: MoveTo twice said J2 Parent, J1 Enabled, J4 Parent, J3 Enabled, B moved, C moved, B moved, C moved
+both kinds on each: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: none; C: none; D: none
+both kinds on each: MoveTo, PivotTo said J2 Parent, J1 Enabled, J4 Parent, J3 Enabled, B moved, C moved, B CFrame, C CFrame
+both kinds on each: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: none; C: none; D: none
+both kinds on each: ScaleTo as it is said nothing
+both kinds on each: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds on each: SetPrimaryPartCFrame as it is said nothing
+both kinds on each: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds on each: SetPrimaryPartCFrame turned said C moved, B moved
+both kinds on each: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds on each: MoveTo, a PrimaryPart said J2 Parent, J1 Enabled, J4 Parent, J3 Enabled, B moved, C moved
+both kinds on each: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: none; C: none; D: none
+both kinds, C B: PivotTo as it is said nothing
+both kinds, C B: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds, C B: TranslateBy a little said nothing
+both kinds, C B: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds, C B: MoveTo said J4 Parent, J3 Enabled, J2 Parent, J1 Enabled, C moved, B moved
+both kinds, C B: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: none; C: none; D: none
+both kinds, C B: MoveTo twice said J4 Parent, J3 Enabled, J2 Parent, J1 Enabled, C moved, B moved, C moved, B moved
+both kinds, C B: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: none; C: none; D: none
+both kinds, C B: MoveTo, PivotTo said J4 Parent, J3 Enabled, J2 Parent, J1 Enabled, C moved, B moved, C CFrame, B CFrame
+both kinds, C B: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: none; C: none; D: none
+both kinds, C B: ScaleTo as it is said nothing
+both kinds, C B: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds, C B: SetPrimaryPartCFrame as it is said nothing
+both kinds, C B: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds, C B: SetPrimaryPartCFrame turned said B moved, C moved
+both kinds, C B: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J1 J2; B: J1 J2; C: J3 J4; D: J3 J4
+both kinds, C B: MoveTo, a PrimaryPart said J4 Parent, J3 Enabled, J2 Parent, J1 Enabled, C moved, B moved
+both kinds, C B: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: none; C: none; D: none
+a constraint inside: PivotTo as it is said nothing
+a constraint inside: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J1 J2; C: J1; D: none
+a constraint inside: TranslateBy a little said nothing
+a constraint inside: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J1 J2; C: J1; D: none
+a constraint inside: MoveTo said J2 Enabled, B moved, C moved
+a constraint inside: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J1; C: J1; D: none
+a constraint inside: MoveTo twice said J2 Enabled, B moved, C moved, B moved, C moved
+a constraint inside: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J1; C: J1; D: none
+a constraint inside: MoveTo, PivotTo said J2 Enabled, B moved, C moved, C CFrame
+a constraint inside: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J1; C: J1; D: none
+a constraint inside: ScaleTo as it is said nothing
+a constraint inside: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J1 J2; C: J1; D: none
+a constraint inside: SetPrimaryPartCFrame as it is said nothing
+a constraint inside: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J1 J2; C: J1; D: none
+a constraint inside: SetPrimaryPartCFrame turned said C moved, B moved
+a constraint inside: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J2; B: J1 J2; C: J1; D: none
+a constraint inside: MoveTo, a PrimaryPart said J2 Enabled, B moved, C moved
+a constraint inside: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J1; C: J1; D: none
+off: PivotTo as it is said nothing
+off: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J2; C: J2; D: none
+off: TranslateBy a little said nothing
+off: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J2; C: J2; D: none
+off: MoveTo said B moved, C moved
+off: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J2; C: J2; D: none
+off: MoveTo twice said B moved, C moved, B moved, C moved
+off: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J2; C: J2; D: none
+off: MoveTo, PivotTo said B moved, C moved, C CFrame
+off: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J2; C: J2; D: none
+off: ScaleTo as it is said nothing
+off: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J2; C: J2; D: none
+off: SetPrimaryPartCFrame as it is said nothing
+off: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J2; C: J2; D: none
+off: SetPrimaryPartCFrame turned said C moved, B moved
+off: SetPrimaryPartCFrame turned stands 0 0 | 0 10 turned 90 | 6 10 turned 90 | 0 18  A: none; B: J2; C: J2; D: none
+off: MoveTo, a PrimaryPart said B moved, C moved
+off: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J2; C: J2; D: none
+rigid: PivotTo as it is said nothing
+rigid: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: TranslateBy a little said nothing
+rigid: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: MoveTo said B moved, C moved
+rigid: MoveTo stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: MoveTo twice said B moved, C moved, B moved, C moved
+rigid: MoveTo twice stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: MoveTo, PivotTo said B moved, C moved, A CFrame
+rigid: MoveTo, PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: ScaleTo as it is said nothing
+rigid: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: SetPrimaryPartCFrame as it is said nothing
+rigid: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: SetPrimaryPartCFrame turned said C moved, B moved
+rigid: SetPrimaryPartCFrame turned stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+rigid: MoveTo, a PrimaryPart said B moved, C moved
+rigid: MoveTo, a PrimaryPart stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+a hinge: PivotTo as it is said nothing
+a hinge: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+a hinge: TranslateBy a little said nothing
+a hinge: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+a hinge: MoveTo said B moved, C moved
+a hinge: MoveTo twice said B moved, C moved, B moved, C moved
+a hinge: MoveTo, PivotTo said B moved, C moved, B CFrame
+a hinge: ScaleTo as it is said nothing
+a hinge: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+a hinge: SetPrimaryPartCFrame as it is said nothing
+a hinge: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J2; C: J2; D: none
+a hinge: SetPrimaryPartCFrame turned said C moved, B moved
+a hinge: MoveTo, a PrimaryPart said B moved, C moved
+nothing outside: PivotTo as it is said nothing
+nothing outside: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: TranslateBy a little said nothing
+nothing outside: TranslateBy a little stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: MoveTo said B moved, C moved
+nothing outside: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: MoveTo twice said B moved, C moved, B moved, C moved
+nothing outside: MoveTo twice stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: MoveTo, PivotTo said B moved, C moved, C CFrame
+nothing outside: MoveTo, PivotTo stands 0 0 | 0 14 | 0 20 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: ScaleTo as it is said nothing
+nothing outside: ScaleTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: SetPrimaryPartCFrame as it is said nothing
+nothing outside: SetPrimaryPartCFrame as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: SetPrimaryPartCFrame turned said C moved, B moved
+nothing outside: SetPrimaryPartCFrame turned stands 0 0 | 0 10 turned 90 | 6 10 turned 90 | 0 18  A: none; B: J1; C: J1; D: none
+nothing outside: MoveTo, a PrimaryPart said B moved, C moved
+nothing outside: MoveTo, a PrimaryPart stands 0 0 | 0 10 | 0 16 | 0 18  A: none; B: J1; C: J1; D: none
+below, nothing: PivotTo said A moved
+below, nothing: PivotTo stands 0 4  
+below, nothing: PivotTo as it is said nothing
+below, nothing: PivotTo as it is stands 0 0  
+below, an attachment: PivotTo said A moved
+below, an attachment: PivotTo stands 0 4  
+below, an attachment: PivotTo as it is said nothing
+below, an attachment: PivotTo as it is stands 0 0  
+below, a folder: PivotTo said A moved
+below, a folder: PivotTo stands 0 4  
+below, a folder: PivotTo as it is said nothing
+below, a folder: PivotTo as it is stands 0 0  
+below, a model: PivotTo said A CFrame, Model WorldPivot
+below, a model: PivotTo stands 0 4  
+below, a model: PivotTo as it is said Model WorldPivot
+below, a model: PivotTo as it is stands 0 0  
+below, a part in a folder: PivotTo said A CFrame, B CFrame
+below, a part in a folder: PivotTo stands 0 4 | 0 10  
+below, a part in a folder: PivotTo as it is said nothing
+below, a part in a folder: PivotTo as it is stands 0 0 | 0 6  
+below, a part in a model: PivotTo said A CFrame, Model WorldPivot, B CFrame
+below, a part in a model: PivotTo stands 0 4 | 0 10  
+below, a part in a model: PivotTo as it is said Model WorldPivot
+below, a part in a model: PivotTo as it is stands 0 0 | 0 6  
+scaled 1 said Inner WorldPivot, Motor C0, Motor C1, Loose C0, A CFrame, A Size, A AssemblyMass, A Mass, A PivotOffset, Hook Position, Hook WorldPosition, Hook CFrame, Hook WorldCFrame, B Size, B AssemblyMass, B Mass, Mesh Offset, C Size, C AssemblyMass, C Mass
+scaled 1 stands 0 -2.75 | 0 6.25 | 0 15.25  
+scaled 2 said Inner WorldPivot, Loose C0, Motor C0, Motor C1, A CFrame, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass, Mesh Offset, A Size, A AssemblyMass, A Mass, A PivotOffset, Hook Position, Hook WorldPosition, Hook CFrame, Hook WorldCFrame
+scaled 2 stands 0 -2.75 | 0 6.25 | 0 15.25  
+scaled 3 said Inner WorldPivot, Motor C0, Motor C1, Loose C0, A CFrame, C Size, C AssemblyMass, C Mass, A Size, A AssemblyMass, A Mass, A PivotOffset, Hook Position, Hook WorldPosition, Hook CFrame, Hook WorldCFrame, B Size, B AssemblyMass, B Mass, Mesh Offset
+scaled 3 stands 0 -2.75 | 0 6.25 | 0 15.25  

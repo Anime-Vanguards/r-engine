@@ -438,6 +438,26 @@ fn studio_play_client(name: &str) -> bool {
         .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's client")))
 }
 
+/// A client that shows no frames (run.mjs UNDRAWN_PROFILE)
+const UNDRAWN_PROFILE: &str = r#"{"device":{"draws":false}}"#;
+
+/// Whether a client probe's expected file was recorded in a client that showed no frames, unless the probe says otherwise (run.mjs
+/// `undrawnClient`)
+fn undrawn_client(name: &str) -> bool {
+    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
+        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a client our own automation tool ran")))
+}
+
+/// Whether a paired probe's expected file was (run.mjs `undrawnClients`)
+fn undrawn_clients(name: &str) -> bool {
+    std::fs::read_to_string(parity_dir().join("expected").join("loopback").join(format!("{name}.txt"))).is_ok_and(|text| {
+        text.lines().any(|line| {
+            let ran = line.split_once("a server and ").map(|(_, rest)| rest.trim_start_matches(|c: char| c.is_ascii_digit()));
+            line.starts_with("# engine:") && ran.is_some_and(|rest| [" client", " clients"].iter().any(|word| rest.strip_prefix(word).is_some_and(|rest| rest.starts_with(" our own automation tool ran"))))
+        })
+    })
+}
+
 /// Whether a rendered client probe's expected file was recorded on a client with no top bar (run.mjs `renderedWithoutTopbar`)
 fn rendered_without_topbar(name: &str) -> bool {
     std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
@@ -553,6 +573,8 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset and whose place was never published:
         // run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":58}},"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
+    } else if !["topbar", "topbar=gamepad", "context=edit"].into_iter().any(directive) && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && undrawn_client(name) {
+        args.extend(["--client-profile".to_owned(), UNDRAWN_PROFILE.to_owned()]);
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
     if (!server && (studio_play_client(name) || edit.is_some())) || (server && studio_play_server(name)) {
@@ -635,11 +657,12 @@ fn loopback_seconds(probe: &str) -> &str {
 
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
 /// named Player, joining ten seconds after the one before
-fn loopback_roster(clients: usize) -> String {
+fn loopback_roster(clients: usize, undrawn: bool) -> String {
     let entries: Vec<String> = (1..=clients)
         .map(|user| {
             let join = if user > 1 { format!(r#","joinAt":{}"#, 10 * (user - 1)) } else { String::new() };
-            format!(r#"{{"identity":{{"userId":{user},"name":"Player"}}{join}}}"#)
+            let device = if undrawn { r#","device":{"draws":false}"# } else { "" };
+            format!(r#"{{"identity":{{"userId":{user},"name":"Player"}}{device}{join}}}"#)
         })
         .collect();
     format!("[{}]", entries.join(","))
@@ -703,11 +726,14 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
         "--animations".into(), animations_arg(false),
     ];
     if clients > 1 {
-        args.extend(["--client-profile".to_string(), loopback_roster(clients)]);
+        args.extend(["--client-profile".to_string(), loopback_roster(clients, undrawn_clients(name))]);
     }
     // ("web": made-up answers of Roblox's web, run.mjs WEB_PROFILE)
     if probe.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|word| word == "web")) {
         args.extend(["--client-profile".to_string(), parity_dir().join("web-profile.json").to_string_lossy().into_owned()]);
+    }
+    if clients == 1 && undrawn_clients(name) {
+        args.extend(["--client-profile".to_string(), UNDRAWN_PROFILE.to_string()]);
     }
     if loopback_physics(probe) {
         args.extend(["--physics".to_string(), "on".to_string()]);

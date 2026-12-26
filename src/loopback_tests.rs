@@ -134,6 +134,155 @@ return {
     assert!(has(&output, "client print: @done") && summary["status"] == "ok", "{output:#?}");
 }
 
+/// What a server's write to a part its joints hold is to its client: a CFrame write the root's move, a Position write nothing, or where
+/// WeldConstraints hold it their new offsets, which place the client's parts, and its Changed; the C0 and C1 it rewrites stay the server's
+/// own (Roblox 0.751: tools/parity/probes/loopback/weld_writes_heard.luau, weld_writes_told.luau).
+#[test]
+fn a_client_hears_of_a_write_to_a_joined_part_as_its_roots() {
+    let harness = r##"
+local Step = Vector3.new(0, 0, 4)
+local Ways = {
+    { "Weld CFrame", function(_, B) B.CFrame += Step end },
+    { "Weld Position", function(_, B) B.Position += Step end },
+    { "Weld root", function(A) A.Position += Step end },
+    { "WeldConstraint CFrame", function(_, B) B.CFrame += Step end },
+    { "WeldConstraint Position", function(_, B) B.Position += Step end },
+}
+local function Where(M)
+    return string.format("%.0f %.0f", M.A.Position.Z, M.B.Position.Z)
+end
+return {
+    Server = function()
+        for Index, Way in Ways do
+            local M = Instance.new("Model")
+            M.Name = Way[1]
+            for Name, Z in { A = 0, B = 6 } do
+                local Part = Instance.new("Part")
+                Part.Name, Part.Anchored, Part.Position, Part.Parent = Name, Name == "A", Vector3.new(Index * 30, 50, Z), M
+            end
+            local Joint = Instance.new(string.match(Way[1], "%a+"))
+            Joint.Part0, Joint.Part1 = M.A, M.B
+            if Joint:IsA("Weld") then
+                Joint.C0 = CFrame.new(0, 0, 6)
+            end
+            Joint.Parent = M
+            M.Parent = workspace
+        end
+        task.wait(0.5)
+        for _, Way in Ways do
+            local M = workspace[Way[1]]
+            Way[2](M.A, M.B)
+        end
+        task.wait(0.3)
+        for _, Way in Ways do
+            print(Way[1], Where(workspace[Way[1]]))
+        end
+    end,
+    Client = function()
+        local Heard = {}
+        for _, Way in Ways do
+            local M, List = workspace:WaitForChild(Way[1]), { "heard" }
+            Heard[Way[1]] = List
+            for _, Name in { "A", "B" } do
+                M:WaitForChild(Name):GetPropertyChangedSignal("CFrame"):Connect(function() table.insert(List, Name) end)
+            end
+        end
+        task.wait(1.2)
+        for _, Way in Ways do
+            print(Way[1], Where(workspace[Way[1]]), table.concat(Heard[Way[1]], " "))
+        end
+    end,
+}
+"##;
+    let output = lines(&run_pair("joined-part-writes", harness, None, &["--physics", "off"]));
+    let expected = [
+        ("Weld CFrame", "4 10", "4 10 heard A"),
+        ("Weld Position", "0 10", "0 6 heard"),
+        ("Weld root", "4 6", "4 10 heard A"),
+        ("WeldConstraint CFrame", "4 10", "4 10 heard A"),
+        ("WeldConstraint Position", "0 10", "0 10 heard B"),
+    ];
+    for (way, server, client) in expected {
+        assert!(has(&output, &format!("server print: {way} {server}")), "{way}\n{output:#?}");
+        assert!(has(&output, &format!("client print: {way} {client}")), "{way}\n{output:#?}");
+    }
+}
+
+/// A server's joint that goes in the frame it came, or in which it moved its part: the client puts the part back as the server does, before
+/// a handler runs, and where a read kept the server's part, or its write moved the joint's other part, the client has those places a
+/// frame later with no Changed (Roblox 0.751: tools/parity/probes/loopback/weld_places_same_frame.luau, weld_places_heard.luau).
+#[test]
+fn a_joint_that_goes_in_the_frame_it_came_leaves_both_sides_parts_alike() {
+    let harness = r##"
+local Ways = {
+    { "out", function(Joint, A) Joint.Parent = A Joint.Parent = nil end },
+    { "destroyed", function(Joint, A) Joint.Parent = A Joint:Destroy() end },
+    { "twice", function(Joint, A) Joint.Parent = A Joint.Parent = nil Joint.Parent = A Joint.Parent = nil end },
+    { "read and out", function(Joint, A, B) Joint.Parent = A local _ = B.CFrame Joint.Parent = nil end },
+    { "written and out", function(Joint, A, B) Joint.Parent = A B.CFrame = CFrame.new(B.Position.X, 0, 20) Joint.Parent = nil end },
+    { "stays", function(Joint, A) Joint.Parent = A end },
+}
+local function Where(M)
+    return string.format("%.1f", M.B.Position.Z - M.A.Position.Z)
+end
+return {
+    Server = function()
+        local Joints = {}
+        for Index, Way in Ways do
+            local M = Instance.new("Model")
+            M.Name = Way[1]
+            for Name, Z in { A = 0, B = 13 } do
+                local Part = Instance.new("Part")
+                Part.Name, Part.Anchored, Part.Size, Part.Position = Name, Name == "A", Vector3.one * 2, Vector3.new(Index * 30, 0, Z)
+                Part.Parent = M
+            end
+            local Joint = Instance.new("Weld")
+            Joint.Part0, Joint.Part1, Joint.C0 = M.A, M.B, CFrame.new(0, 0, 3)
+            Joints[Index] = Joint
+            M.Parent = workspace
+        end
+        task.wait(0.5)
+        for Index, Way in Ways do
+            local M = workspace[Way[1]]
+            Way[2](Joints[Index], M.A, M.B)
+        end
+        task.wait(0.3)
+        for _, Way in Ways do
+            print(Way[1], Where(workspace[Way[1]]))
+        end
+    end,
+    Client = function()
+        local Heard = {}
+        for _, Way in Ways do
+            local M = workspace:WaitForChild(Way[1])
+            local List = {}
+            Heard[Way[1]] = List
+            M:WaitForChild("A").ChildAdded:Connect(function() table.insert(List, "+" .. Where(M)) end)
+            M:WaitForChild("B").Changed:Connect(function(Key) table.insert(List, Key) end)
+        end
+        task.wait(1.2)
+        for _, Way in Ways do
+            print(Way[1], Where(workspace[Way[1]]), table.concat(Heard[Way[1]], " "))
+        end
+    end,
+}
+"##;
+    let output = lines(&run_pair("joint-same-frame", harness, None, &["--physics", "off"]));
+    let expected = [
+        ("out", "13.0", "+13.0"),
+        ("destroyed", "13.0", "+13.0"),
+        ("twice", "13.0", "+13.0 +13.0"),
+        ("read and out", "3.0", "+13.0"),
+        ("stays", "3.0", "+3.0"),
+    ];
+    for (way, place, heard) in expected {
+        assert!(has(&output, &format!("server print: {way} {place}")), "{way}\n{output:#?}");
+        assert!(has(&output, &format!("client print: {way} {place} {heard}")), "{way}\n{output:#?}");
+    }
+    assert!(has(&output, "server print: written and out -14.0"), "{output:#?}");
+    assert!(output.iter().any(|line| line.starts_with("client print: written and out -14.0")), "{output:#?}");
+}
+
 /// A player with no focus (no character and no ReplicationFocus) is sent no part while Workspace.StreamingEnabled is on, but for a
 /// persistent model's (https://create.roblox.com/docs/workspace/streaming/techniques: "the client's character hasn't spawned yet, so
 /// there's no replication focus, and the spatial map instance never streams in"); with it off the client has the whole Workspace at join.

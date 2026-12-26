@@ -126,11 +126,11 @@ pub mod joints {
     pub mod unread {
         pub use r_engine_physics::world::joints::unread::*;
         #[allow(unused_imports)]
-        pub(crate) use r_engine_engine::world::joints::unread::in_engine::read_within;
+        pub(crate) use r_engine_engine::world::joints::unread::in_engine::{read_up, read_within};
     }
     pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::joints::in_world::{solver_mass, Surfaces, aim};
+    pub(crate) use crate::world::joints::in_world::{solver_mass, end_batch, Surfaces, aim, place_written, take_up_at, move_roots, joins_again};
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, tree_links};
     #[allow(unused_imports)]
@@ -138,11 +138,11 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::{Engine, Hooks, State};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_kinds::world::joints::in_kinds::{Hang, Kind, inverse};
+    pub(crate) use r_engine_kinds::world::joints::in_kinds::{Hang, Kind, step};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, SurfaceJoint, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, note_turning, parts_of, setup_of, world_root};
+    pub(crate) use r_engine_engine::world::joints::in_engine::{Moves, Setup, Standing, SurfaceJoint, Written, alive, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, is_part, note_turning, parts_of, refresh_attached, refresh_centres, setup_of, touches, world_of, world_root};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)]

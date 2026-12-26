@@ -1,0 +1,60 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 58 of 58 lines all 2 sessions print alike; recording automation/client/weld_model_moves_stored/2026-12-25-044916-2a321b
+# captured: 2026-12-25
+MoveTo, 1 part: moved 0 pivot 6 to 6, WorldPivot 6 heard nothing
+MoveTo, 2 parts: moved 0 4 pivot 9 to 11, WorldPivot 11 heard 2 CFrame, 2 Position, 2 AssemblyCenterOfMass, 2 Orientation, 2 Rotation
+MoveTo, 3 parts: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 4 parts: moved 0 0 4 4 pivot 15 to 17, WorldPivot 17 heard 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation, 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 5 parts: moved 0 0 0 4 4 pivot 18 to 20, WorldPivot 20 heard 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation
+MoveTo, 6 parts: moved 0 0 0 4 4 4 pivot 21 to 23, WorldPivot 23 heard 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation, 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation
+MoveTo, 7 parts: moved 0 0 0 0 4 4 4 pivot 24 to 26, WorldPivot 26 heard 7 CFrame, 7 Position, 7 AssemblyCenterOfMass, 7 Orientation, 7 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation, 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation
+MoveTo, 9 parts: moved 0 0 0 0 0 4 4 4 4 pivot 30 to 32, WorldPivot 32 heard 9 CFrame, 9 Position, 9 AssemblyCenterOfMass, 9 Orientation, 9 Rotation, 8 CFrame, 8 Position, 8 AssemblyCenterOfMass, 8 Orientation, 8 Rotation, 7 CFrame, 7 Position, 7 AssemblyCenterOfMass, 7 Orientation, 7 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation
+MoveTo, 3 parts, the first largest: moved 0 0 4 pivot 11.5 to 13.5, WorldPivot 13.5 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, the second largest: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, the first the PrimaryPart: moved 0 0 4 pivot 6 to 6, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, the second the PrimaryPart: moved 0 0 4 pivot 12 to 12, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a pivot of its own: moved 0 0 4 pivot 5 to 5, WorldPivot 5 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, not anchored: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a Weld in it: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a WeldConstraint in it: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a Weld from the second to the third: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a Weld to a part outside: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, a WeldConstraint to a part outside: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, the third in a model of its own: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+MoveTo, 3 parts, the first in a folder: moved 4 0 0 pivot 12 to 14, WorldPivot 14 heard 1 CFrame, 1 Position, 1 AssemblyCenterOfMass, 1 Orientation, 1 Rotation
+MoveTo, 6 parts, two of them in a folder: moved 0 4 0 0 4 4 pivot 21 to 23, WorldPivot 23 heard 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 2 CFrame, 2 Position, 2 AssemblyCenterOfMass, 2 Orientation, 2 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation
+MoveTo, 3 parts, that were in the Workspace: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 1 part: moved 0 pivot 6 to 6, WorldPivot 6 heard nothing
+move, 2 parts: moved 0 4 pivot 9 to 11, WorldPivot 11 heard 2 CFrame, 2 Position, 2 AssemblyCenterOfMass, 2 Orientation, 2 Rotation
+move, 3 parts: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 4 parts: moved 0 0 4 4 pivot 15 to 17, WorldPivot 17 heard 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation, 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 5 parts: moved 0 0 0 4 4 pivot 18 to 20, WorldPivot 20 heard 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation
+move, 6 parts: moved 0 0 0 4 4 4 pivot 21 to 23, WorldPivot 23 heard 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation, 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 4 CFrame, 4 Position, 4 AssemblyCenterOfMass, 4 Orientation, 4 Rotation
+move, 7 parts: moved 0 0 0 0 4 4 4 pivot 24 to 26, WorldPivot 26 heard 7 CFrame, 7 Position, 7 AssemblyCenterOfMass, 7 Orientation, 7 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation, 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation
+move, 9 parts: moved 0 0 0 0 0 4 4 4 4 pivot 30 to 32, WorldPivot 32 heard 9 CFrame, 9 Position, 9 AssemblyCenterOfMass, 9 Orientation, 9 Rotation, 8 CFrame, 8 Position, 8 AssemblyCenterOfMass, 8 Orientation, 8 Rotation, 7 CFrame, 7 Position, 7 AssemblyCenterOfMass, 7 Orientation, 7 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation
+move, 3 parts, the first largest: moved 0 0 4 pivot 11.5 to 13.5, WorldPivot 13.5 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, the second largest: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, the first the PrimaryPart: moved 0 0 4 pivot 6 to 6, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, the second the PrimaryPart: moved 0 0 4 pivot 12 to 12, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a pivot of its own: moved 0 0 4 pivot 5 to 5, WorldPivot 5 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, not anchored: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a Weld in it: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a WeldConstraint in it: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a Weld from the second to the third: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a Weld to a part outside: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, a WeldConstraint to a part outside: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, the third in a model of its own: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+move, 3 parts, the first in a folder: moved 4 0 0 pivot 12 to 14, WorldPivot 14 heard 1 CFrame, 1 Position, 1 AssemblyCenterOfMass, 1 Orientation, 1 Rotation
+move, 6 parts, two of them in a folder: moved 0 4 0 0 4 4 pivot 21 to 23, WorldPivot 23 heard 5 CFrame, 5 Position, 5 AssemblyCenterOfMass, 5 Orientation, 5 Rotation, 2 CFrame, 2 Position, 2 AssemblyCenterOfMass, 2 Orientation, 2 Rotation, 6 CFrame, 6 Position, 6 AssemblyCenterOfMass, 6 Orientation, 6 Rotation
+move, 3 parts, that were in the Workspace: moved 0 0 4 pivot 12 to 14, WorldPivot 14 heard 3 CFrame, 3 Position, 3 AssemblyCenterOfMass, 3 Orientation, 3 Rotation
+JoinToOutsiders, both in the Workspace: Weld in Part 
+JoinToOutsiders, both in a WorldModel: no joint 
+JoinToOutsiders, both in ReplicatedStorage: no joint 
+MakeJoints, both in the Workspace: Weld in Part 
+MakeJoints, both in a WorldModel: Weld in Part 
+MakeJoints, both in ReplicatedStorage: no joint 
+UnjoinFromOutsiders, both in the Workspace: no joint the Weld is out
+UnjoinFromOutsiders, both in a WorldModel: Weld in Other the Weld is in
+UnjoinFromOutsiders, both in ReplicatedStorage: no joint the Weld is in
+BreakJoints, both in the Workspace: no joint the Weld is out
+BreakJoints, both in a WorldModel: no joint the Weld is out
+BreakJoints, both in ReplicatedStorage: no joint the Weld is in

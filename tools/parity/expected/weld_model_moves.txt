@@ -1,0 +1,326 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 324 of 324 lines all 2 sessions print alike; recording automation/client/weld_model_moves/2026-12-25-013508-d39e60
+# captured: 2026-12-25
+A outside, Weld: PivotTo said A CFrame
+A outside, Weld: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, Weld: TranslateBy said B moved, C moved
+A outside, Weld: TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: TranslateBy joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, Weld: TranslateBy zero said nothing
+A outside, Weld: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: TranslateBy zero joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, Weld: MoveTo said J1 Parent, B moved, C moved
+A outside, Weld: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: MoveTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, Weld: MoveTo as it is said J1 Parent, B moved, C moved
+A outside, Weld: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: MoveTo as it is joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, Weld: move said J1 Parent, B moved, C moved
+A outside, Weld: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: move joined A: none; B: Weld B C; C: Weld B C, Weld C D; D: Weld C D
+A outside, Weld: ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, Weld: ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: ScaleTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, Weld: SetPrimaryPartCFrame said C moved, B moved
+A outside, Weld: SetPrimaryPartCFrame stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Weld: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, WeldConstraint: PivotTo said A CFrame
+A outside, WeldConstraint: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: PivotTo joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: TranslateBy said B moved, C moved
+A outside, WeldConstraint: TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: TranslateBy joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: TranslateBy zero said nothing
+A outside, WeldConstraint: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: TranslateBy zero joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: MoveTo said J1 Enabled, B moved, C moved, J1 Enabled
+A outside, WeldConstraint: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: MoveTo joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: MoveTo as it is said J1 Enabled, B moved, C moved, J1 Enabled
+A outside, WeldConstraint: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: MoveTo as it is joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: move said J1 Enabled, B moved, C moved, J1 Enabled
+A outside, WeldConstraint: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: move joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C, Weld C D; D: Weld C D
+A outside, WeldConstraint: ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, WeldConstraint: ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: ScaleTo joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, WeldConstraint: SetPrimaryPartCFrame said C moved, B moved
+A outside, WeldConstraint: SetPrimaryPartCFrame stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, WeldConstraint: SetPrimaryPartCFrame joined A: WeldConstraint A B; B: Weld B C, WeldConstraint A B; C: Weld B C; D: none
+A outside, Motor6D: PivotTo said A CFrame
+A outside, Motor6D: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: PivotTo joined A: Motor6D A B; B: Motor6D A B, Weld B C; C: Weld B C; D: none
+A outside, Motor6D: TranslateBy said B moved, C moved
+A outside, Motor6D: TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: TranslateBy joined A: Motor6D A B; B: Motor6D A B, Weld B C; C: Weld B C; D: none
+A outside, Motor6D: TranslateBy zero said nothing
+A outside, Motor6D: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: TranslateBy zero joined A: Motor6D A B; B: Motor6D A B, Weld B C; C: Weld B C; D: none
+A outside, Motor6D: MoveTo said J1 Parent, B moved, C moved
+A outside, Motor6D: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: MoveTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, Motor6D: MoveTo as it is said J1 Parent, B moved, C moved
+A outside, Motor6D: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: MoveTo as it is joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, Motor6D: move said J1 Parent, B moved, C moved
+A outside, Motor6D: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: move joined A: none; B: Weld B C; C: Weld B C, Weld C D; D: Weld C D
+A outside, Motor6D: ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, Motor6D: ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: ScaleTo joined A: Motor6D A B; B: Motor6D A B, Weld B C; C: Weld B C; D: none
+A outside, Motor6D: SetPrimaryPartCFrame said C moved, B moved
+A outside, Motor6D: SetPrimaryPartCFrame stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, Motor6D: SetPrimaryPartCFrame joined A: Motor6D A B; B: Motor6D A B, Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: PivotTo said A CFrame
+A outside, nothing anchored: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: TranslateBy said B moved, C moved
+A outside, nothing anchored: TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: TranslateBy joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: TranslateBy zero said nothing
+A outside, nothing anchored: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: TranslateBy zero joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: MoveTo said J1 Parent, B moved, C moved
+A outside, nothing anchored: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: MoveTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: MoveTo as it is said J1 Parent, B moved, C moved
+A outside, nothing anchored: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: MoveTo as it is joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: move said J1 Parent, B moved, C moved
+A outside, nothing anchored: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: move joined A: none; B: Weld B C; C: Weld B C, Weld C D; D: Weld C D
+A outside, nothing anchored: ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, nothing anchored: ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: ScaleTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, nothing anchored: SetPrimaryPartCFrame said C moved, B moved
+A outside, nothing anchored: SetPrimaryPartCFrame stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, nothing anchored: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+A outside, switched off: PivotTo said C CFrame
+A outside, switched off: PivotTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: PivotTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: TranslateBy said B moved, C moved
+A outside, switched off: TranslateBy stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: TranslateBy joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: TranslateBy zero said nothing
+A outside, switched off: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: TranslateBy zero joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: MoveTo said B moved, C moved
+A outside, switched off: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: MoveTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: MoveTo as it is said B moved, C moved
+A outside, switched off: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: MoveTo as it is joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: move said B moved, C moved
+A outside, switched off: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: move joined A: none; B: Weld B C; C: Weld B C, Weld C D; D: Weld C D
+A outside, switched off: ScaleTo said C CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, switched off: ScaleTo stands 0 0 | 0 7.5 | 0 13.5 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: ScaleTo joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, switched off: SetPrimaryPartCFrame said C moved, B moved
+A outside, switched off: SetPrimaryPartCFrame stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+A outside, switched off: SetPrimaryPartCFrame joined A: none; B: Weld B C; C: Weld B C; D: none
+A outside, held by both: PivotTo said A CFrame
+A outside, held by both: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, held by both: PivotTo joined A: Weld A B, WeldConstraint A C; B: Weld A B; C: WeldConstraint A C; D: none
+A outside, held by both: TranslateBy said B moved, C moved
+A outside, held by both: TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, held by both: TranslateBy joined A: Weld A B, WeldConstraint A C; B: Weld A B; C: WeldConstraint A C; D: none
+A outside, held by both: TranslateBy zero said nothing
+A outside, held by both: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, held by both: TranslateBy zero joined A: Weld A B, WeldConstraint A C; B: Weld A B; C: WeldConstraint A C; D: none
+A outside, held by both: MoveTo said J1 Parent, J2 Enabled, B moved, C moved, J2 Enabled
+A outside, held by both: MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, held by both: MoveTo joined A: WeldConstraint A C; B: none; C: WeldConstraint A C; D: none
+A outside, held by both: MoveTo as it is said J1 Parent, J2 Enabled, B moved, C moved, J2 Enabled
+A outside, held by both: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, held by both: MoveTo as it is joined A: WeldConstraint A C; B: none; C: WeldConstraint A C; D: none
+A outside, held by both: move said J1 Parent, J2 Enabled, B moved, C moved, J2 Enabled
+A outside, held by both: move stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0
+A outside, held by both: move joined A: WeldConstraint A C; B: none; C: Weld C D, WeldConstraint A C; D: Weld C D
+A outside, held by both: ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A outside, held by both: ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, held by both: ScaleTo joined A: Weld A B, WeldConstraint A C; B: Weld A B; C: WeldConstraint A C; D: none
+A outside, held by both: SetPrimaryPartCFrame said C moved, B moved
+A outside, held by both: SetPrimaryPartCFrame stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0
+A outside, held by both: SetPrimaryPartCFrame joined A: Weld A B, WeldConstraint A C; B: Weld A B; C: WeldConstraint A C; D: none
+C B A: PivotTo said C CFrame, A CFrame
+C B A: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: TranslateBy said C moved, B moved, A moved
+C B A: TranslateBy stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: TranslateBy joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: TranslateBy zero said nothing
+C B A: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: TranslateBy zero joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: MoveTo said C moved, B moved, A moved
+C B A: MoveTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: MoveTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: MoveTo as it is said C moved, B moved, A moved
+C B A: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: MoveTo as it is joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: move said C moved, B moved, A moved
+C B A: move stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: move joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C, Weld C D; D: Weld C D
+C B A: ScaleTo said C CFrame, A CFrame, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass, A Size, A AssemblyMass, A Mass
+C B A: ScaleTo stands 0 -2.75 | 0 3.25 | 0 15.25 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: ScaleTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A: SetPrimaryPartCFrame said B moved, A moved, C moved
+C B A: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: PivotTo said A CFrame
+C B A, C first: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: TranslateBy said C moved, B moved, A moved
+C B A, C first: TranslateBy stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: TranslateBy joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: TranslateBy zero said nothing
+C B A, C first: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: TranslateBy zero joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: MoveTo said C moved, B moved, A moved
+C B A, C first: MoveTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: MoveTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: MoveTo as it is said C moved, B moved, A moved
+C B A, C first: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: MoveTo as it is joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: move said C moved, B moved, A moved
+C B A, C first: move stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: move joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C, Weld C D; D: Weld C D
+C B A, C first: ScaleTo said A CFrame, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass, A Size, A AssemblyMass, A Mass
+C B A, C first: ScaleTo stands 0 -2.75 | 0 3.25 | 0 9.25 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: ScaleTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+C B A, C first: SetPrimaryPartCFrame said B moved, A moved, C moved
+C B A, C first: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+C B A, C first: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: PivotTo said A CFrame
+joints inside: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: TranslateBy said A moved, B moved, C moved
+joints inside: TranslateBy stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: TranslateBy joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: TranslateBy zero said nothing
+joints inside: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: TranslateBy zero joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: MoveTo said A moved, B moved, C moved
+joints inside: MoveTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: MoveTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: MoveTo as it is said A moved, B moved, C moved
+joints inside: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: MoveTo as it is joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: move said A moved, B moved, C moved
+joints inside: move stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: move joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C, Weld C D; D: Weld C D
+joints inside: ScaleTo said J1 C0, J2 C0, A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+joints inside: ScaleTo stands 0 -2.75 | 0 6.25 | 0 15.25 | 0 18  joints 0 9 / 0 0 | 0 9 / 0 0
+joints inside: ScaleTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+joints inside: SetPrimaryPartCFrame said B moved, C moved, A moved
+joints inside: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+joints inside: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C; D: none
+held inside: PivotTo said A CFrame
+held inside: PivotTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 
+held inside: PivotTo joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: TranslateBy said A moved, B moved, C moved
+held inside: TranslateBy stands 0 4 | 0 10 | 0 16 | 0 18  joints 
+held inside: TranslateBy joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: TranslateBy zero said nothing
+held inside: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 
+held inside: TranslateBy zero joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: MoveTo said A moved, B moved, C moved
+held inside: MoveTo stands 0 4 | 0 10 | 0 16 | 0 18  joints 
+held inside: MoveTo joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: MoveTo as it is said A moved, B moved, C moved
+held inside: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 
+held inside: MoveTo as it is joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: move said A moved, B moved, C moved
+held inside: move stands 0 4 | 0 10 | 0 16 | 0 18  joints 
+held inside: move joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: Weld C D, WeldConstraint B C; D: Weld C D
+held inside: ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+held inside: ScaleTo stands 0 -2.75 | 0 6.25 | 0 15.25 | 0 18  joints 
+held inside: ScaleTo joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+held inside: SetPrimaryPartCFrame said B moved, C moved, A moved
+held inside: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 16 | 0 18  joints 
+held inside: SetPrimaryPartCFrame joined A: WeldConstraint A B; B: WeldConstraint A B, WeldConstraint B C; C: WeldConstraint B C; D: none
+two assemblies: PivotTo said A CFrame, C CFrame
+two assemblies: PivotTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: PivotTo joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: TranslateBy said B moved, A moved, D moved, C moved
+two assemblies: TranslateBy stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: TranslateBy joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: TranslateBy zero said nothing
+two assemblies: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: TranslateBy zero joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: MoveTo said B moved, A moved, D moved, C moved
+two assemblies: MoveTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: MoveTo joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: MoveTo as it is said B moved, A moved, D moved, C moved
+two assemblies: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: MoveTo as it is joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: move said B moved, A moved, D moved, C moved
+two assemblies: move stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: move joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: ScaleTo said J1 C0, J2 C0, A CFrame, C CFrame, B Size, B AssemblyMass, B Mass, A Size, A AssemblyMass, A Mass, D Size, D AssemblyMass, D Mass, C Size, C AssemblyMass, C Mass
+two assemblies: ScaleTo stands 0 -4.25 | 0 4.75 | 0 13.75 | 0 22.75  joints 0 9 / 0 0 | 0 9 / 0 0
+two assemblies: ScaleTo joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+two assemblies: SetPrimaryPartCFrame said A moved, D moved, C moved, B moved
+two assemblies: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0
+two assemblies: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B; C: Weld C D; D: Weld C D
+touching D: PivotTo said A CFrame
+touching D: PivotTo stands 0 4 | 0 10 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: PivotTo joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: TranslateBy said A moved, B moved
+touching D: TranslateBy stands 0 4 | 0 10 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: TranslateBy joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: TranslateBy zero said nothing
+touching D: TranslateBy zero stands 0 0 | 0 6 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: TranslateBy zero joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: MoveTo said A moved, B moved
+touching D: MoveTo stands 0 4 | 0 10 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: MoveTo joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: MoveTo as it is said A moved, B moved
+touching D: MoveTo as it is stands 0 0 | 0 6 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: MoveTo as it is joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: move said A moved, B moved
+touching D: move stands 0 4 | 0 10 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: move joined A: Weld A B, Weld A D; B: Weld A B, Weld B C; C: Weld B C; D: Weld A D
+touching D: ScaleTo said J1 C0, A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+touching D: ScaleTo stands 0 -1.25 | 0 7.75 | 0 12 | 0 4  joints 0 9 / 0 0
+touching D: ScaleTo joined A: Weld A B; B: Weld A B; C: none; D: none
+touching D: SetPrimaryPartCFrame said B moved, A moved
+touching D: SetPrimaryPartCFrame stands 0 4 | 0 10 | 0 12 | 0 4  joints 0 6 / 0 0
+touching D: SetPrimaryPartCFrame joined A: Weld A B; B: Weld A B; C: none; D: none
+parts below, nothing joined: A:PivotTo said A CFrame, B CFrame, C CFrame
+parts below, nothing joined: A:PivotTo stands 0 4 | 0 10 | 0 16  joints 
+parts below, nothing joined: A:PivotTo joined A: none; B: none; C: none
+parts below, nothing joined: B:PivotTo said B CFrame, C CFrame
+parts below, nothing joined: B:PivotTo stands 0 0 | 0 10 | 0 16  joints 
+parts below, nothing joined: B:PivotTo joined A: none; B: none; C: none
+parts below, nothing joined: C:PivotTo said C moved
+parts below, nothing joined: C:PivotTo stands 0 0 | 0 6 | 0 16  joints 
+parts below, nothing joined: C:PivotTo joined A: none; B: none; C: none
+parts below, B joined: A:PivotTo said A CFrame, C CFrame
+parts below, B joined: A:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0
+parts below, B joined: A:PivotTo joined A: Weld A B; B: Weld A B; C: none
+parts below, B joined: B:PivotTo said A CFrame, C CFrame
+parts below, B joined: B:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0
+parts below, B joined: B:PivotTo joined A: Weld A B; B: Weld A B; C: none
+parts below, B joined: C:PivotTo said C moved
+parts below, B joined: C:PivotTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0
+parts below, B joined: C:PivotTo joined A: Weld A B; B: Weld A B; C: none
+parts below, all joined: A:PivotTo said A CFrame
+parts below, all joined: A:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+parts below, all joined: A:PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C
+parts below, all joined: B:PivotTo said A CFrame
+parts below, all joined: B:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+parts below, all joined: B:PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C
+parts below, all joined: C:PivotTo said A moved
+parts below, all joined: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+parts below, all joined: C:PivotTo joined A: Weld A B; B: Weld A B, Weld B C; C: Weld B C
+parts below, C joined to B: A:PivotTo said A CFrame, C CFrame
+parts below, C joined to B: A:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0
+parts below, C joined to B: A:PivotTo joined A: none; B: Weld B C; C: Weld B C
+parts below, C joined to B: B:PivotTo said C CFrame
+parts below, C joined to B: B:PivotTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0
+parts below, C joined to B: B:PivotTo joined A: none; B: Weld B C; C: Weld B C
+parts below, C joined to B: C:PivotTo said C moved
+parts below, C joined to B: C:PivotTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0
+parts below, C joined to B: C:PivotTo joined A: none; B: Weld B C; C: Weld B C

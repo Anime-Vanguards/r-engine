@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 31 of 31 lines all 2 sessions print alike; recording automation/client/weld_places_models/2026-12-25-074032-54de49
+# captured: 2026-12-25
+built, a model of A, PivotTo, off: A 100.0 B 103.0
+built, a model of A, TranslateBy, off: A 100.0 B 103.0
+built, a model of A, SetPrimaryPartCFrame, off: A 100.0 B 103.0
+built, a model of A, ScaleTo, off: A 0.0 B 3.0
+built, a model of A, MoveTo, off: A 100.0 B 3.0
+built, a model of B, PivotTo, off: A 100.0 B 103.0
+built, a model of B, TranslateBy, off: A 0.0 B 3.0
+built, a model of B, SetPrimaryPartCFrame, off: A 0.0 B 3.0
+built, a model of B, ScaleTo, off: A 0.0 B 3.0
+built, a model of B, MoveTo, off: A 0.0 B 103.0
+built, a model of AB, PivotTo, off: A 100.0 B 103.0
+built, a model of AB, TranslateBy, off: A 100.0 B 103.0
+built, a model of AB, SetPrimaryPartCFrame, off: A 100.0 B 103.0
+built, a model of AB, ScaleTo, off: A 0.0 B 6.0
+built, a model of AB, MoveTo, off: A 100.0 B 103.0
+new, a model of A, PivotTo, off: A 100.0 B 13.0
+new, a model of A, TranslateBy, off: A 100.0 B 13.0
+new, a model of A, SetPrimaryPartCFrame, off: A 100.0 B 13.0
+new, a model of A, ScaleTo, off: A 0.0 B 13.0
+new, a model of A, MoveTo, off: A 100.0 B 13.0
+new, a model of B, PivotTo, off: A 100.0 B 103.0
+new, a model of B, TranslateBy, off: A 0.0 B 3.0
+new, a model of B, SetPrimaryPartCFrame, off: A 0.0 B 3.0
+new, a model of B, ScaleTo, off: A 0.0 B 3.0
+new, a model of B, MoveTo, off: A 0.0 B 103.0
+new, a model of AB, PivotTo, off: A 100.0 B 13.0
+new, a model of AB, TranslateBy, off: A 100.0 B 103.0
+new, a model of AB, SetPrimaryPartCFrame, off: A 100.0 B 3.0
+new, a model of AB, ScaleTo, off: A 0.0 B 6.0
+new, a model of AB, MoveTo, off: A 100.0 B 103.0
+built, a model of the middle one of three, PivotTo, both off: 100 103 106

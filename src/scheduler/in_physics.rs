@@ -7,10 +7,8 @@ use super::*;
 /// opens inside another (world/joints/unread.rs).
 #[doc(hidden)]
 pub fn resumption_point(engine: &Engine) -> ResumptionPoint {
-    let open = engine.state.borrow().sched.open_points.clone();
-    if open.get() == 0 {
+    if engine.state.borrow().sched.open_points.get() == 0 {
         crate::world::joints::unread::point_opens(engine);
     }
-    open.set(open.get() + 1);
-    ResumptionPoint { open, _timer: crate::watchdog::point(engine.state.borrow().sched.timeout.as_ref()) }
+    quiet_point(engine)
 }

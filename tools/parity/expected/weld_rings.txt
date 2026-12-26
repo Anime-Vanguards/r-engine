@@ -1,0 +1,674 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 672 of 672 lines all 2 sessions print alike; recording automation/client/weld_rings/2026-12-25-025507-760a4d
+# captured: 2026-12-25
+graph 1: A1, B2, C2 anchored, D2, E2 | CE, BA, CD, ED, BE, EC, CA 
+graph 2: A3 anchored, B3, C2, D2, E2 anchored | EC, CB, CE, BE, CD | put in 2 5 3 1 4
+graph 3: A2, B1, C2, D2, E2 | BA, DC, EC, DA, DB, AE, EC, ED 
+graph 4: A1, B2, C3, D3 anchored, E2 | BC, ED, ED, AB, EB, EB | put in 6 5 3 2 1 4
+graph 5: A3, B3, C3, D3 anchored, E2 anchored | DA, AE, BA, CB, AE 
+graph 6: A2, B1, C3, D3, E2 | AD, BA, BC, EC, BD, AD, DA | put in 4 7 5 3 2 1 6
+graph 7: A1, B2 anchored, C3, D1, E2 | CB, CB, BD, BD, CB 
+graph 8: A3, B2 anchored, C1, D1 anchored, E2 | CD, DB, DB, DE, DB, BE, AD, AB | put in 2 8 7 3 1 4 6 5
+graph 9: A3, B3, C1, D1, E2 | EB, EC, DB, AB, EA, AC 
+graph 10: A2 anchored, B1, C1, D2, E2 | BE, AD, AE, ED, AD | put in 3 2 1 4 5
+graph 11: A1, B2, C1, D2 anchored, E2 anchored | DC, BE, AB, BE, EA, BD, EB 
+graph 12: A3, B3, C2, D2, E2 | DE, CA, AC, DA, AE | put in 4 2 3 5 1
+graph 13: A2, B1 anchored, C2, D3, E2 | AC, DB, CE, AB, BD, EC, BD, BE 
+graph 14: A1 anchored, B2, C2 anchored, D3, E2 | CA, CA, CA, CB, CB, BD | put in 3 2 1 6 5 4
+graph 15: A3, B3, C3, D3, E2 | ED, DB, ED, EC, DA 
+graph 16: A2 anchored, B3, C3, D1, E2 | EB, EB, EA, BD, EA, CE, AB | put in 6 4 1 3 5 7 2
+graph 17: A2, B1 anchored, C3 anchored, D1, E2 | BE, AC, EA, DA, AD 
+graph 18: A1, B2, C3, D1, E2 | DC, BD, BD, AB, BC, AD, CE, CD | put in 7 5 2 4 3 6 8 1
+graph 19: A3, B3, C1, D2 anchored, E2 | AB, CE, BE, CB, CA, CD 
+graph 20: A2 anchored, B1, C1, D2 anchored, E2 | AC, DA, DC, BE, DA | put in 5 3 1 4 2
+graph 21: A1, B2, C1, D2, E2 | CA, EB, DC, DA, CB, AC, BC 
+graph 22: A3, B3, C1, D3, E2 anchored | ED, AC, DE, AB, DA | put in 2 1 5 4 3
+graph 23: A2 anchored, B1, C2, D3 anchored, E2 | BC, BD, AC, CB, ED, BE, DE, DA 
+graph 24: A1, B1, C2, D3, E3 | BD, CD, AD, EC, AD, DE | put in 1 3 5 2 6 4
+graph 25: A1 anchored, B2, C2, D1, E3 | DB, DE, CA, BE, BC 
+graph 26: A3 anchored, B3, C3, D1 anchored, E3 | AE, EA, CB, DA, CA, BD, CB | put in 6 1 2 4 7 3 5
+graph 27: A2, B1, C3, D1, E3 | CD, DE, CD, AB, DE 
+graph 28: A1, B2 anchored, C3, D2, E3 | CE, EA, EB, CB, ED, CA, EA, ED | put in 2 3 7 6 5 1 8 4
+graph 29: A3, B3 anchored, C3 anchored, D2, E3 | EC, AB, EB, BE, AC, EA 
+graph 30: A2, B1, C1, D2, E3 | BA, BC, BE, DA, BA | put in 5 2 1 3 4
+graph 31: A1, B2, C1, D3, E3 anchored | DE, CB, BA, AB, AC, CE, DC 
+graph 32: A3, B2 anchored, C1 anchored, D3, E3 | DB, DC, BC, CB, BC | put in 1 2 3 4 5
+graph 33: A3, B3, C1, D3, E3 | AE, ED, DE, ED, CA, DA, AE, CD 
+graph 34: A2, B1 anchored, C2, D3, E3 | CD, AE, DA, BE, DE, CD | put in 1 2 5 6 3 4
+graph 35: A1, B2 anchored, C2, D1, E3 anchored | EB, BA, AD, DA, EC 
+graph 36: A3, B3, C2, D1, E3 | EC, CB, AE, AB, AC, DA, EC | put in 2 5 4 7 6 3 1
+graph 37: A2, B1, C3, D1 anchored, E3 | BA Motor, AC Motor6D, CB Snap, CD Motor, BD Snap 
+graph 38: A1, B2 anchored, C3, D2 anchored, E3 | DE Motor6D, AB Snap, EC ManualWeld, CA, BA Motor, ED ManualWeld, EB Motor, DA Motor | put in 8 5 7 4 6 1 3 2
+graph 39: A3, B2, C3, D2, E3 | AC, CD Motor, DA Motor, CD, DA Motor, DC Motor6D 
+graph 40: A2, B3, C3 anchored, D2, E3 | AD Snap, CB, AB Motor6D, AE ManualWeld, DE | put in 1 4 2 5 3
+graph 41: A2, B1, C1, D3 anchored, E3 anchored | CB, CB Motor6D, CD, AC Motor6D, AD, BE, DC Snap 
+graph 42: A1, B2, C1, D3, E3 | EA Snap, CB Snap, ED Motor6D, AE Motor6D, CD ManualWeld, AC ManualWeld | put in 2 5 4 3 6 1
+graph 43: A3 anchored, B3, C1, D3, E3 | BD ManualWeld, CA Motor, BE, AD Snap, CA Motor6D, EB Snap, AD Motor6D, ED Snap 
+graph 44: A2, B1 anchored, C1, D1, E3 anchored | BE Motor, CA, DA Snap, DE Motor, EB Motor6D, DA Motor | put in 4 3 1 2 5 6
+graph 45: A1, B2, C2, D1, E3 | DC Motor6D, CE Motor6D, AB ManualWeld, DC Motor, ED Snap 
+graph 46: A3 anchored, B3, C2, D1, E3 | AB, CE Snap, CB Motor, DA, BD Snap, EA Motor6D, CD Motor6D | put in 5 4 2 6 3 1 7
+graph 47: A2, B3 anchored, C2 anchored, D2, E3 | CA Snap, EA Motor, EC Motor6D, DC, DE Motor, DC Snap 
+graph 48: A1, B1, C3, D2, E1 | CB ManualWeld, EA, BD, BE ManualWeld, DB, CB Motor, BA ManualWeld, CD ManualWeld | put in 3 1 2 8 7 4 5 6
+graph 49: A1, B2 anchored, C3, D2, E1 | EA Motor, EA Motor6D, AB Snap, BC Motor6D, AB, BE ManualWeld 
+graph 50: A3 anchored, B3, C3, D3, E1 anchored | BD Motor6D, ED Snap, CD ManualWeld, BA Motor6D, AE ManualWeld | put in 4 2 5 3 1
+graph 51: A2, B1, C3, D3, E1 | DB, ED Motor, ED Motor, BD Snap, CE ManualWeld, EC Snap, DA 
+graph 52: A1, B2, C1, D3 anchored, E1 | DC Snap, EC, BE ManualWeld, ED Motor, ED Motor6D, DA | put in 1 5 2 4 6 3
+graph 53: A3, B3 anchored, C1, D1 anchored, E1 | AB ManualWeld, EC Motor6D, DA Motor, EC Motor, EC Snap, CE ManualWeld, AB Motor, DB 
+graph 54: A2, B1, C1, D1, E1 | CE Snap, EC Snap, AB Motor6D, EA, BC Snap, EA Motor6D | put in 1 6 4 3 5 2
+graph 55: A1, B1, C1, D1 anchored, E1 | EC ManualWeld, BD Motor, CB, EC ManualWeld, BE Motor 
+graph 56: A3 anchored, B2, C2, D2 anchored, E1 | ED Motor, BD, EC Snap, CE ManualWeld, DE Motor, CB, EC Snap | put in 1 6 3 7 2 4 5
+graph 57: A3, B3, C2, D2, E1 | BC Motor6D, BC Motor6D, BD ManualWeld, CB Motor6D, AE, BA ManualWeld 
+graph 58: A2, B1, C2 anchored, D2, E1 | DA, BC Snap, AC Motor, CA Snap, AC ManualWeld, AE Snap, BD Snap, ED Motor | put in 4 5 1 8 6 2 7 3
+graph 59: A1 anchored, B2, C3, D3 anchored, E1 | AD Snap, BC Motor, CD Motor6D, CD Snap, CB ManualWeld, EC Motor 
+graph 60: A3, B3, C3, D3, E1 | AE ManualWeld, BA, ED, AD Motor, CA Motor6D | put in 2 1 5 3 4
+graph 61: A2, B3 first, C2 massless, D1, E1 anchored | DE Motor6D, CD ManualWeld, ED, EB Motor6D, EA Motor6D, EA Motor6D 
+graph 62: A1, B1 anchored, C3 anchored, D3, E3 first | CA Snap, AD Motor6D, ED, EA ManualWeld, DE, AC Snap, BC Motor6D, AD Snap | put in 8 2 5 6 3 4 1 7
+graph 63: A3, B1, C1 first, D1, E2 massless | BC Snap, BA Motor, BA ManualWeld, BC ManualWeld, AC Motor, EC Motor 
+graph 64: A2 anchored massless, B1, C1 massless, D2 first, E1 | DC Motor, EB ManualWeld, BE Motor6D, BA ManualWeld, EB Motor6D | put in 3 4 2 5 1
+graph 65: A2, B1 anchored, C2 anchored, D3, E3 | CE Motor, CA Snap, BE Motor6D, DB, DA ManualWeld, EB ManualWeld, EC Motor 
+graph 66: A1 massless, B2, C3, D1, E2 | ED, AE, DB Snap, AD, CA Motor | put in 2 4 5 3 1
+graph 67: A3 anchored, B2, C1, D2 massless, E1 first | DB ManualWeld, BD Motor6D, DA Snap, AC, BE Snap, ED Motor, BC ManualWeld 
+graph 68: A2 massless, B2 anchored first, C1 anchored massless, D3 massless first, E1 massless | CD ManualWeld, EC Motor, AC Motor, CD Motor, AD Motor6D, AB | put in 3 6 2 5 4 1
+graph 69: A1, B3, C2, D1 massless, E3 | EC Motor6D, CD ManualWeld, AC Motor, CB Motor, EC, EB ManualWeld, DB Snap, EB Motor6D 
+graph 70: A3 first, B3, C3 first, D3, E2 anchored | DA Motor6D, DA Snap, CD, ED Motor, DC Motor, AD Motor6D | put in 1 3 4 6 2 5
+graph 71: A2 anchored, B3, C1, D1 anchored, E1 | AE Snap, BE Motor, CD, BE Snap, CB Motor6D, ED Snap, AC Motor, CD Motor 
+graph 72: A1, B1 massless, C1 massless, D2 first, E3 massless first | EC Motor, EA ManualWeld, CD ManualWeld, BD Snap, BA ManualWeld, AB, BC | put in 6 4 7 5 1 2 3
+graph 73: A1, B1, C2 anchored, D3, E2 | DE Motor, AC Snap, ED Motor6D, DA Snap, DC Motor 
+graph 74: A3 anchored first, B1 massless, C3, D1, E1 anchored first | AD, DC, ED Motor6D, DE Snap, CD Snap, AD Motor6D, DB Motor6D | put in 5 1 6 7 2 3 4
+graph 75: A2, B2 first, C1 first, D2, E3 | EB, BC Motor6D, BA Snap, AE Motor6D, BC ManualWeld 
+graph 76: A1, B2 anchored massless, C1 massless, D3 first, E2 | DC ManualWeld, EB Motor, BE Snap, AE Motor6D, AB, AB Motor, AC Snap, BD | put in 7 8 6 5 1 3 2 4
+graph 77: A3, B2 anchored, C2, D1 anchored massless, E1 massless | AC Motor6D, AE ManualWeld, DB Motor, CA Motor6D, EB Snap, EB ManualWeld 
+graph 78: A2 first, B3 massless, C3, D3 massless, E1 | EA Motor6D, DE Snap, DB Motor, EB ManualWeld, DA Motor6D, AD Motor6D, CB, ED Snap | put in 1 6 5 4 2 7 8 3
+graph 79: A1 anchored massless, B3 first, C1 massless, D1 massless, E3 first | BE Snap, BE, DA, EA ManualWeld, CE ManualWeld, ED Snap 
+graph 80: A3, B3 massless, C1 anchored first, D2 first, E2 anchored | AB Snap, CB ManualWeld, AC ManualWeld, BC ManualWeld, BD Motor | put in 4 3 5 2 1
+graph 81: A3 massless, B1, C2, D3, E1 massless | ED Motor, AB Snap, AC ManualWeld, BA, AD Snap, EC, AC Snap 
+graph 82: A2 first, B1 anchored massless first, C3 first, D1, E3 massless | BD, DB, CD Motor6D, DB, EC ManualWeld | put in 3 5 2 4 1
+graph 83: A1 massless, B1, C1 anchored massless, D2, E2 anchored | AB, ED Motor6D, CD Motor6D, AD, DB, EA Snap, CB Motor 
+graph 84: A3, B2 massless, C1, D3 first, E1 | EC ManualWeld, CE Motor, EA Snap, AC Motor, AD Snap, AC Motor | put in 1 4 2 5 6 3
+graph 85: A2 massless, B2, C2, D1 anchored, E3 | BC ManualWeld, AD ManualWeld, ED Snap, CD Motor, ED Motor6D, EC, EB ManualWeld, DC Motor6D 
+graph 86: A1 first, B2 anchored massless first, C3 anchored, D3, E2 massless first | AE Motor6D, DC Snap, ED Motor, CD Motor, DC, AE ManualWeld | put in 5 4 2 6 3 1
+graph 87: A3, B3, C1 massless first, D1 massless, E2 | CE Snap, EB, BA Motor, ED Snap, CB Motor, EA Motor6D, BC Snap, BD Motor 
+graph 88: A2, B3 massless, C1, D2 anchored massless first, E1 | BA Snap, CA Motor6D, BE, BE Snap, BC Motor6D, AC Snap, CB Snap | put in 2 3 5 7 1 6 4
+graph 89: A2, B3 anchored first, C2, D3, E3 anchored | AD Motor, AE Snap, DB ManualWeld, BE Snap, AB ManualWeld 
+graph 90: A1 first, B1 massless, C3, D1, E2 massless | CD Motor, BD, DB ManualWeld, DA Snap, EA, AE ManualWeld, EB | put in 3 7 1 4 6 2 5
+graph 91: A3, B1, C1 anchored massless, D2, E1 massless first | BE, EC Motor6D, AC Motor6D, DE Motor6D, DE Snap 
+graph 92: A2, B1 anchored massless, C1 first, D3 anchored first, E3 | DA ManualWeld, CD Motor, AC Motor6D, AE Motor6D, CE Motor6D, AC Snap, BA Motor6D, AD | put in 8 3 6 1 5 2 4 7
+graph 93: A1, B2 first, C2, D2, E2 first | CB ManualWeld, DA ManualWeld, AC Snap, CB Motor6D, BD, EC Motor 
+graph 94: A3 anchored massless first, B2 massless, C3 massless first, D3, E1 | BE Motor6D, BE Snap, CD Snap, CA ManualWeld, DA Motor, AE, DB Snap, DA Snap | put in 4 6 8 3 1 2 5 7
+graph 95: A2 anchored, B2, C1 anchored, D1, E3 massless | DE Motor6D, EA, CD Motor, EB ManualWeld, CE Motor6D, EB Motor6D 
+graph 96: A1 massless, B3, C1, D2 first, E2 | CA Snap, AC Motor6D, EA, EB ManualWeld, BE ManualWeld | put in 2 5 4 3 1
+graph 1 at once 68 -156 -60 -108 -124 roots CCCCC left out 1 2 3
+graph 2 at once -20 -116 -120 -88 -100 roots AEEEE left out 1 3
+graph 3 at once -164 188 28 156 -100 roots EEEEE left out 1 2 3 4
+graph 4 at once -40 -24 -22 -80 -88 roots DDDDD left out 2 5
+graph 5 at once -132 -140 -156 -80 -100 roots EEEDE left out 1 2
+graph 6 at once 48 -112 -104 -80 -120 roots DDDDD left out 1 2 6
+graph 7 at once -20 -40 -72 -24 -100 roots ABBBE left out 1 2 3
+graph 8 at once -296 -40 -82 -80 24 roots BBDDB left out 2 3 4 5 7
+graph 9 at once -56 -40 8 -48 -88 roots BBBBB left out 1 2
+graph 10 at once -20 -6 -60 12 -4 roots AACAA left out 2 3
+graph 11 at once -68 28 -78 -80 -100 roots EEDDE left out 2 3 4 6
+graph 12 at once -20 -40 -12 -36 12 roots ABAAA left out 1 2
+graph 13 at once -56 -40 280 88 216 roots BBBBB left out 1 2 3 5
+graph 14 at once -20 -28 -60 36 -100 roots ACCCE left out 1 2 3 4
+graph 15 at once -48 -76 -72 -80 -88 roots DDDDD left out 1
+graph 16 at once -20 108 40 124 104 roots AAAAA left out 1 3 5
+graph 17 at once -64 -40 -60 -32 -72 roots CBCCC left out 1 4
+graph 18 at once -108 -92 -60 196 68 roots CCCCC left out 1 2 3 6
+graph 19 at once -112 -128 -144 -80 -120 roots DDDDD left out 1 2
+graph 20 at once -20 -116 -72 -80 -100 roots AEDDE left out 1 2 5
+graph 21 at once 40 -96 32 24 -100 roots EEEEE left out 1 5 6
+graph 22 at once -76 -60 -72 -108 -100 roots EEEEE left out 1
+graph 23 at once -20 -84 -100 -80 48 roots ADDDD left out 1 3 5 6 8
+graph 24 at once -196 -166 -84 -164 -100 roots EEEEE left out 2 3
+graph 25 at once -20 -60 -28 -48 -44 roots AAAAA left out 1
+graph 26 at once -20 -144 -272 -80 -24 roots ADDDA left out 1 3 4 5
+graph 27 at once -20 -4 -140 -132 -100 roots AAEEE left out 1 2
+graph 28 at once 8 -40 -56 136 -120 roots BBBBB left out 1 2 3 5
+graph 29 at once -92 -40 -60 -80 -156 roots CBCDC left out 1 2 3 4
+graph 30 at once -76 -108 -104 -92 -100 roots EEEEE left out 1
+graph 31 at once -176 -160 -164 -292 -100 roots EEEEE left out 1 3 5
+graph 32 at once -20 -40 -60 -64 -100 roots ABCCE left out 1 3 4 5
+graph 33 at once -228 -40 -548 -292 -100 roots EBEEE left out 1 2 3 4 5
+graph 34 at once -48 -40 -120 -56 -24 roots BBBBB left out 1 2
+graph 35 at once -36 -40 -68 -52 -100 roots BBEBE left out 1 3
+graph 36 at once -4 12 28 -68 -100 roots EEEEE left out 1 2 3
+graph 37 at once -110 -112 -120 -80 -100 roots DDDDE left out 2 4
+graph 38 at once -120 -40 -136 -80 -144 roots DBDDD left out 1 2 5 7 8
+graph 39 at once -62 -40 -60 -44 -100 roots CBCCE left out 2 3 5 6
+graph 40 at once -64 -56 -60 -80 -48 roots CCCCC left out 1
+graph 41 at once -112 -164 48 -80 -100 roots DEDDE left out 1 2 3 4
+graph 42 at once -98 -30 -34 -2 -100 roots EEEEE left out 3 4
+graph 43 at once -20 -196 -24 -4 -260 roots AAAAA left out 1 3 5 7
+graph 44 at once -108 -40 -112 -116 -100 roots EBEEE left out 1 5 6
+graph 45 at once -48 -40 -52 -68 -100 roots BBEEE left out 1 2
+graph 46 at once -20 -68 -76 -36 -72 roots AAAAA left out 1 6 7
+graph 47 at once -58 -40 -60 -124 -92 roots CBCCC left out 2 3 4
+graph 48 at once 70 -58 -60 196 -42 roots CCCCC left out 2 3 5 6
+graph 49 at once -72 -40 -24 -80 24 roots BBBDB left out 1 2 3
+graph 50 at once -20 -36 -104 -96 -100 roots AAEEE left out 1 5
+graph 51 at once 48 -96 -24 -80 -88 roots DDDDD left out 1 2 5
+graph 52 at once -16 -90 -78 -80 -82 roots DDDDD left out 4 5
+graph 53 at once -42 -40 -164 -80 -100 roots BBEDE left out 2 3 4 5 7 8
+graph 54 at once -20 -64 -32 -80 -36 roots AAADA left out 1 3 6
+graph 55 at once -20 -84 -92 -80 -108 roots ADDDD left out 1 5
+graph 56 at once -20 -84 -148 -80 -276 roots ADDDD left out 1 3 4 5
+graph 57 at once 24 -40 -56 -32 56 roots BBBBB left out 1 2
+graph 58 at once -92 -64 -60 64 -28 roots CCCCC left out 1 3 4 8
+graph 59 at once -20 -64 -96 -80 -160 roots ADDDD left out 1 2 3
+graph 60 at once -90 -94 -122 -80 -88 roots DDDDD left out 4
+graph 61 at once -36 -84 -96 -92 -100 roots EEEEE left out 1 5
+graph 62 at once -124 -40 -60 -172 -140 roots CBCCC left out 1 2 3 7 8
+graph 63 at once -68 -76 -60 -80 -124 roots CCCDC left out 1 2 5
+graph 64 at once -20 -36 -78 -80 -40 roots AADDA left out 3 5
+graph 65 at once -24 -40 -60 -56 -104 roots BBCBB left out 1 2 3 7
+graph 66 at once -28 -14 -60 -22 -24 roots CCCCC left out 4
+graph 67 at once -20 -132 -4 -28 -100 roots AAAAA left out 1 2 6
+graph 68 at once -104 -40 -60 -58 -64 roots BBCCC left out 3 4 5
+graph 69 at once -76 -36 -68 -164 -100 roots EEEEE left out 1 2 4 8
+graph 70 at once -80 -40 -92 -84 -100 roots EBEEE left out 1 5 6
+graph 71 at once -20 -34 -88 -80 -18 roots AADDA left out 2 5 6 7 8
+graph 72 at once -160 -96 -88 -80 -164 roots DDDDD left out 1 5 7
+graph 73 at once -64 -40 -60 -80 -78 roots CBCCC left out 3 5
+graph 74 at once -20 110 -50 -18 -100 roots AAAAE left out 2 3 4 6
+graph 75 at once -32 -40 -8 -80 -42 roots BBBDB left out 2 4
+graph 76 at once -72 -40 218 216 -32 roots BBBBB left out 2 4 6 7
+graph 77 at once -108 -40 -124 -80 -104 roots BBBDB left out 1 3 5
+graph 78 at once -20 -196 -324 44 -212 roots AAAAA left out 1 2 3 5
+graph 79 at once -20 -40 -68 28 -36 roots AAAAA left out 1 3
+graph 80 at once -68 -76 -60 -44 -100 roots CCCCE left out 1 2
+graph 81 at once -112 -128 16 -80 -48 roots DDDDD left out 1 2 3
+graph 82 at once -20 -40 -64 -56 -96 roots ABBBB left out 1 2
+graph 83 at once -36 12 -60 -20 -100 roots EECEE left out 1 2 3 7
+graph 84 at once -112 -40 -118 -80 -120 roots DBDDD left out 2 4 6
+graph 85 at once -84 40 -24 -80 -88 roots DDDDD left out 1 4 5 8
+graph 86 at once -164 -40 -60 -92 -100 roots CBCCC left out 1 2 4
+graph 87 at once -32 -40 88 106 90 roots BBBBB left out 2 5 6 8
+graph 88 at once -20 -22 -150 -80 -6 roots AAADA left out 2 3 5 6
+graph 89 at once -72 -40 -60 -48 -100 roots BBCBE left out 1 2 4
+graph 90 at once -20 -28 -38 -36 44 roots AAAAA left out 2 5 7
+graph 91 at once -68 -66 -60 -96 -64 roots CCCCC left out 4
+graph 92 at once -336 -40 -272 -80 -240 roots DBDDD left out 1 2 3 4 7
+graph 93 at once -44 -34 -36 -2 -100 roots EEEEE left out 2 4
+graph 94 at once -20 -148 -284 -276 44 roots AAAAA left out 1 2 4 5
+graph 95 at once -20 -8 -60 -52 -24 roots AACCA left out 1 5 6
+graph 96 at once 0 -40 -2 -80 -8 roots BBBDB left out 2 4
+graph 1 stands 68 -156 -60 -108 -124 roots CCCCC left out 1 2 3
+graph 2 stands -20 -116 -120 -88 -100 roots AEEEE left out 1 3
+graph 3 stands -164 188 28 156 -100 roots EEEEE left out 1 2 3 4
+graph 4 stands -40 -24 -22 -80 -88 roots DDDDD left out 2 5
+graph 5 stands -132 -140 -156 -80 -100 roots EEEDE left out 1 2
+graph 6 stands 48 -112 -104 -80 -120 roots DDDDD left out 1 2 6
+graph 7 stands -20 -40 -72 -24 -100 roots ABBBE left out 1 2 3
+graph 8 stands -296 -40 -82 -80 24 roots BBDDB left out 2 3 4 5 7
+graph 9 stands -56 -40 8 -48 -88 roots BBBBB left out 1 2
+graph 10 stands -20 -6 -60 12 -4 roots AACAA left out 2 3
+graph 11 stands -68 28 -78 -80 -100 roots EEDDE left out 2 3 4 6
+graph 12 stands -20 -40 -12 -36 12 roots ABAAA left out 1 2
+graph 13 stands -56 -40 280 88 216 roots BBBBB left out 1 2 3 5
+graph 14 stands -20 -28 -60 36 -100 roots ACCCE left out 1 2 3 4
+graph 15 stands -48 -76 -72 -80 -88 roots DDDDD left out 1
+graph 16 stands -20 108 40 124 104 roots AAAAA left out 1 3 5
+graph 17 stands -64 -40 -60 -32 -72 roots CBCCC left out 1 4
+graph 18 stands -108 -92 -60 196 68 roots CCCCC left out 1 2 3 6
+graph 19 stands -112 -128 -144 -80 -120 roots DDDDD left out 1 2
+graph 20 stands -20 -116 -72 -80 -100 roots AEDDE left out 1 2 5
+graph 21 stands 40 -96 32 24 -100 roots EEEEE left out 1 5 6
+graph 22 stands -76 -60 -72 -108 -100 roots EEEEE left out 1
+graph 23 stands -20 -84 -100 -80 48 roots ADDDD left out 1 3 5 6 8
+graph 24 stands -196 -166 -84 -164 -100 roots EEEEE left out 2 3
+graph 25 stands -20 -60 -28 -48 -44 roots AAAAA left out 1
+graph 26 stands -20 -144 -272 -80 -24 roots ADDDA left out 1 3 4 5
+graph 27 stands -20 -4 -140 -132 -100 roots AAEEE left out 1 2
+graph 28 stands 8 -40 -56 136 -120 roots BBBBB left out 1 2 3 5
+graph 29 stands -92 -40 -60 -80 -156 roots CBCDC left out 1 2 3 4
+graph 30 stands -76 -108 -104 -92 -100 roots EEEEE left out 1
+graph 31 stands -176 -160 -164 -292 -100 roots EEEEE left out 1 3 5
+graph 32 stands -20 -40 -60 -64 -100 roots ABCCE left out 1 3 4 5
+graph 33 stands -228 -40 -548 -292 -100 roots EBEEE left out 1 2 3 4 5
+graph 34 stands -48 -40 -120 -56 -24 roots BBBBB left out 1 2
+graph 35 stands -36 -40 -68 -52 -100 roots BBEBE left out 1 3
+graph 36 stands -4 12 28 -68 -100 roots EEEEE left out 1 2 3
+graph 37 stands -110 -112 -120 -80 -100 roots DDDDE left out 2 4
+graph 38 stands -120 -40 -136 -80 -144 roots DBDDD left out 1 2 5 7 8
+graph 39 stands -62 -40 -60 -44 -100 roots CBCCE left out 2 3 5 6
+graph 40 stands -64 -56 -60 -80 -48 roots CCCCC left out 1
+graph 41 stands -112 -164 48 -80 -100 roots DEDDE left out 1 2 3 4
+graph 42 stands -98 -30 -34 -2 -100 roots EEEEE left out 3 4
+graph 43 stands -20 -196 -24 -4 -260 roots AAAAA left out 1 3 5 7
+graph 44 stands -108 -40 -112 -116 -100 roots EBEEE left out 1 5 6
+graph 45 stands -48 -40 -52 -68 -100 roots BBEEE left out 1 2
+graph 46 stands -20 -68 -76 -36 -72 roots AAAAA left out 1 6 7
+graph 47 stands -58 -40 -60 -124 -92 roots CBCCC left out 2 3 4
+graph 48 stands 70 -58 -60 196 -42 roots CCCCC left out 2 3 5 6
+graph 49 stands -72 -40 -24 -80 24 roots BBBDB left out 1 2 3
+graph 50 stands -20 -36 -104 -96 -100 roots AAEEE left out 1 5
+graph 51 stands 48 -96 -24 -80 -88 roots DDDDD left out 1 2 5
+graph 52 stands -16 -90 -78 -80 -82 roots DDDDD left out 4 5
+graph 53 stands -42 -40 -164 -80 -100 roots BBEDE left out 2 3 4 5 7 8
+graph 54 stands -20 -64 -32 -80 -36 roots AAADA left out 1 3 6
+graph 55 stands -20 -84 -92 -80 -108 roots ADDDD left out 1 5
+graph 56 stands -20 -84 -148 -80 -276 roots ADDDD left out 1 3 4 5
+graph 57 stands 24 -40 -56 -32 56 roots BBBBB left out 1 2
+graph 58 stands -92 -64 -60 64 -28 roots CCCCC left out 1 3 4 8
+graph 59 stands -20 -64 -96 -80 -160 roots ADDDD left out 1 2 3
+graph 60 stands -90 -94 -122 -80 -88 roots DDDDD left out 4
+graph 61 stands -36 -84 -96 -92 -100 roots EEEEE left out 1 5
+graph 62 stands -124 -40 -60 -172 -140 roots CBCCC left out 1 2 3 7 8
+graph 63 stands -68 -76 -60 -80 -124 roots CCCDC left out 1 2 5
+graph 64 stands -20 -36 -78 -80 -40 roots AADDA left out 3 5
+graph 65 stands -24 -40 -60 -56 -104 roots BBCBB left out 1 2 3 7
+graph 66 stands -28 -14 -60 -22 -24 roots CCCCC left out 4
+graph 67 stands -20 -132 -4 -28 -100 roots AAAAA left out 1 2 6
+graph 68 stands -104 -40 -60 -58 -64 roots BBCCC left out 3 4 5
+graph 69 stands -76 -36 -68 -164 -100 roots EEEEE left out 1 2 4 8
+graph 70 stands -80 -40 -92 -84 -100 roots EBEEE left out 1 5 6
+graph 71 stands -20 -34 -88 -80 -18 roots AADDA left out 2 5 6 7 8
+graph 72 stands -160 -96 -88 -80 -164 roots DDDDD left out 1 5 7
+graph 73 stands -64 -40 -60 -80 -78 roots CBCCC left out 3 5
+graph 74 stands -20 110 -50 -18 -100 roots AAAAE left out 2 3 4 6
+graph 75 stands -32 -40 -8 -80 -42 roots BBBDB left out 2 4
+graph 76 stands -72 -40 218 216 -32 roots BBBBB left out 2 4 6 7
+graph 77 stands -108 -40 -124 -80 -104 roots BBBDB left out 1 3 5
+graph 78 stands -20 -196 -324 44 -212 roots AAAAA left out 1 2 3 5
+graph 79 stands -20 -40 -68 28 -36 roots AAAAA left out 1 3
+graph 80 stands -68 -76 -60 -44 -100 roots CCCCE left out 1 2
+graph 81 stands -112 -128 16 -80 -48 roots DDDDD left out 1 2 3
+graph 82 stands -20 -40 -64 -56 -96 roots ABBBB left out 1 2
+graph 83 stands -36 12 -60 -20 -100 roots EECEE left out 1 2 3 7
+graph 84 stands -112 -40 -118 -80 -120 roots DBDDD left out 2 4 6
+graph 85 stands -84 40 -24 -80 -88 roots DDDDD left out 1 4 5 8
+graph 86 stands -164 -40 -60 -92 -100 roots CBCCC left out 1 2 4
+graph 87 stands -32 -40 88 106 90 roots BBBBB left out 2 5 6 8
+graph 88 stands -20 -22 -150 -80 -6 roots AAADA left out 2 3 5 6
+graph 89 stands -72 -40 -60 -48 -100 roots BBCBE left out 1 2 4
+graph 90 stands -20 -28 -38 -36 44 roots AAAAA left out 2 5 7
+graph 91 stands -68 -66 -60 -96 -64 roots CCCCC left out 4
+graph 92 stands -336 -40 -272 -80 -240 roots DBDDD left out 1 2 3 4 7
+graph 93 stands -44 -34 -36 -2 -100 roots EEEEE left out 2 4
+graph 94 stands -20 -148 -284 -276 44 roots AAAAA left out 1 2 4 5
+graph 95 stands -20 -8 -60 -52 -24 roots AACCA left out 1 5 6
+graph 96 stands 0 -40 -2 -80 -8 roots BBBDB left out 2 4
+graph 1 joint 1 off 68 -156 -60 -108 -124 roots CCCCC left out 2 3
+graph 2 joint 5 off -20 -116 -120 -88 -100 roots AEEDE left out 1 3
+graph 3 joint 7 off -164 188 -92 156 -100 roots EEEEE left out 1 2 4
+graph 4 joint 5 off -40 -24 -22 -80 -88 roots DDDDD left out 2
+graph 5 joint 4 off -132 -140 -156 -80 -100 roots EECDE left out 1 2
+graph 6 joint 7 off -144 -112 -104 -80 -120 roots DDDDD left out 1 2
+graph 7 joint 5 off -20 -40 -44 -24 -100 roots ABBBE left out 1 3
+graph 8 joint 3 off -296 -40 -82 -80 24 roots BBDDB left out 2 4 5 7
+graph 9 joint 4 off -10 -40 54 -48 -42 roots BBBBB left out 2
+graph 10 joint 5 off -20 -14 -60 4 -12 roots AACAA left out 2
+graph 11 joint 4 off -68 28 -78 -80 -100 roots EEDDE left out 2 3 6
+graph 12 joint 2 off -20 -40 -12 -36 12 roots ABAAA left out 1
+graph 13 joint 3 off -56 -40 280 88 216 roots BBBBB left out 1 2 5
+graph 14 joint 4 off -20 -28 -60 36 -100 roots ACCCE left out 1 2 3
+graph 15 joint 1 off -48 -76 -72 -80 -88 roots DDDDD left out 
+graph 16 joint 4 off -20 108 40 124 104 roots AAADA left out 1 3 5
+graph 17 joint 2 off -30 -40 -60 2 -38 roots BBCBB left out 4
+graph 18 joint 5 off 172 188 -60 196 68 roots CCCCC left out 1 2 6
+graph 19 joint 4 off -112 -110 -144 -80 -102 roots DDDDD left out 2
+graph 20 joint 2 off -20 -116 -72 -80 -100 roots AEDDE left out 1 5
+graph 21 joint 7 off -120 -96 -128 -136 -100 roots EEEEE left out 1 6
+graph 22 joint 4 off -76 -60 -72 -108 -100 roots EBEEE left out 1
+graph 23 joint 7 off -20 -84 -100 -80 -112 roots ADDDD left out 1 3 6 8
+graph 24 joint 3 off -196 -166 -84 -164 -100 roots EEEEE left out 2
+graph 25 joint 3 off -20 -60 -28 -48 -44 roots AEEEE left out 1
+graph 26 joint 1 off -20 -144 -272 -80 -24 roots ADDDA left out 3 4 5
+graph 27 joint 4 off -20 -4 -140 -132 -100 roots ABEEE left out 1 2
+graph 28 joint 8 off 8 -40 -56 -88 -120 roots BBBBB left out 1 2 3
+graph 29 joint 4 off -92 -40 -60 -80 -156 roots CBCDC left out 1 2 3
+graph 30 joint 4 off -76 -108 -104 -92 -100 roots EEEDE left out 1
+graph 31 joint 3 off -176 -160 -164 -292 -100 roots EEEEE left out 1 5
+graph 32 joint 1 off -20 -40 -60 -64 -100 roots ABCCE left out 3 4 5
+graph 33 joint 2 off -228 -40 -548 -292 -100 roots EBEEE left out 1 3 4 5
+graph 34 joint 3 off -28 -40 -120 -56 -24 roots BBBBB left out 1
+graph 35 joint 5 off -36 -40 -68 -52 -100 roots BBCBE left out 1 3
+graph 36 joint 5 off -108 -92 28 -172 -100 roots EEEEE left out 1 2
+graph 37 joint 1 off -124 -112 -120 -80 -100 roots DDDDE left out 4
+graph 38 joint 3 off -44 -40 -60 -80 -144 roots BBBDD left out 1 5 7 8
+graph 39 joint 5 off -62 -40 -60 -44 -100 roots CBCCE left out 2 3 6
+graph 40 joint 4 off -64 -56 -60 -62 -30 roots CCCCC left out 
+graph 41 joint 5 off 32 -164 48 -80 -100 roots DEDDE left out 1 2 3
+graph 42 joint 2 off -98 -30 -34 -2 -100 roots EBEEE left out 3 4
+graph 43 joint 8 off -20 -6 -24 -4 -70 roots AAAAA left out 3 5 7
+graph 44 joint 5 off -108 -40 -112 -116 -100 roots EBEEE left out 1 6
+graph 45 joint 1 off -48 -40 -52 -68 -100 roots BBEEE left out 2
+graph 46 joint 7 off -20 -68 -76 -36 -72 roots AAAAA left out 1 6
+graph 47 joint 2 off -58 -40 -60 -124 -92 roots CBCCC left out 3 4
+graph 48 joint 8 off 70 -58 -60 -90 -42 roots CCCCC left out 2 3 6
+graph 49 joint 1 off -72 -40 -24 -80 24 roots BBBDB left out 2 3
+graph 50 joint 1 off -20 -36 -104 -96 -100 roots AAEEE left out 5
+graph 51 joint 3 off 48 -96 -20 -80 -84 roots DDDDD left out 1 5
+graph 52 joint 1 off -16 -104 -92 -80 -96 roots DDDDD left out 5
+graph 53 joint 5 off -42 -40 -164 -80 -100 roots BBEDE left out 2 3 4 7 8
+graph 54 joint 5 off -20 -12 -32 -80 -36 roots AAADA left out 1 6
+graph 55 joint 4 off -20 -84 -92 -80 -94 roots ADDDD left out 5
+graph 56 joint 4 off -20 -84 -148 -80 -276 roots ADDDD left out 1 3 5
+graph 57 joint 4 off 24 -40 -36 -32 56 roots BBBBB left out 1
+graph 58 joint 5 off -44 -64 -60 64 20 roots CCCCC left out 1 3 8
+graph 59 joint 3 off -20 -64 -96 -80 -160 roots ADDDD left out 1 2
+graph 60 joint 3 off -96 -100 -128 -80 -94 roots DDDDD left out 
+graph 61 joint 5 off -36 -84 -96 -92 -100 roots EEEEE left out 1
+graph 62 joint 7 off -124 -40 -60 -172 -140 roots CBCCC left out 1 2 3 8
+graph 63 joint 3 off -92 -76 -60 -80 -124 roots CCCDC left out 1 2
+graph 64 joint 4 off -20 -36 -78 -80 -40 roots AEDDE left out 3 5
+graph 65 joint 7 off -24 -40 -60 -56 -104 roots BBCBB left out 1 2 3
+graph 66 joint 4 off -28 -14 -60 -22 -24 roots CCCCC left out 
+graph 67 joint 1 off -20 -132 -4 -28 -100 roots AAAAA left out 2 6
+graph 68 joint 2 off -104 -40 -60 -58 -64 roots BBCCE left out 3 4 5
+graph 69 joint 5 off -176 -36 -168 -164 -100 roots EEEEE left out 1 4 8
+graph 70 joint 5 off -80 -40 -92 -84 -100 roots EBEEE left out 1 6
+graph 71 joint 5 off -20 -34 -88 -80 -18 roots AADDA left out 2 6 7 8
+graph 72 joint 1 off -160 -96 -88 -80 -164 roots DDDDD left out 5 7
+graph 73 joint 5 off -64 -40 -60 -80 -78 roots CBCCC left out 3
+graph 74 joint 1 off -20 12 -148 -116 -100 roots AEEEE left out 2 3 6
+graph 75 joint 5 off -32 -40 -36 -80 -42 roots BBBDB left out 4
+graph 76 joint 4 off -72 -40 218 216 -32 roots BBBBB left out 2 6 7
+graph 77 joint 1 off -108 -40 -124 -80 -104 roots BBBDB left out 3 5
+graph 78 joint 2 off -20 -196 -324 44 -212 roots AAAAA left out 1 3 5
+graph 79 joint 5 off -20 -40 -68 28 -36 roots AACAA left out 1 3
+graph 80 joint 5 off -68 -76 -60 -44 -100 roots CCCDE left out 1 2
+graph 81 joint 1 off -112 -128 16 -80 -48 roots DDDDD left out 2 3
+graph 82 joint 3 off -20 -40 -64 -56 -96 roots ABCBC left out 1 2
+graph 83 joint 2 off -36 12 -60 -20 -100 roots EECEE left out 1 3 7
+graph 84 joint 4 off -112 -40 -118 -80 -120 roots DBDDD left out 2 6
+graph 85 joint 1 off -84 40 -24 -80 -88 roots DDDDD left out 4 5 8
+graph 86 joint 1 off -164 -40 -60 -92 -100 roots CBCCC left out 2 4
+graph 87 joint 1 off -32 -40 88 -28 -44 roots BBBBB left out 5 6 8
+graph 88 joint 7 off -20 -22 44 -80 -6 roots AAADA left out 2 3 5
+graph 89 joint 5 off -104 -40 -60 -48 -100 roots EBCBE left out 1 4
+graph 90 joint 7 off -20 -28 -38 -36 44 roots AAAAA left out 2 5
+graph 91 joint 5 off -68 -66 -60 -80 -64 roots CCCCC left out 
+graph 92 joint 7 off -336 -40 -272 -80 -240 roots DBDDD left out 1 2 3 4
+graph 93 joint 3 off 2 -34 -36 -2 -100 roots EEEEE left out 4
+graph 94 joint 5 off -20 -148 -284 -276 44 roots AAAAA left out 1 2 4
+graph 95 joint 1 off -20 -8 -60 -52 -24 roots AACCA left out 5 6
+graph 96 joint 4 off 0 -40 -2 -80 -8 roots BBBDB left out 2
+graph 1 joint 1 on 68 -156 -60 -108 -124 roots CCCCC left out 1 2 3
+graph 2 joint 5 on -20 -116 -120 -88 -100 roots AEEEE left out 1 3
+graph 3 joint 7 on -164 188 28 156 -100 roots EEEEE left out 1 2 3 4
+graph 4 joint 5 on -40 -24 -22 -80 -88 roots DDDDD left out 2 5
+graph 5 joint 4 on -132 -140 -156 -80 -100 roots EEEDE left out 1 2
+graph 6 joint 7 on 48 -112 -104 -80 -120 roots DDDDD left out 1 2 6
+graph 7 joint 5 on -20 -40 -72 -24 -100 roots ABBBE left out 1 2 3
+graph 8 joint 3 on -296 -40 -82 -80 24 roots BBDDB left out 2 3 4 5 7
+graph 9 joint 4 on -56 -40 8 -48 -88 roots BBBBB left out 1 2
+graph 10 joint 5 on -20 -6 -60 12 -4 roots AACAA left out 2 3
+graph 11 joint 4 on -68 28 -78 -80 -100 roots EEDDE left out 2 3 4 6
+graph 12 joint 2 on -20 -40 -12 -36 12 roots ABAAA left out 1 2
+graph 13 joint 3 on -56 -40 280 88 216 roots BBBBB left out 1 2 3 5
+graph 14 joint 4 on -20 -28 -60 36 -100 roots ACCCE left out 1 2 3 4
+graph 15 joint 1 on -48 -76 -72 -80 -88 roots DDDDD left out 1
+graph 16 joint 4 on -20 108 40 124 104 roots AAAAA left out 1 3 5
+graph 17 joint 2 on -64 -40 -60 -32 -72 roots CBCCC left out 1 4
+graph 18 joint 5 on -108 -92 -60 196 68 roots CCCCC left out 1 2 3 6
+graph 19 joint 4 on -112 -128 -144 -80 -120 roots DDDDD left out 1 2
+graph 20 joint 2 on -20 -116 -72 -80 -100 roots AEDDE left out 1 2 5
+graph 21 joint 7 on 40 -96 32 24 -100 roots EEEEE left out 1 5 6
+graph 22 joint 4 on -76 -60 -72 -108 -100 roots EEEEE left out 1
+graph 23 joint 7 on -20 -84 -100 -80 48 roots ADDDD left out 1 3 5 6 8
+graph 24 joint 3 on -196 -166 -84 -164 -100 roots EEEEE left out 2 3
+graph 25 joint 3 on -20 -60 -28 -48 -44 roots AAAAA left out 1
+graph 26 joint 1 on -20 -144 -272 -80 -24 roots ADDDA left out 1 3 4 5
+graph 27 joint 4 on -20 -4 -140 -132 -100 roots AAEEE left out 1 2
+graph 28 joint 8 on 8 -40 -56 136 -120 roots BBBBB left out 1 2 3 5
+graph 29 joint 4 on -92 -40 -60 -80 -156 roots CBCDC left out 1 2 3 4
+graph 30 joint 4 on -76 -108 -104 -92 -100 roots EEEEE left out 1
+graph 31 joint 3 on -176 -160 -164 -292 -100 roots EEEEE left out 1 3 5
+graph 32 joint 1 on -20 -40 -60 -64 -100 roots ABCCE left out 1 3 4 5
+graph 33 joint 2 on -228 -40 -548 -292 -100 roots EBEEE left out 1 2 3 4 5
+graph 34 joint 3 on -48 -40 -120 -56 -24 roots BBBBB left out 1 2
+graph 35 joint 5 on -36 -40 -68 -52 -100 roots BBEBE left out 1 3
+graph 36 joint 5 on -4 12 28 -68 -100 roots EEEEE left out 1 2 3
+graph 37 joint 1 on -110 -112 -120 -80 -100 roots DDDDE left out 2 4
+graph 38 joint 3 on -120 -40 -136 -80 -144 roots DBDDD left out 1 2 5 7 8
+graph 39 joint 5 on -62 -40 -60 -44 -100 roots CBCCE left out 2 3 5 6
+graph 40 joint 4 on -64 -56 -60 -80 -48 roots CCCCC left out 1
+graph 41 joint 5 on -112 -164 48 -80 -100 roots DEDDE left out 1 2 3 4
+graph 42 joint 2 on -98 -30 -34 -2 -100 roots EEEEE left out 3 4
+graph 43 joint 8 on -20 -196 -24 -4 -260 roots AAAAA left out 1 3 5 7
+graph 44 joint 5 on -108 -40 -112 -116 -100 roots EBEEE left out 1 5 6
+graph 45 joint 1 on -48 -40 -52 -68 -100 roots BBEEE left out 1 2
+graph 46 joint 7 on -20 -68 -76 -36 -72 roots AAAAA left out 1 6 7
+graph 47 joint 2 on -58 -40 -60 -124 -92 roots CBCCC left out 2 3 4
+graph 48 joint 8 on 70 -58 -60 196 -42 roots CCCCC left out 2 3 5 6
+graph 49 joint 1 on -72 -40 -24 -80 24 roots BBBDB left out 1 2 3
+graph 50 joint 1 on -20 -36 -104 -96 -100 roots AAEEE left out 1 5
+graph 51 joint 3 on 48 -96 -24 -80 -88 roots DDDDD left out 1 2 5
+graph 52 joint 1 on -16 -90 -78 -80 -82 roots DDDDD left out 4 5
+graph 53 joint 5 on -42 -40 -164 -80 -100 roots BBEDE left out 2 3 4 5 7 8
+graph 54 joint 5 on -20 -64 -32 -80 -36 roots AAADA left out 1 3 6
+graph 55 joint 4 on -20 -84 -92 -80 -108 roots ADDDD left out 1 5
+graph 56 joint 4 on -20 -84 -148 -80 -276 roots ADDDD left out 1 3 4 5
+graph 57 joint 4 on 24 -40 -56 -32 56 roots BBBBB left out 1 2
+graph 58 joint 5 on -92 -64 -60 64 -28 roots CCCCC left out 1 3 4 8
+graph 59 joint 3 on -20 -64 -96 -80 -160 roots ADDDD left out 1 2 3
+graph 60 joint 3 on -90 -94 -122 -80 -88 roots DDDDD left out 4
+graph 61 joint 5 on -36 -84 -96 -92 -100 roots EEEEE left out 1 5
+graph 62 joint 7 on -124 -40 -60 -172 -140 roots CBCCC left out 1 2 3 7 8
+graph 63 joint 3 on -68 -76 -60 -80 -124 roots CCCDC left out 1 2 5
+graph 64 joint 4 on -20 -36 -78 -80 -40 roots AADDA left out 3 5
+graph 65 joint 7 on -24 -40 -60 -56 -104 roots BBCBB left out 1 2 3 7
+graph 66 joint 4 on -28 -14 -60 -22 -24 roots CCCCC left out 4
+graph 67 joint 1 on -20 -132 -4 -28 -100 roots AAAAA left out 1 2 6
+graph 68 joint 2 on -104 -40 -60 -58 -64 roots BBCCC left out 3 4 5
+graph 69 joint 5 on -76 -36 -68 -164 -100 roots EEEEE left out 1 2 4 8
+graph 70 joint 5 on -80 -40 -92 -84 -100 roots EBEEE left out 1 5 6
+graph 71 joint 5 on -20 -34 -88 -80 -18 roots AADDA left out 2 5 6 7 8
+graph 72 joint 1 on -160 -96 -88 -80 -164 roots DDDDD left out 1 5 7
+graph 73 joint 5 on -64 -40 -60 -80 -78 roots CBCCC left out 3 5
+graph 74 joint 1 on -20 110 -50 -18 -100 roots AAAAE left out 2 3 4 6
+graph 75 joint 5 on -32 -40 -8 -80 -42 roots BBBDB left out 2 4
+graph 76 joint 4 on -72 -40 218 216 -32 roots BBBBB left out 2 4 6 7
+graph 77 joint 1 on -108 -40 -124 -80 -104 roots BBBDB left out 1 3 5
+graph 78 joint 2 on -20 -196 -324 44 -212 roots AAAAA left out 1 2 3 5
+graph 79 joint 5 on -20 -40 -68 28 -36 roots AAAAA left out 1 3
+graph 80 joint 5 on -68 -76 -60 -44 -100 roots CCCCE left out 1 2
+graph 81 joint 1 on -112 -128 16 -80 -48 roots DDDDD left out 1 2 3
+graph 82 joint 3 on -20 -40 -64 -56 -96 roots ABBBB left out 1 2
+graph 83 joint 2 on -36 12 -60 -20 -100 roots EECEE left out 1 2 3 7
+graph 84 joint 4 on -112 -40 -118 -80 -120 roots DBDDD left out 2 4 6
+graph 85 joint 1 on -84 40 -24 -80 -88 roots DDDDD left out 1 4 5 8
+graph 86 joint 1 on -164 -40 -60 -92 -100 roots CBCCC left out 1 2 4
+graph 87 joint 1 on -32 -40 88 106 90 roots BBBBB left out 2 5 6 8
+graph 88 joint 7 on -20 -22 -150 -80 -6 roots AAADA left out 2 3 5 6
+graph 89 joint 5 on -72 -40 -60 -48 -100 roots BBCBE left out 1 2 4
+graph 90 joint 7 on -20 -28 -38 -36 44 roots AAAAA left out 2 5 7
+graph 91 joint 5 on -68 -66 -60 -96 -64 roots CCCCC left out 4
+graph 92 joint 7 on -336 -40 -272 -80 -240 roots DBDDD left out 1 2 3 4 7
+graph 93 joint 3 on -44 -34 -36 -2 -100 roots EEEEE left out 2 4
+graph 94 joint 5 on -20 -148 -284 -276 44 roots AAAAA left out 1 2 4 5
+graph 95 joint 1 on -20 -8 -60 -52 -24 roots AACCA left out 1 5 6
+graph 96 joint 4 on 0 -40 -2 -80 -8 roots BBBDB left out 2 4
+graph 1 E anchored 68 -156 -60 -108 -124 roots CECEE left out 1 2 3 6
+graph 2 D anchored -20 -116 -120 -88 -100 roots AEEDE left out 1 3 5
+graph 3 D anchored -164 188 28 156 -100 roots DDDDD left out 1 2 3 4
+graph 4 B anchored -40 -24 -22 -80 -88 roots BBBDD left out 2 5 6
+graph 5 D let go -132 -140 -156 -134 -100 roots EEEEE left out 2
+graph 6 D anchored 48 -112 -104 -80 -120 roots DDDDD left out 1 2 6
+graph 7 A anchored -20 -40 -72 -24 -100 roots ABBBE left out 1 2 3
+graph 8 D let go -296 -40 -170 -168 24 roots BBBBB left out 2 3 4 5
+graph 9 D anchored -56 -40 8 -48 -88 roots DDDDD left out 1 2
+graph 10 D anchored -20 -6 -60 12 -4 roots ADCDD left out 2 3 5
+graph 11 C anchored -68 28 -78 -80 -100 roots EECDE left out 1 2 3 4 6
+graph 12 B anchored -20 -40 -12 -36 12 roots ABAAA left out 1 2
+graph 13 B let go -56 -40 280 88 216 roots DDDDD left out 1 2 3 5
+graph 14 B anchored -20 -28 -60 36 -100 roots ABCBE left out 1 2 3 4 5
+graph 15 A anchored -48 -76 -72 -80 -88 roots AAAAA left out 1
+graph 16 C anchored -20 108 40 124 104 roots AACAC left out 1 2 3 5
+graph 17 C let go -30 -40 -26 2 -38 roots BBBBB left out 4
+graph 18 D anchored -108 -92 -60 196 68 roots DDDDD left out 1 2 3 6
+graph 19 C anchored -112 -128 -144 -80 -120 roots CCCDC left out 1 2 6
+graph 20 B anchored -20 -116 -72 -80 -100 roots ABDDB left out 1 2 5
+graph 21 A anchored 40 -96 32 24 -100 roots AAAAA left out 1 5 6
+graph 22 E let go -76 -60 -72 -108 -100 roots DDDDD left out 1
+graph 23 C anchored -20 -84 -100 -80 48 roots ADCDD left out 1 3 4 5 6 8
+graph 24 D anchored -196 -166 -84 -164 -100 roots DDDDD left out 2 3
+graph 25 C anchored -20 -60 -28 -48 -44 roots ACCCC left out 1 3
+graph 26 E anchored -20 -144 -272 -80 -24 roots ADDDE left out 1 2 3 4 5
+graph 27 B anchored -20 -4 -140 -132 -100 roots BBEEE left out 1 2
+graph 28 A anchored 8 -40 -56 136 -120 roots ABAAA left out 1 2 3 4 5
+graph 29 B let go -92 -172 -60 -80 -156 roots CCCDC left out 1 2 3
+graph 30 E anchored -76 -108 -104 -92 -100 roots EEEEE left out 1
+graph 31 D anchored -176 -160 -164 -292 -100 roots DDDDE left out 1 3 5 6
+graph 32 C let go -20 -40 -38 -42 -100 roots ABBBE left out 3 4 5
+graph 33 D anchored -228 -40 -548 -292 -100 roots DBDDD left out 1 2 3 4 5
+graph 34 A anchored -48 -40 -120 -56 -24 roots ABBBB left out 1 2 3
+graph 35 B let go -94 -98 -68 -110 -100 roots EEEEE left out 3
+graph 36 D anchored -4 12 28 -68 -100 roots DDDDD left out 1 2 3
+graph 37 C anchored -110 -112 -120 -80 -100 roots CCCDE left out 2 4 5
+graph 38 D let go -44 -40 -60 -4 -68 roots BBBBB left out 1 5 7 8
+graph 39 D anchored -62 -40 -60 -44 -100 roots DBDDE left out 2 3 5 6
+graph 40 B anchored -64 -56 -60 -80 -48 roots BBCBB left out 1 2
+graph 41 D let go -326 -164 -166 -294 -100 roots EEEEE left out 2 3 4
+graph 42 D anchored -98 -30 -34 -2 -100 roots DDDDD left out 3 4
+graph 43 B anchored -20 -196 -24 -4 -260 roots ABABB left out 1 3 4 5 7
+graph 44 C anchored -108 -40 -112 -116 -100 roots CBCCE left out 1 4 5 6
+graph 45 A anchored -48 -40 -52 -68 -100 roots AAEEE left out 1 2
+graph 46 D anchored -20 -68 -76 -36 -72 roots ADDDD left out 1 4 6 7
+graph 47 B let go -58 -40 -60 -124 -92 roots CBCCC left out 2 3 4
+graph 48 C anchored 70 -58 -60 196 -42 roots CCCCC left out 2 3 5 6
+graph 49 D anchored -72 -40 -24 -80 24 roots BBBDB left out 1 2 3
+graph 50 A let go -132 -148 -104 -96 -100 roots EEEEE left out 1
+graph 51 B anchored 48 -96 -24 -80 -88 roots BBBBB left out 1 2 5
+graph 52 A anchored -16 -90 -78 -80 -82 roots ADDDD left out 4 5 6
+graph 53 B let go 174 176 -164 -80 -100 roots DDEDE left out 2 3 4 5 7
+graph 54 E anchored -20 -64 -32 -80 -36 roots EEEDE left out 1 3 6
+graph 55 D let go -20 -84 -92 -80 -108 roots AEEEE left out 1 5
+graph 56 A let go -20 -84 -148 -80 -276 roots ADDDD left out 1 3 4 5
+graph 57 D anchored 24 -40 -56 -32 56 roots DDDDD left out 1 2
+graph 58 E anchored -92 -64 -60 64 -28 roots ECCCE left out 1 3 4 5 8
+graph 59 A let go -82 -64 -96 -80 -160 roots DDDDD left out 2 3
+graph 60 E anchored -90 -94 -122 -80 -88 roots EEEEE left out 4
+graph 61 A anchored -36 -84 -96 -92 -100 roots AEEEE left out 1 5 6
+graph 62 E anchored -124 -40 -60 -172 -140 roots EBCEE left out 1 2 3 6 7 8
+graph 63 A anchored -68 -76 -60 -80 -124 roots AAADA left out 1 2 5
+graph 64 D anchored -20 -36 -78 -80 -40 roots AADDA left out 3 5
+graph 65 D anchored -24 -40 -60 -56 -104 roots DBCDB left out 1 2 3 4 7
+graph 66 A anchored -28 -14 -60 -22 -24 roots AAAAA left out 4
+graph 67 E anchored -20 -132 -4 -28 -100 roots AEAAE left out 1 2 6 7
+graph 68 D anchored -104 -40 -60 -58 -64 roots BBCDC left out 1 3 4 5
+graph 69 C anchored -76 -36 -68 -164 -100 roots CCCCC left out 1 2 4 8
+graph 70 A anchored -80 -40 -92 -84 -100 roots ABAAE left out 1 4 5 6
+graph 71 D let go -20 -34 38 46 -18 roots AAAAA left out 2 5 7 8
+graph 72 D anchored -160 -96 -88 -80 -164 roots DDDDD left out 1 5 7
+graph 73 D anchored -64 -40 -60 -80 -78 roots DBCDD left out 2 3 5
+graph 74 E let go -20 110 -50 -18 -2 roots AAAAA left out 2 3 6
+graph 75 C anchored -32 -40 -8 -80 -42 roots CCCDC left out 2 4
+graph 76 C anchored -72 -40 218 216 -32 roots BBCBB left out 1 2 4 6 7
+graph 77 E anchored -108 -40 -124 -80 -104 roots EBEDE left out 1 3 5 6
+graph 78 B anchored -20 -196 -324 44 -212 roots BBBBB left out 1 2 3 5
+graph 79 E anchored -20 -40 -68 28 -36 roots AEEEE left out 1 3 4
+graph 80 E let go -68 -76 -60 -44 -100 roots CCCCE left out 1 2
+graph 81 C anchored -112 -128 16 -80 -48 roots CCCCC left out 1 2 3
+graph 82 B let go -20 -40 -64 -56 -96 roots ACCCC left out 1 2
+graph 83 D anchored -36 12 -60 -20 -100 roots EDCDE left out 1 2 3 4 7
+graph 84 D anchored -112 -40 -118 -80 -120 roots DBDDD left out 2 4 6
+graph 85 C anchored -84 40 -24 -80 -88 roots DCCDC left out 1 3 4 5 8
+graph 86 D anchored -164 -40 -60 -92 -100 roots DBCDD left out 1 2 4 5
+graph 87 D anchored -32 -40 88 106 90 roots DDDDD left out 2 5 6 8
+graph 88 E anchored -20 -22 -150 -80 -6 roots EEEDE left out 2 3 5 6
+graph 89 D anchored -72 -40 -60 -48 -100 roots BBCDE left out 1 2 3 4
+graph 90 C anchored -20 -28 -38 -36 44 roots CCCCC left out 2 5 7
+graph 91 C let go -68 -66 -60 -96 -64 roots AAAAA left out 4
+graph 92 E anchored -336 -40 -272 -80 -240 roots DBDDE left out 1 2 3 4 5 7
+graph 93 D anchored -44 -34 -36 -2 -100 roots DDDDD left out 2 4
+graph 94 D anchored -20 -148 -284 -276 44 roots ADDDA left out 1 2 4 5 8
+graph 95 D anchored -20 -8 -60 -52 -24 roots AACDA left out 1 3 5 6
+graph 96 A anchored 0 -40 -2 -80 -8 roots AAADA left out 2 4
+graph 1 at last 68 -156 -60 -108 -124 roots CECEE left out 1 2 3 6
+graph 2 at last -20 -116 -120 -88 -100 roots AEEDE left out 1 3 5
+graph 3 at last -164 188 28 156 -100 roots DDDDD left out 1 2 3 4
+graph 4 at last -40 -24 -22 -80 -88 roots BBBDD left out 2 5 6
+graph 5 at last -132 -140 -156 -134 -100 roots EEEEE left out 2
+graph 6 at last 48 -112 -104 -80 -120 roots DDDDD left out 1 2 6
+graph 7 at last -20 -40 -72 -24 -100 roots ABBBE left out 1 2 3
+graph 8 at last -296 -40 -170 -168 24 roots BBBBB left out 2 3 4 5
+graph 9 at last -56 -40 8 -48 -88 roots DDDDD left out 1 2
+graph 10 at last -20 -6 -60 12 -4 roots ADCDD left out 2 3 5
+graph 11 at last -68 28 -78 -80 -100 roots EECDE left out 1 2 3 4 6
+graph 12 at last -20 -40 -12 -36 12 roots ABAAA left out 1 2
+graph 13 at last -56 -40 280 88 216 roots DDDDD left out 1 2 3 5
+graph 14 at last -20 -28 -60 36 -100 roots ABCBE left out 1 2 3 4 5
+graph 15 at last -48 -76 -72 -80 -88 roots AAAAA left out 1
+graph 16 at last -20 108 40 124 104 roots AACAC left out 1 2 3 5
+graph 17 at last -30 -40 -26 2 -38 roots BBBBB left out 4
+graph 18 at last -108 -92 -60 196 68 roots DDDDD left out 1 2 3 6
+graph 19 at last -112 -128 -144 -80 -120 roots CCCDC left out 1 2 6
+graph 20 at last -20 -116 -72 -80 -100 roots ABDDB left out 1 2 5
+graph 21 at last 40 -96 32 24 -100 roots AAAAA left out 1 5 6
+graph 22 at last -76 -60 -72 -108 -100 roots DDDDD left out 1
+graph 23 at last -20 -84 -100 -80 48 roots ADCDD left out 1 3 4 5 6 8
+graph 24 at last -196 -166 -84 -164 -100 roots DDDDD left out 2 3
+graph 25 at last -20 -60 -28 -48 -44 roots ACCCC left out 1 3
+graph 26 at last -20 -144 -272 -80 -24 roots ADDDE left out 1 2 3 4 5
+graph 27 at last -20 -4 -140 -132 -100 roots BBEEE left out 1 2
+graph 28 at last 8 -40 -56 136 -120 roots ABAAA left out 1 2 3 4 5
+graph 29 at last -92 -172 -60 -80 -156 roots CCCDC left out 1 2 3
+graph 30 at last -76 -108 -104 -92 -100 roots EEEEE left out 1
+graph 31 at last -176 -160 -164 -292 -100 roots DDDDE left out 1 3 5 6
+graph 32 at last -20 -40 -38 -42 -100 roots ABBBE left out 3 4 5
+graph 33 at last -228 -40 -548 -292 -100 roots DBDDD left out 1 2 3 4 5
+graph 34 at last -48 -40 -120 -56 -24 roots ABBBB left out 1 2 3
+graph 35 at last -94 -98 -68 -110 -100 roots EEEEE left out 3
+graph 36 at last -4 12 28 -68 -100 roots DDDDD left out 1 2 3
+graph 37 at last -110 -112 -120 -80 -100 roots CCCDE left out 2 4 5
+graph 38 at last -44 -40 -60 -4 -68 roots BBBBB left out 1 5 7 8
+graph 39 at last -62 -40 -60 -44 -100 roots DBDDE left out 2 3 5 6
+graph 40 at last -64 -56 -60 -80 -48 roots BBCBB left out 1 2
+graph 41 at last -326 -164 -166 -294 -100 roots EEEEE left out 2 3 4
+graph 42 at last -98 -30 -34 -2 -100 roots DDDDD left out 3 4
+graph 43 at last -20 -196 -24 -4 -260 roots ABABB left out 1 3 4 5 7
+graph 44 at last -108 -40 -112 -116 -100 roots CBCCE left out 1 4 5 6
+graph 45 at last -48 -40 -52 -68 -100 roots AAEEE left out 1 2
+graph 46 at last -20 -68 -76 -36 -72 roots ADDDD left out 1 4 6 7
+graph 47 at last -58 -40 -60 -124 -92 roots CBCCC left out 2 3 4
+graph 48 at last 70 -58 -60 196 -42 roots CCCCC left out 2 3 5 6
+graph 49 at last -72 -40 -24 -80 24 roots BBBDB left out 1 2 3
+graph 50 at last -132 -148 -104 -96 -100 roots EEEEE left out 1
+graph 51 at last 48 -96 -24 -80 -88 roots BBBBB left out 1 2 5
+graph 52 at last -16 -90 -78 -80 -82 roots ADDDD left out 4 5 6
+graph 53 at last 174 176 -164 -80 -100 roots DDEDE left out 2 3 4 5 7
+graph 54 at last -20 -64 -32 -80 -36 roots EEEDE left out 1 3 6
+graph 55 at last -20 -84 -92 -80 -108 roots AEEEE left out 1 5
+graph 56 at last -20 -84 -148 -80 -276 roots ADDDD left out 1 3 4 5
+graph 57 at last 24 -40 -56 -32 56 roots DDDDD left out 1 2
+graph 58 at last -92 -64 -60 64 -28 roots ECCCE left out 1 3 4 5 8
+graph 59 at last -82 -64 -96 -80 -160 roots DDDDD left out 2 3
+graph 60 at last -90 -94 -122 -80 -88 roots EEEEE left out 4
+graph 61 at last -36 -84 -96 -92 -100 roots AEEEE left out 1 5 6
+graph 62 at last -124 -40 -60 -172 -140 roots EBCEE left out 1 2 3 6 7 8
+graph 63 at last -68 -76 -60 -80 -124 roots AAADA left out 1 2 5
+graph 64 at last -20 -36 -78 -80 -40 roots AADDA left out 3 5
+graph 65 at last -24 -40 -60 -56 -104 roots DBCDB left out 1 2 3 4 7
+graph 66 at last -28 -14 -60 -22 -24 roots AAAAA left out 4
+graph 67 at last -20 -132 -4 -28 -100 roots AEAAE left out 1 2 6 7
+graph 68 at last -104 -40 -60 -58 -64 roots BBCDC left out 1 3 4 5
+graph 69 at last -76 -36 -68 -164 -100 roots CCCCC left out 1 2 4 8
+graph 70 at last -80 -40 -92 -84 -100 roots ABAAE left out 1 4 5 6
+graph 71 at last -20 -34 38 46 -18 roots AAAAA left out 2 5 7 8
+graph 72 at last -160 -96 -88 -80 -164 roots DDDDD left out 1 5 7
+graph 73 at last -64 -40 -60 -80 -78 roots DBCDD left out 2 3 5
+graph 74 at last -20 110 -50 -18 -2 roots AAAAA left out 2 3 6
+graph 75 at last -32 -40 -8 -80 -42 roots CCCDC left out 2 4
+graph 76 at last -72 -40 218 216 -32 roots BBCBB left out 1 2 4 6 7
+graph 77 at last -108 -40 -124 -80 -104 roots EBEDE left out 1 3 5 6
+graph 78 at last -20 -196 -324 44 -212 roots BBBBB left out 1 2 3 5
+graph 79 at last -20 -40 -68 28 -36 roots AEEEE left out 1 3 4
+graph 80 at last -68 -76 -60 -44 -100 roots CCCCE left out 1 2
+graph 81 at last -112 -128 16 -80 -48 roots CCCCC left out 1 2 3
+graph 82 at last -20 -40 -64 -56 -96 roots ACCCC left out 1 2
+graph 83 at last -36 12 -60 -20 -100 roots EDCDE left out 1 2 3 4 7
+graph 84 at last -112 -40 -118 -80 -120 roots DBDDD left out 2 4 6
+graph 85 at last -84 40 -24 -80 -88 roots DCCDC left out 1 3 4 5 8
+graph 86 at last -164 -40 -60 -92 -100 roots DBCDD left out 1 2 4 5
+graph 87 at last -32 -40 88 106 90 roots DDDDD left out 2 5 6 8
+graph 88 at last -20 -22 -150 -80 -6 roots EEEDE left out 2 3 5 6
+graph 89 at last -72 -40 -60 -48 -100 roots BBCDE left out 1 2 3 4
+graph 90 at last -20 -28 -38 -36 44 roots CCCCC left out 2 5 7
+graph 91 at last -68 -66 -60 -96 -64 roots AAAAA left out 4
+graph 92 at last -336 -40 -272 -80 -240 roots DBDDE left out 1 2 3 4 5 7
+graph 93 at last -44 -34 -36 -2 -100 roots DDDDD left out 2 4
+graph 94 at last -20 -148 -284 -276 44 roots ADDDA left out 1 2 4 5 8
+graph 95 at last -20 -8 -60 -52 -24 roots AACDA left out 1 3 5 6
+graph 96 at last 0 -40 -2 -80 -8 roots AAADA left out 2 4

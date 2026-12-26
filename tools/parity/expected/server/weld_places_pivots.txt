@@ -1,0 +1,19 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 17 lines all 2 sessions print alike; recording automation/server/weld_places_pivots/2026-12-25-075508-3d2c96
+# captured: 2026-12-25
+fixed, a model of A, PrimaryPart A: 100.0 13.0
+fixed, a model of A, PrimaryPart none: 100.0 13.0
+fixed, a model of B, PrimaryPart B: 110.0 113.0
+fixed, a model of B, PrimaryPart none: 110.0 3.0
+fixed, a model of AB, PrimaryPart A: 100.0 13.0
+fixed, a model of AB, PrimaryPart B: 110.0 113.0
+fixed, a model of AB, PrimaryPart none: 105.0 3.0
+read, a model of A, PrimaryPart A: 100.0 13.0
+read, a model of A, PrimaryPart none: 100.0 13.0
+read, a model of B, PrimaryPart B: 100.0 103.0
+read, a model of B, PrimaryPart none: 100.0 3.0
+read, a model of AB, PrimaryPart A: 100.0 13.0
+read, a model of AB, PrimaryPart B: 100.0 103.0
+read, a model of AB, PrimaryPart none: 100.0 3.0
+fixed, three in a row, PrimaryPart A: 100.0 13.0 33.0
+fixed, three in a row, PrimaryPart B: 110.0 113.0 33.0
+fixed, three in a row, PrimaryPart C: 127.0 130.0 133.0

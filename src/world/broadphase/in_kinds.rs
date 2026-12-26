@@ -358,6 +358,9 @@ pub struct Pending {
     /// Parts whose Anchored was written, each with its unit's root before the write
     #[doc(hidden)]
     pub anchored: Vec<(InstanceId, InstanceId)>,
+    /// Parts whose Size, Massless or RootPriority was written where that can move parts between units ([`rank_written`])
+    #[doc(hidden)]
+    pub ranked: Vec<InstanceId>,
     #[doc(hidden)]
     pub dirty: Vec<(u32, u32, u32)>,
 }
@@ -365,7 +368,13 @@ pub struct Pending {
 impl Pending {
     #[doc(hidden)]
     pub fn is_empty(&self) -> bool {
-        self.entering.is_empty() && self.splits.is_empty() && self.anchored.is_empty() && self.dirty.is_empty()
+        !self.regroups() && self.ranked.is_empty() && self.dirty.is_empty()
+    }
+
+    /// Whether parts came or left or an Anchored was written: units may join or split
+    #[doc(hidden)]
+    pub fn regroups(&self) -> bool {
+        !(self.entering.is_empty() && self.splits.is_empty() && self.anchored.is_empty())
     }
 }
 

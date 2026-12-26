@@ -82,7 +82,7 @@ pub struct Setup {
     /// Kind by class id
     #[doc(hidden)]
     pub kinds: Vec<Kind>,
-    /// The order a client takes each class's links in when it joins parts to anchored ones, by class id ([`claims`])
+    /// The order a client takes each class's links in into an assembly's tree, by class id ([`turn`])
     #[doc(hidden)]
     pub ranks: Vec<u8>,
 }
@@ -103,9 +103,10 @@ impl Setup {
         self.hangs.get(class as usize).copied().unwrap_or(Hang::None)
     }
 
-    /// Where a joint of `class` comes in [`claims`]' order: a Weld, ManualWeld, Snap, Glue or ManualGlue 0, a RigidConstraint 1, a
+    /// Where a joint of `class` comes in [`turn`]'s order: a Weld, ManualWeld, Snap, Glue or ManualGlue 0, a RigidConstraint 1, a
     /// WeldConstraint 2, a Motor 3, a Motor6D 4, an AnimationConstraint 5.
-    fn union_rank(&self, class: ClassId) -> u8 {
+    #[doc(hidden)]
+    pub fn union_rank(&self, class: ClassId) -> u8 {
         self.ranks.get(class as usize).copied().unwrap_or(0)
     }
 }
@@ -206,6 +207,9 @@ pub struct Joints {
     /// The part whose rank as a root was written last, and the root its assembly had ([`stored`], [`ranked_again`])
     #[doc(hidden)]
     pub before_rank: Option<(InstanceId, InstanceId)>,
+    /// How many anchored parts the kept component of the part whose rank as a root was written last held, if one was kept: the write
+    /// drops it ([`stored`]; world/broadphase.rs rank_written)
+    pub(crate) rank_anchored: Option<usize>,
     /// While positive, the parts' CFrame writes are the assembly code's own placing ([`settle`]), which leaves a component settled
     #[doc(hidden)]
     pub placing: u32,
@@ -290,14 +294,31 @@ pub struct Joints {
     /// While positive, CFrame and joint writes are the assembly code's own (already consistent)
     #[doc(hidden)]
     pub quiet: u32,
-    /// Model:PivotTo / ScaleTo: nesting depth, the parts they wrote (in order, with the CFrame each
-    /// had before) and the parts of the joints they changed
+    /// Moves of many parts as one step ([`begin_batch`]): nesting depth, how they move their assemblies, the CFrame writes in order,
+    /// whether those have moved the roots ([`move_roots`]), and the parts of the joints that changed
     #[doc(hidden)]
     pub batch: u32,
     #[doc(hidden)]
-    pub batch_parts: Vec<(InstanceId, Affine3A)>,
+    pub batch_moves: Moves,
+    #[doc(hidden)]
+    pub batch_writes: Vec<Written>,
+    #[doc(hidden)]
+    pub batch_rooted: bool,
+    /// The roots [`move_roots`] moved for the batch's CFrame writes
+    #[doc(hidden)]
+    pub batch_moved: FxHashSet<InstanceId>,
+    /// The pivots the batch stores, each with how many CFrame writes come before it ([`store_pivot`])
+    #[doc(hidden)]
+    pub batch_pivots: Vec<(usize, InstanceId, Value)>,
     #[doc(hidden)]
     pub batch_seeds: Vec<InstanceId>,
+    /// The WeldConstraints that Model:MoveTo switched off, first to last, each with the world it did so in, until something in that
+    /// world switches them on again ([`take_up`])
+    #[doc(hidden)]
+    pub let_go: Vec<(InstanceId, InstanceId)>,
+    /// While positive, a part that is moved says `CFrame` alone, and not its Position and the others that change with it
+    #[doc(hidden)]
+    pub said_alone: u32,
     /// While some part moves (world/gravity.rs `moving`: a velocity, a spin or its body's motion not zero), the parts whose assemblies a
     /// change may have joined, split or rooted elsewhere since gravity last looked ([`Joints::regroup`]), which then take their roots'
     /// motion (gravity::assemblies_changed, after each write: [`property_changed`], [`reparented`])
@@ -309,6 +330,9 @@ pub struct Joints {
     /// for these too
     #[doc(hidden)]
     pub unread: unread::Unread,
+    /// Kept by a server with clients: what they have to be told of the parts whose joints went
+    #[doc(hidden)]
+    pub loose: Option<unread::Loose>,
     /// The links that started or ended since the spatial grid last took them, in the order they did, each with its joint, its two
     /// parts (Part0's first) and whether it started (world/broadphase.rs settle: a client files each rigid assembly as one unit)
     #[doc(hidden)]
@@ -324,6 +348,18 @@ impl Joints {
         self.unread.assembly_changed(a);
         self.unread.assembly_changed(b);
         if let Some(parts) = &mut self.physics_links { parts.extend([a, b]); }
+        if !enabled && let Some(loose) = &mut self.loose {
+            loose.ended.push([a, b]);
+        }
+    }
+
+    /// A joint placed `part`: once that joint goes, a server with clients says where the part stands ([`unread::Loose`]).
+    #[inline]
+    #[doc(hidden)]
+    pub fn joint_placed(&mut self, part: InstanceId) {
+        if let Some(loose) = &mut self.loose {
+            loose.placed.push(part);
+        }
     }
 
     #[inline]
@@ -678,12 +714,51 @@ pub fn mass_centre<I: Iterator<Item = (glam::Vec3, f32)> + Clone>(state: &State,
     (mass, offset)
 }
 
+/// How the CFrame writes of a batch ([`begin_batch`]) move their assemblies, and what is said of them (Roblox 0.751, a client and a
+/// server alike: tools/parity/probes/weld_writes.luau, weld_writes_shapes.luau, weld_model_moves.luau,
+/// weld_model_moves_more.luau).
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[doc(hidden)]
+pub enum Moves {
+    /// PivotTo of a model, or of a part with parts below it: each part it writes moves its assembly's root, which says `CFrame` alone,
+    /// and once
+    #[default]
+    Model,
+    /// PivotTo of a part with none below it: as a CFrame write
+    Part,
+    /// TranslateBy, SetPrimaryPartCFrame: the roots among the parts move; every part that has another CFrame then says what one that is
+    /// moved says
+    Each,
+    /// MoveTo: as [`Moves::Each`], and a part that is where it was says so too
+    To,
+    /// ScaleTo: the roots among the parts move, and say `CFrame` alone
+    Roots,
+}
+
+/// A CFrame write of a batch
+#[doc(hidden)]
+pub struct Written {
+    #[doc(hidden)]
+    pub part: InstanceId,
+    #[doc(hidden)]
+    pub before: Affine3A,
+    #[doc(hidden)]
+    pub target: Affine3A,
+}
+
 impl Joints {
     /// Whether a bulk move is placing parts (Model:PivotTo, ScaleTo, BulkMoveTo): the spatial grid files the units it moved once it
     /// ends (world/broadphase.rs settle).
     #[doc(hidden)]
     pub fn bulk_placing(&self) -> bool {
         self.batch > 0 || self.bulk > 0
+    }
+
+    /// Whether a write of property `name` may be one of a part's place that [`place_written`] takes: not the assembly code's own.
+    #[inline]
+    #[doc(hidden)]
+    pub fn takes_places(&self, name: NameId) -> bool {
+        self.watch.get(name as usize) == Some(&watch::PLACE) && self.quiet == 0 && self.placing == 0 && (self.created != 0 || self.batch > 0)
     }
 
     /// Whether the assembly code is placing parts where their joints put them ([`settle`]): each side of a loopback pair works
@@ -1838,6 +1913,25 @@ pub fn anchored(state: &State, setup: &Setup, part: InstanceId) -> bool {
     state.dom.boolean(part, setup.anchored) == Some(true)
 }
 
+/// The joints that link `part` to another part now, in the order they were indexed under it, each with that part and when it named
+/// `part` ([`Indexed::named`]: a later naming, a newer link): what the spatial grid's units are joined by (world/broadphase.rs).
+#[doc(hidden)]
+pub fn part_links(state: &State, part: InstanceId) -> Vec<(InstanceId, InstanceId, u64)> {
+    let joints = &state.joints;
+    let Some(list) = joints.by_part.get(&part) else { return Vec::new() };
+    if list.linking == 0 {
+        return Vec::new();
+    }
+    list.linking()
+        .filter_map(|joint| {
+            let entry = joints.indexed.get(&joint)?;
+            let [Some(first), Some(second)] = entry.parts else { return None };
+            let (other, side) = if first == part { (second, 0) } else { (first, 1) };
+            (other != part).then_some((joint, other, entry.named[side]))
+        })
+        .collect()
+}
+
 /// How many joints link `part` to another part now (world/broadphase.rs: the work a search through its links has left)
 #[doc(hidden)]
 pub fn link_count(state: &State, part: InstanceId) -> usize {
@@ -2036,10 +2130,8 @@ pub fn order_from(found: &Component, start: InstanceId) -> Vec<InstanceId> {
 }
 
 /// The assemblies of a component (several when more than one part is anchored), as a walk from `start` finds them, kept with it.
-/// Each anchored part roots an assembly of its own, and of several, each unanchored part hangs from the one [`claims`] gives it; each
-/// assembly's tree is a walk from its root through its own parts, each part hanging from the first part the walk takes it up from (a
-/// client's tree: a cycle's joints place its parts from the root's side, whichever joint was made last; Studio 0.747, client and
-/// server, tools/parity/probes/assembly_roots.luau).
+/// Each anchored part roots an assembly of its own. Each assembly's tree is a walk from its root over the joints that [`spare_links`]
+/// leaves it: one way from the root to each part.
 /// `derive`: a WeldConstraint among its links that never took its parts' relative CFrame takes it first (as every walk that settles
 /// parts or reads a root does; one that only counts parts leaves it, and keeps nothing while one waits). `flipped`: a part whose
 /// Anchored is read the other way (an Anchored write's assemblies as they were), kept for no one; nor are those of a component
@@ -2103,9 +2195,9 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
         ranked = Some(best);
     }
 
-    // Each root's tree, a walk from it through the parts that hang from it (of several anchored parts, those [`claims`] gives it)
+    // Each root's tree, a walk from it over the joints that hold it together
     let links = found.links.borrow();
-    let claimed = (roots.len() > 1).then(|| claims(state, setup, &links, &roots));
+    let spare = spare_links(state, reflection, setup, &links, &roots);
     let mut list: Vec<Assembly> = Vec::with_capacity(roots.len());
     let mut place: FxHashMap<InstanceId, (u32, u32)> = FxHashMap::default();
     let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
@@ -2118,7 +2210,7 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
         step();
         let part = list[assembly].nodes[node].part;
         for &(joint, other) in links.get(&part).map(Vec::as_slice).unwrap_or_default() {
-            if claimed.as_ref().is_some_and(|claimed| claimed.get(&other).is_some_and(|&at| at as usize != assembly)) {
+            if spare.contains(&joint) {
                 continue;
             }
             if let std::collections::hash_map::Entry::Vacant(entry) = place.entry(other) {
@@ -2147,24 +2239,21 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
     tree
 }
 
-/// Which anchored part each part of a component with several hangs from, as a playing client joins them (Studio 0.747, client and
-/// server alike, tools/parity/probes/assembly_roots.luau, rigid_constraints.luau): its links are taken one at a time, a Weld,
-/// ManualWeld, Snap, Glue or ManualGlue before any RigidConstraint, a RigidConstraint before any WeldConstraint, a WeldConstraint
-/// before any Motor, a Motor before any Motor6D, a Motor6D before any AnimationConstraint, and of one kind the later made joint first (the order they were made in, not linked in: a weld made first and parented last counts as made first; a clone's
-/// in the order the clone made them); each joins the parts on its two sides unless both sides already hang from an anchored part.
-/// So a part welded to several anchored parts hangs from the one its last made weld goes to (whichever was anchored first), a free
-/// piece between two anchored parts hangs whole from one end, and two free parts bridging the same two anchored parts can hang one
-/// from each. `roots`: the anchored parts (each the index of its assembly); the answer gives each part its root's index.
-fn claims(state: &State, setup: &Setup, links: &FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>>, roots: &[InstanceId]) -> FxHashMap<InstanceId, u32> {
+/// The joints of a component (`links`, its anchored parts or its one root `roots`) that its assemblies' trees leave out, so that one way
+/// leads to each part from one root. A client takes the joints one at a time and leaves out each that links two parts already joined,
+/// anchored parts being joined to begin with ([`turn`] gives the order). So of joints that disagree on where a part stands the one it
+/// hangs by places it, a part welded to several anchored parts hangs from one of them, a free piece between two hangs whole from one end,
+/// and two free parts bridging the same two anchored parts can hang one from each. JointInstance.Active and GetConnectedParts read the
+/// same tree (world/parts.rs assembly_tree). Roblox, client and server alike: tools/parity/probes/assembly_roots.luau,
+/// rigid_constraints.luau, weld_parallel.luau, weld_rings.luau, weld_rings_ranks.luau, weld_writes_order.luau.
+#[doc(hidden)]
+pub fn spare_links(state: &State, reflection: &Reflection, setup: &Setup, links: &FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>>, roots: &[InstanceId]) -> FxHashSet<InstanceId> {
+    // (each joint stands at both its parts: one fewer than the parts, and they are a tree as they are)
+    if roots.len() <= 1 && links.values().map(Vec::len).sum::<usize>() / 2 < links.len() {
+        return FxHashSet::default();
+    }
     let index: FxHashMap<InstanceId, usize> = links.keys().enumerate().map(|(at, &part)| (part, at)).collect();
     let mut parent: Vec<usize> = (0..index.len()).collect();
-    // (each set's anchored part, as its root's index)
-    let mut fixed: Vec<Option<u32>> = vec![None; index.len()];
-    for (at, root) in roots.iter().enumerate() {
-        if let Some(&slot) = index.get(root) {
-            fixed[slot] = Some(at as u32);
-        }
-    }
     fn find(parent: &mut [usize], mut at: usize) -> usize {
         while parent[at] != at {
             parent[at] = parent[parent[at]];
@@ -2172,32 +2261,63 @@ fn claims(state: &State, setup: &Setup, links: &FxHashMap<InstanceId, Vec<(Insta
         }
         at
     }
-    // (each link once, from its side of the lower id)
-    let mut order: Vec<(u8, u32, InstanceId, InstanceId)> = links
+    let mut held = roots.iter().filter_map(|root| index.get(root).copied());
+    if let Some(first) = held.next() {
+        for root in held {
+            parent[root] = first;
+        }
+    }
+    let ranks: Vec<Standing> = links.keys().map(|&part| standing(state, reflection, setup, part)).collect();
+    // (each joint once, from its side of the lower id)
+    let mut order: Vec<(Turn, InstanceId, InstanceId, InstanceId)> = links
         .iter()
         .flat_map(|(&part, list)| list.iter().filter(move |&&(_, other)| part < other).map(move |&(joint, other)| (joint, part, other)))
-        .map(|(joint, part, other)| {
-            let instance = state.dom.at(joint);
-            (setup.union_rank(instance.class), u32::MAX - instance.serial, part, other)
-        })
+        .map(|(joint, part, other)| (turn(state, setup, joint, touches(ranks[index[&part]], ranks[index[&other]])), joint, part, other))
         .collect();
-    order.sort_unstable_by_key(|&(rank, later, ..)| (rank, later));
-    for (_, _, a, b) in order {
+    order.sort_unstable_by_key(|&(turn, joint, ..)| (turn, joint));
+    let mut spare = FxHashSet::default();
+    for (_, joint, a, b) in order {
         let (a, b) = (find(&mut parent, index[&a]), find(&mut parent, index[&b]));
-        if a == b || fixed[a].is_some() && fixed[b].is_some() {
-            continue;
-        }
-        parent[b] = a;
-        fixed[a] = fixed[a].or(fixed[b]);
-    }
-    let mut claimed = FxHashMap::default();
-    for (&part, &slot) in &index {
-        let set = find(&mut parent, slot);
-        if let Some(root) = fixed[set] {
-            claimed.insert(part, root);
+        if a == b {
+            spare.insert(joint);
+        } else {
+            parent[b] = a;
         }
     }
-    claimed
+    spare
+}
+
+/// How a part stands among others as a root, for [`turn`]: [`root_rank`], its score by its bits (areas are never negative; a NaN last).
+/// Of a joint: whether either of its parts is not Massless, the higher RootPriority and the higher score, of either part each ([`touches`]).
+#[doc(hidden)]
+pub type Standing = (bool, i64, u32);
+
+#[doc(hidden)]
+pub fn touches(a: Standing, b: Standing) -> Standing {
+    (a.0 || b.0, a.1.max(b.1), a.2.max(b.2))
+}
+
+/// A joint's place in the order [`spare_links`] takes them in, the first first.
+#[doc(hidden)]
+pub type Turn = (u8, std::cmp::Reverse<Standing>, std::cmp::Reverse<u32>);
+
+/// `joint`'s place in the order a client takes joints in: a Weld, ManualWeld, Snap, Glue or ManualGlue before any RigidConstraint, a
+/// RigidConstraint before any WeldConstraint, a WeldConstraint before any Motor, a Motor before any Motor6D, a Motor6D before any
+/// AnimationConstraint; of one kind one with both parts Massless last, then the one that touches the higher RootPriority first, then the
+/// one that touches the larger score as a root (`touches`: [`touches`]; anchored or not), then the later made (the order they were made
+/// in, not put in or switched on in: a weld made before another and parented after it comes after it, and a clone's joints come in the
+/// order the clone made them). The places, roots and Active joints of weld_rings.luau's 576 states of 96 graphs gave it, and
+/// weld_rings_ranks.luau's 160 graphs held to it.
+#[doc(hidden)]
+pub fn turn(state: &State, setup: &Setup, joint: InstanceId, touches: Standing) -> Turn {
+    let instance = state.dom.at(joint);
+    (setup.union_rank(instance.class), std::cmp::Reverse(touches), std::cmp::Reverse(instance.serial))
+}
+
+#[doc(hidden)]
+pub fn standing(state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> Standing {
+    let (heavy, priority, score) = root_rank(state, reflection, setup, part);
+    (heavy, priority, if score > 0.0 { score.to_bits() } else { 0 })
 }
 
 /// Builds a cached assembly tree edge from `parent_part` across `joint`.
@@ -2402,6 +2522,9 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
     if joints.regroups() && (what == watch::MASS || what == watch::ROOTS) {
         joints.regrouped.push(id);
     }
+    if what == watch::ROOTS {
+        joints.rank_anchored = joints.components.get(&id).map(|found| found.anchored.borrow().len());
+    }
     if joints.components.is_empty() {
         return;
     }
@@ -2477,7 +2600,9 @@ pub fn derive_weld(state: &mut State, reflection: &Reflection, setup: &Setup, we
     }
     let offset = inverse(&cframe_of(state, setup, part0)) * cframe_of(state, setup, part1);
     let enabled = state.dom.boolean(weld, setup.enabled) != Some(false);
-    core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&offset));
+    if core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&offset)) {
+        crate::loopback::replicate::tell_quietly(state, weld, setup.cframe0);
+    }
     core::raw_set_silent(state, reflection, weld, setup.weld_state, Value::Number(if enabled { 3.0 } else { 2.0 }));
 }
 
@@ -2616,6 +2741,64 @@ pub fn note_turning(state: &mut State, reflection: &Reflection, setup: &Setup, m
     let (current, desired, velocity) = (read(setup.current_angle), read(setup.desired_angle), read(setup.max_velocity));
     if velocity != 0.0 && current != desired {
         state.joints.turning.insert(motor);
+    }
+}
+
+/// A side of a link change, for its price ([`Shape`]): its kept component, else its parts as a walk finds them that passes by the
+/// change's own joints, else the part alone. The same answers either way, so the price does not hang on what is kept.
+#[doc(hidden)]
+pub enum Side {
+    Kept(Rc<Component>),
+    Walked(Rc<WalkedSide>),
+    Lone(InstanceId),
+}
+
+/// The parts a walk for [`side_of`] found, and whether one of them is anchored.
+#[doc(hidden)]
+pub struct WalkedSide {
+    #[doc(hidden)]
+    pub parts: FxHashSet<InstanceId>,
+    #[doc(hidden)]
+    pub anchored: bool,
+}
+
+impl Side {
+    /// Its parts beyond its first
+    #[doc(hidden)]
+    pub fn beyond(&self) -> usize {
+        match self {
+            Side::Kept(found) => found.links.borrow().len().saturating_sub(1),
+            Side::Walked(walked) => walked.parts.len() - 1,
+            Side::Lone(_) => 0,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn anchored(&self, state: &State, setup: &Setup) -> bool {
+        match self {
+            Side::Kept(found) => !found.anchored.borrow().is_empty(),
+            Side::Walked(walked) => walked.anchored,
+            Side::Lone(part) => anchored(state, setup, *part),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn contains(&self, part: InstanceId) -> bool {
+        match self {
+            Side::Kept(found) => found.links.borrow().contains_key(&part),
+            Side::Walked(walked) => walked.parts.contains(&part),
+            Side::Lone(lone) => *lone == part,
+        }
+    }
+
+    /// Which component it is, for telling sides apart (None for a part alone)
+    #[doc(hidden)]
+    pub fn key(&self) -> Option<usize> {
+        match self {
+            Side::Kept(found) => Some(Rc::as_ptr(found) as usize),
+            Side::Walked(walked) => Some(Rc::as_ptr(walked) as usize),
+            Side::Lone(_) => None,
+        }
     }
 }
 

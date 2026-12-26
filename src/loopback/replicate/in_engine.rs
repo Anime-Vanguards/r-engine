@@ -104,6 +104,20 @@ pub enum Change {
     /// which sends them as they then are in this place, once however often they changed
     WorldGroups(InstanceId),
     Mesh(InstanceId),
+    /// A joint of this part placed it and went in the frame before (world/joints/unread.rs `Loose`): the parts of its assembly are sent
+    /// as they stand, with no Changed, after everything else of the frame (loopback/weld_places_carried.luau: a second part that hangs
+    /// from the freed one)
+    Stands(InstanceId),
+}
+
+/// Logs a property the engine wrote on the server with no hook run, for the clients to hear of with no Changed.
+#[doc(hidden)]
+pub fn tell_quietly(state: &mut State, id: InstanceId, name: NameId) {
+    if state.dom.at(id).flags & flags::REPLICATED != 0
+        && let Some(log) = state.loopback_log.as_mut()
+    {
+        log.push(Change::Prop(id, name, true));
+    }
 }
 
 /// Which properties replicate ([`NOT_REPLICATED`])

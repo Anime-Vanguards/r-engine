@@ -248,6 +248,21 @@ fn own_pivot(engine: &Engine, names: &Names, model: InstanceId) -> Option<Option
     Some(Frame::of(state.dom.at(model).stored(names.world_pivot)))
 }
 
+/// Reads the places that a model's pivot is worked out from ([`pivot`]): its PrimaryPart's, none of a model that stores a pivot of its
+/// own, else each of its parts'. Model:PivotTo does before it moves the model, and again once it has stored the target, when only a
+/// PrimaryPart is left to read (Roblox 0.751, a client and a server alike: tools/parity/probes/weld_places_pivots.luau).
+#[doc(hidden)]
+pub fn read_pivot(engine: &Engine, model: InstanceId) {
+    if !is_model(engine, model) {
+        return;
+    }
+    if let Some(names) = Names::of(engine)
+        && let Some(None) = own_pivot(engine, &names, model)
+    {
+        super::joints::unread::read_within(&mut engine.state.borrow_mut(), &engine.reflection, model);
+    }
+}
+
 fn part_pivot(state: &State, names: &Names, part: InstanceId) -> Option<Frame> {
     Some(Frame::of(state.dom.raw_get(part, names.cframe))?.times(&Frame::of(state.dom.raw_get(part, names.pivot_offset))?))
 }
@@ -277,7 +292,7 @@ pub fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
     } else if let Some(own) = own_pivot(engine, &names, id)? {
         own
     } else {
-        super::joints::unread::read_within(&mut engine.state.borrow_mut(), id);
+        super::joints::unread::read_within(&mut engine.state.borrow_mut(), &engine.reflection, id);
         loose_pivot(&parts(engine, &names, id)?)
     };
     pivot.is_number().then_some(pivot)
@@ -295,7 +310,7 @@ pub fn bounding_box(engine: &Engine, model: InstanceId) -> Option<(Frame, Vec3)>
         return None;
     }
     ask(engine, model);
-    super::joints::unread::read_within(&mut engine.state.borrow_mut(), model);
+    super::joints::unread::read_within(&mut engine.state.borrow_mut(), &engine.reflection, model);
     let names = Names::of(engine)?;
     let own = own_pivot(engine, &names, model)?;
     let parts = parts(engine, &names, model)?;

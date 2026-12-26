@@ -11,13 +11,16 @@ pub fn raw_set(
     name: NameId,
     value: Value,
 ) -> bool {
+    // (a part its joints hold: the write moves its assembly's root, world/joints.rs place_written)
+    if state.joints.takes_places(name)
+        && let Some(changed) = super::super::world::joints::place_written(state, reflection, hooks, id, name, &value)
+    {
+        return changed;
+    }
     let (changed, old) = store(state, reflection, id, name, value);
     if changed {
         notify_changed(state, reflection, hooks, id, name, Some(old));
     } else {
-        // Model:PivotTo writing a part where it is still moves its assembly, and so does writing a part an anchored one holds
-        // (world/joints.rs)
-        super::super::world::joints::written_unchanged(state, reflection, hooks, id, name);
         for hook in &hooks.property_unchanged {
             hook(state, id, name);
         }

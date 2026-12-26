@@ -1659,14 +1659,20 @@ fn thread_ready(scheduler: &Scheduler, thread: &LuaThread) -> bool {
     !scheduler.is_cancelled(thread) && thread.status() == LuaThreadStatus::Resumable
 }
 
+/// A [`resumption_point`] that places nothing where it opens.
+#[doc(hidden)]
+pub fn quiet_point(engine: &Engine) -> ResumptionPoint {
+    let open = engine.state.borrow().sched.open_points.clone();
+    open.set(open.get() + 1);
+    ResumptionPoint { open, _timer: crate::watchdog::point(engine.state.borrow().sched.timeout.as_ref()) }
+}
+
 /// A resumption point is open while this lives ([`resumption_point`])
 #[doc(hidden)]
 pub struct ResumptionPoint {
     /// How many are open ([`Scheduler::open_points`])
-    #[doc(hidden)]
-    pub open: Rc<std::cell::Cell<u32>>,
-    #[doc(hidden)]
-    pub _timer: crate::watchdog::Point,
+    open: Rc<std::cell::Cell<u32>>,
+    _timer: crate::watchdog::Point,
 }
 
 impl Drop for ResumptionPoint {

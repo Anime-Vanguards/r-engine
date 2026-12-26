@@ -74,7 +74,8 @@ pub struct PartJoints {
     /// The places whose joint links the part to another now (the checks [`link_in`] makes, worked out again whenever the joint,
     /// its parts or their worlds change: [`relink`]), in the same blocks: the walks take up these alone, so a part's joints that
     /// cannot link (disabled, Part1 nil, its other part in another world) cost a walk nothing
-    links: Vec<u64>,
+    #[doc(hidden)]
+    pub links: Vec<u64>,
     /// How many places are marked as in a world, and as linking
     #[doc(hidden)]
     pub homed: usize,
@@ -371,7 +372,8 @@ pub struct Body {
     at: FxHashMap<InstanceId, u32>,
     /// The mass of the parts not gone, unless one changed since
     total: Option<f32>,
-    live: usize,
+    #[doc(hidden)]
+    pub live: usize,
     /// The sides split off that may come back where they were: the part at their end, the joint and its place under the part it
     /// linked them to, and the order's length then
     cuts: Vec<(InstanceId, InstanceId, u32, usize)>,

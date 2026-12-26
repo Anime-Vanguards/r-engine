@@ -781,6 +781,7 @@ pub mod world {
         pub use r_engine_world::world::joints::in_world::move_alone;
         pub use r_engine_world::world::joints::in_world::property_changed;
         pub use r_engine_world::world::joints::in_world::reparented;
+        pub use r_engine_world::world::joints::store_pivot;
     }
     pub mod model_bounds {
         pub use r_engine_services::world::model_bounds::in_services;

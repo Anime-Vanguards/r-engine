@@ -149,6 +149,7 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Views;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Withheld;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::mark;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::tell_quietly;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
@@ -854,9 +855,14 @@ pub mod world {
             #[doc(hidden)]
             pub mod in_engine;
             #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::assemblies_of;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::component;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::setup_of;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Loose;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Unread;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::read_within;
             #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+            #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
         }
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
@@ -872,6 +878,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::link_count;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::made_in_place;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::mass_changed;
+        #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::part_links;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::published_assembly;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::reference;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::root_first;

@@ -505,12 +505,12 @@ fn a_moved_assemblys_parts_stay_when_their_weld_goes() {
     );
 }
 
-/// What takes a server's assembly apart, so that a part goes back once its joint does, and what mends it (Roblox 0.751, a server, two
-/// sessions).
+/// What takes an assembly apart, so that a part goes back once its joint does, and what mends it (Roblox 0.751, a client and a server
+/// alike: tools/parity/probes/weld_places_settled.luau, weld_places_changed.luau).
 #[test]
 fn a_changed_assemblys_parts_go_back_until_all_are_read() {
-    let (lua, engine) = start_server();
-    let source = r#"
+    check_both(
+        r#"
         local function Another(Set)
             local D, Weld = Part("D", false), Instance.new("Weld")
             D.Size, D.Position = Vector3.one, Vector3.new(0, 50, 60)
@@ -544,8 +544,75 @@ fn a_changed_assemblys_parts_go_back_until_all_are_read() {
             Is(A.Position.Z, 100, `A, {Case[1]}`)
             Is(B.Position.Z, Case[3], `B, {Case[1]}`)
         end
-        "#;
-    run(&lua, &engine, &format!("{HELPERS}\n{source}"));
+        "#,
+    );
+}
+
+/// Reading one part of a new assembly places it and the parts between it and the root, and no other; Model:PivotTo reads its PrimaryPart
+/// after the move, and with no PrimaryPart and no pivot of its own each of its parts before it (Roblox 0.751, a client and a server
+/// alike: tools/parity/probes/weld_places_chain.luau, weld_places_pivots.luau).
+#[test]
+fn a_read_part_is_placed_with_those_it_hangs_from() {
+    check_both(
+        r#"
+        local function Tree(Above, Parent)
+            local Parts, Joints = {}, {}
+            for Index = 1, #Above do
+                local Made = Instance.new("Part")
+                Made.Size, Made.Position, Made.Parent = Vector3.one * (if Index == 1 then 4 else 2), Vector3.new(0, 50, Index * 20), Parent
+                Instance.new("Attachment").Parent = Made
+                Parts[Index] = Made
+            end
+            for Index = 2, #Above do
+                local Weld = Instance.new("Weld")
+                Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Parts[Above[Index]], Parts[Index], CFrame.new(0, 0, 3), Parts[1]
+                Joints[Index - 1] = Weld
+            end
+            return Parts, Joints
+        end
+        for _, Case in {
+            { "a chain", { 0, 1, 2, 3, 4 }, { "----", "2---", "23--", "234-", "2345" } },
+            { "two arms", { 0, 1, 2, 1, 4 }, { "----", "2---", "23--", "--4-", "--45" } },
+        } do
+            for _, Read in {
+                { "CFrame", function(Part) return Part.CFrame end },
+                { "WorldPosition", function(Part) return Part.Attachment.WorldPosition end },
+                { "Clone", function(Part) return Part:Clone() end },
+            } do
+                for Which = 1, 5 do
+                    local Parts, Joints = Tree(Case[2], workspace)
+                    Read[2](Parts[Which])
+                    for Index = 4, 1, -1 do Joints[Index].Enabled = false end
+                    local Placed = ""
+                    for Index = 2, 5 do Placed ..= if Parts[Index].Position.Z == Index * 20 then "-" else tostring(Index) end
+                    Is(Placed, Case[3][Which], `{Case[1]}, {Read[1]} of part {Which}`)
+                end
+            end
+        end
+        -- (the PrimaryPart; where A and B are then. With none, the box about A at 20 and B at 23 goes from 21.5 to 130, A with it)
+        for _, Case in { { 1, 120, 40 }, { 2, 137, 140 }, { false, 128.5, 23 } } do
+            local Whole = Instance.new("Model")
+            Whole.Parent = workspace
+            local Parts, Joints
+            do
+                local A, B = Instance.new("Part"), Instance.new("Part")
+                A.Size, B.Size = Vector3.one * 4, Vector3.one * 4
+                A.Position, B.Position = Vector3.new(0, 50, 20), Vector3.new(0, 50, 40)
+                A.Parent, B.Parent = Whole, Whole
+                A.RootPriority = 1
+                Parts = { A, B }
+            end
+            Whole.PrimaryPart = if Case[1] then Parts[Case[1]] else nil
+            local Target = Whole:GetPivot() + Vector3.new(0, 0, 100)
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Parts[1], Parts[2], CFrame.new(0, 0, 3), Parts[1]
+            Whole:PivotTo(Target)
+            Weld.Enabled = false
+            Is(Parts[1].Position.Z, Case[2], `A after PivotTo, PrimaryPart {Case[1]}`)
+            Is(Parts[2].Position.Z, Case[3], `B after PivotTo, PrimaryPart {Case[1]}`)
+        end
+        "#,
+    );
 }
 
 /// A write while a joint holds an unread part: B's own CFrame write moves the root along and leaves B where the joint held it, a
@@ -707,6 +774,57 @@ fn a_client_places_the_parts_it_has_drawn() {
         Case("new, its Material written", true, 0, function(_, B) return B.Material end, 10, 10)
         "#,
     );
+}
+
+/// A client that shows its frames places a part it has drawn whatever moves it: a joint, a C0 write, its root's move in an assembly that
+/// has changed. One that shows none (client_profile.rs `Device::draws`) leaves it where it stood until something reads its place, as a
+/// server does (Roblox 0.751: tools/parity/probes/weld_places_changed_drawn.luau and weld_places_changed.luau).
+#[test]
+fn a_drawn_part_is_placed_whatever_moves_it() {
+    for draws in [true, false] {
+        let profile = crate::client_profile::ClientProfile::parse(&format!(r#"{{"device":{{"draws":{draws}}}}}"#)).expect("a profile");
+        let engine = Engine::new(Options { mode: "play".into(), profile, ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        run(&lua, &engine, &format!("{HELPERS}\nlocal Draws = {draws}\n{}", r#"
+        local Far = Vector3.new(0, 0, 100)
+        local function Another(Set)
+            local D, Weld = Part("D", false), Instance.new("Weld")
+            D.Size, D.Position = Vector3.one, Vector3.new(0, 50, 60)
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Set.A, D, CFrame.new(0, 5, 0), Set.A
+        end
+        local function Move(Set) Set.A.CFrame += Far end
+        local function Hold(Set)
+            local Weld = Instance.new("Weld")
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Set.A, Set.B, CFrame.new(0, 0, 3), Set.A
+            Set.Weld = Weld
+        end
+        local function C0(Set) Set.Weld.C0 = CFrame.new(0, 0, 5) end
+        -- (held for some frames or joined now; what is done; B then, drawn and not)
+        for _, Case in {
+            { "moved", true, { Move }, 103, 103 },
+            { "another joined, moved", true, { Another, Move }, 103, 3 },
+            { "another joined, moved twice", true, { Another, Move, Move }, 203, 3 },
+            { "another joined, C0", true, { Another, C0 }, 5, 3 },
+            { "another joined, C0, moved", true, { Another, C0, Move }, 105, 3 },
+            { "joined", false, { Hold }, 3, 13 },
+            { "joined, moved", false, { Hold, Move }, 103, 13 },
+            { "joined, C0", false, { Hold, C0 }, 5, 13 },
+            { "joined, C0, moved", false, { Hold, C0, Move }, 105, 13 },
+        } do
+            local Set = { A = Part("A", false), B = Part("B", false) }
+            Set.A.Size, Set.B.Size = Vector3.one * 4, Vector3.one * 2
+            Set.A.Position, Set.B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 13)
+            if Case[2] then Hold(Set) end
+            for _ = 1, 4 do task.wait() end
+            for _, Do in Case[3] do Do(Set) end
+            Set.Weld.Enabled = false
+            Is(Set.B.Position.Z, if Draws then Case[4] else Case[5], `B, {Case[1]}, drawn {Draws}`)
+            Set.A:Destroy()
+            Set.B:Destroy()
+        end
+        "#));
+    }
 }
 
 /// A Motor holds the DesiredAngle it has over a write near it, a Motor6D one nearer still; a write that is taken fires CurrentAngle's

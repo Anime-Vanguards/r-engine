@@ -47,6 +47,10 @@ pub struct Spatial {
     pub later_regroups: Vec<(u32, Vec<InstanceId>)>,
     #[doc(hidden)]
     pub later_joins: Vec<(u32, InstanceId)>,
+    /// The units (world, unit, generation) whose component holds no other anchored part, as far as rank writes looked ([`rank_written`]),
+    /// until a link starts or ends, a part comes or goes or an Anchored is written
+    #[doc(hidden)]
+    pub alone: FxHashSet<(u32, u32, u32)>,
     /// When each part came into the Workspace's world through a Parent write, by a number that grows ([`entered`]); a part that
     /// leaves it is forgotten, and the parts there before any write (a mounted place's) have none
     #[doc(hidden)]
@@ -195,6 +199,7 @@ impl Spatial {
             }
         }
         self.free_worlds.push(world);
+        self.alone.clear();
     }
 
     /// A new entry in `world` for `part` (taken out of any other index first; `serial` when it was made), in no unit yet
@@ -337,6 +342,60 @@ pub fn stored(state: &mut State, reflection: &crate::Reflection, id: InstanceId,
         Change::Rank => {}
         Change::Geometry | Change::Size => state.spatial.mark_dirty(world, unit),
     }
+    // (a Name gives a part no other standing: world/joints.rs standing)
+    if matches!(change, Change::Rank | Change::Size) && name != K::Name as NameId && state.joints.created > 0 {
+        rank_written(state, world, unit, id);
+    }
+}
+
+/// `part`'s Size, Massless or RootPriority was written, in `unit` of `world`: with several anchored parts in its component that can give
+/// free parts to another of them (world/joints.rs spare_links takes the joints in an order that these make), which the settle then puts
+/// in units by their roots again ([`reranked`]). Nothing changes hands in a component of one anchored part or none, nor where `part` and
+/// all it is joined to are anchored.
+fn rank_written(state: &mut State, world: u32, unit: u32, part: InstanceId) {
+    let held = &state.spatial.index(world).units[unit as usize];
+    let (anchored, key) = (held.anchored, (world, unit, held.generation));
+    // (with links, comings and goings or Anchored writes still to settle, the units may not be the assemblies yet)
+    let steady = state.joints.grid_links.is_empty() && !state.spatial.pending.regroups();
+    let counted = state.joints.rank_anchored;
+    if counted.is_some_and(|count| count <= 1) {
+        if steady && anchored > 0 {
+            state.spatial.alone.insert(key);
+        }
+        return;
+    }
+    if steady && counted.is_none() && (anchored == 0 || state.spatial.alone.contains(&key)) {
+        return;
+    }
+    if free_near(state, part).is_empty() {
+        return;
+    }
+    if steady && counted.is_none() && !borders(state, world, unit) {
+        state.spatial.alone.insert(key);
+        return;
+    }
+    state.spatial.pending.ranked.push(part);
+}
+
+/// `part` and the parts its joints link it to, those of them that are not anchored; none when it has no joint
+#[doc(hidden)]
+pub fn free_near(state: &State, part: InstanceId) -> Vec<InstanceId> {
+    let links = super::super::joints::part_links(state, part);
+    if links.is_empty() {
+        return Vec::new();
+    }
+    let anchored = state.spatial.names.and_then(|names| names.anchored);
+    let free = |id: &InstanceId| anchored.and_then(|name| state.dom.boolean(*id, name)) != Some(true);
+    std::iter::once(part).chain(links.into_iter().map(|(_, other, _)| other)).filter(free).collect()
+}
+
+/// Whether a joint links a part of `unit` to a part in another unit of `world`: its component holds several assemblies then
+fn borders(state: &State, world: u32, unit: u32) -> bool {
+    let index = state.spatial.index(world);
+    index.units[unit as usize].parts().any(|entry| {
+        let links = super::super::joints::part_links(state, index.parts[entry as usize]);
+        links.into_iter().any(|(_, other, _)| state.spatial.unit_of(other).is_some_and(|(home, at)| home == world && at != unit))
+    })
 }
 
 /// The Geometry case of stored during an uninterrupted assembly publication.
@@ -418,6 +477,31 @@ impl Spatial {
         let unit = self.index(world).unit_of[entry as usize];
         (unit != NONE).then_some((world, unit))
     }
+}
+
+/// The links a write's parts complete as they come in ([`settle`]), in the order they start: each when the last of its joint and its
+/// two parts came in (by its place in the moved subtree's take-up, world/joints.rs taken_up), the links a part completes newest
+/// named first ([`super::joints::part_links`]), and the joints they belong to (their own starts are not joins again)
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Replayed {
+    #[doc(hidden)]
+    pub order: Vec<ReplayLink>,
+    #[doc(hidden)]
+    pub joints: FxHashSet<InstanceId>,
+    /// The take-up place of each part coming in, by its place in the write's list of them
+    #[doc(hidden)]
+    pub part_events: Vec<u32>,
+}
+
+#[doc(hidden)]
+pub struct ReplayLink {
+    #[doc(hidden)]
+    pub when: u32,
+    #[doc(hidden)]
+    pub newest: std::cmp::Reverse<u64>,
+    #[doc(hidden)]
+    pub parts: [InstanceId; 2],
 }
 
 /// The root of `unit`'s assembly worked out again from its parts: the part a client roots it at (world/joints.rs root_first: an

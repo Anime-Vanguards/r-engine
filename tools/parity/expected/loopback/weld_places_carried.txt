@@ -1,0 +1,92 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 90 of 90 lines all 3 sessions print alike; recording automation/paired/weld_places_carried/2026-12-25-070302-84ba67
+# captured: 2026-12-25
+server: Weld, moved: 7.000 7.000 7.000
+server: Weld, moved and out: 7.000 7.000 7.000
+server: Weld, moved and destroyed: 7.000 7.000 7.000
+server: Weld, moved, read and out: 7.000 7.000 7.000
+server: Weld, moved, read and destroyed: 7.000 7.000 7.000
+server: Weld, moved, read and switched off: 7.000 7.000 7.000
+server: Weld, moved, the far part read and out: 7.000 7.000 7.000
+server: Weld, moved, read, moved and out: 12.000 12.000 12.000
+server: Weld, out and moved: 7.000 0.000 0.000
+server: Weld, Position written, read and out: 7.000 0.000 0.000
+server: Weld, Position written and out: 7.000 0.000 0.000
+server: Weld, model pivoted and out: 7.000 7.000 7.000
+server: Weld, model pivoted, read and out: 7.000 7.000 7.000
+server: Weld, moved in bulk, read and out: 7.000 7.000 7.000
+server: Weld, moved in bulk and out: 7.000 7.000 7.000
+server: Motor6D, moved: 7.000 7.000 7.000
+server: Motor6D, moved and out: 7.000 7.000 7.000
+server: Motor6D, moved and destroyed: 7.000 7.000 7.000
+server: Motor6D, moved, read and out: 7.000 7.000 7.000
+server: Motor6D, moved, read and destroyed: 7.000 7.000 7.000
+server: Motor6D, moved, read and switched off: 7.000 7.000 7.000
+server: Motor6D, moved, the far part read and out: 7.000 7.000 7.000
+server: Motor6D, moved, read, moved and out: 12.000 12.000 12.000
+server: Motor6D, out and moved: 7.000 0.000 0.000
+server: Motor6D, Position written, read and out: 7.000 0.000 0.000
+server: Motor6D, Position written and out: 7.000 0.000 0.000
+server: Motor6D, model pivoted and out: 7.000 7.000 7.000
+server: Motor6D, model pivoted, read and out: 7.000 7.000 7.000
+server: Motor6D, moved in bulk, read and out: 7.000 7.000 7.000
+server: Motor6D, moved in bulk and out: 7.000 7.000 7.000
+server: WeldConstraint, moved: 7.000 7.000 7.000
+server: WeldConstraint, moved and out: 7.000 7.000 7.000
+server: WeldConstraint, moved and destroyed: 7.000 7.000 7.000
+server: WeldConstraint, moved, read and out: 7.000 7.000 7.000
+server: WeldConstraint, moved, read and destroyed: 7.000 7.000 7.000
+server: WeldConstraint, moved, read and switched off: 7.000 7.000 7.000
+server: WeldConstraint, moved, the far part read and out: 7.000 7.000 7.000
+server: WeldConstraint, moved, read, moved and out: 12.000 12.000 12.000
+server: WeldConstraint, out and moved: 7.000 0.000 0.000
+server: WeldConstraint, Position written, read and out: 7.000 0.000 0.000
+server: WeldConstraint, Position written and out: 7.000 0.000 0.000
+server: WeldConstraint, model pivoted and out: 7.000 7.000 7.000
+server: WeldConstraint, model pivoted, read and out: 7.000 7.000 7.000
+server: WeldConstraint, moved in bulk, read and out: 7.000 7.000 7.000
+server: WeldConstraint, moved in bulk and out: 7.000 7.000 7.000
+client: Weld, moved: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved, read and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved, read and switched off: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved, the far part read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved, read, moved and out: 12.000 12.000 12.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, out and moved: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, Position written, read and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, Position written and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, model pivoted and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, model pivoted, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved in bulk, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Weld, moved in bulk and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved, read and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved, read and switched off: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved, the far part read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved, read, moved and out: 12.000 12.000 12.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, out and moved: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, Position written, read and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, Position written and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, model pivoted and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, model pivoted, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved in bulk, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: Motor6D, moved in bulk and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved, read and destroyed: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved, read and switched off: 7.000 7.000 7.000 joint there: true heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved, the far part read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved, read, moved and out: 12.000 12.000 12.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, out and moved: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, Position written, read and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, Position written and out: 7.000 0.000 0.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, model pivoted and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, model pivoted, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved in bulk, read and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation
+client: WeldConstraint, moved in bulk and out: 7.000 7.000 7.000 joint there: false heard: A.CFrame A.Position A.AssemblyCenterOfMass A.Orientation A.Rotation

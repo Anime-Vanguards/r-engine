@@ -105,7 +105,7 @@ pub fn install(engine: &Rc<Engine>) {
             let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::BulkMove);
             // (its moves carry their assemblies but pay nothing for the joints between assemblies: cost.rs JOINT_ACROSS; lowered when
             // the guard drops, a panic in a move included)
-            let moving = joints::bulk_moving(&engine.state);
+            let moving = joints::bulk_moving(&engine.state, each == crate::cost::BULK_MOVED);
             let mut again = false;
             let cframe = cframe_name(engine);
             for (id, target) in moves {
@@ -193,6 +193,7 @@ pub fn install(engine: &Rc<Engine>) {
             };
             let listed = joints_list(engine, args)?;
             query::charge_query(engine, crate::cost::JOIN_CAST);
+            joints::joins_again(engine, id);
             if &*engine.reflection.enum_item_info(mode).name != "None" {
                 joints::join_to_outsiders(engine, id, &listed)?;
             }

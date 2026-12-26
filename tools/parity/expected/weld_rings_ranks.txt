@@ -1,0 +1,322 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 320 of 320 lines all 2 sessions print alike; recording automation/client/weld_rings_ranks/2026-12-25-030509-0fd469
+# captured: 2026-12-25
+graph 1: A1 massless, B2 seat, C4 massless, D3 first -5, E1 anchored massless first 0 | AD, AB, DB, EC, DE, DA 
+graph 2: A1 massless, B3 anchored seat first 5, C5 massless, D4 massless first -5, E2 anchored | AB, DE, BC, DA, EA, BE, AB | put in 4 5 6 3 2 7 1
+graph 3: A1 massless, B4 seat massless, C5 first 0, D1 seat, E1 first 0 | DB, BD, EC, CD, AB, EA, ED, CB 
+graph 4: A4 massless, B5 seat massless, C3, D3 massless first 5, E1 anchored seat first 0 | DE, EB, CD, BA, DE, CE | put in 2 6 4 1 5 3
+graph 5: A4 massless first 5, B1 massless, C2, D2 anchored, E4 anchored massless first 0 | DC, CE, AD, DA, EA, DC, EA 
+graph 6: A4 massless, B2 seat, C2, D3, E4 | AE, BD, AD, DE, CD | put in 2 4 3 5 1
+graph 7: A2 massless first 0, B1 first 5, C1 massless, D2 massless, E5 anchored | BA, DB, BA, BA, BC, EB 
+graph 8: A2 massless, B4 anchored seat massless first 0, C1 massless, D2 massless first 5, E3 anchored massless | BD, BE, EB, AD, EA, CB, DC | put in 4 5 2 7 3 6 1
+graph 9: A2 massless first -5, B1, C3, D4 massless first 5, E1 | ED, ED, CB, CD, AB, AB, CE, BE 
+graph 10: A5 massless, B4 seat, C2 seat massless, D5 massless, E3 anchored | EB, EC, CB, AC, BA | put in 4 1 3 5 2
+graph 11: A5 massless, B5 anchored seat massless first -5, C5, D5 massless, E2 anchored massless first 5 | CD, AE, DC, AD, EB, ED, CA 
+graph 12: A5 massless, B1 seat massless, C3, D5 first 5, E2 massless first 5 | CA, DE, EB, EB, AC, CD, BD, DB | put in 2 6 3 1 5 4 8 7
+graph 13: A3 massless, B2 seat massless, C1 massless, D5 massless, E2 anchored massless | DA, CD, BC, CB, DC 
+graph 14: A3 anchored first 0, B1 first 0, C4, D3 seat first 0, E1 anchored seat | BD, AE, EB, AD, AB, DA, EB, AC | put in 7 2 1 5 6 8 4 3
+graph 15: A3, B4 seat massless, C5 seat first 5, D2 first -5, E2 massless first 5 | EC, AB, BE, DB, DB, DE, DA 
+graph 16: A1 first -5, B4 massless, C1 massless, D1 massless first -5, E5 anchored massless first -5 | CB, CE, DC, BA, BA, AD | put in 2 1 5 4 6 3
+graph 17: A1, B1 anchored first 5, C1 massless first -5, D4 massless first 0, E3 anchored massless first -5 | DA, EA, CB, CE, AE, AC 
+graph 18: A1 first 5, B4 massless first 5, C1 massless, D1 seat massless first 0, E2 massless | DA, ED, CA, EA, CE | put in 4 2 5 1 3
+graph 19: A1, B1 massless, C2 massless first -5, D4 massless, E3 anchored massless | CB, EC, BC, ED, CE 
+graph 20: A4 seat, B2 anchored massless first 0, C5 seat massless first 5, D5, E5 anchored first 5 | CB, DA, BC, AD, BC, EB, EB, EA | put in 1 8 2 7 6 4 3 5
+graph 21: A4, B3, C1 massless, D2, E2 seat massless | BA, BE, AE, BD, BE, DB 
+graph 22: A4, B4 massless, C4 massless, D2 massless, E4 anchored massless first 5 | EC, DA, AE, DB, DC, CA, DB | put in 3 2 7 4 5 6 1
+graph 23: A2 anchored seat first -5, B4 massless, C4 first -5, D3, E4 anchored | ED, BA, AC, CB, CA, BC, DE 
+graph 24: A2, B1 massless, C3, D2 first -5, E1 massless | DE, CB, CA, CE, EB | put in 2 3 5 1 4
+graph 25: A2 first 5, B4 massless, C1 massless, D2 seat massless, E1 anchored | BC, AB, ED, EC, CE, BE 
+graph 26: A5 seat, B3 first -5, C1, D1 anchored massless, E1 anchored | CB, DA, BC, BA, CA, ED, CE | put in 6 3 4 1 2 5 7
+graph 27: A5 massless first 0, B4, C3, D3 massless, E1 seat | AD, BE, BD, DA, AE, CD, EA, BE 
+graph 28: A5 massless, B5, C5 massless, D4 massless first 0, E4 anchored | DB, CA, DB, DB, DE, DA, EC, DB | put in 4 5 7 6 3 1 8 2
+graph 29: A3 anchored seat massless, B4 first 5, C5 massless, D4 massless, E4 anchored seat massless | EB, AE, AE, AE, BC 
+graph 30: A3 massless, B5 massless, C4 seat massless first 0, D3 first -5, E3 | AD, EC, BC, DC, DC, DB, AC, BA | put in 3 7 6 5 4 1 8 2
+graph 31: A3 massless, B1 massless, C2 massless first 0, D5 first -5, E1 anchored | DE, CA, EC, AC, ED 
+graph 32: A1 anchored massless first 5, B2, C4 massless, D4 massless first 5, E4 anchored massless | DC, AE, CD, EA, CB, EA | put in 4 2 1 5 3 6
+graph 33: A1 massless, B3, C3, D1, E1 first 0 | ED, AE, ED, DE, AE 
+graph 34: A1 massless first 0, B2 seat first -5, C4 massless first 5, D3 massless, E3 anchored massless first -5 | BA, BC, CA, ED, AE, DB, CD, BA | put in 1 6 5 7 4 2 3 8
+graph 35: A4 massless, B5 anchored massless first 0, C1, D2 massless, E2 anchored massless | AC, BD, BE, AD, DA, EC 
+graph 36: A4 massless first -5, B2 massless, C3 massless, D1 seat massless, E2 massless | BD, EC, DC, CD, BD, CB, EA | put in 7 4 6 1 3 5 2
+graph 37: A4 massless, B2, C3 massless, D1 massless, E2 anchored massless | DE, EC, AB, AE, CA, ED, CD 
+graph 38: A4 anchored massless, B1 massless first 0, C5, D2 massless first 0, E5 anchored massless first -5 | DE, AC, BE, CB, BD, BD, AE, ED | put in 3 2 8 5 7 6 1 4
+graph 39: A2 massless, B2 massless, C2 massless, D1 massless first -5, E5 massless | DC, BD, CA, DC, CB, EC 
+graph 40: A2, B3 massless, C5 massless, D1, E4 anchored seat | CD, CD, EB, EB, CA, EA, EA | put in 1 2 3 6 5 7 4
+graph 41: A2 anchored first 0, B2 massless first 5, C4 seat massless first -5, D3 seat massless first -5, E4 anchored | CA, CB, BD, AB, CE, CB, DA 
+graph 42: A5, B5 massless, C1 massless first -5, D4, E3 massless | AC, DE, BD, CB, BE, DB, AB, CB | put in 8 1 2 7 4 6 5 3
+graph 43: A5 first -5, B2 massless, C1 massless first 0, D2 massless first -5, E1 anchored first -5 | DB, DE, EC, EA, DE, AB, BA, EC 
+graph 44: A5, B2 anchored first 5, C3 massless first 5, D4 first -5, E5 anchored massless | EC, DC, BD, ED, EA | put in 3 4 1 2 5
+graph 45: A3 first 5, B2 seat massless first 5, C1 massless, D1 seat first 5, E4 | CB, AC, DC, CD, CA, EA, CB, EB 
+graph 46: A3, B4 massless, C1 first -5, D1 first 5, E5 anchored | DB, CB, AD, ED, EA | put in 2 3 4 5 1
+graph 47: A3, B5 massless first 5, C5 massless first -5, D5 anchored, E3 anchored | BC, AB, DE, DB, AC, DB 
+graph 48: A1, B4 massless, C5 massless, D3 massless, E4 massless | DB, BE, DE, BA, CD, BD, BA, EA | put in 7 8 1 3 6 2 5 4
+graph 49: A1, B5 massless, C3 massless, D5, E1 anchored | DE, BC, BC, EB, ED, CE, EA, DC 
+graph 50: A1 anchored first -5, B5 anchored massless, C4, D3 massless, E4 first 5 | EC, EB, CB, DB, AC, AD | put in 3 2 1 5 4 6
+graph 51: A4, B2 massless, C4 massless, D5 massless first 0, E4 massless first 5 | EB, CE, AC, CE, BD, DC, DE 
+graph 52: A4 seat first 5, B5 anchored first 0, C4 first 0, D3, E2 massless first -5 | AC, DC, BA, CE, BD, CA, AD, CE | put in 5 8 3 4 7 1 6 2
+graph 53: A4 massless, B4 anchored first -5, C3 massless, D1 anchored massless first 0, E4 massless | CE, DB, BD, AD, AC, EC 
+graph 54: A2 massless first 0, B5, C3, D5 massless first 0, E2 massless | CB, BE, ED, CE, BD, CB, CB | put in 2 1 6 5 7 3 4
+graph 55: A2 seat massless, B1 massless, C4, D5 anchored massless, E2 seat first -5 | BD, BC, ED, ED, BA, AD, BA, CD 
+graph 56: A2 anchored massless, B2 anchored first -5, C5, D1 massless, E2 seat first -5 | AB, ED, AB, AD, DB, BE | put in 4 3 5 1 6 2
+graph 57: A2 massless, B1 massless, C5 massless, D2 massless, E1 seat massless | EC, AD, CB, BE, EB, BE, EA, BE 
+graph 58: A5 seat massless, B2 anchored massless, C1 massless first 5, D2 seat, E2 massless first -5 | DE, AE, EA, BC, CA | put in 1 5 4 2 3
+graph 59: A5 massless first 5, B5 anchored, C4 massless, D4 anchored massless, E5 massless first -5 | DB, DE, CA, AE, DB, AD 
+graph 60: A5 massless, B4, C2 massless, D2 massless, E3 massless | DB, DA, BC, AB, EC, BE, BC, AD | put in 6 3 2 7 4 8 1 5
+graph 61: A3 seat massless first 0, B5 massless, C1 massless, D5 anchored massless first 5, E1 massless first -5 | CA, CA, BE, DC, BD, ED 
+graph 62: A3 anchored massless, B1 massless first 5, C3 seat, D4 anchored massless first 5, E4 massless first 0 | AE, CB, BC, BC, EC | put in 3 1 4 2 5
+graph 63: A3 massless first -5, B5 massless, C3 seat massless, D1 massless, E5 massless | BA, DE, EA, DA, EB, CB 
+graph 64: A1 anchored massless, B3, C2, D2 massless, E4 first 5 | ED, EB, EB, AD, CE, AB, DC | put in 5 6 3 7 1 2 4
+graph 65: A1 anchored massless, B4 anchored massless first 0, C2 massless, D2 massless, E3 massless | AD, CA, BE, CB, CA, BE, DB, EB 
+graph 66: A1 massless, B5 massless, C3 seat massless first -5, D1, E3 | DB, AE, DC, EA, AE | put in 3 1 2 4 5
+graph 67: A4 massless, B4 anchored massless, C4 massless, D4, E3 massless | BA, CD, CB, BA, DA 
+graph 68: A4 anchored massless first 0, B3 massless first 5, C2, D1 anchored massless first 5, E5 | BD, AD, DC, BC, AC | put in 1 2 4 5 3
+graph 69: A4 massless, B1, C5 massless first -5, D4 seat massless first -5, E3 massless | AC, DC, AB, BE, ED, BC, CD 
+graph 70: A2 massless first -5, B3 anchored massless, C1 first -5, D5 first 5, E3 massless | AE, CD, AC, EC, BC, ED, AC, EC | put in 7 4 6 2 8 3 1 5
+graph 71: A2 anchored massless, B3 anchored first -5, C3 massless first -5, D2 massless first 0, E2 seat massless | DE, EB, CB, CA, EB, BE, CE 
+graph 72: A2 massless first 5, B3 first -5, C4 seat, D4 seat first 0, E1 | BD, BE, EA, AE, CA, BC, BD | put in 5 1 7 6 4 2 3
+graph 73: A5 anchored massless, B5 massless, C5 first -5, D1, E4 | AC, EC, BA, BD, AB, AE, DC 
+graph 74: A5 anchored massless, B1 massless first 5, C2 massless, D5 anchored, E4 | BD, AE, DE, DB, DE, DE, DB, CE | put in 3 2 6 4 8 7 5 1
+graph 75: A5 massless, B2 massless, C1, D1 massless, E1 first 5 | EA, DE, AC, AE, BD 
+graph 76: A5 massless, B1, C4 seat massless, D1 anchored, E3 seat massless | AE, BC, EC, BA, AD | put in 3 4 2 5 1
+graph 77: A3 anchored massless first -5, B3 anchored, C4 massless, D3 massless first 5, E3 massless first 5 | EC, CB, CA, CB, AB, CA, CA, CE 
+graph 78: A3 massless, B3 massless, C3 massless, D1 seat massless, E5 massless first 0 | BE, AE, EA, ED, CB, DA, EA | put in 3 5 2 6 7 1 4
+graph 79: A3 anchored first 5, B3 first 5, C2 massless, D5 massless, E4 first 0 | DE, EC, BC, AB, BE, ED 
+graph 80: A1, B5 anchored first 0, C3, D3 anchored seat massless, E2 | CE, BD, BA, DB, DA | put in 3 4 2 1 5
+graph 81: A1 first 0, B1 massless, C5 massless, D2 massless, E2 seat | DE, EC, DE, AE, BD, CE 
+graph 82: A1, B2 massless, C3, D3 anchored massless, E1 massless | AE, CE, EA, CB, CA, AB | put in 2 3 6 5 4 1
+graph 83: A4, B3 anchored massless first -5, C2, D3 anchored first -5, E1 massless first 0 | DC, AD, CE, ED, DC, AD, AD, BC 
+graph 84: A4 seat, B4 massless, C4, D3 massless, E3 massless | DB, AD, AB, DE, AB, CE | put in 2 6 4 5 1 3
+graph 85: A4, B3 anchored massless, C2 massless first 5, D4, E5 | DB, EB, CD, BC, AB 
+graph 86: A2 anchored first 5, B1 anchored seat massless, C1 massless, D1 massless, E5 | BD, CA, EB, DA, AC, AE | put in 4 6 5 2 1 3
+graph 87: A2 seat, B5, C1 massless, D3 massless, E2 massless | CA, DA, EB, CA, AB, CE 
+graph 88: A2 anchored first 0, B1 massless, C3, D2 massless, E3 massless | AB, BC, BA, CB, BE, BD, BA, BA | put in 4 7 6 3 8 5 1 2
+graph 89: A5, B2 anchored massless first 5, C3 massless, D1 anchored massless, E3 massless | DC, EB, DE, CE, ED 
+graph 90: A5 seat first -5, B1 seat massless first 0, C4, D4 seat, E3 massless | BA, DB, EB, AC, CE, EC, AE | put in 6 3 5 7 4 2 1
+graph 91: A5 anchored, B4, C1, D5 massless, E1 seat massless | BA, EB, BA, CB, ED, DA 
+graph 92: A3 anchored massless, B5 anchored massless first 0, C2 first 5, D3 massless, E4 | EA, ED, AC, DB, BD | put in 4 3 5 2 1
+graph 93: A3 seat massless, B1 massless, C2 first -5, D3, E1 first 5 | EC, CD, DC, AC, CA, DB, EC 
+graph 94: A3 massless, B2 anchored massless, C5 massless, D5 seat, E5 first -5 | EA, CA, EC, CB, BA | put in 4 5 2 1 3
+graph 95: A3 massless first 0, B1 anchored massless, C1 first 0, D1 anchored, E3 seat | CA, DE, ED, DB, BE 
+graph 96: A1 massless, B2, C4 massless first -5, D1 massless, E4 massless first 5 | AC, BD, CA, CE, CA, AD | put in 6 5 1 4 3 2
+graph 97: A1 massless first -5, B4, C3 massless first 5, D5 anchored first -5, E5 massless | EB, DA, BE, CE, BC, BA, ED 
+graph 98: A1 massless, B4 anchored first -5, C3 anchored massless, D2 massless first -5, E5 seat first 5 | CA, AD, DE, AD, EB, DB | put in 1 6 3 2 4 5
+graph 99: A4 massless first 5, B4, C5, D1 massless first -5, E3 seat massless first -5 | AE, AE, AC, AD, CA, DA 
+graph 100: A4 anchored massless, B1 massless, C1 massless first 0, D3, E2 massless first -5 | DA, DB, EC, BC, DB, AB, BA, BA | put in 7 5 8 2 3 1 6 4
+graph 101: A4 massless, B2 massless first 5, C2 massless, D2 anchored, E2 anchored massless first -5 | DE, BE, AB, AE, EC 
+graph 102: A2 massless, B3 massless, C5, D2, E5 massless | BD, BE, ED, DB, CA, CA, BA | put in 4 2 1 6 3 7 5
+graph 103: A2 massless, B4, C3 massless, D2 anchored massless, E5 massless first -5 | AD, AE, BC, BE, CE 
+graph 104: A2 anchored massless first -5, B4, C1 massless, D5 massless, E2 anchored seat massless first 0 | BE, AE, ED, AE, ED | put in 1 4 2 5 3
+graph 105: A5, B4 massless, C2 massless first 0, D4 seat massless first 0, E4 seat | EB, DE, CE, EC, AE, DC 
+graph 106: A5 anchored first 5, B4 massless first 5, C2 first -5, D1, E3 massless | CA, AE, CE, DC, BA | put in 3 1 5 4 2
+graph 107: A5, B1 anchored first 0, C5, D5 massless first 0, E5 anchored massless | CE, EA, DA, AB, ED 
+graph 108: A3 first 0, B4 massless, C5 massless, D2 massless, E5 seat massless first 0 | CB, CE, BA, EC, AE, CB | put in 3 2 5 1 4 6
+graph 109: A3, B3 anchored massless, C4 massless, D4 seat massless, E3 | ED, CE, CE, EB, DA, DC, AC, DA 
+graph 110: A3, B4 anchored massless first -5, C2 massless, D3, E3 anchored | CA, CE, BA, DB, CA, DE, CA | put in 2 3 6 1 4 7 5
+graph 111: A1, B5, C3, D4 first 0, E3 massless | AC, DB, AB, AE Motor6D, CE Motor, DE Snap, AE Snap 
+graph 112: A1, B1 anchored massless, C1 seat first 5, D4, E3 massless | DE Motor, BE Motor, CE, BC ManualWeld, ED ManualWeld, CA Motor6D, BD Snap, EB ManualWeld | put in 5 6 3 2 8 1 7 4
+graph 113: A1 anchored first -5, B2 massless first 0, C5 seat, D4 massless first 0, E1 anchored first 0 | EC Motor6D, EC Motor, EA, BE Motor6D, ED, CD Snap, CE ManualWeld 
+graph 114: A1, B1, C2 massless, D1 massless, E4 first 5 | CB Motor6D, CB ManualWeld, BA Snap, AB Motor, BD Motor, DE Motor | put in 3 5 1 6 2 4
+graph 115: A4 anchored first 0, B2 massless, C3 seat first 5, D5, E2 massless | DC, CE Motor, AD Snap, BE Motor, BC ManualWeld, BC Motor6D, BA Motor 
+graph 116: A4 seat, B3 massless first 5, C5 seat massless first 5, D2 anchored massless, E3 anchored | BD Motor, EC, CD Motor6D, ED Motor, AD Snap | put in 5 2 1 4 3
+graph 117: A4 first -5, B2 first 0, C2 massless first -5, D1 massless first -5, E1 first 5 | ED, BA, CD, EB, DB Snap 
+graph 118: A2 massless, B5 massless, C2 massless, D1 anchored massless, E3 | AD Motor6D, EB Snap, EB, AB, DA, AC ManualWeld, DA Motor, BC ManualWeld | put in 2 3 6 5 8 1 4 7
+graph 119: A2 anchored seat massless, B1 massless first 5, C2 first 0, D3, E2 anchored first 0 | AD Motor, CB Motor6D, DA Motor, BA Motor6D, CE Motor 
+graph 120: A2 massless, B2 massless, C1 first -5, D3 massless first 0, E5 massless first 5 | DC Motor, AC Snap, BD Snap, CD Motor, BD Motor6D, ED Motor, DB ManualWeld, CD Motor | put in 8 7 5 4 3 6 2 1
+graph 121: A5 massless, B3 anchored massless, C4, D1 massless, E2 massless | EC ManualWeld, BC, DC, BE ManualWeld, AD Motor6D, AC, CA Motor, DA ManualWeld 
+graph 122: A5 seat massless first 5, B2, C1 massless first 5, D4 anchored, E4 anchored massless first -5 | EB ManualWeld, BD Motor6D, ED, DC Motor, CE Snap, DA, DE ManualWeld | put in 1 2 5 7 3 4 6
+graph 123: A5 massless, B3, C5 massless, D3 massless first 5, E2 massless | DA ManualWeld, EC Motor6D, CA ManualWeld, AC Snap, DA Snap, ED Snap 
+graph 124: A3 anchored massless first -5, B2 massless first -5, C2 seat massless first 0, D1 massless, E2 seat | DC Motor6D, AD, AB Snap, EC Motor, DA Snap, ED | put in 6 2 4 5 1 3
+graph 125: A3 seat massless, B5 anchored massless, C4 massless, D3 seat massless, E1 anchored massless first 0 | CD Snap, AE Motor, EB, CE, AD ManualWeld, CE ManualWeld, EC Motor 
+graph 126: A3 massless first 5, B2 massless, C5 seat massless, D1 massless, E2 | AE Motor6D, DC Snap, BE Motor, DA Motor, AC Motor6D, EC Motor, AC Motor, EA | put in 6 4 8 1 2 7 5 3
+graph 127: A1 massless, B2 anchored massless first 5, C2, D5 seat, E5 | DC ManualWeld, BA Motor6D, DC Snap, BD Snap, CD Motor 
+graph 128: A1 anchored massless, B3 seat massless, C3 first 0, D2 first 5, E2 anchored massless | DE Motor6D, DC, BE ManualWeld, DA Motor6D, BA ManualWeld, DB ManualWeld, CE, ED ManualWeld | put in 1 4 3 5 7 6 8 2
+graph 129: A1 massless, B4 seat massless, C4 massless, D3, E2 seat massless | AC Snap, BC, AB Motor, EA Snap, CE 
+graph 130: A4 massless, B5 anchored seat first 0, C1 massless, D3, E5 massless | AC Motor6D, AB Motor, CB ManualWeld, BE Motor, BC Motor, AE Motor, EA, BC Motor6D | put in 4 3 5 1 8 6 7 2
+graph 131: A4 anchored massless first 0, B5 seat massless, C1 massless, D2 massless, E5 anchored seat | DE ManualWeld, DA Snap, EA, CA Snap, BE 
+graph 132: A4 massless, B2 seat massless, C3 seat massless first 5, D4 massless, E3 | EA, BD Motor6D, BD Motor, DB Motor6D, DA Motor6D | put in 5 1 3 2 4
+graph 133: A4 anchored massless first 5, B5, C3, D3 massless, E3 seat | CB Snap, EB ManualWeld, DC Snap, EC ManualWeld, AB Snap, CB ManualWeld 
+graph 134: A2 massless, B2 anchored seat, C2 massless, D5 first 0, E3 anchored | AD Motor6D, CA, AB Snap, CA, AD, BC Motor, BA | put in 7 3 6 5 1 4 2
+graph 135: A2 massless first 0, B5, C2 massless, D4 massless first 0, E4 | CB, DC ManualWeld, AC Motor, CA ManualWeld, DA, DA ManualWeld 
+graph 136: A2 massless, B4 anchored seat massless first -5, C2 seat massless, D1 first -5, E2 massless | CE, AB Motor6D, EA Motor6D, AE ManualWeld, CB Motor6D, EA Motor, EB Motor6D | put in 7 4 1 5 6 3 2
+graph 137: A5 massless, B5 seat massless, C1 seat massless, D5 anchored massless, E2 anchored | BA, BA, CA Motor, AC Motor, CD Motor 
+graph 138: A5 massless, B1 seat, C4 massless, D5 first 5, E1 | DE Motor6D, BA, BD, DB, BD ManualWeld, AC Motor, AD ManualWeld | put in 4 7 1 3 5 2 6
+graph 139: A5 massless, B2 seat massless first 5, C1 massless first 5, D2 anchored seat first -5, E4 first 0 | ED Motor, DB Motor, EC Motor, BC Snap, EC Snap 
+graph 140: A3 anchored massless first -5, B5 first 0, C5 massless, D4 first -5, E3 anchored massless | AD Motor6D, BC Motor, BC, EA ManualWeld, DC Snap, EA Snap, CB Snap, BE Motor6D | put in 8 2 6 1 5 3 7 4
+graph 141: A3 massless, B4 seat, C1, D2 seat massless, E1 | AC Motor, DC Snap, EC ManualWeld, EA Motor, CA Snap, CB ManualWeld 
+graph 142: A3 anchored massless first 0, B5 seat massless, C5 massless first -5, D3 massless, E3 massless first 5 | EA Motor, CD Motor6D, EB Snap, AE, ED Motor, AD Motor | put in 6 2 1 4 3 5
+graph 143: A1 massless, B4 seat massless, C2 massless first -5, D3 anchored first 5, E1 anchored first -5 | CE Motor, AD Motor, CA Motor6D, DA Snap, DC ManualWeld, BD Motor 
+graph 144: A1 first -5, B3 massless first 5, C2 seat massless, D2 seat, E4 massless first 0 | AD, DA ManualWeld, AD ManualWeld, BE, CB Motor | put in 2 4 3 1 5
+graph 145: A1, B1 anchored massless first 0, C2 first 5, D4, E2 massless first 0 | DC ManualWeld, BA Snap, DC, CB Motor6D, ED Motor6D, CB Motor, CB Motor, CA Snap 
+graph 146: A4 anchored, B2 massless, C4 massless, D2 massless first 5, E2 anchored first 0 | ED, CB, AE, DC Motor6D, AE ManualWeld, AB Motor, DC ManualWeld, DE Motor | put in 7 1 6 8 2 5 4 3
+graph 147: A4, B3 massless, C2 massless first 0, D5 massless, E2 massless first 0 | EC Motor, EA ManualWeld, CA Snap, BC Snap, EC Snap 
+graph 148: A4 seat, B4 massless first -5, C1 anchored, D2 massless, E2 massless first 0 | CD Snap, BD Motor6D, BD Motor6D, EB Snap, DE, AE, AE Motor | put in 6 1 2 3 5 7 4
+graph 149: A2 first 5, B3 massless, C3 anchored, D1 seat massless, E2 anchored massless first 0 | CA Motor6D, BE Snap, AB, AD Motor, ED Motor6D, BE Snap, AE Snap, DB Snap 
+graph 150: A2, B1, C4, D4 massless first -5, E5 first 0 | CD ManualWeld, DC Motor, ED Snap, DE, DA Motor | put in 4 1 5 2 3
+graph 151: A2 seat first -5, B3 massless first 0, C5 anchored, D3 massless first 0, E4 massless | CE, CD Snap, AE Snap, DE ManualWeld, CD Motor 
+graph 152: A2, B1 massless, C5 anchored massless, D4 anchored, E5 massless | AE, AD, AD, DE Motor6D, BD Motor, BC Motor6D | put in 4 1 3 2 6 5
+graph 153: A5 first 5, B3 seat, C2, D3 massless, E5 massless first 5 | AE Snap, CA ManualWeld, ED Snap, CB ManualWeld, CD Motor 
+graph 154: A5 seat, B3 massless first 5, C2 anchored massless, D5, E5 seat massless first 5 | DA Motor6D, CB Motor6D, DB ManualWeld, AB Motor6D, BA ManualWeld, EC Snap, CB Snap | put in 5 6 3 4 7 2 1
+graph 155: A5, B4 anchored massless, C2 anchored massless first 5, D4, E3 | EB Motor6D, CE Motor6D, BE Motor6D, AB Motor, BE Snap 
+graph 156: A3, B5 massless, C5 massless, D1 seat, E4 massless first 5 | CD, AC ManualWeld, DC ManualWeld, BC Snap, BD Motor, AD Motor6D | put in 1 4 2 5 6 3
+graph 157: A3 massless, B1 first 5, C1 anchored seat massless, D5 massless, E3 massless | AB Motor, DB, AB, CD Motor6D, DE ManualWeld, ED ManualWeld, ED Snap 
+graph 158: A3 anchored massless first 0, B3, C3 seat massless, D4 anchored massless first 5, E2 massless | BE Snap, DE, CE, AC Motor, EB Motor, BA, EC Motor, AB | put in 1 8 6 3 2 4 5 7
+graph 159: A1 massless, B3 massless, C2 first 5, D1 massless first 0, E5 | EA Motor6D, AC ManualWeld, BA Snap, DB, AE ManualWeld 
+graph 160: A1 massless first -5, B1, C5, D5 anchored seat massless, E1 seat massless | CA, CB ManualWeld, EA Snap, CE Snap, CD ManualWeld | put in 5 3 1 4 2
+graph 1 stands -128 -124 -84 -132 -100 roots EEEEE left out 1 6
+graph 2 stands -168 -40 -32 -104 -100 roots BBBEE left out 1 4 5 6
+graph 3 stands -144 -84 -96 -80 -208 roots DDDDD left out 1 3 5 8
+graph 4 stands -80 -96 -140 -132 -100 roots EEEEE left out 1 6
+graph 5 stands -64 -40 -16 -80 -100 roots DBDDE left out 1 2 3 5 7
+graph 6 stands -44 -40 -68 -36 -20 roots BBBBB left out 1
+graph 7 stands -20 -36 -4 -40 -100 roots EEEEE left out 1 3
+graph 8 stands -54 -40 90 -38 -100 roots BBBBE left out 2 3 5 6
+graph 9 stands -420 -356 -112 -96 -100 roots EEEEE left out 1 3 5 7
+graph 10 stands -56 -88 -96 -80 -100 roots EEEDE left out 1 4
+graph 11 stands 100 -40 -28 -36 -100 roots EBEEE left out 1 2 4 5
+graph 12 stands -176 176 -144 -80 -76 roots DDDDD left out 1 3 4 7
+graph 13 stands -86 -40 -56 -88 -100 roots BBBBE left out 2 3
+graph 14 stands -20 28 236 -84 -100 roots AEAAE left out 1 2 3 4 5
+graph 15 stands -98 -94 -60 -126 -62 roots CCCCC left out 3 4 7
+graph 16 stands -176 -208 -104 -112 -100 roots EEEEE left out 1 4
+graph 17 stands -112 -40 -48 -114 -100 roots BBBBE left out 2 4 5
+graph 18 stands -20 -40 -28 -22 -36 roots ABAAA left out 2 5
+graph 19 stands -20 -140 -132 -84 -100 roots AEEEE left out 1 2
+graph 20 stands 156 -40 -8 172 -100 roots EBBEE left out 1 2 3 6 7
+graph 21 stands 8 -16 -60 -80 16 roots DDCDD left out 1 2 4
+graph 22 stands -108 16 -172 -112 -100 roots EEEEE left out 1 4 5
+graph 23 stands -20 -24 40 -228 -100 roots AAAEE left out 1 3 4 5
+graph 24 stands -20 -24 -28 -14 -12 roots AAAAA left out 5
+graph 25 stands -168 -164 -132 -92 -100 roots EEEEE left out 1 4
+graph 26 stands -76 -92 -108 -80 -100 roots DDDDE left out 1 3 6 7
+graph 27 stands 28 -356 -412 -348 -100 roots EEEEE left out 1 2 4 5
+graph 28 stands -68 124 28 -132 -100 roots EEEEE left out 1 2 3 4
+graph 29 stands -20 -98 -66 -80 -100 roots AEEDE left out 2 3 4
+graph 30 stands -130 -64 -96 -128 -100 roots EEEEE left out 3 4 7 8
+graph 31 stands -108 -40 -92 -68 -100 roots EBEEE left out 1 2
+graph 32 stands -20 -40 -72 -64 -100 roots ABBBE left out 1 2 4 6
+graph 33 stands -132 -40 -60 -116 -100 roots EBCEE left out 1 2 3
+graph 34 stands -132 -388 -384 -452 -100 roots EEEEE left out 1 3 4 7
+graph 35 stands -38 -40 -36 -70 -100 roots EBEEE left out 2 3 4
+graph 36 stands 28 -112 -96 -80 -100 roots DDDDD left out 1 3 6
+graph 37 stands -116 -108 -164 -36 -100 roots EEEEE left out 1 2 5
+graph 38 stands -20 0 -16 64 -100 roots AAAAE left out 1 3 5 7 8
+graph 39 stands -52 -80 -60 -76 -124 roots CCCCC left out 1 5
+graph 40 stands 28 -84 -4 0 -100 roots EEEEE left out 1 3 6
+graph 41 stands -20 -4 -132 -148 -100 roots AAEAE left out 1 2 3 6
+graph 42 stands -144 -16 -142 -80 -76 roots DDDDD left out 3 4 5 8
+graph 43 stands -84 -212 156 -132 -100 roots EEEEE left out 1 2 3 6
+graph 44 stands -68 -40 -28 -32 -100 roots EBBBE left out 1 4
+graph 45 stands -64 128 -96 -80 -128 roots DDDDD left out 1 2 3 7
+graph 46 stands -92 -82 -86 -84 -100 roots EEEEE left out 5
+graph 47 stands -20 -16 12 -80 -100 roots DDDDE left out 1 3 4
+graph 48 stands -20 -148 -116 -84 -276 roots AAAAA left out 1 2 3 4
+graph 49 stands 28 -84 -164 -68 -100 roots EEEEE left out 1 2 3 8
+graph 50 stands -20 -40 -42 44 -44 roots ABBAB left out 3 4 5
+graph 51 stands -20 6 -12 -124 4 roots AAAAA left out 2 5 6
+graph 52 stands -32 -40 -96 96 160 roots BBBBB left out 1 2 4 5
+graph 53 stands -96 -40 -64 -80 -128 roots DBDDD left out 1 2 3
+graph 54 stands -20 -48 -60 -16 -44 roots ACCCC left out 1 3 6 7
+graph 55 stands -212 -340 -336 -80 -96 roots DDDDD left out 1 3 5 6
+graph 56 stands -20 -40 -60 -72 -76 roots ABCBB left out 1 3 4 6
+graph 57 stands 28 -356 -98 32 -100 roots EEEEE left out 3 4 5 6
+graph 58 stands 8 -40 -24 -2 0 roots BBBBB left out 2
+graph 59 stands -144 -40 -152 -80 -128 roots DBDDD left out 1 2 5
+graph 60 stands -56 -40 88 -42 24 roots BBBBB left out 2 3 5 8
+graph 61 stands -60 -112 -64 -80 -144 roots DDDDD left out 1 3
+graph 62 stands -20 -2 14 -80 -18 roots AAADA left out 2 3
+graph 63 stands 6 4 -60 -10 -6 roots CCCCC left out 3 5
+graph 64 stands -20 44 4 38 36 roots AAAAA left out 2 4 7
+graph 65 stands -20 -40 -52 -18 -296 roots ABAAB left out 2 3 4 6 7
+graph 66 stands -132 -78 -72 -80 -100 roots EDDDE left out 2 4
+graph 67 stands -24 -40 -60 -56 -100 roots BBBBE left out 1 3
+graph 68 stands -20 -88 -72 -80 -100 roots ADDDE left out 1 2 5
+graph 69 stands -48 -40 24 8 -24 roots BBBBB left out 1 2 7
+graph 70 stands -136 -40 -8 -4 -68 roots BBBBB left out 1 3 4 8
+graph 71 stands -20 -40 -48 22 24 roots ABBBB left out 2 4 5 7
+graph 72 stands -112 -208 -144 -80 -96 roots DDDDD left out 1 2 3
+graph 73 stands -20 -96 48 -80 44 roots AAAAA left out 1 3 5
+graph 74 stands -20 48 -272 -80 -16 roots ADDDD left out 1 2 3 4 5
+graph 75 stands -116 -136 -108 -104 -100 roots EEEEE left out 1
+graph 76 stands -112 -128 -124 -80 -132 roots DDDDD left out 1
+graph 77 stands -20 -40 -56 -80 200 roots ABBDB left out 1 2 3 5 6 7
+graph 78 stands -16 -98 -130 -80 -96 roots DDDDD left out 2 3 7
+graph 79 stands -20 -4 4 92 28 roots AAAAA left out 1 2
+graph 80 stands -48 -40 -102 -80 -100 roots DBEDE left out 2 3 4
+graph 81 stands -116 -140 -164 -108 -100 roots EEEEE left out 1 2
+graph 82 stands -20 44 -52 -80 -28 roots AAADA left out 1 2 4
+graph 83 stands -208 -40 -104 -80 -96 roots DBDDD left out 1 2 5 6 8
+graph 84 stands -20 12 -64 -16 0 roots AAAAA left out 1 3
+graph 85 stands -72 -40 -50 -42 -44 roots BBBBB left out 4
+graph 86 stands -20 -40 12 -36 44 roots ABAAA left out 1 2 3
+graph 87 stands -20 12 -36 -24 4 roots AAAAA left out 1 6
+graph 88 stands -20 -276 -292 -212 -244 roots AAAAA left out 1 2 3 7
+graph 89 stands -20 -40 -78 -80 -44 roots ABDDB left out 3 4 5
+graph 90 stands -74 -76 -58 -80 54 roots DDDDD left out 3 5 6
+graph 91 stands -20 -28 -44 -84 -32 roots AAAAA left out 1 5
+graph 92 stands -20 -40 -12 -18 -22 roots ABAAA left out 4 5
+graph 93 stands 60 84 28 20 -100 roots EEEEE left out 1 2 4
+graph 94 stands -8 -40 -2 -80 -10 roots BBBDB left out 2 4
+graph 95 stands -58 -40 -60 -80 -8 roots CBCDB left out 2 3 4
+graph 96 stands -100 -40 -132 -36 -116 roots BBBBB left out 1 3
+graph 97 stands -152 -216 -184 -80 -208 roots DDDDD left out 1 2 4
+graph 98 stands -96 -40 -60 -80 -72 roots BBCBB left out 1 2 6
+graph 99 stands -28 -40 -60 -92 -24 roots CBCCC left out 1 3 4
+graph 100 stands -20 10 26 -22 18 roots AAAAA left out 2 6 7 8
+graph 101 stands -112 -104 -68 -80 -100 roots EEEDE left out 1 4
+graph 102 stands 64 -64 0 -80 -88 roots DDDDD left out 1 2 5
+graph 103 stands -82 -94 -86 -80 -78 roots DDDDD left out 5
+graph 104 stands -20 -102 -60 -68 -100 roots AECEE left out 2 3 4
+graph 105 stands -132 -98 -84 -104 -100 roots EEEEE left out 3 6
+graph 106 stands -20 -52 -22 -38 -16 roots AAAAA left out 3
+graph 107 stands -56 -40 -102 -64 -100 roots BBEBE left out 2 5
+graph 108 stands -20 -28 28 -80 12 roots AAADA left out 1 2 6
+graph 109 stands 202 -40 330 -54 -56 roots BBBBB left out 2 3 5 6
+graph 110 stands 24 -40 -104 -164 -100 roots EBEEE left out 1 3 4 5
+graph 111 stands -20 -12 -18 44 108 roots AAAAA left out 2 4 5
+graph 112 stands 40 -40 -24 88 -16 roots BBBBB left out 1 2 5 8
+graph 113 stands -20 -116 -228 -164 -100 roots AEEEE left out 1 2 3 5
+graph 114 stands -188 -196 -200 -164 -100 roots EEEEE left out 1 4
+graph 115 stands -20 -42 -10 -12 -6 roots AAAAA left out 4 6 7
+graph 116 stands -112 -82 -96 -80 -100 roots DDEDE left out 3 4
+graph 117 stands -80 -84 -106 -98 -100 roots EEEEE left out 5
+graph 118 stands -48 -240 16 -80 -248 roots DDDDD left out 1 2 4 7
+graph 119 stands -20 -128 -132 -28 -100 roots AEEAE left out 1 4
+graph 120 stands -64 324 -60 196 132 roots CCCCC left out 1 3 4 5
+graph 121 stands -100 -40 -36 -44 -38 roots BBBBB left out 4 5 7 8
+graph 122 stands -16 -98 -132 -80 -100 roots DEEDE left out 2 3 4 7
+graph 123 stands -48 -40 -32 -80 -144 roots DBDDD left out 1 2 3
+graph 124 stands -20 -12 -100 -52 -116 roots AAAAA left out 1 2
+graph 125 stands -194 -40 -164 -162 -100 roots EBEEE left out 2 3 4 7
+graph 126 stands 156 -108 -36 -40 -100 roots EEEEE left out 1 4 5 7
+graph 127 stands -36 -40 -16 -24 -100 roots BBBBE left out 1 5
+graph 128 stands -20 220 160 156 -100 roots AEEEE left out 1 3 4 5 7
+graph 129 stands -84 -136 -132 -80 -100 roots EEEDE left out 1 3
+graph 130 stands 104 -40 -48 -80 -24 roots BBBDB left out 1 2 5 6 8
+graph 131 stands -20 -132 -36 -102 -100 roots AEAEE left out 2 3
+graph 132 stands -98 -138 -60 -130 -100 roots EECEE left out 2 4
+graph 133 stands -20 12 24 16 8 roots AAAAA left out 1 6
+graph 134 stands 88 -40 72 120 -100 roots BBBBE left out 1 2 3 6
+graph 135 stands -26 -40 -42 -90 -100 roots BBBBE left out 2 3 5
+graph 136 stands -86 -40 -72 -80 -70 roots BBBDB left out 2 3 6 7
+graph 137 stands -128 -132 -112 -80 -100 roots DDDDE left out 1 3
+graph 138 stands -208 -112 -144 -80 -78 roots DDDDD left out 2 3 4
+graph 139 stands -20 -76 -60 -80 -92 roots ADDDD left out 1 3
+graph 140 stands -20 -356 -484 -516 -100 roots AEEEE left out 1 2 3 4 6
+graph 141 stands -72 -40 -104 -108 -112 roots BBBBB left out 1 4
+graph 142 stands -20 4 24 28 -4 roots AAAAA left out 1 6
+graph 143 stands -64 -144 -48 -80 -100 roots DDDDE left out 1 2 3
+graph 144 stands -88 -40 -72 -80 -24 roots DBBDB left out 1 2
+graph 145 stands -36 -40 -292 -300 -332 roots BBBBB left out 1 4 6 7
+graph 146 stands -20 34 30 -98 -100 roots AEEEE left out 3 4 5 6 8
+graph 147 stands -20 -44 -28 -80 -24 roots AAADA left out 1 5
+graph 148 stands -90 -10 -60 -58 -26 roots CCCCC left out 2 3 7
+graph 149 stands -228 -220 -60 -476 -100 roots EECEE left out 1 2 4 5 6
+graph 150 stands -20 -40 -54 -52 -36 roots ABAAA left out 2 3
+graph 151 stands -66 -40 -60 -56 -58 roots CBCCC left out 4 5
+graph 152 stands -88 -112 -60 -80 -86 roots DDCDD left out 2 4 6
+graph 153 stands -20 -8 -24 -10 -18 roots AAAAA left out 5
+graph 154 stands 100 68 -60 60 -124 roots CCCCC left out 1 2 4
+graph 155 stands -56 -40 -60 -80 -8 roots BBCDB left out 1 2 3
+graph 156 stands -76 -88 -72 -80 -100 roots DDDDE left out 1 5 6
+graph 157 stands -48 -40 -60 -44 -172 roots CCCCC left out 1 5 6
+graph 158 stands -20 236 230 -80 238 roots AAADA left out 2 4 5 6 7
+graph 159 stands -64 -72 -60 -88 -32 roots CCCCC left out 1
+graph 160 stands -110 -108 -112 -80 -96 roots DDDDD left out 3

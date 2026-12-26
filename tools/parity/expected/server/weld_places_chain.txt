@@ -1,0 +1,42 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 40 of 40 lines all 2 sessions print alike; recording automation/server/weld_places_chain/2026-12-25-080825-965826
+# captured: 2026-12-25
+a chain of five, CFrame of part 1: placed - - - -
+a chain of five, CFrame of part 2: placed 2 - - -
+a chain of five, CFrame of part 3: placed 2 3 - -
+a chain of five, CFrame of part 4: placed 2 3 4 -
+a chain of five, CFrame of part 5: placed 2 3 4 5
+a chain of five, GetPivot of part 1: placed - - - -
+a chain of five, GetPivot of part 2: placed 2 - - -
+a chain of five, GetPivot of part 3: placed 2 3 - -
+a chain of five, GetPivot of part 4: placed 2 3 4 -
+a chain of five, GetPivot of part 5: placed 2 3 4 5
+a chain of five, an attachment's WorldPosition of part 1: placed - - - -
+a chain of five, an attachment's WorldPosition of part 2: placed 2 - - -
+a chain of five, an attachment's WorldPosition of part 3: placed 2 3 - -
+a chain of five, an attachment's WorldPosition of part 4: placed 2 3 4 -
+a chain of five, an attachment's WorldPosition of part 5: placed 2 3 4 5
+a chain of five, a clone of part 1: placed - - - -
+a chain of five, a clone of part 2: placed 2 - - -
+a chain of five, a clone of part 3: placed 2 3 - -
+a chain of five, a clone of part 4: placed 2 3 4 -
+a chain of five, a clone of part 5: placed 2 3 4 5
+two arms of two, CFrame of part 1: placed - - - -
+two arms of two, CFrame of part 2: placed 2 - - -
+two arms of two, CFrame of part 3: placed 2 3 - -
+two arms of two, CFrame of part 4: placed - - 4 -
+two arms of two, CFrame of part 5: placed - - 4 5
+two arms of two, GetPivot of part 1: placed - - - -
+two arms of two, GetPivot of part 2: placed 2 - - -
+two arms of two, GetPivot of part 3: placed 2 3 - -
+two arms of two, GetPivot of part 4: placed - - 4 -
+two arms of two, GetPivot of part 5: placed - - 4 5
+two arms of two, an attachment's WorldPosition of part 1: placed - - - -
+two arms of two, an attachment's WorldPosition of part 2: placed 2 - - -
+two arms of two, an attachment's WorldPosition of part 3: placed 2 3 - -
+two arms of two, an attachment's WorldPosition of part 4: placed - - 4 -
+two arms of two, an attachment's WorldPosition of part 5: placed - - 4 5
+two arms of two, a clone of part 1: placed - - - -
+two arms of two, a clone of part 2: placed 2 - - -
+two arms of two, a clone of part 3: placed 2 3 - -
+two arms of two, a clone of part 4: placed - - 4 -
+two arms of two, a clone of part 5: placed - - 4 5

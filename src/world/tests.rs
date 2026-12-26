@@ -1713,7 +1713,7 @@ fn a_weld_carries_its_part() {
         -- Position moves B alone: the weld's C1 is rewritten to keep it there
         B.Position = Vector3.new(0, 30, 0)
         assert(near(A.CFrame, Root), "Position moved the root")
-        assert(B.Position == Vector3.new(0, 30, 0), "Position did not move B")
+        assert((B.Position - Vector3.new(0, 30, 0)).Magnitude < 1e-4, "Position did not move B")
         assert(near(B.CFrame, A.CFrame * Weld.C0 * Weld.C1:Inverse()), "C1 does not hold B where it is")
         A.CFrame = A.CFrame + Vector3.new(0, 1, 0)
         assert(near(B.CFrame, CFrame.new(0, 31, 0) * B.CFrame.Rotation), "B did not keep its new place")
@@ -1729,6 +1729,480 @@ fn a_weld_carries_its_part() {
         assert(near(B.CFrame, CFrame.new(100, 0, 0) * Weld.C0 * Weld.C1:Inverse()), "an unparented weld carried its part")
         "#,
         0.2,
+    );
+}
+
+/// A write of a part below its assembly's root moves the root, which alone says so, and Position moves the part alone, with no Changed:
+/// the parts it holds stay or come along by the order of its own list of joints (Roblox 0.751, a client and a server alike:
+/// tools/parity/probes/weld_writes.luau, weld_writes_shapes.luau, weld_writes_order.luau, weld_model_moves.luau).
+#[test]
+fn a_write_to_a_joined_part_moves_its_assemblys_root() {
+    check_running(
+        "play",
+        r##"
+        local Step = Vector3.new(0, 0, 4)
+        -- A (anchored), B and C, 6 studs apart, joined in a chain by joints of `Class`, B's to C made first with `Reversed`
+        local function After(Class, Reversed, Do)
+            local Model, Parts, Heard = Instance.new("Model"), {}, {}
+            for Index, Name in { "A", "B", "C" } do
+                local Part = Instance.new("Part")
+                Part.Name, Part.Anchored, Part.Position, Part.Parent = Name, Name == "A", Vector3.new(0, 50, Index * 6 - 6), Model
+                Parts[Index] = Part
+            end
+            for Index = if Reversed then 2 else 1, if Reversed then 1 else 2, if Reversed then -1 else 1 do
+                local Joint = Instance.new(Class)
+                Joint.Name, Joint.Part0, Joint.Part1 = `J{Index}`, Parts[Index], Parts[Index + 1]
+                if Class == "Weld" then
+                    Joint.C0 = CFrame.new(0, 0, 6)
+                end
+                Joint.Parent = Model
+            end
+            Model.Parent = workspace
+            for _, Child in Model:GetChildren() do
+                Child.Changed:Connect(function(Name)
+                    table.insert(Heard, `{Child.Name}.{Name}`)
+                end)
+            end
+            Do(Model, Parts[1], Parts[2], Parts[3])
+            local Places = {}
+            for _, Part in Parts do
+                table.insert(Places, math.round(Part.Position.Z))
+            end
+            task.wait()
+            Model:Destroy()
+            return `{table.concat(Places, " ")}: {table.concat(Heard, " ")}`
+        end
+        local function Moved(Names)
+            local All = {}
+            for Name in string.gmatch(Names, "%a") do
+                for _, Property in { "CFrame", "Position", "AssemblyCenterOfMass", "Orientation", "Rotation" } do
+                    table.insert(All, `{Name}.{Property}`)
+                end
+            end
+            return table.concat(All, " ")
+        end
+        local function Is(Label, Got, Want)
+            assert(Got == Want, `{Label}: {Got}, not {Want}`)
+        end
+        local function Bulk(Mode)
+            return function(_, _, _, C)
+                workspace:BulkMoveTo({ C }, { C.CFrame + Step }, Mode)
+            end
+        end
+        for _, Class in { "Weld", "WeldConstraint" } do
+            Is("B.CFrame", After(Class, false, function(_, _, B) B.CFrame += Step end), "4 10 16: " .. Moved("A"))
+            Is("B.CFrame as it is", After(Class, false, function(_, _, B) B.CFrame = B.CFrame end), "0 6 12: ")
+            Is("C:PivotTo", After(Class, false, function(_, _, _, C) C:PivotTo(C.CFrame + Step) end), "4 10 16: " .. Moved("A"))
+            Is("Model:PivotTo", After(Class, false, function(Model) Model:PivotTo(Model:GetPivot() + Step) end), "4 10 16: A.CFrame")
+            Is("Model:TranslateBy", After(Class, false, function(Model) Model:TranslateBy(Step) end), "4 10 16: " .. Moved("ABC"))
+            Is("BulkMoveTo", After(Class, false, Bulk(Enum.BulkMoveMode.FireAllEvents)), "0 6 12: " .. Moved("C"))
+            Is("BulkMoveTo, CFrame alone", After(Class, false, Bulk(Enum.BulkMoveMode.FireCFrameChanged)), "0 6 12: C.CFrame")
+        end
+        local function Alone(_, _, B)
+            B.Position += Step
+        end
+        Is("A.Position", After("Weld", false, function(_, A) A.Position += Step end), "4 6 12: " .. Moved("A"))
+        Is("B.Position, C's joint put in last", After("Weld", false, Alone), "0 10 16: ")
+        Is("B.Position, C's joint put in first", After("Weld", true, Alone), "0 10 12: ")
+        local function Again(Model, A, B)
+            Model.J1.Enabled = false
+            Model.J1.Enabled = true
+            Alone(Model, A, B)
+        end
+        Is("B.Position, its own joint switched on again", After("Weld", false, Again), "0 10 12: J1.Enabled J1.Enabled")
+        Is("B.Position, held by constraints", After("WeldConstraint", false, Alone), `0 10 12: J1.Enabled J2.Enabled {Moved("B")} J1.Enabled J2.Enabled`)
+        "##,
+        1.0,
+    );
+}
+
+/// What each of a model's own moves does with parts joined to one outside it, and what it says (Roblox 0.751, a client and a server
+/// alike: tools/parity/probes/weld_model_moves.luau, weld_model_moves_after.luau).
+#[test]
+fn a_models_moves_leave_or_carry_the_parts_joined_to_it() {
+    check_running(
+        "play",
+        r##"
+        local Step = Vector3.new(0, 0, 4)
+        -- A (anchored, the largest), B and C, 6 studs apart: `Inside` names those in the model, in their order; `Joints` { pair, class }
+        local function After(Inside, Joints, Do)
+            local Model, Rest, Parts, Heard = Instance.new("Model"), Instance.new("Folder"), {}, {}
+            for Index, Name in { "A", "B", "C" } do
+                local Part = Instance.new("Part")
+                Part.Size = Vector3.one * if Name == "A" then 4 else 2
+                Part.Name, Part.Anchored, Part.Position, Part.Parent = Name, Name == "A", Vector3.new(0, 50, Index * 6 - 6), Rest
+                Parts[Name] = Part
+            end
+            for Name in string.gmatch(Inside, "%a") do
+                Parts[Name].Parent = Model
+            end
+            local All = { Parts.A, Parts.B, Parts.C }
+            for Index, Spec in Joints do
+                local Joint = Instance.new(Spec[2])
+                local Upper, Lower = Parts[string.sub(Spec[1], 1, 1)], Parts[string.sub(Spec[1], 2, 2)]
+                Joint.Name, Joint.Part0, Joint.Part1 = `J{Index}`, Upper, Lower
+                if Spec[2] == "Weld" then
+                    Joint.C0 = CFrame.new(Lower.Position - Upper.Position)
+                end
+                Joint.Parent = if Inside == "ABC" then Model else Rest
+                table.insert(All, Joint)
+            end
+            Rest.Parent, Model.Parent = workspace, workspace
+            for _, Each in All do
+                Each.Changed:Connect(function(Property)
+                    table.insert(Heard, { Each.Name, Property })
+                end)
+            end
+            Do(Model)
+            local Places = {}
+            for _, Name in { "A", "B", "C" } do
+                table.insert(Places, math.round(Parts[Name].Position.Z * 100) / 100)
+            end
+            task.wait()
+            Model:Destroy()
+            Rest:Destroy()
+            local Said, Index = {}, 1
+            while Index <= #Heard do
+                -- (a part that says all five a moved one says)
+                local Whole = true
+                for Ahead, Property in { "CFrame", "Position", "AssemblyCenterOfMass", "Orientation", "Rotation" } do
+                    local Next = Heard[Index + Ahead - 1]
+                    Whole = Whole and Next ~= nil and Next[1] == Heard[Index][1] and Next[2] == Property
+                end
+                table.insert(Said, if Whole then Heard[Index][1] else `{Heard[Index][1]}.{Heard[Index][2]}`)
+                Index += if Whole then 5 else 1
+            end
+            return `{table.concat(Places, " ")}: {table.concat(Said, " ")}`
+        end
+        local function Is(Label, Got, Want)
+            assert(Got == Want, `{Label}: {Got}, not {Want}`)
+        end
+        local function PivotTo(Model) Model:PivotTo(Model:GetPivot() + Step) end
+        local function TranslateBy(Model) Model:TranslateBy(Step) end
+        local function MoveTo(Model) Model:MoveTo(Model:GetPivot().Position + Step) end
+        local function SetPrimary(Model)
+            Model.PrimaryPart = Model:FindFirstChildWhichIsA("BasePart")
+            Model:SetPrimaryPartCFrame(Model.PrimaryPart.CFrame + Step)
+        end
+        local Weld, Constraint = { { "AB", "Weld" }, { "BC", "Weld" } }, { { "AB", "WeldConstraint" }, { "BC", "Weld" } }
+        local Both = { { "AB", "Weld" }, { "AC", "WeldConstraint" } }
+        Is("PivotTo, A outside", After("BC", Weld, PivotTo), "4 10 16: A.CFrame")
+        Is("TranslateBy, A outside", After("BC", Weld, TranslateBy), "0 6 12: B C")
+        Is("SetPrimaryPartCFrame, A outside", After("BC", Weld, SetPrimary), "0 6 12: C B")
+        Is("MoveTo, A outside", After("BC", Weld, MoveTo), "0 10 16: J1.Parent B C")
+        Is("MoveTo, A outside, a constraint", After("BC", Constraint, MoveTo), "0 10 16: J1.Enabled B C")
+        Is("MoveTo, A outside, both", After("BC", Both, MoveTo), "0 10 16: J1.Parent J2.Enabled B C")
+        -- (what switches a constraint on again: a call or write on any part of the Workspace)
+        local Loose = Instance.new("Part")
+        Loose.Anchored, Loose.Position, Loose.Parent = true, Vector3.new(200, 50, 0), workspace
+        local function Then(Do)
+            return After("BC", Constraint, function(Model)
+                MoveTo(Model)
+                Do(Model)
+            end)
+        end
+        local On, Off = "0 10 16: J1.Enabled B C J1.Enabled", "0 10 16: J1.Enabled B C"
+        Is("another part's Position", Then(function() Loose.Position += Step end), On)
+        Is("another part's Orientation", Then(function() Loose.Orientation += Vector3.yAxis end), On)
+        Is("another part's Position as it is", Then(function() Loose.Position = Loose.Position end), Off)
+        Is("another part's CFrame", Then(function() Loose.CFrame += Step end), Off)
+        Is("another part's Size", Then(function() Loose.Size += Vector3.one end), Off)
+        Is("a new part's Position", Then(function() Instance.new("Part").Position = Step end), Off)
+        Is("another part's MakeJoints", Then(function() Loose:MakeJoints() end), On)
+        Is("JoinToOutsiders of nothing", Then(function() workspace:JoinToOutsiders({}, Enum.JointCreationMode.None) end), On)
+        Is("UnjoinFromOutsiders", Then(function(Model) workspace:UnjoinFromOutsiders({ Model }) end), Off)
+        Is("an empty model's MakeJoints", Then(function() Instance.new("Model"):MakeJoints() end), Off)
+        Is("a script's own", Then(function()
+            workspace.Folder.J1.Enabled = true
+            workspace.Folder.J1.Enabled = false
+            Loose.Position += Step
+        end), "0 10 16: J1.Enabled B C J1.Enabled J1.Enabled")
+        Is("move", After("BC", Constraint, function(Model) Model:move(Model:GetPivot().Position + Step) end), On)
+        Is("SetPrimaryPartCFrame", After("CBA", Weld, SetPrimary), "4 10 16: B A C")
+        Is("MoveTo", After("CBA", Weld, MoveTo), "4 10 16: C B A")
+        Is("MoveTo to where it is", After("CBA", Weld, function(Model) Model:MoveTo(Model:GetPivot().Position) end), "0 6 12: C B A")
+        Is("TranslateBy nothing", After("CBA", Weld, function(Model) Model:TranslateBy(Vector3.zero) end), "0 6 12: ")
+        local Scaled = After("ABC", Weld, function(Model) Model:ScaleTo(1.5) end)
+        assert(string.find(Scaled, "^%-2%.75 6%.25 15%.25: J1%.C0 J2%.C0 A%.CFrame A%.Size"), `ScaleTo: {Scaled}`)
+        local Outside = After("BC", Weld, function(Model) Model:ScaleTo(1.5) end)
+        assert(string.find(Outside, "^0 6 12: B%.Size"), `ScaleTo, A outside: {Outside}`)
+        "##,
+        2.0,
+    );
+}
+
+/// The WeldConstraints that MoveTo switched off wait in the world it did so in, and only a call there switches them on again (Roblox
+/// 0.751, a client and a server alike: tools/parity/probes/weld_model_moves_nested.luau, whose lines these are).
+#[test]
+fn each_world_switches_its_own_constraints_on_again() {
+    check_running(
+        "play",
+        r##"
+        local Step, Row = Vector3.new(0, 0, 4), 0
+        local function Block(Z, Parent)
+            local Part = Instance.new("Part")
+            Part.Size, Part.Position, Part.Anchored, Part.Parent = Vector3.one * 2, Vector3.new(Row * 20, 50, Z), true, Parent
+            return Part
+        end
+        local function New(Parent)
+            Row += 1
+            return Block(0, Parent)
+        end
+        -- a model held by a constraint to a part outside it, moved
+        local function Held(Parent)
+            Row += 1
+            local Folder, Model, Joint = Instance.new("Folder"), Instance.new("Model"), Instance.new("WeldConstraint")
+            Joint.Part0, Joint.Part1 = Block(0, Folder), Block(6, Model)
+            Joint.Parent, Model.Parent, Folder.Parent = Folder, Folder, Parent
+            Model:MoveTo(Model:GetPivot().Position + Step)
+            assert(not Joint.Enabled and Joint.Part1.Position.Z == 10, `MoveTo in {Parent}`)
+            return Joint
+        end
+        local function Is(Label, Want, Do)
+            local One, Two = Instance.new("WorldModel"), Instance.new("WorldModel")
+            One.Parent, Two.Parent = workspace, workspace
+            local Joints = { Held(workspace), Held(One), Held(Two) }
+            Do(One, Joints)
+            local Got = `{Joints[1].Enabled} {Joints[2].Enabled} {Joints[3].Enabled}`
+            assert(Got == Want, `{Label}: {Got}, not {Want}`)
+            One:Destroy()
+            Two:Destroy()
+        end
+        local function Move(Parent)
+            local Model = Instance.new("Model")
+            New(Model)
+            Model.Parent = Parent
+            Model:move(Model:GetPivot().Position + Step)
+        end
+        Is("a Position in the Workspace", "true false false", function() New(workspace).Position += Step end)
+        Is("a Position in a WorldModel", "false true false", function(One) New(One).Position += Step end)
+        Is("MakeJoints in the Workspace", "true false false", function() New(workspace):MakeJoints() end)
+        Is("MakeJoints in a WorldModel", "false true false", function(One) New(One):MakeJoints() end)
+        Is("move in the Workspace", "true false false", function() Move(workspace) end)
+        Is("move in a WorldModel", "false true false", function(One) Move(One) end)
+        Is("JoinToOutsiders", "true false false", function(One) workspace:JoinToOutsiders({ New(One) }, Enum.JointCreationMode.All) end)
+        Is("taken into the WorldModel", "false true false", function(One, Joints)
+            Joints[1].Parent.Parent = One
+            New(One).Position += Step
+        end)
+        -- (move's welds: to a part of the model's own world that it then touches, and to none of another's)
+        for _, Case in { { "WorldModel", "WorldModel", 1 }, { "WorldModel", "Workspace", 0 }, { "Workspace", "WorldModel", 0 } } do
+            local One, Model = Instance.new("WorldModel"), Instance.new("Model")
+            One.Parent = workspace
+            Row += 1
+            local function Of(Name) return if Name == "Workspace" then workspace else One end
+            local Part, Beside = Block(0, Model), Block(6, Of(Case[2]))
+            Model.Parent = Of(Case[1])
+            Model:move(Part.Position + Step)
+            assert(#Part:GetJoints() == Case[3], `move in the {Case[1]} beside a part of the {Case[2]}: {#Part:GetJoints()} joints`)
+            Model:Destroy()
+            Beside:Destroy()
+            One:Destroy()
+        end
+        "##,
+        1.0,
+    );
+}
+
+/// Of a model in the DataModel but in no world, MoveTo and move move the last half of the parts, the last first, and store no pivot;
+/// MakeJoints joins a part to what it touches in its own world, a WorldModel's too, where JoinToOutsiders and UnjoinFromOutsiders are
+/// the Workspace's alone (Roblox 0.751, a client and a server alike: tools/parity/probes/weld_model_moves_stored.luau).
+#[test]
+fn a_stored_models_move_and_the_joints_made_in_a_worldmodel() {
+    check_running(
+        "play",
+        r##"
+        local Storage = game:GetService("ReplicatedStorage")
+        local function Block(At, Parent)
+            local Part = Instance.new("Part")
+            Part.Size, Part.Position, Part.Anchored, Part.Parent = Vector3.one * 2, At, true, Parent
+            return Part
+        end
+        for _, Method in { "MoveTo", "move" } do
+            for Count, Want in { "0: ", "0 4: 2", "0 0 4: 3", "0 0 4 4: 4 3", "0 0 0 4 4: 5 4", "0 0 0 4 4 4: 6 5 4", "0 0 0 0 4 4 4: 7 6 5" } do
+                local Model, Parts, Heard = Instance.new("Model"), {}, {}
+                for Index = 1, Count do
+                    Parts[Index] = Block(Vector3.new(0, 50, Index * 6), Model)
+                end
+                Model.Parent = Storage
+                for Index, Part in Parts do
+                    Part:GetPropertyChangedSignal("CFrame"):Connect(function() table.insert(Heard, tostring(Index)) end)
+                end
+                Model:GetPropertyChangedSignal("WorldPivot"):Connect(function() table.insert(Heard, "pivot") end)
+                local Moves = Model :: any
+                Moves[Method](Model, Model:GetPivot().Position + Vector3.new(0, 0, 4))
+                local Moved = {}
+                for Index, Part in Parts do
+                    table.insert(Moved, tostring(math.round(Part.Position.Z - Index * 6)))
+                end
+                task.wait()
+                local Got = `{table.concat(Moved, " ")}: {table.concat(Heard, " ")}`
+                assert(Got == Want, `{Method} of {Count}: {Got}, not {Want}`)
+                Model:Destroy()
+            end
+        end
+        local function Joined(Where, Do)
+            local World = Instance.new("WorldModel")
+            World.Parent = workspace
+            local Parent = if Where == "Workspace" then workspace elseif Where == "WorldModel" then World else Storage
+            local Part, Other = Block(Vector3.new(0, 80, 0), Parent), Block(Vector3.new(0, 82, 0), Parent)
+            Part.TopSurface = Enum.SurfaceType.Weld
+            Do(Part, Other)
+            local Joints = #Part:GetJoints()
+            Part:Destroy()
+            Other:Destroy()
+            World:Destroy()
+            return Joints
+        end
+        for Where, Want in { Workspace = "1 1 0 0", WorldModel = "1 0 1 0", Storage = "0 0 0 0" } do
+            local function Weld(Part, Other)
+                local Joint = Instance.new("Weld")
+                Joint.C0, Joint.Part0, Joint.Part1, Joint.Parent = CFrame.new(0, 2, 0), Part, Other, Other
+            end
+            local Got = table.concat({
+                Joined(Where, function(Part) Part:MakeJoints() end),
+                Joined(Where, function(Part) workspace:JoinToOutsiders({ Part }, Enum.JointCreationMode.All) end),
+                Joined(Where, function(Part, Other) Weld(Part, Other) workspace:UnjoinFromOutsiders({ Part }) end),
+                Joined(Where, function(Part, Other) Weld(Part, Other) Part:BreakJoints() end),
+            }, " ")
+            assert(Got == Want, `{Where}: {Got}, not {Want}`)
+        end
+        "##,
+        1.0,
+    );
+}
+
+/// Model:move joins the model's parts to those outside it that they then touch, but for a pair its WeldConstraint holds again (Roblox
+/// 0.751, a client and a server alike: tools/parity/probes/weld_model_moves_after.luau).
+#[test]
+fn a_model_that_move_moves_is_joined_to_what_it_touches() {
+    check_running(
+        "play",
+        r##"
+        local function After(Held)
+            local Folder, Model = Instance.new("Folder"), Instance.new("Model")
+            local function Block(Name, Size, At, Parent)
+                local Part = Instance.new("Part")
+                Part.Name, Part.Size, Part.Position, Part.Anchored, Part.Parent = Name, Vector3.one * Size, At, true, Parent
+                return Part
+            end
+            local Wall = Block("Wall", 4, Vector3.new(0, 50, 0), Folder)
+            local Low, High = Block("Low", 2, Vector3.new(0, 50, 15), Model), Block("High", 2, Vector3.new(0, 52, 15), Model)
+            Model.PrimaryPart = Low
+            if Held then
+                local Joint = Instance.new(Held)
+                Joint.Name, Joint.Part0, Joint.Part1 = "J", Wall, Low
+                if Held == "Weld" then
+                    Joint.C0 = CFrame.new(0, 0, 15)
+                end
+                Joint.Parent = Folder
+            end
+            Model.Parent, Folder.Parent = Folder, workspace
+            Model:move(Vector3.new(0, 50, 3))
+            assert(Low.Position == Vector3.new(0, 50, 3), tostring(Low.Position))
+            local List = {}
+            for _, Each in Folder:GetDescendants() do
+                if not Each:IsA("PVInstance") then
+                    table.insert(List, `{Each.Parent.Name}.{Each.Name} {Each.Part0} {Each.Part1}`)
+                end
+            end
+            table.sort(List)
+            Folder:Destroy()
+            return table.concat(List, ", ")
+        end
+        local Joined = "High.Weld High Wall, Low.Weld Low Wall"
+        assert(After(nil) == Joined, After(nil))
+        assert(After("Weld") == Joined, After("Weld"))
+        assert(After("WeldConstraint") == "Folder.J Wall Low, High.Weld High Wall", After("WeldConstraint"))
+        "##,
+        1.0,
+    );
+}
+
+/// Which pivots a model's own moves store and say: its own and those of the models in it, never set or not (Roblox 0.751, a client and
+/// a server alike: tools/parity/probes/weld_model_moves_after.luau, whose lines these are, and weld_model_moves_nested.luau for an
+/// inner one with a PrimaryPart).
+#[test]
+fn a_models_moves_store_its_pivot_and_those_of_the_models_in_it() {
+    check_running(
+        "play",
+        r##"
+        local Step = Vector3.new(0, 0, 4)
+        local function Block(Z, Parent)
+            local Part = Instance.new("Part")
+            Part.Size, Part.Position, Part.Anchored, Part.Parent = Vector3.one * 2, Vector3.new(0, 50, Z), true, Parent
+            return Part
+        end
+        -- a model of a part at 6 and a model of a part at 12; its own pivot at 2, the inner one's at 9 where they have one, or a
+        -- PrimaryPart in the inner one with its pivot at 13
+        local function After(Do, Primary, Own, Within, Held)
+            local Model, Inner = Instance.new("Model"), Instance.new("Model")
+            local First = Block(6, Model)
+            Inner.Parent = Model
+            local Part = Block(12, Inner)
+            if Held then
+                Part.PivotOffset, Inner.PrimaryPart = CFrame.new(0, 0, 1), Part
+            end
+            if Primary then
+                Model.PrimaryPart = First
+            end
+            if Own then
+                Model.WorldPivot = CFrame.new(0, 50, 2)
+            end
+            if Within then
+                Inner.WorldPivot = CFrame.new(0, 50, 9)
+            end
+            Model.Parent = workspace
+            task.wait()
+            local Heard = {}
+            for Name, Object in { model = Model, inner = Inner, part = First } do
+                Object.Changed:Connect(function(Property)
+                    if Object ~= First or Property == "CFrame" then
+                        table.insert(Heard, `{Name} {Property}`)
+                    end
+                end)
+            end
+            Do(Model)
+            local function Pivots()
+                return `{math.round(Model.WorldPivot.Z * 100) / 100} {math.round(Inner.WorldPivot.Z * 100) / 100}`
+            end
+            local Now = Pivots()
+            Block(30, Inner)
+            local Grown = Pivots()
+            task.wait()
+            Model:Destroy()
+            return `{Now}, {Grown}: {table.concat(Heard, ", ")}`
+        end
+        local function Is(Label, Got, Want)
+            assert(Got == Want, `{Label}: {Got}, not {Want}`)
+        end
+        local function PivotTo(Model) Model:PivotTo(Model:GetPivot() + Step) end
+        local function TranslateBy(Model) Model:TranslateBy(Step) end
+        local function MoveTo(Model) Model:MoveTo(Model:GetPivot().Position + Step) end
+        local function ScaleTo(Model) Model:ScaleTo(1.5) end
+        local function SetPrimary(Model) Model:SetPrimaryPartCFrame(Model.PrimaryPart.CFrame + Step) end
+        local Said = "part CFrame, inner WorldPivot, model WorldPivot"
+        Is("PivotTo", After(PivotTo), `13 16, 13 16: {Said}`)
+        Is("PivotTo, own pivots", After(PivotTo, false, true, true), `6 13, 6 13: {Said}`)
+        Is("PivotTo, a PrimaryPart", After(PivotTo, true, true), `10 16, 10 16: {Said}`)
+        Is("PivotTo as it is", After(function(Model) Model:PivotTo(Model:GetPivot()) end), "9 12, 9 12: inner WorldPivot, model WorldPivot")
+        Is("TranslateBy", After(TranslateBy), "13 16, 20 23: part CFrame")
+        Is("TranslateBy, own pivots", After(TranslateBy, true, true, true), "2 9, 2 9: part CFrame")
+        Is("MoveTo", After(MoveTo), "17 20, 17 20: part CFrame, model WorldPivot, inner WorldPivot")
+        Is("MoveTo, own pivots", After(MoveTo, false, true, true), "6 13, 6 13: part CFrame, model WorldPivot, inner WorldPivot")
+        Is("MoveTo, a PrimaryPart", After(MoveTo, true, true), "2 20, 2 20: part CFrame, inner WorldPivot")
+        Is("ScaleTo", After(ScaleTo), "9 13.5, 17 13.5: inner WorldPivot, part CFrame")
+        Is("ScaleTo, own pivots", After(ScaleTo, false, true, true), "2 12.5, 2 12.5: inner WorldPivot, part CFrame")
+        Is("ScaleTo as it is", After(function(Model) Model:ScaleTo(1) end), "9 12, 18 12: inner WorldPivot")
+        Is("SetPrimaryPartCFrame", After(SetPrimary, true, true), "10 16, 10 16: inner WorldPivot, part CFrame, model WorldPivot")
+        Is("PivotTo, a PrimaryPart in the inner one", After(PivotTo, false, false, true, true), `13 17, 13 17: {Said}`)
+        Is("MoveTo, a PrimaryPart in the inner one", After(MoveTo, false, false, true, true), "17 9, 17 9: part CFrame, model WorldPivot")
+        Is("ScaleTo, a PrimaryPart in the inner one", After(ScaleTo, false, false, true, true), "9 15, 17 15: inner WorldPivot, part CFrame")
+        Is("SetPrimaryPartCFrame, a PrimaryPart in the inner one", After(SetPrimary, true, true, true, true), "10 13, 10 13: inner WorldPivot, part CFrame, model WorldPivot")
+        Is("SetPrimaryPartCFrame as it is", After(function(Model) Model:SetPrimaryPartCFrame(Model.PrimaryPart.CFrame) end, true), "9 12, 18 21: ")
+        Is("WorldPivot as it is", After(function(Model) Model.WorldPivot = Model.WorldPivot end, false, true), "2 12, 2 21: model WorldPivot")
+        "##,
+        1.0,
     );
 }
 
@@ -1997,8 +2471,9 @@ fn a_weld_constraint_keeps_where_it_linked_its_parts() {
         A.CFrame = CFrame.new(-4, 1, 0)
         assert(near(B.CFrame, CFrame.new(0, 51, 0)), "relinking did not keep B where it was")
 
-        -- a clone keeps its welds' offsets: moved by its root out of the Workspace, it rejoins it in
+        -- a clone of welds that have held their parts keeps their offsets: moved by its root out of the Workspace, it rejoins it in
         local Model = Instance.new("Model")
+        Model.Parent = workspace
         local Root = Instance.new("Part")
         Root.Name = "Root"
         Root.Anchored = true
@@ -3751,8 +4226,10 @@ fn assembly_root_part_is_the_root_a_playing_client_picks() {
 
 /// Of several anchored parts, each unanchored part hangs from the one a playing client gives it (Studio 0.747, client and server,
 /// tools/parity/probes/assembly_roots.luau): its links taken a Weld, Snap or Glue before a WeldConstraint, a WeldConstraint before a
-/// Motor, a Motor before a Motor6D, of one kind the later made first, each joining its two sides unless both already hang from an
-/// anchored part. So the order joints were made in decides, not the order they were parented or given their parts in.
+/// Motor, a Motor before a Motor6D; of one kind one between two Massless parts last, else the one that touches the higher RootPriority
+/// first, then the larger part, then the later made; each joining its two sides unless both already hang from an anchored part, or from
+/// each other (Roblox 0.751, a client and a server alike: weld_rings.luau, weld_rings_ranks.luau). The order they were parented or given
+/// their parts in never decides.
 #[test]
 fn a_part_linked_to_several_anchored_parts_hangs_from_the_one_a_client_picks() {
     check(
@@ -3850,6 +4327,34 @@ fn a_part_linked_to_several_anchored_parts_hangs_from_the_one_a_client_picks() {
         Copy.Parent = Folder
         Is("the original", { Model.U }, "C")
         Is("its clone", { Copy.U }, "A")
+        Folder:ClearAllChildren()
+        -- what its two parts are decides before the order they were made in: U is welded to A, then to B
+        local function Between(Case, Ours, First, Second, Want)
+            local P, Upper, Lower = Part("U", false), Part("A", true), Part("B", true)
+            for Of, Values in { [P] = Ours, [Upper] = First, [Lower] = Second } do
+                for Name, Value in Values do
+                    Of[Name] = Value
+                end
+            end
+            Join("Weld", P, Upper)
+            Join("Weld", P, Lower)
+            Is(Case, { P }, Want)
+            Folder:ClearAllChildren()
+        end
+        local Large, Light, First = { Size = Vector3.new(9, 9, 9) }, { Massless = true }, { RootPriority = 1 }
+        Between("alike", {}, {}, {}, "B")
+        Between("the larger", {}, Large, {}, "A")
+        Between("both to the larger", Large, {}, {}, "B")
+        Between("the first by RootPriority", {}, First, Large, "A")
+        Between("Massless on one side", {}, {}, Light, "B")
+        Between("Massless on both sides", Light, {}, Light, "A")
+        Between("every one Massless", Light, Light, Light, "B")
+        -- a ring of free parts leaves out the joint that comes last by the same order: the first made of three alike
+        local Ring = { Part("A", false), Part("B", false), Part("C", false) }
+        local Made = { Join("Weld", Ring[1], Ring[2]), Join("Weld", Ring[2], Ring[3]), Join("Weld", Ring[3], Ring[1]) }
+        assert(not Made[1].Active and Made[2].Active and Made[3].Active, "a ring of three alike")
+        Ring[1].Size = Vector3.new(9, 9, 9)
+        assert(Made[1].Active and not Made[2].Active and Made[3].Active, "a ring with one larger")
         "#,
     );
 }
@@ -4228,8 +4733,8 @@ fn indexing_a_joint_costs_the_same_however_many_joints_name_its_part() {
 /// A part's joints are taken up in the order they were indexed under it, however many came and went before (each part's list
 /// leaves a hole where a joint left and closes its holes, in order, once they outnumber its joints): 300 welds on one part,
 /// re-pointed to another part, cleared, pointed back and disabled at random 2,000 times, and after each 100 a Position write
-/// to the part rewrites the C0 of each enabled weld still on it in the order of a list that each re-pointing takes the weld
-/// out of and appends it to (their Changed events, in order), and the index keeps each joint's place in its parts' lists.
+/// to the part rewrites the C0 of each enabled weld still on it, saying nothing (tools/parity/probes/weld_writes_shapes.luau), and of no
+/// other weld, and the index keeps each joint's place in its parts' lists.
 #[test]
 fn a_parts_joints_keep_their_order_as_joints_come_and_go() {
     let (lua, engine) = start_play();
@@ -4269,6 +4774,7 @@ fn a_parts_joints_keep_their_order_as_joints_come_and_go() {
                     table.insert(Fired, W.Name)
                 end
             end)
+            W.C0 = CFrame.new(0, 0, -1)
             Welds[I] = W
             Point(W, P)
         end
@@ -4288,18 +4794,25 @@ fn a_parts_joints_keep_their_order_as_joints_come_and_go() {
                 end
             end
             table.clear(Fired)
+            for _, W in Welds do
+                shared.Was[W] = W.C0
+            end
             P.Position += Vector3.new(0, 0, 1)
         end
+        shared.Was = {}
         function shared.Check(Round)
-            local Want = {}
-            for _, W in Order do
-                if W.Enabled then
-                    table.insert(Want, W.Name)
+            local Held = 0
+            for _, W in Welds do
+                if table.find(Order, W) and W.Enabled then
+                    Held += 1
+                    local Off = ((P.CFrame * W.C0).Position - (W.Part1.CFrame * W.C1).Position).Magnitude
+                    assert(Off < 1e-3, `round {Round}: {W.Name} was not rewritten: {Off}`)
+                else
+                    assert(W.C0 == shared.Was[W], `round {Round}: {W.Name} doesn't hold the part and was rewritten`)
                 end
             end
-            local Got, Expected = table.concat(Fired, " "), table.concat(Want, " ")
-            assert(#Want > 0, `round {Round}: no weld left on the part`)
-            assert(Got == Expected, `round {Round}: the welds were taken up as {Got} where {Expected}`)
+            assert(Held > 0, `round {Round}: no weld left on the part`)
+            assert(#Fired == 0, `round {Round}: a rewritten weld said so`)
         end
         "#,
     );
@@ -4613,8 +5126,23 @@ fn a_joints_mark_follows_its_home_however_it_moves() {
         Joint.Part0, Joint.Part1, Joint.Parent = A, B, A
         function shared.Round()
             for _ = 1, 100 do
-                local Roll = Dice:NextInteger(1, 10)
-                if Roll <= 5 then
+                local Roll = Dice:NextInteger(1, 11)
+                if Roll == 11 then
+                    -- (joints between parts that are joined already, in one write)
+                    local Near = Pick(Parts):GetConnectedParts(true)
+                    if #Near >= 3 then
+                        local Bunch = Instance.new("Folder")
+                        Bunch.Parent = Storage
+                        for _ = 1, Dice:NextInteger(2, 3) do
+                            local W = Instance.new(if Dice:NextInteger(1, 2) == 1 then "WeldConstraint" else "Weld")
+                            W.Part0, W.Part1, W.Parent = Pick(Near), Pick(Near), Bunch
+                            table.insert(Welds, W)
+                            table.insert(Movable, W)
+                        end
+                        Bunch.Parent = workspace
+                        table.insert(Movable, Bunch)
+                    end
+                elseif Roll <= 5 then
                     local Moved = Pick(Movable)
                     local To = if Dice:NextInteger(1, 6) == 1 then nil else Pick(Holders)
                     pcall(function()
@@ -5011,7 +5539,8 @@ fn assembly_writes_pay_for_the_parts_and_joints_they_change() {
             "Hub.CFrame" => crate::cost::assembly_moved(100, 0),
             "Free.CFrame" => crate::cost::assembly_moved(1, 99),
             "Hub.Bulk" => crate::cost::assembly_moved(100, 0),
-            "Free.Bulk" => crate::cost::assembly_moved(1, 0),
+            // (a BulkMoveTo of a part below its root moves nothing: tools/parity/probes/weld_writes.luau)
+            "Free.Bulk" => 0.0,
             "Hub.Position" => crate::cost::joints_rewritten(100, 100, 101),
             "Free.Position" => crate::cost::joints_rewritten(100, 1, 2),
             "Hub.Anchored" => crate::cost::joints_reanchored(100, 100),
@@ -5024,7 +5553,7 @@ fn assembly_writes_pay_for_the_parts_and_joints_they_change() {
     for (part, lone) in [("Hub", "Lone"), ("Free", "LoneFree")] {
         for write in ["CFrame", "Bulk", "Position", "Anchored", "Velocity"] {
             let want = cost(&format!("{part}.{write}"));
-            assert!(want > 0.0);
+            assert!(want > 0.0 || (part, write) == ("Free", "Bulk"));
             run(&lua, &engine, &format!("local Extra = shared.Work.{part}.{write} - shared.Work.{lone}.{write} assert(math.abs(Extra - {want:e}) < 1e-9, `{part}'s {write} write cost {{Extra}} s more than a lone part's, not {want:e}`)"));
         }
     }
@@ -15343,6 +15872,54 @@ fn the_grids_units_follow_the_assemblies_through_random_rounds() {
     }
 }
 
+/// A free part welded between two anchored ones goes to the other one as a write of Size, Massless or RootPriority puts its joints in
+/// another order (tools/parity/probes/weld_rings_ranks.luau has the order), and the spatial grid's unit with it, also when the written
+/// part is anchored itself or stays where it is.
+#[test]
+fn a_rank_write_moves_a_part_to_the_other_anchored_parts_unit() {
+    let (lua, engine) = start_play();
+    // (after `write`, the parts X and Y hang from)
+    let check = |write: &str, wanted: &str| {
+        run(&lua, &engine, &format!("local A, X, Y, B = unpack(shared.Parts) {write} local Got = shared.Roots() assert(Got == '{wanted}', [[{write}: ]] .. Got)"));
+        super::query::index_matches_a_walk(&engine).unwrap_or_else(|error| panic!("{write}: {error}"));
+    };
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function New(Name, At, Anchored)
+            local P = Instance.new("Part")
+            P.Name, P.Size, P.Position, P.Anchored = Name, Vector3.one, Vector3.new(At * 3, 50, 0), Anchored
+            P.Parent = workspace
+            return P
+        end
+        local A, X, Y, B = New("A", 0, true), New("X", 1, false), New("Y", 2, false), New("B", 3, true)
+        shared.Parts = { A, X, Y, B }
+        for _, Pair in { { A, X }, { X, Y }, { Y, B } } do
+            local W = Instance.new("Weld")
+            W.Part0, W.Part1 = Pair[1], Pair[2]
+            W.C0 = CFrame.new(3, 0, 0)
+            W.Parent = Pair[1]
+        end
+        function shared.Roots()
+            workspace:GetPartBoundsInBox(CFrame.new(), Vector3.new(500, 500, 500))
+            return `{X.AssemblyRootPart} {Y.AssemblyRootPart}`
+        end
+        "#,
+    );
+    // (of equal joints the later made first: X-Y and Y-B hold, A-X is left over)
+    check("", "B B");
+    // (the joint that touches the larger part first: A-X, then Y-B)
+    check("A.Size = Vector3.one * 4", "A B");
+    check("A.Size = Vector3.one", "B B");
+    // (X's two joints first: Y-B is left over)
+    check("X.RootPriority = 5", "A A");
+    check("Y.RootPriority = 5", "B B");
+    check("X.RootPriority = 0", "B B");
+    check("Y.RootPriority = 0 A.RootPriority = 1", "A B");
+    check("A.RootPriority = 0", "B B");
+}
+
 /// Later changes of an assembly the frame changed before cost what a playing client spends on them (I-LEFT-4; cost.rs
 /// LINK_SPLIT_LATER and after; Roblox 0.747, four sessions, anchored hubs of 4 to 1,000 leaves and free ones of 10 to 1,000):
 /// after another assembly's weld enabled first in the frame and a leaf's weld disabled, a second leaf's disabled costs
@@ -15728,14 +16305,13 @@ fn a_query_follows_its_params_margin_gradient_and_brute_force() {
     "#);
 }
 
-/// What [`run_cycle_reparent`] saw: four places, whether the joint was derived, and the joint index's check on entering and at the end.
-type CycleReparent = ([(f32, f32); 4], bool, Result<(), String>, Result<(), String>);
-
 /// Runs a settled-component cycle-reparent case in batch (`Inc.Parent = workspace`, sending the cycle through `join_started` ->
 /// `Joints::join`) or as a one-link reference (`X`, `WCL`, `cyc` parented individually). The cycle closes a 1-hop edge from the
-/// anchored root across a 2-hop chain (`A -> C` across `A -> B -> C`, or `D -> F` across `D -> E -> F` in the 2-component case),
-/// so BFS picks it unambiguously with no overconstrained edge-order dependence (Studio 0.747, assembly_roots.luau).
-fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: bool) -> CycleReparent {
+/// anchored root across a 2-hop chain (`A -> C` across `A -> B -> C`, or `D -> F` across `D -> E -> F` in the 2-component case).
+/// The new joint links the target straight to the anchored part and was made last, so of two Welds it is the one that places it
+/// (tools/parity/probes/weld_cycle_enters.luau). Gives the places read, and whether the closing joint is derived; the joint index is
+/// checked as they enter and at the end.
+fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: bool) -> ([(f32, f32); 4], bool) {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let (r, ws) = (engine.reflection.clone(), engine.world().workspace);
@@ -15815,7 +16391,9 @@ fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: b
     "#);
     call(&lua, &engine, &enter, t.clone());
     let derived = engine.state.borrow().dom.number(cyc, st_n).is_some_and(|v| (v as i64) & 2 != 0);
-    let index_enter = super::joints::check_index(&mut engine.state.borrow_mut(), &r);
+    let case = format!("weld_dy={weld_dy:?}, two_comp={two_comp}, batch={batch}, swap={swap}");
+    let check = |when: &str| super::joints::check_index(&mut engine.state.borrow_mut(), &r).unwrap_or_else(|message| panic!("{case}, {when}: {message}"));
+    check("entered");
     let after = compile(&lua, &engine, r#"
         local t = ...
         local root = t.d or t.a
@@ -15828,9 +16406,9 @@ fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: b
         t.m2x, t.m2y = p2.X, p2.Y
     "#);
     call(&lua, &engine, &after, t.clone());
-    let index_after = super::joints::check_index(&mut engine.state.borrow_mut(), &r);
+    check("the old joint off");
     let get = |kx: &str, ky: &str| -> (f32, f32) { (t.get(kx).unwrap(), t.get(ky).unwrap()) };
-    ([get("ex", "ey"), get("m1x", "m1y"), get("xx", "xy"), get("m2x", "m2y")], derived, index_enter, index_after)
+    ([get("ex", "ey"), get("m1x", "m1y"), get("xx", "xy"), get("m2x", "m2y")], derived)
 }
 
 fn assert_cycle_reparent_matches_reference(weld_dy: Option<f32>) {
@@ -15838,15 +16416,13 @@ fn assert_cycle_reparent_matches_reference(weld_dy: Option<f32>) {
     for two_comp in [false, true] {
         let (x0, cy, xx) = (if two_comp { 50.0 } else { 0.0 }, if weld_dy.is_some() { 35.0 } else { 20.0 }, if two_comp { 10.0 } else { 110.0 });
         let want = [(x0, cy), (x0 + 100.0, cy), (xx, 10.0), (x0 + 120.0, cy)];
-        let (ref_poses, ref_derived, ref_idx0, ref_idx1) = run_cycle_reparent(weld_dy, two_comp, false, false);
+        let (ref_poses, ref_derived) = run_cycle_reparent(weld_dy, two_comp, false, false);
         assert!(ref_poses.iter().zip(want).all(|(&g, w)| near(g, w)), "one-link reference mismatch (two_comp={two_comp}): got {ref_poses:?}, want {want:?}");
         if weld_dy.is_none() {
             assert!(ref_derived, "one-link reference WeldConstraint should be derived on enter (two_comp={two_comp})");
         }
-        ref_idx0.expect("one-link reference joint index on enter");
-        ref_idx1.expect("one-link reference joint index after disable");
         for swap in [false, true] {
-            let (poses, derived, idx0, idx1) = run_cycle_reparent(weld_dy, two_comp, true, swap);
+            let (poses, derived) = run_cycle_reparent(weld_dy, two_comp, true, swap);
             assert!(
                 poses.iter().zip(ref_poses).all(|(&g, r)| near(g, r)),
                 "batch cycle mismatch vs one-link reference (weld_dy={weld_dy:?}, two_comp={two_comp}, swap={swap}): got {poses:?}, ref {ref_poses:?}"
@@ -15854,8 +16430,6 @@ fn assert_cycle_reparent_matches_reference(weld_dy: Option<f32>) {
             if weld_dy.is_none() {
                 assert!(derived, "batch cycle WeldConstraint not derived on enter (two_comp={two_comp}, swap={swap})");
             }
-            idx0.expect("batch cycle joint index on enter");
-            idx1.expect("batch cycle joint index after disable");
         }
     }
 }

@@ -154,6 +154,9 @@ pub struct Device {
     pub network_ping: Option<f64>,
     /// Shared by EditableMesh and EditableImage on a playing client. Unset: no budget check.
     pub editable_memory_bytes: Option<u64>,
+    /// Whether the client shows its frames. One that doesn't, which only an automated test runs, places the parts its joints move when
+    /// something reads them, not at once (world/joints/unread.rs). Unset: true
+    pub draws: Option<bool>,
 }
 
 impl Device {
@@ -178,6 +181,10 @@ impl Device {
 
     pub fn topbar_inset(&self) -> f64 {
         self.topbar_inset.unwrap_or(0.0)
+    }
+
+    pub fn draws(&self) -> bool {
+        self.draws.unwrap_or(true)
     }
 
     pub fn safe_insets(&self) -> [f64; 4] {
@@ -585,9 +592,9 @@ pub const SECTIONS: [&str; 13] = [
     "identity", "device", "settings", "localization", "policy", "ownership", "social", "prompts", "game", "data", "web", "joinData", "playerScripts",
 ];
 const IDENTITY: [&str; 9] = ["name", "displayName", "userId", "accountAge", "accountCreated", "membershipType", "hasVerifiedBadge", "verified", "followUserId"];
-const DEVICE: [&str; 12] = [
+const DEVICE: [&str; 13] = [
     "kind", "platform", "inputs", "preferredInput", "lastInputType", "tenFootInterface", "viewport", "camera", "topbarInset", "safeInsets", "networkPing",
-    "editableMemoryBytes",
+    "editableMemoryBytes", "draws",
 ];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
 const SETTINGS: [&str; 10] = [
@@ -709,6 +716,7 @@ impl ClientProfile {
                 safe_insets: insets(map, path, "safeInsets")?,
                 network_ping: non_negative(map, path, "networkPing", false)?,
                 editable_memory_bytes: non_negative(map, path, "editableMemoryBytes", true)?.map(|bytes| bytes as u64),
+                draws: boolean(map, path, "draws")?,
             };
         }
         if let Some(value) = root.get("settings") {
@@ -1132,6 +1140,7 @@ impl ClientProfile {
         put(&mut map, "safeInsets", &d.safe_insets);
         put(&mut map, "networkPing", &d.network_ping);
         put(&mut map, "editableMemoryBytes", &d.editable_memory_bytes);
+        put(&mut map, "draws", &d.draws);
         section("device", map);
         let s = &self.settings;
         let mut map = Map::new();

@@ -1,0 +1,377 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 375 of 375 lines all 2 sessions print alike; recording automation/client/weld_model_moves_free/2026-12-25-033206-a24ae6
+# captured: 2026-12-25
+alike: MoveTo at once false false none
+alike: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+alike: MoveTo heard J1 Enabled true, J1 Enabled true
+alike: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+alike: MoveTo as it is at once false false none
+alike: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+alike: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+alike: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+alike: move at once true false WeldConstraint Outer
+alike: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+alike: move heard J1 Enabled true, J1 Enabled true
+alike: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+alone: MoveTo at once false false none
+alone: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other -
+alone: MoveTo heard J1 Enabled true, J1 Enabled true
+alone: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | -
+alone: MoveTo as it is at once false false none
+alone: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other -
+alone: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+alone: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | -
+alone: move at once true false WeldConstraint Outer
+alone: move then true false held WeldConstraint Outer outer WeldConstraint Held other -
+alone: move heard J1 Enabled true, J1 Enabled true
+alone: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | -
+the outer part can't collide: MoveTo at once false false none
+the outer part can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+the outer part can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the outer part can't collide: MoveTo as it is at once false false none
+the outer part can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the outer part can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the outer part can't collide: move at once true false WeldConstraint Outer
+the outer part can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part can't collide: move heard J1 Enabled true, J1 Enabled true
+the outer part can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the held part can't collide: MoveTo at once false false none
+the held part can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the held part can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+the held part can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the held part can't collide: MoveTo as it is at once false false none
+the held part can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the held part can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the held part can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the held part can't collide: move at once true false WeldConstraint Outer
+the held part can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the held part can't collide: move heard J1 Enabled true, J1 Enabled true
+the held part can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the held part alone can't collide: MoveTo at once false false none
+the held part alone can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other -
+the held part alone can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+the held part alone can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | -
+the held part alone can't collide: MoveTo as it is at once false false none
+the held part alone can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other -
+the held part alone can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the held part alone can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | -
+the held part alone can't collide: move at once true false WeldConstraint Outer
+the held part alone can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other -
+the held part alone can't collide: move heard J1 Enabled true, J1 Enabled true
+the held part alone can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | -
+the other part can't collide: MoveTo at once false false none
+the other part can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the other part can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+the other part can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the other part can't collide: MoveTo as it is at once false false none
+the other part can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the other part can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the other part can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the other part can't collide: move at once true false WeldConstraint Outer
+the other part can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the other part can't collide: move heard J1 Enabled true, J1 Enabled true
+the other part can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+neither part of the model can collide: MoveTo at once false false none
+neither part of the model can collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+neither part of the model can collide: MoveTo heard J1 Enabled true, J1 Enabled true
+neither part of the model can collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+neither part of the model can collide: MoveTo as it is at once false false none
+neither part of the model can collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+neither part of the model can collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+neither part of the model can collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+neither part of the model can collide: move at once true false WeldConstraint Outer
+neither part of the model can collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+neither part of the model can collide: move heard J1 Enabled true, J1 Enabled true
+neither part of the model can collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing can collide: MoveTo at once false false none
+nothing can collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing can collide: MoveTo heard J1 Enabled true, J1 Enabled true
+nothing can collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing can collide: MoveTo as it is at once false false none
+nothing can collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing can collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+nothing can collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+nothing can collide: move at once true false WeldConstraint Outer
+nothing can collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing can collide: move heard J1 Enabled true, J1 Enabled true
+nothing can collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing answers queries: MoveTo at once false false none
+nothing answers queries: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing answers queries: MoveTo heard J1 Enabled true, J1 Enabled true
+nothing answers queries: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing answers queries: MoveTo as it is at once false false none
+nothing answers queries: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing answers queries: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+nothing answers queries: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+nothing answers queries: move at once true false WeldConstraint Outer
+nothing answers queries: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing answers queries: move heard J1 Enabled true, J1 Enabled true
+nothing answers queries: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing touches: MoveTo at once false false none
+nothing touches: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing touches: MoveTo heard J1 Enabled true, J1 Enabled true
+nothing touches: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+nothing touches: MoveTo as it is at once false false none
+nothing touches: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing touches: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+nothing touches: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+nothing touches: move at once true false WeldConstraint Outer
+nothing touches: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+nothing touches: move heard J1 Enabled true, J1 Enabled true
+nothing touches: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the outer part free: MoveTo at once false false none
+the outer part free: MoveTo then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part free: MoveTo heard J1 Enabled true, J1 Enabled true
+the outer part free: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the outer part free: MoveTo as it is at once false false none
+the outer part free: MoveTo as it is then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part free: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the outer part free: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the outer part free: move at once true true WeldConstraint Outer
+the outer part free: move then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the outer part free: move heard J1 Enabled true, J1 Enabled true
+the outer part free: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the held part free: MoveTo at once false false none
+the held part free: MoveTo then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the held part free: MoveTo heard J1 Enabled true, J1 Enabled true
+the held part free: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the held part free: MoveTo as it is at once false false none
+the held part free: MoveTo as it is then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the held part free: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the held part free: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the held part free: move at once true true WeldConstraint Outer
+the held part free: move then true true held WeldConstraint Outer outer WeldConstraint Held other none
+the held part free: move heard J1 Enabled true, J1 Enabled true
+the held part free: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+all free: MoveTo at once false false none
+all free: MoveTo then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free: MoveTo heard J1 Enabled true, J1 Enabled true
+all free: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+all free: MoveTo as it is at once false false none
+all free: MoveTo as it is then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+all free: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+all free: move at once true true WeldConstraint Outer
+all free: move then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free: move heard J1 Enabled true, J1 Enabled true
+all free: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+all free, can't collide: MoveTo at once false false none
+all free, can't collide: MoveTo then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free, can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+all free, can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+all free, can't collide: MoveTo as it is at once false false none
+all free, can't collide: MoveTo as it is then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free, can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+all free, can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+all free, can't collide: move at once true true WeldConstraint Outer
+all free, can't collide: move then true true held WeldConstraint Outer outer WeldConstraint Held other none
+all free, can't collide: move heard J1 Enabled true, J1 Enabled true
+all free, can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+far: MoveTo at once false false none
+far: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+far: MoveTo heard J1 Enabled true, J1 Enabled true
+far: MoveTo stands 0.00 0.00 0.00 | 3000.00 0.00 6.00 | 3000.00 0.00 12.00
+far: MoveTo as it is at once false false none
+far: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+far: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+far: MoveTo as it is stands 0.00 0.00 0.00 | 3000.00 0.00 6.00 | 3000.00 0.00 12.00
+far: move at once false false none
+far: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+far: move heard J1 Enabled true, J1 Enabled true
+far: move stands 0.00 0.00 0.00 | 3000.00 0.00 6.00 | 3000.00 0.00 12.00
+into a wall: MoveTo at once false false none
+into a wall: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+into a wall: MoveTo heard J1 Enabled true, J1 Enabled true
+into a wall: MoveTo stands 0.00 0.00 0.00 | 0.00 2.50 10.00 | 0.00 2.50 16.00
+into a wall: MoveTo as it is at once false false none
+into a wall: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+into a wall: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+into a wall: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 2.50 6.00 | 0.00 2.50 12.00
+into a wall: move at once true false Weld Wall, WeldConstraint Outer
+into a wall: move then true false held Weld Wall, WeldConstraint Outer outer WeldConstraint Held other none
+into a wall: move heard J1 Enabled true, J1 Enabled true
+into a wall: move stands 0.00 0.00 0.00 | 0.00 2.50 10.00 | 0.00 2.50 16.00
+into a wall, can't collide: MoveTo at once false false none
+into a wall, can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+into a wall, can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+into a wall, can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+into a wall, can't collide: MoveTo as it is at once false false none
+into a wall, can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+into a wall, can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+into a wall, can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+into a wall, can't collide: move at once true false WeldConstraint Outer
+into a wall, can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+into a wall, can't collide: move heard J1 Enabled true, J1 Enabled true
+into a wall, can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the constraint in the model: MoveTo at once false false none
+the constraint in the model: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint in the model: MoveTo heard J1 Enabled true, J1 Enabled true
+the constraint in the model: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the constraint in the model: MoveTo as it is at once false false none
+the constraint in the model: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint in the model: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the constraint in the model: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the constraint in the model: move at once true false WeldConstraint Outer
+the constraint in the model: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint in the model: move heard J1 Enabled true, J1 Enabled true
+the constraint in the model: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the constraint the other way round: MoveTo at once false false none
+the constraint the other way round: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint the other way round: MoveTo heard J1 Enabled true, J1 Enabled true
+the constraint the other way round: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+the constraint the other way round: MoveTo as it is at once false false none
+the constraint the other way round: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint the other way round: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+the constraint the other way round: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+the constraint the other way round: move at once true false WeldConstraint Outer
+the constraint the other way round: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+the constraint the other way round: move heard J1 Enabled true, J1 Enabled true
+the constraint the other way round: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints: MoveTo at once false false none
+two constraints: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints: MoveTo heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints: MoveTo as it is at once false false none
+two constraints: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints: MoveTo as it is heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+two constraints: move at once true false WeldConstraint Outer
+two constraints: move then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints: move heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints, the held part can't collide: MoveTo at once false false none
+two constraints, the held part can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the held part can't collide: MoveTo heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the held part can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints, the held part can't collide: MoveTo as it is at once false false none
+two constraints, the held part can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the held part can't collide: MoveTo as it is heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the held part can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+two constraints, the held part can't collide: move at once true false WeldConstraint Outer
+two constraints, the held part can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the held part can't collide: move heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the held part can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints, the other part can't collide: MoveTo at once false false none
+two constraints, the other part can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the other part can't collide: MoveTo heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the other part can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+two constraints, the other part can't collide: MoveTo as it is at once false false none
+two constraints, the other part can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the other part can't collide: MoveTo as it is heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the other part can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+two constraints, the other part can't collide: move at once true false WeldConstraint Outer
+two constraints, the other part can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held, WeldConstraint Other other WeldConstraint Outer
+two constraints, the other part can't collide: move heard J1 Enabled true, J2 Enabled true, J1 Enabled true, J2 Enabled true
+two constraints, the other part can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+switched off before: MoveTo at once false false none
+switched off before: MoveTo then false false held none outer none other none
+switched off before: MoveTo heard nothing
+switched off before: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+switched off before: MoveTo as it is at once false false none
+switched off before: MoveTo as it is then false false held none outer none other none
+switched off before: MoveTo as it is heard nothing
+switched off before: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+switched off before: move at once false false none
+switched off before: move then false false held none outer none other none
+switched off before: move heard nothing
+switched off before: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+touching the outer part: MoveTo at once false false none
+touching the outer part: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part: MoveTo heard J1 Enabled true, J1 Enabled true
+touching the outer part: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 16.00
+touching the outer part: MoveTo as it is at once false false none
+touching the outer part: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+touching the outer part: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 2.00 | 0.00 0.00 12.00
+touching the outer part: move at once true false WeldConstraint Outer
+touching the outer part: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part: move heard J1 Enabled true, J1 Enabled true
+touching the outer part: move stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 16.00
+touching the outer part, can't collide: MoveTo at once false false none
+touching the outer part, can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part, can't collide: MoveTo heard J1 Enabled true, J1 Enabled true
+touching the outer part, can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 16.00
+touching the outer part, can't collide: MoveTo as it is at once false false none
+touching the outer part, can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part, can't collide: MoveTo as it is heard J1 Enabled true, J1 Enabled true
+touching the outer part, can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 2.00 | 0.00 0.00 12.00
+touching the outer part, can't collide: move at once true false WeldConstraint Outer
+touching the outer part, can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+touching the outer part, can't collide: move heard J1 Enabled true, J1 Enabled true
+touching the outer part, can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 16.00
+a Weld beside it: MoveTo at once false false none
+a Weld beside it: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it: MoveTo heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+a Weld beside it: MoveTo as it is at once false false none
+a Weld beside it: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it: MoveTo as it is heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+a Weld beside it: move at once true false WeldConstraint Outer
+a Weld beside it: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it: move heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+a Weld beside it, can't collide: MoveTo at once false false none
+a Weld beside it, can't collide: MoveTo then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it, can't collide: MoveTo heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it, can't collide: MoveTo stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+a Weld beside it, can't collide: MoveTo as it is at once false false none
+a Weld beside it, can't collide: MoveTo as it is then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it, can't collide: MoveTo as it is heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it, can't collide: MoveTo as it is stands 0.00 0.00 0.00 | 0.00 0.00 6.00 | 0.00 0.00 12.00
+a Weld beside it, can't collide: move at once true false WeldConstraint Outer
+a Weld beside it, can't collide: move then true false held WeldConstraint Outer outer WeldConstraint Held other none
+a Weld beside it, can't collide: move heard J3 Parent nil, J1 Enabled true, J1 Enabled true
+a Weld beside it, can't collide: move stands 0.00 0.00 0.00 | 0.00 0.00 10.00 | 0.00 0.00 16.00
+move onto a part, Smooth: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Smooth: 3.00 none
+move onto a part, Glue: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Glue: 3.00 none
+move onto a part, Weld: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Weld: 3.00 none
+move onto a part, Studs: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Studs: 3.00 none
+move onto a part, Inlet: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Inlet: 3.00 none
+move onto a part, Universal: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Universal: 3.00 none
+move onto a part, Hinge: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Hinge: 3.00 none
+move onto a part, Motor: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, Motor: 3.00 none
+move onto a part, SmoothNoOutlines: 3.00 Weld Weld in Side: Side 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 2.00 / 90 0 0; Weld Weld in Top: Top 0.00 -1.00 0.00 / 90 0 0, Base 0.00 2.00 0.00 / 90 0 0
+MoveTo onto a part, SmoothNoOutlines: 3.00 none
+inner model, never set, PivotTo: 13.00 16.00 with one part more 13.00 16.00 heard inner WorldPivot, model WorldPivot
+inner model, set, PivotTo: 13.00 13.00 with one part more 13.00 13.00 heard inner WorldPivot, model WorldPivot
+inner model, empty, PivotTo: 10.00 -176.00 with one part more 10.00 -176.00 heard inner WorldPivot, model WorldPivot
+inner model, never set, PivotTo as it is: 9.00 12.00 with one part more 9.00 12.00 heard inner WorldPivot, model WorldPivot
+inner model, set, PivotTo as it is: 9.00 9.00 with one part more 9.00 9.00 heard inner WorldPivot, model WorldPivot
+inner model, empty, PivotTo as it is: 6.00 -180.00 with one part more 6.00 -180.00 heard inner WorldPivot, model WorldPivot
+inner model, never set, TranslateBy: 13.00 16.00 with one part more 20.00 23.00 heard 
+inner model, set, TranslateBy: 13.00 9.00 with one part more 20.00 9.00 heard 
+inner model, empty, TranslateBy: 10.00 -180.00 with one part more 20.00 30.00 heard 
+inner model, never set, MoveTo: 17.00 20.00 with one part more 17.00 20.00 heard model WorldPivot, inner WorldPivot
+inner model, set, MoveTo: 17.00 13.00 with one part more 17.00 13.00 heard model WorldPivot, inner WorldPivot
+inner model, empty, MoveTo: 14.00 -176.00 with one part more 14.00 -176.00 heard model WorldPivot, inner WorldPivot
+inner model, never set, ScaleTo: 9.00 13.50 with one part more 17.00 13.50 heard inner WorldPivot
+inner model, set, ScaleTo: 9.00 9.00 with one part more 17.00 9.00 heard inner WorldPivot
+inner model, empty, ScaleTo: 6.00 -273.00 with one part more 17.75 -273.00 heard inner WorldPivot
+inner model, never set, a part above it: 13.00 16.00 with one part more 13.00 16.00 heard model WorldPivot, inner WorldPivot
+inner model, set, a part above it: 13.00 13.00 with one part more 13.00 13.00 heard model WorldPivot, inner WorldPivot
+inner model, empty, a part above it: 10.00 -176.00 with one part more 10.00 -176.00 heard model WorldPivot, inner WorldPivot
+inner model, never set, nothing: 9.00 12.00 with one part more 18.00 21.00 heard 
+inner model, set, nothing: 9.00 9.00 with one part more 18.00 9.00 heard 
+inner model, empty, nothing: 6.00 -180.00 with one part more 18.00 30.00 heard 
+PivotTo, then TranslateBy: part 1 3.36001039 751.244019 5.70197821 0.249396563 -0.0967316926 0.963558137 0.855312765 0.488613814 -0.172327459 -0.4541381 0.867121577 0.204594404
+PivotTo, then TranslateBy: part 2 6.49704599 752.944092 6.61494684 -0.63278532 0.577789724 0.51550144 0.489749432 -0.217023268 0.84442085 0.599773586 0.786803544 -0.145642892
+PivotTo, then TranslateBy: part 3 9.63401222 754.644043 7.52795935 -0.32279411 0.65021646 -0.687766194 -0.716179311 0.307278603 0.626631618 0.618781865 0.694837034 0.366484076
+PivotTo, then TranslateBy: part 4 12.7710075 756.344055 8.44097614 0.0424812138 -0.466586679 -0.88345474 -0.965175211 0.209295154 -0.156947538 0.258132219 0.859355927 -0.441446751
+TranslateBy, then TranslateBy: part 1 3.3599999 801.244019 5.70200014 0.249396518 -0.0967317298 0.963558197 0.855312705 0.488613725 -0.172327504 -0.45413819 0.867121458 0.204594433
+TranslateBy, then TranslateBy: part 2 6.49700022 802.944031 6.61500025 -0.63278532 0.577789724 0.51550144 0.489749342 -0.217023343 0.844420731 0.599773526 0.786803544 -0.145642936
+TranslateBy, then TranslateBy: part 3 9.63399982 804.643982 7.52800035 -0.32279411 0.65021652 -0.687766254 -0.716179371 0.307278514 0.626631558 0.618781924 0.694836974 0.366484016
+TranslateBy, then TranslateBy: part 4 12.7709999 806.343994 8.44099998 0.042481143 -0.46658662 -0.88345474 -0.965175152 0.209295049 -0.156947508 0.258132309 0.859355867 -0.441446692
+MoveTo, then TranslateBy: part 1 3.3599999 851.244019 5.70200014 0.249396518 -0.0967317298 0.963558197 0.855312705 0.488613725 -0.172327504 -0.45413819 0.867121458 0.204594433
+MoveTo, then TranslateBy: part 2 6.49700022 852.944031 6.61500025 -0.63278532 0.577789724 0.51550144 0.489749342 -0.217023343 0.844420731 0.599773526 0.786803544 -0.145642936
+MoveTo, then TranslateBy: part 3 9.63399982 854.643982 7.52800035 -0.32279411 0.65021652 -0.687766254 -0.716179371 0.307278514 0.626631558 0.618781924 0.694836974 0.366484016
+MoveTo, then TranslateBy: part 4 12.7709999 856.343994 8.44099998 0.042481143 -0.46658662 -0.88345474 -0.965175152 0.209295049 -0.156947508 0.258132309 0.859355867 -0.441446692

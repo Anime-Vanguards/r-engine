@@ -15,16 +15,17 @@
 //!   largest face area (the product of its two largest Size components, not rounded: 16.0004 beats
 //!   16) times 20 for a Seat or VehicleSeat, 10 for a part named exactly HumanoidRootPart and 5 for
 //!   one named exactly Torso (the RootPriority announcement's weights), then the later made part.
-//! - Setting a part's CFrame moves its whole assembly with it, now (BasePart.CFrame): the root moves
-//!   as the part moved, rigidly (its rotation stored as a script's write to it would be:
-//!   frame::stored_rotation), and the rest follows its joints from the root. The joints never
+//! - Setting a part's CFrame moves its whole assembly with it, now (BasePart.CFrame): the write moves
+//!   the root, rigidly, so that the part gets there (its rotation stored as a script's write to it would be:
+//!   frame::stored_rotation), and the rest follows its joints from the root ([`place_written`]). The joints never
 //!   place the root, so a Motor6D.Transform set since the parts were last placed bends the limbs it
-//!   drives and leaves the root (an anchored one above all) where the move puts it. The other
-//!   parts' CFrames change without Changed events, as physics moves parts; engine hooks (the
-//!   recorder) see them.
-//! - Setting a part's Position, Orientation or Rotation moves that part alone: the C0 or C1 of each
-//!   Weld or Motor6D joined to it is rewritten to keep it there, and each WeldConstraint joined to
-//!   it takes the new relative CFrame (BasePart.Position).
+//!   drives and leaves the root (an anchored one above all) where the move puts it. The root alone fires
+//!   Changed: the other parts' CFrames, the written one's too, change as physics moves parts; engine hooks
+//!   (the recorder) see them.
+//! - Setting a part's Position, Orientation or Rotation moves that part, and of the parts below it those
+//!   whose joints come after the one it hangs by itself in its own list of joints ([`Joints::on_part`]): the C0 or C1 of
+//!   each other Weld or Motor6D joined to it is rewritten, and each WeldConstraint joined to it takes the new relative
+//!   CFrame ([`move_alone`]).
 //! - When a joint becomes active, or its C0 / C1 / Part0 / Part1 / Enabled change, or a part of it
 //!   is anchored or unanchored, the root stays and the rest of its assembly moves to where the
 //!   joints put it (JointInstance.C0). A WeldConstraint takes its parts' relative CFrame when
@@ -33,9 +34,11 @@
 //! - Motor6D.Transform is applied in a batch after RunService.PreSimulation (Motor6D.Transform);
 //!   in edit mode, where the simulation events never fire, at the start of each Heartbeat, before
 //!   its resumptions (where play mode's simulation step runs; not documented).
-//! - Model:PivotTo and Model:ScaleTo move many parts at once ([`begin_batch`] / [`end_batch`]):
-//!   each assembly they touched settles at the end from its root, if they wrote it (a write of the
-//!   value it already had counts), else from its root moved as the first part of it they wrote moved.
+//! - Model:PivotTo, TranslateBy, MoveTo, SetPrimaryPartCFrame and ScaleTo move many parts at once ([`begin_batch`] /
+//!   [`end_batch`]): which of them move their assemblies' roots, and what they say of it, is [`Moves`]; each assembly
+//!   they touched settles at the end from its root. MoveTo moves the model free of its joints to other parts ([`unjoin_to_move`]), and
+//!   its WeldConstraints among them hold again much later, each world's own at a call or a write in that world ([`take_up`]). The
+//!   pivots those calls store are said in turn with the parts they move ([`store_pivot`]).
 //! - A resolution puts each part exactly where its joints put it from the root, one a float step away too (Studio 0.751, client and
 //!   server alike: tools/parity/probes/studio_assembly_centres.luau, over WeldConstraints and joint instances).
 //!
@@ -148,19 +151,20 @@ pub use in_kinds::Point;
 #[doc(hidden)]
 pub use in_kinds::{Indexed, PartJoints, SiblingOrder};
 pub(crate) use in_engine::{
-    grid_root, is_anchored, link_count, mass_centre, root_first,
+    Moves, Standing, grid_root, is_anchored, link_count, mass_centre, part_links, root_first,
 };
 use in_engine::{
-    Assemblies, Assembly, Component, KeptRoots, Setup, TakenOut, across_edge, alive, anchored,
-    applied_transform, assemblies_of, attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld,
-    drop_flipped, edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic,
-    link_in, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of, reference,
-    refresh_attached, refresh_centres, reindex, relink, root_priority, root_rank, scan_and_take, setup_of,
-    sibling_order, stepped_again, take_homes, takes_steps, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid,
-    world_of,
+    Assemblies, Assembly, Component, KeptRoots, Setup, Side, TakenOut, WalkedSide, across_edge, alive, anchored,
+    applied_transform, assemblies_of, attached_parts, attachments, centre_from_joint_frames, cframe_of, component,
+    derive_weld, drop_flipped, edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home,
+    kinematic, link_in, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of,
+    reference, refresh_attached, refresh_centres, reindex, relink, root_priority, root_rank, scan_and_take, setup_of,
+    sibling_order, spare_links, standing, stepped_again, take_homes, takes_steps, tree_path, turn,
+    untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
 };
 pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
 use crate::world::joints::in_physics::JointsInPhysics as _;
+use crate::world::joints::in_physics::SideInPhysics as _;
 use crate::world::joints::in_physics::TakenOutInPhysics as _;
 
 /// How many parts' walks a component keeps for its AssemblyMass reads ([`Memo::bodies`])
@@ -189,15 +193,6 @@ fn walk_order(links: &FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>>, star
 /// What a property written to a part means to its kept component ([`Joints::watch`])
 #[doc(hidden)]
 pub use r_engine_kinds::world::joints::watch;
-
-/// Which part keeps its CFrame when an assembly settles.
-#[derive(Clone, Copy)]
-enum Anchor {
-    Root,
-    /// The node at this index was moved from this CFrame: the root moves as it moved, and it ends where the joints put it from
-    /// there, up to a float step from where it was written (Studio 0.751: tools/parity/probes/weld_places_kept.luau)
-    Moved(usize, Affine3A),
-}
 
 /// A count of [`Joints`] raised for some work and lowered when this drops, so a panic in the work (lua/raw.rs guard turns an engine
 /// panic into an error a script can catch) leaves it as it was: [`Joints::quiet`] left raised made every later CFrame and joint
@@ -274,18 +269,22 @@ impl std::ops::DerefMut for PlacingGuard<'_> {
 
 /// [`bulk_moves`] raised for a BulkMoveTo call (world/mod.rs) and lowered when this drops, a panic in the moves included: left raised,
 /// no CFrame write would pay for the joints between assemblies ([`crate::cost::JOINT_ACROSS`]). It holds no borrow while the moves
-/// run, and takes the state's when it drops (none is held then; when one still is, the count stays).
-pub struct BulkMoving<'a>(&'a RefCell<State>);
+/// run, and takes the state's when it drops (none is held then; when one still is, the count stays). Its second is whether the parts
+/// say `CFrame` alone (BulkMoveMode.FireCFrameChanged).
+pub struct BulkMoving<'a>(&'a RefCell<State>, bool);
 
 /// Raises [`bulk_moves`] until the returned guard drops.
-pub fn bulk_moving(state: &RefCell<State>) -> BulkMoving<'_> {
-    bulk_moves(&mut state.borrow_mut(), true);
-    BulkMoving(state)
+pub fn bulk_moving(state: &RefCell<State>, alone: bool) -> BulkMoving<'_> {
+    let mut held = state.borrow_mut();
+    bulk_moves(&mut held, true);
+    held.joints.said_alone += u32::from(alone);
+    BulkMoving(state, alone)
 }
 
 impl Drop for BulkMoving<'_> {
     fn drop(&mut self) {
         if let Ok(mut state) = self.0.try_borrow_mut() {
+            state.joints.said_alone = state.joints.said_alone.saturating_sub(u32::from(self.1));
             bulk_moves(&mut state, false);
         } else {
             // (a borrow still held would leave the count raised and no later CFrame write paying for the joints between assemblies:
@@ -524,6 +523,13 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
         if *found.anchored.borrow() != anchored_now {
             return Err(format!("{part:?}'s kept component counts {} anchored parts where {} are", found.anchored.borrow().len(), anchored_now.len()));
         }
+        // (known to be derived: none of its WeldConstraints still waits for its parts' relative CFrame)
+        if found.derived.get() {
+            let waits = |joint: InstanceId| setup.kind(state.dom.at(joint).class) == Kind::WeldConstraint && !weld_valid(state, &setup, joint);
+            if let Some(joint) = found.links.borrow().values().flatten().map(|&(joint, _)| joint).find(|&joint| waits(joint)) {
+                return Err(format!("{part:?}'s kept component counts as derived, but {joint:?} has no offset yet"));
+            }
+        }
         // (its root, when kept without its tree, and whether every part is where its joints put it, against a fresh walk's tree)
         let fresh = walk_component(state, reflection, &setup, part).expect("linked");
         let tree = assemblies_of(state, reflection, &setup, &fresh, part, None, false);
@@ -671,24 +677,6 @@ fn active_parts(state: &State, reflection: &Reflection, setup: &Setup, joint: In
     listed_now(state, reflection, setup, joint, moving)
 }
 
-/// The joints that link `part` to another part now, in the order they were indexed under it, each with that part and when it named
-/// `part` ([`Indexed::named`]: a later naming, a newer link): what the spatial grid's units are joined by (world/broadphase.rs).
-pub(crate) fn part_links(state: &State, part: InstanceId) -> Vec<(InstanceId, InstanceId, u64)> {
-    let joints = &state.joints;
-    let Some(list) = joints.by_part.get(&part) else { return Vec::new() };
-    if list.linking == 0 {
-        return Vec::new();
-    }
-    list.linking()
-        .filter_map(|joint| {
-            let entry = joints.indexed.get(&joint)?;
-            let [Some(first), Some(second)] = entry.parts else { return None };
-            let (other, side) = if first == part { (second, 0) } else { (first, 1) };
-            (other != part).then_some((joint, other, entry.named[side]))
-        })
-        .collect()
-}
-
 /// Readies the joints' index for reads (the joints made before anything needed it), as an assembly read does (world/broadphase.rs).
 #[doc(hidden)]
 pub fn ready(state: &mut State, reflection: &Reflection) {
@@ -804,6 +792,12 @@ pub fn steps() -> u64 {
 #[doc(hidden)]
 pub fn set_keeping(on: bool) {
     KEEPING.with(|keeping| keeping.set(on));
+}
+
+/// [`standing`] for world/parts.rs.
+#[doc(hidden)]
+pub fn part_standing(state: &State, reflection: &Reflection, part: InstanceId) -> Standing {
+    state.joints.setup.as_ref().map_or((true, 0, 0), |setup| standing(state, reflection, setup, part))
 }
 
 /// Every part rigidly linked to `part` now (the part itself first, then as a walk from it finds them), anchored ones included,
@@ -1154,6 +1148,15 @@ fn rejoin_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: 
     }
 }
 
+/// A client was told a property of `joint` with no Changed: a WeldConstraint's offset places its parts.
+#[doc(hidden)]
+pub fn told_quietly(state: &mut State, reflection: &Reflection, hooks: &Hooks, joint: InstanceId, name: NameId) {
+    let Some(setup) = setup_of(state).filter(|setup| setup.cframe0 == name) else { return };
+    ensure_scanned(state, reflection, &setup);
+    let parts: Vec<InstanceId> = parts_of(state, &setup, joint).into_iter().flatten().collect();
+    settle_from_roots(state, reflection, hooks, &setup, &parts);
+}
+
 /// Part0's frame in Part1's across a joint with no Transform (a Weld's kind, a RigidConstraint): C1 * C0:Inverse(), composed so and
 /// not as the inverse of C0 * C1:Inverse(), whose last float32 digit differs. Studio 0.751, a play test's server and client: each
 /// AccessoryWeld's Handle beside the Head or Torso it is welded to, and a RigidConstraint's two attachments, which meet exactly
@@ -1202,8 +1205,7 @@ fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: Instance
 /// C1:Inverse() (Studio 0.747, a playing client and its server: a write places it at once, and each simulation step turns it toward
 /// DesiredAngle, [`step_motors`]; tools/parity/probes/legacy_motors.luau). A Motor6D turns so until its Transform is first written,
 /// and from then by its Transform alone. None for no turn (an angle of 0 leaves the arithmetic as it was).
-#[doc(hidden)]
-pub fn legacy_angle(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> Option<f32> {
+fn legacy_angle(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> Option<f32> {
     let class = reflection.class(state.dom.at(joint).class);
     if !setup.motor.is_some_and(|motor| class.is_a(motor)) {
         return None;
@@ -1230,35 +1232,32 @@ fn place(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setu
     let before = cframe_of(state, setup, part);
     let mut placing = Raised::new(state, |joints| &mut joints.placing);
     if core::raw_set_unsignalled(&mut placing, reflection, hooks, part, setup.cframe, frame::cframe_value(cframe)) {
+        placing.joints.joint_placed(part);
         unread::note(&mut placing, part, before);
     }
 }
 
-/// Settles an assembly: every part where its joints put it from the anchor. `tolerant`: one already exactly there is not written
-/// again. How many parts it placed, but for the one that was moved.
-fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, anchor: Anchor, tolerant: bool) -> usize {
-    settle_with_skip(state, reflection, hooks, setup, assembly, anchor, Settling { tolerant, skip_place_memo: false }).0
+/// Settles an assembly: every part where its joints put it from the root. `tolerant`: one already exactly there is not written again.
+/// How many parts it placed.
+#[doc(hidden)]
+pub fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, tolerant: bool) -> usize {
+    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { tolerant, skip_place_memo: false, stepped: false }).0
 }
 
-/// Whether the parts of an assembly that a write moved go along for good: it is as it was built, and the write is not a BulkMoveTo of a
-/// part below its root (unread.rs).
-fn carries(state: &State, assembly: &Assembly, anchor: Anchor) -> bool {
-    let below = matches!(anchor, Anchor::Moved(index, _) if index != 0);
-    !(below && state.joints.bulk > 0) && state.joints.unread.is_built(assembly.nodes.iter().map(|node| node.part))
-}
-
-/// [`settle`] for an assembly that a CFrame write moved: its parts go along for good, or stay unread ([`carries`]).
-fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, anchor: Anchor, tolerant: bool) -> usize {
-    if !carries(state, assembly, anchor) {
-        return settle(state, reflection, hooks, setup, assembly, anchor, tolerant);
+/// [`settle`] for an assembly whose root was moved. One that is as it was built takes its parts along for good; in one that changed
+/// since, they stay unread (unread.rs).
+#[doc(hidden)]
+pub fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, tolerant: bool) -> usize {
+    let parts = || assembly.nodes.iter().map(|node| node.part);
+    if !state.joints.unread.is_built(parts()) {
+        return settle(state, reflection, hooks, setup, assembly, tolerant);
     }
-    let placed = settle(&mut Raised::new(state, |joints| &mut joints.unread.carrying), reflection, hooks, setup, assembly, anchor, tolerant);
+    let placed = settle(&mut Raised::new(state, |joints| &mut joints.unread.carrying), reflection, hooks, setup, assembly, tolerant);
     // (those that a C0 or C1 write had moved, and those that were in place already)
-    for node in &assembly.nodes {
-        if state.joints.unread.is_empty() {
-            break;
+    if !state.joints.unread.is_empty() {
+        for part in parts() {
+            state.joints.unread.take(part);
         }
-        state.joints.unread.take(node.part);
     }
     placed
 }
@@ -1270,6 +1269,8 @@ struct Settling {
     tolerant: bool,
     /// Its component's kept state is left as it is while the parts are placed: the caller counts them ([`settle_roots`])
     skip_place_memo: bool,
+    /// The simulation step places them, not a write
+    stepped: bool,
 }
 
 fn settle_with_skip(
@@ -1278,40 +1279,21 @@ fn settle_with_skip(
     hooks: &Hooks,
     setup: &Setup,
     assembly: &Assembly,
-    anchor: Anchor,
-    Settling { tolerant, skip_place_memo }: Settling,
+    Settling { tolerant, skip_place_memo, stepped }: Settling,
 ) -> (usize, usize) {
-    // The root is never placed through the joints: a Motor6D.Transform set since the parts were
-    // last placed would swing it (an anchored root too) about the moved part. It is stored as a
-    // client stores a part's CFrame: `before`'s transposed inverse squares any stretch the root
-    // carries, so unstored it doubled its error with each part a BulkMoveTo wrote
-    let (fixed, root) = match anchor {
-        Anchor::Root => (0, cframe_of(state, setup, assembly.nodes[0].part)),
-        Anchor::Moved(index, before) => {
-            let moved = cframe_of(state, setup, assembly.nodes[index].part) * inverse(&before);
-            (index, frame::stored_transform(&(moved * cframe_of(state, setup, assembly.nodes[0].part))))
-        }
-    };
-    let places = placed_from(state, setup, assembly, root);
+    let places = placed_from(state, setup, assembly, cframe_of(state, setup, assembly.nodes[0].part));
     let mut placed = 0;
     let mut changed = 0;
-    // (a part that is written while a joint holds it stands, once the joint goes, where the joint held it: unread.rs)
-    let held = match anchor {
-        Anchor::Moved(index, before) if index != 0 => {
-            unread::note(state, assembly.nodes[index].part, before);
-            true
-        }
-        _ => false,
-    };
-    // (its root is where the write puts it, but for BulkMoveTo's, which leaves the root unread too)
-    let first_unread = usize::from(!(held && state.joints.bulk > 0));
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
         step();
+        if index == 0 {
+            continue;
+        }
         let target = places[index];
         let current = cframe_of(&placing, setup, node.part);
         // (one a float step away moves too: studio_assembly_centres.luau, weld_places_kept.luau, Studio 0.751)
-        if (tolerant || index == fixed) && current == target {
+        if tolerant && current == target {
             continue;
         }
         if skip_place_memo {
@@ -1319,14 +1301,16 @@ fn settle_with_skip(
         }
         if core::raw_set_unsignalled(&mut placing, reflection, hooks, node.part, setup.cframe, frame::cframe_value(&target)) {
             changed += 1;
-            if index != fixed && index >= first_unread {
-                unread::note(&mut placing, node.part, current);
+            // (each side has its own simulation step, which poses the parts itself)
+            if !stepped {
+                placing.joints.joint_placed(node.part);
             }
+            unread::note(&mut placing, node.part, current);
         }
         if skip_place_memo {
             placing.joints.placing_skip_part = None;
         }
-        placed += usize::from(index != fixed);
+        placed += 1;
     }
     (placed, changed)
 }
@@ -1409,7 +1393,8 @@ fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
                 state.joints.visited_mark[slot] = (epoch, node.part.generation);
             }
             if assembly.nodes.len() > 1 {
-                total_changed += settle_with_skip(state, reflection, hooks, setup, assembly, Anchor::Root, Settling { tolerant, skip_place_memo: skip_memo }).1;
+                let settling = Settling { tolerant, skip_place_memo: skip_memo, stepped: !tolerant };
+                total_changed += settle_with_skip(state, reflection, hooks, setup, assembly, settling).1;
             }
         }
         if skip_memo && total_changed > 0 {
@@ -1463,15 +1448,9 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             }
             return;
         }
-        let before = match old {
-            Some(value) => frame::affine_of(Some(value)),
-            None => cframe_of(state, &setup, id),
-        };
-        if state.joints.batch > 0 {
-            note_batch_write(state, id, before);
-            return;
+        if state.joints.batch == 0 {
+            part_moved(state, reflection, hooks, &setup, id);
         }
-        part_moved(state, reflection, hooks, &setup, id, before);
     } else if Some(name) == setup.is_kinematic {
         if setup.kind(state.dom.at(id).class) == Kind::Attached {
             kinematic_changed(state, reflection, hooks, &setup, id);
@@ -1497,6 +1476,10 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
                 state.joints.applied[place] = None;
                 state.joints.mark_transformed(id);
             }
+        }
+        // (one that Model:MoveTo switched off and a script switches on no longer waits: take_up)
+        if name == setup.enabled && !state.joints.let_go.is_empty() && state.dom.boolean(id, setup.enabled) != Some(false) {
+            state.joints.let_go.retain(|&(_, weld)| weld != id);
         }
         // (a C0, C1 or CurrentAngle write places parts and links nothing new)
         let placing = name == setup.c0 || name == setup.c1 || Some(name) == setup.current_angle;
@@ -1573,7 +1556,7 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         }
         ensure_scanned(state, reflection, &setup);
         reanchored(state, reflection, hooks, &setup, id, before, settled);
-        // (each of its component's assemblies may change: the part's, and of several anchored parts each one's, whose parts claims
+        // (each of its component's assemblies may change: the part's, and of several anchored parts each one's, whose parts spare_links
         // gives again)
         if state.joints.regroups() {
             state.joints.regroup(id);
@@ -1702,87 +1685,9 @@ struct Shape {
     cycles: usize,
 }
 
-/// A side of a link change, for its price ([`Shape`]): its kept component, else its parts as a walk finds them that passes by the
-/// change's own joints, else the part alone. The same answers either way, so the price does not hang on what is kept.
-enum Side {
-    Kept(Rc<Component>),
-    Walked(Rc<WalkedSide>),
-    Lone(InstanceId),
-}
-
-/// The parts a walk for [`side_of`] found, and whether one of them is anchored.
-struct WalkedSide {
-    parts: FxHashSet<InstanceId>,
-    anchored: bool,
-}
-
 /// The sides one price's walks found, by part, so each component is walked once (None: the part alone).
 #[derive(Default)]
 struct Walked(FxHashMap<InstanceId, Option<Rc<WalkedSide>>>);
-
-impl Side {
-    /// Its parts beyond its first
-    fn beyond(&self) -> usize {
-        match self {
-            Side::Kept(found) => found.links.borrow().len().saturating_sub(1),
-            Side::Walked(walked) => walked.parts.len() - 1,
-            Side::Lone(_) => 0,
-        }
-    }
-
-    fn anchored(&self, state: &State, setup: &Setup) -> bool {
-        match self {
-            Side::Kept(found) => !found.anchored.borrow().is_empty(),
-            Side::Walked(walked) => walked.anchored,
-            Side::Lone(part) => anchored(state, setup, *part),
-        }
-    }
-
-    fn contains(&self, part: InstanceId) -> bool {
-        match self {
-            Side::Kept(found) => found.links.borrow().contains_key(&part),
-            Side::Walked(walked) => walked.parts.contains(&part),
-            Side::Lone(lone) => *lone == part,
-        }
-    }
-
-    /// Which component it is, for telling sides apart (None for a part alone)
-    fn key(&self) -> Option<usize> {
-        match self {
-            Side::Kept(found) => Some(Rc::as_ptr(found) as usize),
-            Side::Walked(walked) => Some(Rc::as_ptr(walked) as usize),
-            Side::Lone(_) => None,
-        }
-    }
-
-    /// Its best ranked part ([`ranks_better`] over its parts, whether or not one is anchored: kept in a kept component's `ranked`
-    /// once worked out); None when a rank is not a number.
-    fn best(&self, state: &State, reflection: &Reflection, setup: &Setup) -> Option<InstanceId> {
-        let best_of = |parts: &mut dyn Iterator<Item = InstanceId>| {
-            let mut best = parts.next()?;
-            (!root_rank(state, reflection, setup, best).2.is_nan()).then_some(())?;
-            for part in parts {
-                if ranks_better(state, reflection, setup, best, part)? {
-                    best = part;
-                }
-            }
-            Some(best)
-        };
-        match self {
-            Side::Kept(found) => {
-                if let Some(best) = found.ranked.get() {
-                    return Some(best);
-                }
-                let mut parts = found.links.borrow().keys().copied().collect::<Vec<_>>().into_iter();
-                let best = best_of(&mut parts)?;
-                found.ranked.set(Some(best));
-                Some(best)
-            }
-            Side::Walked(walked) => best_of(&mut walked.parts.iter().copied()),
-            Side::Lone(part) => best_of(&mut std::iter::once(*part)),
-        }
-    }
-}
 
 /// The side of a link change `part` is on ([`Side`]): its kept component, else a walk from it passing by `skip` (the change's own
 /// joints, whose links are counted already when it starts them), kept in `walked` for the price's other links.
@@ -1823,7 +1728,7 @@ fn side_of(state: &State, reflection: &Reflection, setup: &Setup, part: Instance
 /// The [`Shape`] of a single link between `parts` starting or ending, its `sides` before it starts or after it ends: a cycle when one
 /// side holds both parts; else the side that holds no anchored part when the other does, or of two holding none the side without the
 /// better best (`ranked`: the best of the component a split came from, when known; the side holding it keeps its root) re-roots;
-/// none when both hold anchored parts (each part keeps the anchored part a client gives it, joints.rs claims). With the joined
+/// none when both hold anchored parts (each part keeps the anchored part a client gives it, [`spare_links`]). With the joined
 /// component's best, when worked out.
 fn link_shape(state: &State, reflection: &Reflection, setup: &Setup, parts: [InstanceId; 2], sides: &[Side; 2], ranked: Option<InstanceId>) -> (Shape, Option<InstanceId>) {
     if sides[0].contains(parts[1]) {
@@ -2032,13 +1937,15 @@ fn repointed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
 }
 
 /// How a join places the side that hangs from the other's root ([`attach`]).
-struct Attach {
+#[doc(hidden)]
+pub struct Attach {
     /// The end of the joint on the side that keeps its root, and where the joints put it from that root
     from: InstanceId,
     from_place: Affine3A,
     /// The end on the side that hangs from it
     to: InstanceId,
-    joint: InstanceId,
+    #[doc(hidden)]
+    pub joint: InstanceId,
     root: InstanceId,
     /// The kept component on the side that keeps its root, whose parts' assemblies the joined component keeps ([`KeptRoots`])
     kept: Option<Rc<Component>>,
@@ -2115,9 +2022,8 @@ fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
 /// the assembly keeps its paths and has nothing to place. The joined component is settled, its root known.
 fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, found: &Rc<Component>, plan: Attach, roots: Option<KeptRoots>) {
     // (the hanging side's parts, each with its parent's index and the joint to it)
-    let mut order: Vec<(InstanceId, usize, InstanceId)> = vec![(plan.to, usize::MAX, plan.joint)];
-    {
-        let links = found.links.borrow();
+    let walk = |links: &FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>>, spare: &FxHashSet<InstanceId>| {
+        let mut order: Vec<(InstanceId, usize, InstanceId)> = vec![(plan.to, usize::MAX, plan.joint)];
         let mut seen: FxHashSet<InstanceId> = FxHashSet::default();
         seen.insert(plan.from);
         seen.insert(plan.to);
@@ -2126,13 +2032,29 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
             step();
             let part = order[index].0;
             for &(link, other) in links.get(&part).map(Vec::as_slice).unwrap_or_default() {
-                if seen.insert(other) {
+                if !spare.contains(&link) && seen.insert(other) {
                     order.push((other, index, link));
                 }
             }
             index += 1;
         }
-    }
+        order
+    };
+    let order = {
+        let links = found.links.borrow();
+        let order = walk(&links, &FxHashSet::default());
+        // (each inner joint stands at both its parts: as many as the parts or more, and the side's tree leaves some out)
+        let inner = |list: &Vec<(InstanceId, InstanceId)>| list.iter().filter(|&&(link, _)| link != plan.joint).count();
+        if order.iter().map(|(part, ..)| links.get(part).map_or(0, inner)).sum::<usize>() / 2 < order.len() {
+            order
+        } else {
+            let mut side: FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>> = FxHashMap::default();
+            for &(part, ..) in &order {
+                side.insert(part, links.get(&part).into_iter().flatten().copied().filter(|&(link, _)| link != plan.joint).collect());
+            }
+            walk(&links, &spare_links(state, reflection, setup, &side, &[]))
+        }
+    };
     let welds: Vec<InstanceId> = {
         let links = found.links.borrow();
         order
@@ -2273,13 +2195,15 @@ fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts:
 /// change of one link, when known; of the links one write started between parts that were in the world, how many link two
 /// parts another of them links; and what it did to the assemblies ([`Shape`]).
 #[derive(Clone, Copy, Default)]
-struct Change {
+#[doc(hidden)]
+pub struct Change {
     ends: bool,
     starts: bool,
     links: usize,
     joined: usize,
     rigid: bool,
-    joint: Option<(InstanceId, u64)>,
+    #[doc(hidden)]
+    pub joint: Option<(InstanceId, u64)>,
     parallel: usize,
     shape: Shape,
 }
@@ -2507,7 +2431,7 @@ fn lone_reanchored(state: &mut State, reflection: &Reflection, setup: &Setup, pa
 
 /// An Anchored write of `part` in the settled component `found` whose links all go to one anchored part: the write changes no other
 /// part's root (anchored, the part is an assembly of its own, nothing hanging from it; unanchored, it hangs from that part alone), so
-/// the part, unanchored, is placed where its first joint in that part's list puts it from that part, as settling the component
+/// the part, unanchored, is placed where the joint it hangs by puts it from that part, as settling the component
 /// would, and nothing else moves. False (nothing done) for any other part.
 /// Whether every link of `part` in `found` goes to one other part, which is anchored (a leaf of an anchored part).
 fn one_anchored_neighbour(state: &State, setup: &Setup, found: &Component, part: InstanceId) -> bool {
@@ -2525,8 +2449,8 @@ fn leaf_reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, se
         if neighbour == part || list.iter().any(|&(_, other)| other != neighbour) || !anchored(state, setup, neighbour) || !found.derived.get() {
             return false;
         }
-        // (the joint a walk from that part takes to it: the first in its list)
-        let first = list.iter().map(|&(joint, _)| joint).min_by_key(|&joint| state.joints.indexed_place(joint, neighbour));
+        // (the joint it hangs by, of several to that part: [`spare_links`])
+        let first = list.iter().map(|&(joint, _)| joint).min_by_key(|&joint| turn(state, setup, joint, Standing::default()));
         let Some(first) = first else { return false };
         (first, neighbour)
     };
@@ -2540,55 +2464,25 @@ fn leaf_reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, se
     true
 }
 
-fn note_batch_write(state: &mut State, id: InstanceId, before: Affine3A) {
-    if !state.joints.batch_parts.iter().any(|&(part, _)| part == id) {
-        state.joints.batch_parts.push((id, before));
-    }
+/// Where the root of the assembly of `part`, which is at `before`, goes when the part is to be at `target`: as far, rigidly, as the
+/// part. The joints never place it (a Motor6D.Transform set since the parts were last placed would swing it, an anchored one too, about
+/// the part). It is stored as a client stores a part's CFrame: `before`'s transposed inverse squares any stretch the root carries.
+#[doc(hidden)]
+pub fn root_moved(state: &State, setup: &Setup, root: InstanceId, before: &Affine3A, target: &Affine3A) -> Affine3A {
+    frame::stored_transform(&(*target * inverse(before) * cframe_of(state, setup, root)))
 }
 
-/// A CFrame write that stored the value the part already had (instance::raw_set). Inside a
-/// Model:PivotTo / ScaleTo batch it still counts as written: PivotTo writing an assembly's root
-/// where it is settles the assembly from that root. Elsewhere a held part's still moves an anchored root ([`held_rewritten`]).
-#[inline]
-pub fn written_unchanged(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId) {
-    if state.joints.quiet > 0 || (state.joints.batch == 0 && !state.joints.by_part.contains_key(&id)) {
-        return;
-    }
-    let Some(setup) = setup_of(state) else { return };
-    if name != setup.cframe || !reflection.class(state.dom.at(id).class).is_a(setup.base_part) {
-        return;
-    }
-    let before = cframe_of(state, &setup, id);
-    if state.joints.batch > 0 {
-        note_batch_write(state, id, before);
-    } else if before * inverse(&before) != Affine3A::IDENTITY {
-        held_rewritten(state, reflection, hooks, &setup, id, before);
-    }
+/// Whether a write of the CFrame that a held part has, `at`, moves its assembly's `root` ([`root_moved`]): an anchored one, by what
+/// `at` * `at`:Inverse() is off.
+#[doc(hidden)]
+pub fn moves_where_it_is(state: &State, setup: &Setup, root: InstanceId, at: &Affine3A) -> bool {
+    anchored(state, setup, root) && *at * inverse(at) != Affine3A::IDENTITY
 }
 
-/// A part an anchored root holds was written the CFrame it has, `at`: the root goes to (`at` * `at`:Inverse()) * its CFrame, as for
-/// any other write of the part, and that product is off by the last digits of what it multiplies: a root at 620 studs moves by 1e-4
-/// (Studio 0.752, a play test's client: tools/parity/probes/joined_part_digits.luau "tip written", 29 of 30 anchored pairs). A root
-/// written its own CFrame stays, and so does one that isn't anchored, but for a last digit beside the origin and in one pair of 13
-/// away from it, which starts from the simulation's own rounding. The work clock's price for the write is not measured apart, so
-/// none is charged.
-fn held_rewritten(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, at: Affine3A) {
-    ensure_scanned(state, reflection, setup);
-    let Some(found) = component(state, reflection, setup, part) else { return };
-    let tree = assemblies_of(state, reflection, setup, &found, part, None, true);
-    let Some((assembly, _, node)) = tree.of(part) else { return };
-    if node == 0 || !anchored(state, setup, assembly.nodes[0].part) {
-        return;
-    }
-    carry(state, reflection, hooks, setup, assembly, Anchor::Moved(node, at), true);
-    refresh_centres(state, setup, &found);
-}
-
-/// A part's CFrame was set (it was at `before`): its assembly's root moves as the part moved and
-/// the rest follows from the root through the joints (as Roblox derives an assembly's parts from
-/// its root: nothing drifts however often it moves). The work clock charges each part carried and,
-/// but for BulkMoveTo's moves, each joint between the assembly and another (cost.rs assembly_moved).
-fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, before: Affine3A) {
+/// A part's CFrame was set, its assembly's root: the rest follows from it through the joints (as Roblox derives an assembly's parts
+/// from its root: nothing drifts however often it moves). The work clock charges each part carried and, but for BulkMoveTo's moves,
+/// each joint between the assembly and another (cost.rs assembly_moved).
+fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId) {
     ensure_scanned(state, reflection, setup);
     if !state.joints.by_part.contains_key(&part) {
         return;
@@ -2596,12 +2490,8 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     let unsettled = state.joints.unsettled.take();
     let Some(found) = component(state, reflection, setup, part) else { return };
     let tree = assemblies_of(state, reflection, setup, &found, part, None, true);
-    let Some((assembly, index, node)) = tree.of(part) else { return };
-    let carried = match node {
-        _ if assembly.nodes.len() < 2 => 0,
-        0 => carry(state, reflection, hooks, setup, assembly, Anchor::Root, false),
-        node => carry(state, reflection, hooks, setup, assembly, Anchor::Moved(node, before), false),
-    };
+    let Some((assembly, index, _)) = tree.of(part) else { return };
+    let carried = if assembly.nodes.len() < 2 { 0 } else { carry(state, reflection, hooks, setup, assembly, false) };
     // (the moved assembly is where its joints put it now, when the part written is; the others are as they were before the write)
     if tree.list.len() == 1 || unsettled == Some(part) {
         found.settled.set(true);
@@ -3081,82 +2971,82 @@ fn left_every_world(state: &mut State, id: InstanceId) {
     }
 }
 
-/// Model:PivotTo / ScaleTo start moving many parts: nothing settles until [`end_batch`].
-pub fn begin_batch(state: &mut State) {
+/// Gives `joint` the C0 or C1, on the side of `part`, that puts the part at `target` from where the part across it stands. False for an
+/// attached joint, which keeps its attachments: it holds the part where it puts it from the root, or is taken along with the root
+/// (Studio 0.747: a Position or Orientation write to the part below the root moved nothing, one to the root moved the assembly;
+/// [`attached_parts`]).
+#[doc(hidden)]
+pub fn rewrite(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, joint: InstanceId, part: InstanceId, target: &Affine3A) -> bool {
+    if setup.kind(state.dom.at(joint).class) != Kind::Joint {
+        return false;
+    }
+    let [Some(part0), Some(part1)] = parts_of(state, setup, joint) else { return false };
+    let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
+    let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
+    // Part0 * C0 = Part1 * C1, as if the joint had no Transform and no angle. Posed by one, it then places the part anew: an arm 5 studs
+    // out whose Position is written stands 10 out (tools/parity/probes/studio_transform_pending_writes.luau, a client and a server)
+    let (side, value) = if part0 == part {
+        (setup.c0, inverse(target) * cframe_of(state, setup, part1) * c1)
+    } else {
+        (setup.c1, inverse(target) * cframe_of(state, setup, part0) * c0)
+    };
+    // (no client is told of it, and takes the parts along where they hang: loopback/weld_writes_told.luau)
+    let mut placing = Raised::new(state, |joints| &mut joints.placing);
+    core::raw_set_unsignalled(&mut placing, reflection, hooks, joint, side, frame::cframe_value(&value));
+    true
+}
+
+/// The parts of `found` that `part` is still linked to when its joints `off` are switched off, on their own.
+#[doc(hidden)]
+pub fn without(found: &Component, part: InstanceId, off: &[InstanceId]) -> Component {
+    let all = found.links.borrow();
+    let off: FxHashSet<InstanceId> = off.iter().copied().collect();
+    let mut links: FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>> = FxHashMap::default();
+    let mut left = vec![part];
+    while let Some(at) = left.pop() {
+        if links.contains_key(&at) {
+            continue;
+        }
+        step();
+        let kept: Vec<(InstanceId, InstanceId)> = all.get(&at).into_iter().flatten().copied().filter(|(joint, _)| !off.contains(joint)).collect();
+        left.extend(kept.iter().map(|&(_, other)| other));
+        links.insert(at, kept);
+    }
+    let anchored = found.anchored.borrow().iter().copied().filter(|part| links.contains_key(part)).collect();
+    Component::new(links, anchored)
+}
+
+/// Stores a model's own pivot, which says `WorldPivot` whether it changed or not: at once, or in a batch in its turn among the parts'
+/// CFrame writes ([`move_roots`]), which is also the order its clients are told in. Roblox 0.751, a client and a server alike:
+/// tools/parity/probes/weld_model_moves_after.luau, loopback/weld_model_moves_told.luau.
+#[doc(hidden)]
+pub fn store_pivot(state: &mut State, reflection: &Reflection, hooks: &Hooks, model: InstanceId, pivot: Value) {
+    if state.joints.batch > 0 && !state.joints.batch_rooted {
+        let before = state.joints.batch_writes.len();
+        state.joints.batch_pivots.push((before, model, pivot));
+        return;
+    }
+    let (Some(stored), Some(said)) = (reflection.name_id("WorldPivotData"), reflection.name_id("WorldPivot")) else { return };
+    core::raw_set_unsignalled(state, reflection, hooks, model, stored, pivot);
+    core::fire_computed_changed(state, reflection, model, said);
+}
+
+/// Model:PivotTo, ScaleTo and the like start moving many parts: the CFrame writes from here wait for [`move_roots`], and nothing
+/// settles until [`end_batch`].
+#[doc(hidden)]
+pub fn begin_batch(state: &mut State, moves: Moves) {
+    if state.joints.batch == 0 {
+        state.joints.batch_moves = moves;
+    }
     state.joints.batch += 1;
 }
 
-/// The batch ends: each assembly it touched settles from its root, if the batch wrote it, else
-/// from its root moved as the first of its parts the batch wrote moved. The call (whose engine Luau
-/// prices itself) is charged each part carried and each joint between an assembly it wrote and
-/// another (cost.rs assembly_moved). Returns how many of the parts it wrote are in the assembly of
-/// another it wrote (a PivotTo's price: cost.rs PIVOT_CARRIED).
-pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> usize {
-    let joints = &mut state.joints;
-    joints.batch = joints.batch.saturating_sub(1);
-    if joints.batch > 0 {
-        return 0;
-    }
-    let written = std::mem::take(&mut joints.batch_parts);
-    let seeds = std::mem::take(&mut joints.batch_seeds);
-    let Some(setup) = setup_of(state) else { return 0 };
-    ensure_scanned(state, reflection, &setup);
-    let order: FxHashMap<InstanceId, usize> = written.iter().enumerate().map(|(index, &(part, _))| (part, index)).collect();
-    let mut visited: FxHashSet<InstanceId> = FxHashSet::default();
-    let (mut carried, mut between, mut joined) = (0usize, 0usize, 0usize);
-    for seed in written.iter().map(|&(part, _)| part).chain(seeds.iter().copied()) {
-        if visited.contains(&seed) || !state.joints.by_part.contains_key(&seed) || !is_part(state, reflection, &setup, seed) {
-            continue;
-        }
-        let Some(found) = component(state, reflection, &setup, seed) else {
-            visited.insert(seed);
-            continue;
-        };
-        let tree = assemblies_of(state, reflection, &setup, &found, seed, None, true);
-        for (index, assembly) in tree.list.iter().enumerate() {
-            visited.extend(assembly.nodes.iter().map(|node| node.part));
-            let first = assembly
-                .nodes
-                .iter()
-                .enumerate()
-                .filter_map(|(index, node)| order.get(&node.part).map(|&rank| (rank, index)))
-                .min();
-            if first.is_some() {
-                between += tree.across[index] as usize;
-            }
-            if assembly.nodes.len() < 2 {
-                continue;
-            }
-            joined += assembly.nodes.iter().filter(|node| order.contains_key(&node.part)).count().saturating_sub(1);
-            let anchor = match first {
-                Some(_) if order.contains_key(&assembly.nodes[0].part) => Anchor::Root,
-                Some((rank, index)) => Anchor::Moved(index, written[rank].1),
-                None => Anchor::Root,
-            };
-            // (nothing the batch wrote moved it: its joints changed)
-            if first.is_none() {
-                carried += settle(state, reflection, hooks, &setup, assembly, anchor, true);
-                continue;
-            }
-            // (each part it wrote but the root stands where its joint held it until it is read, unless they go along: unread.rs)
-            if !carries(state, assembly, anchor) {
-                for node in &assembly.nodes[1..] {
-                    if let Some(&rank) = order.get(&node.part) {
-                        unread::note(state, node.part, written[rank].1);
-                    }
-                }
-            }
-            carried += carry(state, reflection, hooks, &setup, assembly, anchor, true);
-        }
-        found.settled.set(true);
-        refresh_centres(state, &setup, &found);
-    }
-    let work = crate::cost::assembly_moved(carried, between);
-    if work > 0.0 {
-        state.sched.charge_priced(work);
-    }
-    super::broadphase::finish_touch_placement(state);
-    joined
+/// The Workspace or the WorldModel that `id` is in.
+#[doc(hidden)]
+pub fn world_around(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
+    let state = engine.state.borrow();
+    let setup = state.joints.setup.as_ref()?;
+    world_of(&state, &engine.reflection, setup, id)
 }
 
 /// What a list of UnjoinFromOutsiders or JoinToOutsiders lists ([`listed_parts`]): its parts in the order the list first reaches

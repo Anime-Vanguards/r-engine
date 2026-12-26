@@ -465,6 +465,15 @@ pub fn raw_set_unsignalled(
     changed
 }
 
+/// Changed, and what follows from it, for a property a write named and left as it is: the CFrame of a part its joints hold
+/// (world/joints.rs).
+#[doc(hidden)]
+pub fn say_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId) {
+    let held = state.dom.raw_get(id, name).cloned();
+    notify_changed_events(state, reflection, hooks, id, name, held.as_ref());
+    hooks.run_property_changed(state, id, name);
+}
+
 /// game.ItemChanged(object, descriptor): "Fires when a property of any object in the DataModel is changed" (DataModel's page), for an
 /// instance in the DataModel whose property changed, with the property's name, its Parent included (Studio 0.751, a client and a
 /// server: events_fired, a Folder's Name, the Workspace's Gravity twice, a Sound's Parent and its Playing). Nothing is looked at
@@ -537,6 +546,11 @@ pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: 
         }
         fire_changed(state, reflection, id, name);
         fire_changed_only(state, reflection, id, events.world_cframe);
+        return;
+    }
+    // (a part that a model's PivotTo or ScaleTo moves, or BulkMoveTo with FireCFrameChanged: world/joints.rs)
+    if state.joints.said_alone > 0 {
+        fire_changed(state, reflection, id, name);
         return;
     }
     // Derived views (Font of FontFace, Transparency of BackgroundTransparency, ...): those someone
@@ -990,7 +1004,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
     if !archivable(state, root) {
         return None;
     }
-    super::world::joints::unread::read_within(state, root);
+    super::world::joints::unread::read_within(state, reflection, root);
     let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
     let mut flags_seen = CopySeen::default();
     let result = copy_tree(state, reflection, root, &mut map, &mut flags_seen)?;
@@ -1003,7 +1017,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
 pub fn clone_alone(state: &mut State, reflection: &Reflection, original: InstanceId) -> Option<(InstanceId, Vec<(InstanceId, InstanceId)>)> {
     let mut map: Vec<(InstanceId, InstanceId)> = Vec::new();
     let mut flags_seen = CopySeen::default();
-    super::world::joints::unread::read_within(state, original);
+    super::world::joints::unread::read_within(state, reflection, original);
     let result = copy_one(state, reflection, original, &mut map, &mut flags_seen)?;
     copied(state, &map, &flags_seen);
     Some((result, map))

@@ -1435,7 +1435,14 @@ fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let Some((start, endpoint, bridge, due, count)) = work else { return Ok(()) };
     // (a client's moves while it takes its server's are the server's: services/tools.rs sends none of them back)
     bridge.receiving.set(true);
+    let client = endpoint.side == Side::Client;
+    if client {
+        crate::world::joints::unread::receiving(engine, true);
+    }
     let applied = apply_due(lua, engine, &endpoint, &bridge, due);
+    if client {
+        crate::world::joints::unread::receiving(engine, false);
+    }
     bridge.receiving.set(false);
     if endpoint.side == Side::Client {
         crate::services::tools::received(engine);

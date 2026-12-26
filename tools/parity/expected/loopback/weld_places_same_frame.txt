@@ -1,0 +1,142 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 140 of 140 lines all 3 sessions print alike; recording automation/paired/weld_places_same_frame/2026-12-24-224818-e90a87
+# captured: 2026-12-24
+server: Weld, stays 3.000
+server: Weld, in and out 13.000
+server: Weld, in and destroyed 13.000
+server: Weld, switched on and off 13.000
+server: Weld, in and Part1 cleared 13.000
+server: Weld, in and Part0 cleared 13.000
+server: Weld, in, read and out 3.000
+server: Weld, in, read and destroyed 3.000
+server: Weld, in, and out from a deferred thread 3.000
+server: Weld, in, and out after five waits 3.000
+server: Weld, in, C0 written and out 13.000
+server: Weld, in and out twice 13.000
+server: Weld, in, out and in 3.000
+server: Weld, in, and the part written before it goes out 46.000
+server: Motor6D, stays 3.000
+server: Motor6D, in and out 13.000
+server: Motor6D, in and destroyed 13.000
+server: Motor6D, switched on and off 13.000
+server: Motor6D, in and Part1 cleared 13.000
+server: Motor6D, in and Part0 cleared 13.000
+server: Motor6D, in, read and out 3.000
+server: Motor6D, in, read and destroyed 3.000
+server: Motor6D, in, and out from a deferred thread 3.000
+server: Motor6D, in, and out after five waits 3.000
+server: Motor6D, in, C0 written and out 13.000
+server: Motor6D, in and out twice 13.000
+server: Motor6D, in, out and in 3.000
+server: Motor6D, in, and the part written before it goes out 106.000
+server: moved: Weld, stays 3.000 60.000
+server: moved: Weld, in and out 13.000 50.000
+server: moved: Weld, in and destroyed 13.000 50.000
+server: moved: Weld, switched on and off 13.000 50.000
+server: moved: Weld, in and Part1 cleared 13.000 50.000
+server: moved: Weld, in and Part0 cleared 13.000 50.000
+server: moved: Weld, in, read and out 3.000 50.000
+server: moved: Weld, in, read and destroyed 3.000 50.000
+server: moved: Weld, in, and out from a deferred thread 3.000 50.000
+server: moved: Weld, in, and out after five waits 3.000 50.000
+server: moved: Weld, in, C0 written and out 13.000 50.000
+server: moved: Weld, in and out twice 13.000 50.000
+server: moved: Weld, in, out and in 3.000 60.000
+server: moved: Weld, in, and the part written before it goes out 46.000 50.000
+server: moved: Motor6D, stays 3.000 60.000
+server: moved: Motor6D, in and out 13.000 50.000
+server: moved: Motor6D, in and destroyed 13.000 50.000
+server: moved: Motor6D, switched on and off 13.000 50.000
+server: moved: Motor6D, in and Part1 cleared 13.000 50.000
+server: moved: Motor6D, in and Part0 cleared 13.000 50.000
+server: moved: Motor6D, in, read and out 3.000 50.000
+server: moved: Motor6D, in, read and destroyed 3.000 50.000
+server: moved: Motor6D, in, and out from a deferred thread 3.000 50.000
+server: moved: Motor6D, in, and out after five waits 3.000 50.000
+server: moved: Motor6D, in, C0 written and out 13.000 50.000
+server: moved: Motor6D, in and out twice 13.000 50.000
+server: moved: Motor6D, in, out and in 3.000 60.000
+server: moved: Motor6D, in, and the part written before it goes out 106.000 50.000
+client: before: Weld, stays 13.000
+client: before: Weld, in and out 13.000
+client: before: Weld, in and destroyed 13.000
+client: before: Weld, switched on and off 13.000
+client: before: Weld, in and Part1 cleared 13.000
+client: before: Weld, in and Part0 cleared 13.000
+client: before: Weld, in, read and out 13.000
+client: before: Weld, in, read and destroyed 13.000
+client: before: Weld, in, and out from a deferred thread 13.000
+client: before: Weld, in, and out after five waits 13.000
+client: before: Weld, in, C0 written and out 13.000
+client: before: Weld, in and out twice 13.000
+client: before: Weld, in, out and in 13.000
+client: before: Weld, in, and the part written before it goes out 13.000
+client: before: Motor6D, stays 13.000
+client: before: Motor6D, in and out 13.000
+client: before: Motor6D, in and destroyed 13.000
+client: before: Motor6D, switched on and off 13.000
+client: before: Motor6D, in and Part1 cleared 13.000
+client: before: Motor6D, in and Part0 cleared 13.000
+client: before: Motor6D, in, read and out 13.000
+client: before: Motor6D, in, read and destroyed 13.000
+client: before: Motor6D, in, and out from a deferred thread 13.000
+client: before: Motor6D, in, and out after five waits 13.000
+client: before: Motor6D, in, C0 written and out 13.000
+client: before: Motor6D, in and out twice 13.000
+client: before: Motor6D, in, out and in 13.000
+client: before: Motor6D, in, and the part written before it goes out 13.000
+client: Weld, stays 3.000 joint there: true
+client: Weld, in and out 13.000 joint there: false
+client: Weld, in and destroyed 13.000 joint there: false
+client: Weld, switched on and off 13.000 joint there: true
+client: Weld, in and Part1 cleared 13.000 joint there: true
+client: Weld, in and Part0 cleared 13.000 joint there: true
+client: Weld, in, read and out 3.000 joint there: false
+client: Weld, in, read and destroyed 3.000 joint there: false
+client: Weld, in, and out from a deferred thread 3.000 joint there: false
+client: Weld, in, and out after five waits 3.000 joint there: false
+client: Weld, in, C0 written and out 13.000 joint there: false
+client: Weld, in and out twice 13.000 joint there: false
+client: Weld, in, out and in 3.000 joint there: true
+client: Weld, in, and the part written before it goes out 46.000 joint there: false
+client: Motor6D, stays 3.000 joint there: true
+client: Motor6D, in and out 13.000 joint there: false
+client: Motor6D, in and destroyed 13.000 joint there: false
+client: Motor6D, switched on and off 13.000 joint there: true
+client: Motor6D, in and Part1 cleared 13.000 joint there: true
+client: Motor6D, in and Part0 cleared 13.000 joint there: true
+client: Motor6D, in, read and out 3.000 joint there: false
+client: Motor6D, in, read and destroyed 3.000 joint there: false
+client: Motor6D, in, and out from a deferred thread 3.000 joint there: false
+client: Motor6D, in, and out after five waits 3.000 joint there: false
+client: Motor6D, in, C0 written and out 13.000 joint there: false
+client: Motor6D, in and out twice 13.000 joint there: false
+client: Motor6D, in, out and in 3.000 joint there: true
+client: Motor6D, in, and the part written before it goes out 106.000 joint there: false
+client: moved: Weld, stays 3.000 60.000
+client: moved: Weld, in and out 13.000 50.000
+client: moved: Weld, in and destroyed 13.000 50.000
+client: moved: Weld, switched on and off 13.000 50.000
+client: moved: Weld, in and Part1 cleared 13.000 50.000
+client: moved: Weld, in and Part0 cleared 13.000 50.000
+client: moved: Weld, in, read and out 3.000 50.000
+client: moved: Weld, in, read and destroyed 3.000 50.000
+client: moved: Weld, in, and out from a deferred thread 3.000 50.000
+client: moved: Weld, in, and out after five waits 3.000 50.000
+client: moved: Weld, in, C0 written and out 13.000 50.000
+client: moved: Weld, in and out twice 13.000 50.000
+client: moved: Weld, in, out and in 3.000 60.000
+client: moved: Weld, in, and the part written before it goes out 46.000 50.000
+client: moved: Motor6D, stays 3.000 60.000
+client: moved: Motor6D, in and out 13.000 50.000
+client: moved: Motor6D, in and destroyed 13.000 50.000
+client: moved: Motor6D, switched on and off 13.000 50.000
+client: moved: Motor6D, in and Part1 cleared 13.000 50.000
+client: moved: Motor6D, in and Part0 cleared 13.000 50.000
+client: moved: Motor6D, in, read and out 3.000 50.000
+client: moved: Motor6D, in, read and destroyed 3.000 50.000
+client: moved: Motor6D, in, and out from a deferred thread 3.000 50.000
+client: moved: Motor6D, in, and out after five waits 3.000 50.000
+client: moved: Motor6D, in, C0 written and out 13.000 50.000
+client: moved: Motor6D, in and out twice 13.000 50.000
+client: moved: Motor6D, in, out and in 3.000 60.000
+client: moved: Motor6D, in, and the part written before it goes out 106.000 50.000

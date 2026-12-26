@@ -1,0 +1,408 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 406 of 406 lines all 3 sessions print alike; recording automation/paired/weld_writes_told/2026-12-25-010753-ed8578
+# captured: 2026-12-25
+client: Weld: A.CFrame said A moved
+client: Weld: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: A.Position said A moved
+client: Weld: A.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: A.Orientation said A moved
+client: Weld: A.Orientation stands 0 0 turned 90 | 6 0 turned 90 | 12 0 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: A:PivotTo said A moved
+client: Weld: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.CFrame said A moved
+client: Weld: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.CFrame turned said A moved
+client: Weld: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.Position said nothing
+client: Weld: B.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.Orientation said nothing
+client: Weld: B.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.Rotation said nothing
+client: Weld: B.Rotation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.Position as it is said nothing
+client: Weld: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B:PivotTo said A moved
+client: Weld: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: C.CFrame said A moved
+client: Weld: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: C.Position said nothing
+client: Weld: C.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: C.Orientation said nothing
+client: Weld: C.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.Position, B.CFrame said A moved
+client: Weld: B.Position, B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: B.CFrame, B.Position said A moved
+client: Weld: B.CFrame, B.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk A said A moved
+client: Weld: bulk A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk B said nothing
+client: Weld: bulk B stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk B, CFrame only said nothing
+client: Weld: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk C said nothing
+client: Weld: bulk C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk A B said A moved
+client: Weld: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk B A said B moved, A moved
+client: Weld: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk A B C said A moved
+client: Weld: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: bulk B C said nothing
+client: Weld: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: model:PivotTo said A moved
+client: Weld: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: model:TranslateBy said A moved
+client: Weld: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: model:MoveTo said A moved
+client: Weld: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Weld: J1.C0 said J1 C0
+client: Weld: J1.C0 stands 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+client: Weld: J1.C1 said J1 C1
+client: Weld: J1.C1 stands 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+client: loose Weld: A.CFrame said A moved
+client: loose Weld: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: A.Position said A moved
+client: loose Weld: A.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: A.Orientation said A moved
+client: loose Weld: A.Orientation stands 0 0 turned 90 | 6 0 turned 90 | 12 0 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: A:PivotTo said A moved
+client: loose Weld: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.CFrame said A moved
+client: loose Weld: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.CFrame turned said A moved
+client: loose Weld: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.Position said nothing
+client: loose Weld: B.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.Orientation said nothing
+client: loose Weld: B.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.Rotation said nothing
+client: loose Weld: B.Rotation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.Position as it is said nothing
+client: loose Weld: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B:PivotTo said A moved
+client: loose Weld: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: C.CFrame said A moved
+client: loose Weld: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: C.Position said nothing
+client: loose Weld: C.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: C.Orientation said nothing
+client: loose Weld: C.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.Position, B.CFrame said A moved
+client: loose Weld: B.Position, B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: B.CFrame, B.Position said A moved
+client: loose Weld: B.CFrame, B.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk A said A moved
+client: loose Weld: bulk A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk B said nothing
+client: loose Weld: bulk B stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk B, CFrame only said nothing
+client: loose Weld: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk C said nothing
+client: loose Weld: bulk C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk A B said A moved
+client: loose Weld: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk B A said B moved, A moved
+client: loose Weld: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk A B C said A moved
+client: loose Weld: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: bulk B C said nothing
+client: loose Weld: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: model:PivotTo said A moved
+client: loose Weld: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: model:TranslateBy said A moved
+client: loose Weld: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: model:MoveTo said A moved
+client: loose Weld: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: loose Weld: J1.C0 said J1 C0
+client: loose Weld: J1.C0 stands 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+client: loose Weld: J1.C1 said J1 C1
+client: loose Weld: J1.C1 stands 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+client: Weld from below: A.CFrame said A moved
+client: Weld from below: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: A.Position said A moved
+client: Weld from below: A.Position stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: A.Orientation said A moved
+client: Weld from below: A.Orientation stands 0 0 turned 90 | 6 0 turned 90 | 12 0 turned 90 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: A:PivotTo said A moved
+client: Weld from below: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.CFrame said A moved
+client: Weld from below: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.CFrame turned said A moved
+client: Weld from below: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.Position said nothing
+client: Weld from below: B.Position stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.Orientation said nothing
+client: Weld from below: B.Orientation stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.Rotation said nothing
+client: Weld from below: B.Rotation stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.Position as it is said nothing
+client: Weld from below: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B:PivotTo said A moved
+client: Weld from below: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: C.CFrame said A moved
+client: Weld from below: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: C.Position said nothing
+client: Weld from below: C.Position stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: C.Orientation said nothing
+client: Weld from below: C.Orientation stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.Position, B.CFrame said A moved
+client: Weld from below: B.Position, B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: B.CFrame, B.Position said A moved
+client: Weld from below: B.CFrame, B.Position stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk A said A moved
+client: Weld from below: bulk A stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk B said nothing
+client: Weld from below: bulk B stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk B, CFrame only said nothing
+client: Weld from below: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk C said nothing
+client: Weld from below: bulk C stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk A B said A moved
+client: Weld from below: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk B A said B moved, A moved
+client: Weld from below: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk A B C said A moved
+client: Weld from below: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: bulk B C said nothing
+client: Weld from below: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: model:PivotTo said A moved
+client: Weld from below: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: model:TranslateBy said A moved
+client: Weld from below: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: model:MoveTo said A moved
+client: Weld from below: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 -6 / 0 0 | 0 -6 / 0 0
+client: Weld from below: J1.C0 said J1 C0
+client: Weld from below: J1.C0 stands 0 0 | 0 2 | 0 8 joints 0 -2 / 0 0 | 0 -6 / 0 0
+client: Weld from below: J1.C1 said J1 C1
+client: Weld from below: J1.C1 stands 0 0 | 0 10 | 0 16 joints 0 -6 / 0 4 | 0 -6 / 0 0
+client: Motor6D: A.CFrame said A moved
+client: Motor6D: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: A.Position said A moved
+client: Motor6D: A.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: A.Orientation said A moved
+client: Motor6D: A.Orientation stands 0 0 turned 90 | 6 0 turned 90 | 12 0 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: A:PivotTo said A moved
+client: Motor6D: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.CFrame said A moved
+client: Motor6D: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.CFrame turned said A moved
+client: Motor6D: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.Position said nothing
+client: Motor6D: B.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.Orientation said nothing
+client: Motor6D: B.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.Rotation said nothing
+client: Motor6D: B.Rotation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.Position as it is said nothing
+client: Motor6D: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B:PivotTo said A moved
+client: Motor6D: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: C.CFrame said A moved
+client: Motor6D: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: C.Position said nothing
+client: Motor6D: C.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: C.Orientation said nothing
+client: Motor6D: C.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.Position, B.CFrame said A moved
+client: Motor6D: B.Position, B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: B.CFrame, B.Position said A moved
+client: Motor6D: B.CFrame, B.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk A said A moved
+client: Motor6D: bulk A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk B said nothing
+client: Motor6D: bulk B stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk B, CFrame only said nothing
+client: Motor6D: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk C said nothing
+client: Motor6D: bulk C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk A B said A moved
+client: Motor6D: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk B A said B moved, A moved
+client: Motor6D: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk A B C said A moved
+client: Motor6D: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: bulk B C said nothing
+client: Motor6D: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: model:PivotTo said A moved
+client: Motor6D: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: model:TranslateBy said A moved
+client: Motor6D: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: model:MoveTo said A moved
+client: Motor6D: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0 | 0 6 / 0 0
+client: Motor6D: J1.C0 said J1 C0
+client: Motor6D: J1.C0 stands 0 0 | 0 10 | 0 16 joints 0 10 / 0 0 | 0 6 / 0 0
+client: Motor6D: J1.C1 said J1 C1
+client: Motor6D: J1.C1 stands 0 0 | 0 2 | 0 8 joints 0 6 / 0 4 | 0 6 / 0 0
+client: WeldConstraint: A.CFrame said A moved
+client: WeldConstraint: A.CFrame stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: A.Position said A moved
+client: WeldConstraint: A.Position stands 0 4 | 0 6 | 0 12 joints 
+client: WeldConstraint: A.Orientation said A moved
+client: WeldConstraint: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12 joints 
+client: WeldConstraint: A:PivotTo said A moved
+client: WeldConstraint: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: B.CFrame said A moved
+client: WeldConstraint: B.CFrame stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: B.CFrame turned said A moved
+client: WeldConstraint: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 
+client: WeldConstraint: B.Position said B moved
+client: WeldConstraint: B.Position stands 0 0 | 0 10 | 0 12 joints 
+client: WeldConstraint: B.Orientation said B moved
+client: WeldConstraint: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12 joints 
+client: WeldConstraint: B.Rotation said B moved
+client: WeldConstraint: B.Rotation stands 0 0 | 0 6 turned 90 | 0 12 joints 
+client: WeldConstraint: B.Position as it is said nothing
+client: WeldConstraint: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: B:PivotTo said A moved
+client: WeldConstraint: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: C.CFrame said A moved
+client: WeldConstraint: C.CFrame stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: C.Position said C moved
+client: WeldConstraint: C.Position stands 0 0 | 0 6 | 0 16 joints 
+client: WeldConstraint: C.Orientation said C moved
+client: WeldConstraint: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90 joints 
+client: WeldConstraint: B.Position, B.CFrame said B moved, A moved
+client: WeldConstraint: B.Position, B.CFrame stands 0 4 | 0 14 | 0 16 joints 
+client: WeldConstraint: B.CFrame, B.Position said A moved, B moved
+client: WeldConstraint: B.CFrame, B.Position stands 0 4 | 0 14 | 0 16 joints 
+client: WeldConstraint: bulk A said A moved
+client: WeldConstraint: bulk A stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: bulk B said nothing
+client: WeldConstraint: bulk B stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: bulk B, CFrame only said nothing
+client: WeldConstraint: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: bulk C said nothing
+client: WeldConstraint: bulk C stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: bulk A B said A moved
+client: WeldConstraint: bulk A B stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: bulk B A said B moved, A moved
+client: WeldConstraint: bulk B A stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: bulk A B C said A moved
+client: WeldConstraint: bulk A B C stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: bulk B C said nothing
+client: WeldConstraint: bulk B C stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: model:PivotTo said A moved
+client: WeldConstraint: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: model:TranslateBy said A moved
+client: WeldConstraint: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: model:MoveTo said A moved
+client: WeldConstraint: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 
+client: WeldConstraint: J1.C0 said nothing
+client: WeldConstraint: J1.C0 stands 0 0 | 0 6 | 0 12 joints 
+client: WeldConstraint: J1.C1 said nothing
+client: WeldConstraint: J1.C1 stands 0 0 | 0 6 | 0 12 joints 
+client: Weld, WeldConstraint: A.CFrame said A moved
+client: Weld, WeldConstraint: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: A.Position said A moved
+client: Weld, WeldConstraint: A.Position stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: A.Orientation said A moved
+client: Weld, WeldConstraint: A.Orientation stands 0 0 turned 90 | 6 0 turned 90 | 12 0 turned 90 joints 0 6 / 0 0
+client: Weld, WeldConstraint: A:PivotTo said A moved
+client: Weld, WeldConstraint: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.CFrame said A moved
+client: Weld, WeldConstraint: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.CFrame turned said A moved
+client: Weld, WeldConstraint: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.Position said nothing
+client: Weld, WeldConstraint: B.Position stands 0 0 | 0 6 | 0 8 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.Orientation said nothing
+client: Weld, WeldConstraint: B.Orientation stands 0 0 | 0 6 | -6 6 turned -90 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.Rotation said nothing
+client: Weld, WeldConstraint: B.Rotation stands 0 0 | 0 6 | -6 6 turned -90 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.Position as it is said nothing
+client: Weld, WeldConstraint: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B:PivotTo said A moved
+client: Weld, WeldConstraint: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: C.CFrame said A moved
+client: Weld, WeldConstraint: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: C.Position said C moved
+client: Weld, WeldConstraint: C.Position stands 0 0 | 0 6 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: C.Orientation said C moved
+client: Weld, WeldConstraint: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.Position, B.CFrame said A moved
+client: Weld, WeldConstraint: B.Position, B.CFrame stands 0 4 | 0 10 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: B.CFrame, B.Position said A moved
+client: Weld, WeldConstraint: B.CFrame, B.Position stands 0 4 | 0 10 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk A said A moved
+client: Weld, WeldConstraint: bulk A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk B said nothing
+client: Weld, WeldConstraint: bulk B stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk B, CFrame only said nothing
+client: Weld, WeldConstraint: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk C said nothing
+client: Weld, WeldConstraint: bulk C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk A B said A moved
+client: Weld, WeldConstraint: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk B A said B moved, A moved
+client: Weld, WeldConstraint: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk A B C said A moved
+client: Weld, WeldConstraint: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: bulk B C said nothing
+client: Weld, WeldConstraint: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: Weld, WeldConstraint: model:PivotTo said A moved
+client: Weld, WeldConstraint: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: model:TranslateBy said A moved
+client: Weld, WeldConstraint: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: model:MoveTo said A moved
+client: Weld, WeldConstraint: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: Weld, WeldConstraint: J1.C0 said J1 C0
+client: Weld, WeldConstraint: J1.C0 stands 0 0 | 0 10 | 0 16 joints 0 10 / 0 0
+client: Weld, WeldConstraint: J1.C1 said J1 C1
+client: Weld, WeldConstraint: J1.C1 stands 0 0 | 0 2 | 0 8 joints 0 6 / 0 4
+client: WeldConstraint, Weld: A.CFrame said A moved
+client: WeldConstraint, Weld: A.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: A.Position said A moved
+client: WeldConstraint, Weld: A.Position stands 0 4 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: A.Orientation said A moved
+client: WeldConstraint, Weld: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: A:PivotTo said A moved
+client: WeldConstraint, Weld: A:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.CFrame said A moved
+client: WeldConstraint, Weld: B.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.CFrame turned said A moved
+client: WeldConstraint, Weld: B.CFrame turned stands -6 6 turned 90 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.Position said nothing
+client: WeldConstraint, Weld: B.Position stands 0 0 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.Orientation said nothing
+client: WeldConstraint, Weld: B.Orientation stands 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.Rotation said nothing
+client: WeldConstraint, Weld: B.Rotation stands 0 0 | 0 6 turned 90 | 6 6 turned 90 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.Position as it is said nothing
+client: WeldConstraint, Weld: B.Position as it is stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B:PivotTo said A moved
+client: WeldConstraint, Weld: B:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: C.CFrame said A moved
+client: WeldConstraint, Weld: C.CFrame stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: C.Position said nothing
+client: WeldConstraint, Weld: C.Position stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: C.Orientation said nothing
+client: WeldConstraint, Weld: C.Orientation stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.Position, B.CFrame said A moved
+client: WeldConstraint, Weld: B.Position, B.CFrame stands 0 4 | 0 14 | 0 20 joints 0 6 / 0 0
+client: WeldConstraint, Weld: B.CFrame, B.Position said A moved
+client: WeldConstraint, Weld: B.CFrame, B.Position stands 0 4 | 0 14 | 0 20 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk A said A moved
+client: WeldConstraint, Weld: bulk A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk B said nothing
+client: WeldConstraint, Weld: bulk B stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk B, CFrame only said nothing
+client: WeldConstraint, Weld: bulk B, CFrame only stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk C said nothing
+client: WeldConstraint, Weld: bulk C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk A B said A moved
+client: WeldConstraint, Weld: bulk A B stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk B A said B moved, A moved
+client: WeldConstraint, Weld: bulk B A stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk A B C said A moved
+client: WeldConstraint, Weld: bulk A B C stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: bulk B C said nothing
+client: WeldConstraint, Weld: bulk B C stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: model:PivotTo said A moved
+client: WeldConstraint, Weld: model:PivotTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: model:TranslateBy said A moved
+client: WeldConstraint, Weld: model:TranslateBy stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: model:MoveTo said A moved
+client: WeldConstraint, Weld: model:MoveTo stands 0 4 | 0 10 | 0 16 joints 0 6 / 0 0
+client: WeldConstraint, Weld: J1.C0 said nothing
+client: WeldConstraint, Weld: J1.C0 stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0
+client: WeldConstraint, Weld: J1.C1 said nothing
+client: WeldConstraint, Weld: J1.C1 stands 0 0 | 0 6 | 0 12 joints 0 6 / 0 0

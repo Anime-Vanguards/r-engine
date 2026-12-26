@@ -40,7 +40,7 @@ fn every_field_reads_back() {
             "kind": "phone",
             "inputs": { "keyboard": true, "mouse": false, "touch": true, "gamepad": false, "accelerometer": true, "gyroscope": true, "vr": false },
             "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12,
-            "editableMemoryBytes": 83886080
+            "editableMemoryBytes": 83886080, "draws": false
         },
         "settings": { "preferredTextSize": "Large", "preferredTransparency": 0.5, "reducedMotion": true, "savedQualityLevel": "QualityLevel3", "cameraYInverted": true, "computerCameraMovementMode": "Orbital", "controlMode": "MouseLockSwitch" },
         "localization": { "localeId": "de-de", "robloxLocaleId": "de-de", "systemLocaleId": "de-de", "countryRegion": "DE" },

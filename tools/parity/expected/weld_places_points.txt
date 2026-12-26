@@ -1,0 +1,25 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 23 of 29 lines all 2 sessions print alike; recording automation/client/weld_places_points/2026-12-25-150401-8e4fba
+# captured: 2026-12-25
+joined at Heartbeat, moved and off at the next a binding: A 100 B 13
+joined at Heartbeat, moved and off at the next RenderStepped: A 100 B 13
+joined at PreSimulation, moved and off at the next a binding: A 100 B 103
+joined at PreSimulation, moved and off at the next RenderStepped: A 100 B 103
+joined at PreAnimation, moved and off at the next a binding: A 100 B 103
+joined at PreAnimation, moved and off at the next RenderStepped: A 100 B 103
+joined at a binding, moved and off in a thread it defers: A 100 B 13
+joined at RenderStepped, moved and off in a thread it defers: A 100 B 13
+joined at PreRender, moved and off in a thread it defers: A 100 B 13
+joined at PreAnimation, moved and off in a thread it defers: A 100 B 13
+joined at Stepped, moved and off in a thread it defers: A 100 B 13
+joined at PreSimulation, moved and off in a thread it defers: A 100 B 13
+joined at PostSimulation, moved and off in a thread it defers: A 100 B 13
+joined at a wait, moved and off in a thread it defers: A 100 B 13
+joined at Heartbeat, moved and off in a thread it defers: A 100 B 13
+joined at a binding, moved and off at RenderStepped: A 100 B 13
+joined at a binding, moved and off at PreRender: A 100 B 13
+joined at RenderStepped, moved and off at PreRender of the same step: A 100 B 13
+joined at Stepped, moved and off at PreSimulation of the same step: A 100 B 13
+joined at a binding, moved and off at a later binding of the same step: A 100 B 13
+joined at a binding, moved and off in a thread that a deferred thread defers: A 100 B 13
+joined in a thread that PreAnimation defers, moved and off at Stepped: A 100 B 103
+joined in a thread that PreAnimation defers, moved and off at PreSimulation: A 100 B 103

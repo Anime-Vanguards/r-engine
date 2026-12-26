@@ -630,12 +630,30 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
-    // Model:PivotTo / ScaleTo: many part moves as one step (world::joints batches)
+    // Model:PivotTo, ScaleTo and the like: many part moves as one step, of a kind (world::joints Moves)
     let e = engine.clone();
     r.set(
         "BeginMoves",
+        super::lua_fn(lua, move |_, kind: Option<String>| {
+            use crate::world::joints::Moves;
+            let moves = match kind.as_deref() {
+                Some("part") => Moves::Part,
+                Some("each") => Moves::Each,
+                Some("to") => Moves::To,
+                Some("roots") => Moves::Roots,
+                _ => Moves::Model,
+            };
+            crate::world::joints::begin_batch(&mut e.state.borrow_mut(), moves);
+            Ok(())
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "MoveRoots",
         super::lua_fn(lua, move |_, ()| {
-            crate::world::joints::begin_batch(&mut e.state.borrow_mut());
+            let hooks = e.hooks.borrow();
+            let mut state = e.state.borrow_mut();
+            crate::world::joints::move_roots(&mut state, &e.reflection, &hooks);
             Ok(())
         })?,
     )?;
@@ -660,13 +678,50 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     scale_to::install(lua, engine, &r)?;
+    // Model:MoveTo's model leaves the parts outside it before it moves (world::joints unjoin_to_move)
+    let e = engine.clone();
+    r.set(
+        "UnjoinToMove",
+        super::lua_fn(lua, move |_, model: LuaValue| {
+            crate::world::joints::unjoin_to_move(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("UnjoinToMove failed"))
+        })?,
+    )?;
+    // Model:move's model is joined to what it touches once it has moved (world::joints join_moved)
+    let e = engine.clone();
+    r.set(
+        "JoinMoved",
+        super::lua_fn(lua, move |_, model: LuaValue| {
+            crate::world::joints::join_moved(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("JoinMoved failed"))
+        })?,
+    )?;
+    // A model's own pivot, and its Changed (world::joints store_pivot)
+    let e = engine.clone();
+    r.set(
+        "StorePivot",
+        super::lua_fn(lua, move |_, (model, pivot): (LuaValue, LuaValue)| {
+            let (model, pivot) = (instance_of(&model)?, convert::from_lua(&pivot));
+            let hooks = e.hooks.borrow();
+            crate::world::joints::store_pivot(&mut e.state.borrow_mut(), &e.reflection, &hooks, model, pivot);
+            Ok(())
+        })?,
+    )?;
     // (every part of a model is read: world/joints/unread.rs)
     let e = engine.clone();
     r.set(
         "ReadPlaces",
         super::lua_fn(lua, move |_, model: LuaValue| {
             if let Some(model) = super::instance_id(&model) {
-                crate::world::joints::unread::read_within(&mut e.state.borrow_mut(), model);
+                crate::world::joints::unread::read_within(&mut e.state.borrow_mut(), &e.reflection, model);
+            }
+            Ok(())
+        })?,
+    )?;
+    let e = engine.clone();
+    r.set(
+        "ReadPivot",
+        super::lua_fn(lua, move |_, model: LuaValue| {
+            if let Some(model) = super::instance_id(&model) {
+                crate::world::model_bounds::read_pivot(&e, model);
             }
             Ok(())
         })?,

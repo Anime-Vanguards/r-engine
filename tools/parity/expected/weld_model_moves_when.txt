@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 31 of 31 lines all 2 sessions print alike; recording automation/client/weld_model_moves_when/2026-12-25-034119-352256
+# captured: 2026-12-25
+alone 1 | PreRender | at once false, told false
+alone 1 | PreAnimation | at once false, told false
+alone 1 | PreSimulation | at once false, told false
+alone 1 | PostSimulation | at once false, told false
+alone 1 | Heartbeat | at once false, told false
+alone 2 | PreRender | at once false, told false
+alone 2 | PreAnimation | at once false, told false
+alone 2 | PreSimulation | at once false, told false
+alone 2 | PostSimulation | at once false, told false
+alone 2 | Heartbeat | at once false, told false
+can't collide | Heartbeat | at once false, told false
+free | Heartbeat | at once false, told false
+free, can't collide | Heartbeat | at once false, told false
+ten | Heartbeat | at once false, told false
+two hundred | Heartbeat | at once false, told false
+two hundred that can't collide | Heartbeat | at once false, told false
+twice | Heartbeat | at once false, told false
+then PivotTo | Heartbeat | at once false, told false
+then the held part's Position | Heartbeat | at once true, told true, told true
+then the held part's CFrame | Heartbeat | at once false, told false
+then the outer part's Position | Heartbeat | at once true, told true, told true
+then switched on | Heartbeat | at once true, told true, told true
+then switched off | Heartbeat | at once false, told false
+then switched on and off | Heartbeat | at once false, told false, told false, told false
+then out of the world and back | Heartbeat | at once false, told false
+then the model out of the world and back | Heartbeat | at once false, told false
+then another Part1 | Heartbeat | at once false, told false
+then move | Heartbeat | at once true, told true, told true
+then MakeJoints | Heartbeat | at once true, told true, told true
+then the held part's MakeJoints | Heartbeat | at once true, told true, told true
+then BreakJoints | Heartbeat | at once false, told false

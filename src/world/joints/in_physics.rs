@@ -135,6 +135,41 @@ impl JointsInPhysics for Joints {
     }
 }
 
+/// Methods of `Side` that need what only this crate and those above it have
+pub(crate) trait SideInPhysics: ::core::marker::Sized {
+    /// Its best ranked part ([`ranks_better`] over its parts, whether or not one is anchored: kept in a kept component's `ranked`
+    /// once worked out); None when a rank is not a number.
+    fn best(&self, state: &State, reflection: &Reflection, setup: &Setup) -> Option<InstanceId>;
+}
+
+impl SideInPhysics for Side {
+    fn best(&self, state: &State, reflection: &Reflection, setup: &Setup) -> Option<InstanceId> {
+        let best_of = |parts: &mut dyn Iterator<Item = InstanceId>| {
+            let mut best = parts.next()?;
+            (!root_rank(state, reflection, setup, best).2.is_nan()).then_some(())?;
+            for part in parts {
+                if ranks_better(state, reflection, setup, best, part)? {
+                    best = part;
+                }
+            }
+            Some(best)
+        };
+        match self {
+            Side::Kept(found) => {
+                if let Some(best) = found.ranked.get() {
+                    return Some(best);
+                }
+                let mut parts = found.links.borrow().keys().copied().collect::<Vec<_>>().into_iter();
+                let best = best_of(&mut parts)?;
+                found.ranked.set(Some(best));
+                Some(best)
+            }
+            Side::Walked(walked) => best_of(&mut walked.parts.iter().copied()),
+            Side::Lone(part) => best_of(&mut std::iter::once(*part)),
+        }
+    }
+}
+
 /// Methods of `TakenOut` that need what only this crate and those above it have
 pub(crate) trait TakenOutInPhysics: ::core::marker::Sized {
     /// Takes the active joints of `part` out of their parts' lists, the last named first (it is in no world now).

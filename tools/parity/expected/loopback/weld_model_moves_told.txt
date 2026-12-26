@@ -1,0 +1,178 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 176 of 176 lines all 3 sessions print alike; recording automation/paired/weld_model_moves_told/2026-12-25-040212-614d62
+# captured: 2026-12-25
+client: Weld: PivotTo said Inner WorldPivot, A moved, M WorldPivot
+client: Weld: PivotTo stands 4 | 10 | 16 | J1 true true in | J2 true true in | M 13 | Inner 16
+client: Weld: PivotTo as it is said Inner WorldPivot, M WorldPivot
+client: Weld: PivotTo as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: TranslateBy said nothing
+client: Weld: TranslateBy stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: ScaleTo said Inner WorldPivot, J2 C0, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass
+client: Weld: ScaleTo stands 0 | 6 | 15 | J1 true true in | J2 true true in | M 10.5 | Inner 13.5
+client: Weld: ScaleTo as it is said Inner WorldPivot
+client: Weld: ScaleTo as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: SetPrimaryPartCFrame said M PrimaryPart, Inner WorldPivot, M WorldPivot
+client: Weld: SetPrimaryPartCFrame stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 6 | Inner 16
+client: Weld: WorldPivot said M WorldPivot
+client: Weld: WorldPivot stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 13 | Inner 12
+client: Weld: WorldPivot as it is said M WorldPivot
+client: Weld: WorldPivot as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: move said J1 Parent, C moved, M WorldPivot, Inner WorldPivot
+client: Weld: move stands 0 | 10 | 16 | J1 true false out | J2 true true in | M 17 | Inner 20
+client: Weld: MoveTo as it is said J1 Parent, M WorldPivot, Inner WorldPivot
+client: Weld: MoveTo as it is stands 0 | 6 | 12 | J1 true false out | J2 true true in | M 9 | Inner 12
+client: Weld: MoveTo said J1 Parent, C moved, M WorldPivot, Inner WorldPivot
+client: Weld: MoveTo stands 0 | 10 | 16 | J1 true false out | J2 true true in | M 17 | Inner 20
+client: WeldConstraint: PivotTo said Inner WorldPivot, A moved, M WorldPivot
+client: WeldConstraint: PivotTo stands 4 | 10 | 16 | J1 true true in | J2 true true in | M 13 | Inner 16
+client: WeldConstraint: PivotTo as it is said Inner WorldPivot, M WorldPivot
+client: WeldConstraint: PivotTo as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: TranslateBy said nothing
+client: WeldConstraint: TranslateBy stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: ScaleTo said Inner WorldPivot, J2 C0, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass
+client: WeldConstraint: ScaleTo stands 0 | 6 | 15 | J1 true true in | J2 true true in | M 10.5 | Inner 13.5
+client: WeldConstraint: ScaleTo as it is said Inner WorldPivot
+client: WeldConstraint: ScaleTo as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: SetPrimaryPartCFrame said M PrimaryPart, Inner WorldPivot, M WorldPivot
+client: WeldConstraint: SetPrimaryPartCFrame stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 6 | Inner 16
+client: WeldConstraint: WorldPivot said M WorldPivot
+client: WeldConstraint: WorldPivot stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 13 | Inner 12
+client: WeldConstraint: WorldPivot as it is said M WorldPivot
+client: WeldConstraint: WorldPivot as it is stands 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: move said C moved, B moved, M WorldPivot, Inner WorldPivot
+client: WeldConstraint: move stands 0 | 10 | 16 | J1 true true in | J2 true true in | M 17 | Inner 20
+client: WeldConstraint: MoveTo as it is said J1 Enabled, M WorldPivot, Inner WorldPivot
+client: WeldConstraint: MoveTo as it is stands 0 | 6 | 12 | J1 false false in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: MoveTo said J1 Enabled, C moved, M WorldPivot, Inner WorldPivot
+client: WeldConstraint: MoveTo stands 0 | 10 | 16 | J1 false false in | J2 true true in | M 17 | Inner 20
+client: WeldConstraint, anchored: PivotTo said Inner WorldPivot, C moved, B moved, M WorldPivot
+client: WeldConstraint, anchored: PivotTo stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: WeldConstraint, anchored: PivotTo as it is said Inner WorldPivot, M WorldPivot
+client: WeldConstraint, anchored: PivotTo as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: TranslateBy said C moved, B moved
+client: WeldConstraint, anchored: TranslateBy stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: WeldConstraint, anchored: ScaleTo said Inner WorldPivot, C moved, B moved, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass
+client: WeldConstraint, anchored: ScaleTo stands 0 | 4.5 | 13.5 | J1 true false in | J2 true false in | M 9 | Inner 13.5
+client: WeldConstraint, anchored: ScaleTo as it is said Inner WorldPivot
+client: WeldConstraint, anchored: ScaleTo as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: SetPrimaryPartCFrame said M PrimaryPart, Inner WorldPivot, C moved, B moved, M WorldPivot
+client: WeldConstraint, anchored: SetPrimaryPartCFrame stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 10 | Inner 16
+client: WeldConstraint, anchored: WorldPivot said M WorldPivot
+client: WeldConstraint, anchored: WorldPivot stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 13 | Inner 12
+client: WeldConstraint, anchored: WorldPivot as it is said M WorldPivot
+client: WeldConstraint, anchored: WorldPivot as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: move said C moved, B moved, M WorldPivot, Inner WorldPivot
+client: WeldConstraint, anchored: move stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 17 | Inner 20
+client: WeldConstraint, anchored: MoveTo as it is said J1 Enabled, M WorldPivot, Inner WorldPivot
+client: WeldConstraint, anchored: MoveTo as it is stands 0 | 6 | 12 | J1 false false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: MoveTo said J1 Enabled, C moved, B moved, M WorldPivot, Inner WorldPivot
+client: WeldConstraint, anchored: MoveTo stands 0 | 10 | 16 | J1 false false in | J2 true false in | M 17 | Inner 20
+client: Weld, anchored: PivotTo said Inner WorldPivot, C moved, B moved, M WorldPivot
+client: Weld, anchored: PivotTo stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: Weld, anchored: PivotTo as it is said Inner WorldPivot, M WorldPivot
+client: Weld, anchored: PivotTo as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: TranslateBy said C moved, B moved
+client: Weld, anchored: TranslateBy stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: Weld, anchored: ScaleTo said Inner WorldPivot, C moved, B moved, C Size, C AssemblyMass, C Mass, B Size, B AssemblyMass, B Mass
+client: Weld, anchored: ScaleTo stands 0 | 4.5 | 13.5 | J1 true false in | J2 true false in | M 9 | Inner 13.5
+client: Weld, anchored: ScaleTo as it is said Inner WorldPivot
+client: Weld, anchored: ScaleTo as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: SetPrimaryPartCFrame said M PrimaryPart, Inner WorldPivot, C moved, B moved, M WorldPivot
+client: Weld, anchored: SetPrimaryPartCFrame stands 0 | 10 | 16 | J1 true false in | J2 true false in | M 10 | Inner 16
+client: Weld, anchored: WorldPivot said M WorldPivot
+client: Weld, anchored: WorldPivot stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 13 | Inner 12
+client: Weld, anchored: WorldPivot as it is said M WorldPivot
+client: Weld, anchored: WorldPivot as it is stands 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: move said J1 Parent, C moved, B moved, M WorldPivot, Inner WorldPivot
+client: Weld, anchored: move stands 0 | 10 | 16 | J1 true false out | J2 true false in | M 17 | Inner 20
+client: Weld, anchored: MoveTo as it is said J1 Parent, M WorldPivot, Inner WorldPivot
+client: Weld, anchored: MoveTo as it is stands 0 | 6 | 12 | J1 true false out | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: MoveTo said J1 Parent, C moved, B moved, M WorldPivot, Inner WorldPivot
+client: Weld, anchored: MoveTo stands 0 | 10 | 16 | J1 true false out | J2 true false in | M 17 | Inner 20
+client: Weld: PivotTo after another part's Position, said nothing | 4 | 10 | 16 | J1 true true in | J2 true true in | M 13 | Inner 16
+client: Weld: PivotTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: TranslateBy after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: ScaleTo after another part's Position, said nothing | 0 | 6 | 15 | J1 true true in | J2 true true in | M 10.5 | Inner 13.5
+client: Weld: ScaleTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: SetPrimaryPartCFrame after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 6 | Inner 16
+client: Weld: WorldPivot after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 13 | Inner 12
+client: Weld: WorldPivot as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: Weld: move after another part's Position, said nothing | 0 | 10 | 16 | J1 true false out | J2 true true in | M 17 | Inner 20
+client: Weld: MoveTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false out | J2 true true in | M 9 | Inner 12
+client: Weld: MoveTo after another part's Position, said nothing | 0 | 10 | 16 | J1 true false out | J2 true true in | M 17 | Inner 20
+client: WeldConstraint: PivotTo after another part's Position, said nothing | 4 | 10 | 16 | J1 true true in | J2 true true in | M 13 | Inner 16
+client: WeldConstraint: PivotTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: TranslateBy after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: ScaleTo after another part's Position, said nothing | 0 | 6 | 15 | J1 true true in | J2 true true in | M 10.5 | Inner 13.5
+client: WeldConstraint: ScaleTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: SetPrimaryPartCFrame after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 6 | Inner 16
+client: WeldConstraint: WorldPivot after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 13 | Inner 12
+client: WeldConstraint: WorldPivot as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: move after another part's Position, said nothing | 0 | 10 | 16 | J1 true true in | J2 true true in | M 17 | Inner 20
+client: WeldConstraint: MoveTo as it is after another part's Position, said J1 Enabled | 0 | 6 | 12 | J1 true true in | J2 true true in | M 9 | Inner 12
+client: WeldConstraint: MoveTo after another part's Position, said J1 Enabled | 0 | 10 | 16 | J1 true true in | J2 true true in | M 17 | Inner 20
+client: WeldConstraint, anchored: PivotTo after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: WeldConstraint, anchored: PivotTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: TranslateBy after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: WeldConstraint, anchored: ScaleTo after another part's Position, said nothing | 0 | 4.5 | 13.5 | J1 true false in | J2 true false in | M 9 | Inner 13.5
+client: WeldConstraint, anchored: ScaleTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: SetPrimaryPartCFrame after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 10 | Inner 16
+client: WeldConstraint, anchored: WorldPivot after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 13 | Inner 12
+client: WeldConstraint, anchored: WorldPivot as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: move after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 17 | Inner 20
+client: WeldConstraint, anchored: MoveTo as it is after another part's Position, said J1 Enabled | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: WeldConstraint, anchored: MoveTo after another part's Position, said J1 Enabled | 0 | 10 | 16 | J1 true false in | J2 true false in | M 17 | Inner 20
+client: Weld, anchored: PivotTo after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: Weld, anchored: PivotTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: TranslateBy after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 13 | Inner 16
+client: Weld, anchored: ScaleTo after another part's Position, said nothing | 0 | 4.5 | 13.5 | J1 true false in | J2 true false in | M 9 | Inner 13.5
+client: Weld, anchored: ScaleTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: SetPrimaryPartCFrame after another part's Position, said nothing | 0 | 10 | 16 | J1 true false in | J2 true false in | M 10 | Inner 16
+client: Weld, anchored: WorldPivot after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 13 | Inner 12
+client: Weld, anchored: WorldPivot as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false in | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: move after another part's Position, said nothing | 0 | 10 | 16 | J1 true false out | J2 true false in | M 17 | Inner 20
+client: Weld, anchored: MoveTo as it is after another part's Position, said nothing | 0 | 6 | 12 | J1 true false out | J2 true false in | M 9 | Inner 12
+client: Weld, anchored: MoveTo after another part's Position, said nothing | 0 | 10 | 16 | J1 true false out | J2 true false in | M 17 | Inner 20
+client: Weld: PivotTo with one part more 13 16
+client: Weld: PivotTo as it is with one part more 9 12
+client: Weld: TranslateBy with one part more 23 26
+client: Weld: ScaleTo with one part more 22.75 13.5
+client: Weld: ScaleTo as it is with one part more 23 12
+client: Weld: SetPrimaryPartCFrame with one part more 6 16
+client: Weld: WorldPivot with one part more 13 26
+client: Weld: WorldPivot as it is with one part more 9 26
+client: Weld: move with one part more 17 20
+client: Weld: MoveTo as it is with one part more 9 12
+client: Weld: MoveTo with one part more 17 20
+client: WeldConstraint: PivotTo with one part more 13 16
+client: WeldConstraint: PivotTo as it is with one part more 9 12
+client: WeldConstraint: TranslateBy with one part more 23 26
+client: WeldConstraint: ScaleTo with one part more 22.75 13.5
+client: WeldConstraint: ScaleTo as it is with one part more 23 12
+client: WeldConstraint: SetPrimaryPartCFrame with one part more 6 16
+client: WeldConstraint: WorldPivot with one part more 13 26
+client: WeldConstraint: WorldPivot as it is with one part more 9 26
+client: WeldConstraint: move with one part more 17 20
+client: WeldConstraint: MoveTo as it is with one part more 9 12
+client: WeldConstraint: MoveTo with one part more 17 20
+client: WeldConstraint, anchored: PivotTo with one part more 13 16
+client: WeldConstraint, anchored: PivotTo as it is with one part more 9 12
+client: WeldConstraint, anchored: TranslateBy with one part more 25 28
+client: WeldConstraint, anchored: ScaleTo with one part more 22 13.5
+client: WeldConstraint, anchored: ScaleTo as it is with one part more 23 12
+client: WeldConstraint, anchored: SetPrimaryPartCFrame with one part more 10 16
+client: WeldConstraint, anchored: WorldPivot with one part more 13 26
+client: WeldConstraint, anchored: WorldPivot as it is with one part more 9 26
+client: WeldConstraint, anchored: move with one part more 17 20
+client: WeldConstraint, anchored: MoveTo as it is with one part more 9 12
+client: WeldConstraint, anchored: MoveTo with one part more 17 20
+client: Weld, anchored: PivotTo with one part more 13 16
+client: Weld, anchored: PivotTo as it is with one part more 9 12
+client: Weld, anchored: TranslateBy with one part more 25 28
+client: Weld, anchored: ScaleTo with one part more 22 13.5
+client: Weld, anchored: ScaleTo as it is with one part more 23 12
+client: Weld, anchored: SetPrimaryPartCFrame with one part more 10 16
+client: Weld, anchored: WorldPivot with one part more 13 26
+client: Weld, anchored: WorldPivot as it is with one part more 9 26
+client: Weld, anchored: move with one part more 17 20
+client: Weld, anchored: MoveTo as it is with one part more 9 12
+client: Weld, anchored: MoveTo with one part more 17 20

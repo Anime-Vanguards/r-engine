@@ -241,14 +241,10 @@ pub fn install(engine: &Rc<Engine>) {
         _ => Value::Dom(Rc::new(Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity())))),
     });
     // (its events are WorldPivot's, and every write fires them, also one of the value it has: Studio 0.751, a client and a server,
-    // tools/parity/probes/reset_views.luau, second_name_events.luau)
+    // tools/parity/probes/reset_views.luau, second_name_events.luau, weld_model_moves_after.luau)
     let pivot = name_of("WorldPivotData").zip(name_of("WorldPivot"));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some((stored, shown)) = pivot
-            && !core::raw_set(state, reflection, hooks, id, stored, value)
-        {
-            core::fire_computed_changed(state, reflection, id, shown);
-        }
+        crate::world::joints::store_pivot(state, reflection, hooks, id, value);
     });
     derive(&mut views, "Model", "WorldPivot", "WorldPivotData", ViewEvents::None, read, write);
     views.renamed.extend(pivot);

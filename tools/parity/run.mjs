@@ -189,8 +189,8 @@ export function loopbackWeb(name) {
 
 // A roster of `clients` real clients as the real session has them: users 1 to n, each named Player, joining ten
 // seconds after the one before
-export function loopbackRoster(clients) {
-	return JSON.stringify(Array.from({ length: clients }, (_, index) => ({ identity: { userId: index + 1, name: "Player" }, ...(index ? { joinAt: 10 * index } : {}) })));
+export function loopbackRoster(clients, undrawn = false) {
+	return JSON.stringify(Array.from({ length: clients }, (_, index) => ({ identity: { userId: index + 1, name: "Player" }, ...(undrawn ? JSON.parse(UNDRAWN_PROFILE) : {}), ...(index ? { joinAt: 10 * index } : {}) })));
 }
 
 // Each side's print collects its lines (loopback.luau prints them when both sides are done)
@@ -333,6 +333,20 @@ export function renderedWithoutTopbar(name) {
 	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("no top-bar inset")));
 }
 
+// (a client our own automation tool ran shows none of its frames but in a "rendered" or "topbar" probe, and such a client places the
+// parts its joints move only when something reads them: src/world/joints/unread.rs)
+export const UNDRAWN_PROFILE = JSON.stringify({ device: { draws: false } });
+
+// Whether a client probe's expected file was recorded in such a client
+export function undrawnClient(name) {
+	return Boolean(readExpected(name)?.header.some(line => line.startsWith("# engine:") && line.includes("a client our own automation tool ran")));
+}
+
+// Whether a paired probe's expected file was
+export function undrawnClients(name) {
+	return Boolean(readExpected(name, false, true)?.header.some(line => line.startsWith("# engine:") && /a server and \d+ clients? our own automation tool ran/.test(line)));
+}
+
 // The device scale a rendered client probe's recording was drawn at: what its header says ("at device scale 1.5"), else that of the
 // display the Studio play tests are recorded on (parity/gui_objects_at_position/2026-12-20-171218-23b337 names it, and
 // parity/gui_layout/2026-12-16-183053-59840e has its sizes in thirds of a unit), else 1
@@ -416,6 +430,7 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	else if (options.rendered && !options.topbar && !server) context.push("--client-profile", renderedWithoutTopbar(name) ? RENDERED_NO_TOPBAR_PROFILE : RENDERED_PROFILE, "--scale", renderedScale(name));
 	// (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset: STUDIO_PLAY_PROFILE)
 	else if (options.topbar !== "gamepad" && !options.device && !server && studioPlayClient(name)) context.push("--client-profile", STUDIO_PLAY_PROFILE);
+	else if (!options.topbar && !options.device && options.context !== "edit" && !server && undrawnClient(name)) context.push("--client-profile", UNDRAWN_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
 	const edit = !server && options.context === "edit" ? studioEditHeader(name) : undefined;
 	if (!server && (studioPlayClient(name) || edit)) context.push("--fps", String(STUDIO_PLAY_FPS));
@@ -438,7 +453,9 @@ export function rEngineRunLoopback(name, scratch) {
 	const clients = loopbackClients(name);
 	const done = clients > 1 ? `if P.client == 1 then __LoopbackRealPrint("@done") end` : `__LoopbackRealPrint("@done")`;
 	const text = `return {\n\tServer = function(Context)\n${loopbackText(name, "server")}\nend,\n\tClient = function(Context)\n${loopbackText(name, "client")}\n${done}\nend,\n}\n`;
-	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients)] : loopbackWeb(name) ? ["--client-profile", WEB_PROFILE] : [];
+	const undrawn = undrawnClients(name);
+	const roster = clients > 1 ? ["--client-profile", loopbackRoster(clients, undrawn)] : loopbackWeb(name) ? ["--client-profile", WEB_PROFILE] : [];
+	if (undrawn && clients === 1) roster.push("--client-profile", UNDRAWN_PROFILE);
 	const physics = loopbackPhysics(name) ? ["--physics", "on"] : [];
 	const mouse = loopbackMouse(name) ? ["--mouse"] : [];
 	// The spawn capture has a supporting floor with its top at Y = 0 (character_tools makes its own).

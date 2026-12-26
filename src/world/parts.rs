@@ -322,9 +322,10 @@ impl Growing {
 /// turned round to hang from the joint. One that closes a ring puts out the ring's last one by turn, itself maybe. Where one leaves, the
 /// first by turn of those left out takes its place, or the side it held is turned round to its own best part. A child that leaves a part
 /// has its place taken by the part's last. The turns: the Weld kinds before RigidConstraint, WeldConstraint, Motor, Motor6D,
-/// AnimationConstraint (as several anchored parts' union takes them: joints.rs claims) and the constraints, then the joints touching the
-/// better ranked part first (the root's own ranking, joints.rs part_rank), then the one made last first, whenever it was given its parts,
-/// parented, switched on or listed. Studio 0.751, client and server alike: the 126 walks of tools/parity/probes/part_walk_ages.luau's
+/// AnimationConstraint (as the tree that places the parts takes them: joints.rs turn) and the constraints, then those
+/// touching a part that is not Massless, then those touching the higher RootPriority, then those touching the larger score as a root
+/// (joints.rs turn), then the one made last first, whenever it was given its parts, parented, switched on or
+/// listed. Studio 0.751, client and server alike: the 126 walks of tools/parity/probes/part_walk_ages.luau's
 /// random graphs and of part_walks.luau, the 768 of part_walk_edits.luau after welds and rods went off and on, rigid_constraints.luau's
 /// after an AnimationConstraint stopped being kinematic, and all their JointInstance.Active reads.
 ///
@@ -364,12 +365,14 @@ fn assembly_tree(state: &State, reflection: &Reflection, links: &[joints::Link],
     };
     let serial = |part: usize| state.dom.get(parts[part]).map_or(0, |part| part.serial);
     let standing = in_order((0..parts.len()).collect(), &|a, b| better(a, b).then_with(|| serial(a).cmp(&serial(b))));
+    let stands: Vec<joints::Standing> =
+        parts.iter().map(|&part| if freed(part) { (false, i64::MIN, 0) } else { joints::part_standing(state, reflection, part) }).collect();
     let touches = |link: usize| {
         let [a, b] = ends[link];
-        if better(a, b).is_ge() { a } else { b }
+        joints::touches(stands[a], stands[b])
     };
     let turns = in_order((0..links.len()).collect(), &|a, b| {
-        links[a].order.cmp(&links[b].order).then_with(|| better(touches(b), touches(a))).then(links[b].made.cmp(&links[a].made))
+        links[a].order.cmp(&links[b].order).then_with(|| touches(b).cmp(&touches(a))).then(links[b].made.cmp(&links[a].made))
     });
     let anchored = parts.iter().map(|&part| !freed(part) && joints::is_anchored(state, part)).collect();
 

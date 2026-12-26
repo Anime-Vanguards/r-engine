@@ -1,0 +1,82 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 80 of 102 lines all 3 sessions print alike; recording automation/paired/weld_places_told/2026-12-25-000324-ab9e29
+# captured: 2026-12-25
+server: Weld, in, read and out: 3.000 60.000
+server: Weld, in, read and destroyed: 3.000 60.000
+server: Weld, in, read and Part0 cleared: 3.000 60.000
+server: Weld, in, read and Part1 cleared: 3.000 60.000
+server: Weld, in, C0 written, read and out: 5.000 60.000
+server: Weld, in, the part written and out: 46.000 17.000
+server: Weld, off: switched on and off: 13.000 60.000
+server: Weld, off: switched on, read and off: 3.000 60.000
+server: Weld, there: out: 3.000 60.000
+server: Weld, there: C0 written: 5.000 60.000
+server: Weld, there: C0 written and out: 3.000 60.000
+server: Weld, there: C0 written and destroyed: 3.000 60.000
+server: Weld, there: C0 written, read and out: 5.000 60.000
+server: Weld, there: C0 written and switched off: 3.000 60.000
+server: Weld, there: C0 written, read and switched off: 5.000 60.000
+server: Weld, there: switched off, on and off: 3.000 60.000
+server: Weld, there: the part written and out: 4.900 17.000
+server: Motor6D, in, read and out: 3.000 120.000
+server: Motor6D, in, read and destroyed: 3.000 120.000
+server: Motor6D, in, read and Part0 cleared: 3.000 120.000
+server: Motor6D, in, read and Part1 cleared: 3.000 120.000
+server: Motor6D, in, C0 written, read and out: 5.000 120.000
+server: Motor6D, in, the part written and out: 106.000 17.000
+server: Motor6D, off: switched on and off: 13.000 120.000
+server: Motor6D, off: switched on, read and off: 3.000 120.000
+server: Motor6D, there: out: 3.000 120.000
+server: Motor6D, there: C0 written: 5.000 120.000
+server: Motor6D, there: C0 written and out: 3.000 120.000
+server: Motor6D, there: C0 written and destroyed: 3.000 120.000
+server: Motor6D, there: C0 written, read and out: 5.000 120.000
+server: Motor6D, there: C0 written and switched off: 3.000 120.000
+server: Motor6D, there: C0 written, read and switched off: 5.000 120.000
+server: Motor6D, there: switched off, on and off: 3.000 120.000
+server: Motor6D, there: the part written and out: 2.950 17.000
+client: heard: Weld, in, the part written and out: +Weld (56.000), A CFrame (56.000), A Position (56.000), -Weld (56.000)
+client: heard: Weld, off: switched on and off: nothing
+client: heard: Weld, off: switched on, read and off: nothing
+client: heard: Weld, there: out: -Weld (3.000)
+client: heard: Weld, there: C0 written: nothing
+client: heard: Weld, there: C0 written and out: -Weld (3.000)
+client: heard: Weld, there: C0 written and destroyed: -Weld (3.000)
+client: heard: Weld, there: C0 written, read and out: -Weld (3.000)
+client: heard: Weld, there: C0 written and switched off: nothing
+client: heard: Weld, there: C0 written, read and switched off: nothing
+client: heard: Weld, there: switched off, on and off: nothing
+client: heard: Weld, there: the part written and out: A CFrame (3.000), A Position (3.000), -Weld (3.000)
+client: heard: Motor6D, in, C0 written, read and out: +Motor6D (13.000), -Motor6D (13.000)
+client: heard: Motor6D, in, the part written and out: +Motor6D (116.000), A CFrame (116.000), A Position (116.000), -Motor6D (116.000)
+client: heard: Motor6D, off: switched on and off: nothing
+client: heard: Motor6D, off: switched on, read and off: nothing
+client: heard: Motor6D, there: out: -Motor6D (3.000)
+client: heard: Motor6D, there: C0 written: nothing
+client: heard: Motor6D, there: C0 written and out: -Motor6D (3.000)
+client: heard: Motor6D, there: C0 written and destroyed: -Motor6D (3.000)
+client: heard: Motor6D, there: C0 written, read and out: -Motor6D (3.000)
+client: heard: Motor6D, there: C0 written and switched off: nothing
+client: heard: Motor6D, there: C0 written, read and switched off: nothing
+client: heard: Motor6D, there: switched off, on and off: nothing
+client: heard: Motor6D, there: the part written and out: A CFrame (3.000), A Position (3.000), -Motor6D (3.000)
+client: places: Weld, in, the part written and out: 13.000, 56.000, 46.000 17.000
+client: places: Weld, off: switched on and off: 13.000 60.000
+client: places: Weld, there: out: 3.000 60.000
+client: places: Weld, there: C0 written: 3.000, 5.000 60.000
+client: places: Weld, there: C0 written and out: 3.000 60.000
+client: places: Weld, there: C0 written and destroyed: 3.000 60.000
+client: places: Weld, there: C0 written, read and out: 3.000, 5.000 60.000
+client: places: Weld, there: C0 written and switched off: 3.000 60.000
+client: places: Weld, there: C0 written, read and switched off: 3.000, 5.000 60.000
+client: places: Weld, there: switched off, on and off: 3.000 60.000
+client: places: Motor6D, in, C0 written, read and out: 13.000, 5.000 120.000
+client: places: Motor6D, in, the part written and out: 13.000, 116.000, 106.000 17.000
+client: places: Motor6D, off: switched on and off: 13.000 120.000
+client: places: Motor6D, there: out: 3.000 120.000
+client: places: Motor6D, there: C0 written: 3.000, 5.000 120.000
+client: places: Motor6D, there: C0 written and out: 3.000 120.000
+client: places: Motor6D, there: C0 written and destroyed: 3.000 120.000
+client: places: Motor6D, there: C0 written, read and out: 3.000, 5.000 120.000
+client: places: Motor6D, there: C0 written and switched off: 3.000 120.000
+client: places: Motor6D, there: C0 written, read and switched off: 3.000, 5.000 120.000
+client: places: Motor6D, there: switched off, on and off: 3.000 120.000

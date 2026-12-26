@@ -31,6 +31,35 @@ use std::rc::Rc;
 /// what that joint's Parent write costs and the link prices that grow with its assemblies, [`charge_link`]; the method charges the
 /// list's entries).
 pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[InstanceId]) -> Result<(), crate::lua::Flow> {
+    unjoin(engine, workspace, listed, false)
+}
+
+/// Model:MoveTo and Model:move move their model free of the parts outside it, in the Workspace or a WorldModel:
+/// [`unjoin_from_outsiders`] of the model in its own world, which also switches off its parts' active WeldConstraints to any other part,
+/// each part's after its JointInstances. These say `Enabled`, and hold nothing until [`take_up`]; a RigidConstraint or a hinge stays as
+/// it is. Measured in Roblox 0.751, a client and a server alike: tools/parity/probes/weld_model_moves.luau, weld_model_moves_more.luau,
+/// weld_model_moves_last.luau. (What switching one off costs isn't measured: as a joint taken out.)
+#[doc(hidden)]
+pub fn unjoin_to_move(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
+    match world_around(engine, model) {
+        Some(world) => unjoin(engine, world, &[model], true),
+        None => Ok(()),
+    }
+}
+
+/// What Model:move does once MoveTo has moved its model: the world's waiting WeldConstraints hold again ([`take_up`]), and the model's
+/// parts are joined to those outside it that they touch, as JoinToOutsiders joins them in the Workspace, in the model's own world (the
+/// Workspace's and a WorldModel's alike, and none across them: weld_model_moves_nested.luau).
+#[doc(hidden)]
+pub fn join_moved(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
+    let Some(world) = world_around(engine, model) else { return Ok(()) };
+    super::super::query::charge_query(engine, crate::cost::JOIN_CAST);
+    joins_again(engine, world);
+    join_to_outsiders(engine, world, &[model])
+}
+
+/// [`unjoin_from_outsiders`], and with `welds` [`unjoin_to_move`].
+fn unjoin(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], welds: bool) -> Result<(), crate::lua::Flow> {
     let reflection = &engine.reflection;
     let Some(setup) = engine.state.borrow().joints.setup.clone() else { return Ok(()) };
     let Listed { parts, seen, entries } = listed_parts(engine, &setup, listed);
@@ -43,10 +72,11 @@ pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[I
         let state = &*state;
         let (below, reached) = (seen.len() - entries, parts.len());
         let mut named = 0usize;
-        // (a joint of `part` this call takes out: active in the Workspace, to a part that is not listed)
-        let goes = |part: InstanceId, joint: InstanceId| {
+        // (a joint of `part` this call takes out: active in the call's world, to a part that is not listed)
+        let goes = |part: InstanceId, joint: InstanceId, weld: bool| {
             let Some(instance) = state.dom.get(joint) else { return false };
-            if !setup.kind(instance.class).unjoined() || state.dom.boolean(joint, setup.enabled) == Some(false) {
+            let kind = setup.kind(instance.class);
+            if !(if weld { kind == Kind::WeldConstraint } else { kind.unjoined() }) || state.dom.boolean(joint, setup.enabled) == Some(false) {
                 return false;
             }
             let [Some(part0), Some(part1)] = parts_of(state, &setup, joint) else { return false };
@@ -74,7 +104,10 @@ pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[I
                 continue;
             }
             // (its active joints in the part's order: every active joint is in its parts' lists, check_index)
-            removed.extend(attached.iter().copied().filter(|&joint| goes(part, joint)));
+            removed.extend(attached.iter().copied().filter(|&joint| goes(part, joint, false)));
+            if welds {
+                removed.extend(state.joints.on_part(part).iter().copied().filter(|&joint| goes(part, joint, true)));
+            }
         }
         let seconds = reached as f64 * crate::cost::UNJOIN_PART
             + below as f64 * crate::cost::UNJOIN_BELOW
@@ -88,7 +121,20 @@ pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[I
     // that ends several pays every link price)
     let _unpriced = Unpriced::new(engine);
     for joint in removed {
-        crate::lua::instance::set_parent(engine, joint, None)?;
+        if welds && setup.kind(engine.state.borrow().dom.at(joint).class) == Kind::WeldConstraint {
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            core::raw_set(&mut state, reflection, &hooks, joint, setup.enabled, Value::Bool(false));
+            // (the destroyed ones are dropped each time the list has doubled)
+            let waiting = state.joints.let_go.len();
+            if waiting >= 64 && waiting.is_power_of_two() {
+                let list = std::mem::take(&mut state.joints.let_go);
+                state.joints.let_go = list.into_iter().filter(|&(_, weld)| alive(&state, weld)).collect();
+            }
+            state.joints.let_go.push((workspace, joint));
+        } else {
+            crate::lua::instance::set_parent(engine, joint, None)?;
+        }
     }
     Ok(())
 }
@@ -149,14 +195,21 @@ pub fn join_to_outsiders(engine: &Engine, workspace: InstanceId, listed: &[Insta
     join_touching(engine, workspace, listed, None)
 }
 
-/// BasePart:MakeJoints: [`join_touching`] with [`Surfaces`], the part alone listed (`R_ENGINE_MAKE_JOINTS`, on unless `0`; off it
-/// joins nothing, as before).
+/// BasePart:MakeJoints: [`join_touching`] with [`Surfaces`], the part alone listed, in the part's own world, a WorldModel's too
+/// (Roblox 0.751, a client and a server alike, where JoinToOutsiders and UnjoinFromOutsiders are the Workspace's alone:
+/// tools/parity/probes/weld_model_moves_stored.luau). `R_ENGINE_MAKE_JOINTS`, on unless `0`; off it joins nothing, as before.
 pub fn make_joints(engine: &Engine, part: InstanceId) -> Result<(), crate::lua::Flow> {
     if !make_joints_on() {
         return Ok(());
     }
+    {
+        let hooks = engine.hooks.borrow();
+        take_up_at(&mut engine.state.borrow_mut(), &engine.reflection, &hooks, part);
+    }
     let surfaces = Surfaces::new(&engine.reflection);
-    join_touching(engine, engine.world().workspace, &[part], Some(&surfaces))
+    // (a part in no world joins nothing, and pays for the look)
+    let world = world_around(engine, part).unwrap_or_else(|| engine.world().workspace);
+    join_touching(engine, world, &[part], Some(&surfaces))
 }
 
 /// Model:MakeJoints (the Workspace's too): [`make_joints`] for each BasePart below the model, in the tree's order, so two of its

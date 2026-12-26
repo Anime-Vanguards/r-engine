@@ -1,0 +1,10 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 8 of 8 lines all 2 sessions print alike; recording automation/client/weld_places_rendered/2026-12-25-152751-2dc0d4
+# captured: 2026-12-25
+in view, joined at PostSimulation: placed
+in view, joined at Heartbeat: placed
+in view, joined at RenderStepped: placed
+in view, joined at PreRender: placed
+out of view, joined at PostSimulation: placed
+out of view, joined at Heartbeat: placed
+out of view, joined at RenderStepped: placed
+out of view, joined at PreRender: placed

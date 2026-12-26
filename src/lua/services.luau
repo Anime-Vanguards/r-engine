@@ -239,15 +239,16 @@ end))
 -- A model's stored pivot: its WorldPivotData. (A PVInstance is a part, a model or a Camera, whose pivot is its CFrame;
 -- neither of the other two keeps one of its own.)
 local function StorePivot(Self, Pivot)
-	RawSet(Self, "WorldPivotData", Pivot, "unsignalled") -- (no Changed here, but a server's reaches its clients)
+	R.StorePivot(Self, Pivot) -- (it says WorldPivot, the pivot it has too: world/joints.rs store_pivot)
 end
-local function StoredPivot(Self)
-	return RawGet(Self, "WorldPivotData", true)
+local function StoredPivot(Self) -- (Model.WorldPivot, whatever its PrimaryPart: its own, else its parts' centre: R.PivotBasis)
+	return RawGet(Self, "WorldPivotData", true) or PartBounds(Self, R.PivotBasis(Self)) or CFrame.new()
 end
--- Moves many parts as one step: the assemblies they belong to settle once it is done (world/joints.rs),
--- instead of each write carrying its whole assembly along. How many of the parts moved with the assembly of another it moved.
-local function Together(Body)
-	R.BeginMoves()
+-- Moves many parts as one step: the assemblies they belong to move and settle once it is done, instead of with each write.
+-- How many of the parts moved with the assembly of another it moved.
+-- (Kind: "model", "part", "each", "to" or "roots", how the writes move them and what they say; world/joints.rs Moves)
+local function Together(Kind, Body)
+	R.BeginMoves(Kind)
 	local Ok, Error = pcall(Body)
 	local Carried = R.EndMoves()
 	if not Ok then
@@ -264,14 +265,15 @@ local function PivotMoved(Self, Moved, Carried)
 	end
 	return (Moved - Carried) * Cost.PivotPart + Carried * Cost.PivotCarried + R.PivotAgain(Moved - Carried, Carried)
 end
--- Every part under Self moves by Delta, and every nested model's stored pivot with it (measured: a nested model's stored
--- pivot moves with its ancestor). The parts it moved, how many other descendants it looked at, and the parts it left where they were.
-local function MoveDescendants(Self, Delta, Target, Pivot) -- (a Model's PivotTo: each part to Target * Pivot:ToObjectSpace(it), measured to the bit)
+-- Every part under Self but Other goes where Placed puts it, and every nested model's pivot with it (PivotOf: which one), which is its own
+-- from then on (one never set too: weld_model_moves_after.luau). The parts it moved, how many other descendants it
+-- looked at, and the parts it left where they were.
+local function MoveDescendants(Self, Placed, PivotOf, Read, Other)
 	local Parts, Kept, Descendants = 0, 0, Self:GetDescendants()
 	for _, Descendant in Descendants do
-		if Descendant:IsA("BasePart") then
-			local Current = RawGet(Descendant, "CFrame")
-			local To = if Target then R.PivotPlace(Self, Descendant, Target, Pivot, Current) else Delta * Current
+		if Descendant:IsA("BasePart") and Descendant ~= Other then
+			local Current = if Read then Descendant.CFrame else RawGet(Descendant, "CFrame")
+			local To = Placed(Current, Descendant)
 			if To == Current then
 				Kept += 1
 			else
@@ -279,10 +281,9 @@ local function MoveDescendants(Self, Delta, Target, Pivot) -- (a Model's PivotTo
 			end
 			Descendant.CFrame = To
 		elseif Descendant:IsA("Model") then
-			local Inner = StoredPivot(Descendant)
-			if Inner then
-				StorePivot(Descendant, if Target then R.PivotPlace(Self, Descendant, Target, Pivot, Inner) else Delta * Inner)
-			end
+			-- (its parts are written once this is done, so its centre and its PrimaryPart are still where they were. PivotTo and ScaleTo
+			-- take its PrimaryPart's pivot, one of its own too, and SetPrimaryPartCFrame its WorldPivot: weld_model_moves_nested.luau)
+			StorePivot(Descendant, Placed(PivotOf(Descendant), Descendant))
 		end
 	end
 	return Parts, #Descendants - Parts - Kept, Kept
@@ -296,32 +297,30 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 		-- Measured (Studio 2026-10-16): a part's PivotTo carries every part under it, through Folders, Attachments and
 		-- Models, as one rigid move (an effect that moves its FX parts so: r-engine left a nested Slash 1,915 studs behind)
 		-- (its CFrame is read here, as a write of it reads it, and a model's PivotTo does not: world/joints/unread.rs)
-		local Delta = Target * (Self.CFrame * RawGet(Self, "PivotOffset")):Inverse()
-		local Below, Kept, Own, Old = 0, 0, Target * RawGet(Self, "PivotOffset"):Inverse(), RawGet(Self, "CFrame")
-		local Carried = Together(function()
-			Self.CFrame = Own
+		local From, To = Self.CFrame, Target * RawGet(Self, "PivotOffset"):Inverse()
+		local Below, Kept, Delta = 0, 0, To * From:Inverse() -- (from its CFrame to its new one, not from pivot to pivot: to the bit, weld_model_moves_last.luau)
+		local Carried = Together(if Self:FindFirstChildWhichIsA("PVInstance", true) then "model" else "part", function() -- (a model, an empty one too, counts)
+			Self.CFrame = To
 			local _
-			Below, _, Kept = MoveDescendants(Self, Delta)
+			Below, _, Kept = MoveDescendants(Self, function(At) return Delta * At end, GetPivotInner, true)
 		end)
 		-- (put where it is, a part costs what one of a model's does: cost.rs PIVOT_KEPT)
-		Charge((if Own == Old then Cost.PivotKept else Cost.PivotSingle) + Kept * Cost.PivotKept + PivotMoved(Self, Below, Carried))
+		Charge((if To == From then Cost.PivotKept else Cost.PivotSingle) + Kept * Cost.PivotKept + PivotMoved(Self, Below, Carried))
 	elseif Self:IsA("Camera") then
 		Self.CFrame = Target -- (measured, custom_event_receivers.luau: its Focus and a part below it stay where they are)
 		Charge(Cost.PivotSingle)
 	else
-		local Pivot = GetPivotInner(Self) R.PivotBegin(Self, Pivot)
-		local Stored = StoredPivot(Self)
+		local Pivot = GetPivotInner(Self) R.ReadPivot(Self)
+		R.PivotBegin(Self, Pivot)
 		local Moved, Others, Kept = 0, 0, 0
-		local Carried = Together(function()
-			Moved, Others, Kept = MoveDescendants(Self, nil, Target, Pivot)
+		local Carried = Together("model", function()
+			Moved, Others, Kept = MoveDescendants(Self, function(At, Item) return R.PivotPlace(Self, Item, Target, Pivot, At) end, GetPivotInner) -- (each to Target * Pivot:ToObjectSpace(it))
 		end)
 		Charge(Cost.PivotBase + PivotMoved(Self, Moved, Carried) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant) R.PivotDone(Self, Target) -- (each descendant that is no part: cost.rs PIVOT_DESCENDANT)
-		-- (a model whose pivot is its own stores the target; one whose PrimaryPart sets it carries its stored pivot along)
-		if not (Self:IsA("Model") and RawGet(Self, "PrimaryPart")) then
-			StorePivot(Self, Target)
-		elseif Stored then
-			StorePivot(Self, Target * Pivot:ToObjectSpace(Stored))
-		end
+		-- (the target is the model's own pivot from then on, whatever it was, and that of a model with a PrimaryPart too. The parts and the
+		-- models in it, in the tree's order, say their changes first, then the model says WorldPivot, where it was moved to its own pivot
+		-- too: Roblox 0.751, a client and a server alike, tools/parity/probes/weld_model_moves_after.luau)
+		StorePivot(Self, Target) R.ReadPivot(Self) -- (its PrimaryPart alone by now: world/model_bounds.rs read_pivot)
 	end
 end))
 Method("Model", "GetBoundingBox", Priced(function(Self)
@@ -407,18 +406,22 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		if Thing then R.KeepAtScaleOne(Self, Thing, Slot, Scale, First * Scale, First.X, First.Y, First.Z) end
 		return Transform.Rotation + First * Scale
 	end
-	-- (a part's place from the pivot, kept while it stands where the model put it from this pivot)
+	-- (a part's place from the pivot, kept while it stands where the model put it from this pivot; at the scale it has already it is written where it is)
+	local Firsts = {}
 	local function Placed(Part)
 		local At = RawGet(Part, "CFrame")
+		if Old == Scale then return At end
 		local From = Pivot:ToObjectSpace(At)
-		if Old == Scale then return end
 		local X, Y, Z = R.AtScaleOne(Self, Part, SCALED_PLACE, Old, At.Position)
 		local First = if X and Pivot * (vector.create(X, Y, Z) * Old) == At.Position then vector.create(X, Y, Z) else From.Position * Inverse
-		Part.CFrame = Pivot * (From.Rotation + First * Scale)
-		R.KeepAtScaleOne(Self, Part, SCALED_PLACE, Scale, RawGet(Part, "CFrame").Position, First.X, First.Y, First.Z)
+		Firsts[Part] = First
+		return Pivot * (From.Rotation + First * Scale)
 	end
-	Together(function() R.ScaleMembers(Self, Self, Old, Scale) -- (a Tool's Grip, a ProceduralModel's Size)
-		for _, Descendant in Self:GetDescendants() do
+	local Descendants = Self:GetDescendants() for _, Inner in Descendants do if Inner:IsA("Model") then StorePivot(Inner, Pivot * Scaled(Pivot:ToObjectSpace(GetPivotInner(Inner)))) end end
+	Together("roots", function() R.ScaleMembers(Self, Self, Old, Scale) -- (a Tool's Grip, a ProceduralModel's Size; the models in it say their pivots first, at a scale it has already too: weld_model_moves_after.luau)
+		for _, Joint in Descendants do if Joint:IsA("JointInstance") then Joint.C0 = Scaled(Joint.C0, Joint, SCALED_PLACE) Joint.C1 = Scaled(Joint.C1, Joint, SCALED_OFFSET) end end
+		for _, Part in Descendants do if Part:IsA("BasePart") then Part.CFrame = Placed(Part) end end R.MoveRoots() -- (the joints say theirs, then the parts, before any says its Size: weld_model_moves.luau)
+		for _, Descendant in Descendants do
 			Looked += 1
 			ScaleEffect(Self, Descendant, Ratio, Old, Scale)
 			if Descendant:IsA("BasePart") then
@@ -430,23 +433,18 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 					Descendant.Size = First * Scale
 					R.KeepAtScaleOne(Self, Descendant, 0, Scale, Descendant.Size, First.X, First.Y, First.Z)
 				end
-				Placed(Descendant)
 				Descendant.PivotOffset = Scaled(Descendant.PivotOffset, Descendant, SCALED_OFFSET)
 			elseif Descendant:IsA("Model") then
 				-- (measured 2026-10-16: a nested model's stored pivot scales about the pivot like its parts; measured 2026-11-30 in a playing client, Roblox 0.747: its own scale goes with it, an inner model reading the outer ratio)
-				local Inner = StoredPivot(Descendant); RawSet(Descendant, "Scale", Descendant:GetScale() / Old * Scale, "unsignalled")
-				if Inner then
-					StorePivot(Descendant, Pivot * Scaled(Pivot:ToObjectSpace(Inner)))
-				end
+				RawSet(Descendant, "Scale", Descendant:GetScale() / Old * Scale, "unsignalled")
 			elseif Descendant:IsA("Attachment") then
 				Attachments += 1
 				Descendant.CFrame = Scaled(Descendant.CFrame, Descendant, SCALED_PLACE)
 			elseif Descendant:IsA("JointInstance") then
 				Joints += 1
-				Descendant.C0 = Scaled(Descendant.C0, Descendant, SCALED_PLACE)
-				Descendant.C1 = Scaled(Descendant.C1, Descendant, SCALED_OFFSET)
 			elseif Descendant:IsA("WeldConstraint") then
-				-- its parts' relative CFrame, once it took one (State bit 2; world/joints.rs)
+				-- its parts' relative CFrame, once it took one (State bit 2; world/joints.rs). It says nothing of it
+				-- (Roblox 0.751, a client and a server: weld_model_moves.luau)
 				if bit32.band(RawGet(Descendant, "State") or 0, 2) ~= 0 then
 					RawSet(Descendant, "CFrame0", Scaled(RawGet(Descendant, "CFrame0"), Descendant, SCALED_PLACE), "unsignalled")
 				end
@@ -461,6 +459,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		end
 	end)
 	RawSet(Self, "Scale", Scale, "unsignalled") if Ratio ~= 1 then R.ReadPlaces(Self) end
+	for Part, First in Firsts do R.KeepAtScaleOne(Self, Part, SCALED_PLACE, Scale, RawGet(Part, "CFrame").Position, First.X, First.Y, First.Z) end -- (once its joints have placed it)
 	-- (Studio looks at every descendant either way; a rescale costs more for the parts, attachments and joints it rewrites, a placed model's parts most)
 	local Cost_ = Looked * Cost.ScaleScanned
 	if Ratio ~= 1 then
@@ -478,7 +477,7 @@ Method("Model", "MoveTo", function(Self, Position)
 	if Self:IsDescendantOf(game) then R.MoveModel(Self, Position) end -- (the pivot's position to Position, its rotation kept: R.MoveModel)
 end)
 Method("Model", "TranslateBy", function(Self, Offset)
-	Self:PivotTo(Self:GetPivot() + Offset) R.ReadPlaces(Self)
+	R.TranslateModel(Self, Offset) -- (each part's position by the offset; no pivot moves: R.TranslateModel)
 end)
 
 -- Humanoid's state machine lives in world/humanoid.rs. The avatar builder owns its attachment geometry.
@@ -1888,10 +1887,10 @@ end)
 -- Model methods, measured in a Studio 0.747 playing client and its server (tools/parity/probes/model_methods.luau). The lines
 -- above refer to these through R, so no line above moved (engine Luau line numbers are in traces scripts see).
 
--- A primary-less model's pivot while unset (GetPivotInner): the bounding box about the part whose box across the world's axes
--- covers the most ground (its X by Z extent; the first of equal ones), oriented as that part: 26 models of two and three turned
--- parts, one made larger along one axis or another, matched to the bit (no part's own size, volume or face area does).
-R.PivotBasis = function(Self)
+-- A model's pivot while unset (GetPivotInner, and WorldPivot): the bounding box about its PrimaryPart (weld_model_moves_last.luau), else
+-- about the part whose box across the world's axes covers the most ground (its X by Z extent; the first of equal ones), oriented as that part: 26 models of two and three
+-- turned parts, one made larger along one axis or another, matched to the bit (no part's own size, volume or face area does).
+R.PivotBasis = function(Self) local Primary = if Self:IsA("Model") then RawGet(Self, "PrimaryPart") else nil if Primary then return RawGet(Primary, "CFrame") end
 	local Best, Most = nil, -1
 	local function Visit(Node)
 		if Node:IsA("BasePart") then
@@ -1912,8 +1911,8 @@ end
 
 -- Model:MoveTo and Model:move: the pivot's position to Position, every part translated by the same amount (their rotations kept to
 -- the bit), raised clear of what can collide (world/lift.rs: a part ends a few float32 steps above what it stands on). A model whose pivot is unset then stores its new box's pivot moved once more
--- (the old pivot plus twice the move, measured: the box moves with the parts, then the move is added); a stored pivot moves once;
--- a PrimaryPart's moves with it. Nothing for a model outside the DataModel or with no parts. Priced as PivotTo (not measured).
+-- (the old pivot plus twice the move, measured: the box moves with the parts, then the move is added), and so does each model in it, after it; a stored pivot moves once;
+-- a PrimaryPart's moves with it, and the model's own stays. Of a model that is in the DataModel but in no world only the last half of its parts move, the last first (none of one, one of three), and no pivot (weld_model_moves_stored.luau). Nothing for a model outside the DataModel or with no parts. Priced as PivotTo (not measured). The joints to parts outside it leave the world first, and its WeldConstraints to them are off from then on (weld_writes_shapes.luau, weld_model_moves.luau, weld_model_moves_after.luau). Whether it moved the model.
 R.MoveModel = Priced(function(Self, Position)
 	local Parts, Others, Models = {}, 0, {}
 	for _, Descendant in Self:GetDescendants() do
@@ -1928,33 +1927,39 @@ R.MoveModel = Priced(function(Self, Position)
 	end
 	if #Parts == 0 then
 		Charge(Cost.PivotBase + Others * Cost.PivotDescendant)
-		return
+		return false
 	end
-	local Delta = Position - GetPivotInner(Self).Position
-	local Raised, Heights = R.LiftModel(Self:FindFirstAncestorWhichIsA("WorldRoot") or workspace, Self, Parts, Delta, Delta.Y)
+	local World = Self:FindFirstAncestorWhichIsA("WorldRoot") or if Self:IsA("WorldRoot") then Self else nil R.UnjoinToMove(Self) local Delta = Position - GetPivotInner(Self).Position
+	local Raised, Heights = R.LiftModel(World or workspace, Self, Parts, Delta, Delta.Y)
 	if Raised then
 		Delta = Vector3.new(Delta.X, Raised, Delta.Z)
 	end
-	Together(function()
-		for Index, Part in Parts do
-			local Moved = RawGet(Part, "CFrame") + Delta
+	Together("to", function()
+		for At = 1, if World then #Parts else #Parts // 2 do
+			local Index = if World then At else #Parts + 1 - At local Part = Parts[Index] local Moved = RawGet(Part, "CFrame") + Delta
 			Part.CFrame = if Heights then Moved.Rotation + Vector3.new(Moved.X, Heights[Index], Moved.Z) else Moved
-		end
-		for _, Inner in Models do
-			local Stored = StoredPivot(Inner)
-			if Stored then
-				StorePivot(Inner, Stored + Delta)
-			end
 		end
 	end)
 	R.ReadPlaces(Self)
 	Charge(Cost.PivotBase + #Parts * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Others * Cost.PivotDescendant)
-	if not (Self:IsA("Model") and RawGet(Self, "PrimaryPart")) then
-		StorePivot(Self, GetPivotInner(Self) + Delta)
+	if not World then return true end
+	if not RawGet(Self, "PrimaryPart") then StorePivot(Self, StoredPivot(Self) + Delta) end
+	for _, Inner in Models do -- (one with a PrimaryPart keeps its own, as the model does: weld_model_moves_nested.luau)
+		if not RawGet(Inner, "PrimaryPart") then StorePivot(Inner, StoredPivot(Inner) + Delta) end
 	end
+	return true
 end)
-Method("Model", "move", function(Self, Position)
-	if Self:IsDescendantOf(game) then R.MoveModel(Self, Position) end
+-- Model:TranslateBy: each part's position by the offset, its rotation kept to the bit; no pivot moves, the model's own neither (Roblox
+-- 0.751, a client and a server alike: weld_model_moves_free.luau, weld_model_moves_after.luau). Priced as PivotTo (not measured).
+R.TranslateModel = Priced(function(Self, Offset)
+	local Moved, Descendants = 0, Self:GetDescendants()
+	Together("each", function()
+		for _, Part in Descendants do if Part:IsA("BasePart") then Moved += 1 Part.CFrame = RawGet(Part, "CFrame") + Offset end end
+	end)
+	R.ReadPlaces(Self) Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + (#Descendants - Moved) * Cost.PivotDescendant)
+end)
+Method("Model", "move", function(Self, Position) -- (MoveTo, then its parts are joined to those outside it that they touch: weld_model_moves_free.luau)
+	if Self:IsDescendantOf(game) and R.MoveModel(Self, Position) then R.JoinMoved(Self) end
 end)
 -- The old box methods: GetModelCFrame is GetBoundingBox's CFrame, GetModelSize its size (an empty model's the identity and zero)
 Method("Model", "GetModelCFrame", Priced(function(Self)
@@ -1995,7 +2000,7 @@ end
 R.PivotDone = function(Self, Target)
 	for Item, Entry in PivotOffsets[Self] or {} do
 		if Entry.Placed then
-			Entry.At = if Item:IsA("BasePart") then RawGet(Item, "CFrame") else StoredPivot(Item)
+			Entry.At = if Item:IsA("BasePart") then RawGet(Item, "CFrame") else GetPivotInner(Item)
 			Entry.Placed = nil
 		end
 	end
@@ -2131,8 +2136,8 @@ end
 -- CoordinateFrame"), then a model whose PrimaryPart is unset, or no longer under the model (taken out or destroyed), raises
 -- "Model:SetPrimaryPartCFrame() failed because no PrimaryPart has been set, or the PrimaryPart no longer exists. Please set
 -- Model.PrimaryPart before using this." (GetPrimaryPartCFrame's names itself). They read and set the primary part's own CFrame,
--- not the model's pivot: its PivotOffset and the model's WorldPivot play no part, and the part is put at the CFrame exactly, the
--- model's other parts moved with it as one (priced as PivotTo's move).
+-- not the model's pivot: its PivotOffset and the model's WorldPivot play no part. The model's other parts, then that one, are moved by the
+-- step to there and turned about it, to the bit (weld_model_moves_nested.luau), each said as TranslateBy's (weld_model_moves.luau; priced as PivotTo's move).
 PrimaryPartCFrame = Priced(function(Self, Count, Target)
 	local Name = if Count then "SetPrimaryPartCFrame" else "GetPrimaryPartCFrame"
 	if Count then
@@ -2150,17 +2155,15 @@ PrimaryPartCFrame = Priced(function(Self, Count, Target)
 		Charge(Cost.ModelQuery)
 		return Primary.CFrame
 	end
-	local Delta = Target * Primary.CFrame:Inverse()
-	local Stored = StoredPivot(Self)
-	local Moved, Others, Kept = 0, 0, 0
-	Together(function()
-		Moved, Others, Kept = MoveDescendants(Self, Delta)
-		Primary.CFrame = Target
+	if Primary.CFrame == Target then Charge(Cost.PivotBase) return nil end -- (nothing moves, says anything or gets a pivot of its own: weld_model_moves_after.luau)
+	local From, To = Primary.CFrame, Target.Position; local Step, Turn = To - From.Position, Target.Rotation * From.Rotation:Inverse()
+	local function Placed(At) return Turn * (At + Step - To) + To end
+	local Moved, Others, Kept = 0, 0, 0 -- (the PrimaryPart among the Others, at a part's price below)
+	Together("each", function()
+		Moved, Others, Kept = MoveDescendants(Self, Placed, StoredPivot, true, Primary) Primary.CFrame = Placed(From)
 	end)
-	Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant)
-	if Stored then
-		StorePivot(Self, Delta * Stored)
-	end
+	Charge(Cost.PivotBase + (Moved + 1) * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Kept * Cost.PivotKept + (Others - 1) * Cost.PivotDescendant)
+	StorePivot(Self, GetPivotInner(Self)) -- (its PrimaryPart's, where that stands now: one below its assembly's root was not moved, loopback/weld_model_moves_told.luau)
 	return nil
 end)
 

@@ -1,0 +1,94 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 92 of 97 lines all 4 sessions print alike; recording automation/client/weld_places_changed_drawn/2026-12-26-212802-2c2ca0
+# captured: 2026-12-26
+held, B.Material, A moved, off: A 100 B 103
+held, A.Material, A moved, off: A 100 B 103
+held, B.CustomPhysicalProperties, A moved, off: A 100 B 103
+held, B.CustomPhysicalProperties, the same density, A moved, off: A 100 B 103
+held, B.Shape, A moved, off: A 100 B 103
+held, B.Color, A moved, off: A 100 B 103
+held, B.CanCollide, A moved, off: A 100 B 103
+held, B.CanQuery, A moved, off: A 100 B 103
+held, B.Name, A moved, off: A 100 B 103
+held, A.Name, A moved, off: A 100 B 103
+held, B.Size as it is, A moved, off: A 100 B 103
+held, B.Massless as it is, A moved, off: A 100 B 103
+held, B.RootPriority as it is, A moved, off: A 100 B 103
+held, A.Massless, A moved, off: A 100 B 103
+held, B.CollisionGroup, A moved, off: A 100 B 103
+held, B put in a Folder, A moved, off: A 100 B 103
+held, the joint put under B, A moved, off: A 100 B 103
+held, the joint out and in, A moved, off: A 100 B 103
+held, Part1 cleared and set, A moved, off: A 100 B 103
+held, Part1 as it is, A moved, off: A 100 B 103
+held, C1 written, A moved, off: A 100 B 102
+held, a WeldConstraint between other parts, A moved, off: A 100 B 103
+held, a RopeConstraint to another part, A moved, off: A 100 B 103
+held, a HingeConstraint to another part, A moved, off: A 100 B 103
+held, a NoCollisionConstraint to another part, A moved, off: A 100 B 103
+held, an Attachment in B, A moved, off: A 100 B 103
+held, a SpecialMesh in B, A moved, off: A 100 B 103
+held, B's children cleared, A moved, off: A 100 B 103
+held, A.CFrame as it is, A moved, off: A 100 B 103
+held, B's AssemblyAngularVelocity, A moved, off: A 100 B 103
+held, an impulse, A moved, off: A 100 B 103
+held, moved, another joined, off: A 100 B 103
+held, another joined, moved, moved, off: A 200 B 203
+held, another joined, a ray, moved, off: A 100 B 103
+held, another joined, moved, a ray, moved, off: A 200 B 203
+held, another joined, moved, a ray, off: A 100 B 103
+held, another joined, a ray, another joined, moved, off: A 100 B 103
+held, another joined, moved, B read, moved, off: A 200 B 203
+held, another joined, C0 written, off: A 0 B 5
+held, another joined, C0 written, moved, off: A 100 B 105
+held, C0 written, a ray, off: A 0 B 5
+held, C0 written, moved, C0 written, off: A 100 B 107
+held, moved, B anchored, B freed, moved, off: A 200 B 203
+parts of some frames ago joined, off: A 0 B 3
+parts of some frames ago joined, moved, off: A 100 B 103
+parts of some frames ago joined, C0 written, off: A 0 B 5
+parts of some frames ago joined, C0 written, moved, off: A 100 B 105
+parts of some frames ago joined, a ray, moved, off: A 100 B 103
+joined at PreRender, moved and off at the next PreRender: A 100 B 103
+joined at PreRender, moved and off at the next PreAnimation: A 100 B 103
+joined at PreRender, moved and off at the next PreSimulation: A 100 B 103
+joined at PreRender, moved and off at the next Stepped: A 100 B 103
+joined at PreRender, moved and off at the next PostSimulation: A 100 B 103
+joined at PreRender, moved and off at the next Heartbeat: A 100 B 103
+joined at PreRender, moved and off at the next a wait: A 100 B 103
+joined at PreAnimation, moved and off at the next PreRender: A 100 B 103
+joined at PreAnimation, moved and off at the next PreAnimation: A 100 B 103
+joined at PreAnimation, moved and off at the next PreSimulation: A 100 B 103
+joined at PreAnimation, moved and off at the next Stepped: A 100 B 103
+joined at PreAnimation, moved and off at the next PostSimulation: A 100 B 103
+joined at PreAnimation, moved and off at the next Heartbeat: A 100 B 103
+joined at PreAnimation, moved and off at the next a wait: A 100 B 103
+joined at PreSimulation, moved and off at the next PreRender: A 100 B 103
+joined at PreSimulation, moved and off at the next PreAnimation: A 100 B 103
+joined at PreSimulation, moved and off at the next PreSimulation: A 100 B 103
+joined at PreSimulation, moved and off at the next Stepped: A 100 B 103
+joined at PreSimulation, moved and off at the next PostSimulation: A 100 B 103
+joined at PreSimulation, moved and off at the next Heartbeat: A 100 B 103
+joined at PreSimulation, moved and off at the next a wait: A 100 B 103
+joined at Stepped, moved and off at the next PreRender: A 100 B 103
+joined at Stepped, moved and off at the next PreAnimation: A 100 B 103
+joined at Stepped, moved and off at the next PreSimulation: A 100 B 103
+joined at Stepped, moved and off at the next Stepped: A 100 B 103
+joined at Stepped, moved and off at the next PostSimulation: A 100 B 103
+joined at Stepped, moved and off at the next Heartbeat: A 100 B 103
+joined at Stepped, moved and off at the next a wait: A 100 B 103
+joined at PostSimulation, moved and off at the next PreSimulation: A 100 B 103
+joined at PostSimulation, moved and off at the next Stepped: A 100 B 103
+joined at PostSimulation, moved and off at the next PostSimulation: A 100 B 103
+joined at PostSimulation, moved and off at the next Heartbeat: A 100 B 13
+joined at PostSimulation, moved and off at the next a wait: A 100 B 13
+joined at Heartbeat, moved and off at the next PreAnimation: A 100 B 103
+joined at Heartbeat, moved and off at the next PreSimulation: A 100 B 103
+joined at Heartbeat, moved and off at the next Stepped: A 100 B 103
+joined at Heartbeat, moved and off at the next PostSimulation: A 100 B 103
+joined at Heartbeat, moved and off at the next a wait: A 100 B 103
+joined at a wait, moved and off at the next PreAnimation: A 100 B 103
+joined at a wait, moved and off at the next PreSimulation: A 100 B 103
+joined at a wait, moved and off at the next Stepped: A 100 B 103
+joined at a wait, moved and off at the next PostSimulation: A 100 B 103
+joined at a wait, moved and off at the next Heartbeat: A 100 B 13
+joined at a wait, moved and off at the next a wait: A 100 B 103

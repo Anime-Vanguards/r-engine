@@ -1,0 +1,175 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 173 of 173 lines all 2 sessions print alike; recording automation/client/weld_model_moves_after/2026-12-25-034437-2da634
+# captured: 2026-12-25
+nothing at once: false false heard J Enabled false
+nothing later: false false heard J Enabled false
+a loose part's Position at once: true true heard J Enabled true, J Enabled true
+a loose part's Position later: true true heard J Enabled false, J Enabled true
+a loose part's Position as it is at once: false false heard J Enabled false
+a loose part's Position as it is later: false false heard J Enabled false
+a loose part's Orientation at once: true true heard J Enabled true, J Enabled true
+a loose part's Orientation later: true true heard J Enabled false, J Enabled true
+a loose part's Rotation at once: true true heard J Enabled true, J Enabled true
+a loose part's Rotation later: true true heard J Enabled false, J Enabled true
+a loose part's CFrame at once: false false heard J Enabled false
+a loose part's CFrame later: false false heard J Enabled false
+a loose part's Size at once: false false heard J Enabled false
+a loose part's Size later: false false heard J Enabled false
+a loose part's PivotTo at once: false false heard J Enabled false
+a loose part's PivotTo later: false false heard J Enabled false
+a loose part's Anchored at once: false false heard J Enabled false
+a loose part's Anchored later: false false heard J Enabled false
+a loose part's Parent at once: false false heard J Enabled false
+a loose part's Parent later: false false heard J Enabled false
+a loose part's MakeJoints at once: true true heard J Enabled true, J Enabled true
+a loose part's MakeJoints later: true true heard J Enabled false, J Enabled true
+a loose part's BreakJoints at once: false false heard J Enabled false
+a loose part's BreakJoints later: false false heard J Enabled false
+a loose part's Clone at once: false false heard J Enabled false
+a loose part's Clone later: false false heard J Enabled false
+a loose part's Position out of the world at once: false false heard J Enabled false
+a loose part's Position out of the world later: false false heard J Enabled false
+a new part's Position at once: false false heard J Enabled false
+a new part's Position later: false false heard J Enabled false
+a held part's Position at once: true true heard J Enabled true, J Enabled true
+a held part's Position later: true true heard J Enabled false, J Enabled true
+a held part's CFrame at once: false false heard J Enabled false
+a held part's CFrame later: false false heard J Enabled false
+a held part's Size at once: false false heard J Enabled false
+a held part's Size later: false false heard J Enabled false
+a model's PivotTo at once: false false heard J Enabled false
+a model's PivotTo later: false false heard J Enabled false
+a model's TranslateBy at once: false false heard J Enabled false
+a model's TranslateBy later: false false heard J Enabled false
+a model's MoveTo at once: false false heard J Enabled false
+a model's MoveTo later: false false heard J Enabled false
+a model's move at once: true true heard J Enabled true, J Enabled true
+a model's move later: true true heard J Enabled false, J Enabled true
+a model's ScaleTo at once: false false heard J Enabled false
+a model's ScaleTo later: false false heard J Enabled false
+a model's MakeJoints at once: true true heard J Enabled true, J Enabled true
+a model's MakeJoints later: true true heard J Enabled false, J Enabled true
+a model's BreakJoints at once: false false heard J Enabled false
+a model's BreakJoints later: false false heard J Enabled false
+an empty model's MakeJoints at once: false false heard J Enabled false
+an empty model's MakeJoints later: false false heard J Enabled false
+an empty model's move at once: false false heard J Enabled false
+an empty model's move later: false false heard J Enabled false
+JoinToOutsiders at once: true true heard J Enabled true, J Enabled true
+JoinToOutsiders later: true true heard J Enabled false, J Enabled true
+JoinToOutsiders of nothing at once: true true heard J Enabled true, J Enabled true
+JoinToOutsiders of nothing later: true true heard J Enabled false, J Enabled true
+JoinToOutsiders by None at once: true true heard J Enabled true, J Enabled true
+JoinToOutsiders by None later: true true heard J Enabled false, J Enabled true
+UnjoinFromOutsiders at once: false false heard J Enabled false
+UnjoinFromOutsiders later: false false heard J Enabled false
+UnjoinFromOutsiders of the model at once: false false heard J Enabled false
+UnjoinFromOutsiders of the model later: false false heard J Enabled false
+BulkMoveTo at once: false false heard J Enabled false
+BulkMoveTo later: false false heard J Enabled false
+another constraint switched off and on at once: false false heard J Enabled false
+another constraint switched off and on later: false false heard J Enabled false
+a new constraint at once: false false heard J Enabled false
+a new constraint later: false false heard J Enabled false
+a new Weld at once: false false heard J Enabled false
+a new Weld later: false false heard J Enabled false
+as they are: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second out of the world: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Parent nil, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second's part out of the world: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second to another part: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Part0 Outer1, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second to no part: true false, false false, true false held at 0 0 10 heard J2 Enabled false, J1 Enabled true, J3 Enabled true, J2 Part0 nil, J1 Enabled true, J3 Enabled true
+the second switched off: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second switched on: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second switched on and off: true false, false false, true false held at 0 0 10 heard J2 Enabled false, J1 Enabled true, J3 Enabled true, J2 Enabled false, J2 Enabled false, J1 Enabled true, J3 Enabled true
+the second moved again: true false, true false, true false held at 0 0 14 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the second unjoined: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+the outer part moved: true false, true false, true false held at 0 0 10 heard J2 Enabled true, J1 Enabled true, J3 Enabled true, J2 Enabled true, J1 Enabled true, J3 Enabled true
+move, held by nothing, anchored: 0.00 0.00 3.00 Weld Weld in Low Low Wall; Weld Weld in High High Wall heard Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by nothing, free: 0.00 0.00 3.00 Weld Weld in Low Low Wall; Weld Weld in High High Wall heard Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by WeldConstraint, anchored: 0.00 0.00 3.00 WeldConstraint J in Folder Wall Low; Weld Weld in High High Wall heard J Enabled true, Low CFrame, High CFrame, J Enabled true, new Weld Wall
+move, held by WeldConstraint, free: 0.00 0.00 3.00 WeldConstraint J in Folder Wall Low; Weld Weld in High High Wall heard J Enabled true, Low CFrame, High CFrame, J Enabled true, new Weld Wall
+move, held by Weld, anchored: 0.00 0.00 3.00 Weld Weld in Low Low Wall; Weld Weld in High High Wall heard J Parent, Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by Weld, free: 0.00 0.00 3.00 Weld Weld in Low Low Wall; Weld Weld in High High Wall heard J Parent, Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by WeldConstraint switched off, anchored: 0.00 0.00 3.00 WeldConstraint J in Folder Wall Low; Weld Weld in Low Low Wall; Weld Weld in High High Wall heard Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by WeldConstraint switched off, free: 0.00 0.00 3.00 WeldConstraint J in Folder Wall Low; Weld Weld in Low Low Wall; Weld Weld in High High Wall heard Low CFrame, High CFrame, new Weld Wall, new Weld Wall
+move, held by WeldConstraint between others, anchored: 0.00 0.00 3.00 WeldConstraint J in Folder Wall High; Weld Weld in Low Low Wall heard J Enabled true, Low CFrame, High CFrame, J Enabled true, new Weld Wall
+move, held by WeldConstraint between others, free: 0.00 0.00 3.00 WeldConstraint J in Folder Wall High; Weld Weld in Low Low Wall heard J Enabled true, Low CFrame, High CFrame, J Enabled true, new Weld Wall
+PivotTo, no PrimaryPart, no pivot, inner no pivot: 13 16 with one part more 13 16 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, no PrimaryPart, no pivot, inner own pivot: 13 13 with one part more 13 13 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, no PrimaryPart, own pivot, inner no pivot: 6 16 with one part more 6 16 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, no PrimaryPart, own pivot, inner own pivot: 6 13 with one part more 6 13 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, a PrimaryPart, no pivot, inner no pivot: 10 16 with one part more 10 16 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, a PrimaryPart, no pivot, inner own pivot: 10 13 with one part more 10 13 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, a PrimaryPart, own pivot, inner no pivot: 10 16 with one part more 10 16 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo, a PrimaryPart, own pivot, inner own pivot: 10 13 with one part more 10 13 heard part CFrame, inner WorldPivot, model WorldPivot
+PivotTo as it is, no PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 9 12 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, no PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 9 9 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, no PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 12 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, no PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, a PrimaryPart, no pivot, inner no pivot: 6 12 with one part more 6 12 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, a PrimaryPart, no pivot, inner own pivot: 6 9 with one part more 6 9 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, a PrimaryPart, own pivot, inner no pivot: 6 12 with one part more 6 12 heard inner WorldPivot, model WorldPivot
+PivotTo as it is, a PrimaryPart, own pivot, inner own pivot: 6 9 with one part more 6 9 heard inner WorldPivot, model WorldPivot
+TranslateBy, no PrimaryPart, no pivot, inner no pivot: 13 16 with one part more 20 23 heard part CFrame
+TranslateBy, no PrimaryPart, no pivot, inner own pivot: 13 9 with one part more 20 9 heard part CFrame
+TranslateBy, no PrimaryPart, own pivot, inner no pivot: 2 16 with one part more 2 23 heard part CFrame
+TranslateBy, no PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard part CFrame
+TranslateBy, a PrimaryPart, no pivot, inner no pivot: 13 16 with one part more 20 23 heard part CFrame
+TranslateBy, a PrimaryPart, no pivot, inner own pivot: 13 9 with one part more 20 9 heard part CFrame
+TranslateBy, a PrimaryPart, own pivot, inner no pivot: 2 16 with one part more 2 23 heard part CFrame
+TranslateBy, a PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard part CFrame
+MoveTo, no PrimaryPart, no pivot, inner no pivot: 17 20 with one part more 17 20 heard part CFrame, model WorldPivot, inner WorldPivot
+MoveTo, no PrimaryPart, no pivot, inner own pivot: 17 13 with one part more 17 13 heard part CFrame, model WorldPivot, inner WorldPivot
+MoveTo, no PrimaryPart, own pivot, inner no pivot: 6 20 with one part more 6 20 heard part CFrame, model WorldPivot, inner WorldPivot
+MoveTo, no PrimaryPart, own pivot, inner own pivot: 6 13 with one part more 6 13 heard part CFrame, model WorldPivot, inner WorldPivot
+MoveTo, a PrimaryPart, no pivot, inner no pivot: 13 20 with one part more 20 20 heard part CFrame, inner WorldPivot
+MoveTo, a PrimaryPart, no pivot, inner own pivot: 13 13 with one part more 20 13 heard part CFrame, inner WorldPivot
+MoveTo, a PrimaryPart, own pivot, inner no pivot: 2 20 with one part more 2 20 heard part CFrame, inner WorldPivot
+MoveTo, a PrimaryPart, own pivot, inner own pivot: 2 13 with one part more 2 13 heard part CFrame, inner WorldPivot
+ScaleTo, no PrimaryPart, no pivot, inner no pivot: 9 13.5 with one part more 17 13.5 heard inner WorldPivot, part CFrame
+ScaleTo, no PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 17 9 heard inner WorldPivot, part CFrame
+ScaleTo, no PrimaryPart, own pivot, inner no pivot: 2 17 with one part more 2 17 heard inner WorldPivot, part CFrame
+ScaleTo, no PrimaryPart, own pivot, inner own pivot: 2 12.5 with one part more 2 12.5 heard inner WorldPivot, part CFrame
+ScaleTo, a PrimaryPart, no pivot, inner no pivot: 10.5 15 with one part more 17.75 15 heard inner WorldPivot
+ScaleTo, a PrimaryPart, no pivot, inner own pivot: 10.5 10.5 with one part more 17.75 10.5 heard inner WorldPivot
+ScaleTo, a PrimaryPart, own pivot, inner no pivot: 2 15 with one part more 2 15 heard inner WorldPivot
+ScaleTo, a PrimaryPart, own pivot, inner own pivot: 2 10.5 with one part more 2 10.5 heard inner WorldPivot
+ScaleTo as it is, no PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 18 12 heard inner WorldPivot
+ScaleTo as it is, no PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 18 9 heard inner WorldPivot
+ScaleTo as it is, no PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 12 heard inner WorldPivot
+ScaleTo as it is, no PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard inner WorldPivot
+ScaleTo as it is, a PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 18 12 heard inner WorldPivot
+ScaleTo as it is, a PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 18 9 heard inner WorldPivot
+ScaleTo as it is, a PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 12 heard inner WorldPivot
+ScaleTo as it is, a PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard inner WorldPivot
+SetPrimaryPartCFrame, a PrimaryPart, no pivot, inner no pivot: 10 16 with one part more 10 16 heard inner WorldPivot, part CFrame, model WorldPivot
+SetPrimaryPartCFrame, a PrimaryPart, no pivot, inner own pivot: 10 13 with one part more 10 13 heard inner WorldPivot, part CFrame, model WorldPivot
+SetPrimaryPartCFrame, a PrimaryPart, own pivot, inner no pivot: 10 16 with one part more 10 16 heard inner WorldPivot, part CFrame, model WorldPivot
+SetPrimaryPartCFrame, a PrimaryPart, own pivot, inner own pivot: 10 13 with one part more 10 13 heard inner WorldPivot, part CFrame, model WorldPivot
+SetPrimaryPartCFrame as it is, a PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 18 21 heard nothing
+SetPrimaryPartCFrame as it is, a PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 18 9 heard nothing
+SetPrimaryPartCFrame as it is, a PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 21 heard nothing
+SetPrimaryPartCFrame as it is, a PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard nothing
+WorldPivot, no PrimaryPart, no pivot, inner no pivot: 13 12 with one part more 13 21 heard model WorldPivot
+WorldPivot, no PrimaryPart, no pivot, inner own pivot: 13 9 with one part more 13 9 heard model WorldPivot
+WorldPivot, no PrimaryPart, own pivot, inner no pivot: 6 12 with one part more 6 21 heard model WorldPivot
+WorldPivot, no PrimaryPart, own pivot, inner own pivot: 6 9 with one part more 6 9 heard model WorldPivot
+WorldPivot, a PrimaryPart, no pivot, inner no pivot: 13 12 with one part more 13 21 heard model WorldPivot
+WorldPivot, a PrimaryPart, no pivot, inner own pivot: 13 9 with one part more 13 9 heard model WorldPivot
+WorldPivot, a PrimaryPart, own pivot, inner no pivot: 6 12 with one part more 6 21 heard model WorldPivot
+WorldPivot, a PrimaryPart, own pivot, inner own pivot: 6 9 with one part more 6 9 heard model WorldPivot
+WorldPivot as it is, no PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 9 21 heard model WorldPivot
+WorldPivot as it is, no PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 9 9 heard model WorldPivot
+WorldPivot as it is, no PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 21 heard model WorldPivot
+WorldPivot as it is, no PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard model WorldPivot
+WorldPivot as it is, a PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 9 21 heard model WorldPivot
+WorldPivot as it is, a PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 9 9 heard model WorldPivot
+WorldPivot as it is, a PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 21 heard model WorldPivot
+WorldPivot as it is, a PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard model WorldPivot
+WorldPivot of the inner one as it is, no PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 18 12 heard inner WorldPivot
+WorldPivot of the inner one as it is, no PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 18 9 heard inner WorldPivot
+WorldPivot of the inner one as it is, no PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 12 heard inner WorldPivot
+WorldPivot of the inner one as it is, no PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard inner WorldPivot
+WorldPivot of the inner one as it is, a PrimaryPart, no pivot, inner no pivot: 9 12 with one part more 18 12 heard inner WorldPivot
+WorldPivot of the inner one as it is, a PrimaryPart, no pivot, inner own pivot: 9 9 with one part more 18 9 heard inner WorldPivot
+WorldPivot of the inner one as it is, a PrimaryPart, own pivot, inner no pivot: 2 12 with one part more 2 12 heard inner WorldPivot
+WorldPivot of the inner one as it is, a PrimaryPart, own pivot, inner own pivot: 2 9 with one part more 2 9 heard inner WorldPivot

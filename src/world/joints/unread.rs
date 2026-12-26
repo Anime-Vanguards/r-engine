@@ -6,40 +6,60 @@
 //!
 //! What reads a part's place: its CFrame, Position, Orientation, Rotation or ExtentsCFrame, GetPivot, GetClosestPointOnSurface, a world
 //! place of an attachment on it, a WeldConstraint that takes its offset, a write of its Size or to another Material, its model's pivot
-//! or box, a clone, its model's MoveTo, TranslateBy and a ScaleTo to another scale ([`property_read`], [`read`], [`in_engine::read_within`]); and
-//! every part at once: a spatial query, GetTouchingParts, the simulation step and, on a server, each resumption point but one inside
+//! or box, a clone, its model's MoveTo, TranslateBy and a ScaleTo to another scale ([`property_read`], [`read`], [`in_engine::read_within`]), each
+//! of which also reads the parts between it and its assembly's root, and no other ([`read_up`]); and every part at once: a spatial query, GetTouchingParts, the simulation step and, on a server, each resumption point but one inside
 //! another ([`all_read`], [`point_opens`]). A read or write of anything else, of another part's place too, reads none, and neither do a
 //! thread it spawns, the next handler or deferred thread of the same point, or a task.wait or task.delay that ends.
 //!
-//! A client places a part at once when it has drawn it, so what is above holds there for the parts that came into the Workspace since the
-//! last frame it drew ([`note`], [`moved`]).
+//! A client places a part that it has drawn at once, whatever moves it, so what is above holds there for the parts that came into the
+//! Workspace since the last frame it drew ([`note`], [`moved`]), and for every part of a client that shows no frames, as one in an
+//! automated test (client_profile.rs `Device::draws`). Roblox leaves one such part unread that r-engine places: a part outside the model
+//! that a ScaleTo moves (known.json, weld_places_models_drawn). What its server tells it in one go is an exception: the parts that its joints
+//! move stay unread until all of it has been taken ([`receiving`]), so a joint that comes and goes in it leaves a part where it stood.
+//! (Measured on a client that shows none.) The server's own part may stand elsewhere by then, something having read its place: the
+//! server says where, a frame later and with no Changed ([`in_engine::Loose`]).
 //!
-//! What an assembly's move does to the parts below its root turns on whether the assembly is built. Whatever reads every part at once
-//! builds them all; a joint or a constraint to another part that comes or goes, or a write to a part's Anchored, Size, Massless,
-//! RootPriority or Name, takes that assembly apart until then, which reading one part does not mend. In a built assembly the parts go
-//! along for good, read or not, and stay there when their joints go. In one that changed they are unread as after any joint's move:
-//!
-//! A CFrame write of a part that a joint holds moves its assembly's root along, which stands where that puts it; the part itself, once its
-//! joint goes, stands where the joint held it before the write. BulkMoveTo leaves the root unread too, in a built assembly as well, and a
-//! model's PivotTo, which writes every part, keeps where each stood before its joint moved it.
+//! A CFrame write of a part that a joint holds moves its assembly's root ([`super::place_written`]). What the root's move does to the
+//! other parts turns on whether their assembly is built. Whatever reads every part at once builds them all; a joint or a constraint to
+//! another part that comes or goes, or a write to a part's Anchored, Size, Massless, RootPriority or Name, takes that assembly apart
+//! until then, which reading one part's place does not mend. In a built assembly the parts go along for good, read or not, and stay
+//! there when their joints go. In one that changed they are unread as after any joint's move: once its joint goes, a part stands where
+//! the joint held it before the root moved. A model's PivotTo reads none of them, the roots neither.
 //!
 //! Measured in Roblox 0.751, a client and a server: tools/parity/probes/weld_places_late.luau, weld_places_late_after.luau,
-//! weld_places_late_moves.luau and weld_places_drawn.luau.
+//! weld_places_late_moves.luau, weld_places_drawn.luau, weld_places_settled.luau, weld_places_changed.luau, weld_places_models.luau and,
+//! on a client that shows its frames, weld_places_changed_drawn.luau and weld_places_models_drawn.luau; a server with its client:
+//! loopback/weld_places_same_frame.luau, weld_places_heard.luau, weld_places_told.luau and weld_places_carried.luau.
 
-use super::{Affine3A, Anchor, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, anchored, assemblies_of, component, place, root_part, settle, setup_of};
+use super::{Affine3A, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, anchored, assemblies_of, component, place, root_part, settle, setup_of};
 use crate::{Engine, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_engine::world::joints::unread::in_engine;
+use in_engine::read_up;
 
 /// A joint moves `part` from `before` ([`in_engine::Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client
-/// that has drawn the part places it at once.
+/// that has drawn the part places it at once, or by the end of what its server sent.
 pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
-    if state.joints.unread.carrying > 0 {
+    let unread = &state.joints.unread;
+    if unread.carrying > 0 {
         return;
     }
-    if !state.joints.unread.client || !marked(state, part).unwrap_or(state.joints.unread.frame > 0) {
-        state.joints.unread.keep(part, before);
+    if unread.drawing && marked(state, part).unwrap_or(unread.frame > 0) {
+        let Some(arriving) = &mut state.joints.unread.arriving else { return };
+        arriving.push(part);
+    }
+    state.joints.unread.keep(part, before);
+}
+
+/// A client begins (`on`) or ends taking what its server sent.
+#[doc(hidden)]
+pub fn receiving(engine: &Engine, on: bool) {
+    let mut state = engine.state.borrow_mut();
+    let unread = &mut state.joints.unread;
+    let taken = std::mem::replace(&mut unread.arriving, on.then(Vec::new));
+    for part in taken.into_iter().flatten() {
+        unread.take(part);
     }
 }
 
@@ -49,7 +69,7 @@ pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
 #[inline]
 #[doc(hidden)]
 pub fn moved(state: &mut State, id: InstanceId, old_parent: Option<InstanceId>) {
-    if !state.joints.unread.client || state.joints.unread.mark(id).is_some() {
+    if !state.joints.unread.drawing || state.joints.unread.mark(id).is_some() {
         return;
     }
     let seen = old_parent.is_some_and(|parent| {
@@ -76,10 +96,13 @@ fn marked(state: &State, from: InstanceId) -> Option<bool> {
     None
 }
 
-/// A client has drawn a frame, and with it placed every part.
+/// A client has drawn a frame, and with it placed every part. (One that shows nothing places none: weld_places_changed.luau.)
 #[doc(hidden)]
 pub fn frame_drawn(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
+    if !state.joints.unread.drawing {
+        return;
+    }
     state.joints.unread.clear();
     state.joints.unread.frame = state.joints.unread.frame.wrapping_add(2);
 }
@@ -89,16 +112,16 @@ pub fn frame_drawn(engine: &Engine) {
 #[doc(hidden)]
 pub fn read(engine: &Engine, part: InstanceId) {
     if !engine.state.borrow().joints.unread.is_empty() {
-        engine.state.borrow_mut().joints.unread.take(part);
+        read_up(&mut engine.state.borrow_mut(), &engine.reflection, part);
     }
 }
 
 /// A script reads property `name` of `id`: a part's CFrame is its place (its Position and the like read that one).
 #[inline]
 #[doc(hidden)]
-pub fn place_read(state: &mut State, id: InstanceId, name: NameId) {
+pub fn place_read(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
     if !state.joints.unread.is_empty() && state.joints.setup.as_ref().is_some_and(|setup| setup.cframe == name) {
-        state.joints.unread.take(id);
+        read_up(state, reflection, id);
     }
 }
 
@@ -107,7 +130,7 @@ pub fn place_read(state: &mut State, id: InstanceId, name: NameId) {
 #[doc(hidden)]
 pub fn property_read(engine: &Engine, id: InstanceId, name: NameId) {
     if !engine.state.borrow().joints.unread.is_empty() {
-        place_read(&mut engine.state.borrow_mut(), id, name);
+        place_read(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
     }
 }
 
@@ -135,14 +158,15 @@ pub fn read_above(engine: &Engine, id: InstanceId) {
     let mut state = engine.state.borrow_mut();
     let mut above = Some(id);
     while let Some(at) = above {
-        if state.joints.unread.take(at).is_some() {
+        if read_up(&mut state, &engine.reflection, at) {
             return;
         }
         above = state.dom.get(at).and_then(|node| node.parent);
     }
 }
 
-/// A resumption point opens, not inside another: a server places every part.
+/// A resumption point opens, not inside another: a server places every part. (Not at Stepped's and PreSimulation's, nor at a frame
+/// event's that nothing is connected to: weld_places_settled.luau, weld_places_changed.luau.)
 #[inline]
 pub(crate) fn point_opens(engine: &Engine) {
     if engine.options.server() {
@@ -150,7 +174,8 @@ pub(crate) fn point_opens(engine: &Engine) {
     }
 }
 
-/// Every part is placed: a spatial query, the simulation step, or a server's resumption point.
+/// Every part is placed: a spatial query, the simulation step, a server's resumption point, or a client's frame before Stepped
+/// (weld_places_points.luau, weld_places_changed.luau).
 #[inline]
 #[doc(hidden)]
 pub fn all_read(engine: &Engine) {
@@ -193,7 +218,7 @@ pub fn put_back(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
         if let Some((assembly, ..)) = tree.of(root)
             && assembly.nodes.len() > 1
         {
-            settle(state, reflection, hooks, &setup, assembly, Anchor::Root, true);
+            settle(state, reflection, hooks, &setup, assembly, true);
         }
     }
 }

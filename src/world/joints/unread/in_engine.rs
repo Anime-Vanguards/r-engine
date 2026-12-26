@@ -7,9 +7,9 @@ use super::super::Affine3A;
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Unread {
-    /// A client, not a server
+    /// A client that shows its frames: not a server, nor a client that draws nothing (client_profile.rs `Device::draws`)
     #[doc(hidden)]
-    pub client: bool,
+    pub drawing: bool,
     /// Two more with each frame a client has drawn
     #[doc(hidden)]
     pub frame: u32,
@@ -19,6 +19,9 @@ pub struct Unread {
     places: Vec<(InstanceId, Affine3A)>,
     /// By a part's slot, where its entry was put in `places`: the part's only while that entry names it, so clearing takes no walk
     at: Vec<u32>,
+    /// While a client takes what its server sent: the parts it has drawn that a joint moved since that began ([`receiving`])
+    #[doc(hidden)]
+    pub arriving: Option<Vec<InstanceId>>,
     /// One more each time every part is placed ([`all_read`]), which builds the assemblies anew, once one of them had changed
     builds: u32,
     /// By a part's slot: `builds` and one more when its assembly last changed at this part ([`Unread::assembly_changed`])
@@ -28,6 +31,31 @@ pub struct Unread {
     /// Above zero while the root of an assembly that is as it was built carries its parts ([`super::carry`])
     #[doc(hidden)]
     pub carrying: u32,
+}
+
+/// What a server's joints did since it last sent its clients a frame: the parts they placed, and the pairs of parts that a joint no
+/// longer links. A part of such a pair stands on its own now, and only where nothing read its place, or its client did as well, do the
+/// two sides agree on where.
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Loose {
+    pub(crate) placed: Vec<InstanceId>,
+    pub(crate) ended: Vec<[InstanceId; 2]>,
+}
+
+impl Loose {
+    /// The parts of the pairs whose joint placed one of them, for the server to say where they stand; it starts over.
+    #[doc(hidden)]
+    pub fn take(&mut self) -> Vec<InstanceId> {
+        let mut told = Vec::new();
+        if !self.placed.is_empty() && !self.ended.is_empty() {
+            let placed: rustc_hash::FxHashSet<InstanceId> = self.placed.iter().copied().collect();
+            told.extend(self.ended.iter().filter(|pair| pair.iter().any(|part| placed.contains(part))).flatten());
+        }
+        self.placed.clear();
+        self.ended.clear();
+        told
+    }
 }
 
 impl Unread {
@@ -94,7 +122,7 @@ impl Unread {
     }
 
     /// The assembly of `part` changed at it: a link of it or a constraint to another part came or went, or its Anchored, Size, Massless,
-    /// RootPriority or Name was written.
+    /// RootPriority or Name was written (weld_places_settled.luau, weld_places_changed.luau).
     #[inline]
     pub(crate) fn assembly_changed(&mut self, part: InstanceId) {
         let slot = part.index as usize;
@@ -113,17 +141,41 @@ impl Unread {
     }
 }
 
+/// `part`'s place is read, and with it that of each part its joints hang it from, up to its assembly's root, and of no other
+/// (weld_places_chain.luau). The walk ends at one that is not unread: what it hangs from was read with it. Whether `part` was unread.
+#[doc(hidden)]
+pub fn read_up(state: &mut State, reflection: &Reflection, part: InstanceId) -> bool {
+    if state.joints.unread.take(part).is_none() {
+        return false;
+    }
+    if state.joints.unread.is_empty() {
+        return true;
+    }
+    let Some(setup) = setup_of(state) else { return true };
+    let Some(found) = component(state, reflection, &setup, part) else { return true };
+    let tree = assemblies_of(state, reflection, &setup, &found, part, None, false);
+    let Some((assembly, _, node)) = tree.of(part) else { return true };
+    let mut above = assembly.nodes[node].parent.as_ref().map(|edge| edge.parent);
+    while let Some(index) = above {
+        let node = &assembly.nodes[index];
+        if state.joints.unread.take(node.part).is_none() {
+            break;
+        }
+        above = node.parent.as_ref().map(|edge| edge.parent);
+    }
+    true
+}
+
 /// `root` and everything below it is read: a model's box, a clone. A walk of those, as what reads them does, and not of the unread
 /// parts, of which a loop that places many models holds ever more.
 #[doc(hidden)]
-pub fn read_within(state: &mut State, root: InstanceId) {
-    let State { joints, dom, .. } = state;
+pub fn read_within(state: &mut State, reflection: &Reflection, root: InstanceId) {
     let mut left = vec![root];
     while let Some(id) = left.pop() {
-        if joints.unread.is_empty() {
+        if state.joints.unread.is_empty() {
             return;
         }
-        joints.unread.take(id);
-        left.extend_from_slice(dom.children_of(id).slice());
+        read_up(state, reflection, id);
+        left.extend_from_slice(state.dom.children_of(id).slice());
     }
 }

@@ -935,17 +935,23 @@ pub mod world {
             #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::unread::in_engine::read_within;
             pub use r_engine_physics::world::joints::unread::*;
         }
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::Moves;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::grid_root;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::is_anchored;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::mass_centre;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::joints::in_engine::world_root;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::world::joints::in_services::join_moved;
         pub use r_engine_services::world::joints::in_services::join_to_outsiders;
         pub use r_engine_services::world::joints::in_services::make_joints;
         pub use r_engine_services::world::joints::in_services::make_model_joints;
         pub use r_engine_services::world::joints::in_services::unjoin_from_outsiders;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::world::joints::in_services::unjoin_to_move;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::aim;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::end_batch;
         pub use r_engine_world::world::joints::in_world::install;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::joins_again;
         pub use r_engine_world::world::joints::in_world::move_alone;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::move_roots;
         pub use r_engine_world::world::joints::in_world::property_changed;
         pub use r_engine_world::world::joints::in_world::reparented;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::joints::in_world::solver_mass;

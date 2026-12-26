@@ -478,6 +478,7 @@ pub struct JoinCopy {
 fn start_log(server: &Engine) {
     let mut state = server.state.borrow_mut();
     state.loopback_log = Some(Vec::new());
+    state.joints.loose = Some(Default::default());
     state.terrain.replicate();
 }
 
@@ -1344,7 +1345,13 @@ pub fn flush(server: &Engine, bridge: &Bridge) {
 /// [`flush`], returning whether a multi-client session already sealed every bridge (so the caller skips redundant server seals)
 pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
     let mut state = server.state.borrow_mut();
-    let Some(mut log) = state.loopback_log.as_mut().filter(|log| !log.is_empty()).map(std::mem::take) else { return false };
+    let loose = state.joints.loose.as_mut().map(crate::world::joints::unread::Loose::take).unwrap_or_default();
+    let Some(mut log) = state.loopback_log.as_mut().filter(|log| !log.is_empty()).map(std::mem::take) else {
+        if let Some(log) = state.loopback_log.as_mut() {
+            log.extend(loose.into_iter().map(Change::Stands));
+        }
+        return false;
+    };
     // (the copies held out of the tree for this flush let go once it is sealed, sent or not: see the hierarchy hook)
     let held: Vec<InstanceId> = if log.iter().any(|change| matches!(change, Change::Moved { held: true, .. })) {
         log.iter().filter_map(|change| match change {
@@ -1368,6 +1375,10 @@ pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
             log.shrink_to(256);
         }
         *slot = log;
+    }
+    // (said a frame later: the client's handlers run first, with its part back where it stood)
+    if let Some(log) = state.loopback_log.as_mut() {
+        log.extend(loose.into_iter().map(Change::Stands));
     }
     if routed {
         return true;
@@ -1462,12 +1473,29 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     // (property writes naming an instance that enters the containers later in this batch: each goes out right after that instance,
     // so the client finds the copy it names, as a 0.747 client finds a character the server sets before the model's parent)
     let mut late: Vec<(InstanceId, InstanceId, NameId, bool)> = Vec::new();
+    // (the parts to say where they stand, and the roots of the assemblies they are from)
+    let mut stands: Vec<InstanceId> = Vec::new();
+    let mut standing: FxHashSet<InstanceId> = FxHashSet::default();
     {
         let mut lone_views = views_guard.as_mut().and_then(|guard| guard.as_deref_mut());
         let mut iter = log.drain(..);
         while let Some(change) = iter.next() {
             match change {
                 Change::Focus => {}
+                Change::Stands(id) => {
+                    if state.dom.get(id).is_none() {
+                        continue;
+                    }
+                    let root = crate::world::joints::grid_root(state, reflection, id);
+                    if !standing.insert(root) {
+                        continue;
+                    }
+                    for &part in crate::world::joints::assembly_parts(state, reflection, root).iter() {
+                        if sent_and_replicated(state, part) && lone_views.as_deref_mut().is_none_or(|views| views.mask(state, part) != 0) {
+                            stands.push(part);
+                        }
+                    }
+                }
                 Change::Message(message, to) => {
                     if let Some(views) = lone_views.as_deref_mut() {
                         match to {
@@ -1632,6 +1660,12 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     // (what still names an instance the client lacks goes out as it is: the client reads it as nil)
     for (_, holder, name, quiet) in late {
         out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), quiet });
+    }
+    // (one whose CFrame was written this frame goes out with its Changed)
+    if !stands.is_empty() && let Some(cframe) = reflection.name_id("CFrame") {
+        for id in stands.into_iter().filter(|&id| !whole.contains(&id) && !written.contains(&(id, cframe))) {
+            out.push(Msg::Prop { id, name: cframe, value: late_value(state, reflection, id, cframe), quiet: true });
+        }
     }
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
     crate::services::physics::flush_done(server);

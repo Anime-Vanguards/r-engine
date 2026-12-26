@@ -50,7 +50,7 @@ pub use r_engine_engine::world::broadphase::in_engine;
 pub(crate) use in_kinds::Pending;
 use in_kinds::{NONE, Names, Place, Split, WATCH_GEOMETRY, WATCH_RANK, WATCH_SIZE};
 pub use in_kinds::{Entry, WorldIndex};
-use in_engine::{ready_unit, refresh_root, unit_place};
+use in_engine::{ReplayLink, Replayed, free_near, ready_unit, refresh_root, unit_place};
 pub use in_engine::{Spatial, stored};
 
 thread_local! {
@@ -146,6 +146,30 @@ fn entry_of(state: &State, engine: &Engine, names: &Names, part: InstanceId) -> 
     let not_false = |name: Option<NameId>| name.and_then(|n| state.dom.raw_get_of(instance, n)).and_then(Value::as_bool) != Some(false);
     let can_collide = not_false(names.can_collide);
     Entry { solid, can_query: can_collide || not_false(names.can_query), can_collide }
+}
+
+/// The parts whose rank was written ([`rank_written`]), settled: the units that hold them and the free parts they are joined to made
+/// again by their parts' roots. Only the joints at a written part change their place in the order, and a piece that goes to another
+/// anchored part goes with an end of one of those, so no other unit gives any part away.
+fn reranked(state: &mut State, reflection: &crate::Reflection, ranked: Vec<InstanceId>, frame: u64) {
+    let mut seen: FxHashSet<(u32, u32)> = FxHashSet::default();
+    // (each world's units, by one part each)
+    let mut worlds: Vec<(u32, Vec<InstanceId>)> = Vec::new();
+    for part in ranked {
+        for near in free_near(state, part) {
+            let Some((world, unit)) = state.spatial.unit_of(near) else { continue };
+            if !seen.insert((world, unit)) {
+                continue;
+            }
+            match worlds.iter_mut().find(|(other, _)| *other == world) {
+                Some((_, parts)) => parts.push(near),
+                None => worlds.push((world, vec![near])),
+            }
+        }
+    }
+    for (world, parts) in worlds {
+        regroup(state, reflection, world, &parts, frame);
+    }
 }
 
 /// The Parent write of `id` going on starts putting parts in waits (camera_moves.rs's hierarchy hook): they come in as `id`'s subtree
@@ -307,10 +331,17 @@ pub fn settle(state: &mut State, reflection: &crate::Reflection) {
         return;
     }
     // (a write that only moved or resized parts: their units filed again, nothing else to do)
-    if state.joints.grid_links.is_empty() && state.spatial.pending.entering.is_empty() && state.spatial.pending.splits.is_empty() && state.spatial.pending.anchored.is_empty() {
+    if state.joints.grid_links.is_empty() && !state.spatial.pending.regroups() {
+        // (and parts whose rank was written, unless a bulk move is still writing them: the next settle takes them then)
+        if !state.spatial.pending.ranked.is_empty() && !state.joints.bulk_placing() {
+            let ranked = std::mem::take(&mut state.spatial.pending.ranked);
+            let frame = state.sched.frame;
+            reranked(state, reflection, ranked, frame);
+        }
         refile_marked(state);
         return;
     }
+    state.spatial.alone.clear();
     let links = std::mem::take(&mut state.joints.grid_links);
     if state.spatial.names.is_none() {
         state.spatial.pending = Pending::default();
@@ -405,6 +436,10 @@ pub fn settle(state: &mut State, reflection: &crate::Reflection) {
     for (part, before) in pending.anchored.drain(..) {
         reanchored(state, reflection, part, before, frame);
     }
+    // parts whose rank was written
+    if !pending.ranked.is_empty() {
+        reranked(state, reflection, std::mem::take(&mut pending.ranked), frame);
+    }
     // the parts coming in, each with the links it completes
     let mut next = 0;
     for (at, &(root, part)) in pending.entering.iter().enumerate() {
@@ -472,23 +507,6 @@ fn refile_dirty(state: &mut State, world: u32, unit: u32, generation: u32, frame
     index.set_place(unit, place, false, frame);
 }
 
-/// The links a write's parts complete as they come in ([`settle`]), in the order they start: each when the last of its joint and its
-/// two parts came in (by its place in the moved subtree's take-up, world/joints.rs taken_up), the links a part completes newest
-/// named first ([`super::joints::part_links`]), and the joints they belong to (their own starts are not joins again)
-#[derive(Default)]
-struct Replayed {
-    order: Vec<ReplayLink>,
-    joints: FxHashSet<InstanceId>,
-    /// The take-up place of each part coming in, by its place in the write's list of them
-    part_events: Vec<u32>,
-}
-
-struct ReplayLink {
-    when: u32,
-    newest: std::cmp::Reverse<u64>,
-    parts: [InstanceId; 2],
-}
-
 fn replay_order(state: &State, pending: &Pending, links: &[(InstanceId, InstanceId, InstanceId, bool)]) -> Replayed {
     let mut replayed = Replayed::default();
     if pending.entering.is_empty() {
@@ -546,7 +564,7 @@ fn root_part(state: &mut State, reflection: &crate::Reflection, world: u32, unit
 
 /// A link that started between `first` and `second` joins their units when it joins their assemblies ([`join_units`]); two parts in
 /// one unit already, in no index or in two worlds stay. Two units that each hold an anchored part are two assemblies, which the link
-/// may only move parts between (a part both reach, claimed by the newer link's: world/joints.rs claims): their parts go in units by
+/// may only move parts between (a part both reach, claimed by the newer link's: world/joints.rs spare_links): their parts go in units by
 /// their roots ([`regroup`]).
 fn join_parts(state: &mut State, reflection: &crate::Reflection, first: InstanceId, second: InstanceId, frame: u64) {
     let (Some((world, a)), Some((other, b))) = (state.spatial.unit_of(first), state.spatial.unit_of(second)) else { return };
@@ -1179,7 +1197,8 @@ fn finish_touch_edits(state: &mut State) {
 }
 
 /// Commit both ends of a bulk placement before the next script instruction can move them again.
-pub(super) fn finish_touch_placement(state: &mut State) {
+#[doc(hidden)]
+pub fn finish_touch_placement(state: &mut State) {
     if state.physics.as_deref().is_some_and(super::physics::events::has_placements) {
         refile_marked(state);
     }

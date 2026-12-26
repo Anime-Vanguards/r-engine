@@ -1,0 +1,404 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 402 of 402 lines all 2 sessions print alike; recording automation/server/weld_writes_order/2026-12-25-011715-fdcd4a
+# captured: 2026-12-25
+BC AB: as made said nothing
+BC AB: as made stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+BC AB: A.Position said A moved
+BC AB: A.Position stands 0 4 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 2 / 0 0
+BC AB: B.Position said nothing
+BC AB: B.Position stands 0 0 | 0 10 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 -4
+BC AB: C.Position said nothing
+BC AB: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 -4 | 0 6 / 0 0
+BC AB: B.Position twice said nothing
+BC AB: B.Position twice stands 0 0 | 0 14 | 0 12  joints 0 -2 / 0 0 | 0 6 / 0 -8
+BC AB: B.Position, C.Position said nothing
+BC AB: B.Position, C.Position stands 0 0 | 0 10 | 0 16  joints 0 2 / 0 -4 | 0 6 / 0 -4
+AB BC BD BE: as made said nothing
+AB BC BD BE: as made stands 0 0 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+AB BC BD BE: A.Position said A moved
+AB BC BD BE: A.Position stands 0 4 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+AB BC BD BE: B.Position said nothing
+AB BC BD BE: B.Position stands 0 0 | 0 10 | 0 16 | 0 22 | 0 28  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+AB BC BD BE: C.Position said nothing
+AB BC BD BE: C.Position stands 0 0 | 0 6 | 0 16 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0 | 0 18 / 0 0
+AB BC BD BE: D.Position said nothing
+AB BC BD BE: D.Position stands 0 0 | 0 6 | 0 12 | 0 22 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4 | 0 18 / 0 0
+AB BC BD BE: B.Position twice said nothing
+AB BC BD BE: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 26 | 0 32  joints 0 6 / 0 -8 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+AB BC BD BE: B.Position, C.Position said nothing
+AB BC BD BE: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 22 | 0 28  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: as made said nothing
+BC AB BD BE: as made stands 0 0 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: A.Position said A moved
+BC AB BD BE: A.Position stands 0 4 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 2 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: B.Position said nothing
+BC AB BD BE: B.Position stands 0 0 | 0 10 | 0 12 | 0 22 | 0 28  joints 0 2 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: C.Position said nothing
+BC AB BD BE: C.Position stands 0 0 | 0 6 | 0 16 | 0 18 | 0 24  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: D.Position said nothing
+BC AB BD BE: D.Position stands 0 0 | 0 6 | 0 12 | 0 22 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4 | 0 18 / 0 0
+BC AB BD BE: B.Position twice said nothing
+BC AB BD BE: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 26 | 0 32  joints 0 -2 / 0 0 | 0 6 / 0 -8 | 0 12 / 0 0 | 0 18 / 0 0
+BC AB BD BE: B.Position, C.Position said nothing
+BC AB BD BE: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 22 | 0 28  joints 0 2 / 0 -4 | 0 6 / 0 -4 | 0 12 / 0 0 | 0 18 / 0 0
+BC BD BE AB: as made said nothing
+BC BD BE AB: as made stands 0 0 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0 | 0 6 / 0 0
+BC BD BE AB: A.Position said A moved
+BC BD BE AB: A.Position stands 0 4 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 6 / 0 0 | 0 12 / 0 0 | 0 18 / 0 0 | 0 2 / 0 0
+BC BD BE AB: B.Position said nothing
+BC BD BE AB: B.Position stands 0 0 | 0 10 | 0 12 | 0 18 | 0 24  joints 0 2 / 0 0 | 0 8 / 0 0 | 0 14 / 0 0 | 0 6 / 0 -4
+BC BD BE AB: C.Position said nothing
+BC BD BE AB: C.Position stands 0 0 | 0 6 | 0 16 | 0 18 | 0 24  joints 0 6 / 0 -4 | 0 12 / 0 0 | 0 18 / 0 0 | 0 6 / 0 0
+BC BD BE AB: D.Position said nothing
+BC BD BE AB: D.Position stands 0 0 | 0 6 | 0 12 | 0 22 | 0 24  joints 0 6 / 0 0 | 0 12 / 0 -4 | 0 18 / 0 0 | 0 6 / 0 0
+BC BD BE AB: B.Position twice said nothing
+BC BD BE AB: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18 | 0 24  joints 0 -2 / 0 0 | 0 4 / 0 0 | 0 10 / 0 0 | 0 6 / 0 -8
+BC BD BE AB: B.Position, C.Position said nothing
+BC BD BE AB: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18 | 0 24  joints 0 2 / 0 -4 | 0 8 / 0 0 | 0 14 / 0 0 | 0 6 / 0 -4
+BC AB BD BE, from below: as made said nothing
+BC AB BD BE, from below: as made stands 0 0 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 -6 / 0 0 | 0 -6 / 0 0 | 0 -12 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: A.Position said A moved
+BC AB BD BE, from below: A.Position stands 0 4 | 0 6 | 0 12 | 0 18 | 0 24  joints 0 -6 / 0 0 | 0 -6 / 0 -4 | 0 -12 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: B.Position said nothing
+BC AB BD BE, from below: B.Position stands 0 0 | 0 10 | 0 12 | 0 22 | 0 28  joints 0 -6 / 0 -4 | 0 -10 / 0 0 | 0 -12 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: C.Position said nothing
+BC AB BD BE, from below: C.Position stands 0 0 | 0 6 | 0 16 | 0 18 | 0 24  joints 0 -10 / 0 0 | 0 -6 / 0 0 | 0 -12 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: D.Position said nothing
+BC AB BD BE, from below: D.Position stands 0 0 | 0 6 | 0 12 | 0 22 | 0 24  joints 0 -6 / 0 0 | 0 -6 / 0 0 | 0 -16 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: B.Position twice said nothing
+BC AB BD BE, from below: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 26 | 0 32  joints 0 -6 / 0 -8 | 0 -14 / 0 0 | 0 -12 / 0 0 | 0 -18 / 0 0
+BC AB BD BE, from below: B.Position, C.Position said nothing
+BC AB BD BE, from below: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 22 | 0 28  joints 0 -10 / 0 -4 | 0 -10 / 0 0 | 0 -12 / 0 0 | 0 -18 / 0 0
+AB BC BD, put in last first: as made said nothing
+AB BC BD, put in last first: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, put in last first: A.Position said A moved
+AB BC BD, put in last first: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, put in last first: B.Position said nothing
+AB BC BD, put in last first: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 8 / 0 0
+AB BC BD, put in last first: C.Position said nothing
+AB BC BD, put in last first: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, put in last first: D.Position said nothing
+AB BC BD, put in last first: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+AB BC BD, put in last first: B.Position twice said nothing
+AB BC BD, put in last first: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 6 / 0 -8 | 0 -2 / 0 0 | 0 4 / 0 0
+AB BC BD, put in last first: B.Position, C.Position said nothing
+AB BC BD, put in last first: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 8 / 0 0
+BC AB BD, put in AB first: as made said nothing
+BC AB BD, put in AB first: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+BC AB BD, put in AB first: A.Position said A moved
+BC AB BD, put in AB first: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 2 / 0 0 | 0 12 / 0 0
+BC AB BD, put in AB first: B.Position said nothing
+BC AB BD, put in AB first: B.Position stands 0 0 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+BC AB BD, put in AB first: C.Position said nothing
+BC AB BD, put in AB first: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 12 / 0 0
+BC AB BD, put in AB first: D.Position said nothing
+BC AB BD, put in AB first: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+BC AB BD, put in AB first: B.Position twice said nothing
+BC AB BD, put in AB first: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 26  joints 0 6 / 0 0 | 0 6 / 0 -8 | 0 12 / 0 0
+BC AB BD, put in AB first: B.Position, C.Position said nothing
+BC AB BD, put in AB first: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 22  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, AB off and on: as made said nothing
+AB BC BD, AB off and on: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB off and on: A.Position said A moved
+AB BC BD, AB off and on: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB off and on: B.Position said nothing
+AB BC BD, AB off and on: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 8 / 0 0
+AB BC BD, AB off and on: C.Position said nothing
+AB BC BD, AB off and on: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, AB off and on: D.Position said nothing
+AB BC BD, AB off and on: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+AB BC BD, AB off and on: B.Position twice said nothing
+AB BC BD, AB off and on: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 6 / 0 -8 | 0 -2 / 0 0 | 0 4 / 0 0
+AB BC BD, AB off and on: B.Position, C.Position said nothing
+AB BC BD, AB off and on: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 8 / 0 0
+BC AB BD, BC off and on: as made said nothing
+BC AB BD, BC off and on: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+BC AB BD, BC off and on: A.Position said A moved
+BC AB BD, BC off and on: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 2 / 0 0 | 0 12 / 0 0
+BC AB BD, BC off and on: B.Position said nothing
+BC AB BD, BC off and on: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 8 / 0 0
+BC AB BD, BC off and on: C.Position said nothing
+BC AB BD, BC off and on: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 12 / 0 0
+BC AB BD, BC off and on: D.Position said nothing
+BC AB BD, BC off and on: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+BC AB BD, BC off and on: B.Position twice said nothing
+BC AB BD, BC off and on: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -8 | 0 4 / 0 0
+BC AB BD, BC off and on: B.Position, C.Position said nothing
+BC AB BD, BC off and on: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 18  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 8 / 0 0
+AB BC BD, AB out and in: as made said nothing
+AB BC BD, AB out and in: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB out and in: A.Position said A moved
+AB BC BD, AB out and in: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB out and in: B.Position said nothing
+AB BC BD, AB out and in: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 8 / 0 0
+AB BC BD, AB out and in: C.Position said nothing
+AB BC BD, AB out and in: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, AB out and in: D.Position said nothing
+AB BC BD, AB out and in: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+AB BC BD, AB out and in: B.Position twice said nothing
+AB BC BD, AB out and in: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 6 / 0 -8 | 0 -2 / 0 0 | 0 4 / 0 0
+AB BC BD, AB out and in: B.Position, C.Position said nothing
+AB BC BD, AB out and in: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 8 / 0 0
+AB BC BD, AB pointed again: as made said nothing
+AB BC BD, AB pointed again: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB pointed again: A.Position said A moved
+AB BC BD, AB pointed again: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, AB pointed again: B.Position said nothing
+AB BC BD, AB pointed again: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 8 / 0 0
+AB BC BD, AB pointed again: C.Position said nothing
+AB BC BD, AB pointed again: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, AB pointed again: D.Position said nothing
+AB BC BD, AB pointed again: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+AB BC BD, AB pointed again: B.Position twice said nothing
+AB BC BD, AB pointed again: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 6 / 0 -8 | 0 -2 / 0 0 | 0 4 / 0 0
+AB BC BD, AB pointed again: B.Position, C.Position said nothing
+AB BC BD, AB pointed again: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 8 / 0 0
+AB BC BD, B out and in: as made said nothing
+AB BC BD, B out and in: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, B out and in: A.Position said A moved
+AB BC BD, B out and in: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+AB BC BD, B out and in: B.Position said nothing
+AB BC BD, B out and in: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 8 / 0 0
+AB BC BD, B out and in: C.Position said nothing
+AB BC BD, B out and in: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 0
+AB BC BD, B out and in: D.Position said nothing
+AB BC BD, B out and in: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 -4
+AB BC BD, B out and in: B.Position twice said nothing
+AB BC BD, B out and in: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 6 / 0 -8 | 0 -2 / 0 0 | 0 4 / 0 0
+AB BC BD, B out and in: B.Position, C.Position said nothing
+AB BC BD, B out and in: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 8 / 0 0
+BC AB, C anchored: as made said nothing
+BC AB, C anchored: as made stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+BC AB, C anchored: A.Position said nothing
+BC AB, C anchored: A.Position stands 0 4 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 2 / 0 0
+BC AB, C anchored: B.Position said nothing
+BC AB, C anchored: B.Position stands 0 4 | 0 10 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0
+BC AB, C anchored: C.Position said C moved
+BC AB, C anchored: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 -4 | 0 6 / 0 0
+BC AB, C anchored: B.Position twice said nothing
+BC AB, C anchored: B.Position twice stands 0 8 | 0 14 | 0 12  joints 0 -2 / 0 0 | 0 6 / 0 0
+BC AB, C anchored: B.Position, C.Position said C moved
+BC AB, C anchored: B.Position, C.Position stands 0 4 | 0 10 | 0 16  joints 0 2 / 0 -4 | 0 6 / 0 0
+BD AB BC, A and D anchored: as made said nothing
+BD AB BC, A and D anchored: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+BD AB BC, A and D anchored: A.Position said A moved
+BD AB BC, A and D anchored: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 12 / 0 0 | 0 2 / 0 0 | 0 6 / 0 0
+BD AB BC, A and D anchored: B.Position said nothing
+BD AB BC, A and D anchored: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 8 / 0 0 | 0 6 / 0 -4 | 0 6 / 0 0
+BD AB BC, A and D anchored: C.Position said nothing
+BD AB BC, A and D anchored: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 -4
+BD AB BC, A and D anchored: D.Position said D moved
+BD AB BC, A and D anchored: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 12 / 0 -4 | 0 6 / 0 0 | 0 6 / 0 0
+BD AB BC, A and D anchored: B.Position twice said nothing
+BD AB BC, A and D anchored: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 18  joints 0 4 / 0 0 | 0 6 / 0 -8 | 0 6 / 0 0
+BD AB BC, A and D anchored: B.Position, C.Position said nothing
+BD AB BC, A and D anchored: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 18  joints 0 8 / 0 0 | 0 6 / 0 -4 | 0 6 / 0 -4
+BC BD AB, A and D anchored: as made said nothing
+BC BD AB, A and D anchored: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0 | 0 6 / 0 0
+BC BD AB, A and D anchored: A.Position said A moved
+BC BD AB, A and D anchored: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0 | 0 2 / 0 0
+BC BD AB, A and D anchored: B.Position said nothing
+BC BD AB, A and D anchored: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 8 / 0 0 | 0 6 / 0 -4
+BC BD AB, A and D anchored: C.Position said nothing
+BC BD AB, A and D anchored: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 12 / 0 0 | 0 6 / 0 0
+BC BD AB, A and D anchored: D.Position said D moved
+BC BD AB, A and D anchored: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 12 / 0 -4 | 0 6 / 0 0
+BC BD AB, A and D anchored: B.Position twice said nothing
+BC BD AB, A and D anchored: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 -2 / 0 0 | 0 4 / 0 0 | 0 6 / 0 -8
+BC BD AB, A and D anchored: B.Position, C.Position said nothing
+BC BD AB, A and D anchored: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 2 / 0 -4 | 0 8 / 0 0 | 0 6 / 0 -4
+AB 6 8: as made said nothing
+AB 6 8: as made stands 0 0 | 0 8  joints 0 6 / 0 0 | 0 8 / 0 0
+AB 6 8: A.Position said A moved
+AB 6 8: A.Position stands 0 4 | 0 8  joints 0 4 / 0 0 | 0 4 / 0 0
+AB 6 8: B.Position said nothing
+AB 6 8: B.Position stands 0 0 | 0 12  joints 0 6 / 0 -6 | 0 8 / 0 -4
+AB 6 8: B.Position twice said nothing
+AB 6 8: B.Position twice stands 0 0 | 0 16  joints 0 6 / 0 -10 | 0 8 / 0 -8
+AB 8 6: as made said nothing
+AB 8 6: as made stands 0 0 | 0 6  joints 0 8 / 0 0 | 0 6 / 0 0
+AB 8 6: A.Position said A moved
+AB 8 6: A.Position stands 0 4 | 0 6  joints 0 2 / 0 0 | 0 2 / 0 0
+AB 8 6: B.Position said nothing
+AB 8 6: B.Position stands 0 0 | 0 10  joints 0 8 / 0 -2 | 0 6 / 0 -4
+AB 8 6: B.Position twice said nothing
+AB 8 6: B.Position twice stands 0 0 | 0 14  joints 0 8 / 0 -6 | 0 6 / 0 -8
+AB 6 8 10: as made said nothing
+AB 6 8 10: as made stands 0 0 | 0 10  joints 0 6 / 0 0 | 0 8 / 0 0 | 0 10 / 0 0
+AB 6 8 10: A.Position said A moved
+AB 6 8 10: A.Position stands 0 4 | 0 10  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+AB 6 8 10: B.Position said nothing
+AB 6 8 10: B.Position stands 0 0 | 0 14  joints 0 6 / 0 -8 | 0 8 / 0 -6 | 0 10 / 0 -4
+AB 6 8 10: B.Position twice said nothing
+AB 6 8 10: B.Position twice stands 0 0 | 0 18  joints 0 6 / 0 -12 | 0 8 / 0 -10 | 0 10 / 0 -8
+AB 10 8 6, BC: as made said nothing
+AB 10 8 6, BC: as made stands 0 0 | 0 6 | 0 12  joints 0 10 / 0 0 | 0 8 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+AB 10 8 6, BC: A.Position said A moved
+AB 10 8 6, BC: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 2 / 0 0 | 0 2 / 0 0 | 0 6 / 0 0
+AB 10 8 6, BC: B.Position said nothing
+AB 10 8 6, BC: B.Position stands 0 0 | 0 10 | 0 16  joints 0 10 / 0 0 | 0 8 / 0 -2 | 0 6 / 0 -4 | 0 6 / 0 0
+AB 10 8 6, BC: C.Position said nothing
+AB 10 8 6, BC: C.Position stands 0 0 | 0 6 | 0 16  joints 0 10 / 0 0 | 0 8 / 0 0 | 0 6 / 0 0 | 0 6 / 0 -4
+AB 10 8 6, BC: B.Position twice said nothing
+AB 10 8 6, BC: B.Position twice stands 0 0 | 0 14 | 0 20  joints 0 10 / 0 -4 | 0 8 / 0 -6 | 0 6 / 0 -8 | 0 6 / 0 0
+AB 10 8 6, BC: B.Position, C.Position said nothing
+AB 10 8 6, BC: B.Position, C.Position stands 0 0 | 0 10 | 0 20  joints 0 10 / 0 0 | 0 8 / 0 -2 | 0 6 / 0 -4 | 0 6 / 0 -4
+BC, AB 6 8: as made said nothing
+BC, AB 6 8: as made stands 0 0 | 0 8 | 0 14  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 8 / 0 0
+BC, AB 6 8: A.Position said A moved
+BC, AB 6 8: A.Position stands 0 4 | 0 8 | 0 14  joints 0 6 / 0 0 | 0 4 / 0 0 | 0 4 / 0 0
+BC, AB 6 8: B.Position said nothing
+BC, AB 6 8: B.Position stands 0 0 | 0 12 | 0 14  joints 0 2 / 0 0 | 0 6 / 0 -6 | 0 8 / 0 -4
+BC, AB 6 8: C.Position said nothing
+BC, AB 6 8: C.Position stands 0 0 | 0 8 | 0 18  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 8 / 0 0
+BC, AB 6 8: B.Position twice said nothing
+BC, AB 6 8: B.Position twice stands 0 0 | 0 16 | 0 14  joints 0 -2 / 0 0 | 0 6 / 0 -10 | 0 8 / 0 -8
+BC, AB 6 8: B.Position, C.Position said nothing
+BC, AB 6 8: B.Position, C.Position stands 0 0 | 0 12 | 0 18  joints 0 2 / 0 -4 | 0 6 / 0 -6 | 0 8 / 0 -4
+AB 6 8, one from below: as made said nothing
+AB 6 8, one from below: as made stands 0 0 | 0 8  joints 0 6 / 0 0 | 0 -8 / 0 0
+AB 6 8, one from below: A.Position said A moved
+AB 6 8, one from below: A.Position stands 0 4 | 0 8  joints 0 4 / 0 0 | 0 -8 / 0 -4
+AB 6 8, one from below: B.Position said nothing
+AB 6 8, one from below: B.Position stands 0 0 | 0 12  joints 0 6 / 0 -6 | 0 -12 / 0 0
+AB 6 8, one from below: B.Position twice said nothing
+AB 6 8, one from below: B.Position twice stands 0 0 | 0 16  joints 0 6 / 0 -10 | 0 -16 / 0 0
+AB BC AC 13: as made said nothing
+AB BC AC 13: as made stands 0 0 | 0 6 | 0 13  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 13 / 0 0
+AB BC AC 13: A.Position said A moved
+AB BC AC 13: A.Position stands 0 4 | 0 6 | 0 13  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 9 / 0 0
+AB BC AC 13: B.Position said nothing
+AB BC AC 13: B.Position stands 0 0 | 0 10 | 0 13  joints 0 6 / 0 -4 | 0 3 / 0 0 | 0 13 / 0 0
+AB BC AC 13: C.Position said nothing
+AB BC AC 13: C.Position stands 0 0 | 0 6 | 0 17  joints 0 6 / 0 0 | 0 6 / 0 -5 | 0 13 / 0 -4
+AB BC AC 13: B.Position twice said nothing
+AB BC AC 13: B.Position twice stands 0 0 | 0 14 | 0 13  joints 0 6 / 0 -8 | 0 -1 / 0 0 | 0 13 / 0 0
+AB BC AC 13: B.Position, C.Position said nothing
+AB BC AC 13: B.Position, C.Position stands 0 0 | 0 10 | 0 17  joints 0 6 / 0 -4 | 0 3 / 0 -4 | 0 13 / 0 -4
+AB AC BC 7: as made said nothing
+AB AC BC 7: as made stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0 | 0 7 / 0 0
+AB AC BC 7: A.Position said A moved
+AB AC BC 7: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 8 / 0 0 | 0 7 / 0 0
+AB AC BC 7: B.Position said nothing
+AB AC BC 7: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 12 / 0 0 | 0 2 / 0 0
+AB AC BC 7: C.Position said nothing
+AB AC BC 7: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 -4 | 0 7 / 0 -3
+AB AC BC 7: B.Position twice said nothing
+AB AC BC 7: B.Position twice stands 0 0 | 0 14 | 0 12  joints 0 6 / 0 -8 | 0 12 / 0 0 | 0 -2 / 0 0
+AB AC BC 7: B.Position, C.Position said nothing
+AB AC BC 7: B.Position, C.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 12 / 0 -4 | 0 2 / 0 -4
+BC 7 AC AB: as made said nothing
+BC 7 AC AB: as made stands 0 0 | 0 6 | 0 12  joints 0 7 / 0 0 | 0 12 / 0 0 | 0 6 / 0 0
+BC 7 AC AB: A.Position said A moved
+BC 7 AC AB: A.Position stands 0 4 | 0 6 | 0 12  joints 0 7 / 0 0 | 0 8 / 0 0 | 0 2 / 0 0
+BC 7 AC AB: B.Position said nothing
+BC 7 AC AB: B.Position stands 0 0 | 0 10 | 0 12  joints 0 2 / 0 0 | 0 12 / 0 0 | 0 6 / 0 -4
+BC 7 AC AB: C.Position said nothing
+BC 7 AC AB: C.Position stands 0 0 | 0 6 | 0 16  joints 0 7 / 0 -3 | 0 12 / 0 -4 | 0 6 / 0 0
+BC 7 AC AB: B.Position twice said nothing
+BC 7 AC AB: B.Position twice stands 0 0 | 0 14 | 0 12  joints 0 -2 / 0 0 | 0 12 / 0 0 | 0 6 / 0 -8
+BC 7 AC AB: B.Position, C.Position said nothing
+BC 7 AC AB: B.Position, C.Position stands 0 0 | 0 10 | 0 16  joints 0 2 / 0 -4 | 0 12 / 0 -4 | 0 6 / 0 -4
+AB BC CD AD 20: as made said nothing
+AB BC CD AD 20: as made stands 0 0 | 0 6 | 0 14 | 0 20  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0 | 0 20 / 0 0
+AB BC CD AD 20: A.Position said A moved
+AB BC CD AD 20: A.Position stands 0 4 | 0 6 | 0 14 | 0 20  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0 | 0 16 / 0 0
+AB BC CD AD 20: B.Position said nothing
+AB BC CD AD 20: B.Position stands 0 0 | 0 10 | 0 14 | 0 20  joints 0 6 / 0 -4 | 0 4 / 0 0 | 0 6 / 0 0 | 0 20 / 0 0
+AB BC CD AD 20: C.Position said nothing
+AB BC CD AD 20: C.Position stands 0 0 | 0 6 | 0 18 | 0 20  joints 0 6 / 0 0 | 0 6 / 0 -6 | 0 2 / 0 0 | 0 20 / 0 0
+AB BC CD AD 20: D.Position said nothing
+AB BC CD AD 20: D.Position stands 0 0 | 0 6 | 0 14 | 0 24  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 -4 | 0 20 / 0 -4
+AB BC CD AD 20: B.Position twice said nothing
+AB BC CD AD 20: B.Position twice stands 0 0 | 0 14 | 0 14 | 0 20  joints 0 6 / 0 -8 | 0 0 / 0 0 | 0 6 / 0 0 | 0 20 / 0 0
+AB BC CD AD 20: B.Position, C.Position said nothing
+AB BC CD AD 20: B.Position, C.Position stands 0 0 | 0 10 | 0 18 | 0 20  joints 0 6 / 0 -4 | 0 4 / 0 -4 | 0 2 / 0 0 | 0 20 / 0 0
+CD 9 AB BC AD: as made said nothing
+CD 9 AB BC AD: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 9 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0 | 0 18 / 0 0
+CD 9 AB BC AD: A.Position said A moved
+CD 9 AB BC AD: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 9 / 0 0 | 0 2 / 0 0 | 0 6 / 0 0 | 0 14 / 0 0
+CD 9 AB BC AD: B.Position said nothing
+CD 9 AB BC AD: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 9 / 0 0 | 0 6 / 0 -4 | 0 6 / 0 0 | 0 18 / 0 0
+CD 9 AB BC AD: C.Position said nothing
+CD 9 AB BC AD: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 6 / 0 -4 | 0 18 / 0 0
+CD 9 AB BC AD: D.Position said nothing
+CD 9 AB BC AD: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 9 / 0 -1 | 0 6 / 0 0 | 0 6 / 0 0 | 0 18 / 0 -4
+CD 9 AB BC AD: B.Position twice said nothing
+CD 9 AB BC AD: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 18  joints 0 9 / 0 0 | 0 6 / 0 -8 | 0 6 / 0 0 | 0 18 / 0 0
+CD 9 AB BC AD: B.Position, C.Position said nothing
+CD 9 AB BC AD: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 18  joints 0 -2 / 0 0 | 0 6 / 0 -4 | 0 6 / 0 -4 | 0 18 / 0 0
+AB, BC held, BD: as made said nothing
+AB, BC held, BD: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB, BC held, BD: A.Position said A moved
+AB, BC held, BD: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 12 / 0 0
+AB, BC held, BD: B.Position said J2 Enabled, J2 Enabled
+AB, BC held, BD: B.Position stands 0 0 | 0 10 | 0 12 | 0 22  joints 0 6 / 0 -4 | 0 12 / 0 0
+AB, BC held, BD: C.Position said J2 Enabled, C moved, J2 Enabled
+AB, BC held, BD: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB, BC held, BD: D.Position said nothing
+AB, BC held, BD: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 12 / 0 -4
+AB, BC held, BD: B.Position twice said J2 Enabled, J2 Enabled, J2 Enabled, J2 Enabled
+AB, BC held, BD: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 26  joints 0 6 / 0 -8 | 0 12 / 0 0
+AB, BC held, BD: B.Position, C.Position said J2 Enabled, J2 Enabled, J2 Enabled, C moved, J2 Enabled
+AB, BC held, BD: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 -4 | 0 12 / 0 0
+AB held, BC BD: as made said nothing
+AB held, BC BD: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB held, BC BD: A.Position said J1 Enabled, A moved, J1 Enabled
+AB held, BC BD: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB held, BC BD: B.Position said J1 Enabled, J1 Enabled
+AB held, BC BD: B.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 8 / 0 0
+AB held, BC BD: C.Position said nothing
+AB held, BC BD: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 12 / 0 0
+AB held, BC BD: D.Position said nothing
+AB held, BC BD: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 12 / 0 -4
+AB held, BC BD: B.Position twice said J1 Enabled, J1 Enabled, J1 Enabled, J1 Enabled
+AB held, BC BD: B.Position twice stands 0 0 | 0 14 | 0 20 | 0 18  joints 0 6 / 0 0 | 0 4 / 0 0
+AB held, BC BD: B.Position, C.Position said J1 Enabled, J1 Enabled
+AB held, BC BD: B.Position, C.Position stands 0 0 | 0 10 | 0 20 | 0 18  joints 0 6 / 0 -4 | 0 8 / 0 0
+AB held, BD BC: as made said nothing
+AB held, BD BC: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 12 / 0 0 | 0 6 / 0 0
+AB held, BD BC: A.Position said J1 Enabled, A moved, J1 Enabled
+AB held, BD BC: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 12 / 0 0 | 0 6 / 0 0
+AB held, BD BC: B.Position said J1 Enabled, J1 Enabled
+AB held, BD BC: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 8 / 0 0 | 0 2 / 0 0
+AB held, BD BC: C.Position said nothing
+AB held, BD BC: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 12 / 0 0 | 0 6 / 0 -4
+AB held, BD BC: D.Position said nothing
+AB held, BD BC: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 12 / 0 -4 | 0 6 / 0 0
+AB held, BD BC: B.Position twice said J1 Enabled, J1 Enabled, J1 Enabled, J1 Enabled
+AB held, BD BC: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 4 / 0 0 | 0 -2 / 0 0
+AB held, BD BC: B.Position, C.Position said J1 Enabled, J1 Enabled
+AB held, BD BC: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 8 / 0 0 | 0 2 / 0 -4
+AB held, BC BD, B larger: as made said nothing
+AB held, BC BD, B larger: as made stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB held, BC BD, B larger: A.Position said J1 Enabled, A moved, J1 Enabled
+AB held, BC BD, B larger: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 12 / 0 0
+AB held, BC BD, B larger: B.Position said J1 Enabled, B moved, J1 Enabled
+AB held, BC BD, B larger: B.Position stands 0 0 | 0 10 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 8 / 0 0
+AB held, BC BD, B larger: C.Position said nothing
+AB held, BC BD, B larger: C.Position stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 -4 | 0 12 / 0 0
+AB held, BC BD, B larger: D.Position said nothing
+AB held, BC BD, B larger: D.Position stands 0 0 | 0 6 | 0 12 | 0 22  joints 0 6 / 0 0 | 0 12 / 0 -4
+AB held, BC BD, B larger: B.Position twice said J1 Enabled, B moved, J1 Enabled, J1 Enabled, B moved, J1 Enabled
+AB held, BC BD, B larger: B.Position twice stands 0 0 | 0 14 | 0 12 | 0 18  joints 0 -2 / 0 0 | 0 4 / 0 0
+AB held, BC BD, B larger: B.Position, C.Position said J1 Enabled, B moved, J1 Enabled
+AB held, BC BD, B larger: B.Position, C.Position stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 2 / 0 -4 | 0 8 / 0 0
+AB and AB held: as made said nothing
+AB and AB held: as made stands 0 0 | 0 6  joints 0 6 / 0 0
+AB and AB held: A.Position said J2 Enabled, A moved, J2 Enabled
+AB and AB held: A.Position stands 0 4 | 0 6  joints 0 2 / 0 0
+AB and AB held: B.Position said J2 Enabled, J2 Enabled
+AB and AB held: B.Position stands 0 0 | 0 10  joints 0 6 / 0 -4
+AB and AB held: B.Position twice said J2 Enabled, J2 Enabled, J2 Enabled, J2 Enabled
+AB and AB held: B.Position twice stands 0 0 | 0 14  joints 0 6 / 0 -8
+AB held twice, BC: as made said nothing
+AB held twice, BC: as made stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0
+AB held twice, BC: A.Position said J1 Enabled, J2 Enabled, A moved, J1 Enabled, J2 Enabled
+AB held twice, BC: A.Position stands 0 4 | 0 6 | 0 12  joints 0 6 / 0 0
+AB held twice, BC: B.Position said J1 Enabled, J2 Enabled, J1 Enabled, J2 Enabled
+AB held twice, BC: B.Position stands 0 0 | 0 10 | 0 12  joints 0 2 / 0 0
+AB held twice, BC: C.Position said nothing
+AB held twice, BC: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 -4
+AB held twice, BC: B.Position twice said J1 Enabled, J2 Enabled, J1 Enabled, J2 Enabled, J1 Enabled, J2 Enabled, J1 Enabled, J2 Enabled
+AB held twice, BC: B.Position twice stands 0 0 | 0 14 | 0 12  joints 0 -2 / 0 0
+AB held twice, BC: B.Position, C.Position said J1 Enabled, J2 Enabled, J1 Enabled, J2 Enabled
+AB held twice, BC: B.Position, C.Position stands 0 0 | 0 10 | 0 16  joints 0 2 / 0 -4

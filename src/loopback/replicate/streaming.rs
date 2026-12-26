@@ -72,7 +72,7 @@ impl Streaming {
     #[doc(hidden)]
     pub fn changed(&self, log: &[Change]) -> bool {
         log.iter().any(|change| match change {
-            Change::Focus | Change::Moved { .. } => true,
+            Change::Focus | Change::Moved { .. } | Change::Stands(_) => true,
             Change::Prop(_, name, _) => [self.cframe, self.size, self.character, self.primary, self.focus, self.mode].contains(name),
             _ => false,
         })

@@ -315,7 +315,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
             // (each engine event's handlers and the flush after them share the script timeout's timer; Stepped and PreSimulation
             // share one: measured, a 0.747 headless client and a server, tools/parity/probes/timeout_points.luau)
-            let point = super::super::scheduler::resumption_point(engine);
+            let point = if frame_events_idle(engine, &[K::PreAnimation as NameId]) {
+                super::super::scheduler::quiet_point(engine)
+            } else {
+                super::super::scheduler::resumption_point(engine)
+            };
             fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
             // The Animator step: AnimationTracks pose their rigs' joints (crate::animation)
             crate::luau_profile::engine_step("animation", || crate::animation::step(engine, delta));
@@ -327,7 +331,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // (each frame event's parallel point follows the flush of its handlers' deferred work: lua/actors.rs)
             super::super::lua::actors::parallel_point(lua, engine)?;
             drop(point);
-            let point = super::super::scheduler::resumption_point(engine);
+            // (a client has placed every part by Stepped, a server not: weld_places_changed.luau)
+            if !engine.options.server() {
+                crate::world::joints::unread::all_read(engine);
+            }
+            let point = super::super::scheduler::quiet_point(engine);
             // (a client's character sounds' frame, before Stepped's handlers: world/character_sounds.rs)
             crate::world::character_sounds::step(engine, delta);
             // (PreSimulation's handlers are those it has as Stepped fires: one a Stepped handler connects runs from the next frame; Roblox

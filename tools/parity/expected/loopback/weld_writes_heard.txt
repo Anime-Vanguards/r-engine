@@ -1,0 +1,98 @@
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 96 of 96 lines all 3 sessions print alike; recording automation/paired/weld_writes_heard/2026-12-25-002933-d2bb6e
+# captured: 2026-12-25
+server: anchored, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, middle's Position: nothing | 0.00 0.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, middle's Orientation: nothing | 0.00 0.00 | 0.00 6.00 | 6.00 6.00
+server: anchored, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: anchored, middle there and back: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: anchored, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: anchored, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: anchored, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: anchored, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: anchored, BulkMoveTo middle: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: anchored, BulkMoveTo middle, CFrame only: B CFrame | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: anchored, model: A CFrame | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: anchored, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, middle's Position: nothing | 0.00 0.00 | 0.00 10.00 | 0.00 16.00
+server: loose, middle's Orientation: nothing | 0.00 0.00 | 0.00 6.00 | 6.00 6.00
+server: loose, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: loose, middle there and back: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: loose, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: loose, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: loose, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: loose, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: loose, BulkMoveTo middle: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: loose, BulkMoveTo middle, CFrame only: B CFrame | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: loose, model: A CFrame | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: loose, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, middle's Position: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 10.00 | 0.00 12.00
+server: WeldConstraint, middle's Orientation: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: WeldConstraint, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: WeldConstraint, middle there and back: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: WeldConstraint, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: WeldConstraint, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: WeldConstraint, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: WeldConstraint, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+server: WeldConstraint, BulkMoveTo middle: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: WeldConstraint, BulkMoveTo middle, CFrame only: B CFrame | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+server: WeldConstraint, model: A CFrame | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+server: WeldConstraint, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, middle's Position: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, middle's Orientation: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, middle there and back: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: anchored, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: anchored, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: anchored, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: anchored, BulkMoveTo middle: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, BulkMoveTo middle, CFrame only: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: anchored, model: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: anchored, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, middle's Position: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, middle's Orientation: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, middle there and back: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: loose, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: loose, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: loose, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: loose, BulkMoveTo middle: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, BulkMoveTo middle, CFrame only: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: loose, model: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: loose, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, middle's Position: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 10.00 | 0.00 12.00
+client: WeldConstraint, middle's Orientation: B CFrame, B Position, B AssemblyCenterOfMass, B Orientation, B Rotation | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: WeldConstraint, middle's PivotTo: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, middle where it stands: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: WeldConstraint, middle there and back: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: WeldConstraint, middle twice: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: WeldConstraint, root, middle: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: WeldConstraint, middle, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: WeldConstraint, middle, leaf: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 8.00 | 0.00 14.00 | 0.00 20.00
+client: WeldConstraint, BulkMoveTo middle: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: WeldConstraint, BulkMoveTo middle, CFrame only: nothing | 0.00 0.00 | 0.00 6.00 | 0.00 12.00
+client: WeldConstraint, model: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00
+client: WeldConstraint, middle, Transparency: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation, B Transparency | 0.00 4.00 | 0.00 10.00 | 0.00 16.00

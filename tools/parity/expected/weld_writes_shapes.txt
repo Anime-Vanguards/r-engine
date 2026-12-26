@@ -1,0 +1,762 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 760 of 760 lines all 2 sessions print alike; recording automation/client/weld_writes_shapes/2026-12-25-005941-66b417
+# captured: 2026-12-25
+loop: A.CFrame said A moved
+loop: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: A.Position said A moved
+loop: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 8 / 0 0
+loop: A.Orientation said A moved
+loop: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0 | -12 0 turned -90 / 0 0
+loop: bulk A said A moved
+loop: bulk A stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: B.CFrame said A moved
+loop: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: B.Position said nothing
+loop: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 12 / 0 0
+loop: B.Orientation said nothing
+loop: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | -6 0 turned -90 / 0 0 | 0 12 / 0 0
+loop: bulk B said B moved
+loop: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C.CFrame said A moved
+loop: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C.Position said nothing
+loop: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 12 / 0 -4
+loop: C.Orientation said nothing
+loop: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90 | 0 12 / 0 0 turned -90
+loop: bulk C said C moved
+loop: bulk C stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C.Position, B.Position said nothing
+loop: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 -4 | 0 12 / 0 -4
+loop: B.Position, A.CFrame said A moved
+loop: B.Position, A.CFrame stands 0 4 | 0 14 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 0 | 0 12 / 0 0
+loop: ABCD:PivotTo said A CFrame
+loop: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: ABCD:PivotTo turned said A CFrame
+loop: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: ABCD:TranslateBy said A moved, B moved, C moved
+loop: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: ABCD:MoveTo said A moved, B moved, C moved
+loop: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: ABCD:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+loop: ABCD:ScaleTo stands 0 -2.75 | 0 3.25 | 0 9.25  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: ABCD:PivotTo as it is said nothing
+loop: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:PivotTo said A CFrame
+loop: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:PivotTo turned said A CFrame
+loop: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:TranslateBy said A moved, B moved
+loop: AB:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:MoveTo said J3 Parent, J2 Parent, A moved, B moved
+loop: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+loop: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 10.75  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: AB:PivotTo as it is said nothing
+loop: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:PivotTo said A CFrame
+loop: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:PivotTo turned said A CFrame
+loop: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:TranslateBy said B moved, C moved
+loop: BC:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:MoveTo said J1 Parent, J3 Parent, B moved, C moved
+loop: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+loop: BC:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: BC:PivotTo as it is said nothing
+loop: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:PivotTo said A CFrame
+loop: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:PivotTo turned said A CFrame
+loop: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:TranslateBy said C moved
+loop: C:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:MoveTo said J3 Parent, J2 Parent, C moved
+loop: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:ScaleTo said C Size, C AssemblyMass, C Mass
+loop: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop: C:PivotTo as it is said nothing
+loop: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 12 / 0 0
+loop, C first: A.CFrame said A moved
+loop, C first: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: A.Position said A moved
+loop, C first: A.Position stands 0 4 | 0 6 | 0 12  joints 0 8 / 0 0 | 0 6 / 0 0 | 0 2 / 0 0
+loop, C first: A.Orientation said A moved
+loop, C first: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -12 0 turned -90 / 0 0 | 0 6 / 0 0 | -6 0 turned -90 / 0 0
+loop, C first: bulk A said A moved
+loop, C first: bulk A stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: B.CFrame said A moved
+loop, C first: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: B.Position said nothing
+loop, C first: B.Position stands 0 0 | 0 10 | 0 12  joints 0 12 / 0 0 | 0 2 / 0 0 | 0 6 / 0 -4
+loop, C first: B.Orientation said nothing
+loop, C first: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 12 / 0 0 | -6 0 turned -90 / 0 0 | 0 6 / 0 0 turned -90
+loop, C first: bulk B said B moved
+loop, C first: bulk B stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C.CFrame said A moved
+loop, C first: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C.Position said nothing
+loop, C first: C.Position stands 0 0 | 0 6 | 0 16  joints 0 12 / 0 -4 | 0 6 / 0 -4 | 0 6 / 0 0
+loop, C first: C.Orientation said nothing
+loop, C first: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 12 / 0 0 turned -90 | 0 6 / 0 0 turned -90 | 0 6 / 0 0
+loop, C first: bulk C said C moved
+loop, C first: bulk C stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C.Position, B.Position said nothing
+loop, C first: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 12 / 0 -4 | 0 2 / 0 -4 | 0 6 / 0 -4
+loop, C first: B.Position, A.CFrame said A moved
+loop, C first: B.Position, A.CFrame stands 0 4 | 0 14 | 0 16  joints 0 12 / 0 0 | 0 2 / 0 0 | 0 6 / 0 -4
+loop, C first: ABCD:PivotTo said A CFrame
+loop, C first: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: ABCD:PivotTo turned said A CFrame
+loop, C first: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: ABCD:TranslateBy said A moved, B moved, C moved
+loop, C first: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: ABCD:MoveTo said A moved, B moved, C moved
+loop, C first: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: ABCD:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+loop, C first: ABCD:ScaleTo stands 0 -2.75 | 0 3.25 | 0 9.25  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: ABCD:PivotTo as it is said nothing
+loop, C first: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:PivotTo said A CFrame
+loop, C first: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:PivotTo turned said A CFrame
+loop, C first: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:TranslateBy said A moved, B moved
+loop, C first: AB:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:MoveTo said J1 Parent, J2 Parent, A moved, B moved
+loop, C first: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+loop, C first: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 10.75  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: AB:PivotTo as it is said nothing
+loop, C first: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:PivotTo said A CFrame
+loop, C first: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:PivotTo turned said A CFrame
+loop, C first: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:TranslateBy said B moved, C moved
+loop, C first: BC:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:MoveTo said J3 Parent, J1 Parent, B moved, C moved
+loop, C first: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+loop, C first: BC:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: BC:PivotTo as it is said nothing
+loop, C first: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:PivotTo said A CFrame
+loop, C first: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:PivotTo turned said A CFrame
+loop, C first: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:TranslateBy said C moved
+loop, C first: C:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:MoveTo said J2 Parent, J1 Parent, C moved
+loop, C first: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:ScaleTo said C Size, C AssemblyMass, C Mass
+loop, C first: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+loop, C first: C:PivotTo as it is said nothing
+loop, C first: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 12 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: A.CFrame said A moved
+two welds: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: A.Position said A moved
+two welds: A.Position stands 0 4 | 0 6 | 0 12  joints 0 -2 / 0 0 | 0 2 / 0 0 | 0 6 / 0 0
+two welds: A.Orientation said A moved
+two welds: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints 0 -6 turned 180 / 0 0 | -6 0 turned -90 / 0 0 | 0 6 / 0 0
+two welds: bulk A said A moved
+two welds: bulk A stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: B.CFrame said A moved
+two welds: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: B.Position said nothing
+two welds: B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 6 / 0 0
+two welds: B.Orientation said nothing
+two welds: B.Orientation stands 0 0 | 0 6 turned 90 | 6 6 turned 90  joints 0 6 / 0 0 turned -90 | 0 6 / 0 0 turned -90 | 0 6 / 0 0
+two welds: bulk B said B moved
+two welds: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C.CFrame said A moved
+two welds: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C.Position said nothing
+two welds: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 -4
+two welds: C.Orientation said nothing
+two welds: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0 turned -90
+two welds: bulk C said C moved
+two welds: bulk C stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C.Position, B.Position said nothing
+two welds: C.Position, B.Position stands 0 0 | 0 10 | 0 20  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 6 / 0 -4
+two welds: B.Position, A.CFrame said A moved
+two welds: B.Position, A.CFrame stands 0 4 | 0 14 | 0 20  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 6 / 0 0
+two welds: ABCD:PivotTo said A CFrame
+two welds: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: ABCD:PivotTo turned said A CFrame
+two welds: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: ABCD:TranslateBy said A moved, B moved, C moved
+two welds: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: ABCD:MoveTo said A moved, B moved, C moved
+two welds: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: ABCD:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+two welds: ABCD:ScaleTo stands 0 -2.75 | 0 3.25 | 0 9.25  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: ABCD:PivotTo as it is said nothing
+two welds: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:PivotTo said A CFrame
+two welds: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:PivotTo turned said A CFrame
+two welds: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:TranslateBy said A moved, B moved
+two welds: AB:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:MoveTo said J3 Parent, A moved, B moved
+two welds: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+two welds: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 10.75  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: AB:PivotTo as it is said nothing
+two welds: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:PivotTo said A CFrame
+two welds: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:PivotTo turned said A CFrame
+two welds: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:TranslateBy said B moved, C moved
+two welds: BC:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:MoveTo said J2 Parent, J1 Parent, B moved, C moved
+two welds: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+two welds: BC:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: BC:PivotTo as it is said nothing
+two welds: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:PivotTo said A CFrame
+two welds: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:PivotTo turned said A CFrame
+two welds: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:TranslateBy said C moved
+two welds: C:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:MoveTo said J3 Parent, C moved
+two welds: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:ScaleTo said C Size, C AssemblyMass, C Mass
+two welds: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+two welds: C:PivotTo as it is said nothing
+two welds: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+star: A.CFrame said A moved
+star: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: A.Position said A moved
+star: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 8 / 0 0
+star: A.Orientation said A moved
+star: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | -12 0 turned -90 / 0 0
+star: bulk A said A moved
+star: bulk A stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: B.CFrame said A moved
+star: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: B.Position said nothing
+star: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 12 / 0 0
+star: B.Orientation said nothing
+star: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | 0 12 / 0 0
+star: bulk B said B moved
+star: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C.CFrame said A moved
+star: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C.Position said nothing
+star: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 -4
+star: C.Orientation said nothing
+star: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 12 / 0 0 turned -90
+star: bulk C said C moved
+star: bulk C stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C.Position, B.Position said nothing
+star: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 12 / 0 -4
+star: B.Position, A.CFrame said A moved
+star: B.Position, A.CFrame stands 0 4 | 0 14 | 0 16  joints 0 6 / 0 -4 | 0 12 / 0 0
+star: ABCD:PivotTo said A CFrame
+star: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: ABCD:PivotTo turned said A CFrame
+star: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 12 / 0 0
+star: ABCD:TranslateBy said A moved, B moved, C moved
+star: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: ABCD:MoveTo said A moved, B moved, C moved
+star: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: ABCD:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+star: ABCD:ScaleTo stands 0 -2.75 | 0 3.25 | 0 9.25  joints 0 6 / 0 0 | 0 12 / 0 0
+star: ABCD:PivotTo as it is said nothing
+star: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:PivotTo said A CFrame
+star: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:PivotTo turned said A CFrame
+star: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:TranslateBy said A moved, B moved
+star: AB:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:MoveTo said J2 Parent, A moved, B moved
+star: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+star: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 10.75  joints 0 6 / 0 0 | 0 12 / 0 0
+star: AB:PivotTo as it is said nothing
+star: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:PivotTo said A CFrame
+star: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:PivotTo turned said A CFrame
+star: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:TranslateBy said B moved, C moved
+star: BC:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:MoveTo said J1 Parent, J2 Parent, B moved, C moved
+star: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+star: BC:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: BC:PivotTo as it is said nothing
+star: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:PivotTo said A CFrame
+star: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:PivotTo turned said A CFrame
+star: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:TranslateBy said C moved
+star: C:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:MoveTo said J2 Parent, C moved
+star: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:ScaleTo said C Size, C AssemblyMass, C Mass
+star: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+star: C:PivotTo as it is said nothing
+star: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 12 / 0 0
+chain of four: A.CFrame said A moved
+chain of four: A.CFrame stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: A.Position said A moved
+chain of four: A.Position stands 0 4 | 0 6 | 0 12 | 0 18  joints 0 2 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: A.Orientation said A moved
+chain of four: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12 | 0 18  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: bulk A said A moved
+chain of four: bulk A stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: B.CFrame said A moved
+chain of four: B.CFrame stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: B.Position said nothing
+chain of four: B.Position stands 0 0 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: B.Orientation said nothing
+chain of four: B.Orientation stands 0 0 | 0 6 turned 90 | 6 6 turned 90 | 12 6 turned 90  joints 0 6 / 0 0 turned -90 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: bulk B said B moved
+chain of four: bulk B stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C.CFrame said A moved
+chain of four: C.CFrame stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C.Position said nothing
+chain of four: C.Position stands 0 0 | 0 6 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 -4 | 0 6 / 0 0
+chain of four: C.Orientation said nothing
+chain of four: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90 | 6 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90 | 0 6 / 0 0
+chain of four: bulk C said C moved
+chain of four: bulk C stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C.Position, B.Position said nothing
+chain of four: C.Position, B.Position stands 0 0 | 0 10 | 0 20 | 0 26  joints 0 6 / 0 -4 | 0 6 / 0 -4 | 0 6 / 0 0
+chain of four: B.Position, A.CFrame said A moved
+chain of four: B.Position, A.CFrame stands 0 4 | 0 14 | 0 20 | 0 26  joints 0 6 / 0 -4 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:PivotTo said A CFrame
+chain of four: ABCD:PivotTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:PivotTo turned said A CFrame
+chain of four: ABCD:PivotTo turned stands -8.5 8.5 turned 90 | -2.5 8.5 turned 90 | 3.5 8.5 turned 90 | 9.5 8.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:TranslateBy said A moved, B moved, C moved, D moved
+chain of four: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:MoveTo said A moved, B moved, C moved, D moved
+chain of four: ABCD:MoveTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass, D Size, D AssemblyMass, D Mass
+chain of four: ABCD:ScaleTo stands 0 -4.25 | 0 1.75 | 0 7.75 | 0 13.75  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: ABCD:PivotTo as it is said nothing
+chain of four: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:PivotTo said A CFrame
+chain of four: AB:PivotTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:PivotTo turned said A CFrame
+chain of four: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90 | 15.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:TranslateBy said A moved, B moved
+chain of four: AB:TranslateBy stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:MoveTo said J2 Parent, A moved, B moved
+chain of four: AB:MoveTo stands 0 4 | 0 10 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+chain of four: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 10.75 | 0 16.75  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: AB:PivotTo as it is said nothing
+chain of four: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:PivotTo said A CFrame
+chain of four: BC:PivotTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:PivotTo turned said A CFrame
+chain of four: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90 | 9 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:TranslateBy said B moved, C moved
+chain of four: BC:TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:MoveTo said J1 Parent, J3 Parent, B moved, C moved
+chain of four: BC:MoveTo stands 0 0 | 0 10 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:ScaleTo said B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+chain of four: BC:ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: BC:PivotTo as it is said nothing
+chain of four: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:PivotTo said A CFrame
+chain of four: C:PivotTo stands 0 4 | 0 10 | 0 16 | 0 22  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:PivotTo turned said A CFrame
+chain of four: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90 | 6 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:TranslateBy said C moved
+chain of four: C:TranslateBy stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:MoveTo said J3 Parent, J2 Parent, C moved
+chain of four: C:MoveTo stands 0 0 | 0 6 | 0 16 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:ScaleTo said C Size, C AssemblyMass, C Mass
+chain of four: C:ScaleTo stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+chain of four: C:PivotTo as it is said nothing
+chain of four: C:PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  joints 0 6 / 0 0 | 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: A.CFrame said A moved
+A and B anchored: A.CFrame stands 0 4 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: A.Position said A moved
+A and B anchored: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0
+A and B anchored: A.Orientation said A moved
+A and B anchored: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+A and B anchored: bulk A said A moved
+A and B anchored: bulk A stands 0 4 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: B.CFrame said B moved
+A and B anchored: B.CFrame stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: B.Position said B moved
+A and B anchored: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+A and B anchored: B.Orientation said B moved
+A and B anchored: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | -6 0 turned -90 / 0 0
+A and B anchored: bulk B said B moved
+A and B anchored: bulk B stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C.CFrame said B moved
+A and B anchored: C.CFrame stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C.Position said nothing
+A and B anchored: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 -4
+A and B anchored: C.Orientation said nothing
+A and B anchored: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+A and B anchored: bulk C said C moved
+A and B anchored: bulk C stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C.Position, B.Position said B moved
+A and B anchored: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 -4
+A and B anchored: B.Position, A.CFrame said B moved, A moved
+A and B anchored: B.Position, A.CFrame stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+A and B anchored: ABCD:PivotTo said A CFrame, B CFrame
+A and B anchored: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: ABCD:PivotTo turned said A CFrame, B CFrame
+A and B anchored: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: ABCD:TranslateBy said A moved, B moved, C moved
+A and B anchored: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: ABCD:MoveTo said A moved, B moved, C moved
+A and B anchored: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: ABCD:ScaleTo said A CFrame, B CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A and B anchored: ABCD:ScaleTo stands 0 -2.75 | 0 6.25 | 0 12.25  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: ABCD:PivotTo as it is said nothing
+A and B anchored: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:PivotTo said A CFrame, B CFrame
+A and B anchored: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:PivotTo turned said A CFrame, B CFrame
+A and B anchored: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:TranslateBy said A moved, B moved
+A and B anchored: AB:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:MoveTo said J2 Parent, A moved, B moved
+A and B anchored: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:ScaleTo said A CFrame, B CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+A and B anchored: AB:ScaleTo stands 0 -1.25 | 0 7.75 | 0 13.75  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: AB:PivotTo as it is said nothing
+A and B anchored: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:PivotTo said B CFrame
+A and B anchored: BC:PivotTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:PivotTo turned said B CFrame
+A and B anchored: BC:PivotTo turned stands 0 0 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:TranslateBy said B moved, C moved
+A and B anchored: BC:TranslateBy stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:MoveTo said J1 Parent, B moved, C moved
+A and B anchored: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:ScaleTo said B CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A and B anchored: BC:ScaleTo stands 0 0 | 0 4.5 | 0 10.5  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: BC:PivotTo as it is said nothing
+A and B anchored: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:PivotTo said B CFrame
+A and B anchored: C:PivotTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:PivotTo turned said B CFrame
+A and B anchored: C:PivotTo turned stands 0 0 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:TranslateBy said C moved
+A and B anchored: C:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:MoveTo said J2 Parent, C moved
+A and B anchored: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:ScaleTo said C Size, C AssemblyMass, C Mass
+A and B anchored: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and B anchored: C:PivotTo as it is said nothing
+A and B anchored: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: A.CFrame said A moved
+A and C anchored: A.CFrame stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: A.Position said A moved
+A and C anchored: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0
+A and C anchored: A.Orientation said A moved
+A and C anchored: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+A and C anchored: bulk A said A moved
+A and C anchored: bulk A stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: B.CFrame said A moved
+A and C anchored: B.CFrame stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: B.Position said nothing
+A and C anchored: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+A and C anchored: B.Orientation said nothing
+A and C anchored: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | -6 0 turned -90 / 0 0
+A and C anchored: bulk B said B moved
+A and C anchored: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C.CFrame said C moved
+A and C anchored: C.CFrame stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C.Position said C moved
+A and C anchored: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 -4
+A and C anchored: C.Orientation said C moved
+A and C anchored: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+A and C anchored: bulk C said C moved
+A and C anchored: bulk C stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C.Position, B.Position said C moved
+A and C anchored: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 -4
+A and C anchored: B.Position, A.CFrame said A moved
+A and C anchored: B.Position, A.CFrame stands 0 4 | 0 14 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+A and C anchored: ABCD:PivotTo said A CFrame, C CFrame
+A and C anchored: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: ABCD:PivotTo turned said A CFrame, C CFrame
+A and C anchored: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: ABCD:TranslateBy said A moved, B moved, C moved
+A and C anchored: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: ABCD:MoveTo said A moved, B moved, C moved
+A and C anchored: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: ABCD:ScaleTo said A CFrame, C CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A and C anchored: ABCD:ScaleTo stands 0 -2.75 | 0 3.25 | 0 15.25  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: ABCD:PivotTo as it is said nothing
+A and C anchored: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:PivotTo said A CFrame
+A and C anchored: AB:PivotTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:PivotTo turned said A CFrame
+A and C anchored: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:TranslateBy said A moved, B moved
+A and C anchored: AB:TranslateBy stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:MoveTo said J2 Parent, A moved, B moved
+A and C anchored: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:ScaleTo said A CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+A and C anchored: AB:ScaleTo stands 0 -1.25 | 0 4.75 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: AB:PivotTo as it is said nothing
+A and C anchored: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:PivotTo said A CFrame, C CFrame
+A and C anchored: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:PivotTo turned said A CFrame, C CFrame
+A and C anchored: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:TranslateBy said B moved, C moved
+A and C anchored: BC:TranslateBy stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:MoveTo said J1 Parent, B moved, C moved
+A and C anchored: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:ScaleTo said C CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+A and C anchored: BC:ScaleTo stands 0 0 | 0 6 | 0 13.5  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: BC:PivotTo as it is said nothing
+A and C anchored: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:PivotTo said C CFrame
+A and C anchored: C:PivotTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:PivotTo turned said C CFrame
+A and C anchored: C:PivotTo turned stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:TranslateBy said C moved
+A and C anchored: C:TranslateBy stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:MoveTo said J2 Parent, C moved
+A and C anchored: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:ScaleTo said C Size, C AssemblyMass, C Mass
+A and C anchored: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+A and C anchored: C:PivotTo as it is said nothing
+A and C anchored: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: A.CFrame said C moved
+C by RootPriority: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: A.Position said nothing
+C by RootPriority: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0
+C by RootPriority: A.Orientation said nothing
+C by RootPriority: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+C by RootPriority: bulk A said A moved
+C by RootPriority: bulk A stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: B.CFrame said C moved
+C by RootPriority: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: B.Position said nothing
+C by RootPriority: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+C by RootPriority: B.Orientation said nothing
+C by RootPriority: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | -6 0 turned -90 / 0 0
+C by RootPriority: bulk B said B moved
+C by RootPriority: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C.CFrame said C moved
+C by RootPriority: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C.Position said C moved
+C by RootPriority: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 -4
+C by RootPriority: C.Orientation said C moved
+C by RootPriority: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+C by RootPriority: bulk C said C moved
+C by RootPriority: bulk C stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C.Position, B.Position said C moved
+C by RootPriority: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 -4
+C by RootPriority: B.Position, A.CFrame said C moved
+C by RootPriority: B.Position, A.CFrame stands 0 4 | 0 14 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 0
+C by RootPriority: ABCD:PivotTo said C CFrame
+C by RootPriority: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: ABCD:PivotTo turned said C CFrame
+C by RootPriority: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: ABCD:TranslateBy said A moved, B moved, C moved
+C by RootPriority: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: ABCD:MoveTo said A moved, B moved, C moved
+C by RootPriority: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: ABCD:ScaleTo said C CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+C by RootPriority: ABCD:ScaleTo stands 0 3.25 | 0 9.25 | 0 15.25  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: ABCD:PivotTo as it is said nothing
+C by RootPriority: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:PivotTo said C CFrame
+C by RootPriority: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:PivotTo turned said C CFrame
+C by RootPriority: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:TranslateBy said A moved, B moved
+C by RootPriority: AB:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:MoveTo said J2 Parent, A moved, B moved
+C by RootPriority: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:ScaleTo said A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+C by RootPriority: AB:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: AB:PivotTo as it is said nothing
+C by RootPriority: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:PivotTo said C CFrame
+C by RootPriority: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:PivotTo turned said C CFrame
+C by RootPriority: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:TranslateBy said B moved, C moved
+C by RootPriority: BC:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:MoveTo said J1 Parent, B moved, C moved
+C by RootPriority: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:ScaleTo said C CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+C by RootPriority: BC:ScaleTo stands 0 1.5 | 0 7.5 | 0 13.5  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: BC:PivotTo as it is said nothing
+C by RootPriority: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:PivotTo said C CFrame
+C by RootPriority: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:PivotTo turned said C CFrame
+C by RootPriority: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:TranslateBy said C moved
+C by RootPriority: C:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:MoveTo said J2 Parent, C moved
+C by RootPriority: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:ScaleTo said C Size, C AssemblyMass, C Mass
+C by RootPriority: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C by RootPriority: C:PivotTo as it is said nothing
+C by RootPriority: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: A.CFrame said C moved
+C anchored: A.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: A.Position said nothing
+C anchored: A.Position stands 0 4 | 0 6 | 0 12  joints 0 2 / 0 0 | 0 6 / 0 0
+C anchored: A.Orientation said nothing
+C anchored: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints -6 0 turned -90 / 0 0 | 0 6 / 0 0
+C anchored: bulk A said A moved
+C anchored: bulk A stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: B.CFrame said C moved
+C anchored: B.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: B.Position said nothing
+C anchored: B.Position stands 0 0 | 0 10 | 0 12  joints 0 6 / 0 -4 | 0 2 / 0 0
+C anchored: B.Orientation said nothing
+C anchored: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 0 6 / 0 0 turned -90 | -6 0 turned -90 / 0 0
+C anchored: bulk B said B moved
+C anchored: bulk B stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C.CFrame said C moved
+C anchored: C.CFrame stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C.Position said C moved
+C anchored: C.Position stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 -4
+C anchored: C.Orientation said C moved
+C anchored: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0 turned -90
+C anchored: bulk C said C moved
+C anchored: bulk C stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C.Position, B.Position said C moved
+C anchored: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 -4
+C anchored: B.Position, A.CFrame said C moved
+C anchored: B.Position, A.CFrame stands 0 4 | 0 14 | 0 16  joints 0 6 / 0 -4 | 0 2 / 0 0
+C anchored: ABCD:PivotTo said C CFrame
+C anchored: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: ABCD:PivotTo turned said C CFrame
+C anchored: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: ABCD:TranslateBy said A moved, B moved, C moved
+C anchored: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: ABCD:MoveTo said A moved, B moved, C moved
+C anchored: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: ABCD:ScaleTo said C CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+C anchored: ABCD:ScaleTo stands 0 3.25 | 0 9.25 | 0 15.25  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: ABCD:PivotTo as it is said nothing
+C anchored: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:PivotTo said C CFrame
+C anchored: AB:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:PivotTo turned said C CFrame
+C anchored: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 9.5 2.5 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:TranslateBy said A moved, B moved
+C anchored: AB:TranslateBy stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:MoveTo said J2 Parent, A moved, B moved
+C anchored: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:ScaleTo said A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+C anchored: AB:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: AB:PivotTo as it is said nothing
+C anchored: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:PivotTo said C CFrame
+C anchored: BC:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:PivotTo turned said C CFrame
+C anchored: BC:PivotTo turned stands -9 9 turned 90 | -3 9 turned 90 | 3 9 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:TranslateBy said B moved, C moved
+C anchored: BC:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:MoveTo said J1 Parent, B moved, C moved
+C anchored: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:ScaleTo said C CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+C anchored: BC:ScaleTo stands 0 1.5 | 0 7.5 | 0 13.5  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: BC:PivotTo as it is said nothing
+C anchored: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:PivotTo said C CFrame
+C anchored: C:PivotTo stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:PivotTo turned said C CFrame
+C anchored: C:PivotTo turned stands -12 12 turned 90 | -6 12 turned 90 | 0 12 turned 90  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:TranslateBy said C moved
+C anchored: C:TranslateBy stands 0 4 | 0 10 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:MoveTo said J2 Parent, C moved
+C anchored: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:ScaleTo said C Size, C AssemblyMass, C Mass
+C anchored: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+C anchored: C:PivotTo as it is said nothing
+C anchored: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 0 6 / 0 0 | 0 6 / 0 0
+nothing joined: A.CFrame said A moved
+nothing joined: A.CFrame stands 0 4 | 0 6 | 0 12 then 0 4 | 0 6.95 | 0 12 joints 
+nothing joined: A.Position said A moved
+nothing joined: A.Position stands 0 4 | 0 6 | 0 12 then 0 4 | 0 6.95 | 0 12 joints 
+nothing joined: A.Orientation said A moved
+nothing joined: A.Orientation stands 0 0 turned 90 | 0 6 | 0 12  joints 
+nothing joined: bulk A said A moved
+nothing joined: bulk A stands 0 4 | 0 6 | 0 12 then 0 4 | 0 6.95 | 0 12 joints 
+nothing joined: B.CFrame said B moved
+nothing joined: B.CFrame stands 0 0 | 0 10 | 0 12  joints 
+nothing joined: B.Position said B moved
+nothing joined: B.Position stands 0 0 | 0 10 | 0 12  joints 
+nothing joined: B.Orientation said B moved
+nothing joined: B.Orientation stands 0 0 | 0 6 turned 90 | 0 12  joints 
+nothing joined: bulk B said B moved
+nothing joined: bulk B stands 0 0 | 0 10 | 0 12  joints 
+nothing joined: C.CFrame said C moved
+nothing joined: C.CFrame stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C.Position said C moved
+nothing joined: C.Position stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C.Orientation said C moved
+nothing joined: C.Orientation stands 0 0 | 0 6 | 0 12 turned 90  joints 
+nothing joined: bulk C said C moved
+nothing joined: bulk C stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C.Position, B.Position said C moved, B moved
+nothing joined: C.Position, B.Position stands 0 0 | 0 10 | 0 16  joints 
+nothing joined: B.Position, A.CFrame said B moved, A moved
+nothing joined: B.Position, A.CFrame stands 0 4 | 0 10 | 0 12  joints 
+nothing joined: ABCD:PivotTo said A CFrame, B CFrame, C CFrame
+nothing joined: ABCD:PivotTo stands 0 4 | 0 10 | 0 16  joints 
+nothing joined: ABCD:PivotTo turned said A CFrame, B CFrame, C CFrame
+nothing joined: ABCD:PivotTo turned stands -5.5 5.5 turned 90 | 0.5 5.5 turned 90 | 6.5 5.5 turned 90  joints 
+nothing joined: ABCD:TranslateBy said A moved, B moved, C moved
+nothing joined: ABCD:TranslateBy stands 0 4 | 0 10 | 0 16  joints 
+nothing joined: ABCD:MoveTo said A moved, B moved, C moved
+nothing joined: ABCD:MoveTo stands 0 4 | 0 10 | 0 16  joints 
+nothing joined: ABCD:ScaleTo said A CFrame, B CFrame, C CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+nothing joined: ABCD:ScaleTo stands 0 -2.75 | 0 6.25 | 0 15.25  joints 
+nothing joined: ABCD:PivotTo as it is said nothing
+nothing joined: ABCD:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 
+nothing joined: AB:PivotTo said A CFrame, B CFrame
+nothing joined: AB:PivotTo stands 0 4 | 0 10 | 0 12  joints 
+nothing joined: AB:PivotTo turned said A CFrame, B CFrame
+nothing joined: AB:PivotTo turned stands -2.5 2.5 turned 90 | 3.5 2.5 turned 90 | 0 12  joints 
+nothing joined: AB:TranslateBy said A moved, B moved
+nothing joined: AB:TranslateBy stands 0 4 | 0 10 | 0 12  joints 
+nothing joined: AB:MoveTo said A moved, B moved
+nothing joined: AB:MoveTo stands 0 4 | 0 10 | 0 12  joints 
+nothing joined: AB:ScaleTo said A CFrame, B CFrame, A Size, A AssemblyMass, A Mass, B Size, B AssemblyMass, B Mass
+nothing joined: AB:ScaleTo stands 0 -1.25 | 0 7.75 | 0 12  joints 
+nothing joined: AB:PivotTo as it is said nothing
+nothing joined: AB:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 
+nothing joined: BC:PivotTo said B CFrame, C CFrame
+nothing joined: BC:PivotTo stands 0 0 | 0 10 | 0 16  joints 
+nothing joined: BC:PivotTo turned said B CFrame, C CFrame
+nothing joined: BC:PivotTo turned stands 0 0 | -3 9 turned 90 | 3 9 turned 90  joints 
+nothing joined: BC:TranslateBy said B moved, C moved
+nothing joined: BC:TranslateBy stands 0 0 | 0 10 | 0 16  joints 
+nothing joined: BC:MoveTo said B moved, C moved
+nothing joined: BC:MoveTo stands 0 0 | 0 10 | 0 16  joints 
+nothing joined: BC:ScaleTo said B CFrame, C CFrame, B Size, B AssemblyMass, B Mass, C Size, C AssemblyMass, C Mass
+nothing joined: BC:ScaleTo stands 0 0 | 0 4.5 | 0 13.5  joints 
+nothing joined: BC:PivotTo as it is said nothing
+nothing joined: BC:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 
+nothing joined: C:PivotTo said C CFrame
+nothing joined: C:PivotTo stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C:PivotTo turned said C CFrame
+nothing joined: C:PivotTo turned stands 0 0 | 0 6 | 0 12 turned 90  joints 
+nothing joined: C:TranslateBy said C moved
+nothing joined: C:TranslateBy stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C:MoveTo said C moved
+nothing joined: C:MoveTo stands 0 0 | 0 6 | 0 16  joints 
+nothing joined: C:ScaleTo said C Size, C AssemblyMass, C Mass
+nothing joined: C:ScaleTo stands 0 0 | 0 6 | 0 12  joints 
+nothing joined: C:PivotTo as it is said nothing
+nothing joined: C:PivotTo as it is stands 0 0 | 0 6 | 0 12  joints 

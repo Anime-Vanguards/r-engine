@@ -1,0 +1,130 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 128 of 128 lines all 2 sessions print alike; recording automation/server/weld_places_settled/2026-12-25-070017-8a0a77
+# captured: 2026-12-25
+joined, nothing, A moved, off: A 100 B 13
+joined, B's place read, A moved, off: A 100 B 3
+joined, both places read, A moved, off: A 100 B 3
+joined, the assembly's root read, A moved, off: A 100 B 13
+joined, a ray elsewhere, A moved, off: A 100 B 103
+joined, a box elsewhere, A moved, off: A 100 B 103
+joined, touching parts, A moved, off: A 100 B 103
+joined, a deferred thread, A moved, off: A 100 B 103
+joined, a wait, A moved, off: A 100 B 103
+joined, a Heartbeat, A moved, off: A 100 B 103
+joined, a Stepped, A moved, off: A 100 B 13
+joined, a Stepped and a Heartbeat, A moved, off: A 100 B 103
+joined, four waits, A moved, off: A 100 B 103
+held, nothing, A moved, off: A 100 B 103
+held, A moved before, A moved, off: A 200 B 203
+held, C0 written, A moved, off: A 100 B 105
+held, C0 written, B's place read, A moved, off: A 100 B 105
+held, C0 written as it is, A moved, off: A 100 B 103
+held, switched off and on, A moved, off: A 100 B 3
+held, switched off and on, B's place read, A moved, off: A 100 B 3
+held, another part joined to A, A moved, off: A 100 B 3
+held, another part joined to A, B's place read, A moved, off: A 100 B 3
+held, another part joined to B, A moved, off: A 100 B 3
+held, another part joined to A and freed, A moved, off: A 100 B 3
+held, a loose part put in, A moved, off: A 100 B 103
+held, another pair joined, A moved, off: A 100 B 103
+held, a ray elsewhere, A moved, off: A 100 B 103
+held, A anchored, A moved, off: A 100 B 3
+held, A anchored and freed, A moved, off: A 100 B 3
+held, A's RootPriority written, A moved, off: A 100 B 3
+held, B Massless, A moved, off: A 100 B 3
+held, B's Size written, A moved, off: A 100 B 3
+held, A's Size written, A moved, off: A 100 B 3
+held, B's Position written, A moved, off: A 100 B 105
+held, B's velocity written, A moved, off: A 100 B 103
+held, the model out and in, A moved, off: A 100 B 3
+held, not moved, off: A 0 B 3
+held, not moved, destroyed: A 0 B 3
+held, not moved, Part1 cleared: A 0 B 3
+held, not moved, B anchored: A 0 B 3
+held, not moved, B first by RootPriority: A 0 B 3
+held, not moved, B out of the world: A 0 B 3
+held, not moved, A destroyed: A 0 B 3
+held, A.CFrame, off: A 100 B 103
+held, A.CFrame, destroyed: A 100 B 103
+held, A.CFrame, Part1 cleared: A 100 B 103
+held, A.CFrame, B anchored: A 100 B 103
+held, A.CFrame, B first by RootPriority: A 100 B 103
+held, A.CFrame, B out of the world: A 100 B 103
+held, A.CFrame, A destroyed: A 100 B 103
+held, B.CFrame, off: A 100 B 103
+held, B.CFrame, destroyed: A 100 B 103
+held, B.CFrame, Part1 cleared: A 100 B 103
+held, B.CFrame, B anchored: A 100 B 103
+held, B.CFrame, B first by RootPriority: A 100 B 103
+held, B.CFrame, B out of the world: A 100 B 103
+held, B.CFrame, A destroyed: A 100 B 103
+held, A:PivotTo, off: A 100 B 103
+held, A:PivotTo, destroyed: A 100 B 103
+held, A:PivotTo, Part1 cleared: A 100 B 103
+held, A:PivotTo, B anchored: A 100 B 103
+held, A:PivotTo, B first by RootPriority: A 100 B 103
+held, A:PivotTo, B out of the world: A 100 B 103
+held, A:PivotTo, A destroyed: A 100 B 103
+held, Model:PivotTo, off: A 100 B 103
+held, Model:PivotTo, destroyed: A 100 B 103
+held, Model:PivotTo, Part1 cleared: A 100 B 103
+held, Model:PivotTo, B anchored: A 100 B 103
+held, Model:PivotTo, B first by RootPriority: A 100 B 103
+held, Model:PivotTo, B out of the world: A 100 B 103
+held, Model:PivotTo, A destroyed: A 100 B 103
+held, A in bulk, off: A 100 B 103
+held, A in bulk, destroyed: A 100 B 103
+held, A in bulk, Part1 cleared: A 100 B 103
+held, A in bulk, B anchored: A 100 B 103
+held, A in bulk, B first by RootPriority: A 100 B 103
+held, A in bulk, B out of the world: A 100 B 103
+held, A in bulk, A destroyed: A 100 B 103
+held, B in bulk, off: A 0 B 3
+held, B in bulk, destroyed: A 0 B 3
+held, B in bulk, Part1 cleared: A 0 B 3
+held, B in bulk, B anchored: A 0 B 3
+held, B in bulk, B first by RootPriority: A 0 B 3
+held, B in bulk, B out of the world: A 0 B 3
+held, B in bulk, A destroyed: A 0 B 3
+held, TranslateBy, off: A 100 B 103
+held, TranslateBy, destroyed: A 100 B 103
+held, TranslateBy, Part1 cleared: A 100 B 103
+held, TranslateBy, B anchored: A 100 B 103
+held, TranslateBy, B first by RootPriority: A 100 B 103
+held, TranslateBy, B out of the world: A 100 B 103
+held, TranslateBy, A destroyed: A 100 B 103
+held, SetPrimaryPartCFrame, off: A 100 B 103
+held, SetPrimaryPartCFrame, destroyed: A 100 B 103
+held, SetPrimaryPartCFrame, Part1 cleared: A 100 B 103
+held, SetPrimaryPartCFrame, B anchored: A 100 B 103
+held, SetPrimaryPartCFrame, B first by RootPriority: A 100 B 103
+held, SetPrimaryPartCFrame, B out of the world: A 100 B 103
+held, SetPrimaryPartCFrame, A destroyed: A 100 B 103
+held, A.Position, off: A 100 B 3
+held, A.Position, destroyed: A 100 B 3
+held, A.Position, Part1 cleared: A 100 B 3
+held, A.Position, B anchored: A 100 B 3
+held, A.Position, B first by RootPriority: A 100 B 3
+held, A.Position, B out of the world: A 100 B 3
+held, A.Position, A destroyed: A 100 B 3
+held, C0, off: A 0 B 3
+held, C0, destroyed: A 0 B 3
+held, C0, Part1 cleared: A 0 B 3
+held, C0, B anchored: A -47 B 3
+held, C0, B first by RootPriority: A -47 B 3
+held, C0, B out of the world: A 0 B 3
+held, C0, A destroyed: A 0 B 3
+held by a Weld, A free, moved, off: A 100 B 103
+held by a Weld, A anchored, moved, off: A 100 B 103
+held by a Motor6D, A free, moved, off: A 100 B 103
+held by a Motor6D, A anchored, moved, off: A 100 B 103
+held by a Motor, A free, moved, off: A 100 B 103
+held by a Motor, A anchored, moved, off: A 100 B 103
+held by a Snap, A free, moved, off: A 100 B 103
+held by a Snap, A anchored, moved, off: A 100 B 103
+held by a WeldConstraint, A free, moved, off: A 100 B 103
+held by a WeldConstraint, A anchored, moved, off: A 100 B 103
+held by a RigidConstraint, A free, moved, off: A 100 B 103
+held by a RigidConstraint, A anchored, moved, off: A 100 B 103
+a held chain of four, its joint 1 off: 100 103 103 103
+a held chain of four, its joint 2 off: 100 103 103 103
+a held chain of four, its joint 3 off: 100 103 103 103
