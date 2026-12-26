@@ -657,6 +657,41 @@ fn copied_regions_omit_empty_margins() {
     assert!(stored <= 3 * CHUNK_CELLS, "stored {stored} cells for two sparse regions");
 }
 
+/// A copy's cells last as long as its TerrainRegion: copies a script drops give theirs back, one it holds still pastes.
+#[test]
+fn a_dropped_regions_cells_go_with_it() {
+    let (lua, engine) = super::super::tests::start();
+    super::super::tests::run(
+        &lua,
+        &engine,
+        r#"
+            local Terrain = workspace.Terrain
+            Terrain:FillBlock(CFrame.new(2, 2, 2), Vector3.new(4, 4, 4), Enum.Material.Rock)
+            local Region = Region3int16.new(Vector3int16.new(0, 0, 0), Vector3int16.new(1, 0, 0))
+            _G.Kept = Terrain:CopyRegion(Region)
+            for _ = 1, 20 do
+                Terrain:CopyRegion(Region):Destroy()
+                Terrain:CopyRegion(Region)
+            end
+            "#,
+    );
+    assert_eq!(engine.state.borrow().terrain.regions.len(), 41);
+    crate::scheduler::flush_deferred(&lua, &engine).expect("finish the destroys");
+    lua.gc_collect().expect("collect the handles");
+    lua.gc_collect().expect("collect the handles");
+    crate::lua::raw::collect(&lua, &engine).expect("free the instances");
+    assert_eq!(engine.state.borrow().terrain.regions.len(), 1);
+    super::super::tests::run(
+        &lua,
+        &engine,
+        r#"
+            workspace.Terrain:PasteRegion(_G.Kept, Vector3int16.new(10, 0, 0), false)
+            local Materials = workspace.Terrain:ReadVoxels(Region3.new(Vector3.new(40, 0, 0), Vector3.new(44, 4, 4)), 4)
+            assert(Materials[1][1][1] == Enum.Material.Rock)
+            "#,
+    );
+}
+
 /// Terrain:CopyRegion "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later"; TerrainRegion
 /// SizeInCells "the number of terrain cells along each axis of the stored region"; PasteRegion places "the
 /// lower-left-forward corner of the region" at `corner`, and pasteEmptyCells is "Whether to overwrite existing terrain with

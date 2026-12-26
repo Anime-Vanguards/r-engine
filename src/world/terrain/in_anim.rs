@@ -97,6 +97,10 @@ pub fn install(engine: &Rc<Engine>) {
     }
     let (Some(terrain), Some(materials)) = (engine.reflection.class_id("Terrain"), Materials::of(engine)) else { return };
     let materials = Rc::new(materials);
+    // (a TerrainRegion's cells go with its instance: they can be 8 MB a copy)
+    engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
+        state.terrain.regions.remove(&id);
+    }));
     let material = {
         let materials = materials.clone();
         move |lua: &Lua, engine: &Engine, args: &Args, at: usize| -> Result<u8, Flow> {
