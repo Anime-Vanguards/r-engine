@@ -125,6 +125,8 @@ pub struct Voxels {
     /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves
     #[doc(hidden)]
     pub version: u64,
+    /// Version after the last FillBlock, and the exact block and material it applied
+    last_block: Option<(u64, Affine3A, Vec3, u8)>,
     /// The chunks that were emptied, each with the version it was emptied at ([`Voxels::encode_since`]); one filled again leaves
     gone: FxHashMap<IVec3, u64>,
     /// The material slots SetMaterialSlot set and ResetMaterialSlot cleared, by slot index (None: cleared)
@@ -634,10 +636,16 @@ impl Voxels {
     }
 
     pub fn fill_block(&mut self, frame: &Affine3A, size: Vec3, material: u8) {
+        // Each merge is idempotent: another identical fill can neither add more material nor cut deeper.
+        // Any intervening cell change (including a client's receive) advances the version.
+        if self.last_block == Some((self.version, *frame, size, material)) {
+            return;
+        }
         let (lo, hi) = oriented_cells(frame, size * 0.5);
         let axes = axes(frame);
         let position = Vec3::from(frame.translation);
         self.fill(lo, hi, Fill::of(material), |c| block_occupancy(local(c, position, &axes), size));
+        self.last_block = Some((self.version, *frame, size, material));
     }
 
     pub fn fill_ball(&mut self, centre: Vec3, radius: f32, material: u8) {
