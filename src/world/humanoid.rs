@@ -115,9 +115,6 @@ const WALK_REACH: f32 = 1.0;
 const MOVE_LIMIT: f32 = 1e6;
 const MOVE_DEAD: f32 = 1e-5;
 
-/// The properties a place does not save, which a clone starts without (measured; Health is saved as Health_XML and copied)
-const UNSAVED: [&str; 8] = ["WalkToPoint", "WalkToPart", "PlatformStand", "Sit", "Jump", "MoveDirection", "CameraOffset", "TargetPoint"];
-
 /// The states physics moves a character on from (module documentation): asking for one reports itself.
 const PHYSICAL: [u8; 8] = [FALLING_DOWN, RAGDOLL, JUMPING, SWIMMING, FREEFALL, FLYING, LANDED, CLIMBING];
 
@@ -242,8 +239,6 @@ pub struct Humanoids {
     placed: Vec<InstanceId>,
     /// The Humanoid class, for the walk of a tree that comes into the Workspace (gravity.rs)
     class: Option<ClassId>,
-    /// What a clone of one does not copy (module documentation)
-    unsaved: Vec<NameId>,
     /// The Workspace's first ones were listed (the first step)
     scanned: bool,
     /// The roots of the walks under way, and their Humanoids
@@ -529,11 +524,6 @@ pub(super) fn field_protects(state: &State, reflection: &Reflection, workspace: 
         at = instance.parent;
     }
     false
-}
-
-/// What a copy of an instance of `class` leaves out of its properties (a Humanoid's [`UNSAVED`]).
-pub fn unsaved(state: &State, class: ClassId) -> &[NameId] {
-    if Some(class) == state.humanoids.class { &state.humanoids.unsaved } else { &[] }
 }
 
 /// A value a script writes to a Humanoid's Health or MaxHealth, as a client stores it: Health held to 0..MaxHealth (NaN as it is),
@@ -1502,7 +1492,6 @@ pub(super) fn install(engine: &Rc<Engine>) {
     {
         let humanoids = &mut engine.state.borrow_mut().humanoids;
         (humanoids.names, humanoids.class) = (Some(names.clone()), Some(humanoid));
-        humanoids.unsaved = UNSAVED.iter().filter_map(|text| reflection.name_id(text)).collect();
     }
     let mut behaviors = engine.behaviors.borrow_mut();
     let mut add = |text: &str, method: crate::services::MethodFn| {
