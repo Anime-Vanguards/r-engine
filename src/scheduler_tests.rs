@@ -967,3 +967,32 @@ fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
         "expected linear WaitForChild bucket visits for {total_waiters} waiters, got {visits}"
     );
 }
+
+/// Silent siblings must not exhaust the deferred budget before real Destroying handlers run.
+#[test]
+fn destroying_silent_siblings_leaves_room_for_handlers() {
+    let (lua, engine) = start();
+    let baseline = engine.state.borrow().signals.counts().1;
+    engine.state.borrow_mut().sched.max_deferred_per_flush = 6;
+    run(&lua, &engine, r#"
+        local root = Instance.new("Folder")
+        local first = Instance.new("Folder", root)
+        for _ = 1, 100 do
+            Instance.new("Folder", root)
+        end
+        local silent = Instance.new("Folder", root)
+        silent.Destroying:Connect(function() end):Disconnect()
+        local last = Instance.new("Folder", root)
+        _G.events = ""
+        local a = first.Destroying:Connect(function() _G.events ..= "first " end)
+        first.Destroying:Once(function() _G.events ..= "once " end)
+        local b = last.Destroying:Connect(function() _G.events ..= "last " end)
+        root:Destroy()
+        assert(not a.Connected and not b.Connected and _G.events == "")
+        task.defer(function() _G.events ..= "after" end)
+    "#);
+    let state = engine.state.borrow();
+    assert!(!state.output.entries.iter().any(|e| e.kind == "error"));
+    assert_eq!(state.signals.counts().1, baseline);
+    assert_eq!(global(&engine, "events").as_string().unwrap().to_str().unwrap().as_ref(), "once first last after");
+}
