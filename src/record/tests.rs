@@ -6269,3 +6269,61 @@ fn an_emitter_that_leaves_the_world_is_cleared_just_after_its_frame() {
     let cleared = at("Plate.Cleared", &|a| a["clear"] == json!(true));
     assert_eq!(cleared, emitted, "{}", playback["actions"]);
 }
+
+/// Emitters under one part, each with its emits and clears of one frame in an order of its own.
+pub(super) const CLEARS_AND_EMITS: &str = r#"
+local Plate = Instance.new("Part")
+Plate.Name = "Plate"
+Plate.Anchored = true
+Plate.Parent = workspace
+local function Emitter(name)
+    local new = Instance.new("ParticleEmitter")
+    new.Name = name
+    new.Rate = 0
+    new.Parent = Plate
+    return new
+end
+local Fresh, Wiped, Between, Twice, Gone = Emitter("Fresh"), Emitter("Wiped"), Emitter("Between"), Emitter("Twice"), Emitter("Gone")
+task.delay(0.1, function()
+    Fresh:Clear()
+    Wiped:Emit(2)
+    Fresh:Emit(3)
+    Wiped:Clear()
+    Between:Emit(4)
+    Between:Clear()
+    Between:Emit(5)
+    Twice:Clear()
+    Twice:Emit(6)
+    Twice:Clear()
+    Twice:Emit(7)
+    Gone:Clear()
+    Gone:Emit(8)
+    Gone:Destroy()
+end)
+"#;
+
+/// [`CLEARS_AND_EMITS`]' emits (their counts) and clears (0), as `actions` lists them for each emitter: the order the script made
+/// them in, all in one frame. The one destroyed has no burst, only the clear just after that frame.
+#[inline(never)]
+pub(super) fn assert_clears_and_emits(actions: &Json) {
+    let of = |name: &str| -> Vec<(f64, u64)> {
+        let target = format!("Plate.{name}");
+        let calls = find(actions, |a| a["target"] == target.as_str() && (a["emit"].is_number() || a["clear"] == json!(true)));
+        calls.iter().map(|a| (a["at"].as_f64().unwrap(), a["emit"].as_u64().unwrap_or(0))).collect()
+    };
+    let at = of("Fresh")[0].0;
+    for (name, order) in [("Fresh", &[0, 3][..]), ("Wiped", &[2, 0]), ("Between", &[4, 0, 5]), ("Twice", &[0, 6, 0, 7])] {
+        let expected: Vec<(f64, u64)> = order.iter().map(|&count| (at, count)).collect();
+        assert_eq!(of(name), expected, "{name}: {actions}");
+    }
+    let gone = of("Gone");
+    assert!(matches!(gone[..], [(after, 0)] if after > at && after - at < 1e-4), "{gone:?}: {actions}");
+}
+
+/// Clear() and then Emit() in one frame leaves the burst, Emit() and then Clear() leaves nothing (Studio 0.751.0.7511605), and a
+/// renderer goes by the order of a frame's actions: they stand in the order the script made them.
+#[test]
+fn a_frames_clears_and_emits_are_recorded_in_the_scripts_order() {
+    let (playback, ..) = record(CLEARS_AND_EMITS, 12);
+    assert_clears_and_emits(&playback["actions"]);
+}

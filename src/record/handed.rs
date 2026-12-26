@@ -3,12 +3,18 @@
 //! recorder that leaves something out (a loopback server's Lighting, once) hands on another picture from the same DataModel.
 //!
 //! The same in two runs of one build, and in any build that hands on the same: the order a take lists an instance's properties or its
-//! actions in follows hash tables, which differ from process to process, so neither counts; nor do the random referents rbx-dom gives
-//! file roots (the values of those that light the scene are in the light's hash).
+//! actions in follows hash tables, which differ from process to process, so neither counts, save which of an emitter's Clear()s come
+//! before an Emit(): those are in the script's order, and leave the burst. Nor do the random referents rbx-dom gives file roots (the
+//! values of those that light the scene are in the light's hash).
 
 use std::fmt::Write;
 
-use super::{Inner, JsonHash, Record, Recorder, hash_json, stream::LiveDeltaFrame};
+use rustc_hash::FxHashMap;
+
+use super::{
+    Inner, JsonHash, Record, Recorder, hash_json,
+    stream::{DeltaAction, LiveDeltaFrame},
+};
 
 /// A hash of text as it is formatted
 struct Text(JsonHash);
@@ -54,7 +60,8 @@ impl Inner {
     }
 
     /// Adds `take` to the running hash, when a host asked for one
-    pub(super) fn hash_take(&mut self, take: &LiveDeltaFrame) {
+    #[doc(hidden)]
+    pub fn hash_take(&mut self, take: &LiveDeltaFrame) {
         let Some(so_far) = self.takes_hash else { return };
         let instances = take.instances.iter().fold(0u64, |before, instance| {
             let properties = any_order(instance.properties.iter().map(|(name, value)| of(format_args!("{name} {value:?}"))));
@@ -65,7 +72,20 @@ impl Inner {
             ))
         });
         let refs = any_order(take.refs.iter().map(|entry| of(format_args!("{entry:?}"))));
-        let actions = any_order(take.actions.iter().map(|action| of(format_args!("{action:?}"))));
+        let actions = any_order({
+            let mut clears: FxHashMap<u32, u32> = FxHashMap::default();
+            take.actions.iter().map(move |action| {
+                let before = match action {
+                    DeltaAction::Clear { record_id, .. } => {
+                        *clears.entry(*record_id).or_default() += 1;
+                        None
+                    }
+                    DeltaAction::Emit { record_id, .. } => clears.get(record_id),
+                    _ => None,
+                };
+                before.map_or_else(|| of(format_args!("{action:?}")), |before| of(format_args!("{action:?} after {before}")))
+            })
+        });
         let motion = any_order(take.motion.iter().map(|motion| {
             let keys = &take.motion_keys[motion.keys_start as usize..(motion.keys_start + motion.keys_len) as usize];
             of(format_args!("{} {:?} {keys:?}", motion.record_id, motion.physics_from))
