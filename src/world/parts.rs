@@ -24,6 +24,7 @@
 //!
 //! The work clock charges what a client spends on each call (cost.rs method, CONNECTED_PART, JOINT_LISTED).
 
+use std::collections::hash_map::Entry;
 
 use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
@@ -109,13 +110,16 @@ pub fn connected(state: &mut State, reflection: &Reflection, part: InstanceId, r
     }
     // (the component: each part's list, as a walk from the part reaches them)
     let mut lists: FxHashMap<InstanceId, Vec<joints::JointEntry>> = FxHashMap::default();
+    // Mark each part as soon as it joins the queue. Its list is filled when we reach it.
+    lists.insert(part, Vec::new());
     let mut order = vec![part];
     let mut index = 0;
     while index < order.len() {
         let at = order[index];
         let entries = linking(state, reflection, at);
         for entry in &entries {
-            if !lists.contains_key(&entry.other) && !order.contains(&entry.other) {
+            if let Entry::Vacant(slot) = lists.entry(entry.other) {
+                slot.insert(Vec::new());
                 order.push(entry.other);
             }
         }

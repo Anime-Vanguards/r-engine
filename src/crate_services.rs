@@ -1220,6 +1220,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::parts::in_services::break_model_joints;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        #[allow(unused_imports)] pub(crate) use std::rc::Rc;
     }
     pub mod physics {
         pub use r_engine_engine::world::physics::*;

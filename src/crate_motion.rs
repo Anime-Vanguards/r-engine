@@ -976,6 +976,7 @@ pub mod world {
         pub use r_engine_services::world::parts::in_services;
         #[allow(unused_imports)] pub(crate) use r_engine_services::world::parts::in_services::break_joints;
         #[allow(unused_imports)] pub(crate) use r_engine_services::world::parts::in_services::break_model_joints;
+        #[allow(unused_imports)] pub(crate) use std::rc::Rc;
     }
     pub mod physics {
         pub use r_engine_engine::world::physics::*;
