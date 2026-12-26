@@ -27,7 +27,7 @@ use serde::Serialize;
 use serde_json::{Value as Json, json};
 
 use super::{
-    ClearAction, EmitAction, EnabledAction, Engine, FrameTimes, Inner, LIGHTING_FOLDER, MotionKey, PLAYER_GUI, PLAYER_REFS, PLAYERS, ParentAction, Playback, Record,
+    Call, ClearAction, EmitAction, EnabledAction, Engine, FrameTimes, Inner, LIGHTING_FOLDER, MotionKey, PLAYER_GUI, PLAYER_REFS, PLAYERS, ParentAction, Playback, Record,
     Recorder, STARTER_GUI, SetAction, SingleField, StageAction, TEAMS, TimeScaleAction, Track, cframe_json, clear_time, encode, finite_affine, round,
     serialize_element, time_of,
 };
@@ -285,9 +285,8 @@ enum ActionRef {
     RecordChange { record: u32, prop: u32, entry: u32 },
     LightingChange { prop: u32, entry: u32 },
     CloudsChange { prop: u32, entry: u32 },
-    RecordEmit { record: u32, entry: u32 },
+    RecordCall { record: u32, entry: u32 },
     RecordRefChange { record: u32, entry: u32, target: Option<u32> },
-    RecordClear { record: u32, entry: u32 },
     RecordParent { record: u32, entry: u32 },
     Stage { entry: u32 },
     PlayerRef { slot: u32, which: u8, entry: u32 },
@@ -300,8 +299,7 @@ enum ActionRef {
 pub(super) struct Cursor {
     /// Per entry of [`Record::changes`], in its order
     pub(super) changes: Vec<usize>,
-    emits: usize,
-    clears: usize,
+    calls: usize,
     pub(super) ref_changes: usize,
     parents: usize,
     pub(super) motion: usize,
@@ -486,7 +484,7 @@ impl Recorder {
     pub fn held(&self) -> usize {
         let inner = self.inner.borrow();
         let lists = |record: &Record| {
-            record.motion.len() + record.changes.iter().map(|(_, _, list)| list.len()).sum::<usize>() + record.emits.len() + record.clears.len() + record.ref_changes.len() + record.parents.len()
+            record.motion.len() + record.changes.iter().map(|(_, _, list)| list.len()).sum::<usize>() + record.calls.len() + record.ref_changes.len() + record.parents.len()
         };
         let actions = inner.stream.as_deref().map_or(0, |stream| match &stream.action_log {
             ActionLog::Lazy(log) => log.len(),
@@ -631,12 +629,9 @@ fn forget_record(record: &mut Record, cursor: &mut Cursor, shed: bool) {
             shrink_if_excess(list);
         }
     }
-    let count = cursor.emits.min(record.emits.len());
-    record.emits.drain(..count);
-    cursor.emits -= count;
-    let count = cursor.clears.min(record.clears.len());
-    record.clears.drain(..count);
-    cursor.clears -= count;
+    let count = cursor.calls.min(record.calls.len());
+    record.calls.drain(..count);
+    cursor.calls -= count;
     let count = cursor.ref_changes.min(record.ref_changes.len());
     record.ref_changes.drain(..count);
     cursor.ref_changes -= count;
@@ -645,8 +640,7 @@ fn forget_record(record: &mut Record, cursor: &mut Cursor, shed: bool) {
     cursor.parents -= count;
     if shed {
         shrink_if_excess(&mut record.motion);
-        shrink_if_excess(&mut record.emits);
-        shrink_if_excess(&mut record.clears);
+        shrink_if_excess(&mut record.calls);
         shrink_if_excess(&mut record.ref_changes);
         shrink_if_excess(&mut record.parents);
     }
@@ -690,8 +684,7 @@ const NONE: usize = usize::MAX;
 fn grew(record: &Record, cursor: &Cursor) -> bool {
     record.changes.len() != cursor.changes.len()
         || record.changes.iter().zip(&cursor.changes).any(|((_, _, list), &handed)| list.len() != handed)
-        || record.emits.len() != cursor.emits
-        || record.clears.len() != cursor.clears
+        || record.calls.len() != cursor.calls
         || record.ref_changes.len() != cursor.ref_changes
         || record.parents.len() != cursor.parents
         || record.motion.len() != cursor.motion
@@ -915,21 +908,17 @@ fn record_action_refs(inner: &Inner, record_id: Option<u32>, record: &Record, cu
         *handed = list.len();
     }
     if let Some(record_id) = record_id {
-        for (offset, (_, count, _)) in record.emits[cursor.emits..].iter().enumerate() {
-            if count.round() > 0.0 {
-                out.push(ActionRef::RecordEmit { record: record_id, entry: (cursor.emits + offset) as u32 });
+        for (offset, (_, call)) in record.calls[cursor.calls..].iter().enumerate() {
+            if !matches!(call, Call::Emit(count, _) if count.round() <= 0.0) {
+                out.push(ActionRef::RecordCall { record: record_id, entry: (cursor.calls + offset) as u32 });
             }
         }
-        cursor.emits = record.emits.len();
+        cursor.calls = record.calls.len();
         for (offset, (_, _, named)) in record.ref_changes[cursor.ref_changes..].iter().enumerate() {
             let target = named.and_then(|named| inner.by_id.get(&named)).map(|&found| found as u32);
             out.push(ActionRef::RecordRefChange { record: record_id, entry: (cursor.ref_changes + offset) as u32, target });
         }
         cursor.ref_changes = record.ref_changes.len();
-        for entry in cursor.clears..record.clears.len() {
-            out.push(ActionRef::RecordClear { record: record_id, entry: entry as u32 });
-        }
-        cursor.clears = record.clears.len();
         for entry in cursor.parents..record.parents.len() {
             out.push(ActionRef::RecordParent { record: record_id, entry: entry as u32 });
         }
@@ -970,10 +959,14 @@ fn decode_action_ref(inner: &Inner, action: ActionRef) -> DeltaAction {
             let property = inner.property_names.get(name).map_or("", String::as_str);
             DeltaAction::Set { at: time_of(inner, *frame), target: DeltaTarget::Clouds, property: ustr(property), value: DeltaValue::from_json(value) }
         }
-        ActionRef::RecordEmit { record, entry } => {
+        ActionRef::RecordCall { record, entry } => {
             let rec = &inner.records[record as usize];
-            let (frame, count, from) = &rec.emits[entry as usize];
-            let (cframe, part_size) = match from.filter(|from| finite_affine(&from.cframe)) {
+            let (frame, call) = &rec.calls[entry as usize];
+            let (count, from) = match call {
+                Call::Emit(count, from) => (count, from),
+                Call::Clear { left } => return DeltaAction::Clear { at: clear_time(inner, *frame, *left), record_id: record, class: ustr(&rec.class_name) },
+            };
+            let (cframe, part_size) = match from.as_deref().filter(|from| finite_affine(&from.cframe)) {
                 Some(from) => (
                     Some(encode::cframe_numbers(&from.cframe)),
                     from.part_size.filter(|size| size.is_finite()).map(|size| [round(size.x as f64), round(size.y as f64), round(size.z as f64)]),
@@ -987,11 +980,6 @@ fn decode_action_ref(inner: &Inner, action: ActionRef) -> DeltaAction {
             let (frame, name, _) = &rec.ref_changes[entry as usize];
             let property = inner.property_names.get(name).map_or("", String::as_str);
             DeltaAction::SetRef { at: time_of(inner, *frame), record_id: record, property: ustr(property), target_record: target }
-        }
-        ActionRef::RecordClear { record, entry } => {
-            let rec = &inner.records[record as usize];
-            let at = clear_time(inner, rec.clears[entry as usize]);
-            DeltaAction::Clear { at, record_id: record, class: ustr(&rec.class_name) }
         }
         ActionRef::RecordParent { record, entry } => {
             let rec = &inner.records[record as usize];
@@ -1061,11 +1049,15 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
                 _ => serialize_element(&SetAction { at, set: SingleField(property, value), target }),
             }
         }
-        ActionRef::RecordEmit { record, entry } => {
+        ActionRef::RecordCall { record, entry } => {
             let rec = &inner.records[record as usize];
-            let (frame, count, from) = &rec.emits[entry as usize];
+            let (frame, call) = &rec.calls[entry as usize];
+            let (count, from) = match call {
+                Call::Emit(count, from) => (count, from),
+                Call::Clear { left } => return serialize_element(&ClearAction { at: clear_time(inner, *frame, *left), class: &rec.class_name, clear: true, target: &rec.path }),
+            };
             let at = time_of(inner, *frame);
-            let (cframe, part_size) = match from.filter(|from| finite_affine(&from.cframe)) {
+            let (cframe, part_size) = match from.as_deref().filter(|from| finite_affine(&from.cframe)) {
                 Some(from) => (
                     Some(encode::cframe_numbers(&from.cframe)),
                     from.part_size.filter(|size| size.is_finite()).map(|size| [round(size.x as f64), round(size.y as f64), round(size.z as f64)]),
@@ -1081,11 +1073,6 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
             let target_path: Option<&str> = target.map(|found| inner.records[found as usize].path.as_str());
             let at = time_of(inner, *frame);
             serialize_element(&SetAction { at, set: SingleField(property, &target_path), target: &rec.path })
-        }
-        ActionRef::RecordClear { record, entry } => {
-            let rec = &inner.records[record as usize];
-            let at = clear_time(inner, rec.clears[entry as usize]);
-            serialize_element(&ClearAction { at, class: &rec.class_name, clear: true, target: &rec.path })
         }
         ActionRef::RecordParent { record, entry } => {
             let rec = &inner.records[record as usize];

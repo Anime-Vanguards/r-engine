@@ -295,6 +295,56 @@ fn run_script_serialized(script_src: &str, frames: u32, options: StreamOptions) 
     (takes, scene, playback, camera)
 }
 
+/// The takes hand over a frame's clears and emits in the script's order, as the recording they write holds them.
+#[test]
+fn a_frames_clears_and_emits_are_handed_over_in_the_scripts_order() {
+    let (taken, _, written, _) = run_script_serialized(super::tests::CLEARS_AND_EMITS, 12, StreamOptions::default());
+    let actions = taken.iter().flat_map(|take| serde_json::from_slice::<Json>(&take.playback).unwrap()["actions"].as_array().unwrap().clone()).collect();
+    super::tests::assert_clears_and_emits(&Json::Array(actions));
+    super::tests::assert_clears_and_emits(&serde_json::from_slice::<Json>(&written).unwrap()["actions"]);
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    let (taken, _, typed, _) = run_script_typed(super::tests::CLEARS_AND_EMITS, 12, StreamOptions::default());
+    assert_eq!(typed, written, "playback.json bytes differed between take_typed and take");
+    let paths: Vec<&str> = taken.iter().flat_map(|take| take.instances.iter().map(|instance| &*instance.path)).collect();
+    let calls = taken.iter().flat_map(|take| &take.actions).filter_map(|action| match action {
+        DeltaAction::Emit { at, record_id, emit, .. } => Some(serde_json::json!({ "at": at, "target": paths[*record_id as usize], "emit": emit })),
+        DeltaAction::Clear { at, record_id, .. } => Some(serde_json::json!({ "at": at, "target": paths[*record_id as usize], "clear": true })),
+        _ => None,
+    });
+    super::tests::assert_clears_and_emits(&Json::Array(calls.collect()));
+}
+
+/// The takes' hash tells an emitter's Clear() before its Emit() from one after it, and nothing else of the order of a take's actions.
+#[test]
+fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let hash = |actions: &[DeltaAction]| {
+        let recorder = Recorder::install(&engine, 60.0);
+        recorder.stream();
+        recorder.hash_takes();
+        recorder.inner.borrow_mut().hash_take(&LiveDeltaFrame { actions: actions.to_vec(), ..LiveDeltaFrame::default() });
+        recorder.takes_hash()
+    };
+    let class = rbx_dom_weak::ustr("ParticleEmitter");
+    let clear = |record_id| DeltaAction::Clear { at: 0.5, record_id, class };
+    let emit = |record_id, emit| DeltaAction::Emit { at: 0.5, record_id, class, emit, cframe: None, part_size: None };
+    let left = hash(&[clear(1), emit(1, 3)]);
+    assert!(left.is_some());
+    assert_ne!(left, hash(&[emit(1, 3), clear(1)]));
+    assert_ne!(hash(&[emit(1, 3), clear(1), emit(1, 4)]), hash(&[emit(1, 4), clear(1), emit(1, 3)]));
+    assert_eq!(hash(&[clear(1), emit(2, 3)]), hash(&[emit(2, 3), clear(1)]), "another emitter's");
+    assert_eq!(hash(&[clear(1), emit(2, 5), emit(1, 3)]), hash(&[emit(2, 5), clear(1), emit(1, 3)]));
+    drop(lua);
+    engine.teardown();
+}
+
 #[test]
 fn typed_takes_match_serialized_takes_and_written_recording_byte_for_byte() {
     if !super::typed_delta_enabled() {

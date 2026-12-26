@@ -426,10 +426,8 @@ pub struct Record {
     last: FxHashMap<NameId, Json>,
     /// Changes per property: how it plays back, (frame, encoded value)
     changes: Vec<(NameId, Track, Vec<(u32, Json)>)>,
-    /// (frame, count, where it emitted from at the call)
-    emits: Vec<(u32, f64, Option<Emission>)>,
-    /// (frame, whether it left the world then): a Clear() keeps what spawned in its frame, leaving the world does not
-    clears: Vec<(u32, bool)>,
+    /// (frame, call): its emits and clears in the order they were made
+    calls: Vec<(u32, Call)>,
     /// Its instance references the file holds (a beam's attachments, a model's PrimaryPart, a GUI's
     /// Adornee), as last recorded, and their changes after it appeared: (frame, property, the instance
     /// it then names), set actions naming that instance's path or none
@@ -1102,8 +1100,8 @@ pub struct Inner {
     /// Property writes since the last sample, in order (deduplicated)
     dirty: Vec<(InstanceId, NameId)>,
     dirty_set: FxHashSet<(InstanceId, NameId)>,
-    emits: Vec<(InstanceId, f64, Option<Emission>)>,
-    clears: Vec<InstanceId>,
+    /// The emits and clears since the last sample, in the order they were made
+    calls: Vec<(InstanceId, Call)>,
     /// The sound log, in the order its changes happened; rows from `sound_framed` on have no frame yet (the next sample's)
     sound_log: Vec<SoundRow>,
     sound_framed: usize,
@@ -1539,8 +1537,8 @@ impl Recorder {
         hooks.world_events.push(Box::new(move |_state: &mut State, event: &WorldEvent| {
             let mut inner = events.borrow_mut();
             match event {
-                WorldEvent::Emit { emitter, count, from } => inner.emits.push((*emitter, *count, *from)),
-                WorldEvent::Clear { instance } => inner.clears.push(*instance),
+                WorldEvent::Emit { emitter, count, from } => inner.calls.push((*emitter, Call::Emit(*count, from.map(Box::new)))),
+                WorldEvent::Clear { instance } => inner.calls.push((*instance, Call::Clear { left: false })),
                 // (the sound log hears world/sound.rs itself: these say only that a method was called)
                 WorldEvent::SoundPlayed { .. } | WorldEvent::SoundStopped { .. } => {}
             }
@@ -2985,9 +2983,21 @@ enum FrameTimes {
     Clock(Vec<f64>),
 }
 
-/// A clear's time (a record's `clears`). What leaves the world is cleared just after its frame: r-object's Clear()
-/// keeps the particles born in its own frame, and a particle system out of the world has none (it takes no step).
-fn clear_time(inner: &Inner, (frame, left): (u32, bool)) -> f64 {
+/// What empties or fills an emitter at a moment (a record's `calls`). Their order within a frame counts: Clear() takes what
+/// was emitted before it and leaves what is emitted after it.
+#[derive(Clone, Debug)]
+enum Call {
+    /// (count, where it emitted from at the call: boxed, as every emitter and trail that ever left the world holds a clear)
+    Emit(f64, Option<Box<Emission>>),
+    /// `left`: it left the world then. A Clear() keeps what Rate spawns in its frame, leaving the world does not.
+    Clear { left: bool },
+}
+
+const _: () = assert!(size_of::<(u32, Call)>() <= 32);
+
+/// A clear's time (a record's `calls`). What leaves the world is cleared just after its frame: r-object's Clear()
+/// keeps the particles its own frame's Rate gives, and a particle system out of the world has none (it takes no step).
+fn clear_time(inner: &Inner, frame: u32, left: bool) -> f64 {
     let at = time_of(inner, frame);
     if left { round(at + 1e-5) } else { at }
 }
@@ -4222,8 +4232,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
-        emits: Vec::new(),
-        clears: Vec::new(),
+        calls: Vec::new(),
         refs,
         ref_changes: Vec::new(),
         rest: rest.filter(finite_affine),
@@ -4367,7 +4376,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         show(&mut record, state, engine, frame, None);
     }
     if plan.is_explosion && frame > 0 {
-        record.emits.push((frame, 1.0, None));
+        record.calls.push((frame, Call::Emit(1.0, None)));
     }
     let index = inner.records.len();
     if lighting || LIGHTING_CHILDREN.iter().any(|name| is_a(engine, class, name)) {
@@ -4472,7 +4481,7 @@ fn hide(record: &mut Record, engine: &Engine, frame: u32, cursor: Option<&stream
         Visibility::Switch { clear } => {
             change_with_cursor(record, enabled_name(engine), Track::Enabled, json!(false), frame, cursor);
             if clear {
-                record.clears.push((frame, true));
+                record.calls.push((frame, Call::Clear { left: true }));
             }
         }
         Visibility::Enabled => {
@@ -5696,20 +5705,13 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
     }
 
     // Emits and clears of what is in the world
-    for (id, count, from) in std::mem::take(&mut inner.emits) {
+    for (id, call) in std::mem::take(&mut inner.calls) {
         // (an infinite count would be written as a number past what r-object takes)
-        if count.is_finite()
+        if !matches!(call, Call::Emit(count, _) if !count.is_finite())
             && let Some(&index) = inner.by_id.get(&id)
             && inner.present.get(index).copied().unwrap_or(false)
         {
-            inner.touch(index).emits.push((frame, count, from));
-        }
-    }
-    for id in std::mem::take(&mut inner.clears) {
-        if let Some(&index) = inner.by_id.get(&id)
-            && inner.present.get(index).copied().unwrap_or(false)
-        {
-            inner.touch(index).clears.push((frame, false));
+            inner.touch(index).calls.push((frame, call));
         }
     }
 
@@ -6013,8 +6015,7 @@ fn pseudo_appear(inner: &mut Inner, state: &State, engine: &Engine, owner: Insta
         file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
-        emits: Vec::new(),
-        clears: Vec::new(),
+        calls: Vec::new(),
         refs: Vec::new(),
         ref_changes: Vec::new(),
         rest: None,
@@ -6068,8 +6069,7 @@ fn stage_record(id: InstanceId, class: ClassId, class_name: &str, path: &str) ->
         file_hashes: Box::default(),
         last: FxHashMap::default(),
         changes: Vec::new(),
-        emits: Vec::new(),
-        clears: Vec::new(),
+        calls: Vec::new(),
         refs: Vec::new(),
         ref_changes: Vec::new(),
         rest: None,
@@ -7158,18 +7158,27 @@ fn playback(inner: &Inner) -> Playback {
         // each burst with where its emitter was at the call (a client spawns it from where the emitter is at the frame's particle
         // step, after the frame's render-step bindings, which r-object reads at the action's time; a burst after the frame's render
         // carries the next frame's time, as the sample after it is that frame's: docs/engine.md "Recorder")
-        for (frame, count, from) in &record.emits {
-            let count = count.round();
-            if count > 0.0 {
-                let at = time_of(inner, *frame);
-                let (cframe, part_size) = match from.filter(|from| finite_affine(&from.cframe)) {
-                    Some(from) => (
-                        Some(encode::cframe_numbers(&from.cframe)),
-                        from.part_size.filter(|size| size.is_finite()).map(|size| [round(size.x as f64), round(size.y as f64), round(size.z as f64)]),
-                    ),
-                    None => (None, None),
-                };
-                actions.push((at, serialize_element(&EmitAction { at, cframe, class: &record.class_name, emit: count as u64, part_size, target })));
+        // and the clears between them, in the script's order
+        for (frame, call) in &record.calls {
+            match call {
+                Call::Emit(count, from) => {
+                    let count = count.round();
+                    if count > 0.0 {
+                        let at = time_of(inner, *frame);
+                        let (cframe, part_size) = match from.as_deref().filter(|from| finite_affine(&from.cframe)) {
+                            Some(from) => (
+                                Some(encode::cframe_numbers(&from.cframe)),
+                                from.part_size.filter(|size| size.is_finite()).map(|size| [round(size.x as f64), round(size.y as f64), round(size.z as f64)]),
+                            ),
+                            None => (None, None),
+                        };
+                        actions.push((at, serialize_element(&EmitAction { at, cframe, class: &record.class_name, emit: count as u64, part_size, target })));
+                    }
+                }
+                Call::Clear { left } => {
+                    let at = clear_time(inner, *frame, *left);
+                    actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target })));
+                }
             }
         }
         // instance references written after it appeared: the path of the instance named, or none
@@ -7178,10 +7187,6 @@ fn playback(inner: &Inner) -> Playback {
             let target_path: Option<&str> = named.and_then(|named| inner.by_id.get(&named)).map(|&found| inner.records[found].path.as_str());
             let at = time_of(inner, *frame);
             actions.push((at, serialize_element(&SetAction { at, set: SingleField(property, &target_path), target })));
-        }
-        for &clear in &record.clears {
-            let at = clear_time(inner, clear);
-            actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target })));
         }
         for (frame, _, path) in &record.parents {
             let at = time_of(inner, *frame);
@@ -7694,8 +7699,10 @@ fn summary(inner: &Inner, (errors, warns): (usize, usize), playback: &Playback, 
         if record.appear > 0 {
             bump(record.appear, 1);
         }
-        for (frame, count, _) in &record.emits {
-            bump(*frame, *count as usize);
+        for (frame, call) in &record.calls {
+            if let Call::Emit(count, _) = call {
+                bump(*frame, *count as usize);
+            }
         }
     }
     crate::sort::ord(&mut activity);
@@ -7711,7 +7718,7 @@ fn summary(inner: &Inner, (errors, warns): (usize, usize), playback: &Playback, 
     extra.insert("actions".into(), json!(count("actions")));
     extra.insert("tweens".into(), json!(count("tweens")));
     extra.insert("motion".into(), json!(count("motion")));
-    extra.insert("emits".into(), json!(inner.records.iter().map(|r| r.emits.len()).sum::<usize>()));
+    extra.insert("emits".into(), json!(inner.records.iter().flat_map(|r| &r.calls).filter(|(_, call)| matches!(call, Call::Emit(..))).count()));
     // (the starts heard: plays, resumes, local plays)
     extra.insert("sounds".into(), json!(inner.sound_log.iter().filter(|row| matches!(row.event, SoundEvent::Play | SoundEvent::Resume)).count()));
     extra.insert("errors".into(), json!(errors));
