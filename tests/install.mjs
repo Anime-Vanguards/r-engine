@@ -55,13 +55,20 @@ export function installNode(dest) {
 	linkOrCopy(stagedFile("node.exe", process.execPath), dest);
 }
 
-// Runs `executable` and resolves with its status and output; a command still running after `timeout` ms is ended and gives an error
+// Runs `executable` and resolves with its status and output; a command still running after `timeout` ms is ended and gives an error.
+// The error has what the command had printed, and the longest this process went without its own turn of every 100 ms: near the limit,
+// the whole machine stood still; near nothing, only the command did.
 export function spawnAsync(executable, args, { cwd, env, timeout = 120_000 }) {
 	return new Promise((resolve) => {
 		const child = spawn(executable, args, { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
 		let stdout = "";
 		let stderr = "";
 		let timedOut = false;
+		let turn = performance.now(), longestGap = 0;
+		const turns = setInterval(() => {
+			longestGap = Math.max(longestGap, performance.now() - turn);
+			turn = performance.now();
+		}, 100);
 		// (Node handles a limit that ran out before the exits that came in the meantime: after another check kept this process busy
 		// for long, a command that ended in time would count as too slow. By the setImmediate those exits are in.)
 		const timer = setTimeout(() => setImmediate(() => {
@@ -75,11 +82,13 @@ export function spawnAsync(executable, args, { cwd, env, timeout = 120_000 }) {
 		child.stderr.on("data", (chunk) => { stderr += chunk; });
 		child.once("error", (error) => {
 			clearTimeout(timer);
+			clearInterval(turns);
 			resolve({ status: null, stdout, stderr, error });
 		});
 		child.once("close", (status) => {
 			clearTimeout(timer);
-			const error = timedOut ? new Error(`command timed out after ${timeout} ms: ${args.join(" ")}`) : null;
+			clearInterval(turns);
+			const error = timedOut ? new Error(`command timed out after ${timeout} ms: ${args.join(" ")}\n(this process waited ${Math.round(longestGap)} ms at most for a turn due every 100 ms; the command had printed: ${JSON.stringify(stdout)}, ${JSON.stringify(stderr)})`) : null;
 			resolve({ status, stdout, stderr, error });
 		});
 	});
