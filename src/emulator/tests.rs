@@ -107,3 +107,44 @@ fn a_project_mounts_on_a_pool_of_the_mounting_thread_alone() {
     };
     assert!(finished && lines.iter().any(|line| line == "print: 4"), "{lines:?}");
 }
+
+#[test]
+fn native_edit_batches_with_load_module_use_a_smaller_heap_goal() {
+    // The batch switch belongs to the whole process. Keep it away from other tests.
+    const CHILD: &str = "R_ENGINE_HEAP_GOAL_TEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "emulator::tests::native_edit_batches_with_load_module_use_a_smaller_heap_goal", "--nocapture"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && stdout.contains("heap goals checked"), "{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+        return;
+    }
+
+    fn goal(native: bool, mode: &str, load_module: bool) -> i32 {
+        let options = Options { native, mode: mode.into(), load_module, ..Options::default() };
+        let emulator = Emulator::start(Engine::new(options).unwrap(), &ProjectSpec::default()).unwrap();
+        let mut previous = 0;
+        // LUA_GCSETGOAL returns the old percentage. Restore it without triggering a collection.
+        unsafe {
+            emulator.lua.exec_raw::<()>((), |state| {
+                previous = mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, 400);
+                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, previous);
+            }).unwrap();
+        }
+        previous
+    }
+
+    assert_eq!(goal(true, "edit", true), 400);
+    let interpreted = goal(false, "edit", true);
+    r_engine::lua::modules::set_batch_frozen(true);
+    assert_eq!(goal(true, "edit", true), 300);
+    assert_eq!(goal(true, "edit", false), 400);
+    assert_eq!(goal(true, "play", true), 400);
+    assert_eq!(goal(false, "edit", true), interpreted);
+    r_engine::lua::modules::set_batch_frozen(false);
+    assert_eq!(goal(true, "edit", true), 400);
+    println!("heap goals checked");
+}

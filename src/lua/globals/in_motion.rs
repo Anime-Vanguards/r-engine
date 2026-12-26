@@ -203,9 +203,16 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             lua.enable_jit(false);
             modules::use_tiered_jit(engine);
         }
+        // Native edit batches can reload whole dependency trees between tests. Allow a heap
+        // of three times the live data there, keeping the extra room for recordings and gameplay.
+        let goal = if engine.options.load_module && engine.options.edit_mode() && modules::is_batch_frozen() {
+            300
+        } else {
+            400
+        };
         unsafe {
             lua.exec_raw::<()>((), |state| {
-                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, 400);
+                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, goal);
             })?;
         }
     } else {
