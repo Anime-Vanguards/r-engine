@@ -26,10 +26,10 @@ use super::{Flow, raise};
 use crate::{ClassId, Engine, NameId};
 
 /// The methods the reference marks Safe: the class that declares each and its name, sorted by the two
-pub(crate) const SAFE: &[(&str, &str)] = include!("thread_safe_members.rs");
+pub const SAFE: &[(&str, &str)] = include!("thread_safe_members.rs");
 
 /// The properties the reference marks Unsafe ("Cannot be read or written in parallel"), as [`SAFE`]
-pub(crate) const UNSAFE_PROPERTIES: &[(&str, &str)] = include!("thread_unsafe_properties.rs");
+pub const UNSAFE_PROPERTIES: &[(&str, &str)] = include!("thread_unsafe_properties.rs");
 
 /// What a parallel part does with a member that is refused there
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,24 +113,5 @@ pub(crate) unsafe fn engine_frame(state: *mut ffi::lua_State) -> bool {
             return chunk.starts_with(b"r-engine.") || chunk.starts_with(b"r-interface.");
         }
         false
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The table is sorted by its lookup's key and holds the reference's Safe members a parallel script leans on
-    #[test]
-    fn the_safe_members_are_sorted_and_hold_the_readers() {
-        assert!(SAFE.windows(2).all(|pair| pair[0] < pair[1]));
-        assert!(UNSAFE_PROPERTIES.windows(2).all(|pair| pair[0] < pair[1]));
-        assert!(UNSAFE_PROPERTIES.contains(&("GuiBase2d", "AbsoluteSize")) && !UNSAFE_PROPERTIES.contains(&("GuiObject", "Size")));
-        for method in [("Instance", "FindFirstChild"), ("Instance", "GetAttribute"), ("Object", "IsA"), ("WorldRoot", "Raycast"), ("Actor", "SendMessage"), ("Animator", "EvaluationThrottled")] {
-            assert!(SAFE.contains(&method), "{method:?}");
-        }
-        for method in [("Instance", "Destroy"), ("Instance", "SetAttribute"), ("AssetService", "CreateEditableMeshAsync"), ("ServiceProvider", "GetService"), ("Instance", "Name"), ("Object", "Changed")] {
-            assert!(!SAFE.contains(&method), "{method:?}");
-        }
     }
 }

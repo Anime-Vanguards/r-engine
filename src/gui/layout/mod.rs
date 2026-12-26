@@ -13,12 +13,10 @@
 //! [`record::absolute_position`], `Layout::changed_records` (for retained export).
 
 pub mod ids;
-mod install;
+pub mod install;
 mod pages;
-mod pass;
+pub mod pass;
 pub mod record;
-#[cfg(test)]
-mod tests;
 
 use std::time::Instant;
 
@@ -194,7 +192,7 @@ pub(crate) struct SizeArgs {
 /// TextCarries entry: the local box a text child's text stays laid out in, a kept AutomaticSize Y
 /// height, or a kept automatic width.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct CarryEntry {
+pub struct CarryEntry {
     pub height: Option<f64>,
     pub width: Option<f64>,
 }
@@ -203,7 +201,7 @@ pub(crate) struct CarryEntry {
 /// `index` once there are more than [`CarryList::SCAN`] of them: a list of 10,000 carried labels searched child by
 /// child, on insert and again on every lookup, was 100 million comparisons a measure.
 #[derive(Default)]
-pub(crate) struct CarryList {
+pub struct CarryList {
     entries: Vec<(InstanceId, CarryEntry)>,
     /// child -> its place in `entries` (empty while `entries` is short enough to scan)
     index: FxHashMap<InstanceId, u32>,
@@ -215,15 +213,15 @@ impl CarryList {
 
     #[inline]
     fn place(&self, child: InstanceId) -> Option<usize> {
-        #[cfg(test)]
-        if SCAN_CARRIES.with(|scan| scan.get()) {
+        if crate::testing::on() && SCAN_CARRIES.with(|scan| scan.get()) {
             return self.scan(child);
         }
         if self.entries.len() <= Self::SCAN {
             self.scan(child)
         } else {
-            #[cfg(test)]
-            CARRY_COMPARISONS.with(|count| count.set(count.get() + 1));
+            if crate::testing::on() {
+                CARRY_COMPARISONS.with(|count| count.set(count.get() + 1));
+            }
             self.index.get(&child).map(|&place| place as usize)
         }
     }
@@ -232,15 +230,17 @@ impl CarryList {
     #[inline]
     fn scan(&self, child: InstanceId) -> Option<usize> {
         let found = self.entries.iter().position(|(other, _)| *other == child);
-        #[cfg(test)]
-        CARRY_COMPARISONS.with(|count| count.set(count.get() + found.map_or(self.entries.len(), |place| place + 1) as u64));
+        if crate::testing::on() {
+            CARRY_COMPARISONS.with(|count| count.set(count.get() + found.map_or(self.entries.len(), |place| place + 1) as u64));
+        }
         found
     }
 
     /// Sets `child`'s entry: a child set again keeps its place and takes the new entry.
     pub fn set(&mut self, child: InstanceId, entry: CarryEntry) {
-        #[cfg(test)]
-        CARRY_CALLS.with(|calls| calls.set((calls.get().0 + 1, calls.get().1)));
+        if crate::testing::on() {
+            CARRY_CALLS.with(|calls| calls.set((calls.get().0 + 1, calls.get().1)));
+        }
         match self.place(child) {
             Some(place) => self.entries[place].1 = entry,
             None => {
@@ -257,8 +257,9 @@ impl CarryList {
 
     #[inline]
     pub fn get(&self, child: InstanceId) -> Option<CarryEntry> {
-        #[cfg(test)]
-        CARRY_CALLS.with(|calls| calls.set((calls.get().0, calls.get().1 + 1)));
+        if crate::testing::on() {
+            CARRY_CALLS.with(|calls| calls.set((calls.get().0, calls.get().1 + 1)));
+        }
         self.place(child).map(|place| self.entries[place].1)
     }
 
@@ -266,24 +267,23 @@ impl CarryList {
         self.entries.is_empty()
     }
 
-    #[cfg(test)]
+    #[doc(hidden)]
     pub fn entries(&self) -> &[(InstanceId, CarryEntry)] {
         &self.entries
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// Tests: every carry list of this thread is searched entry by entry, as before the index (the reference a
     /// layout with the index is compared with)
-    pub(crate) static SCAN_CARRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static SCAN_CARRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Tests: an object's kinds of children are worked out at every read (`Pass::child_flags` without what it kept)
-    pub(crate) static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Tests: the carry entries this thread's layouts set and looked up
-    pub(crate) static CARRY_CALLS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+    pub static CARRY_CALLS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
     /// Tests: the work this thread's carry lookups did, in entries compared by a search plus one for each index probe
     /// (what the carry list's cost is measured in: a count does not move with the machine's load, a time does)
-    pub(crate) static CARRY_COMPARISONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static CARRY_COMPARISONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 pub(crate) type Carry = std::rc::Rc<CarryList>;
@@ -513,7 +513,7 @@ pub struct Layout {
     pub clips_descendants_supports_rotation: bool,
     /// `Layout.Generation` (Invalidate forces a full pass)
     pub generation: u64,
-    pub(crate) clock: u64,
+    pub clock: u64,
     stamps: Slots<u64>,
     stored_stamps: Slots<u64>,
     size_memo: BoxSlots<Memo>,
@@ -525,7 +525,7 @@ pub struct Layout {
     /// ScrollingFrames a finger drags or that coast / spring back after a touch drag: their CanvasPosition may lie past
     /// the scroll range (a touch overscroll, input/touch.rs) and is not clamped to it
     pub overscroll: FxHashSet<InstanceId>,
-    changed: FxHashSet<InstanceId>,
+    pub changed: FxHashSet<InstanceId>,
     record_version: u64,
     /// Bumped whenever any record's hit-testing geometry changes (`Record::same_hit_geometry`), is newly stored, moved, or forgotten
     pub geometry_version: u64,
@@ -584,10 +584,10 @@ pub struct Layout {
     /// The record counts of the children laid out so far, one entry per object being laid out (`Record::count`)
     pub(crate) count_stack: Vec<u32>,
     /// Cached roots holding at least one StyleQuery (`install::query_layout`), keyed by `(dom.structure_version, tracked_count(StyleQuery))`
-    pub(crate) query_roots: Vec<InstanceId>,
-    pub(crate) query_roots_version: Option<(u64, usize)>,
+    pub query_roots: Vec<InstanceId>,
+    pub query_roots_version: Option<(u64, usize)>,
     /// `(clock, generation)` at which every root in `query_roots` was already verified laid out
-    pub(crate) query_checked: Option<(u64, u64)>,
+    pub query_checked: Option<(u64, u64)>,
     /// `(clock, generation, structure_version, game)` at which `update_all` already verified every displayed root laid out
     pub(crate) update_all_clean: Option<(u64, u64, u64, InstanceId)>,
     /// Text objects whose new TextBounds a client's first read does not see yet (pass.rs `holds_text_bounds`): the value
@@ -854,10 +854,7 @@ impl Layout {
             return 0;
         }
         let version = (instance.child_version, state.dom.structure_version);
-        #[cfg(test)]
-        let fresh = FRESH_CHILD_FLAGS.with(|flag| flag.get());
-        #[cfg(not(test))]
-        let fresh = false;
+        let fresh = crate::testing::on() && FRESH_CHILD_FLAGS.with(|flag| flag.get());
         if !fresh && let Some(&(children, structure, flags)) = self.child_flags.borrow().get(id) && (children, structure) == version {
             return flags;
         }
@@ -876,10 +873,7 @@ impl Layout {
         if !self.styled.get() {
             return 0;
         }
-        #[cfg(test)]
-        let fresh = FRESH_CHILD_FLAGS.with(|flag| flag.get());
-        #[cfg(not(test))]
-        let fresh = false;
+        let fresh = crate::testing::on() && FRESH_CHILD_FLAGS.with(|flag| flag.get());
         if !fresh && let Some(&flags) = self.pseudo_flags.borrow().get(id) {
             return flags;
         }

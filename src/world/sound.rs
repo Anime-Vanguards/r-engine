@@ -97,9 +97,6 @@ use crate::{
     value::{Str, Value},
 };
 
-#[cfg(test)]
-#[path = "sound_tests.rs"]
-mod tests;
 
 /// What the rules read, interned once.
 pub struct Names {

@@ -5266,7 +5266,7 @@ fn http_enabled_flag_lets_requests_reach_the_harness() {
 	end))
 end
 "##;
-    let snapshot = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/http-enabled.rbxlx").to_string_lossy().into_owned();
+    let snapshot = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/http-enabled.rbxlx").to_string_lossy().into_owned();
     let projects = std::env::temp_dir().join(format!("r-engine-http-enabled-rojo-{}", std::process::id()));
     std::fs::create_dir_all(&projects).unwrap();
     let project = |on: bool| {

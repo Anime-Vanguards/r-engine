@@ -353,36 +353,6 @@ pub fn on_run_stack<F: FnOnce() -> i32 + Send>(command: F) -> i32 {
     })
 }
 
-#[cfg(test)]
-mod run_stack_tests {
-    /// A call that keeps 1 KiB on its stack until the calls below it returned
-    #[inline(never)]
-    fn depth(left: u32) -> u32 {
-        let mut pad = [0u8; 1024];
-        pad[left as usize % 1024] = 1;
-        let below = if left == 0 { 0 } else { depth(left - 1) };
-        below + u32::from(std::hint::black_box(&pad)[left as usize % 1024])
-    }
-
-    /// The command runs on a thread of its own, named as a process's first, with the run stack: 16,000 nested calls of
-    /// 1 KiB and more each (16 MiB, which neither a first thread's 1 MiB nor a test thread's 2 MiB holds) return. Its
-    /// value comes back, and a panic in it is a panicked process's exit code.
-    #[test]
-    fn a_command_runs_on_the_run_stack_and_gives_its_value() {
-        let caller = std::thread::current().id();
-        let ran_on = std::sync::Mutex::new(None);
-        let code = super::on_run_stack(|| {
-            *ran_on.lock().unwrap() = Some((std::thread::current().id(), std::thread::current().name().map(str::to_string)));
-            depth(16_000) as i32
-        });
-        assert_eq!(code, 16_001);
-        let (thread, name) = ran_on.into_inner().unwrap().unwrap();
-        assert_ne!(thread, caller);
-        assert_eq!(name.as_deref(), Some("main"));
-        assert_eq!(super::on_run_stack(|| panic!("a command that panics")), 101);
-    }
-}
-
 /// Like [`cli`], for callers that stay alive after the run (integration tests): skips process-wide
 /// watchdogs, child `cpu_pass` spawns, and stdout/stderr summaries, and drops the emulator instead
 /// of leaking it.
@@ -585,7 +555,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
 
 /// One `--batch` or `--batch-stream` job (record/batch_stream.rs): `args` run as `r-engine run` runs them, with the harness's text when
 /// it came with the job, the wall-clock cap counted from `started` (its setup in it), and the files it read when `dependencies`
-pub(crate) fn batch_job(args: &[String], harness_text: Option<String>, dependencies: bool, host: &Host, started: std::time::Instant) -> Result<(Done, Option<Vec<String>>), String> {
+pub fn batch_job(args: &[String], harness_text: Option<String>, dependencies: bool, host: &Host, started: std::time::Instant) -> Result<(Done, Option<Vec<String>>), String> {
     let job_args = launch::split_equals(args);
     parse(&job_args, false).and_then(|mut parsed| {
         // (its wall-clock cap counts from here: its setup is in it)
@@ -824,7 +794,7 @@ pub fn execute(args: &RecordArgs, host: &Host, record: bool) -> Result<(Done, Em
 /// [`execute`]; with `spool`, the output lines go to a temporary file as they come instead of being
 /// kept: a run's as it prints them ([`Done::output`]), a recording's as events.json holds them
 /// ([`Recorder::write`]).
-pub(crate) fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -> Result<(Done, Emulator), String> {
+pub fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -> Result<(Done, Emulator), String> {
     let (emulator, history) = start(args, host, false)?;
     if spool {
         let mut state = emulator.engine.state.borrow_mut();
@@ -1218,7 +1188,7 @@ pub fn warm(args: &[String], host: &Host) -> Result<Json, String> {
 }
 
 /// The files in the [`History`] lists of `roots`' project, for a warm-up; lists of removed checkouts are deleted
-fn project_module_lists(directory: &std::path::Path, roots: &[String]) -> Vec<String> {
+pub fn project_module_lists(directory: &std::path::Path, roots: &[String]) -> Vec<String> {
     use std::io::BufRead;
     // (compared as the lists write them, with forward slashes; Windows paths ignore case)
     let key = |path: &str| {
@@ -1591,8 +1561,8 @@ impl Drop for ThreadEntry {
 }
 
 /// Whether the server of `client`'s pair, on a thread of its own, keeps its entry there
-#[cfg(test)]
-pub(crate) fn server_entry_kept(client: &Engine) -> bool {
+#[doc(hidden)]
+pub fn server_entry_kept(client: &Engine) -> bool {
     client.with_server(|_, _| SERVER_ENTRY.with(|entry| entry.borrow().is_some())).unwrap_or(false)
 }
 
@@ -2931,8 +2901,8 @@ fn install_players(lua: &Lua, engine: &Rc<Engine>, context: &LuaTable, loopback:
 }
 
 /// A `Context` with Join and Leave alone ([`install_players`]), for a test that runs a script of `engine` without a harness
-#[cfg(test)]
-pub(crate) fn players_context(lua: &Lua, engine: &Rc<Engine>) -> LuaTable {
+#[doc(hidden)]
+pub fn players_context(lua: &Lua, engine: &Rc<Engine>) -> LuaTable {
     let context = lua.create_table().expect("table");
     install_players(lua, engine, &context, engine.loopback()).expect("Context.Join");
     context
@@ -2956,37 +2926,6 @@ fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool, mo
     }
     context.set("Seconds", late.seconds)?;
     context.set("Fps", late.fps)
-}
-
-#[cfg(test)]
-mod warm_tests {
-    /// A warm-up reads its project's lists, leaves another live checkout's alone and deletes a removed checkout's
-    #[test]
-    fn a_warm_up_reads_its_projects_lists_and_drops_those_of_removed_checkouts() {
-        let root = std::env::temp_dir().join(format!("r-engine-warm-lists-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        let slash = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
-        let project = root.join("Project");
-        let other = root.join("Other");
-        let lists = root.join("record");
-        for dir in [project.join("shared"), project.join("src"), project.join("external/Data/src"), other.join("src"), lists.clone()] {
-            std::fs::create_dir_all(dir).unwrap();
-        }
-        let ours = [slash(&project.join("src/A.luau")), slash(&project.join("shared/B.luau")), slash(&project.join("external/Data/src/C.json"))];
-        let theirs = slash(&other.join("src/D.luau"));
-        let gone = slash(&root.join("Removed/src/E.luau"));
-        std::fs::write(lists.join("ours.txt"), format!("{}\n{}\n", ours[0], ours[1])).unwrap();
-        std::fs::write(lists.join("ours-too.txt"), format!("{}\r\n{}\r\n", ours[2], ours[0])).unwrap();
-        std::fs::write(lists.join("theirs.txt"), format!("{theirs}\n")).unwrap();
-        std::fs::write(lists.join("gone.txt"), format!("{gone}\n")).unwrap();
-        std::fs::write(lists.join("empty.txt"), "").unwrap();
-        let roots = [project.join("shared"), project.join("src")].map(|dir| dir.to_string_lossy().into_owned());
-        let files = super::project_module_lists(&lists, &roots);
-        assert_eq!(files, { let mut sorted = ours.to_vec(); crate::sort::ord(&mut sorted); sorted });
-        assert!(lists.join("theirs.txt").exists(), "another live checkout's list stays");
-        assert!(!lists.join("gone.txt").exists(), "a removed checkout's list goes");
-        assert!(lists.join("ours.txt").exists() && lists.join("empty.txt").exists());
-        let _ = std::fs::remove_dir_all(&root);
-    }
 }
 
 // The work clock owns the measured fidelity band; the probes follow its current calibration.

@@ -4,39 +4,118 @@
 use super::{Bodies, BodyId, Bounds, Controllers, Filter, Frame, Reach, H, Physics, Pose, Runner, State, Step, Walk, motion};
 use glam::Vec3;
 
-#[cfg(test)]
-#[path = "release_tests.rs"]
-pub(in crate::world::physics) mod tests;
+use super::physics::{broad::Broad, contact::Contacts, rows::Sources};
+use super::super::steady::BodyState;
+use crate::InstanceId;
+#[derive(Debug, PartialEq)]
+pub struct Sample {
+    pub connections: Vec<(InstanceId, [usize; 2])>,
+    pub mask: u8,
+    pub rows: Vec<([usize; 2], Option<InstanceId>, Vec<u32>)>,
+    pub contacts: Vec<([usize; 2], Vec<u32>)>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Tick {
+    pub gathers: u64,
+    pub escaped: bool,
+    pub rider: bool,
+    pub piece: bool,
+    pub states: Vec<Vec<u32>>,
+}
+
+pub(in crate::world::physics) fn capture(b: &Bodies, broad: &Broad, sources: &Sources, contacts: &Contacts, state: &State, frame: Frame<'_>, escaped: bool) {
+    let schedule = frame.schedule;
+    let Some(handle) = &state.humanoids.control else { return };
+    if handle.borrow().walkers.mixed.trace.is_some() {
+        let mut controls = handle.borrow_mut();
+        let mut tick = Tick { gathers: b.pair_epoch, escaped, rider: false, piece: false, states: Vec::new() };
+        for &i in &b.awake {
+            let m = &b.meta[i];
+            if !m.near || m.through != schedule.slice + 1 || m.through >= schedule.count || !(m.contact || m.constrained) { continue; }
+            if broad.escaped(b, i, H, frame.gravity) {
+                if controls.activity.only_rider(i).is_some() { tick.rider = true; } else { tick.piece = true; }
+            }
+        }
+        for r in &controls.rigs {
+            let i = r.binding.body.unwrap();
+            let (p, q, v, w) = BodyState::read(b, i).bits();
+            let mut bits = p.to_vec();
+            bits.extend(q);
+            bits.extend(v);
+            bits.extend(w);
+            bits.extend(r.turning.snapshot());
+            let f = r.feedback;
+            bits.extend([f.ground, f.sampled, f.ladder, f.seat.is_some()].map(u32::from));
+            bits.extend([f.age, f.airborne, f.speed, f.spin, f.upright].map(f32::to_bits));
+            bits.push(r.support_speed.map_or(u32::MAX, f32::to_bits));
+            bits.push(b.meta[i].support.unwrap_or(usize::MAX) as u32);
+            bits.push(b.meta[i].driven_rate.ceiling.unwrap_or(usize::MAX) as u32);
+            tick.states.push(bits);
+        }
+        controls.walkers.mixed.trace.as_mut().unwrap().push(tick);
+    }
+    let Some((from, count)) = handle.borrow().walkers.mixed.force else { return };
+    if schedule.slice < from { return; }
+    let mask = sources.emission_mask(b, schedule);
+    let mut controls = handle.borrow_mut();
+    let released = &controls.rigs[..count];
+    let mut sample = Sample {
+        connections: sources.connections.iter().map(|edge| (edge.owner, edge.bodies)).collect(),
+        mask,
+        rows: Vec::new(),
+        contacts: Vec::new(),
+    };
+    for row in &sources.rows {
+        if !released.iter().any(|r| row.bodies.contains(&r.binding.body.unwrap())) { continue; }
+        let mut bits = [row.target, row.compliance, row.min_impulse, row.max_impulse, row.impulse].map(f32::to_bits).to_vec();
+        for j in row.jacobian {
+            bits.extend(j.linear.to_array().map(f32::to_bits));
+            bits.extend(j.angular.to_array().map(f32::to_bits));
+        }
+        sample.rows.push((row.bodies, row.mechanism, bits));
+    }
+    for (pair, cache) in &contacts.current {
+        let mut bits = cache.normal.to_array().map(f32::to_bits).to_vec();
+        for point in &cache.points[..cache.len] {
+            bits.extend([point.feature, point.normal.to_bits()]);
+            bits.extend(point.tangent.to_array().map(f32::to_bits));
+        }
+        sample.contacts.push(([pair.0, pair.1], bits));
+    }
+    controls.walkers.mixed.samples.push(sample);
+}
+
 
 #[derive(Default)]
-pub(in crate::world::physics::humanoid) struct Mixed {
-    enabled: bool,
+pub struct Mixed {
+    pub enabled: bool,
     /// Each walker qualifies on its own: beside other walkers that do not, beside other joints and movers, and with Touched
     /// listeners in the world (`R_ENGINE_WALK_EACH=0`: only beside loose bodies, with no other joint, mover or listener).
-    pub(in crate::world::physics::humanoid) each: bool,
+    pub each: bool,
     pub(super) held: usize,
     poses: Vec<Walk>,
     floors: Vec<Option<BodyId>>,
     /// Each held rider's Humanoid and its place in the frame's results, by body.
     riders: Vec<Option<(crate::InstanceId, usize)>>,
-    regions: Vec<Region>,
+    pub regions: Vec<Region>,
     blocked: Vec<bool>,
-    obstacles: Vec<BodyId>,
+    pub obstacles: Vec<BodyId>,
     sensors: Vec<Option<(usize, f32, super::floor::Sensor)>>,
-    #[cfg(test)]
-    screened: usize,
-    #[cfg(test)]
-    released: usize,
+    #[doc(hidden)]
+    pub screened: usize,
+    #[doc(hidden)]
+    pub released: usize,
     expected: Vec<(crate::InstanceId, [BodyId; 2])>,
-    #[cfg(test)]
-    pub(super) force: Option<(usize, usize)>,
-    #[cfg(test)]
-    samples: Vec<tests::Sample>,
-    #[cfg(test)]
-    trace: Option<Vec<tests::Tick>>,
+    #[doc(hidden)]
+    pub force: Option<(usize, usize)>,
+    #[doc(hidden)]
+    pub samples: Vec<Sample>,
+    #[doc(hidden)]
+    pub trace: Option<Vec<Tick>>,
 }
 
-struct Region {
+pub struct Region {
     index: usize,
     bounds: Bounds,
     reach: Reach,
@@ -68,8 +147,7 @@ impl Mixed {
         self.sensors.resize(n, None);
         self.regions.clear();
         self.obstacles.clear();
-        #[cfg(test)]
-        { self.released = 0; }
+        if crate::testing::on() { self.released = 0; }
         self.expected.clear();
     }
 
@@ -102,8 +180,7 @@ impl Mixed {
                 }
             }
         }
-        #[cfg(test)]
-        { self.screened += self.blocked.iter().filter(|&&blocked| blocked).count(); }
+        if crate::testing::on() { self.screened += self.blocked.iter().filter(|&&blocked| blocked).count(); }
         self.regions.clear();
         self.obstacles.clear();
     }
@@ -300,8 +377,7 @@ pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame
     loop {
         let old = mixed.obstacles.len();
         mixed.block(b, frame, next..old);
-        #[cfg(test)]
-        if let Some((slice, count)) = mixed.force && slice == frame.schedule.slice {
+        if crate::testing::on() && let Some((slice, count)) = mixed.force && slice == frame.schedule.slice {
             mixed.blocked[..count].fill(true);
         }
         for (index, r) in batch.results.iter().enumerate() {
@@ -310,8 +386,7 @@ pub(in crate::world::physics) fn guard(scene: &mut Physics, state: &State, frame
             mixed.floors[i] = None;
             mixed.obstacles.push(i);
             mixed.held -= 1;
-            #[cfg(test)]
-            { mixed.released += 1; }
+            if crate::testing::on() { mixed.released += 1; }
             batch.full_ticks -= frame.schedule.count - frame.schedule.slice;
             if batch.stats.is_some() { eprintln!("RELEASE {} {} {}", state.sched.frame, frame.schedule.slice, i); }
         }
@@ -388,8 +463,7 @@ pub(in crate::world::physics) fn integrate(b: &mut Bodies, broad: &super::physic
         let i = r.motion.body;
         if mixed.floors[i].is_none() { continue; }
         // Count only completed isolated slices, excluding released riders.
-        #[cfg(test)]
-        { batch.slices.count += 1; }
+        if crate::testing::on() { batch.slices.count += 1; }
         let w = &mixed.poses[slice * rigs.len() + r.index];
         let rig = &mut rigs[r.index];
         if batch.check {

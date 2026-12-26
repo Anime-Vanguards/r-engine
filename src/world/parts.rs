@@ -40,9 +40,6 @@ use crate::{
     value::Value,
 };
 
-#[cfg(test)]
-#[path = "parts_tests.rs"]
-mod tests;
 
 fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);

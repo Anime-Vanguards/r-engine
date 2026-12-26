@@ -20,7 +20,7 @@ pub(super) fn flipped(hit: bool, out: &mut Manifold) -> bool {
     hit
 }
 
-pub(super) fn feature_id(a: u32, b: u32) -> u32 {
+pub fn feature_id(a: u32, b: u32) -> u32 {
     a.wrapping_mul(0x9e37_79b1).rotate_left(13) ^ b.wrapping_mul(0x85eb_ca77)
 }
 

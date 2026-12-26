@@ -70,7 +70,7 @@ pub(crate) enum Combinator {
 
 /// One element's filters
 #[derive(Clone, Debug)]
-pub(crate) struct Segment {
+pub struct Segment {
     pub combinator: Combinator,
     /// Written with its combinator (a nested rule's first segment then continues its parent's chain instead of merging into it)
     pub explicit: bool,
@@ -94,7 +94,7 @@ impl Segment {
 
 /// A chain of segments, the last the styled element (or its pseudo-instance)
 #[derive(Clone, Debug)]
-pub(crate) struct Group {
+pub struct Group {
     pub segments: Vec<Segment>,
 }
 
@@ -112,7 +112,7 @@ impl Group {
 
 /// A parsed (and, for a nested rule, composed) selector
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Selector {
+pub struct Selector {
     pub groups: Vec<Group>,
     /// The first error found (SelectorError), None for none
     pub error: Option<Cow<'static, str>>,
@@ -644,7 +644,7 @@ fn check_pseudo(reflection: &Reflection, groups: &[Group]) -> Option<Cow<'static
 
 /// A selector's SelectorError alone without allocating [`Group`]/[`Segment`]/[`Str`] nodes.
 /// Returns the exact same `Option<Cow<'static, str>>` as `parse(reflection, text).error`.
-pub(crate) fn error_only(reflection: &Reflection, text: &[u8]) -> Option<Cow<'static, str>> {
+pub fn error_only(reflection: &Reflection, text: &[u8]) -> Option<Cow<'static, str>> {
     let mut parser = Parser { reflection, text, at: 0, error: None, bare: false };
     match parser.selector_error_only() {
         Ok(Some(message)) => Some(parser.error.unwrap_or(message)),
@@ -655,7 +655,7 @@ pub(crate) fn error_only(reflection: &Reflection, text: &[u8]) -> Option<Cow<'st
 }
 
 /// A selector as a rule's own Selector text gives it
-pub(crate) fn parse(reflection: &Reflection, text: &[u8]) -> Selector {
+pub fn parse(reflection: &Reflection, text: &[u8]) -> Selector {
     let mut parser = Parser { reflection, text, at: 0, error: None, bare: false };
     match parser.selector() {
         Ok(groups) => match check_pseudo(reflection, &groups) {
@@ -820,72 +820,4 @@ fn chain<E: Element>(state: &State, reflection: &Reflection, element: &E, segmen
         at = state.dom.at(ancestor).parent;
     }
     false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{error_only, parse};
-    use crate::Reflection;
-
-    #[test]
-    fn error_only_matches_parse_error_across_cases() {
-        let reflection = Reflection::load().expect("reflection");
-        let cases = [
-            "",
-            "   ",
-            ",",
-            ", Frame",
-            "Frame,",
-            "Frame,, TextLabel",
-            "Frame",
-            "#A1",
-            "Frame TextLabel",
-            "Frame #A #B",
-            "Bogus",
-            "Bogus Frame",
-            "Frame Bogus",
-            "Frame:Hover",
-            "Frame:HOVER:Press",
-            "Frame:Nope",
-            "Frame:Nope, ,",
-            "Frame.Tag#Name@Query",
-            "Frame.",
-            "Frame#",
-            "Frame:",
-            "Frame@",
-            "Frame > TextLabel >> ImageLabel",
-            "> Frame",
-            ">> Frame",
-            "[Name=A]",
-            "> [Name=A]",
-            "[Name=A], Frame",
-            "[$Token=1]",
-            "[=1]",
-            "[Name]",
-            "[Name=unclosed",
-            "Frame::UICorner",
-            "Frame::UIStroke#Border",
-            "Frame::UIStroke#A#B",
-            "Frame::UICorner#Border",
-            "Frame::Nope#Border",
-            "Frame::Frame",
-            "Frame::UICorner.Tag",
-            "Frame::UICorner:Hover",
-            "Frame::UICorner@Query",
-            "Frame::UICorner[X=1]",
-            "Frame::UICorner > TextLabel",
-            "Frame::UICorner >> TextLabel",
-            "Frame::UICorner::UIStroke",
-            "Bogus::UICorner > Frame",
-            "Frame::Bogus > TextLabel",
-            "Frame::UICorner::Bogus > TextLabel",
-            "Frame::",
-            "Frame !",
-        ];
-        for case in cases {
-            let full = parse(&reflection, case.as_bytes()).error;
-            let fast = error_only(&reflection, case.as_bytes());
-            assert_eq!(fast.as_deref(), full.as_deref(), "mismatch for selector {case:?}");
-        }
-    }
 }

@@ -1588,6 +1588,3 @@ pub fn get<'a>(value: &'a Json, path: &str) -> Option<&'a Json> {
     path.split('.').try_fold(value, |value, key| value.get(key))
 }
 
-#[cfg(test)]
-#[path = "client_profile_tests.rs"]
-mod tests;

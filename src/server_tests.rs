@@ -1860,7 +1860,7 @@ fn a_servers_core_gui_calls_warn() {
 /// stores it) reads back, and fires the change events, as simN.txt's lines say (NaN's text left out: the C library's)
 #[test]
 fn lighting_time_matches_the_sim() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/lighting-time");
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/lighting-time");
     let nan = |line: &str| line.replace("-nan(ind)", "nan").replace("-nan", "nan");
     for probe in ["1", "2"] {
         let source = std::fs::read_to_string(dir.join(format!("probe{probe}.luau"))).unwrap();
@@ -1900,7 +1900,7 @@ fn http_requests_answer_as_a_server_with_no_network() {
 /// that saved it on lets the requests go on to their answer, one that saved it off (or does not say) leaves them refused
 #[test]
 fn a_place_snapshot_carries_its_http_setting() {
-    let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/http-enabled.rbxlx");
+    let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/http-enabled.rbxlx");
     let (lua, engine) = start(RunContext::Server);
     // (the service there before the snapshot, as in every run: the snapshot's service merges into it)
     super::services::get_service(&engine, engine.world().game, "HttpService").expect("HttpService");
@@ -1921,7 +1921,7 @@ fn a_place_snapshot_carries_its_http_setting() {
 /// run's streaming: the place saves StreamingEnabled on, the run has no `--streaming`
 #[test]
 fn a_place_snapshot_carries_its_services_values() {
-    let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/starter-player-appearance-off.rbxlx");
+    let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/starter-player-appearance-off.rbxlx");
     let (lua, engine) = start(RunContext::Server);
     // (the service there before the snapshot, as in every run: the snapshot's service merges into it)
     super::services::get_service(&engine, engine.world().game, "StarterPlayer").expect("StarterPlayer");

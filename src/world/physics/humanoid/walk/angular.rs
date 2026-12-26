@@ -6,19 +6,19 @@ use super::{H, TRAPEZOID, correct, EQUALITY_SWEEPS};
 type Lane = Vec4;
 
 #[derive(Clone, Copy)]
-struct Vector { x: Lane, y: Lane, z: Lane }
+pub struct Vector { x: Lane, y: Lane, z: Lane }
 
 #[derive(Clone, Copy)]
-struct Matrix { x: Vector, y: Vector, z: Vector }
+pub struct Matrix { x: Vector, y: Vector, z: Vector }
 
 impl Vector {
     #[inline]
-    fn pack(v: [Vec3; 4]) -> Self {
+    pub fn pack(v: [Vec3; 4]) -> Self {
         Self { x: Lane::from_array(v.map(|v| v.x)), y: Lane::from_array(v.map(|v| v.y)), z: Lane::from_array(v.map(|v| v.z)) }
     }
 
     #[inline]
-    fn at(self, i: usize) -> Vec3 { Vec3::new(self.x[i], self.y[i], self.z[i]) }
+    pub fn at(self, i: usize) -> Vec3 { Vec3::new(self.x[i], self.y[i], self.z[i]) }
 
     #[inline]
     fn dot(self, b: Self) -> Lane { self.x * b.x + self.y * b.y + self.z * b.z }
@@ -54,7 +54,7 @@ impl Vector {
 
 impl Matrix {
     #[inline]
-    fn pack(m: [Mat3; 4]) -> Self {
+    pub fn pack(m: [Mat3; 4]) -> Self {
         Self { x: Vector::pack(m.map(|m| m.x_axis)), y: Vector::pack(m.map(|m| m.y_axis)), z: Vector::pack(m.map(|m| m.z_axis)) }
     }
 
@@ -77,7 +77,7 @@ impl Matrix {
     fn mul(self, rhs: Self) -> Self { Self { x: self.apply(rhs.x), y: self.apply(rhs.y), z: self.apply(rhs.z) } }
 
     #[inline]
-    fn solve(self, mut spin: Vector, target: Vector) -> Vector {
+    pub fn solve(self, mut spin: Vector, target: Vector) -> Vector {
         let mass = Vector { x: self.x.x.recip(), y: self.y.y.recip(), z: self.z.z.recip() };
         let mut impulses = [Lane::ZERO; 3];
         for _ in 0..EQUALITY_SWEEPS {
@@ -183,49 +183,4 @@ impl Group {
         let next = self.inverse.apply(momentum);
         Some(std::array::from_fn(|i| (self.rotation.at(i), self.axes.at(i), next.at(i))))
     }
-}
-
-#[test]
-fn walking_batch_applies_the_zero_angular_response_at_tick_1409() {
-    use crate::{InstanceId, world::gravity::Body};
-    use super::{Bodies, supported_spin, torque};
-    use crate::world::physics::{Contacts, Islands, Solver, Substep, rows::Row};
-
-    // walk-200, body 22. Its tiny X and yaw impulses both round to -0 on Z.
-    // The support impulse is the only reason Z ends this tick at +0.
-    let world = InstanceId { index: 0, generation: 1 };
-    let part = InstanceId { index: 1, generation: 1 };
-    let ground = InstanceId { index: 2, generation: 1 };
-    let mut b = Bodies::default();
-    let body = Body { mass: 12.6, centre: Vec3::ZERO, inertia: Mat3::IDENTITY };
-    let i = b.add(world, &[part], body, false);
-    let floor = b.add(world, &[ground], body, true);
-    b.meta[i].prepared = true;
-    let inverse = Mat3::from_cols_array(&[1024953403, 0, 856758612, 0, 1035780473, 296, 856758612, 296, 1029708005].map(f32::from_bits));
-    b.inv_inertia[i] = inverse;
-    let spin = Vec3::from_array([2147745917, 3078606953, 2147483648].map(f32::from_bits));
-    let target = Vec3::from_array([2147867090, 3078610537, 0].map(f32::from_bits));
-    let support = f32::from_bits(933470953);
-    let speed = support - 196.2 * H;
-    b.velocity.linear[i] = Vec3::new(16.0, speed, 0.0);
-    b.velocity.spin[i] = spin;
-    let mut rows = [
-        Row::point([floor, i], [Vec3::ZERO; 2], Vec3::Y, support, [f32::NEG_INFINITY, f32::INFINITY]),
-        super::super::single_angular(i, Vec3::X, target.x),
-        super::super::single_angular(i, Vec3::Z, target.z),
-        super::super::single_angular(i, Vec3::Y, target.y),
-    ];
-    for row in &mut rows { row.mechanism = Some(part); }
-    let mut islands = Islands::default();
-    islands.begin(b.pos.len(), &b.awake);
-    Solver::default().step(&mut b, &mut Contacts::default(), &mut islands, &mut rows, &[],
-        Substep { index: 1409, dt: H, gravity: Vec3::ZERO });
-    assert_eq!(b.velocity.spin[i].z.to_bits(), 0);
-    assert_eq!(torque(spin, inverse, target).z.to_bits(), (-0.0f32).to_bits());
-    let start = supported_spin(spin, speed, support, b.inv_mass[i]).unwrap();
-    let bits = |v: Vec3| v.to_array().map(f32::to_bits);
-    assert_eq!(bits(torque(start, inverse, target)), bits(b.velocity.spin[i]));
-    let packed = Matrix::pack([inverse; 4]).solve(Vector::pack([start; 4]), Vector::pack([target; 4]));
-    assert_eq!(bits(packed.at(0)), bits(b.velocity.spin[i]));
-    assert!(supported_spin(spin, support, support, b.inv_mass[i]).is_none());
 }

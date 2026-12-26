@@ -28,10 +28,10 @@
 //! - Translations scale with the rig model's Scale (Model:ScaleTo scales the animations it plays).
 //! - A track of an `active://` id follows its clip instance as scripts change it ([`clip_changed`]).
 
-mod arc_cosine;
+pub mod arc_cosine;
 pub mod clip;
 #[path = "curve.rs"]
-mod keys;
+pub mod keys;
 
 /// Animation curves: the keys of a FloatCurve, RotationCurve and MarkerCurve, how they are stored
 /// (the `ValuesAndTimes` property), and their value at a time. Measured in Studio 0.747
@@ -89,15 +89,11 @@ pub mod curve {
 
 pub mod curve_clip;
 mod curves;
-mod kept_clip;
+pub mod kept_clip;
 mod members;
-mod sampling;
+pub mod sampling;
 pub mod source;
 pub mod turns;
-#[cfg(test)]
-mod curve_tests;
-#[cfg(test)]
-pub(crate) mod tests;
 
 use std::{
     cell::RefCell,
@@ -2190,10 +2186,9 @@ impl Rig {
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many rigs `rig_of` has built on this thread (tests)
-    pub(crate) static RIG_BUILDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static RIG_BUILDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// `animator`'s rig maps: kept while nothing inside its model changed (the walk over every descendant ran per animator per
@@ -2217,8 +2212,9 @@ fn cached_rig_in(rigs: &mut FxHashMap<InstanceId, (InstanceId, u32, Rc<Rig>)>, s
 }
 
 fn rig_of(state: &State, reflection: &Reflection, names: &Names, animator: InstanceId) -> Option<Rig> {
-    #[cfg(test)]
-    RIG_BUILDS.with(|builds| builds.set(builds.get() + 1));
+    if crate::testing::on() {
+        RIG_BUILDS.with(|builds| builds.set(builds.get() + 1));
+    }
     let owner = state.dom.get(animator)?.parent?;
     let model = state.dom.get(owner)?.parent?;
     let scale = model_scale(state, reflection, names, model);
@@ -2601,7 +2597,7 @@ fn whole(sum: Option<Quat>, priorities: usize, remaining: f32) -> Quat {
 
 /// A joint's Transform from its blended turn and place: a Motor6D's or a Bone's, or an AnimationConstraint's ([`turns::constraint`]). A
 /// Transform a script writes is kept as written.
-fn transform(rotation: Quat, translation: Vec3A, constraint: bool) -> Affine3A {
+pub fn transform(rotation: Quat, translation: Vec3A, constraint: bool) -> Affine3A {
     let matrix3 = if constraint { turns::constraint(rotation) } else { Mat3A::from_quat(turns::unit(rotation)) };
     Affine3A { matrix3, translation }
 }
@@ -2612,7 +2608,7 @@ fn add(sum: &mut Option<Quat>, turn: Quat) {
 
 /// [`blend`] for a single posing track (bit-identical to `blend(&mut [(rank, weight, q, t)])`).
 #[inline]
-pub(crate) fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
+pub fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
     let align = |q: Quat| if q.w < 0.0 { -q } else { q };
     let mut remaining = 1.0f32;
     let mut rotation = None;

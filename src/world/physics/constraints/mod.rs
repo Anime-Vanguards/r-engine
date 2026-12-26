@@ -1,5 +1,5 @@
 mod animation;
-mod articulated;
+pub mod articulated;
 mod ball_socket;
 mod cylindrical;
 mod distance;
@@ -7,14 +7,10 @@ mod drive;
 mod geometry;
 mod hinge;
 mod inputs;
-mod pivot_pairs;
+pub mod pivot_pairs;
 mod prismatic;
 mod torsion;
 mod universal;
-#[cfg(test)]
-mod distance_tests;
-#[cfg(test)]
-mod tests;
 
 use std::rc::Rc;
 use mlua::Value as LuaValue;

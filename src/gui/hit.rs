@@ -46,8 +46,6 @@ mod world;
 
 pub(crate) use world::Distances;
 
-#[cfg(test)]
-mod tests;
 
 /// A CanvasGroup an entry is drawn in: its rect, and whether it is culled. A turned one cuts nothing off its descendants (None).
 #[derive(Clone, Debug)]

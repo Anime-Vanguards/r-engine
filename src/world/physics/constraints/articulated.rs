@@ -415,8 +415,9 @@ impl Registry {
     }
 
     fn update_all(&mut self, state: &mut State, engine: &Engine) {
-        #[cfg(test)]
-        PASSES.with(|passes| passes.set(passes.get() + 1));
+        if crate::testing::on() {
+            PASSES.with(|passes| passes.set(passes.get() + 1));
+        }
         self.fresh = None;
         let mut pending = std::mem::take(&mut self.pending);
         for &(class, kind) in &self.classes {
@@ -632,9 +633,8 @@ pub(super) fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
 }
 
 // (tests: how many passes over every constraint this thread made, Registry::update_all)
-#[cfg(test)]
 thread_local! {
-    pub(super) static PASSES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static PASSES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Whether the moves inside a script's Destroy reuse the constraint pass its root's detach made (`Registry::destroyed_inside`;

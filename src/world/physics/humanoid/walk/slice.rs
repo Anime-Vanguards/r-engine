@@ -6,14 +6,14 @@ use crate::world::physics::collide::Pose;
 use glam::Vec3;
 
 #[derive(Default)]
-pub(in crate::world::physics::humanoid) struct Slices {
+pub struct Slices {
     columns: Vec<Column>,
     owners: Vec<bool>,
     lanes: Vec<Lane>,
     pub(super) selected: Vec<(usize, Walk)>,
     goals: Vec<Vec3>,
-    #[cfg(test)]
-    pub(in crate::world::physics::humanoid) count: usize,
+    #[doc(hidden)]
+    pub count: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -238,50 +238,6 @@ pub(in crate::world::physics) fn stage(scene: &mut Physics, state: &State, frame
         if !batch.check { b.meta[w.body].held = true; }
         if let Some(stats) = &mut batch.stats && !std::mem::replace(&mut stats.seen[*index], true) { stats.direct += 1; }
     }
-    #[cfg(test)]
-    { slices.count += slices.selected.len(); }
+    if crate::testing::on() { slices.count += slices.selected.len(); }
     batch.direct_ticks += slices.selected.len();
-}
-
-#[test]
-fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
-    use super::super::{steady::BodyState, tests::{RIG, walking_scene}};
-    use crate::{RunContext, world::tests::run};
-
-    let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
-    for (index, (engine, lua)) in runs.iter().enumerate() {
-        let handle = engine.state.borrow().humanoids.control.clone().unwrap();
-        handle.borrow_mut().walkers.per_slice = index == 1;
-        run(lua, engine, &format!(r#"{RIG}
-            -- Keep the frame on the per-tick path with a distant falling part.
-            part(workspace, "Drop", Vector3.one, Vector3.new(0, 1000, 80), true)
-            floor.Size = Vector3.new(72, 1, 128)
-            h:Move(Vector3.xAxis)
-            local f = 0
-            post:Connect(function()
-                f += 1
-                if f == 24 then
-                    h.WalkSpeed = 1200
-                    root.AssemblyLinearVelocity = Vector3.xAxis * 1200
-                end
-            end)
-        "#));
-    }
-    let mut before = 0;
-    for frame in 1..=42 {
-        for (engine, lua) in &runs { crate::scheduler::step(lua, engine, None).unwrap(); }
-        let a = runs[0].0.state.borrow();
-        let b = runs[1].0.state.borrow();
-        let controls = b.humanoids.control.as_ref().unwrap().borrow();
-        let i = controls.rigs[0].binding.body.unwrap();
-        let left = &a.physics.as_ref().unwrap().bodies;
-        let right = &b.physics.as_ref().unwrap().bodies;
-        if frame == 25 { before = controls.walkers.slices.count; }
-        if frame == 26 {
-            assert_eq!(controls.walkers.slices.count, before + 1);
-            assert!(left.meta[i].support.is_none());
-        }
-        assert_eq!(BodyState::read(left, i).bits(), BodyState::read(right, i).bits());
-        assert_eq!(left.meta[i].support, right.meta[i].support, "frame {frame}");
-    }
 }

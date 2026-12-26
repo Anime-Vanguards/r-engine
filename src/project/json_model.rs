@@ -481,7 +481,7 @@ pub(crate) fn ref_refused(class_name: &str, name: &str, property: &str) -> Optio
 /// when the project is read ([`NodeValues::new`], [`check_tree`]), resolved where the node's instance is made, by its class
 /// ([`NodeValues::model`]).
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NodeValues {
+pub struct NodeValues {
     /// The project file, as messages name it
     pub file: String,
     properties: Vec<(String, serde_json::Value)>,

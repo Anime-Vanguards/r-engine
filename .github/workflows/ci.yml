@@ -37,11 +37,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The two parts split the build where it is widest: the engine's library is compiled twice, as the library the rest
-  # links and as its unit-test binary, and on one runner the two shared four CPUs. The first part builds only the
-  # libraries' unit-test binaries (with tests/planted in its own crate, --lib never compiles the engine's library rlib),
-  # and the second builds the workspace libraries, binaries and integration tests, so the second part stores both caches
-  # on main. Neither names a package, so cargo resolves the workspace's features in both, as a plain cargo test does.
+  # The two parts split the build where it is widest. The first builds the engine's library and the crates that hold its
+  # unit tests (crates/tests_*), the second the workspace libraries, binaries and integration tests, so the second part
+  # stores both caches on main. The first leaves out r-engine itself, whose library has no tests, and tests/animation, which
+  # has a job of its own; cargo resolves the workspace's features in both, as a plain cargo test does.
   test:
     if: ${{ !github.event.repository.private }}
     name: Build and test, ${{ matrix.part }} (windows-latest)
@@ -51,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: library tests, targets: --lib }
+          - { part: library tests, targets: "--workspace --exclude r-engine --exclude r-engine-test-animation --lib" }
           - { part: integration tests and binaries, targets: "--bins --test '*'" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

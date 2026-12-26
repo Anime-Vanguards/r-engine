@@ -14,14 +14,14 @@ use std::sync::Arc;
 ///
 /// # Safety
 /// The type is `#[repr(C)]`, has no padding and no invalid bit patterns, and its alignment is at most 4.
-pub(crate) unsafe trait Pod: Copy + 'static {}
+pub unsafe trait Pod: Copy + 'static {}
 
 unsafe impl Pod for u8 {}
 unsafe impl Pod for u32 {}
 unsafe impl Pod for f32 {}
 
 /// A file, or a range of one, mapped read-only.
-pub(crate) struct Mapping {
+pub struct Mapping {
     base: *const u8,
     len: usize,
     /// The view the bytes lie in (a range starts where the system lets a view start, at or before its first byte)
@@ -70,7 +70,7 @@ unsafe impl Sync for Mapping {}
 impl Mapping {
     /// `path` mapped read-only, or None (empty files, other systems, any failure).
     #[cfg(all(windows, target_endian = "little"))]
-    pub(crate) fn open(path: &std::path::Path) -> Option<Arc<Mapping>> {
+    pub fn open(path: &std::path::Path) -> Option<Arc<Mapping>> {
         use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
         use sys::*;
@@ -104,7 +104,7 @@ impl Mapping {
     /// the file, a system without mappings here, any failure). The module store reads its payload files so: a file
     /// that is only ever appended to, whose later bytes are another range's.
     #[cfg(windows)]
-    pub(crate) fn range(file: &std::fs::File, offset: u64, len: usize) -> Option<Arc<Mapping>> {
+    pub fn range(file: &std::fs::File, offset: u64, len: usize) -> Option<Arc<Mapping>> {
         use std::os::windows::io::AsRawHandle;
         use sys::*;
         if len == 0 {
@@ -153,7 +153,7 @@ impl Mapping {
         None
     }
 
-    pub(crate) fn bytes(&self) -> &[u8] {
+    pub fn bytes(&self) -> &[u8] {
         unsafe { std::slice::from_raw_parts(self.base, self.len) }
     }
 }
@@ -174,7 +174,7 @@ impl Drop for Mapping {
 }
 
 /// One of a plan's arrays: its own block, or a range of its mapped file.
-pub(crate) enum Array<T: Pod> {
+pub enum Array<T: Pod> {
     Owned(Box<[T]>),
     Mapped { file: Arc<Mapping>, offset: usize, len: usize },
 }
@@ -261,50 +261,5 @@ impl<T: Pod> From<Vec<T>> for Array<T> {
 impl<T: Pod + std::fmt::Debug> std::fmt::Debug for Array<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_list().entries(self.iter()).finish()
-    }
-}
-
-#[cfg(all(test, windows))]
-mod tests {
-    use super::*;
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::path::Path;
-
-    const LEN: usize = 1 << 20;
-
-    /// `path` with `LEN` bytes of `fill`, none of them in memory (an unbuffered handle drops the file's cached pages)
-    fn written(path: &Path, fill: u8) {
-        use std::io::Write;
-        const FILE_FLAG_NO_BUFFERING: u32 = 0x2000_0000;
-        let mut file = std::fs::File::create(path).unwrap();
-        file.write_all(&vec![fill; LEN]).unwrap();
-        file.sync_all().unwrap();
-        drop(file);
-        drop(std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_NO_BUFFERING).open(path).unwrap());
-    }
-
-    /// What a view reads for the first time after its file was replaced by a rename, or deleted, is the file it was made of.
-    #[test]
-    fn a_view_keeps_its_bytes_when_its_file_is_replaced_or_deleted() {
-        let folder = std::env::temp_dir().join(format!("r-engine-mapping-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("mapped");
-        let opened: fn(&Path) -> Arc<Mapping> = |path| Mapping::open(path).unwrap();
-        let ranged: fn(&Path) -> Arc<Mapping> = |path| Mapping::range(&std::fs::File::open(path).unwrap(), 0, LEN).unwrap();
-        for map in [opened, ranged] {
-            written(&file, 1);
-            let view = map(&file);
-            crate::files::write_atomic(&file, &vec![2; LEN]).unwrap();
-            assert!(view.bytes().iter().all(|&byte| byte == 1), "replaced");
-            assert_eq!(std::fs::read(&file).unwrap()[0], 2, "the new file is in its place");
-            drop(view);
-
-            written(&file, 3);
-            let view = map(&file);
-            std::fs::remove_file(&file).unwrap();
-            assert!(view.bytes().iter().all(|&byte| byte == 3), "deleted");
-            assert!(!file.exists());
-        }
-        let _ = std::fs::remove_dir_all(&folder);
     }
 }

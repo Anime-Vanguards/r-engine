@@ -691,17 +691,17 @@ fn charge_on(state: &State, seconds: f64) {
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many instances the group changes have looked at on this thread, each Terrain and each part they work out, and each
     /// other instance a WorldModel's walk looks at (tests)
-    pub(crate) static LOOKED_AT: Cell<u64> = const { Cell::new(0) };
+    pub static LOOKED_AT: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Counts instances a group change looked at ([`LOOKED_AT`], tests)
 fn looked_at(_count: usize) {
-    #[cfg(test)]
-    LOOKED_AT.with(|looked| looked.set(looked.get() + _count as u64));
+    if crate::testing::on() {
+        LOOKED_AT.with(|looked| looked.set(looked.get() + _count as u64));
+    }
 }
 
 /// The parts a group change looked at, those whose CollisionGroupId it changed, and r-engine's own walks for them.
@@ -885,13 +885,13 @@ pub(crate) fn contact_masks(engine: &Engine, state: &State, root: InstanceId) ->
 }
 
 /// The engine's collision-group registry snapshot for loopback join replication.
-pub(crate) fn snapshot(engine: &Engine) -> Option<Snapshot> {
+pub fn snapshot(engine: &Engine) -> Option<Snapshot> {
     engine.physics.get().map(|groups| groups.snapshot())
 }
 
 /// A loopback server's frame is being flushed (its log taken): the registry as it is now if it changed since the last flush,
 /// for the place of the log's marker; the next change logs a marker again.
-pub(crate) fn flushed(engine: &Engine) -> Option<Snapshot> {
+pub fn flushed(engine: &Engine) -> Option<Snapshot> {
     let groups = engine.physics.get()?;
     if !groups.queued.replace(false) {
         return None;
@@ -900,14 +900,14 @@ pub(crate) fn flushed(engine: &Engine) -> Option<Snapshot> {
 }
 
 /// Applies a replicated collision-group snapshot on a loopback client.
-pub(crate) fn apply_snapshot(engine: &Engine, snapshot: Snapshot) {
+pub fn apply_snapshot(engine: &Engine, snapshot: Snapshot) {
     if let Some(groups) = engine.physics.get() {
         groups.apply(engine, Owner::Shared, snapshot);
     }
 }
 
 /// The WorldModels with groups of their own, as they are, for a loopback client's join: each copy the join made takes them.
-pub(crate) fn model_snapshots(engine: &Engine) -> Vec<(InstanceId, Snapshot)> {
+pub fn model_snapshots(engine: &Engine) -> Vec<(InstanceId, Snapshot)> {
     let Some(groups) = engine.physics.get() else { return Vec::new() };
     groups.models.borrow().iter().map(|(&id, registry)| (id, registry.snapshot())).collect()
 }
@@ -915,7 +915,7 @@ pub(crate) fn model_snapshots(engine: &Engine) -> Vec<(InstanceId, Snapshot)> {
 /// A loopback server's flush met the marker of a WorldModel whose groups changed ([`Groups::queue_model`]) and the client has
 /// its copy: its groups as they are now, once for the frame's changes ([`Snapshot::touched`] as they left them); None when
 /// they went with the WorldModel's tree in this flush ([`sent_models`]).
-pub(crate) fn flushed_model(engine: &Engine, model: InstanceId) -> Option<Snapshot> {
+pub fn flushed_model(engine: &Engine, model: InstanceId) -> Option<Snapshot> {
     let groups = engine.physics.get()?;
     let touched = groups.unsent.borrow_mut().remove(&model)?;
     groups.models.borrow().get(&model).map(|registry| Snapshot { touched, ..registry.snapshot() })
@@ -925,7 +925,7 @@ pub(crate) fn flushed_model(engine: &Engine, model: InstanceId) -> Option<Snapsh
 /// as it comes back into the replicated containers), each with its groups, by its place among `ids`: the client's copy takes
 /// them before the tree enters, with the frame's changes to them ([`Snapshot::touched`]), so their marker sends nothing more.
 /// Nothing is looked up while no WorldModel has groups.
-pub(crate) fn sent_models(engine: &Engine, ids: impl Iterator<Item = InstanceId>) -> Vec<(u32, Snapshot)> {
+pub fn sent_models(engine: &Engine, ids: impl Iterator<Item = InstanceId>) -> Vec<(u32, Snapshot)> {
     let Some(groups) = engine.physics.get() else { return Vec::new() };
     let models = groups.models.borrow();
     if models.is_empty() {
@@ -945,7 +945,7 @@ pub(crate) fn sent_models(engine: &Engine, ids: impl Iterator<Item = InstanceId>
 /// log a marker again at their next change (a copy the client is sent later comes with its groups: [`sent_models`]). Their
 /// table is emptied as dom.rs `clear_set` empties a set, at the size of what the frame logged ([`Groups::logged`]): after a
 /// frame that changed the groups of a million WorldModels, a flush that empties one entry rewrites no table of millions.
-pub(crate) fn flush_done(engine: &Engine) {
+pub fn flush_done(engine: &Engine) {
     if let Some(groups) = engine.physics.get() {
         crate::dom::clear_map(&mut groups.unsent.borrow_mut(), groups.logged.replace(0));
     }
@@ -953,21 +953,21 @@ pub(crate) fn flush_done(engine: &Engine) {
 
 /// A loopback client's copy of a server WorldModel takes its groups (its parts their ids, under the rule the DataModel's
 /// follow: [`Groups::apply`]).
-pub(crate) fn apply_model_snapshot(engine: &Engine, model: InstanceId, snapshot: Snapshot) {
+pub fn apply_model_snapshot(engine: &Engine, model: InstanceId, snapshot: Snapshot) {
     if let Some(groups) = engine.physics.get() {
         groups.apply(engine, Owner::Model(model), snapshot);
     }
 }
 
 /// Whether the engine's parts' CollisionGroupId follows the registries yet (the module's notes)
-#[cfg(test)]
-pub(crate) fn tracking(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn tracking(engine: &Engine) -> bool {
     engine.physics.get().is_some_and(|groups| groups.tracking.get())
 }
 
 /// The room the table of a loopback server's WorldModels with changes to send has ([`Groups::unsent`]; tests)
-#[cfg(test)]
-pub(crate) fn unsent_room(engine: &Engine) -> usize {
+#[doc(hidden)]
+pub fn unsent_room(engine: &Engine) -> usize {
     engine.physics.get().map_or(0, |groups| groups.unsent.borrow().capacity())
 }
 

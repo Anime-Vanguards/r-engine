@@ -2,11 +2,11 @@
 //! checking the full sensor and collision sweeps before changing any body. The
 //! ordinary solver owns interacting bodies. After gathering contacts it can
 //! still hand independent motor blocks to the same impulse routines.
-mod angular;
-pub(in crate::world::physics) mod flight;
-pub(in crate::world::physics) mod mixed;
+pub mod angular;
+pub mod flight;
+pub mod mixed;
 pub(in crate::world::physics) mod tick;
-pub(in crate::world::physics) mod slice;
+pub mod slice;
 
 use glam::{Mat3, Quat, Vec3};
 use crate::{State, value::Value};
@@ -21,29 +21,29 @@ use motion::{REST_SPEED, SUPPORT_SLOP};
 const EQUALITY_SWEEPS: usize = solver::SWEEPS - 1;
 
 #[derive(Default)]
-pub(super) struct Batch {
-    pub(super) enabled: bool,
+pub struct Batch {
+    pub enabled: bool,
     packed: bool,
-    per_slice: bool,
+    pub per_slice: bool,
     /// Whether rigs whose parts are turned against their body's axes step with the others.
     turned: bool,
     loose: bool,
-    pub(super) mixed: mixed::Mixed,
+    pub mixed: mixed::Mixed,
     pub(super) check: bool,
     pending: bool,
     ticks: tick::Ticks,
-    pub(super) slices: slice::Slices,
-    pub(super) direct_ticks: usize,
-    pub(super) full_ticks: usize,
+    pub slices: slice::Slices,
+    pub direct_ticks: usize,
+    pub full_ticks: usize,
     rig_ticks: usize,
     stats: Option<Coverage>,
     results: Vec<Runner>,
     regions: Vec<(Bounds, Reach)>,
     stepping: Vec<bool>,
-    #[cfg(test)]
+    #[doc(hidden)]
     pub frames: usize,
-    #[cfg(test)]
-    pub(super) reads: Option<(crate::InstanceId, crate::NameId, Vec<glam::Affine3A>)>,
+    #[doc(hidden)]
+    pub reads: Option<(crate::InstanceId, crate::NameId, Vec<glam::Affine3A>)>,
 }
 
 // The two frame counts can overlap when a coarse drive takes the first
@@ -63,7 +63,7 @@ impl Batch {
         let mode = crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_WALK);
         Self {
             enabled: mode.as_deref() != Some("0"),
-            check: !cfg!(test) && mode.as_deref() == Some("check"),
+            check: !crate::testing::on() && mode.as_deref() == Some("check"),
             stats: (mode.as_deref() == Some("stats")).then(Coverage::default),
             mixed: mixed::Mixed::new(),
             loose: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LOOSE).as_deref() != Some("0"),
@@ -127,7 +127,7 @@ fn suspension(speed: f32, goal: f32, inverse: f32) -> f32 {
 // clears -0. Later additions cannot turn +0 back into -0. If that first
 // impulse cannot settle the sign, leave the interleaved rows to the solver.
 #[inline]
-fn supported_spin(spin: Vec3, speed: f32, goal: f32, inverse: f32) -> Option<Vec3> {
+pub fn supported_spin(spin: Vec3, speed: f32, goal: f32, inverse: f32) -> Option<Vec3> {
     if !spin.to_array().map(f32::to_bits).contains(&(-0.0f32).to_bits()) { return Some(spin); }
     let impulse = (goal - speed) * inverse.recip();
     (impulse.is_finite() && impulse > 0.0).then_some(spin + Vec3::ZERO)
@@ -169,7 +169,7 @@ fn correct(spin: Vec3, a: Mat3, target: Vec3) -> Vec3 {
 // Each angular impulse changes all three axes. Keep the accumulated impulse
 // subtraction for exactly the same rounding as the general rows.
 #[inline]
-fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
+pub fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
     let mut impulse = Vec3::ZERO;
     let mass = Vec3::new(inverse.x_axis.x, inverse.y_axis.y, inverse.z_axis.z).recip();
     for _ in 0..EQUALITY_SWEEPS {
@@ -183,37 +183,6 @@ fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
         if old == impulse { break; }
     }
     correct(spin, inverse, target)
-}
-
-#[test]
-fn walking_batch_corrects_a_turn_on_the_last_sweep() {
-    use crate::{InstanceId, world::gravity::Body};
-    use physics::{Contacts, Islands, Solver, Substep};
-
-    // Coupled principal axes keep a residual through the last projected
-    // sweep, as in the shallow-turn-onset and R15 corner probes.
-    let world = InstanceId { index: 0, generation: 1 };
-    let part = InstanceId { index: 1, generation: 1 };
-    let mut b = Bodies::default();
-    let inertia = Mat3::from_cols(Vec3::new(4.0, 0.4, 2.5), Vec3::new(0.4, 2.0, 0.6), Vec3::new(2.5, 0.6, 3.0));
-    b.add(world, &[part], Body { mass: 12.0, centre: Vec3::ZERO, inertia }, false);
-    b.meta[0].prepared = true;
-    let mut solver = Solver::default();
-    let mut islands = Islands::default();
-    for index in 0..32 {
-        let start = Vec3::new(0.1, -0.15, 0.025) * (index + 1) as f32;
-        let goal = Vec3::new(1.0e-7, 0.6, -2.0e-6);
-        b.velocity.spin[0] = start;
-        let mut rows = [Vec3::X, Vec3::Z, Vec3::Y].map(|axis| {
-            let mut row = super::single_angular(0, axis, goal.dot(axis));
-            row.mechanism = Some(part);
-            row
-        });
-        islands.begin(b.pos.len(), &b.awake);
-        solver.step(&mut b, &mut Contacts::default(), &mut islands, &mut rows, &[], Substep { index, dt: H, gravity: Vec3::ZERO });
-        let result = torque(start, b.inv_inertia[0], goal);
-        assert_eq!(b.velocity.spin[0].to_array().map(f32::to_bits), result.to_array().map(f32::to_bits), "turn {index}");
-    }
 }
 
 // A pass holds the DOM and bodies immutably. The shape and material
@@ -882,8 +851,7 @@ fn commit(b: &mut Bodies, batch: &mut Batch, rigs: &mut [Rig], frame: Frame<'_>,
         b.meta[runner.motion.body].support = Some(runner.motion.floor);
         commit_one(b, &mut rigs[runner.index], &runner.motion, frame.schedule.count, number);
     }
-    #[cfg(test)]
-    { batch.frames += 1; }
+    if crate::testing::on() { batch.frames += 1; }
 }
 
 #[inline(always)]

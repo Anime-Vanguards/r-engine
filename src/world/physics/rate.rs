@@ -3,7 +3,7 @@ use super::rows::Clock;
 /// The linear speed grade of an independently driven assembly. Keep it across callbacks so
 /// a reversal near the target does not immediately cancel a promotion.
 #[derive(Default)]
-pub(super) struct DrivenRate {
+pub struct DrivenRate {
     pub ceiling: Option<usize>,
     stride: usize,
     next_tick: usize,

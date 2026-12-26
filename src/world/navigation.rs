@@ -730,7 +730,7 @@ fn modifiers(engine: &Engine) -> (Vec<Region>, Vec<Link>) {
 
 /// The half width an agent of AgentRadius `radius` needs free beside it: max(min(r, 1), round(1.5 r - 10)), halves rounded up (a fit
 /// of a Studio 0.751 play test's 285 answers, which a door's place and its wall's thickness break at the edge: module notes)
-pub(crate) fn clearance_of(radius: f32) -> f32 {
+pub fn clearance_of(radius: f32) -> f32 {
     radius.min(1.0).max((1.5 * radius - 10.0 + 0.5).floor())
 }
 
@@ -819,18 +819,4 @@ pub(crate) fn stamp(engine: &Engine, waypoints: &[Waypoint]) -> u64 {
     });
     terrain::version(engine).hash(&mut hash);
     hash.finish()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::clearance_of;
-
-    /// The narrowest door each radius passes, as a Studio 0.751 play test answers (tools/parity/probes/studio_pathfinding_door_fine.luau
-    /// and studio_pathfinding_door_widths.luau): twice the clearance, a door of an odd width passing as the even one below it
-    #[test]
-    fn a_radius_passes_doors_twice_its_clearance_wide() {
-        for (radius, door) in [(0.5, 1.0), (2.0, 2.0), (6.0, 2.0), (7.5, 2.0), (8.0, 4.0), (8.5, 6.0), (9.0, 8.0), (9.5, 8.0), (10.0, 10.0), (10.5, 12.0), (11.0, 14.0), (11.5, 14.0), (12.0, 16.0)] {
-            assert_eq!(clearance_of(radius) * 2.0, door, "radius {radius}");
-        }
-    }
 }

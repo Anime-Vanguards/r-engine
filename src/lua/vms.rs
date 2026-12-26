@@ -174,12 +174,12 @@ pub(crate) fn register_realm(lua: &Lua, meta: &LuaTable, (vm, private): (Vm, boo
 
 /// An Actor VM's key as a Luau value that holds all of its 64 bits: its eight bytes, little-endian, as a string (a number holds 53:
 /// a key past 2^53, a slot's generation past 2^21, would read as its neighbour). [`actor_key_of`] reads it back.
-pub(crate) fn actor_key_value(lua: &Lua, key: u64) -> LuaResult<LuaValue> {
+pub fn actor_key_value(lua: &Lua, key: u64) -> LuaResult<LuaValue> {
     Ok(LuaValue::String(lua.create_string(key.to_le_bytes())?))
 }
 
 /// [`actor_key_value`]'s key, for a string of eight bytes
-pub(crate) fn actor_key_of(bytes: &[u8]) -> Option<u64> {
+pub fn actor_key_of(bytes: &[u8]) -> Option<u64> {
     Some(u64::from_le_bytes(bytes.try_into().ok()?))
 }
 
@@ -188,7 +188,7 @@ pub(crate) fn actor_key_of(bytes: &[u8]) -> Option<u64> {
 ///
 /// # Safety
 /// `state` must be a live thread with a value at the top of its stack and room for two more ([`env_realm`]'s check).
-pub(crate) unsafe fn meta_realm(state: *mut ffi::lua_State) -> (Vm, bool) {
+pub unsafe fn meta_realm(state: *mut ffi::lua_State) -> (Vm, bool) {
     // SAFETY: the caller's
     unsafe {
         super::raw::stack_checked(state, 0, || {
@@ -222,7 +222,7 @@ pub(crate) unsafe fn meta_realm(state: *mut ffi::lua_State) -> (Vm, bool) {
 ///
 /// # Safety
 /// `state` must be a live thread with a value at the top of its stack and room for three more.
-pub(crate) unsafe fn env_realm(state: *mut ffi::lua_State, game_meta: *const c_void) -> (Vm, bool) {
+pub unsafe fn env_realm(state: *mut ffi::lua_State, game_meta: *const c_void) -> (Vm, bool) {
     // SAFETY: the caller's
     unsafe {
         super::raw::stack_checked(state, 0, || {
@@ -262,7 +262,7 @@ pub fn from_lua(value: &LuaValue) -> Vm {
 ///
 /// # Safety
 /// `state` and `target` must be live threads of the same Luau VM.
-pub(crate) unsafe fn thread_vm_raw(state: *mut ffi::lua_State, target: *mut ffi::lua_State, engine: Option<&Engine>) -> Vm {
+pub unsafe fn thread_vm_raw(state: *mut ffi::lua_State, target: *mut ffi::lua_State, engine: Option<&Engine>) -> Vm {
     // SAFETY: live threads of the VM
     unsafe {
         super::raw::stack_checked(state, 0, || {

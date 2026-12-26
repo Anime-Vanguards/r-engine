@@ -6,7 +6,7 @@ use crate::{InstanceId, State};
 use super::super::{body::{Bodies, BodyId}, broad::Broad, collide::{Pose, Shape}};
 
 #[derive(Clone, Copy)]
-pub(super) struct Rider {
+pub struct Rider {
     pub body: BodyId,
     pub root: InstanceId,
     pub floor: InstanceId,
@@ -19,20 +19,20 @@ pub(super) struct Rider {
 enum Mode { Ordinary, Advance, Verify }
 
 #[derive(Clone, Copy)]
-pub(super) struct BodyState { position: Vec3, orientation: Quat, linear: Vec3, angular: Vec3 }
+pub struct BodyState { position: Vec3, orientation: Quat, linear: Vec3, angular: Vec3 }
 
 impl BodyState {
-    pub(super) fn read(b: &Bodies, i: BodyId) -> Self {
+    pub fn read(b: &Bodies, i: BodyId) -> Self {
         Self { position: b.pos[i], orientation: b.rot[i], linear: b.velocity.linear[i], angular: b.velocity.spin[i] }
     }
 
-    pub(super) fn bits(self) -> ([u32; 3], [u32; 4], [u32; 3], [u32; 3]) {
+    pub fn bits(self) -> ([u32; 3], [u32; 4], [u32; 3], [u32; 3]) {
         (self.position.to_array().map(f32::to_bits), self.orientation.to_array().map(f32::to_bits),
             self.linear.to_array().map(f32::to_bits), self.angular.to_array().map(f32::to_bits))
     }
 }
 
-pub(super) struct Steady {
+pub struct Steady {
     mode: Mode,
     frame: Option<u64>,
     pub riders: Vec<Rider>,
@@ -59,10 +59,10 @@ impl Steady {
 
     pub fn ordinary_rows(&self) -> bool { self.mode != Mode::Advance }
 
-    #[cfg(test)]
+    #[doc(hidden)]
     pub fn verify(&mut self) { self.mode = Mode::Verify; }
 
-    #[cfg(test)]
+    #[doc(hidden)]
     pub fn use_ordinary_solver(&mut self, ordinary: bool) {
         self.mode = if ordinary { Mode::Ordinary } else { Mode::Advance };
     }

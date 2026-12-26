@@ -131,14 +131,14 @@ fn cloud() -> &'static Mutex<Cloud> {
 }
 
 /// The asset id of a cloud family's load text (`rbxassetid://<id>`, spaces, a `+` and what follows an `&` aside)
-pub(super) fn family_id(load: &str) -> Option<u64> {
+pub fn family_id(load: &str) -> Option<u64> {
     let rest = load.strip_prefix("rbxassetid://")?;
     let digits = rest.split('&').next().unwrap_or_default().trim();
     digits.strip_prefix('+').unwrap_or(digits).parse().ok().filter(|&id| id > 0)
 }
 
 /// A FontFamily file's faces: each face's weight and style as [`WEIGHTS`] names them, and its asset id
-pub(super) fn family_faces(json: &[u8]) -> Result<Vec<(String, u64)>, String> {
+pub fn family_faces(json: &[u8]) -> Result<Vec<(String, u64)>, String> {
     let family: serde_json::Value = serde_json::from_slice(json).map_err(|error| format!("not a FontFamily file: {error}"))?;
     let faces = family.get("faces").and_then(serde_json::Value::as_array).ok_or("not a FontFamily file: no faces")?;
     let mut out = Vec::new();

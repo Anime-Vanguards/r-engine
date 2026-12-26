@@ -12,7 +12,7 @@ use super::clip::{Clip, Ends, JointTrack, Key, Marker, ValueKey, ValueTrack};
 const MAGIC: &[u8; 8] = b"REECLIP5";
 
 /// `clip` as bytes ([`read`] gives it back).
-pub(crate) fn write(clip: &Clip) -> Vec<u8> {
+pub fn write(clip: &Clip) -> Vec<u8> {
     let mut out = Writer(Vec::with_capacity(64 + clip.joints.iter().map(|joint| 48 * joint.keys.len() + 32).sum::<usize>()));
     out.0.extend_from_slice(MAGIC);
     out.flag(clip.uniform_times);
@@ -73,7 +73,7 @@ pub(crate) fn write(clip: &Clip) -> Vec<u8> {
 }
 
 /// The clip [`write`] wrote, with a new id; None for bytes it did not write whole.
-pub(crate) fn read(bytes: &[u8]) -> Option<Clip> {
+pub fn read(bytes: &[u8]) -> Option<Clip> {
     let mut input = Reader(bytes.strip_prefix(MAGIC.as_slice())?);
     let mut clip = Clip {
         uniform_times: input.flag()?,

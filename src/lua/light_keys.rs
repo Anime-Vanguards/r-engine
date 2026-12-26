@@ -8,13 +8,13 @@
 unsafe extern "C" {
     fn lua_closelightudkeys();
     fn lua_lightudfallbacks() -> std::ffi::c_uint;
-    #[cfg(test)]
+    #[doc(hidden)]
     fn lua_setlightudfallbackhook(hook: Option<unsafe extern "C" fn(key: *const std::ffi::c_void)>);
 }
 
 /// Tests: where each key that hashed into the shared slot was first used, by its address (a backtrace each)
-#[cfg(test)]
-pub(crate) fn watch_fallbacks() -> &'static std::sync::Mutex<Vec<(usize, String)>> {
+#[doc(hidden)]
+pub fn watch_fallbacks() -> &'static std::sync::Mutex<Vec<(usize, String)>> {
     static SEEN: std::sync::Mutex<Vec<(usize, String)>> = std::sync::Mutex::new(Vec::new());
     unsafe extern "C" fn seen(key: *const std::ffi::c_void) {
         let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

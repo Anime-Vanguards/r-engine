@@ -5,31 +5,31 @@ use crate::{InstanceId, State};
 use super::{BodyId, Rig, RUNNING, Step, activity::Activity, floor::Observation};
 
 #[derive(Clone, Copy)]
-struct Opening {
-    body: BodyId,
-    root: InstanceId,
-    floor: InstanceId,
-    closing_tick: usize,
-    centre: Vec3,
-    root_y: f32,
+pub struct Opening {
+    pub body: BodyId,
+    pub root: InstanceId,
+    pub floor: InstanceId,
+    pub closing_tick: usize,
+    pub centre: Vec3,
+    pub root_y: f32,
 }
 
 impl Opening {
-    fn continues(self, body: BodyId, root: InstanceId, floor: InstanceId, tick: usize, centre: Vec3, movement: Vec3) -> bool {
+    pub fn continues(self, body: BodyId, root: InstanceId, floor: InstanceId, tick: usize, centre: Vec3, movement: Vec3) -> bool {
         self.closing_tick == tick && self.body == body && self.root == root && self.floor == floor
             && self.centre + movement == centre
     }
 }
 
 #[derive(Default)]
-pub(super) struct Groups {
+pub struct Groups {
     pub enabled: bool,
     riders: Vec<Rider>,
     qualified_tick: Option<usize>,
 }
 
 #[derive(Default)]
-pub(super) struct Rider {
+pub struct Rider {
     open: Option<Opening>,
     closed: Option<Opening>,
     impulse_frame: Option<u64>,
@@ -173,24 +173,4 @@ pub(in crate::world::physics) fn completed(state: &State, body: BodyId, tick: us
     let index = c.slots[id.index as usize];
     let group = c.translation.riders.get(index)?.closed?;
     (group.closing_tick == tick && group.body == body).then_some(group.centre)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn humanoid_translation_rejects_a_replaced_support_or_written_pose_and_velocity() {
-        let root = InstanceId { index: 17, generation: 1 };
-        let floor = InstanceId { index: 13, generation: 1 };
-        let group = Opening { body: 3, root, floor, closing_tick: 17, centre: Vec3::new(1.0, 3.0, 0.0), root_y: 3.0 };
-        let h = 1.0 / 240.0;
-        let velocity = Vec3::X * 12.0;
-        let reached = group.centre + velocity * h;
-        assert!(group.continues(3, root, floor, 17, reached, velocity * h));
-        assert!(!group.continues(3, root, root, 17, reached, velocity * h));
-        assert!(!group.continues(3, root, floor, 18, reached, velocity * h));
-        assert!(!group.continues(3, root, floor, 17, reached + Vec3::Y, velocity * h));
-        assert!(!group.continues(3, root, floor, 17, reached, (velocity + Vec3::Z) * h));
-    }
 }

@@ -99,7 +99,7 @@ const NOT_REPLICATED: [(Option<&str>, &str); 5] = [
 /// Folder beside them arrives with its child; while the children of Chat, LocalizationService and PolicyService, tagged too,
 /// arrive (replicated_services.luau): each side has those services itself. The one place that says so.
 #[inline]
-pub(crate) fn stays_on_server(reflection: &Reflection, class: ClassId) -> bool {
+pub fn stays_on_server(reflection: &Reflection, class: ClassId) -> bool {
     let class = reflection.class(class);
     class.not_replicated && !class.service
 }
@@ -789,22 +789,19 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
 }
 
 /// Tests: a split pair joins by [`join`]'s one-bridge copy instead of [`join_split`], to compare the two
-#[cfg(test)]
-pub(crate) struct JoinByCopy(bool);
+#[doc(hidden)]
+pub struct JoinByCopy(bool);
 
-#[cfg(test)]
 thread_local! {
     static JOIN_BY_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-#[cfg(test)]
 impl JoinByCopy {
-    pub(crate) fn force(on: bool) -> JoinByCopy {
+    pub fn force(on: bool) -> JoinByCopy {
         JoinByCopy(JOIN_BY_COPY.with(|cell| cell.replace(on)))
     }
 }
 
-#[cfg(test)]
 impl Drop for JoinByCopy {
     fn drop(&mut self) {
         JOIN_BY_COPY.with(|cell| cell.set(self.0));
@@ -813,10 +810,7 @@ impl Drop for JoinByCopy {
 
 /// Whether a split pair joins by [`join`] (tests only)
 pub(super) fn join_by_copy() -> bool {
-    #[cfg(test)]
-    return JOIN_BY_COPY.with(std::cell::Cell::get);
-    #[cfg(not(test))]
-    false
+    crate::testing::on() && JOIN_BY_COPY.with(std::cell::Cell::get)
 }
 
 /// A split pair's join ([`Bridge::split`]): [`join`] for its one client in two parts that each touch one side alone, the server's

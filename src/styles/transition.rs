@@ -85,7 +85,7 @@ impl Timing {
 
 /// A transition running: what it moves, between which values, how far it has gone
 #[derive(Clone, Debug)]
-pub(crate) struct Running {
+pub struct Running {
     pub id: InstanceId,
     /// The pseudo-instance whose value it moves, by its key ([`super::Pseudo::key`]; None: the instance's own)
     pub pseudo: Option<u64>,

@@ -46,14 +46,14 @@ use rustc_hash::FxHashMap;
 
 use crate::project::plan::Mapping;
 
-pub(crate) const KIND_STD_BYTECODE: u8 = 1;
+pub const KIND_STD_BYTECODE: u8 = 1;
 pub(crate) const KIND_LOADMODULE_BYTECODE: u8 = 2;
 /// 8: a JSON module read as `rojo build` 7.6.1 reads it (project/data_files.rs: its numbers, in the default float mode), each
 /// object's nulls kept, so no entry of an older reading (4, without them, or 3, of strict JSON) is read again
 pub(crate) const KIND_BINARY_JSON: u8 = 8;
 /// 5: a chunk of the engine's own Luau, compiled by the engine's compiler (modules.rs `engine_store_key`: the key holds
 /// what that compiler makes of a probe, beside the chunk's text)
-pub(crate) const KIND_ENGINE_BYTECODE: u8 = 5;
+pub const KIND_ENGINE_BYTECODE: u8 = 5;
 /// 6: what a source file held when it was last read whole: the key is of the file's path and stamp ([`stat_key`]), the
 /// payload its content's SHA-256. A file whose stamp is the same now has that content, so its bytecode (kind 1, keyed
 /// by that digest) is loaded without the file being opened.
@@ -68,16 +68,16 @@ const INDEX_MAGIC: &[u8; 8] = b"REEMIX03";
 /// 3: append-only journals (a payload file and its index), and source stat entries
 const FORMAT_VERSION: u32 = 3;
 /// An index's header: magic, format version, the compiler ABI digest
-const HEADER_LEN: usize = 64;
-const RECORD_LEN: usize = 64;
+pub const HEADER_LEN: usize = 64;
+pub const RECORD_LEN: usize = 64;
 /// A journal's payload file is not appended to beyond this size: the next publication starts a new journal
 const JOURNAL_CAP: u64 = 1 << 30;
 /// The file whose lock a publishing process holds (`try_lock` between a batch's jobs and from [`Store::put`], so
 /// workers keep working while a peer publishes; a blocking `lock` for a final flush)
-const FLUSH_LOCK: &str = "flush.lock";
+pub const FLUSH_LOCK: &str = "flush.lock";
 /// Pending payload bytes at which [`Store::put`] tries to publish at once: a sibling process that needs what this one
 /// just compiled then finds it a moment later, rather than compiling it as well
-const PUBLISH_BYTES: usize = 64 * 1024;
+pub const PUBLISH_BYTES: usize = 64 * 1024;
 /// How long after a publication that failed one that does not wait is not tried again ([`Store::publish`])
 const PUBLISH_RETRY_MS: u64 = 500;
 /// How often a miss lists the folder for new journals once the store has one (their indexes' lengths are looked at on
@@ -89,11 +89,11 @@ static DEFERRED_FLUSH: AtomicBool = AtomicBool::new(false);
 /// waiting for the lock (a later job's end, or the batch's, publishes what is left).
 static SUPPRESS_PER_RUN_FLUSH: AtomicBool = AtomicBool::new(false);
 
-pub(crate) fn set_deferred_flush(defer: bool) {
+pub fn set_deferred_flush(defer: bool) {
     DEFERRED_FLUSH.store(defer, Ordering::Relaxed);
 }
 
-pub(crate) fn set_suppress_per_run_flush(suppress: bool) {
+pub fn set_suppress_per_run_flush(suppress: bool) {
     SUPPRESS_PER_RUN_FLUSH.store(suppress, Ordering::Relaxed);
 }
 
@@ -114,7 +114,7 @@ const MAX_JSON_DEPTH: usize = 256;
 
 /// Immutable content-addressed key for an artifact in the store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct EntryKey {
+pub struct EntryKey {
     pub kind: u8,
     pub hash: [u8; 32],
     pub source_len: u64,
@@ -139,7 +139,7 @@ impl PackBacking {
 /// A cheap-to-clone immutable byte slice pointing either directly into a shared read-only OS file
 /// mapping (zero private RAM, zero copy) or an in-memory `Arc<[u8]>`.
 #[derive(Clone)]
-pub(crate) struct StoredBytes {
+pub struct StoredBytes {
     backing: Arc<PackBacking>,
     start: usize,
     end: usize,
@@ -156,7 +156,7 @@ impl StoredBytes {
         Self { backing, start, end }
     }
 
-    pub(crate) fn from_vec(bytes: Vec<u8>) -> Self {
+    pub fn from_vec(bytes: Vec<u8>) -> Self {
         Self::owned(Arc::from(bytes.into_boxed_slice()))
     }
 
@@ -166,13 +166,13 @@ impl StoredBytes {
     }
 
     #[inline]
-    pub(crate) fn ptr_id(&self) -> usize {
+    pub fn ptr_id(&self) -> usize {
         self.as_slice().as_ptr() as usize
     }
 
     /// Whether these bytes are read in place from a mapped file of the store (not a block of the process's own)
-    #[cfg(test)]
-    pub(crate) fn is_mapped(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_mapped(&self) -> bool {
         matches!(&*self.backing, PackBacking::Mapped(_))
     }
 }
@@ -196,15 +196,15 @@ impl std::fmt::Debug for StoredBytes {
 static DAMAGED: AtomicU64 = AtomicU64::new(0);
 
 /// How many payloads this process found damaged so far (and treated as missing).
-#[cfg(test)]
-pub(crate) fn damaged_reads() -> u64 {
+#[doc(hidden)]
+pub fn damaged_reads() -> u64 {
     DAMAGED.load(Ordering::Relaxed)
 }
 
 /// A payload's checksum, kept in its record: 64 bits over its bytes, word by word (a payload that reads otherwise, such as a
 /// zero-filled run of pages, fails it). Fixed here rather than borrowed from a hasher crate, so a dependency update never
 /// changes what a pack on disk means.
-pub(crate) fn payload_check(bytes: &[u8]) -> u64 {
+pub fn payload_check(bytes: &[u8]) -> u64 {
     const MUL: u64 = 0x9e37_79b9_7f4a_7c15;
     let mut hash = (bytes.len() as u64).wrapping_mul(MUL) ^ 0x243f_6a88_85a3_08d3;
     let mut words = bytes.chunks_exact(8);
@@ -219,7 +219,7 @@ pub(crate) fn payload_check(bytes: &[u8]) -> u64 {
 
 /// Where an entry's payload is: its journal (by place in [`Store::journals`]), its bytes there and their checksum
 #[derive(Clone, Copy)]
-struct Slot {
+pub struct Slot {
     journal: u32,
     len: u32,
     offset: u64,
@@ -237,7 +237,7 @@ fn record_tag(record: &[u8]) -> [u8; 3] {
 
 /// Appends the 64-byte index record of `key`'s payload: kind, tag, payload length, the key's hash and source length,
 /// the payload's offset in the payload file and its [`payload_check`].
-fn encode_record(out: &mut Vec<u8>, key: &EntryKey, offset: u64, len: u32, check: u64) {
+pub fn encode_record(out: &mut Vec<u8>, key: &EntryKey, offset: u64, len: u32, check: u64) {
     let at = out.len();
     out.push(key.kind);
     out.extend_from_slice(&[0u8; 3]);
@@ -251,7 +251,7 @@ fn encode_record(out: &mut Vec<u8>, key: &EntryKey, offset: u64, len: u32, check
 }
 
 /// An index record's entry, when the 64 bytes are a record: (key, payload offset, length, checksum)
-fn decode_record(record: &[u8]) -> Option<(EntryKey, u64, u32, u64)> {
+pub fn decode_record(record: &[u8]) -> Option<(EntryKey, u64, u32, u64)> {
     let kind = record[0];
     if !matches!(kind, KIND_STD_BYTECODE | KIND_LOADMODULE_BYTECODE | KIND_BINARY_JSON | KIND_ENGINE_BYTECODE | KIND_SOURCE_STAT | KIND_CLIP) || record[1..4] != record_tag(record) {
         return None;
@@ -266,7 +266,7 @@ fn decode_record(record: &[u8]) -> Option<(EntryKey, u64, u32, u64)> {
 }
 
 /// An index file's header for a store of compiler ABI `abi`
-fn index_header(abi: &[u8; 32]) -> [u8; HEADER_LEN] {
+pub fn index_header(abi: &[u8; 32]) -> [u8; HEADER_LEN] {
     let mut header = [0u8; HEADER_LEN];
     header[0..8].copy_from_slice(INDEX_MAGIC);
     header[8..12].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
@@ -275,7 +275,7 @@ fn index_header(abi: &[u8; 32]) -> [u8; HEADER_LEN] {
 }
 
 /// Fills `buf` from `file` at `offset` (the file's own position is not used: readers share the handle)
-fn read_at(file: &std::fs::File, mut offset: u64, mut buf: &mut [u8]) -> std::io::Result<()> {
+pub fn read_at(file: &std::fs::File, mut offset: u64, mut buf: &mut [u8]) -> std::io::Result<()> {
     while !buf.is_empty() {
         #[cfg(windows)]
         let read = std::os::windows::fs::FileExt::seek_read(file, buf, offset)?;
@@ -307,33 +307,33 @@ fn journal_seq(name: &str) -> Option<u64> {
 }
 
 /// A range of a journal's payload file, as this process reads it: mapped, or read into a block where mapping fails
-struct View {
-    start: u64,
-    end: u64,
+pub struct View {
+    pub start: u64,
+    pub end: u64,
     backing: Arc<PackBacking>,
 }
 
 /// One append-only journal: a payload file and its index.
-struct Journal {
+pub struct Journal {
     seq: u64,
     data_path: PathBuf,
     idx_path: PathBuf,
     /// The index, open for reading
     idx: std::fs::File,
     /// Where the index's records read so far end (whole records that are records, after the header)
-    idx_end: AtomicU64,
+    pub idx_end: AtomicU64,
     /// The payload file, opened for reading when a payload is first asked for
     data: OnceLock<std::fs::File>,
     /// The payload file's ranges read so far, one after another from its start: each new one from the last one's end
     /// to the end of the payloads the index named by then ([`Journal::published_end`]), so each payload lies inside one
-    views: RwLock<Vec<View>>,
+    pub views: RwLock<Vec<View>>,
     /// Where the payloads the index's records name end: the greatest end of a record read or written so far. A view
     /// ends here and never at the payload file's length: a writer in the middle of an append has part of a payload on
     /// disk, and a view that ended inside it left that payload split over two views, found in neither.
     published_end: AtomicU64,
     /// Test hook: the index's reads fail as an I/O error does
-    #[cfg(test)]
-    fail_reads: AtomicBool,
+    #[doc(hidden)]
+    pub fail_reads: AtomicBool,
 }
 
 impl Journal {
@@ -356,7 +356,6 @@ impl Journal {
             data: OnceLock::new(),
             views: RwLock::new(Vec::new()),
             published_end: AtomicU64::new(0),
-            #[cfg(test)]
             fail_reads: AtomicBool::new(false),
         }))
     }
@@ -386,9 +385,8 @@ impl Journal {
     /// [`Journal::idx_end`] is where the next record goes; an `Err` is an I/O failure (the index's or the payload file's
     /// length, or the read itself), after which nothing is known of what lies past `idx_end`: there may be whole
     /// records of another process there, and a writer must not write at `idx_end` ([`Store::append`]).
-    fn read_new(&self, at: u32, out: &mut Vec<(EntryKey, Slot)>) -> std::io::Result<()> {
-        #[cfg(test)]
-        if self.fail_reads.load(Ordering::Relaxed) {
+    pub fn read_new(&self, at: u32, out: &mut Vec<(EntryKey, Slot)>) -> std::io::Result<()> {
+        if crate::testing::on() && self.fail_reads.load(Ordering::Relaxed) {
             return Err(std::io::Error::other("a failed read (test)"));
         }
         let size = self.idx.metadata()?.len();
@@ -466,22 +464,22 @@ impl Journal {
 }
 
 /// Cross-process content-addressed store backed by append-only journals.
-pub(crate) struct Store {
-    packs_dir: PathBuf,
-    abi: [u8; 32],
+pub struct Store {
+    pub packs_dir: PathBuf,
+    pub abi: [u8; 32],
     /// The journals read so far, in the order they were found (a [`Slot`] names one by its place)
-    journals: RwLock<Vec<Arc<Journal>>>,
+    pub journals: RwLock<Vec<Arc<Journal>>>,
     /// Every entry the journals' indexes name: the newest record of each key
     index: RwLock<FxHashMap<EntryKey, Slot>>,
     pending: Mutex<FxHashMap<EntryKey, Arc<[u8]>>>,
-    pending_entries: AtomicUsize,
-    pending_bytes: AtomicUsize,
-    has_pending: AtomicBool,
+    pub pending_entries: AtomicUsize,
+    pub pending_bytes: AtomicUsize,
+    pub has_pending: AtomicBool,
     /// Until when ([`elapsed_ms`]) a publication that does not wait is not tried again, after one failed: its entries
     /// stay pending, and every [`Store::put`] past [`PUBLISH_BYTES`] would else try the failing append again
     retry_after_ms: AtomicU64,
     /// Publications whose append failed (their entries stayed pending)
-    failed_publications: AtomicU64,
+    pub failed_publications: AtomicU64,
     /// When the folder was last listed for journals ([`elapsed_ms`])
     last_listing_ms: AtomicU64,
     /// Serializes this process's reads of the indexes and its publications
@@ -489,7 +487,7 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    pub(crate) fn open_at(versioned_dir: PathBuf, abi: [u8; 32]) -> Arc<Self> {
+    pub fn open_at(versioned_dir: PathBuf, abi: [u8; 32]) -> Arc<Self> {
         let packs_dir = versioned_dir.join("packs");
         let store = Arc::new(Self {
             packs_dir,
@@ -577,7 +575,7 @@ impl Store {
     }
 
     #[inline]
-    pub(crate) fn get(&self, key: &EntryKey) -> Option<StoredBytes> {
+    pub fn get(&self, key: &EntryKey) -> Option<StoredBytes> {
         if let Some(found) = self.stored(key) {
             return Some(found);
         }
@@ -594,7 +592,7 @@ impl Store {
         None
     }
 
-    pub(crate) fn put(&self, key: EntryKey, payload: Arc<[u8]>) {
+    pub fn put(&self, key: EntryKey, payload: Arc<[u8]>) {
         if self.stored(&key).is_some() {
             return;
         }
@@ -614,24 +612,24 @@ impl Store {
 
     /// The digest of the content the file `path` had when it was last read whole with the stamp `stamp`
     /// ([`KIND_SOURCE_STAT`]): the file's content now, when `stamp` is its stamp now.
-    pub(crate) fn source_digest(&self, path: &str, stamp: &crate::files::FileStamp) -> Option<[u8; 32]> {
+    pub fn source_digest(&self, path: &str, stamp: &crate::files::FileStamp) -> Option<[u8; 32]> {
         let found = self.get(&stat_key(path, stamp))?;
         <[u8; 32]>::try_from(&*found).ok()
     }
 
     /// Keeps that the file `path`, read whole while its stamp was `stamp`, held the content whose SHA-256 is `digest`.
-    pub(crate) fn note_source(&self, path: &str, stamp: &crate::files::FileStamp, digest: &[u8; 32]) {
+    pub fn note_source(&self, path: &str, stamp: &crate::files::FileStamp, digest: &[u8; 32]) {
         self.put(stat_key(path, stamp), Arc::from(&digest[..]));
     }
 
     /// Publishes the pending entries if no other thread or process is publishing now (between the jobs of a
     /// long-lived worker: what is left goes with a later publication).
-    pub(crate) fn flush_deferred(&self) {
+    pub fn flush_deferred(&self) {
         self.publish(false);
     }
 
     /// Publishes the pending entries, waiting for a publication under way.
-    pub(crate) fn flush(&self) {
+    pub fn flush(&self) {
         self.publish(true);
     }
 
@@ -767,8 +765,8 @@ impl Store {
     }
 
     /// The store's journals (tests)
-    #[cfg(test)]
-    fn journal_count(&self) -> usize {
+    #[doc(hidden)]
+    pub fn journal_count(&self) -> usize {
         self.journals.read().unwrap().len()
     }
 }
@@ -800,7 +798,7 @@ pub(crate) const LUAU_COMPILER_IDENTITY: &str = include!(concat!(env!("OUT_DIR")
 /// identity, target arch, float-flush support, explicit compiler flags, and the actual bytecode
 /// emitted by `compiler()`, `loadmodule_compiler()`, and `engine_compiler()` on a canonical probe
 /// snippet so any compiler/Luau/patch/flag change cleanly separates cache layouts (including kind-5).
-pub(crate) fn abi_info() -> &'static ([u8; 32], String) {
+pub fn abi_info() -> &'static ([u8; 32], String) {
     static ABI: OnceLock<([u8; 32], String)> = OnceLock::new();
     ABI.get_or_init(|| {
         // (`workspace.Gravity`: a field global's chain, which the compiler stopped importing: modules::FIELD_GLOBALS)
@@ -845,7 +843,7 @@ pub(crate) fn abi_info() -> &'static ([u8; 32], String) {
     })
 }
 
-pub(crate) fn for_state_dir(state_dir: &Path) -> Option<Arc<Store>> {
+pub fn for_state_dir(state_dir: &Path) -> Option<Arc<Store>> {
     if !enabled() {
         return None;
     }
@@ -873,7 +871,7 @@ pub(crate) fn for_state_dir(state_dir: &Path) -> Option<Arc<Store>> {
 /// in the state folder's `folder`, one per `identity` (what decides the derived data's content and layout: a build whose
 /// derivation differs keeps its own). Apart from the module store, whose builds read its records; flushed with it
 /// ([`flush_all`]).
-pub(crate) fn derived_store(state_dir: &Path, folder: &str, identity: &str) -> Option<Arc<Store>> {
+pub fn derived_store(state_dir: &Path, folder: &str, identity: &str) -> Option<Arc<Store>> {
     if !enabled() {
         return None;
     }
@@ -894,7 +892,7 @@ pub(crate) fn default_store() -> Option<Arc<Store>> {
     for_repo(&crate::default_repo())
 }
 
-pub(crate) fn for_engine(engine: &crate::Engine) -> Option<Arc<Store>> {
+pub fn for_engine(engine: &crate::Engine) -> Option<Arc<Store>> {
     for_repo(&engine.options.repo)
 }
 
@@ -919,7 +917,7 @@ fn for_each_store(mut f: impl FnMut(&Store)) {
     }
 }
 
-pub(crate) fn flush_all() {
+pub fn flush_all() {
     // (between the jobs of an in-process `r-engine run --batch`, whose worker threads share one Store, or of a long-lived
     // worker: publish when no other thread or process is publishing, and leave the rest to a later job's end or to
     // the final flush; a one-shot run waits, its exit is next)
@@ -930,20 +928,20 @@ pub(crate) fn flush_all() {
     }
 }
 
-pub(crate) fn flush_all_now() {
+pub fn flush_all_now() {
     for_each_store(|store| store.flush());
 }
 
 /// Content hash key for a source buffer and artifact kind.
 #[inline]
-pub(crate) fn key_for(kind: u8, source: &[u8]) -> EntryKey {
+pub fn key_for(kind: u8, source: &[u8]) -> EntryKey {
     EntryKey { kind, hash: sha256(source), source_len: source.len() as u64 }
 }
 
 /// SHA-256 digest of `bytes`. Uses `sha2` when feature `bundles` is enabled and a matching
 /// pure-Rust implementation otherwise, keeping zero extra dependencies.
 #[cfg(feature = "bundles")]
-pub(crate) fn sha256(bytes: &[u8]) -> [u8; 32] {
+pub fn sha256(bytes: &[u8]) -> [u8; 32] {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -1071,7 +1069,7 @@ unsafe fn read_varint_unchecked(bytes: &[u8], pos: &mut usize) -> usize {
 
 /// Encodes a parsed `serde_json::Value` into a compact, sequential binary representation preserving
 /// exact key order (`BTreeMap`), float bits and nulls ([`bjson_to_json`] gives the value back).
-pub(crate) fn encode_bjson(value: &serde_json::Value) -> Vec<u8> {
+pub fn encode_bjson(value: &serde_json::Value) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     out.extend_from_slice(BJSON_MAGIC);
     encode_bjson_value(value, &mut out);
@@ -1113,7 +1111,7 @@ fn encode_bjson_value(value: &serde_json::Value, out: &mut Vec<u8>) {
 
 /// Validates a `BinaryJson` buffer once (magic, bounds, exact trailing length, and max depth) so
 /// subsequent raw C-API decodes are guaranteed memory-safe without per-byte error paths.
-pub(crate) fn validate_bjson(bytes: &[u8]) -> bool {
+pub fn validate_bjson(bytes: &[u8]) -> bool {
     if bytes.len() < BJSON_MAGIC.len() || &bytes[..4] != BJSON_MAGIC {
         return false;
     }
@@ -1176,7 +1174,7 @@ fn validate_bjson_node(bytes: &[u8], pos: &mut usize, depth: usize) -> bool {
 
 /// Decodes a validated `BinaryJson` slice directly onto the Luau C stack in a single `exec_raw`
 /// call, producing fresh mutable Luau tables with zero intermediate `mlua` registry refs.
-pub(crate) fn bjson_to_lua(lua: &Lua, bytes: &[u8]) -> Result<LuaValue, String> {
+pub fn bjson_to_lua(lua: &Lua, bytes: &[u8]) -> Result<LuaValue, String> {
     if bytes.len() < 4 || &bytes[..4] != BJSON_MAGIC {
         return Err("invalid binary JSON payload".into());
     }
@@ -1247,7 +1245,7 @@ unsafe fn push_bjson_node(state: *mut ffi::lua_State, bytes: &[u8], pos: &mut us
 }
 
 /// The value a validated `BinaryJson` slice was encoded from ([`encode_bjson`]; each number as the double it is in Luau)
-pub(crate) fn bjson_to_json(bytes: &[u8]) -> serde_json::Value {
+pub fn bjson_to_json(bytes: &[u8]) -> serde_json::Value {
     bjson_node_to_json(bytes, &mut 4)
 }
 
@@ -1322,824 +1320,5 @@ unsafe fn push_serde_json_node(state: *mut ffi::lua_State, value: &serde_json::V
                 }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{Duration, SystemTime};
-
-    fn temp_dir(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "r-engine-modstore-{label}-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn sha256_matches_standard_vectors() {
-        let empty = sha256(b"");
-        let empty_hex: String = empty.iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(empty_hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        let abc = sha256(b"abc");
-        let abc_hex: String = abc.iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(abc_hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    }
-
-    /// The files of a store's folder whose names end with `ending`, sorted
-    fn files_ending(dir: &Path, ending: &str) -> Vec<PathBuf> {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(dir.join("packs"))
-            .map(|entries| entries.flatten().map(|entry| entry.path()).filter(|path| path.to_str().is_some_and(|path| path.ends_with(ending))).collect())
-            .unwrap_or_default();
-        files.sort();
-        files
-    }
-
-    /// The journals' payload files in a store's folder.
-    fn pack_files(dir: &Path) -> Vec<PathBuf> {
-        files_ending(dir, ".mpack")
-    }
-
-    /// The journals' indexes in a store's folder.
-    fn index_files(dir: &Path) -> Vec<PathBuf> {
-        files_ending(dir, ".midx")
-    }
-
-    fn append_to(file: &Path, bytes: &[u8]) {
-        use std::io::Write;
-        std::fs::OpenOptions::new().append(true).open(file).unwrap().write_all(bytes).unwrap();
-    }
-
-    /// A publication whose append fails (here: an index that cannot be written, after the payloads were) leaves its
-    /// entries pending: the process still finds them, and the next publication stores them. Before, a publication
-    /// took its entries out of the queue whatever its append did, and what a failed one held was compiled again by
-    /// every later process.
-    #[test]
-    fn a_publication_that_fails_keeps_its_entries_pending_for_the_next_one() {
-        let dir = temp_dir("failed-append");
-        let (abi, _) = abi_info();
-        let first = key_for(KIND_STD_BYTECODE, b"return 1");
-        let second = key_for(KIND_STD_BYTECODE, b"return 2");
-        let store = Store::open_at(dir.clone(), *abi);
-        store.put(first, Arc::from(&b"bytes-1"[..]));
-        store.flush();
-        let index = index_files(&dir).pop().unwrap();
-        let mut permissions = std::fs::metadata(&index).unwrap().permissions();
-        permissions.set_readonly(true);
-        std::fs::set_permissions(&index, permissions.clone()).unwrap();
-        store.put(second, Arc::from(&b"bytes-2"[..]));
-        store.flush();
-        // (an account that writes read-only files all the same has nothing to show here)
-        if std::fs::OpenOptions::new().write(true).open(&index).is_err() {
-            assert_eq!(store.failed_publications.load(Ordering::Relaxed), 1);
-            assert!(store.has_pending.load(Ordering::Acquire), "the entries of a failed append stay pending");
-            assert_eq!((store.pending_entries.load(Ordering::Relaxed), store.pending_bytes.load(Ordering::Relaxed)), (1, 7));
-            assert_eq!(store.get(&second).as_deref(), Some(&b"bytes-2"[..]), "and the process still finds them");
-            assert!(Store::open_at(dir.clone(), *abi).get(&second).is_none(), "no index names the entry");
-            assert_eq!(std::fs::metadata(&index).unwrap().len(), (HEADER_LEN + RECORD_LEN) as u64);
-            // (a publication that does not wait holds off for a moment after a failure; one that waits tries)
-            store.flush_deferred();
-            assert_eq!(store.failed_publications.load(Ordering::Relaxed), 1);
-            store.flush();
-            assert_eq!(store.failed_publications.load(Ordering::Relaxed), 2);
-            assert!(store.has_pending.load(Ordering::Acquire));
-        }
-        #[allow(clippy::permissions_set_readonly_false)]
-        permissions.set_readonly(false);
-        std::fs::set_permissions(&index, permissions).unwrap();
-        store.flush();
-        assert!(!store.has_pending.load(Ordering::Acquire), "the next publication stores them");
-        assert_eq!(store.pending_entries.load(Ordering::Relaxed), 0);
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.get(&first).as_deref(), Some(&b"bytes-1"[..]));
-        assert_eq!(reader.get(&second).as_deref(), Some(&b"bytes-2"[..]));
-        assert_eq!(std::fs::metadata(&index).unwrap().len(), (HEADER_LEN + 2 * RECORD_LEN) as u64);
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A read of the index that fails is not a torn end. A writer whose read failed knows nothing of the records past
-    /// the last end it saw, and gives its append up: before, the failure read as "no new records", and the writer
-    /// wrote its records at that stale end, over the whole records another process had appended there. A torn end is
-    /// a read that succeeded: the next record goes over it.
-    #[test]
-    fn a_writer_that_cannot_read_the_index_never_writes_over_another_processs_records() {
-        let dir = temp_dir("unread-index");
-        let (abi, _) = abi_info();
-        let keys: Vec<EntryKey> = (0..4).map(|n| key_for(KIND_STD_BYTECODE, format!("return {n}").as_bytes())).collect();
-        let payload = |n: usize| -> Arc<[u8]> { Arc::from(format!("bytes-{n}").into_bytes()) };
-        let end = |records: usize| (HEADER_LEN + records * RECORD_LEN) as u64;
-        let writer = Store::open_at(dir.clone(), *abi);
-        writer.put(keys[0], payload(0));
-        writer.flush();
-        // (another process appends a record the writer has not read)
-        let other = Store::open_at(dir.clone(), *abi);
-        other.put(keys[1], payload(1));
-        other.flush();
-        let index = index_files(&dir).pop().unwrap();
-        let record_at = |records: usize| {
-            let mut record = vec![0u8; RECORD_LEN];
-            read_at(&std::fs::File::open(&index).unwrap(), end(records), &mut record).unwrap();
-            decode_record(&record).map(|(key, ..)| key)
-        };
-        assert_eq!(std::fs::metadata(&index).unwrap().len(), end(2));
-        let journal = writer.journals.read().unwrap()[0].clone();
-        assert_eq!(journal.idx_end.load(Ordering::Acquire), end(1), "(the writer has not read the other's record)");
-        // the writer's reads of the index fail
-        journal.fail_reads.store(true, Ordering::Relaxed);
-        let mut read = Vec::new();
-        assert!(journal.read_new(0, &mut read).is_err() && read.is_empty(), "a failed read is an error, not an end");
-        assert_eq!(journal.idx_end.load(Ordering::Acquire), end(1), "and leaves the end where it was");
-        writer.put(keys[2], payload(2));
-        writer.flush();
-        assert_eq!(std::fs::metadata(&index).unwrap().len(), end(2), "nothing was written");
-        assert_eq!(record_at(1), Some(keys[1]), "the other process's record is whole");
-        assert_eq!(writer.failed_publications.load(Ordering::Relaxed), 1);
-        assert!(writer.has_pending.load(Ordering::Acquire));
-        assert_eq!(writer.get(&keys[2]).as_deref(), Some(&*payload(2)), "the entry is still pending");
-        // the index reads again: the writer reads the other's record, and appends after it
-        journal.fail_reads.store(false, Ordering::Relaxed);
-        writer.flush();
-        assert!(!writer.has_pending.load(Ordering::Acquire));
-        assert_eq!((std::fs::metadata(&index).unwrap().len(), record_at(1), record_at(2)), (end(3), Some(keys[1]), Some(keys[2])));
-        // a torn end reads as an end (Ok), and the next record is written over it
-        append_to(&index, &[0xabu8; 40]);
-        let mut read = Vec::new();
-        assert!(journal.read_new(0, &mut read).is_ok() && read.is_empty(), "a torn end is no failure");
-        assert_eq!(journal.idx_end.load(Ordering::Acquire), end(3));
-        writer.put(keys[3], payload(3));
-        writer.flush();
-        assert_eq!((std::fs::metadata(&index).unwrap().len(), record_at(3)), (end(4), Some(keys[3])));
-        let fresh = Store::open_at(dir.clone(), *abi);
-        for (n, key) in keys.iter().enumerate() {
-            assert_eq!(fresh.get(key).as_deref(), Some(&*payload(n)), "entry {n}");
-        }
-        drop((writer, other, fresh, journal));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A reader's views of a payload file end where the payloads its index names end. A reader that first read the
-    /// file while a writer was in the middle of an append (part of the next payload on disk, no record yet) used to end
-    /// its view at the file's length then, inside that payload: once the payload was whole and had its record, it lay
-    /// across that view's end and the next view's start, in neither, and was a miss for as long as the process lived.
-    #[test]
-    fn a_payload_half_written_when_a_reader_first_read_the_file_is_found_once_it_is_whole() {
-        let dir = temp_dir("partial-eof");
-        let (abi, _) = abi_info();
-        let first = key_for(KIND_STD_BYTECODE, b"return 1");
-        let second = key_for(KIND_STD_BYTECODE, b"return 2");
-        let first_payload = vec![7u8; 5000];
-        let second_payload: Vec<u8> = (0..9000u32).map(|n| (n % 251) as u8).collect();
-        {
-            let store = Store::open_at(dir.clone(), *abi);
-            store.put(first, Arc::from(first_payload.clone().into_boxed_slice()));
-            store.flush();
-        }
-        let (pack, index) = (pack_files(&dir).pop().unwrap(), index_files(&dir).pop().unwrap());
-        let offset = std::fs::metadata(&pack).unwrap().len();
-        assert_eq!(offset, 5000);
-        // a writer in the middle of its append: part of its payload is in the file, its record is not written yet
-        append_to(&pack, &second_payload[..4000]);
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.get(&first).as_deref(), Some(&first_payload[..]), "the reader reads the file now");
-        assert!(reader.get(&second).is_none());
-        // the writer goes on: the rest of the payload, then its record
-        append_to(&pack, &second_payload[4000..]);
-        let mut record = Vec::new();
-        encode_record(&mut record, &second, offset, second_payload.len() as u32, payload_check(&second_payload));
-        append_to(&index, &record);
-        assert_eq!(reader.get(&second).as_deref(), Some(&second_payload[..]), "the payload that was half written is whole in one view");
-        let journal = reader.journals.read().unwrap()[0].clone();
-        let views: Vec<(u64, u64)> = journal.views.read().unwrap().iter().map(|view| (view.start, view.end)).collect();
-        assert_eq!(views, [(0, 5000), (5000, 14000)], "each view ends at a payload's end");
-        drop((reader, journal));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A writer that died in the middle of an append (payload bytes no record names, a torn record and zeros at the
-    /// index's end) and files that are no journals leave the store readable, and the next writer writes over the torn end.
-    #[test]
-    fn a_store_reads_past_a_torn_index_end_and_the_next_writer_writes_over_it() {
-        let dir = temp_dir("crash");
-        let (abi, _) = abi_info();
-        let key = key_for(KIND_STD_BYTECODE, b"return 42");
-        let payload: Arc<[u8]> = Arc::from(&b"compiled-bytes-42"[..]);
-        {
-            let store = Store::open_at(dir.clone(), *abi);
-            store.put(key, payload.clone());
-            store.flush();
-        }
-        let packs_dir = dir.join("packs");
-        let index = index_files(&dir).pop().unwrap();
-        let whole = std::fs::metadata(&index).unwrap().len();
-        assert_eq!(whole, (HEADER_LEN + RECORD_LEN) as u64);
-        append_to(&pack_files(&dir).pop().unwrap(), b"payload bytes of an append that never got its record");
-        append_to(&index, &[[0xabu8; 40].as_slice(), [0u8; 64].as_slice()].concat());
-        std::fs::write(packs_dir.join("deadwriter.999-0.tmp"), b"REEMPK01\x01\x00\x00").unwrap();
-        std::fs::write(packs_dir.join("00000099.midx"), b"REEMIX03truncated").unwrap();
-        std::fs::write(packs_dir.join("00000099.mpack"), b"").unwrap();
-
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.get(&key).as_deref(), Some(&*payload), "the entry before the torn end is read");
-        assert_eq!(reader.journal_count(), 1, "the truncated index is no journal");
-        let other = key_for(KIND_STD_BYTECODE, b"return 43");
-        reader.put(other, Arc::from(&b"compiled-bytes-43"[..]));
-        reader.flush();
-        let mut after = vec![0u8; RECORD_LEN];
-        read_at(&std::fs::File::open(&index).unwrap(), whole, &mut after).unwrap();
-        assert_eq!(decode_record(&after).map(|(key, ..)| key), Some(other), "the new record lies where the torn one was");
-        let fresh = Store::open_at(dir.clone(), *abi);
-        assert_eq!(fresh.get(&key).as_deref(), Some(&*payload));
-        assert_eq!(fresh.get(&other).as_deref(), Some(&b"compiled-bytes-43"[..]));
-        // (appended to the journal there was: the files that are none were left alone)
-        assert_eq!(index_files(&dir).len(), 2);
-        drop((reader, fresh));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn store_survives_concurrent_writers_of_same_key() {
-        let dir = temp_dir("race");
-        let (abi, _) = abi_info();
-        let shared_key = key_for(KIND_STD_BYTECODE, b"return 'shared'");
-        let shared_payload: Arc<[u8]> = Arc::from(&b"shared-bytecode-payload"[..]);
-        let handles: Vec<_> = (0..8)
-            .map(|i| {
-                let dir = dir.clone();
-                let abi = *abi;
-                let shared_payload = shared_payload.clone();
-                std::thread::spawn(move || {
-                    let store = Store::open_at(dir, abi);
-                    store.put(shared_key, shared_payload);
-                    let own_src = format!("return {i}");
-                    let own_key = key_for(KIND_STD_BYTECODE, own_src.as_bytes());
-                    store.put(own_key, Arc::from(format!("bc-{i}").into_bytes()));
-                    store.flush();
-                })
-            })
-            .collect();
-        for h in handles {
-            h.join().unwrap();
-        }
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(&*reader.get(&shared_key).unwrap(), &*shared_payload);
-        for i in 0..8 {
-            let own_src = format!("return {i}");
-            let own_key = key_for(KIND_STD_BYTECODE, own_src.as_bytes());
-            assert_eq!(&*reader.get(&own_key).unwrap(), format!("bc-{i}").as_bytes());
-        }
-        // (the shared entry once, and each worker's own: nine records in one journal)
-        assert_eq!(index_files(&dir).len(), 1);
-        assert_eq!(std::fs::metadata(&index_files(&dir)[0]).unwrap().len(), (HEADER_LEN + 9 * RECORD_LEN) as u64);
-        drop(reader);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A journal of another compiler ABI, or of another format, is not read, and this store's entries go into a journal
-    /// of its own after it.
-    #[test]
-    fn a_store_reads_no_journal_of_another_abi_or_format_and_starts_its_own_after_them() {
-        let dir = temp_dir("version");
-        let (abi, _) = abi_info();
-        let mut other_abi = *abi;
-        other_abi[0] ^= 0xff;
-        let key = key_for(KIND_STD_BYTECODE, b"return 1");
-        {
-            let other = Store::open_at(dir.clone(), other_abi);
-            other.put(key, Arc::from(&b"stale"[..]));
-            other.flush();
-        }
-        let packs_dir = dir.join("packs");
-        let mut old_format = index_header(abi).to_vec();
-        old_format[8..12].copy_from_slice(&2u32.to_le_bytes());
-        encode_record(&mut old_format, &key, 0, 10, payload_check(b"old-format"));
-        std::fs::write(packs_dir.join("00000002.midx"), &old_format).unwrap();
-        std::fs::write(packs_dir.join("00000002.mpack"), b"old-format").unwrap();
-
-        let store = Store::open_at(dir.clone(), *abi);
-        assert!(store.get(&key).is_none(), "another ABI's journal and an older format's must not be read");
-        store.put(key, Arc::from(&b"fresh"[..]));
-        store.flush();
-        assert_eq!(index_files(&dir).last().and_then(|path| path.file_name()?.to_str().map(str::to_string)).as_deref(), Some("00000003.midx"));
-        assert_eq!(Store::open_at(dir.clone(), *abi).get(&key).as_deref(), Some(&b"fresh"[..]));
-        assert_eq!(Store::open_at(dir.clone(), other_abi).get(&key).as_deref(), Some(&b"stale"[..]));
-        drop(store);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn edit_immediately_after_build_invalidates_by_content_even_with_same_length() {
-        let dir = temp_dir("edit");
-        let (abi, _) = abi_info();
-        let src_file = dir.join("Mod.luau");
-        std::fs::write(&src_file, "return 'aaa1'").unwrap();
-        let bytes1 = std::fs::read(&src_file).unwrap();
-        let bc1 = super::super::compiler().compile(&bytes1).unwrap();
-        let store = Store::open_at(dir.join("store"), *abi);
-        store.put(key_for(KIND_STD_BYTECODE, &bytes1), Arc::from(bc1.as_slice()));
-        store.flush();
-
-        // Overwrite immediately with identical byte length (can share same OS mtime tick).
-        std::fs::write(&src_file, "return 'bbb2'").unwrap();
-        let bytes2 = std::fs::read(&src_file).unwrap();
-        assert_eq!(bytes1.len(), bytes2.len());
-        let reader = Store::open_at(dir.join("store"), *abi);
-        assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes2)).is_none(), "same-length edit must miss old content key");
-        assert!(reader.get(&key_for(KIND_STD_BYTECODE, &bytes1)).is_some());
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Every publication appends to the one journal: what was written before stays where it is, byte for byte, and
-    /// nothing is written twice (format 2 merged its packs into one every 16 publications, rewriting every entry).
-    #[test]
-    fn many_publications_append_to_one_journal_and_rewrite_nothing() {
-        let dir = temp_dir("append");
-        let (abi, _) = abi_info();
-        let store = Store::open_at(dir.clone(), *abi);
-        let mut written = Vec::new();
-        for i in 0..40usize {
-            let src = format!("return {i}");
-            let payload = format!("bc-{i}").into_bytes();
-            store.put(key_for(KIND_STD_BYTECODE, src.as_bytes()), Arc::from(payload.as_slice()));
-            store.flush();
-            written.extend_from_slice(&payload);
-            assert_eq!(std::fs::read(&pack_files(&dir)[0]).unwrap(), written, "publication {i}");
-        }
-        assert_eq!((pack_files(&dir).len(), index_files(&dir).len()), (1, 1));
-        assert_eq!(std::fs::metadata(&index_files(&dir)[0]).unwrap().len(), (HEADER_LEN + 40 * RECORD_LEN) as u64);
-        // (an entry the store holds is not written again)
-        store.put(key_for(KIND_STD_BYTECODE, b"return 7"), Arc::from(&b"bc-7"[..]));
-        store.flush();
-        assert_eq!(std::fs::read(&pack_files(&dir)[0]).unwrap(), written);
-        let reader = Store::open_at(dir.clone(), *abi);
-        for i in 0..40usize {
-            let src = format!("return {i}");
-            let got = reader.get(&key_for(KIND_STD_BYTECODE, src.as_bytes())).unwrap();
-            assert_eq!(&*got, format!("bc-{i}").as_bytes());
-        }
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// What one store publishes, a store that was open before finds at its next miss, without waiting: the first
-    /// journal (the reader had none) and what is appended to a journal it knows, read in place from the payload file.
-    #[test]
-    fn a_publication_is_found_by_an_open_sibling_at_its_next_miss() {
-        let dir = temp_dir("sibling");
-        let (abi, _) = abi_info();
-        let writer = Store::open_at(dir.clone(), *abi);
-        let reader = Store::open_at(dir.clone(), *abi);
-        for index in 0..6 {
-            assert!(reader.get(&stress_key(index)).is_none());
-            writer.put(stress_key(index), Arc::from(stress_payload(index)));
-            writer.flush();
-            let found = reader.get(&stress_key(index)).expect("published a moment ago");
-            assert_eq!(&*found, stress_payload(index).as_slice(), "entry {index}");
-            #[cfg(any(windows, all(unix, target_pointer_width = "64")))]
-            assert!(found.is_mapped(), "entry {index} is read in place");
-        }
-        // (each of the reader's ranges of the payload file starts where the one before ended)
-        let journal = reader.journals.read().unwrap()[0].clone();
-        let views: Vec<(u64, u64)> = journal.views.read().unwrap().iter().map(|view| (view.start, view.end)).collect();
-        assert_eq!(views.len(), 6);
-        assert!(views.windows(2).all(|pair| pair[0].1 == pair[1].0) && views[0].0 == 0);
-        for index in 0..6 {
-            assert_eq!(reader.get(&stress_key(index)).as_deref(), Some(stress_payload(index).as_slice()), "entry {index} again");
-        }
-        drop((writer, reader, journal));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A source stat entry answers for its path and its whole stamp only.
-    #[test]
-    fn a_source_stat_entry_answers_for_the_same_path_and_stamp_only() {
-        let dir = temp_dir("stat");
-        let (abi, _) = abi_info();
-        let store = Store::open_at(dir.clone(), *abi);
-        let stamp = crate::files::FileStamp { volume: 1, file: [2, 3], len: 9, modified: 100, changed: 200 };
-        let digest = sha256(b"return 42");
-        assert_eq!(store.source_digest("C:/project/a.luau", &stamp), None);
-        store.note_source("C:/project/a.luau", &stamp, &digest);
-        assert_eq!(store.source_digest("C:/project/a.luau", &stamp), Some(digest), "pending");
-        store.flush();
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.source_digest("C:/project/a.luau", &stamp), Some(digest));
-        assert_eq!(reader.source_digest("C:/project/b.luau", &stamp), None);
-        for other in [
-            crate::files::FileStamp { volume: 9, ..stamp },
-            crate::files::FileStamp { file: [2, 4], ..stamp },
-            crate::files::FileStamp { file: [5, 3], ..stamp },
-            crate::files::FileStamp { len: 10, ..stamp },
-            crate::files::FileStamp { modified: 101, ..stamp },
-            crate::files::FileStamp { changed: 201, ..stamp },
-        ] {
-            assert_eq!(reader.source_digest("C:/project/a.luau", &other), None, "{other:?}");
-        }
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// The payload a stress worker stores for entry `index`: deterministic, starting with a non-zero byte, sized so the
-    /// packs grow to megabytes as a story's modules do.
-    fn stress_payload(index: usize) -> Vec<u8> {
-        let len = 2_000 + (index * 7919) % 30_000;
-        let mut bytes = Vec::with_capacity(len);
-        let mut state = index as u64 * 0x9e37_79b9_7f4a_7c15 + 1;
-        bytes.push(6);
-        while bytes.len() < len {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            bytes.push((state as u8) | 1);
-        }
-        bytes
-    }
-
-    fn stress_key(index: usize) -> EntryKey {
-        key_for(KIND_STD_BYTECODE, format!("return {index} -- stress").as_bytes())
-    }
-
-    /// One stress worker (a child process): fills the store in rounds, as a batch worker does one job after another, and
-    /// checks every entry it can read, its own and the other workers', after each round. Every worker writes the same
-    /// entries in another order, so their publications contend for the folder's lock all the way. Returns the bad reads.
-    fn stress_worker(dir: &Path, worker: usize, entries: usize, rounds: usize) -> Vec<String> {
-        let (abi, _) = abi_info();
-        let store = Store::open_at(dir.to_path_buf(), *abi);
-        let mut bad = Vec::new();
-        let per_round = entries / rounds;
-        for round in 0..rounds {
-            let base = round * per_round;
-            for step in 0..per_round {
-                let index = base + (worker * 7 + step) % per_round;
-                let key = stress_key(index);
-                if store.get(&key).is_none() {
-                    store.put(key, Arc::from(stress_payload(index)));
-                }
-            }
-            store.flush();
-            let fresh = Store::open_at(dir.to_path_buf(), *abi);
-            for index in 0..base + per_round {
-                for (label, reader) in [("own", &store), ("fresh", &fresh)] {
-                    if let Some(found) = reader.get(&stress_key(index)) {
-                        if *found != *stress_payload(index) {
-                            let zeros = found.iter().take(64).all(|&b| b == 0);
-                            bad.push(format!("worker {worker} round {round} {label} entry {index}: {} bytes, first {:?}{}", found.len(), &found[..found.len().min(8)], if zeros { " (zeros)" } else { "" }));
-                        }
-                    }
-                }
-            }
-        }
-        bad
-    }
-
-    /// Many processes filling one empty store at once (a cold `golden --all`: 16 batch workers publishing as they
-    /// compile) never read an entry back with other bytes than were stored, and the store they leave holds every entry
-    /// in one journal, each written about once.
-    #[test]
-    fn processes_filling_an_empty_store_at_once_read_back_what_was_stored() {
-        const ENTRIES: usize = 600;
-        const ROUNDS: usize = 24;
-        if let Some(dir) = std::env::var_os("R_ENGINE_MODSTORE_STRESS_DIR") {
-            let worker: usize = std::env::var("R_ENGINE_MODSTORE_STRESS_WORKER").unwrap().parse().unwrap();
-            let bad = stress_worker(Path::new(&dir), worker, ENTRIES, ROUNDS);
-            for line in &bad {
-                println!("BAD {line}");
-            }
-            assert!(bad.is_empty(), "{} bad reads", bad.len());
-            return;
-        }
-        let workers: usize = std::env::var("R_ENGINE_MODSTORE_STRESS_WORKERS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
-        let tries: usize = std::env::var("R_ENGINE_MODSTORE_STRESS_TRIES").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
-        let exe = std::env::current_exe().unwrap();
-        let mut failures = Vec::new();
-        for attempt in 0..tries {
-            let dir = temp_dir(&format!("procs-{attempt}"));
-            let children: Vec<_> = (0..workers)
-                .map(|worker| {
-                    std::process::Command::new(&exe)
-                        .args(["lua::modules::store::tests::processes_filling_an_empty_store_at_once_read_back_what_was_stored", "--exact", "--nocapture", "--test-threads=1"])
-                        .env("R_ENGINE_MODSTORE_STRESS_DIR", &dir)
-                        .env("R_ENGINE_MODSTORE_STRESS_WORKER", worker.to_string())
-                        .stdout(std::process::Stdio::piped())
-                        .stderr(std::process::Stdio::piped())
-                        .spawn()
-                        .unwrap()
-                })
-                .collect();
-            for child in children {
-                let output = child.wait_with_output().unwrap();
-                let text = String::from_utf8_lossy(&output.stdout);
-                failures.extend(text.lines().filter(|line| line.starts_with("BAD ")).map(|line| format!("try {attempt}: {line}")));
-                if !output.status.success() && !text.contains("BAD ") {
-                    failures.push(format!("try {attempt}: a worker failed: {}{}", text, String::from_utf8_lossy(&output.stderr)));
-                }
-            }
-            let (abi, _) = abi_info();
-            let final_reader = Store::open_at(dir.clone(), *abi);
-            for index in 0..ENTRIES {
-                if final_reader.get(&stress_key(index)).as_deref() != Some(stress_payload(index).as_slice()) {
-                    failures.push(format!("try {attempt}: final reader missing/corrupt entry {index}"));
-                }
-            }
-            // (one journal; an entry is written again only where its first copy read back damaged)
-            let unique: u64 = (0..ENTRIES).map(|index| stress_payload(index).len() as u64).sum();
-            let files = pack_files(&dir);
-            let written: u64 = files.iter().map(|file| std::fs::metadata(file).map(|meta| meta.len()).unwrap_or(0)).sum();
-            if files.len() != 1 || written < unique || written > unique + unique / 4 {
-                failures.push(format!("try {attempt}: {} payload files of {written} bytes for {unique} bytes of entries", files.len()));
-            }
-            drop(final_reader);
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-        assert!(failures.is_empty(), "{} bad reads:\n{}", failures.len(), failures.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
-    }
-
-    /// A payload whose pages read back zero-filled (what a cold `golden --all` under heavy write load saw through a fresh
-    /// pack's mapping: whole 256 KB runs of zeros, which Luau loads as an error whose text is only the chunk name) is a miss:
-    /// the store hands out none of it, takes the payload again and appends it, and its newest record is the one read.
-    #[test]
-    fn a_payload_that_reads_back_zero_filled_is_a_miss_and_is_stored_again() {
-        let dir = temp_dir("zeroed");
-        let (abi, _) = abi_info();
-        let payloads: Vec<Vec<u8>> = (0..3).map(stress_payload).collect();
-        {
-            let store = Store::open_at(dir.clone(), *abi);
-            for (index, payload) in payloads.iter().enumerate() {
-                store.put(stress_key(index), Arc::from(payload.as_slice()));
-            }
-            store.flush();
-        }
-        // zero the middle payload where it sits in the payload file
-        let file = pack_files(&dir).pop().unwrap();
-        let mut bytes = std::fs::read(&file).unwrap();
-        let at = bytes.windows(payloads[1].len()).position(|window| window == payloads[1].as_slice()).unwrap();
-        bytes[at..at + payloads[1].len()].fill(0);
-        std::fs::write(&file, &bytes).unwrap();
-
-        let damaged_before = damaged_reads();
-        let store = Store::open_at(dir.clone(), *abi);
-        assert_eq!(store.get(&stress_key(0)).as_deref(), Some(payloads[0].as_slice()));
-        assert!(store.get(&stress_key(1)).is_none(), "a zero-filled payload must read as missing, not as its zeros");
-        assert_eq!(store.get(&stress_key(2)).as_deref(), Some(payloads[2].as_slice()));
-        assert!(damaged_reads() > damaged_before);
-
-        // the caller compiles again and stores the payload: the good copy is appended, and every reader finds it
-        store.put(stress_key(1), Arc::from(payloads[1].as_slice()));
-        store.flush();
-        assert_eq!(pack_files(&dir).len(), 1);
-        assert_eq!(std::fs::metadata(&file).unwrap().len(), (bytes.len() + payloads[1].len()) as u64);
-        assert_eq!(store.get(&stress_key(1)).as_deref(), Some(payloads[1].as_slice()));
-        let reader = Store::open_at(dir.clone(), *abi);
-        for (index, payload) in payloads.iter().enumerate() {
-            assert_eq!(reader.get(&stress_key(index)).as_deref(), Some(payload.as_slice()), "entry {index}");
-        }
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn bjson_roundtrips_arrays_sparse_nulls_objects_and_primitives() {
-        let raw = r#"{"a": 1.5, "b": true, "c": false, "d": null, "e": "hello", "f": [10, null, 30], "g": {"nested": [1, 2], "empty": {}}, "h": []}"#;
-        let parsed: serde_json::Value = serde_json::from_str(raw).unwrap();
-        let encoded = encode_bjson(&parsed);
-        assert!(validate_bjson(&encoded));
-        assert!(!validate_bjson(&encoded[..encoded.len() - 1]));
-        let floats = |value: &serde_json::Value| value.to_string().replace(".0", "");
-        assert_eq!(floats(&bjson_to_json(&encoded)), floats(&parsed));
-
-        let lua = Lua::new();
-        let val = bjson_to_lua(&lua, &encoded).unwrap();
-        let tbl = match val {
-            LuaValue::Table(t) => t,
-            other => panic!("expected table, got {other:?}"),
-        };
-        assert_eq!(tbl.get::<f64>("a").unwrap(), 1.5);
-        assert!(tbl.get::<bool>("b").unwrap());
-        assert!(!tbl.get::<bool>("c").unwrap());
-        assert!(matches!(tbl.get::<LuaValue>("d").unwrap(), LuaValue::Nil));
-        assert_eq!(tbl.get::<String>("e").unwrap(), "hello");
-        let arr: LuaTable = tbl.get("f").unwrap();
-        assert_eq!(arr.get::<f64>(1).unwrap(), 10.0);
-        assert!(matches!(arr.get::<LuaValue>(2).unwrap(), LuaValue::Nil));
-        assert_eq!(arr.get::<f64>(3).unwrap(), 30.0);
-        let g: LuaTable = tbl.get("g").unwrap();
-        let nested: LuaTable = g.get("nested").unwrap();
-        assert_eq!(nested.get::<f64>(2).unwrap(), 2.0);
-    }
-
-    /// A flush between jobs publishes what is pending when the folder's lock is free, entries another store published
-    /// meanwhile left out, and skips, without waiting, while another process holds the lock.
-    #[test]
-    fn a_deferred_flush_publishes_when_the_lock_is_free_and_skips_while_it_is_held() {
-        let dir = temp_dir("deferred");
-        let (abi, _) = abi_info();
-        let store = Store::open_at(dir.clone(), *abi);
-        let sibling = Store::open_at(dir.clone(), *abi);
-        for index in 0..4 {
-            store.put(stress_key(index), Arc::from(format!("small-{index}").into_bytes()));
-            sibling.put(stress_key(index), Arc::from(format!("small-{index}").into_bytes()));
-        }
-        sibling.put(stress_key(888), Arc::from(b"tiny-unique".as_slice()));
-        assert!(pack_files(&dir).is_empty(), "small entries wait for a flush");
-        store.flush_deferred();
-        assert_eq!(std::fs::metadata(&index_files(&dir)[0]).unwrap().len(), (HEADER_LEN + 4 * RECORD_LEN) as u64);
-        // (the sibling's flush reads what was published and appends only its own entry)
-        sibling.flush_deferred();
-        assert_eq!(sibling.pending_entries.load(Ordering::Relaxed), 0);
-        assert_eq!(std::fs::metadata(&index_files(&dir)[0]).unwrap().len(), (HEADER_LEN + 5 * RECORD_LEN) as u64);
-
-        let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("packs").join(FLUSH_LOCK)).unwrap();
-        lock.try_lock().unwrap();
-        store.put(stress_key(999), Arc::from(b"tail".as_slice()));
-        store.flush_deferred();
-        assert_eq!(store.pending_entries.load(Ordering::Relaxed), 1, "a deferred flush must skip while flush.lock is held");
-        assert_eq!(store.get(&stress_key(999)).as_deref(), Some(b"tail".as_slice()), "still read from what is pending");
-        drop(lock);
-        store.flush_deferred();
-        assert_eq!(store.pending_entries.load(Ordering::Relaxed), 0);
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.get(&stress_key(888)).as_deref(), Some(b"tiny-unique".as_slice()));
-        assert_eq!(reader.get(&stress_key(999)).as_deref(), Some(b"tail".as_slice()));
-        assert_eq!(reader.get(&stress_key(0)).as_deref(), Some(b"small-0".as_slice()));
-        assert_eq!(pack_files(&dir).len(), 1);
-        drop((store, sibling, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Enough pending bytes publish from `put` itself, so a sibling process finds what this one compiled a moment ago.
-    #[test]
-    fn enough_pending_bytes_publish_at_once() {
-        let dir = temp_dir("eager");
-        let (abi, _) = abi_info();
-        let store = Store::open_at(dir.clone(), *abi);
-        let sibling = Store::open_at(dir.clone(), *abi);
-        let payload: Arc<[u8]> = Arc::from(vec![7u8; PUBLISH_BYTES / 2]);
-        store.put(stress_key(0), payload.clone());
-        assert!(sibling.get(&stress_key(0)).is_none(), "under the threshold: pending");
-        store.put(stress_key(1), payload.clone());
-        assert_eq!(store.pending_entries.load(Ordering::Relaxed), 0, "published by the put that reached the threshold");
-        assert_eq!(sibling.get(&stress_key(0)).as_deref(), Some(&*payload));
-        assert_eq!(sibling.get(&stress_key(1)).as_deref(), Some(&*payload));
-        drop((store, sibling));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn killed_process_holding_flush_lock_releases_lock_for_next_flush() {
-        if let Some(lock_path) = std::env::var_os("R_ENGINE_MODSTORE_HOLD_LOCK") {
-            let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&lock_path).unwrap();
-            file.lock().unwrap();
-            if let Some(ready_path) = std::env::var_os("R_ENGINE_MODSTORE_HOLD_READY") {
-                let _ = std::fs::write(&ready_path, b"locked");
-            }
-            std::thread::sleep(Duration::from_secs(60));
-            return;
-        }
-        let dir = temp_dir("kill-lock");
-        let (abi, _) = abi_info();
-        let packs_dir = dir.join("packs");
-        std::fs::create_dir_all(&packs_dir).unwrap();
-        let lock_path = packs_dir.join(FLUSH_LOCK);
-        let ready_path = dir.join("locked.ready");
-        let exe = std::env::current_exe().unwrap();
-        let mut child = std::process::Command::new(&exe)
-            .args(["lua::modules::store::tests::killed_process_holding_flush_lock_releases_lock_for_next_flush", "--exact", "--nocapture", "--test-threads=1"])
-            .env("R_ENGINE_MODSTORE_HOLD_LOCK", &lock_path)
-            .env("R_ENGINE_MODSTORE_HOLD_READY", &ready_path)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !ready_path.is_file() {
-            assert!(Instant::now() < deadline, "lock-holder child did not acquire flush.lock in time");
-            if let Ok(Some(status)) = child.try_wait() {
-                panic!("lock-holder child exited early with {status}");
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let store = Store::open_at(dir.clone(), *abi);
-        for index in 0..8 {
-            store.put(stress_key(index), Arc::from(format!("after-kill-{index}").into_bytes()));
-        }
-        // Deferred flush skips while the child holds flush.lock.
-        store.flush_deferred();
-        assert!(pack_files(&dir).is_empty(), "deferred flush must skip while child holds flush.lock");
-        // Kill the holder abruptly; the OS must release flush.lock so the next flush succeeds.
-        child.kill().unwrap();
-        let _ = child.wait();
-        store.flush();
-        assert_eq!(pack_files(&dir).len(), 1, "flush must succeed after killed holder releases flush.lock");
-        let reader = Store::open_at(dir.clone(), *abi);
-        assert_eq!(reader.get(&stress_key(0)).as_deref(), Some(b"after-kill-0".as_slice()));
-        drop((store, reader));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A job's end publishes in every mode: waiting for the lock in a one-shot run, without waiting between the jobs of
-    /// a long-lived worker (deferred) and of an in-process batch, whose last flush takes what a held lock left pending.
-    #[test]
-    fn a_jobs_end_publishes_in_every_mode_and_only_a_final_flush_waits() {
-        if let Some(dir) = std::env::var_os("R_ENGINE_MODSTORE_FROZEN_CHILD") {
-            let dir = PathBuf::from(dir);
-            let store = for_state_dir(&dir).unwrap();
-            let fill = |from: usize| {
-                for index in from..from + 8 {
-                    store.put(stress_key(index), Arc::from(format!("entry-{index}").into_bytes()));
-                }
-            };
-            fill(0);
-            super::super::set_batch_frozen(true);
-            set_deferred_flush(true);
-            set_suppress_per_run_flush(false);
-            flush_all();
-            assert!(!store.has_pending.load(Ordering::Acquire), "a frozen worker with deferred flushes publishes at a job's end");
-            fill(100);
-            set_deferred_flush(false);
-            set_suppress_per_run_flush(true);
-            flush_all();
-            assert!(!store.has_pending.load(Ordering::Acquire), "an in-process batch publishes at a job's end");
-            // while another process publishes, a job's end leaves its entries for later
-            let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(store.packs_dir.join(FLUSH_LOCK)).unwrap();
-            lock.try_lock().unwrap();
-            fill(200);
-            flush_all();
-            assert!(store.has_pending.load(Ordering::Acquire), "a job's end must not wait for the lock");
-            drop(lock);
-            set_suppress_per_run_flush(false);
-            flush_all_now();
-            assert!(!store.has_pending.load(Ordering::Acquire));
-            let reader = Store::open_at(store.packs_dir.parent().unwrap().to_path_buf(), store.abi);
-            for index in (0..8).chain(100..108).chain(200..208) {
-                assert_eq!(reader.get(&stress_key(index)).as_deref(), Some(format!("entry-{index}").as_bytes()), "entry {index}");
-            }
-            return;
-        }
-        let dir = temp_dir("frozen-deferred");
-        let exe = std::env::current_exe().unwrap();
-        let output = std::process::Command::new(&exe)
-            .args(["lua::modules::store::tests::a_jobs_end_publishes_in_every_mode_and_only_a_final_flush_waits", "--exact", "--nocapture", "--test-threads=1"])
-            .env("R_ENGINE_MODSTORE_FROZEN_CHILD", &dir)
-            .output()
-            .unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(
-            output.status.success(),
-            "frozen-deferred child failed:\n{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-
-    #[test]
-    fn concurrent_flushes_deduplicate_overlapping_entries_on_disk() {
-        let dir = temp_dir("flush-dedup");
-        let (abi, _) = abi_info();
-        let shared_payload: Arc<[u8]> = Arc::from(vec![0x5au8; 8192]);
-        let workers = 8usize;
-        let shared_count = 32usize;
-        let barrier = Arc::new(std::sync::Barrier::new(workers));
-        let mut handles = Vec::with_capacity(workers);
-        for w in 0..workers {
-            let dir = dir.clone();
-            let abi = *abi;
-            let shared_payload = shared_payload.clone();
-            let barrier = barrier.clone();
-            handles.push(std::thread::spawn(move || {
-                let store = Store::open_at(dir, abi);
-                barrier.wait();
-                for idx in 0..shared_count {
-                    store.put(stress_key(idx), shared_payload.clone());
-                }
-                store.put(stress_key(10_000 + w), Arc::from(format!("unique-{w}").into_bytes()));
-                store.flush();
-            }));
-        }
-        for handle in handles {
-            handle.join().unwrap();
-        }
-        let total_pack_bytes: u64 = pack_files(&dir)
-            .iter()
-            .map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
-            .sum();
-        let unique_bytes = (shared_count * 8192) as u64;
-        assert!(
-            total_pack_bytes < unique_bytes + 65_536,
-            "overlapping concurrent flushes duplicated entries: total_pack_bytes={total_pack_bytes} unique_bytes={unique_bytes}"
-        );
-        let reader = Store::open_at(dir.clone(), *abi);
-        for idx in 0..shared_count {
-            assert_eq!(reader.get(&stress_key(idx)).as_deref(), Some(shared_payload.as_ref()));
-        }
-        for w in 0..workers {
-            assert_eq!(reader.get(&stress_key(10_000 + w)).as_deref(), Some(format!("unique-{w}").as_bytes()));
-        }
-        drop(reader);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

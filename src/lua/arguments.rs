@@ -42,12 +42,12 @@ use crate::{ClassId, Engine, NameId};
 
 /// Every method data/reflection.json lets a game script call: the class that declares it, its name, what its parameters take and what
 /// it returns (lua/stand_ins.rs), sorted by the two names (tools/method-arguments.mjs).
-pub(crate) const METHOD_ARGUMENTS: &[(&str, &str, &str, &str)] = include!("method_arguments.rs");
+pub const METHOD_ARGUMENTS: &[(&str, &str, &str, &str)] = include!("method_arguments.rs");
 
 /// The stand-ins of the engine's own Rust and Luau, which answer without looking at what they are given, or at less of it than a client
 /// does: their calls are checked as an unemulated method's are. A host's layer that replaces one takes its calls as they come
 /// (services::Behaviors). The emulated methods are [`CHECKED_EMULATED`].
-pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
+pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("AssetService", "CreateAssetAsync"),
     ("AssetService", "CreateAssetVersionAsync"),
     ("AssetService", "CreatePlaceAsync"),
@@ -92,7 +92,7 @@ pub(crate) const CHECKED_STAND_INS: &[(&str, &str)] = &[
 /// method's are, then the behaviour runs with them (measured in a 0.747 playing client and a server, alike, two captures of each:
 /// tools/parity/probes/argument_checks_emulated.luau). Sorted by the two names. A host's layer that replaces one takes its calls as
 /// they come.
-pub(crate) const CHECKED_EMULATED: &[(&str, &str)] = &[
+pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("AnimationController", "LoadAnimation"),
     ("AnimationTrack", "AdjustSpeed"), ("AnimationTrack", "AdjustWeight"), ("AnimationTrack", "GetTargetInstance"), ("AnimationTrack", "Play"),
     ("AnimationTrack", "SetTargetInstance"), ("AnimationTrack", "Stop"),
@@ -260,17 +260,17 @@ enum Text {
 }
 
 #[derive(Debug)]
-struct Parameter {
+pub struct Parameter {
     kind: Kind,
     optional: bool,
 }
 
 /// A method's parameters as a client casts them
-pub(crate) struct Signature {
+pub struct Signature {
     pub(super) yields: bool,
     /// What it returns, a word of the table
     pub(super) returns: &'static str,
-    parameters: Box<[Parameter]>,
+    pub parameters: Box<[Parameter]>,
     /// The last parameter stands for any number of arguments
     tuple: bool,
     /// What the run's side does with the calls that pass
@@ -278,7 +278,7 @@ pub(crate) struct Signature {
 }
 
 /// The parameters of method `name` of `class`, declared there or in a superclass; None for a method a game script may not call.
-pub(crate) fn signature(engine: &Engine, class: ClassId, name: NameId) -> Option<Rc<Signature>> {
+pub fn signature(engine: &Engine, class: ClassId, name: NameId) -> Option<Rc<Signature>> {
     let reflection = &engine.reflection;
     let owner = &*reflection.class(reflection.declaring_class(class, name)).name;
     let method = reflection.name(name);
@@ -291,7 +291,7 @@ pub(crate) fn signature(engine: &Engine, class: ClassId, name: NameId) -> Option
 impl Signature {
     /// `text`'s parameters (src/lua/method_arguments.rs), in order, after "yields" for a method that yields: none for a method without
     /// any and for one that checks its arguments its own way.
-    fn parse(engine: &Engine, text: &str) -> Option<Self> {
+    pub fn parse(engine: &Engine, text: &str) -> Option<Self> {
         let mut words = text.split_whitespace().peekable();
         let yields = words.next_if_eq(&"yields").is_some();
         let mut tuple = false;
@@ -609,7 +609,7 @@ fn space(byte: u8) -> bool {
 }
 
 /// How many bytes at `text`'s start C's strtod reads as a number, the space before it included; 0 for none
-pub(crate) fn number_length(text: &[u8]) -> usize {
+pub fn number_length(text: &[u8]) -> usize {
     let mut at = text.iter().position(|&byte| !space(byte)).unwrap_or(text.len());
     if matches!(text.get(at), Some(b'+' | b'-')) {
         at += 1;
@@ -679,7 +679,7 @@ fn whole(engine: &Engine, value: &LuaValue, name: &str) -> Result<(), Flow> {
 
 /// Whether `value`'s typeof is `of`: the common datatypes by their own type (an emulated method's Vector3, Vector2, Color3, CFrame,
 /// UDim2 and Content arguments, in loops that draw or build meshes), anything else by asking typeof, which calls into Luau
-fn is_datatype(engine: &Engine, value: &LuaValue, of: &str) -> bool {
+pub fn is_datatype(engine: &Engine, value: &LuaValue, of: &str) -> bool {
     let quick = match (value, of) {
         (LuaValue::Vector(_), _) => Some(of == "Vector3"),
         (LuaValue::UserData(data), "Vector2") => data.is::<lune::Vector2>().then_some(true),
@@ -704,126 +704,5 @@ fn lua_type(value: &LuaValue) -> &'static str {
         LuaValue::Vector(_) => "vector",
         LuaValue::Integer(_) => "number",
         other => other.type_name(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// src/lua/method_arguments.rs lists every method of data/reflection.json a game script may call, each parameter with the type the
-    /// dump gives it and optional where the dump says so (tools/method-arguments.mjs), every word one the check knows, and the type it
-    /// returns.
-    #[test]
-    fn method_arguments_are_what_the_dump_lists() {
-        let dump: serde_json::Value = serde_json::from_slice(crate::data::REFLECTION).unwrap();
-        let word = |of: &serde_json::Value| {
-            let engine = of["engine"].as_str().unwrap();
-            match (of["enum"].as_str(), of["instance"].as_str()) {
-                (Some(item), _) => format!("Enum.{item}"),
-                (None, Some(class)) if class != "Instance" && class != "Object" => format!("{engine}:{class}"),
-                _ => engine.to_string(),
-            }
-        };
-        let optional = |of: &serde_json::Value| of["script"].as_str().is_some_and(|text| text.ends_with('?'));
-        let mut made = Vec::new();
-        for class in dump["classes"].as_array().unwrap() {
-            for method in class["methods"].as_array().unwrap() {
-                if method["permits"].get("Call").is_none() {
-                    continue;
-                }
-                let words: Vec<(String, bool)> = method["parameters"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|parameter| (word(&parameter["type"]), parameter.get("default").is_some() || optional(&parameter["type"])))
-                    .collect();
-                let of = &method["returns"];
-                let returns = match word(of).as_str() {
-                    "Void" => String::new(),
-                    word => format!("{word}{}", if optional(of) { "?" } else { "" }),
-                };
-                made.push((class["name"].as_str().unwrap().to_string(), method["name"].as_str().unwrap().to_string(), words, returns));
-            }
-        }
-        made.sort();
-        assert_eq!(METHOD_ARGUMENTS.len(), made.len(), "src/lua/method_arguments.rs is stale: run node tools/method-arguments.mjs");
-        let engine = crate::Engine::new(crate::Options::default()).unwrap();
-        for (&(class, method, text, returned), (owner, name, words, returns)) in METHOD_ARGUMENTS.iter().zip(&made) {
-            assert_eq!((class, method, returned), (owner.as_str(), name.as_str(), returns.as_str()), "src/lua/method_arguments.rs is stale: run node tools/method-arguments.mjs");
-            let signature = Signature::parse(&engine, text).unwrap_or_else(|| panic!("{class}.{method}: {text} has a type src/lua/arguments.rs does not know"));
-            let listed: Vec<&str> = text.split_whitespace().filter(|&word| word != "yields").collect();
-            if listed.is_empty() {
-                continue;
-            }
-            assert_eq!(signature.parameters.len(), words.len(), "{class}.{method}");
-            for (listed, (word, optional)) in listed.iter().zip(words) {
-                assert_eq!(listed.trim_end_matches('?'), word, "{class}.{method}");
-                assert!(!optional || listed.ends_with('?'), "{class}.{method}: {word} is optional in the dump");
-            }
-        }
-    }
-
-    /// Every stand-in or emulated method whose arguments are checked is a method the table lists parameters of
-    #[test]
-    fn checked_stand_ins_have_parameters() {
-        assert!(CHECKED_EMULATED.is_sorted(), "CHECKED_EMULATED is looked up by its order");
-        for &(class, method) in CHECKED_STAND_INS.iter().chain(CHECKED_EMULATED) {
-            let at = METHOD_ARGUMENTS.binary_search_by(|&(a, b, ..)| (a, b).cmp(&(class, method))).unwrap_or_else(|_| panic!("{class}.{method} is not listed"));
-            assert!(METHOD_ARGUMENTS[at].2.split_whitespace().any(|word| word != "yields"), "{class}.{method}");
-        }
-    }
-
-    /// A stand-in's check goes with it: a behaviour a host puts in its place takes its calls as they come
-    #[test]
-    fn a_behaviour_in_a_stand_ins_place_is_not_checked() {
-        let engine = crate::Engine::new(crate::Options::default()).unwrap();
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).unwrap();
-        let reflection = engine.reflection.clone();
-        let checked = |class: &str, method: &str| engine.behaviors.borrow().is_checked(&reflection, engine.class_id(class).unwrap(), reflection.name_id(method).unwrap());
-        assert!(checked("UserInputService", "IsKeyDown") && checked("MarketplaceService", "PromptPurchase"));
-        assert!(!checked("Workspace", "Raycast") && !checked("Humanoid", "TakeDamage"));
-        let (class, name) = (engine.class_id("UserInputService").unwrap(), reflection.name_id("IsKeyDown").unwrap());
-        engine.behaviors.borrow_mut().add_method(class, name, Rc::new(|_, _, _, _| Ok(super::super::none())));
-        assert!(!checked("UserInputService", "IsKeyDown"));
-    }
-
-    /// The datatypes [`is_datatype`] knows by their own type are those typeof names so
-    #[test]
-    fn quick_datatypes_are_what_typeof_says() {
-        let engine = crate::Engine::new(crate::Options::default()).unwrap();
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).unwrap();
-        // (a script's environment, which has the datatypes)
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-        };
-        let values: Vec<LuaValue> = lua
-            .load("return Vector3.one, Vector2.one, Color3.new(), CFrame.identity, UDim2.new(), Content.fromUri('rbxassetid://1'), UDim.new(), Vector3int16.new(), Rect.new(), NumberRange.new(1), 5, 'x', {}, Instance.new('Folder')")
-            .set_environment(super::super::modules::environment(&lua, &engine, script).unwrap())
-            .eval::<LuaMultiValue>()
-            .unwrap()
-            .into_iter()
-            .collect();
-        for value in &values {
-            for of in ["Vector3", "Vector2", "Color3", "CFrame", "UDim2", "Content", "UDim", "Vector3int16", "Rect"] {
-                assert_eq!(is_datatype(&engine, value, of), typeof_value(&engine, value) == of, "{} as {of}", typeof_value(&engine, value));
-            }
-        }
-    }
-
-    /// How far C's strtod reads (measured: tools/parity/probes/argument_checks.luau)
-    #[test]
-    fn a_number_is_read_as_strtod_reads_it() {
-        for (text, length) in [
-            ("5", 1), ("-5", 2), ("+5", 2), ("5.", 2), (".5", 2), (".", 0), ("-", 0), ("e5", 0), ("5e", 1), ("5e+", 1), ("5e+3x", 4), ("inf", 3), ("infx", 3),
-            ("Infinity", 8), ("nanx", 3), ("nan(1)", 6), ("nan(", 3), ("0x", 1), ("0xg", 1), ("0x.8", 4), ("0b1", 1), ("5 5", 1), ("x5", 0), (" \t5 ", 3), (" ", 0), ("", 0), ("1_000", 1),
-            ("-0x10", 5), ("0x1p4", 5), ("0x1p", 3), ("0x1P-2z", 6), ("- 5", 0), ("--5", 0),
-        ] {
-            assert_eq!(number_length(text.as_bytes()), length, "{text:?}");
-        }
     }
 }

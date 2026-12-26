@@ -517,7 +517,7 @@ impl Builder {
 
 /// A parameter's place in the arguments
 #[derive(Clone, Debug, PartialEq)]
-enum Param {
+pub enum Param {
     /// `{1}`: the arguments' first (an array's)
     Index(usize),
     /// `{name}`: a dictionary's `name`
@@ -526,7 +526,7 @@ enum Param {
 
 /// How a parameter's value is written (`{1:int}`)
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Format {
+pub enum Format {
     Default,
     Int,
     Fixed,
@@ -561,7 +561,7 @@ impl Format {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Piece {
+pub enum Piece {
     Text(Bytes),
     Param(Param, Format),
 }
@@ -569,7 +569,7 @@ enum Piece {
 /// Why a template does not parse: a client writes the template before some of its messages (`"a{b". Incomplete parameter
 /// token at end of string.`) and not before others
 #[derive(Debug, PartialEq)]
-enum TemplateError {
+pub enum TemplateError {
     Plain(&'static str),
     Quoted(String),
 }
@@ -592,7 +592,7 @@ impl TemplateError {
 }
 
 /// A template's pieces as a client reads it (measured, tools/parity/probes/localization_templates.luau)
-fn parse_template(text: &[u8]) -> Result<Vec<Piece>, TemplateError> {
+pub fn parse_template(text: &[u8]) -> Result<Vec<Piece>, TemplateError> {
     use TemplateError::{Plain, Quoted};
     // (`{}` alone is an empty text; anywhere else it is an empty token: measured, `a{}b` and `{}{1}` are refused)
     if text == b"{}" {
@@ -752,7 +752,7 @@ impl Arguments {
 
 /// A number as C's printf writes it with `precision` decimals (`%.2f`): exact digits, halves to even, and MSVC's `-nan(ind)`
 /// for the NaN a 0/0 makes
-fn fixed(number: f64, precision: usize) -> String {
+pub fn fixed(number: f64, precision: usize) -> String {
     if number.is_nan() {
         let bits = number.to_bits();
         let negative = bits >> 63 == 1;
@@ -1049,7 +1049,7 @@ fn translate_text(state: &mut State, names: &Names, tables: &[InstanceId], text:
 
 /// The `num`, date and time formats (measured on a 0.747 client, tools/parity/probes/localization_formats.luau: a translator's
 /// locale picks one of a few patterns, and every locale it does not know gets the default one)
-mod formats {
+pub mod formats {
     use super::Format;
     use chrono::{Datelike, TimeZone, Timelike};
 
@@ -1915,6 +1915,3 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
 }
 
-#[cfg(test)]
-#[path = "localization_tests.rs"]
-mod tests;

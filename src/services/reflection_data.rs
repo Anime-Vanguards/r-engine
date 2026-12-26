@@ -23,7 +23,7 @@ use serde_json::value::RawValue;
 
 /// The capabilities in the order SecurityCapabilities prints them (src/lua/prelude.luau CapabilityOrder, which a test
 /// compares with this): a set's bit `n` is the `n`th of them.
-pub(crate) const CAPABILITY_ORDER: [&str; 51] = [
+pub const CAPABILITY_ORDER: [&str; 51] = [
     "Plugin", "LocalUser", "WritePlayer", "RobloxScript", "RobloxEngine", "RunClientScript", "RunServerScript", "AccessOutsideWrite",
     "Unassigned", "LoadUnownedAsset", "LoadString", "ScriptGlobals", "CreateInstances", "Basic", "Audio", "DataStore", "Network",
     "Physics", "UI", "CSG", "Chat", "Animation", "AvatarAppearance", "Input", "Environment", "RemoteEvent", "LegacySound",
@@ -34,43 +34,43 @@ pub(crate) const CAPABILITY_ORDER: [&str; 51] = [
 ];
 
 /// A set of capabilities: bit `n` is [`CAPABILITY_ORDER`]'s `n`th.
-pub(crate) type Caps = u64;
+pub type Caps = u64;
 
 /// Unassigned's bit: a requirement never needs it (Debris.MaxItems's Write permit names it and shows whatever the set holds)
 pub(crate) const UNASSIGNED: Caps = 1 << 8;
 
 /// A game script's set (SecurityCapabilities.fromCurrent, the same on a client and a server): RunClientScript to
 /// AvatarBehavior, every capability but the first five and the last four.
-pub(crate) const SCRIPT_CAPS: Caps = ((1 << 47) - 1) & !((1 << 5) - 1);
+pub const SCRIPT_CAPS: Caps = ((1 << 47) - 1) & !((1 << 5) - 1);
 
 /// A plugin's set, what r-engine's edit run context holds: a game script's and Plugin and PluginOrOpenCloud. A plugin's code (Studio 0.748, edit
 /// mode) is refused what needs RobloxScript, RobloxEngine or LocalUser (lua/capabilities.rs). The command bar's identity 4
 /// holds LocalUser too: a playing client's identity-4 job reads DataCost and RobloxLocked, writes Lighting.LightingStyle, and is refused
 /// what needs RobloxScript, RobloxEngine or InternalTest (Roblox 0.747, every property data/capability-properties.rs lists that the
 /// job reaches); SecurityCapabilities.fromCurrent() prints a game script's set at identities 2, 4 and 8 alike.
-pub(crate) const PLUGIN_CAPS: Caps = SCRIPT_CAPS | 1 | (1 << 49);
+pub const PLUGIN_CAPS: Caps = SCRIPT_CAPS | 1 | (1 << 49);
 
 /// The command bar's identity 4, what a harness run at `--identity 4` holds (Options::identity): a plugin's set and LocalUser.
 /// Measured on Roblox 0.747, a playing client and a server: a job at identity 4 writes RunContext and Source
 /// (PluginOrOpenCloud), makes a PluginAction (Plugin) and a DebuggerWatch (LocalUser), and is refused a Breakpoint (RobloxScript)
 /// and a Player (WritePlayer): tools/parity/probes/identity_four.luau, player_new.luau.
-pub(crate) const IDENTITY_4_CAPS: Caps = PLUGIN_CAPS | (1 << 1);
+pub const IDENTITY_4_CAPS: Caps = PLUGIN_CAPS | (1 << 1);
 
 /// Whether `held` holds every capability of `need` (Unassigned is always held)
-pub(crate) fn holds(held: Caps, need: Caps) -> bool {
+pub fn holds(held: Caps, need: Caps) -> bool {
     need & !(held | UNASSIGNED) == 0
 }
 
 /// The capability of `need` that `held` lacks, the first in [`CAPABILITY_ORDER`] when it lacks several (a client's error names one;
 /// which of several is not measured: no permit a game script can reach needs two it lacks); None when it holds them all.
-pub(crate) fn first_lacking(held: Caps, need: Caps) -> Option<&'static str> {
+pub fn first_lacking(held: Caps, need: Caps) -> Option<&'static str> {
     let missing = need & !(held | UNASSIGNED);
     (missing != 0).then(|| CAPABILITY_ORDER[missing.trailing_zeros() as usize])
 }
 
 /// The set a permit's text names ("Basic | UI"; "" none). A name not in [`CAPABILITY_ORDER`] (the set's other names for two,
 /// and anything newer) is read as its alias or left out.
-pub(crate) fn caps_of(text: &str) -> Caps {
+pub fn caps_of(text: &str) -> Caps {
     let mut caps = 0;
     for name in text.split('|').map(str::trim).filter(|name| !name.is_empty()) {
         let name = match name {
@@ -87,7 +87,7 @@ pub(crate) fn caps_of(text: &str) -> Caps {
 
 /// An action a Permits table names
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Action(pub &'static str);
+pub struct Action(pub &'static str);
 
 const ACTIONS: &[&str] = &["New", "GetService", "Read", "Write", "ReadParallel", "WriteParallel", "Call", "CallParallel", "Listen", "ListenParallel"];
 
@@ -96,14 +96,14 @@ fn action(name: &str) -> Option<Action> {
 }
 
 /// A member's or class's permits: each action a script may take and the capabilities it needs
-pub(crate) type Permits = Box<[(Action, Caps)]>;
+pub type Permits = Box<[(Action, Caps)]>;
 
 /// Display data: Category and, when deprecated, DeprecationMessage
 pub(crate) type Display = Box<[(Box<str>, Box<str>)]>;
 
 /// A ReflectionType: the keys its table has
 #[derive(Debug, Default)]
-pub(crate) struct Type {
+pub struct Type {
     pub script: Option<Box<str>>,
     pub engine: Option<Box<str>>,
     pub enum_name: Option<Box<str>>,
@@ -111,7 +111,7 @@ pub(crate) struct Type {
 }
 
 #[derive(Debug)]
-pub(crate) struct Parameter {
+pub struct Parameter {
     pub name: Box<str>,
     pub ty: Type,
     /// Its DefaultValue as the dump encodes it (crate::value::decode_default reads it), when it has one
@@ -119,7 +119,7 @@ pub(crate) struct Parameter {
 }
 
 #[derive(Debug)]
-pub(crate) struct Property {
+pub struct Property {
     pub name: Box<str>,
     pub ty: Type,
     pub serialized: bool,
@@ -132,7 +132,7 @@ pub(crate) struct Property {
 }
 
 #[derive(Debug)]
-pub(crate) struct Method {
+pub struct Method {
     pub name: Box<str>,
     pub returns: Type,
     pub parameters: Box<[Parameter]>,
@@ -145,14 +145,14 @@ pub(crate) struct Method {
 }
 
 #[derive(Debug)]
-pub(crate) struct Event {
+pub struct Event {
     pub name: Box<str>,
     pub parameters: Box<[Parameter]>,
     pub permits: Permits,
     pub display: Display,
 }
 
-pub(crate) struct Class {
+pub struct Class {
     pub name: Box<str>,
     pub superclass: Option<u32>,
     pub serialized: bool,
@@ -177,20 +177,20 @@ pub(crate) struct Class {
 
 /// A class's own members, in the client's order
 #[derive(Debug, Default)]
-pub(crate) struct Members {
+pub struct Members {
     pub properties: Box<[Property]>,
     pub methods: Box<[Method]>,
     pub events: Box<[Event]>,
 }
 
-pub(crate) struct Data {
+pub struct Data {
     /// In name order
     pub classes: Box<[Class]>,
     by_name: FxHashMap<Box<str>, u32>,
 }
 
 impl Data {
-    pub(crate) fn index(&self, name: &str) -> Option<u32> {
+    pub fn index(&self, name: &str) -> Option<u32> {
         self.by_name.get(name).copied()
     }
 
@@ -208,7 +208,7 @@ impl Data {
     }
 
     /// The class's own members (read on first use)
-    pub(crate) fn members(&self, class: u32) -> &Members {
+    pub fn members(&self, class: u32) -> &Members {
         let class = &self.classes[class as usize];
         class.own.get_or_init(|| members_of(class))
     }
@@ -217,7 +217,7 @@ impl Data {
 static DATA: OnceLock<Data> = OnceLock::new();
 
 /// The classes, read on first use (a few milliseconds; their members wait for a query that needs them).
-pub(crate) fn data() -> &'static Data {
+pub fn data() -> &'static Data {
     DATA.get_or_init(|| build(crate::data::REFLECTION, crate::data::REFLECTION_SECURITY))
 }
 
@@ -568,65 +568,4 @@ pub(crate) fn build(dump: &'static [u8], security: &'static [u8]) -> Data {
         .map(|(entry, subclasses)| Class { subclasses: subclasses.into_boxed_slice(), ..entry.class })
         .collect();
     Data { classes, by_name }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A plugin's set is a game script's with Plugin and PluginOrOpenCloud; a lacking capability is named by the first missing one.
-    #[test]
-    fn a_plugins_capabilities_and_the_one_a_set_lacks() {
-        assert_eq!(PLUGIN_CAPS, SCRIPT_CAPS | caps_of("Plugin | PluginOrOpenCloud"));
-        assert_eq!(IDENTITY_4_CAPS, PLUGIN_CAPS | caps_of("LocalUser"));
-        assert_eq!(first_lacking(IDENTITY_4_CAPS, caps_of("WritePlayer")), Some("WritePlayer"));
-        assert_eq!(first_lacking(SCRIPT_CAPS, caps_of("RobloxScript | AvatarAppearance")), Some("RobloxScript"));
-        assert_eq!(first_lacking(SCRIPT_CAPS, caps_of("Basic | PluginOrOpenCloud")), Some("PluginOrOpenCloud"));
-        assert_eq!(first_lacking(PLUGIN_CAPS, caps_of("Basic | PluginOrOpenCloud")), None);
-        assert_eq!(first_lacking(SCRIPT_CAPS, caps_of("RobloxScript | InternalTest")), Some("RobloxScript"));
-        assert_eq!(first_lacking(SCRIPT_CAPS, caps_of("")), None);
-        assert_eq!(first_lacking(SCRIPT_CAPS, caps_of("Unassigned")), None);
-    }
-
-    /// A game script's view of the data (its own set, no Security filter) is data/reflection.json, member for member and permit
-    /// for permit: the hidden members data/reflection-security.json adds go in their places without moving another, and the
-    /// counts are a 0.751 client's (666 classes listed, 969 with every capability, 677 whose members a game script may query).
-    #[test]
-    fn a_game_scripts_view_of_the_data_is_the_dump() {
-        let data = data();
-        let dump: serde_json::Value = serde_json::from_slice(crate::data::REFLECTION).unwrap();
-        let shown = |permits: &Permits| -> Vec<(String, Caps)> {
-            let mut list: Vec<(String, Caps)> = permits.iter().filter(|(_, caps)| holds(SCRIPT_CAPS, *caps)).map(|(action, caps)| (action.0.to_string(), *caps)).collect();
-            list.sort();
-            list
-        };
-        let dumped = |permits: &serde_json::Value| -> Vec<(String, Caps)> {
-            let mut list: Vec<(String, Caps)> = permits.as_object().map(|map| map.iter().map(|(action, text)| (action.clone(), caps_of(text.as_str().unwrap()))).collect()).unwrap_or_default();
-            list.sort();
-            list
-        };
-        for class in dump["classes"].as_array().unwrap() {
-            let name = class["name"].as_str().unwrap();
-            let ours = &data.classes[data.index(name).unwrap() as usize];
-            assert!(ours.listed && holds(SCRIPT_CAPS, ours.list) && holds(SCRIPT_CAPS, ours.members), "{name}");
-            let own = data.members(data.index(name).unwrap());
-            let properties: Vec<&Property> = own.properties.iter().filter(|property| holds(SCRIPT_CAPS, property.visible)).collect();
-            let names: Vec<&str> = class["properties"].as_array().unwrap().iter().map(|property| property["name"].as_str().unwrap()).collect();
-            assert_eq!(properties.iter().map(|property| &*property.name).collect::<Vec<_>>(), names, "{name}");
-            for (property, file) in properties.iter().zip(class["properties"].as_array().unwrap()) {
-                assert_eq!(shown(&property.permits), dumped(&file["permits"]), "{name}.{}", property.name);
-            }
-            for (kind, list) in [("methods", own.methods.iter().map(|m| (&*m.name, &m.permits)).collect::<Vec<_>>()), ("events", own.events.iter().map(|e| (&*e.name, &e.permits)).collect())] {
-                let file = class[kind].as_array().unwrap();
-                assert_eq!(list.iter().map(|(name, _)| *name).collect::<Vec<_>>(), file.iter().map(|m| m["name"].as_str().unwrap()).collect::<Vec<_>>(), "{name}.{kind}");
-                for ((member, permits), file) in list.iter().zip(file) {
-                    assert_eq!(shown(permits), dumped(&file["permits"]), "{name}.{member}");
-                }
-            }
-        }
-        let all = (1u64 << CAPABILITY_ORDER.len()) - 1;
-        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(SCRIPT_CAPS, class.list)).count(), 666);
-        assert_eq!(data.classes.iter().filter(|class| class.listed && holds(all, class.list)).count(), 969);
-        assert_eq!(data.classes.iter().filter(|class| class.answers && holds(SCRIPT_CAPS, class.members)).count(), 677);
-    }
 }

@@ -55,12 +55,12 @@ pub(crate) fn sync_rule<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Option<Arc
 
 /// A glob as a mount meets it below one folder
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct IgnoreRule {
-    glob: Arc<Glob>,
+pub struct IgnoreRule {
+    pub glob: Arc<Glob>,
     /// The folder's path on disk, `/`-separated
-    root: String,
+    pub root: String,
     /// The folder's path from the project file's folder on, up to the separator before a name: "", "src/", "../shared/"
-    prefix: String,
+    pub prefix: String,
 }
 
 impl IgnoreRule {
@@ -75,13 +75,13 @@ impl IgnoreRule {
     }
 
     /// The rule of `glob` in the folder of its project file
-    pub(crate) fn of_project(glob: Arc<Glob>, folder: &str) -> IgnoreRule {
+    pub fn of_project(glob: Arc<Glob>, folder: &str) -> IgnoreRule {
         IgnoreRule { glob, root: folder.to_string(), prefix: String::new() }
     }
 
     /// The rule of `glob`, whose project file's folder is `base`, below the folder Rojo reaches as `folder` (the project files'
     /// own spelling); None below a folder whose path does not start with `base`
-    pub(crate) fn spelled(glob: Arc<Glob>, base: &Path, folder: &Path) -> Option<IgnoreRule> {
+    pub fn spelled(glob: Arc<Glob>, base: &Path, folder: &Path) -> Option<IgnoreRule> {
         let entry = folder.join("x");
         let prefix = up_to_name(entry.strip_prefix(base).ok()?);
         Some(IgnoreRule { glob, root: String::new(), prefix })
@@ -94,7 +94,7 @@ impl IgnoreRule {
     }
 
     /// The path of `directory` from the project file's folder on, as [`IgnoreRule::prefix`] spells it
-    fn prefix_of(&self, directory: &str) -> Option<String> {
+    pub fn prefix_of(&self, directory: &str) -> Option<String> {
         match directory.strip_prefix(self.root.as_str())? {
             "" => Some(self.prefix.clone()),
             rest => rest.strip_prefix('/').map(|rest| format!("{}{rest}/", self.prefix)),
@@ -103,7 +103,7 @@ impl IgnoreRule {
 }
 
 /// `rules` as they are below folder `target`, which a project file in `folder` reaches by the relative `$path` `path`
-pub(crate) fn along(rules: &[IgnoreRule], folder: &str, path: &Path, target: &str) -> Rc<[IgnoreRule]> {
+pub fn along(rules: &[IgnoreRule], folder: &str, path: &Path, target: &str) -> Rc<[IgnoreRule]> {
     rules
         .iter()
         .filter_map(|rule| {
@@ -150,7 +150,7 @@ impl<'a> LeftOut<'a> {
 /// any bytes (`/` too), `**` between separators (`a/**/b`, `**/b`) any folders, `/**` at the end what is below, `[a-c]` and
 /// `[!a-c]` (`[^a-c]`) one byte, `{a,b}` either. On Windows `\` is `/`; elsewhere it escapes the character after it.
 #[derive(Clone, Debug)]
-pub(crate) struct Glob {
+pub struct Glob {
     pattern: String,
     steps: Vec<Step>,
     pub(crate) sync: Option<Box<SyncRule>>,
@@ -192,7 +192,7 @@ enum Part {
 
 impl Glob {
     /// Why globset refuses the pattern, in its words
-    pub(crate) fn new(pattern: &str) -> Result<Glob, String> {
+    pub fn new(pattern: &str) -> Result<Glob, String> {
         let mut parser = Parser { open: vec![Vec::new()], chars: pattern.chars().peekable(), last: None, before: None };
         parser.parse()?;
         let parts = match parser.open.len() {
@@ -209,7 +209,7 @@ impl Glob {
     }
 
     /// Whether the glob matches the whole `path` (every step it can be at is followed at once: no backtracking)
-    pub(crate) fn matches(&self, path: &[u8]) -> bool {
+    pub fn matches(&self, path: &[u8]) -> bool {
         let end = self.steps.len();
         let (mut now, mut next) = (Vec::new(), Vec::new());
         let mut seen = vec![usize::MAX; end + 1];
@@ -439,70 +439,5 @@ impl Parser<'_> {
         }
         self.push(Part::Class { negated, ranges });
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// (globset 0.4.14's own answers, taken on Windows and Linux; a difference of 40 million random patterns and paths is none)
-    #[test]
-    fn globs_match_as_globset_matches_them() {
-        let matches = |pattern: &str, path: &str| Glob::new(pattern).unwrap().matches(path.as_bytes());
-        for (pattern, yes, no) in [
-            ("**/*.spec.luau", &["a.spec.luau", "src/a.spec.luau", "a/b/.spec.luau"][..], &["a.luau", "a.spec.luaux"][..]),
-            ("*.luau", &["a.luau", "src/a.luau"], &["a.lua"]),
-            ("src/?.luau", &["src/a.luau", "src//.luau"], &["src/ab.luau", "src/é.luau"]),
-            ("src/dir", &["src/dir"], &["src/dir/a", "src/dirs", "x/src/dir"]),
-            ("src/dir/**", &["src/dir/a", "src/dir/a/b", "src/dir/"], &["src/dir", "src/dirs/a"]),
-            ("**/dir/**", &["dir/a", "x/dir/a/b"], &["dir", "x/dir"]),
-            ("a/**/b", &["a/b", "a/x/b", "a/x/y/b"], &["ab", "a/xb"]),
-            ("**", &["", "a", "a/b"], &[]),
-            ("a**b", &["ab", "a/x/b"], &["a/x"]),
-            ("**a", &["a", "x/a", "xa"], &["ab"]),
-            ("[!a-c]x", &["dx", "/x"], &["ax", "bx"]),
-            ("[]a-]x", &["]x", "ax", "-x"], &["bx"]),
-            ("[é]", &[], &["é", "e"]),
-            ("[é][é]", &["é"], &["e"]),
-            ("{a,b}.*", &["a.json", "b."], &["c.json", "a"]),
-            ("a{,b}", &["ab"], &["a"]),
-            ("a{}b", &["ab"], &["a{}b"]),
-            ("a}b,c", &["ab,c"], &["a}b,c"]),
-            ("{x/**,**/y}", &["x/a", "y", "q/y"], &["x"]),
-            ("***/a", &["xx/a", "/a"], &["a"]),
-            ("a/**/**/b", &["a/b", "a/x/b"], &[]),
-            ("", &[""], &["a"]),
-        ] {
-            yes.iter().for_each(|path| assert!(matches(pattern, path), "{pattern} {path}"));
-            no.iter().for_each(|path| assert!(!matches(pattern, path), "{pattern} {path}"));
-        }
-        assert_eq!(matches("src\\*.luau", "src/a.luau"), cfg!(windows));
-        assert_eq!(matches("a\\*", "a*"), cfg!(not(windows)));
-        let refused = |pattern: &str| Glob::new(pattern).unwrap_err();
-        assert_eq!(refused("src/[a"), "unclosed character class; missing ']'");
-        assert_eq!(refused("[z-a]"), "invalid range; 'z' > 'a'");
-        assert_eq!(refused("{a,b"), "unclosed alternate group; missing '}' (maybe escape '{' with '[{]'?)");
-        assert_eq!(refused("{a,{b,c}}"), "nested alternate groups are not allowed");
-    }
-
-    /// A rule's paths are spelled as the `$path`s that lead there spell them
-    #[test]
-    fn rules_follow_the_paths_spelling() {
-        let glob = || Arc::new(Glob::new("**").unwrap());
-        let prefix = |base: &str, folder: &str| IgnoreRule::spelled(glob(), Path::new(base), Path::new(folder)).map(|rule| rule.prefix);
-        assert_eq!(prefix("/p", "/p/src").as_deref(), Some("src/"));
-        assert_eq!(prefix("/p", "/p/./src/").as_deref(), Some("src/"));
-        assert_eq!(prefix("/p", "/p/src/./lib").as_deref(), Some("src/./lib/"));
-        assert_eq!(prefix("/p", "/p/../shared").as_deref(), Some("../shared/"));
-        assert_eq!(prefix("/p", "/p/.").as_deref(), Some(""));
-        assert_eq!(prefix("/p", "/shared"), None);
-        let rule = IgnoreRule { glob: glob(), root: "C:/g/src".into(), prefix: "src/".into() };
-        assert_eq!(rule.prefix_of("C:/g/src/a/b").as_deref(), Some("src/a/b/"));
-        assert_eq!(rule.prefix_of("C:/g/src").as_deref(), Some("src/"));
-        assert_eq!(rule.prefix_of("C:/g/srcs"), None);
-        let moved = along(&[rule, IgnoreRule::of_project(glob(), "C:/g/src/pkg")], "C:/g/src/pkg", Path::new("./lib"), "C:/g/src/pkg/lib");
-        assert_eq!(moved.iter().map(|rule| rule.prefix.as_str()).collect::<Vec<_>>(), ["src/pkg/./lib/", "lib/"]);
-        assert!(moved.iter().all(|rule| rule.root == "C:/g/src/pkg/lib"));
     }
 }

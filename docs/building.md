@@ -73,9 +73,11 @@ cargo test --release         # Runs engine, VM, and process-guard tests
 cargo test --profile iter <name>  # Quicker test iteration: release semantics, own crates at opt-level 1
 ```
 
+The library is compiled once, for the program and for its tests, which are crates of their own: `crates/tests_*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
+
 For a change to curve keys, rotations or clip sampling, run `cargo test --profile iter --locked -p r-engine-test-animation --lib animation::`.
 This optional target compiles the engine's math files directly with `glam`. The engine runs the same tests along with its loading, scripting and playback checks.
-Use `cargo test --profile iter --locked -p r-engine --lib animation::` for those checks. The release suite remains unchanged.
+Use `cargo test --profile iter --locked -p r-engine-tests-sim -p r-engine-tests-in-world animation::` for those checks. The release suite remains unchanged.
 
 The patched Luau VM (`vendor/luau0-src`), `vendor/mlua-sys`, and Lune's Roblox datatypes (`vendor/lune-roblox`, `vendor/lune-utils`) are vendored in-tree from pinned upstream archives plus `patches/`. Never edit `vendor/` directly; edit `patches/` and run `node tools/vendor.mjs` (verify with `node tools/vendor.mjs --check`). The archives are downloaded into `.cache/vendor/` and checked against their SHA-256; a download that fails on the network or with HTTP 5xx or 429 is tried again after 2, 4 and 8 s, while any other HTTP error and a checksum mismatch fail at once.
 

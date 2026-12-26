@@ -626,20 +626,20 @@ fn meets(solid: &Solid, lo: Vec3, hi: Vec3) -> bool {
 }
 
 /// Whether the world's index holds what a walk of its world finds (tests; world/broadphase.rs check_world)
-#[cfg(test)]
-pub(crate) fn index_matches_a_walk(engine: &Engine) -> Result<(), String> {
+#[doc(hidden)]
+pub fn index_matches_a_walk(engine: &Engine) -> Result<(), String> {
     broadphase::check_world(engine, engine.world().workspace)
 }
 
 /// [`index_matches_a_walk`] for the WorldModel `model`'s own index (tests)
-#[cfg(test)]
-pub(crate) fn model_index_matches_a_walk(engine: &Engine, model: InstanceId) -> Result<(), String> {
+#[doc(hidden)]
+pub fn model_index_matches_a_walk(engine: &Engine, model: InstanceId) -> Result<(), String> {
     broadphase::check_world(engine, model)
 }
 
 /// How many parts the Workspace's index holds (tests)
-#[cfg(test)]
-pub(crate) fn index_len(engine: &Engine) -> usize {
+#[doc(hidden)]
+pub fn index_len(engine: &Engine) -> usize {
     let workspace = engine.world().workspace;
     let world = engine.state.borrow().spatial.world(workspace);
     world.map_or(0, |world| broadphase::held(&engine.state.borrow(), world))

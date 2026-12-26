@@ -36,7 +36,7 @@ use crate::{
 /// The device facts a query compares (the run's client profile, else the properties' defaults: a server's KeyboardAndMouse, Medium,
 /// false, Small; a playing desktop client's display is Medium, client_profile.rs viewport_display_size)
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Device {
+pub struct Device {
     pub input: Option<EnumItemId>,
     pub text_size: Option<EnumItemId>,
     pub reduced_motion: bool,
@@ -112,7 +112,7 @@ struct Held {
 
 /// What the pass keeps of the queries ([`super::Styles::queries`])
 #[derive(Default)]
-pub(crate) struct Queries {
+pub struct Queries {
     /// A StyleQuery exists (the dom's count, at the last pass): the hooks note changes only then
     pub live: bool,
     /// Check every query (the first pass with one; a copy made in place, loopback's; new unindexed queries)
@@ -120,9 +120,9 @@ pub(crate) struct Queries {
     /// Queries to check
     pub dirty: FxHashSet<InstanceId>,
     /// Live StyleQuery instances currently accounted for in `ancestors`
-    pub(crate) counted: FxHashSet<InstanceId>,
+    pub counted: FxHashSet<InstanceId>,
     /// Strict ancestors of indexed StyleQuery instances -> number of indexed StyleQuery descendants under them
-    pub(crate) ancestors: FxHashMap<InstanceId, u32>,
+    pub ancestors: FxHashMap<InstanceId, u32>,
     /// Dense slot bitset mirroring `ancestors` so unrelated reparents skip hashing in O(1)
     ancestor_bits: Vec<u64>,
     held: FxHashMap<InstanceId, Held>,

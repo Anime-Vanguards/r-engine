@@ -3431,12 +3431,11 @@ pub fn stats(engine: &Engine) -> (usize, usize, usize) {
 #[inline(always)]
 #[allow(unused_variables)]
 pub(crate) unsafe fn stack_checked<R>(state: *mut mlua::ffi::lua_State, pushed: c_int, body: impl FnOnce() -> R) -> R {
-    #[cfg(any(debug_assertions, test))]
+    let checked = cfg!(debug_assertions) || crate::testing::on();
     // SAFETY: the caller's
-    let expected = unsafe { mlua::ffi::lua_gettop(state) } + pushed;
+    let expected = if checked { unsafe { mlua::ffi::lua_gettop(state) + pushed } } else { 0 };
     let result = body();
-    #[cfg(any(debug_assertions, test))]
-    {
+    if checked {
         // SAFETY: the caller's
         let top = unsafe { mlua::ffi::lua_gettop(state) };
         assert_eq!(top, expected, "a Luau C-API helper left the stack at {top} slots, its contract says {expected}");

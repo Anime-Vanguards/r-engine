@@ -8,7 +8,7 @@ use rustc_hash::FxHashMap;
 use super::{Bounds, Moments, Piece};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
-pub(crate) enum Fidelity { Box, Hull, Default, Precise }
+pub enum Fidelity { Box, Hull, Default, Precise }
 
 /// [`Created::parts`]
 #[derive(Clone, Debug)]
@@ -20,7 +20,7 @@ pub(crate) struct CreatedParts {
     fidelity: Fidelity,
 }
 
-pub(super) struct Created {
+pub struct Created {
     points: Vec<Vec3>,
     faces: Vec<[usize; 3]>,
     min: Vec3,
@@ -47,7 +47,7 @@ fn root(parents: &mut [usize], mut at: usize) -> usize {
 }
 
 impl Created {
-    pub(super) fn fidelity_name(&self) -> &'static str {
+    pub fn fidelity_name(&self) -> &'static str {
         match self.fidelity {
             Fidelity::Box if !self.offset_box() => "Box",
             Fidelity::Box | Fidelity::Hull => "Hull",
@@ -56,7 +56,7 @@ impl Created {
         }
     }
 
-    pub(super) fn new(triangles: impl Iterator<Item = [Vec3; 3]>, fidelity: Fidelity) -> Self {
+    pub fn new(triangles: impl Iterator<Item = [Vec3; 3]>, fidelity: Fidelity) -> Self {
         let mut points = Vec::new();
         let mut distinct = FxHashMap::default();
         let faces = triangles.filter(|face| face.iter().all(|p| p.is_finite())).map(|face| face.map(|p| {
@@ -93,7 +93,7 @@ impl Created {
         (0..3).find(|&i| extent[i] == 0.0 && extent[(i + 1) % 3] > 0.0 && extent[(i + 2) % 3] > 0.0)
     }
 
-    pub(super) fn collision_bounds(&self) -> Option<Bounds> {
+    pub fn collision_bounds(&self) -> Option<Bounds> {
         if self.points.is_empty() { return None; }
         if matches!(self.fidelity, Fidelity::Box) && !self.offset_box() { return Some(Bounds::Part); }
         if matches!(self.fidelity, Fidelity::Hull) && let Some(i) = self.thin_axis() {
@@ -137,7 +137,7 @@ impl Created {
         })
     }
 
-    pub(super) fn moments(&self) -> Option<Moments> {
+    pub fn moments(&self) -> Option<Moments> {
         let origin = self.points.first()?.as_dvec3();
         let (mut volume, mut first, mut second) = (0.0, DVec3::ZERO, DMat3::ZERO);
         let outer = |v: DVec3| DMat3::from_cols(v * v.x, v * v.y, v * v.z);
@@ -177,7 +177,7 @@ impl Created {
         })
     }
 
-    pub(super) fn pieces(&self) -> Option<Rc<[Piece]>> {
+    pub fn pieces(&self) -> Option<Rc<[Piece]>> {
         if (matches!(self.fidelity, Fidelity::Box) && self.offset_box())
             || (matches!(self.fidelity, Fidelity::Hull) && self.thin_axis().is_some()) {
             let Bounds::Local { min, max } = self.collision_bounds()? else { return None; };

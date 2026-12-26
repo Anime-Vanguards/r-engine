@@ -13,6 +13,9 @@
 //! installed at Engine.Start) and [`Extension`]s (per-engine state of its own): r-interface
 //! adds GUI layout, text measurement, input and the scene export this way. `docs/engine.md` is the
 //! contract; docs/api.md the API in brief.
+// Its tests are crates of their own (crates/tests_*). `cargo test <name>` and `--all-targets` build a test program of the
+// library whatever Cargo.toml says: this leaves it empty, so nothing here is compiled a second time.
+#![cfg(not(test))]
 
 pub mod alloc;
 pub mod animation;
@@ -40,7 +43,7 @@ pub mod lune_run;
 pub mod luau_profile;
 pub mod loopback;
 pub mod meshes;
-mod meshes_collision;
+pub mod meshes_collision;
 pub mod lune_json;
 pub mod microprofile;
 pub mod mount;
@@ -63,8 +66,10 @@ pub mod sound_length;
 pub mod sound_wave;
 pub mod video_info;
 pub mod styles;
-pub(crate) mod sort;
+pub mod sort;
 pub mod text_measure;
+#[doc(hidden)]
+pub mod testing;
 pub mod timing;
 pub mod trace;
 pub mod value;
@@ -72,68 +77,6 @@ pub mod vm_assert;
 pub mod watchdog;
 pub mod world;
 
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod dom_migration_tests;
-#[cfg(test)]
-mod path2d_tests;
-#[cfg(test)]
-mod scheduler_tests;
-#[cfg(test)]
-mod fetches_tests;
-#[cfg(test)]
-mod advance_tests;
-#[cfg(test)]
-mod server_tests;
-#[cfg(test)]
-mod write_price_tests;
-#[cfg(test)]
-mod engine_function_tests;
-#[cfg(test)]
-mod documented_tests;
-#[cfg(test)]
-mod client_rules_tests;
-#[cfg(test)]
-mod service_rules_tests;
-#[cfg(test)]
-mod engine_thread_tests;
-#[cfg(test)]
-mod client_profile_script_tests;
-#[cfg(test)]
-mod request_tests;
-#[cfg(test)]
-mod loopback_tests;
-#[cfg(test)]
-mod player_scripts_tests;
-#[cfg(test)]
-mod loopback_session_tests;
-#[cfg(test)]
-mod loopback_camera_tests;
-#[cfg(test)]
-mod loopback_touch_tests;
-#[cfg(test)]
-mod teams_tests;
-#[cfg(test)]
-mod loading_tests;
-#[cfg(test)]
-mod layer_tests;
-#[cfg(test)]
-mod script_env_tests;
-#[cfg(test)]
-mod script_start_tests;
-#[cfg(test)]
-mod rojo_tests;
-#[cfg(test)]
-mod unemulated_tests;
-#[cfg(test)]
-mod luau_profile_tests;
-#[cfg(test)]
-mod profiler_tests;
-#[cfg(test)]
-mod profiler_prices_tests;
-#[cfg(test)]
-mod profiler_vm_tests;
 
 use std::{
     any::Any,
@@ -561,7 +504,7 @@ pub(crate) fn standalone_sources() -> Option<&'static [PathBuf]> {
 }
 
 /// Removes a Windows `\\?\` verbatim prefix (except `\\?\UNC\...`) so paths display and compare cleanly.
-pub(crate) fn strip_verbatim(path: PathBuf) -> PathBuf {
+pub fn strip_verbatim(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy();
     match text.strip_prefix(r"\\?\") {
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
@@ -590,7 +533,7 @@ fn normalize_lexical(path: &Path) -> PathBuf {
     out
 }
 
-fn clean_path(path: &Path) -> PathBuf {
+pub fn clean_path(path: &Path) -> PathBuf {
     if path.as_os_str().is_empty() {
         return PathBuf::new();
     }
@@ -606,7 +549,7 @@ pub(crate) fn unresolved_exe(current_exe: &Path) -> Option<PathBuf> {
     unresolved_exe_from(arg0.as_deref(), current_exe, path_env.as_deref())
 }
 
-fn unresolved_exe_from(arg0: Option<&std::ffi::OsStr>, current_exe: &Path, path_env: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
+pub fn unresolved_exe_from(arg0: Option<&std::ffi::OsStr>, current_exe: &Path, path_env: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
     let arg0 = Path::new(arg0?);
     if arg0.as_os_str().is_empty() {
         return None;
@@ -682,7 +625,7 @@ pub(crate) fn exe_candidates(exe: &Path) -> Vec<PathBuf> {
 /// Candidate executable paths for a given `--source` / binary path: the normalized path itself first,
 /// then its canonical target when it differs (for example `~/.local/bin/r-engine` symlinked to
 /// `<checkout>/target/release/r-engine`).
-fn source_candidates(source: &Path) -> Vec<PathBuf> {
+pub fn source_candidates(source: &Path) -> Vec<PathBuf> {
     if source.as_os_str().is_empty() {
         return Vec::new();
     }
@@ -706,7 +649,7 @@ pub(crate) fn service_source(exe: &Path) -> PathBuf {
     service_source_from(arg0.as_deref(), exe, path_env.as_deref())
 }
 
-fn service_source_from(arg0: Option<&std::ffi::OsStr>, exe: &Path, path_env: Option<&std::ffi::OsStr>) -> PathBuf {
+pub fn service_source_from(arg0: Option<&std::ffi::OsStr>, exe: &Path, path_env: Option<&std::ffi::OsStr>) -> PathBuf {
     let candidates = exe_candidates_from(arg0, exe, path_env);
     candidates
         .iter()
@@ -766,7 +709,7 @@ pub fn checkout_of(exe: &Path) -> Option<PathBuf> {
 
 /// r-engine's own checkout, which also needs r-engine's manifest beside the lockfile: an installed r-engine can sit under any Cargo
 /// project, and its defaults and the copies it runs as a service must not take that project for a checkout.
-pub(crate) fn r_engine_checkout_of(exe: &Path) -> Option<PathBuf> {
+pub fn r_engine_checkout_of(exe: &Path) -> Option<PathBuf> {
     checkout_matching(exe, is_r_engine_checkout)
 }
 
@@ -830,7 +773,7 @@ static STARTER_REPO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// The checkout [`default_repo`] found above the executable, looked up once.
 static DEFAULT_REPO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 struct Standalone {
-    state: std::sync::OnceLock<PathBuf>,
+    pub state: std::sync::OnceLock<PathBuf>,
     sources: Vec<PathBuf>,
 }
 
@@ -863,7 +806,7 @@ pub(crate) fn try_state_dir(repo: &Path) -> Result<PathBuf, String> {
 /// worker the same path: the service key includes that string. Unix absolute() leaves
 /// ".." in place. Resolve through the last one (a link's parent can be elsewhere),
 /// leaving the rest as given: the cache itself need not exist yet.
-fn absolute_state_dir(dir: PathBuf) -> Result<PathBuf, String> {
+pub fn absolute_state_dir(dir: PathBuf) -> Result<PathBuf, String> {
     let absolute = std::path::absolute(dir).map_err(|error| error.to_string())?;
     #[cfg(unix)]
     if let Some(parent) = absolute.ancestors().find(|path| path.ends_with(".."))
@@ -880,7 +823,7 @@ fn absolute_state_dir(dir: PathBuf) -> Result<PathBuf, String> {
 /// A service normalizes its environment (relative paths become absolute) and moves into its state dir. Looking the
 /// folder up again after that could pick another one, for example a relative `XDG_CACHE_HOME` that was ignored before,
 /// so the first successful answer is pinned. A failed lookup pins nothing: a stateless command still needs no cache.
-fn resolve_standalone_state(state: &std::sync::OnceLock<PathBuf>, os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<PathBuf, String> {
+pub fn resolve_standalone_state(state: &std::sync::OnceLock<PathBuf>, os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     if let Some(pinned) = state.get() {
         return Ok(pinned.clone());
     }
@@ -922,7 +865,7 @@ fn state_override(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Pa
 
 /// The standalone cache for `os` and the environment `var` reads, so tests can try every platform
 /// without touching the real per-user folders. A job's input repo never chooses its cache.
-fn standalone_state_dir(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<PathBuf, String> {
+pub fn standalone_state_dir(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     if let Some(dir) = state_override(&var) {
         return Ok(dir);
     }
@@ -1013,8 +956,8 @@ pub struct State {
     /// Free fall: the unanchored parts in the Workspace and their velocities (world::gravity)
     pub gravity: world::gravity::Gravity,
     pub(crate) ownership: world::ownership::Ownership,
-    pub(crate) physics: Option<Box<world::physics::Physics>>,
-    pub(crate) mesh_collision: Option<Box<meshes_collision::Meshes>>,
+    pub physics: Option<Box<world::physics::Physics>>,
+    pub mesh_collision: Option<Box<meshes_collision::Meshes>>,
     /// What cameras hold beyond their properties: SetRoll's rolls (world::camera)
     pub cameras: world::camera::Cameras,
     /// The Humanoids' state machines and walks (world::humanoid)
@@ -1066,11 +1009,11 @@ pub struct State {
     /// The scripts a running game starts and stops (scripts.rs)
     pub scripts: scripts::Scripts,
     /// What the engine keeps of styles beside the style instances' own values: their lists' order (styles/mod.rs)
-    pub(crate) styles: styles::Styles,
+    pub styles: styles::Styles,
 }
 
 /// The name of no property: what a lookup of a name the reflection database does not have is kept as.
-const EMPTY_PROPERTY_NAME: u32 = u32::MAX;
+pub const EMPTY_PROPERTY_NAME: u32 = u32::MAX;
 
 /// Which of the named property hooks watch each property, a bit each. It holds every name that is registered, so a hook never runs for
 /// a property it did not name.
@@ -1108,7 +1051,7 @@ impl HookTable {
 
 /// What a property hook reacts to ([`Hooks::watch`]).
 #[derive(Clone, Copy)]
-pub(crate) struct Watch<'a> {
+pub struct Watch<'a> {
     names: Option<&'a [NameId]>,
     part_motion: bool,
 }
@@ -1120,18 +1063,18 @@ impl<'a> Watch<'a> {
     }
 
     /// Changes of every property.
-    pub(crate) fn everything() -> Self {
+    pub fn everything() -> Self {
         Watch { names: None, part_motion: true }
     }
 
     /// The hook has no use for the pose and velocities physics writes back to a part, so that write may leave it out. A script's write
     /// of the same property always reaches it.
-    pub(crate) fn without_part_motion(self) -> Self {
+    pub fn without_part_motion(self) -> Self {
         Watch { part_motion: false, ..self }
     }
 }
 
-type PropertyHook = Box<dyn Fn(&mut State, InstanceId, NameId)>;
+pub type PropertyHook = Box<dyn Fn(&mut State, InstanceId, NameId)>;
 type AttributeHook = Box<dyn Fn(&mut State, InstanceId, &str)>;
 type ChildAddedHook = Box<dyn Fn(&mut State, &Hooks, InstanceId, Option<InstanceId>, InstanceId)>;
 type ParentHook = Box<dyn Fn(&mut State, InstanceId, Option<InstanceId>, Option<InstanceId>)>;
@@ -1139,7 +1082,7 @@ type InstanceHook = Box<dyn Fn(&mut State, InstanceId)>;
 type WorldEventHook = Box<dyn Fn(&mut State, &world::WorldEvent)>;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum MotionHooks {
+pub enum MotionHooks {
     All,
     Filtered,
     Check,
@@ -1151,7 +1094,7 @@ pub struct Hooks {
     property_named: Vec<PropertyHook>,
     property_table: HookTable,
     /// Bit(s) of the named hooks that have no use for a part's motion ([`Watch::without_part_motion`]).
-    no_motion_bit: u64,
+    pub no_motion_bit: u64,
     /// The places in [`Self::property_changed`] of the hooks that have none.
     no_motion_observers: Vec<usize>,
     /// Bit(s) of the named hooks that only run while `state.styles.any_live() && !state.styled_write`.
@@ -1215,7 +1158,7 @@ impl Default for Hooks {
 
 impl Hooks {
     /// Adds a property hook: it runs for what `watch` names and nothing else, in registration order.
-    pub(crate) fn watch(&mut self, watch: Watch, hook: PropertyHook) {
+    pub fn watch(&mut self, watch: Watch, hook: PropertyHook) {
         match watch.names {
             Some(names) if self.property_changed.is_empty() => {
                 assert!(self.property_named.len() < u64::BITS as usize, "more named property hooks than a mask has bits");
@@ -1246,23 +1189,23 @@ impl Hooks {
     }
 
     /// [`Self::watch`] of these properties.
-    pub(crate) fn add_property_hook_for(&mut self, names: &[NameId], hook: PropertyHook) {
+    pub fn add_property_hook_for(&mut self, names: &[NameId], hook: PropertyHook) {
         self.watch(Watch::names(names), hook);
     }
 
     /// [`Self::watch`] of these properties by a hook with no use for a part's motion.
-    pub(crate) fn add_non_motion_hook(&mut self, names: &[NameId], hook: PropertyHook) {
+    pub fn add_non_motion_hook(&mut self, names: &[NameId], hook: PropertyHook) {
         self.watch(Watch::names(names).without_part_motion(), hook);
     }
 
     /// Whether no hook has a use for a part's motion as physics writes it back, so gravity::Publication can leave its notifications out.
-    pub(crate) fn motion_is_unobserved(&self, state: &State, names: [NameId; 5]) -> bool {
+    pub fn motion_is_unobserved(&self, state: &State, names: [NameId; 5]) -> bool {
         self.no_motion_observers.len() == self.property_changed.len()
             && names.into_iter().all(|name| self.active_property_mask(state, name) & !self.no_motion_bit == 0)
     }
 
     #[inline]
-    fn property_mask_for(&self, name: NameId) -> u64 {
+    pub fn property_mask_for(&self, name: NameId) -> u64 {
         self.property_table.get(name)
     }
 
@@ -1327,7 +1270,7 @@ impl Hooks {
     }
 
     #[inline]
-    fn active_property_mask(&self, state: &State, name: NameId) -> u64 {
+    pub fn active_property_mask(&self, state: &State, name: NameId) -> u64 {
         let mut mask = self.property_mask_for(name);
         if mask != 0 {
             if !state.styles.any_live() || state.styled_write {
@@ -1355,7 +1298,7 @@ impl Hooks {
     }
 
     #[inline]
-    pub(crate) fn run_property_changed(&self, state: &mut State, id: InstanceId, name: NameId) {
+    pub fn run_property_changed(&self, state: &mut State, id: InstanceId, name: NameId) {
         self.run_named_hooks(state, id, name, self.active_property_mask(state, name));
         for hook in &self.property_changed { hook(state, id, name); }
     }
@@ -1372,7 +1315,7 @@ impl Hooks {
     /// Called only by gravity::publish_motion for its five completed properties.
     /// No state is installed on the engine, so nested writes use normal dispatch.
     #[inline]
-    pub(crate) fn publish_property(&self, state: &mut State, id: InstanceId, name: NameId, mode: MotionHooks) {
+    pub fn publish_property(&self, state: &mut State, id: InstanceId, name: NameId, mode: MotionHooks) {
         if mode == MotionHooks::All || !state.quiet_write || !state.gravity.is_stepping() || state.physics.is_some() {
             return self.run_property_changed(state, id, name);
         }
@@ -1441,7 +1384,7 @@ pub struct Engine {
     bundles: RefCell<Option<Box<dyn project::model_assets::BundleSource>>>,
     asset_download: RefCell<Option<std::sync::Arc<fetches::Download>>>,
     member_cache: RefCell<FxHashMap<(ClassId, NameId), instance::Member>>,
-    world: Cell<Option<World>>,
+    pub world: Cell<Option<World>>,
     /// A loopback run's side: its endpoint (src/loopback)
     pub(crate) loopback: RefCell<Option<Rc<loopback::Endpoint>>>,
     /// A loopback run's client: the server it is linked to, stepped with it ([`loopback::step_pair`])
@@ -1482,7 +1425,7 @@ pub struct Engine {
     pub preferred_input: Cell<Option<&'static str>>,
     /// Raw pointer to the game VM's shared script-environment metatable (lua/modules.rs env_meta), so VM checks
     /// on game threads skip looking up `r-engine.vm` even when Actor VMs exist
-    pub(crate) game_env_meta: Cell<*const std::ffi::c_void>,
+    pub game_env_meta: Cell<*const std::ffi::c_void>,
 }
 
 impl Engine {
@@ -1943,136 +1886,5 @@ impl Engine {
         crate::meshes::compact_for_standby(self);
         self.modules.borrow_mut().compact_for_standby();
         crate::lua::modules::clear_standby_caches();
-    }
-}
-
-#[cfg(test)]
-mod hooks_tests {
-    use super::*;
-
-    /// However many properties are named before it, a hook runs for its own and no other, in registration order.
-    #[test]
-    fn a_hook_runs_for_the_properties_it_names_however_many_are_named() {
-        let engine = Engine::new(Options::default()).unwrap();
-        let mut state = engine.state.borrow_mut();
-        let mut hooks = Hooks::default();
-        let log = Rc::new(RefCell::new(Vec::new()));
-        let push = |tag: u32| -> PropertyHook {
-            let log = log.clone();
-            Box::new(move |_, _, _| log.borrow_mut().push(tag))
-        };
-        let id = InstanceId { index: 0, generation: 0 };
-        // (40 hooks of 50 names each, every one sharing its last ten with the next)
-        for tag in 0..40u32 {
-            let names: Vec<NameId> = (tag * 40..tag * 40 + 50).collect();
-            hooks.add_property_hook_for(&names, push(tag));
-        }
-        for name in 0..1700u32 {
-            hooks.run_property_changed(&mut state, id, name);
-            let want: Vec<u32> = (0..40).filter(|tag| (tag * 40..tag * 40 + 50).contains(&name)).collect();
-            assert_eq!(*log.borrow(), want, "property {name}");
-            log.borrow_mut().clear();
-        }
-        // behind a general observer too
-        hooks.property_changed.push(push(100));
-        hooks.add_property_hook_for(&[5000, EMPTY_PROPERTY_NAME], push(101));
-        hooks.run_property_changed(&mut state, id, 5000);
-        hooks.run_property_changed(&mut state, id, 5001);
-        assert_eq!(*log.borrow(), [100, 101, 100]);
-    }
-
-    /// A hook that declares no use for a part's motion leaves the quick publication on and still hears every other write.
-    #[test]
-    fn part_motion_is_unobserved_when_every_hook_says_so() {
-        let engine = Engine::new(Options::default()).unwrap();
-        let mut state = engine.state.borrow_mut();
-        let mut hooks = Hooks::default();
-        let log = Rc::new(RefCell::new(Vec::new()));
-        let push = |tag: u32| -> PropertyHook {
-            let log = log.clone();
-            Box::new(move |_, _, _| log.borrow_mut().push(tag))
-        };
-        let id = InstanceId { index: 0, generation: 0 };
-        hooks.add_non_motion_hook(&[1], push(1));
-        hooks.add_property_hook_for(&[2], push(2));
-        hooks.watch(Watch::everything().without_part_motion(), push(3));
-        assert!(hooks.motion_is_unobserved(&state, [1; 5]));
-        assert!(!hooks.motion_is_unobserved(&state, [2; 5]));
-        // (outside publication, as a script's write: every hook of the property)
-        hooks.publish_property(&mut state, id, 1, MotionHooks::Filtered);
-        assert_eq!(*log.borrow(), [1, 3]);
-        hooks.watch(Watch::everything(), push(4));
-        assert!(!hooks.motion_is_unobserved(&state, [1; 5]));
-    }
-
-    /// The engine's own hooks on a server or a client with physics: each in the table, and none with a use for the motion physics
-    /// writes back, so a crowd's parts all take the quick publication.
-    #[test]
-    fn the_engines_own_hooks_are_named_and_leave_part_motion_alone() {
-        for context in [RunContext::Server, RunContext::Client] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            lua::start(&lua, &engine).unwrap();
-            let names = ["CFrame", "Velocity", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "RotVelocity"].map(|name| engine.reflection.name_id(name).unwrap());
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            // (as physics writes a step back: its scene taken out, the step under way)
-            let scene = state.physics.take();
-            state.gravity.set_stepping(true);
-            state.quiet_write = true;
-            assert!(names.iter().all(|&name| hooks.active_property_mask(&state, name) & !hooks.no_motion_bit == 0), "{context:?}");
-            if context == RunContext::Server {
-                assert!(hooks.property_changed.is_empty(), "a general observer on a server with physics");
-            }
-            assert!(hooks.motion_is_unobserved(&state, names), "{context:?}");
-            state.gravity.set_stepping(false);
-            (state.physics, state.quiet_write) = (scene, false);
-        }
-    }
-
-    #[test]
-    fn named_property_hooks_preserve_registration_order() {
-        let engine = Engine::new(Options::default()).unwrap();
-        let mut state = engine.state.borrow_mut();
-        let mut hooks = Hooks::default();
-        let log: Rc<RefCell<Vec<u8>>> = Rc::new(RefCell::new(Vec::new()));
-        let push = |tag: u8| {
-            let log = log.clone();
-            Box::new(move |_: &mut State, _: InstanceId, _: NameId| log.borrow_mut().push(tag))
-                as Box<dyn Fn(&mut State, InstanceId, NameId)>
-        };
-        let (p1, p2, p3, p4) = (1 as NameId, 2 as NameId, 3 as NameId, 4 as NameId);
-        let id = InstanceId { index: 0, generation: 0 };
-
-        hooks.add_property_hook_for(&[p1, p2], push(1));
-        hooks.add_property_hook_for(&[p2, p3], push(2));
-        hooks.add_property_hook_for(&[p1, p3], push(3));
-
-        hooks.run_property_changed(&mut state, id, p1);
-        assert_eq!(*log.borrow(), vec![1, 3]);
-        log.borrow_mut().clear();
-
-        hooks.run_property_changed(&mut state, id, p2);
-        assert_eq!(*log.borrow(), vec![1, 2]);
-        log.borrow_mut().clear();
-
-        hooks.run_property_changed(&mut state, id, p3);
-        assert_eq!(*log.borrow(), vec![2, 3]);
-        log.borrow_mut().clear();
-
-        hooks.run_property_changed(&mut state, id, p4);
-        assert!(log.borrow().is_empty());
-
-        // An unkeyed hook pushed later (for example by a host Layer) runs after all earlier named hooks,
-        // and a named hook registered after it runs after it, for its own properties alone.
-        hooks.property_changed.push(push(4));
-        hooks.add_property_hook_for(&[p1], push(5));
-
-        hooks.run_property_changed(&mut state, id, p1);
-        assert_eq!(*log.borrow(), vec![1, 3, 4, 5]);
-        log.borrow_mut().clear();
-
-        hooks.run_property_changed(&mut state, id, p4);
-        assert_eq!(*log.borrow(), vec![4]);
     }
 }

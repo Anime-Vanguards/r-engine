@@ -12,7 +12,7 @@ use super::{instance::materialize, instance_value, raw::instance_of_ud};
 use crate::{Engine, InstanceId, K, NameId, dom::flags, value::Value};
 
 #[path = "module_store.rs"]
-pub(crate) mod store;
+pub mod store;
 
 #[path = "module_aliases.rs"]
 mod aliases;
@@ -70,7 +70,7 @@ pub struct ModuleRecords {
     /// chunk runs) of the one before, without a yield between ([`require_run`])
     loading_now: Vec<RecordKey>,
     /// A harness's modules were mounted ([`mark_harness_tree`]): a require by path may name one of them
-    pub(crate) harness_mounted: bool,
+    pub harness_mounted: bool,
     /// The parallel phases running (actors.rs)
     pub parallel: super::actors::Parallel,
     /// Source files of the modules required so far (`--dependencies`: what a run read)
@@ -123,7 +123,7 @@ pub struct ModuleRecords {
     /// The bytecode of the files this engine's requires pinned unread ([`crate::dom::ScriptSource::pinned_file`]), by
     /// their content's digest: a clone of the module, or an Actor's VM, loads the code the first require loaded
     /// whatever the file, the process's kept sources or the module store hold by then
-    pinned_bytecode: FxHashMap<[u8; 32], StoredBytes>,
+    pub pinned_bytecode: FxHashMap<[u8; 32], StoredBytes>,
     /// Module chunks this engine compiled from their text (not loaded from bytecode compiled ahead: [`Prefetch`],
     /// [`reuse_compiled_modules`]); a loopback run's second side compiles none of the modules both sides require
     pub text_compiles: u32,
@@ -137,7 +137,7 @@ pub struct ModuleRecords {
 }
 
 /// A source text a VM compiled: its VM, its length and its 64-bit hash
-type ChunkKey = (Vm, usize, u64);
+pub type ChunkKey = (Vm, usize, u64);
 
 impl ModuleRecords {
     /// A script got another source: the prefetched bytecode of the old one is stale.
@@ -177,7 +177,7 @@ impl Drop for ModuleRecords {
 /// source it was compiled from and a successful compile, so a chunk loads exactly as if it had
 /// been compiled on the spot (compile errors take the ordinary path).
 pub struct Prefetch {
-    ready: std::sync::Mutex<std::collections::HashMap<String, FileRead>>,
+    pub ready: std::sync::Mutex<std::collections::HashMap<String, FileRead>>,
 }
 
 /// A source's text as a read keeps it: held, or its file's ([`crate::files::FileText`]: a Luau file whose bytecode is
@@ -193,7 +193,7 @@ pub struct Prefetch {
 /// Either way a text is the text of the bytecode beside it or there is none: a file's text left in the file is checked
 /// against the digest when it is read, and what the file holds instead is never given in its place.
 #[derive(Clone)]
-pub(crate) enum Text {
+pub enum Text {
     Held(std::sync::Arc<[u8]>),
     File(std::sync::Arc<crate::files::FileText>),
 }
@@ -208,7 +208,7 @@ impl Text {
     }
 
     /// The text: held, or read from its file now (None when the file no longer holds the text of its digest)
-    fn bytes(&self) -> Option<std::sync::Arc<[u8]>> {
+    pub fn bytes(&self) -> Option<std::sync::Arc<[u8]>> {
         match self {
             Text::Held(bytes) => Some(bytes.clone()),
             Text::File(file) => file.bytes().cloned(),
@@ -232,17 +232,17 @@ impl Text {
 /// A file read for a require: its text ([`Text`]), the text's standard bytecode when it was found or compiled, and the
 /// text's hash ([`text_hash`]) when the read took it
 #[derive(Clone)]
-struct FileRead {
-    text: Text,
-    bytecode: Option<StoredBytes>,
-    hash: Option<u64>,
+pub struct FileRead {
+    pub text: Text,
+    pub bytecode: Option<StoredBytes>,
+    pub hash: Option<u64>,
     /// The state of the file this content is of ([`crate::files::FileStamp`]): the stamp the file was read under (the
     /// same before the read and after it), or the stamp the module store knew the content by. None when the file moved
     /// during the read, and of a read that is not a file's own ([`kept_read`])
     stamp: Option<crate::files::FileStamp>,
     /// Whether `stamp` answers for the content from then on ([`crate::files::StampedRead::settled`], measured from the
     /// read's start): a cache that keeps the read takes a later, equal stamp of the file for this content only then
-    settled: bool,
+    pub settled: bool,
 }
 
 /// Whether a file's read keeps its text held: when the caller takes the text's bytes (`want_text`), and in every run
@@ -281,7 +281,7 @@ pub fn stamp_loads() -> u64 {
 ///
 /// With its bytecode, the file's text is left in the file (`hold_text` false) or kept in the [`Text::File`] it was read
 /// into. Any other file is read whole and held.
-fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_now: bool, hold_text: bool, disk: Option<&store::Store>) -> std::io::Result<FileRead> {
+pub fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_now: bool, hold_text: bool, disk: Option<&store::Store>) -> std::io::Result<FileRead> {
     let file = std::path::Path::new(path);
     if !(lua_source && compile_bytecode) {
         if let Some(raw) = crate::boot_pack::lookup_raw(path) {
@@ -367,19 +367,19 @@ fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_now: 
 /// hashed once for both ([`compile_std_keyed`]), and the process's kept sources keep it with the text ([`Kept`]): a later
 /// VM, or a batch's later job, hashes none of the files an earlier one read.
 fn text_hash(source: &[u8]) -> u64 {
-    #[cfg(test)]
-    TEXT_HASHES.with(|count| count.set(count.get() + 1));
+    if crate::testing::on() {
+        TEXT_HASHES.with(|count| count.set(count.get() + 1));
+    }
     digest_hash(&store::sha256(source))
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many texts this thread hashed for a chunk key alone ([`text_hash`]: not with a read, from the store's key)
-    static TEXT_HASHES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static TEXT_HASHES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// [`text_hash`] of the text with this SHA-256
-fn digest_hash(digest: &[u8; 32]) -> u64 {
+pub fn digest_hash(digest: &[u8; 32]) -> u64 {
     u64::from_le_bytes([digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7]])
 }
 
@@ -432,7 +432,7 @@ impl Prefetch {
         Self::start_with(store::for_repo(repo), paths)
     }
 
-    fn start_with(disk: Option<std::sync::Arc<store::Store>>, paths: Vec<String>) -> std::sync::Arc<Prefetch> {
+    pub fn start_with(disk: Option<std::sync::Arc<store::Store>>, paths: Vec<String>) -> std::sync::Arc<Prefetch> {
         let prefetch = std::sync::Arc::new(Prefetch { ready: std::sync::Mutex::new(std::collections::HashMap::new()) });
         let shared = prefetch.clone();
         let _ = std::thread::Builder::new().name("r-interface-prefetch".into()).spawn(move || {
@@ -463,7 +463,7 @@ impl Prefetch {
     /// since: the read is handed over only when its stamp answers for the content ([`FileRead::settled`]) and is the
     /// file's whole stamp now ([`crate::files::FileStamp`]: its id, length and both of its times), else it is dropped
     /// and the caller reads the file as it is.
-    fn take(&self, path: &str) -> Option<FileRead> {
+    pub fn take(&self, path: &str) -> Option<FileRead> {
         let read = self.ready.lock().ok()?.remove(path)?;
         if is_batch_frozen() {
             return Some(read);
@@ -504,7 +504,7 @@ fn read_bytes(path: &str, read: FileRead) -> std::io::Result<(std::sync::Arc<[u8
 /// the text's hash ([`text_hash`]) when the read took it: the module store's key of the text's bytecode holds it, and
 /// the process's kept sources keep it with the text. `want_text`: the caller takes the text's bytes ([`read_bytes`]);
 /// a require does not, and a Luau file with bytecode is then not held, or not even read.
-fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, want_text: bool) -> std::io::Result<FileRead> {
+pub fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, want_text: bool) -> std::io::Result<FileRead> {
     let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
     if lua_source
         && compile_bytecode
@@ -538,16 +538,16 @@ fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, want_te
     Ok(read)
 }
 
-#[cfg(test)]
-fn read_file(engine: &Engine, path: &str) -> std::io::Result<(std::sync::Arc<[u8]>, Option<StoredBytes>)> {
+#[doc(hidden)]
+pub fn read_file(engine: &Engine, path: &str) -> std::io::Result<(std::sync::Arc<[u8]>, Option<StoredBytes>)> {
     read_file_opts(engine, path, true)
 }
 
 /// Module sources and their bytecode kept by a process that runs many VMs (the render service,
 /// serve.rs, or `r-engine run --batch`): a file that is in the state it was read in ([`Known`]) is
 /// neither read nor compiled again.
-struct CompiledSources {
-    entries: std::sync::RwLock<std::collections::HashMap<String, CompiledSource>>,
+pub struct CompiledSources {
+    pub entries: std::sync::RwLock<std::collections::HashMap<String, CompiledSource>>,
 }
 
 /// (the state of the file it was read in, the kept source, whether a lasting thread made it)
@@ -559,7 +559,7 @@ type CompiledSource = (Known, std::sync::Arc<Kept>, bool);
 /// ([`crate::files::Stamp`], what a query of the path gives) are the same after a same-length edit whose modification
 /// time is put back, and after another file of that length and time is renamed into its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Known {
+pub struct Known {
     /// What a query of the path gave before the read: compared first, without opening the file
     plain: crate::files::Stamp,
     /// The stamp the content was read under; None when the file moved during the read or the entry was made by a batch
@@ -591,7 +591,7 @@ impl Known {
 /// A kept source: its text ([`Text`]: a Luau file with bytecode keeps no text, only where to read it), its standard
 /// bytecode when it has one, and the text's hash ([`text_hash`]) once a read took it (with the bytecode, from the
 /// store's key) or a require asked for it
-struct Kept {
+pub struct Kept {
     text: Text,
     bytecode: Option<StoredBytes>,
     hash: std::sync::OnceLock<u64>,
@@ -650,15 +650,15 @@ static PATCHED_BYTECODE: std::sync::OnceLock<
 > = std::sync::OnceLock::new();
 /// Single-flight deduplication for cold bytecode compiles during `r-engine run --batch` so parallel
 /// workers starting together compile each shared module once instead of N times simultaneously.
-struct SingleFlight<V> {
-    inflight: std::sync::Mutex<FxHashMap<String, FlightSlot<V>>>,
+pub struct SingleFlight<V> {
+    pub inflight: std::sync::Mutex<FxHashMap<String, FlightSlot<V>>>,
 }
 
 /// One key's flight: its owner's result once it has one, and what its waiters wait on
 type FlightSlot<V> = std::sync::Arc<(std::sync::Mutex<Option<Result<V, String>>>, std::sync::Condvar)>;
 
 /// What a waiter of a flight whose owner unwound before it had a result is answered with
-const FLIGHT_OWNER_UNWOUND: &str = "the thread that was reading this file panicked before it had a result";
+pub const FLIGHT_OWNER_UNWOUND: &str = "the thread that was reading this file panicked before it had a result";
 
 /// A flight's owner: when it goes, with a result or unwinding from a panic in its work, the flight's waiters are
 /// answered and the key is free again. Without it an owner that panicked left its waiters on the condition variable for
@@ -688,11 +688,11 @@ impl<V> Drop for FlightOwner<'_, V> {
 }
 
 impl<V: Clone> SingleFlight<V> {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self { inflight: std::sync::Mutex::new(FxHashMap::default()) }
     }
 
-    fn run(&self, key: &str, f: impl FnOnce() -> Result<V, String>) -> Result<V, String> {
+    pub fn run(&self, key: &str, f: impl FnOnce() -> Result<V, String>) -> Result<V, String> {
         let (slot, owner) = {
             let mut map = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(existing) = map.get(key) {
@@ -746,7 +746,7 @@ impl CompiledSources {
     /// [`Self::read_with_store`] of a process that keeps its sources between runs (`keeping`) or not, and that answers
     /// from what it kept without a look at the file (`one_shot`: a batch on frozen files, a process that ends with its
     /// run) or only for a file in the state it was read in ([`Known`]: a service)
-    fn read_as(&self, path: &str, compile_bytecode: bool, want_text: bool, disk: Option<&store::Store>, keeping: bool, one_shot: bool) -> std::io::Result<FileRead> {
+    pub fn read_as(&self, path: &str, compile_bytecode: bool, want_text: bool, disk: Option<&store::Store>, keeping: bool, one_shot: bool) -> std::io::Result<FileRead> {
         let lasting = !TRANSIENT.with(std::cell::Cell::get);
         let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
         // (a Luau file read to be compiled: its require matches the text by its hash)
@@ -1363,16 +1363,16 @@ type EngineKey = (usize, usize);
 /// A compiled-in source text's key: its address and its length. The address alone does not tell two texts apart: a
 /// text that is the start of another (a slice of it, or two constants the linker laid over each other) starts where
 /// the other does, and a host's chunk then loaded as the first of them that was made ready.
-fn engine_key(source: &'static str) -> EngineKey {
+pub fn engine_key(source: &'static str) -> EngineKey {
     (source.as_ptr() as usize, source.len())
 }
 
 /// The engine's own Luau chunks made ready so far, by their (compiled-in) source ([`EngineKey`]): the bytecode, and
 /// whether it was read from the module store (not compiled by this process)
-static ENGINE_BYTECODE: std::sync::Mutex<Vec<(EngineKey, StoredBytes, bool)>> = std::sync::Mutex::new(Vec::new());
+pub static ENGINE_BYTECODE: std::sync::Mutex<Vec<(EngineKey, StoredBytes, bool)>> = std::sync::Mutex::new(Vec::new());
 
 /// The chunk at `key` ([`ENGINE_BYTECODE`]) and whether it came from the module store.
-fn kept_engine_bytecode(key: EngineKey) -> Option<(StoredBytes, bool)> {
+pub fn kept_engine_bytecode(key: EngineKey) -> Option<(StoredBytes, bool)> {
     ENGINE_BYTECODE
         .lock()
         .ok()
@@ -1400,7 +1400,7 @@ fn keep_stored_engine_bytecode(key: EngineKey, found: &StoredBytes) {
 /// What the engine's compiler makes of a probe, hashed together with the pinned Luau compiler/patch
 /// identity and explicit compiler options: part of an engine chunk's key in the module store
 /// ([`engine_store_key`]), so any compiler, patch, or option change invalidates cached kind-5 bytecode.
-pub(crate) fn engine_compiler_digest() -> &'static [u8; 32] {
+pub fn engine_compiler_digest() -> &'static [u8; 32] {
     static DIGEST: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
     DIGEST.get_or_init(|| {
         // (what the engine compiler's options change: the builtin it disables, its mutable global, an import, a folded constant)
@@ -1425,7 +1425,7 @@ pub(crate) fn engine_compiler_digest() -> &'static [u8; 32] {
 
 /// The module store's key of an engine chunk's bytecode: the chunk's text and the engine compiler's digest
 /// (`compiler`: [`engine_compiler_digest`]), so the bytes it finds are the ones this build's compile would make
-fn engine_store_key(source: &str, compiler: &[u8; 32]) -> store::EntryKey {
+pub fn engine_store_key(source: &str, compiler: &[u8; 32]) -> store::EntryKey {
     let mut material = [0u8; 64];
     material[..32].copy_from_slice(compiler);
     material[32..].copy_from_slice(&store::sha256(source.as_bytes()));
@@ -1434,7 +1434,7 @@ fn engine_store_key(source: &str, compiler: &[u8; 32]) -> store::EntryKey {
 
 /// Outcome published to callers waiting on an in-flight engine Luau compile.
 #[derive(Clone)]
-enum EngineBuild {
+pub enum EngineBuild {
     Done(Result<(StoredBytes, bool), String>),
     /// The compiling worker unwound before finishing; waiters retry in their own thread.
     Panicked,
@@ -1443,7 +1443,7 @@ enum EngineBuild {
 /// Single-flight coordination for engine Luau compilation so background warm-up and foreground load
 /// never compile the same static chunk twice.
 type EngineSlot = std::sync::Arc<(std::sync::Mutex<Option<EngineBuild>>, std::sync::Condvar)>;
-static ENGINE_INFLIGHT: std::sync::Mutex<Vec<(EngineKey, EngineSlot)>> = std::sync::Mutex::new(Vec::new());
+pub static ENGINE_INFLIGHT: std::sync::Mutex<Vec<(EngineKey, EngineSlot)>> = std::sync::Mutex::new(Vec::new());
 
 fn remove_engine_inflight(key: EngineKey) {
     let mut inflight = ENGINE_INFLIGHT.lock().unwrap_or_else(|e| e.into_inner());
@@ -1516,7 +1516,7 @@ pub(crate) fn engine_luau_sources() -> [&'static str; 6] {
     ]
 }
 
-fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>) -> Result<(StoredBytes, bool), String> {
+pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>) -> Result<(StoredBytes, bool), String> {
     let key = engine_key(source);
     if let Some(kept) = kept_engine_bytecode(key) {
         return Ok(kept);
@@ -1534,7 +1534,7 @@ fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl FnO
 /// for the processes after this one. Threads that ask for a chunk another is making ready wait for it.
 /// Returns `(bytecode, from_store)` so each loader knows whether the exact buffer it received came from the store even if
 /// another concurrent loader recovers and replaces `ENGINE_BYTECODE` first.
-fn ensure_engine_bytecode_with(
+pub fn ensure_engine_bytecode_with(
     source: &'static str,
     count_here: bool,
     disk: Option<&store::Store>,
@@ -1671,7 +1671,7 @@ static TINY_ENGINE_BYTECODE: std::sync::Mutex<Vec<(EngineKey, std::sync::Arc<[u8
 /// Loads a tiny compiled-in engine Luau wrapper (a few lines, e.g. record/run.rs Context helpers): compiles its
 /// bytecode once per process in memory and loads it armed for on-demand tiered compilation after boot
 /// ([`with_tiered_load`]) instead of eager x86-64 codegen.
-pub(crate) fn load_tiny_engine_luau(
+pub fn load_tiny_engine_luau(
     lua: &Lua,
     engine: &Engine,
     source: &'static str,
@@ -1706,7 +1706,7 @@ pub(crate) fn load_tiny_engine_luau(
     })
 }
 
-fn load_engine_luau_from(
+pub fn load_engine_luau_from(
     lua: &Lua,
     disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>,
     source: &'static str,
@@ -1736,7 +1736,7 @@ fn load_engine_luau_from(
 /// Compiles `source` now and keeps the result in place of what the process kept for it ([`load_engine_luau`]: the module
 /// store's bytes did not load). If another concurrent loader already replaced the corrupt stored entry with freshly
 /// compiled bytecode, returns that fresh entry directly so both loaders recover without compiling twice.
-fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, String> {
+pub fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, String> {
     static RECOMPILE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = RECOMPILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let key = engine_key(source);
@@ -1846,7 +1846,7 @@ pub(crate) fn is_harness_env(lua: &Lua, env: &LuaTable) -> bool {
 /// [`environment_in`], for the harness's own copy of a module of its tree when `private` ([`private_realm`]): the same table, under
 /// a metatable of its own that reads the same and is locked the same (no script can tell it apart, nor make one), by which the
 /// scripts' require knows the harness's own code (lua/vms.rs meta_realm, lua/builtins.rs push_caller)
-pub(crate) fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: Vm, private: bool) -> LuaResult<LuaTable> {
+pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: Vm, private: bool) -> LuaResult<LuaTable> {
     // An interpreted script's environment is safe, as Roblox makes every script's: builtins take the VM's
     // fast calls and ipairs / pairs loops run inline (getfenv / setfenv end it, as there). Native code would
     // inline them with its own arithmetic (vector.magnitude in doubles), which Studio's interpreted scripts
@@ -2123,7 +2123,7 @@ pub fn compile_in(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[
 /// What a source text's compiles are matched by ([`ChunkKey`]): `hash` when the text's read gave it ([`FileRead`]), else the
 /// hash the process keeps with the text of `script`'s file when that is this text ([`kept_text_hash`]: an Actor's VM, a
 /// loopback run's other side), else taken from the text now ([`text_hash`])
-fn chunk_key(engine: &Engine, script: InstanceId, vm: Vm, source: &[u8], hash: Option<u64>) -> ChunkKey {
+pub fn chunk_key(engine: &Engine, script: InstanceId, vm: Vm, source: &[u8], hash: Option<u64>) -> ChunkKey {
     let hash = hash.or_else(|| kept_text_hash(engine, script, source)).unwrap_or_else(|| text_hash(source));
     (vm, source.len(), hash)
 }
@@ -2138,7 +2138,7 @@ fn kept_text_hash(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<
 
 /// A chunk's source text for a compile: bytes, or a file's text that is read only when the compile needs it (a module
 /// whose bytecode is at hand and loads needs none of it)
-pub(crate) enum ChunkText<'a> {
+pub enum ChunkText<'a> {
     Bytes(&'a [u8]),
     File(&'a crate::files::FileText),
 }
@@ -2200,7 +2200,7 @@ fn compile_in_with(
 
 /// [`compile_in_with`]'s chunk of the script `name` (its own full name), named `chunk_name`
 #[allow(clippy::too_many_arguments)]
-fn compile_named(
+pub fn compile_named(
     lua: &Lua,
     engine: &Rc<Engine>,
     script: InstanceId,
@@ -2403,7 +2403,7 @@ unsafe extern "C" fn release_lazy_backing(owner: *mut std::ffi::c_void) {
 /// its first instruction runs. Not the same: the work clock of a VM that counts its scripts' Luau (each first call
 /// runs one more instruction, and a function's first frame is not armed for cold misses), and a profile, which lists
 /// no lazily built function. [`lazy_chunks`] keeps such VMs on whole loads.
-pub(crate) fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
+pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
     let name = std::ffi::CString::new(chunk_name).map_err(LuaError::external)?;
     LAZY_BACKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     LAZY_BACKINGS_HERE.with(|count| count.set(count.get() + 1));
@@ -2431,7 +2431,7 @@ pub(crate) fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env
 }
 
 /// What `R_ENGINE_LAZY_LOAD` says of lazy loading for every engine of the process: `1` on wherever a VM can take it, `0` off
-fn lazy_override() -> Option<bool> {
+pub fn lazy_override() -> Option<bool> {
     static OVERRIDE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LAZY_LOAD, &OVERRIDE, |value| match value {
         Some("1") => Some(true),
@@ -2483,8 +2483,8 @@ fn load_bytecode(lua: &Lua, engine: &Rc<Engine>, bytecode: &StoredBytes, chunk_n
 
 /// Test hook: keeps `bytecode` as `script`'s compiled source, as a prefetch, the process's kept sources or the module store
 /// hand bytecode over.
-#[cfg(test)]
-pub(crate) fn keep_bytecode(engine: &Engine, script: InstanceId, bytecode: Vec<u8>) {
+#[doc(hidden)]
+pub fn keep_bytecode(engine: &Engine, script: InstanceId, bytecode: Vec<u8>) {
     let source = source_rc(engine, script).expect("a source").into_rc();
     engine.modules.borrow_mut().bytecode.insert(script, (source, StoredBytes::from_vec(bytecode)));
 }
@@ -3130,7 +3130,7 @@ pub(crate) fn private_realm_value() -> LuaValue {
 }
 
 /// A require's `Vm` value as its VM and whether the requirer is the harness's own code
-pub(crate) fn realm_of(value: &LuaValue) -> (Vm, bool) {
+pub fn realm_of(value: &LuaValue) -> (Vm, bool) {
     match value {
         LuaValue::LightUserData(data) if data.0 == private_marker() => (Vm::Game, true),
         other => (super::vms::from_lua(other), false),
@@ -3518,964 +3518,4 @@ impl ModuleRecords {
 /// Modules.Reset
 pub fn reset(engine: &Engine, module: InstanceId) {
     engine.modules.borrow_mut().records.retain(|&(_, required, _), _| required != module);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::files::settle;
-
-    /// The stamp the mount saved when it listed a module is not the file's: a module edited after the listing is read
-    /// again (source and bytecode), and one deleted after it is not found.
-    #[test]
-    fn a_compiled_module_follows_the_file_not_its_listing() {
-        reuse_compiled_modules();
-        let directory = std::env::temp_dir().join(format!("r-engine-compiled-source-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Module.luau");
-        let path = file.to_string_lossy().into_owned();
-        std::fs::write(&file, "return 'before 1'").unwrap();
-        let listed_stamp = crate::files::stamp(&file).unwrap();
-        let engine = Engine::new(crate::Options::default()).unwrap();
-        engine.state.borrow_mut().project.stamps.insert(path.clone(), listed_stamp);
-        let original = read_file(&engine, &path).unwrap();
-        // (the new source is two bytes longer, so its stamp differs whatever the clock's resolution)
-        std::fs::write(&file, "return 'before two'").unwrap();
-        assert_ne!(crate::files::stamp(&file), Some(listed_stamp), "the edit changes the file's stamp");
-        let edited = read_file(&engine, &path).unwrap();
-        std::fs::remove_file(&file).unwrap();
-        let deleted = read_file(&engine, &path);
-        std::fs::remove_dir(&directory).unwrap();
-        assert_eq!(&*original.0, b"return 'before 1'");
-        assert_eq!(&*edited.0, b"return 'before two'");
-        assert_eq!(Lua::new().load(&*edited.1.unwrap()).eval::<String>().unwrap(), "before two");
-        assert_eq!(deleted.unwrap_err().kind(), std::io::ErrorKind::NotFound);
-    }
-
-    /// A file's text is hashed with its read, as the module store's key of its bytecode, and the hash stays with the text the
-    /// process keeps: a later read gives it, and the chunk key of that text (the kept allocation or equal bytes of the same
-    /// file, as an Actor's VM or a loopback run's other side compiles it) takes it. Only a text no read hashed is hashed for
-    /// its key, and a kept text read without compiling once, at its first require.
-    #[test]
-    fn a_kept_sources_hash_is_taken_with_its_read_and_once() {
-        reuse_compiled_modules();
-        let directory = std::env::temp_dir().join(format!("r-engine-kept-hash-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let path_of = |name: &str, text: &str| {
-            let file = directory.join(name);
-            std::fs::write(&file, text).unwrap();
-            file.to_string_lossy().into_owned()
-        };
-        let (path, raw_path) = (path_of("Module.luau", "return 'kept hash'"), path_of("Raw.luau", "return 'read without compiling'"));
-        settle();
-        let engine = Engine::new(crate::Options::default()).unwrap();
-        let script_at = |path: &str| {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Kept");
-            state.dom.at_mut(id).set_source_path(Some(Rc::from(path)));
-            id
-        };
-        let (script, raw_script) = (script_at(&path), script_at(&raw_path));
-        let hashes = || TEXT_HASHES.with(std::cell::Cell::get);
-        let before = hashes();
-        let read = read_file_hashed(&engine, &path, true, true).unwrap();
-        let hash = read.hash.expect("a Luau file read to be compiled carries its text's hash");
-        assert!(read.bytecode.is_some());
-        let Text::File(file) = &read.text else { panic!("a Luau file with bytecode is kept as its file, not as a held text") };
-        let source = read.text.bytes().expect("the text the file was read into");
-        assert_eq!(hash, digest_hash(&store::sha256(&source)), "the hash is the first eight bytes of the text's SHA-256");
-        assert_eq!(*file.digest(), store::sha256(&source));
-        let again = read_file_hashed(&engine, &path, true, false).unwrap();
-        assert!(matches!(&again.text, Text::File(kept) if kept.digest() == file.digest()) && again.hash == Some(hash), "the kept file and its hash");
-        let wanted: ChunkKey = (Vm::Game, source.len(), hash);
-        assert_eq!(chunk_key(&engine, script, Vm::Game, &source, Some(hash)), wanted, "with the read's hash");
-        assert_eq!(chunk_key(&engine, script, Vm::Game, &source, None), wanted, "the kept text, without it");
-        assert_eq!(chunk_key(&engine, script, Vm::Game, &source.to_vec(), None), wanted, "equal bytes of the same file");
-        assert_eq!(hashes(), before, "the read's hash was the store key's, and nothing hashed the text again");
-        // (a text that is not the file's: one byte changed, the same length)
-        let mut other = source.to_vec();
-        *other.last_mut().unwrap() ^= 1;
-        let other_key = chunk_key(&engine, script, Vm::Game, &other, None);
-        assert_eq!((other_key.1, other_key.2), (source.len(), digest_hash(&store::sha256(&other))));
-        assert_ne!(other_key.2, hash);
-        assert_eq!(hashes(), before + 1, "a text no read hashed is hashed for its key");
-        // (a read that compiles nothing takes no hash: the first chunk key of the kept text does, once)
-        let raw_read = read_file_hashed(&engine, &raw_path, false, true).unwrap();
-        assert!(raw_read.bytecode.is_none() && raw_read.hash.is_none());
-        let Text::Held(raw) = raw_read.text else { panic!("a text read without compiling is held") };
-        let raw_key = chunk_key(&engine, raw_script, Vm::Game, &raw, None);
-        assert_eq!(raw_key.2, digest_hash(&store::sha256(&raw)));
-        assert_eq!(chunk_key(&engine, raw_script, Vm::Game, &raw, None), raw_key);
-        assert_eq!(read_file_hashed(&engine, &raw_path, false, true).unwrap().hash, Some(raw_key.2), "kept with the text from then on");
-        assert_eq!(hashes(), before + 2);
-        let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// (a) A file the module store knows by its stamp, and whose content's bytecode it holds, is loaded without being
-    /// opened: no source byte is read, in the process that stored it and in the next. (b) Any edit is read and compiled
-    /// again, also one of the same length whose modification time is put back (the length and modification time a
-    /// listing holds are then as before: the change time and the content tell). A file written a moment ago is not
-    /// stored by its stamp, and a text that does not compile is held, not stored.
-    #[test]
-    fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_read_again() {
-        let folder = store_folder("stat-index");
-        let directory = std::env::temp_dir().join(format!("r-engine-stat-index-{}-{}", std::process::id(), crate::files::now_ticks()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Module.luau");
-        let path = file.to_string_lossy().into_owned();
-        let abi = [11u8; 32];
-        let store = store::Store::open_at(folder.clone(), abi);
-        let load = |store: &store::Store| load_file(&path, true, true, true, false, Some(store)).unwrap();
-        let value = |read: &FileRead| Lua::new().load(&**read.bytecode.as_ref().expect("bytecode")).eval::<String>().unwrap();
-        let set_modified = |time: std::time::SystemTime| std::fs::File::options().write(true).open(&file).unwrap().set_modified(time).unwrap();
-        let read_bytes = crate::files::source_bytes_read;
-        let text_a = b"return 'stamp index a'";
-        let len = text_a.len() as u64;
-        std::fs::write(&file, text_a).unwrap();
-        // a file whose times are not settled (here: a modification time an hour ahead, whatever the machine's pace) is
-        // read each time: its stamp could stay the same through another write
-        set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600));
-        let (before, loads) = (read_bytes(), stamp_loads());
-        let cold = load(&store);
-        assert_eq!((read_bytes() - before, value(&cold).as_str()), (len, "stamp index a"));
-        assert!(matches!(&cold.text, Text::File(file) if !file.is_read()), "a require keeps the file's name and digest, not its text");
-        let unsettled = load(&store);
-        assert_eq!((read_bytes() - before, stamp_loads() - loads), (2 * len, 0), "an unsettled file is read again");
-        assert_eq!(unsettled.bytecode.as_deref(), cold.bytecode.as_deref());
-        if !crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict()) {
-            // (a file system without file ids or change times: nothing is ever loaded by a stamp there)
-            let _ = std::fs::remove_dir_all(&directory);
-            return;
-        }
-        // settled: read once more, and its stamp stored with its content's digest
-        set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(10));
-        settle();
-        load(&store);
-        assert_eq!((read_bytes() - before, stamp_loads() - loads), (3 * len, 0));
-        // (a) from then on the file is not opened
-        let before = read_bytes();
-        let warm = load(&store);
-        assert_eq!((read_bytes() - before, stamp_loads() - loads), (0, 1), "a file the store knows by its stamp was read");
-        assert!(matches!(&warm.text, Text::File(file) if !file.is_read() && file.len() as u64 == len));
-        assert_eq!(warm.hash, Some(digest_hash(&store::sha256(text_a))));
-        assert_eq!(value(&warm), "stamp index a");
-        // (the next process: only the store's files)
-        store.flush();
-        let second = store::Store::open_at(folder.clone(), abi);
-        let other = load(&second);
-        assert_eq!((read_bytes() - before, stamp_loads() - loads, value(&other).as_str()), (0, 2, "stamp index a"));
-        #[cfg(windows)]
-        assert!(other.bytecode.as_ref().unwrap().is_mapped(), "the bytecode is read in place from the store's file");
-        // (a read that holds the text, a source read's or a require's outside a batch: the file is read under the stamp
-        // the store knows, so its bytecode is the store's and the text is the one the bytecode was of)
-        let wanted = load_file(&path, true, true, true, true, Some(&second)).unwrap();
-        assert_eq!((read_bytes() - before, stamp_loads() - loads), (len, 2), "a read that holds the text reads the file");
-        assert!(matches!(&wanted.text, Text::File(file) if file.is_read()), "the text is held with the file's name");
-        assert_eq!(wanted.text.bytes().as_deref(), Some(&text_a[..]));
-        assert_eq!((wanted.hash, wanted.bytecode.as_deref()), (other.hash, other.bytecode.as_deref()), "by the stamp's digest");
-        assert_eq!(read_bytes() - before, len, "and once");
-
-        // (b) an edit of the same length, its modification time put back
-        let plain = crate::files::stamp(&file);
-        let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
-        std::fs::write(&file, b"return 'stamp index b'").unwrap();
-        set_modified(modified);
-        assert_eq!(crate::files::stamp(&file), plain, "the length and the modification time are as before the edit");
-        let before = read_bytes();
-        let edited = load(&second);
-        assert_eq!((read_bytes() - before, value(&edited).as_str()), (len, "stamp index b"), "the edited file is read and compiled");
-        assert_eq!(edited.hash, Some(digest_hash(&store::sha256(b"return 'stamp index b'"))));
-        // (the text the first read deferred is not the file's any more)
-        assert!(cold.text.bytes().is_none(), "a deferred text never reads another content as its own");
-        assert!(matches!(&cold.text, Text::File(file) if file.is_lost()));
-        // (and the text a read held stays that text)
-        assert_eq!(wanted.text.bytes().as_deref(), Some(&text_a[..]));
-        // once settled, the new content is loaded by its stamp
-        settle();
-        load(&second);
-        let before = read_bytes();
-        let warm = load(&second);
-        assert_eq!((read_bytes() - before, value(&warm).as_str()), (0, "stamp index b"));
-        // an edit that moves the modification time, as any editor's
-        std::fs::write(&file, b"return 'stamp index c'").unwrap();
-        let before = read_bytes();
-        assert_eq!((value(&load(&second)).as_str(), read_bytes() - before), ("stamp index c", len));
-        // a text that does not compile is held, for the error its compile from text reports
-        std::fs::write(&file, b"return return").unwrap();
-        let broken = load(&second);
-        assert!(broken.bytecode.is_none() && matches!(&broken.text, Text::Held(text) if &**text == b"return return"));
-        drop((store, second));
-        let _ = std::fs::remove_dir_all(&directory);
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// A module required from a file the module store knows is loaded from the stored bytecode, nothing compiled: the
-    /// instance pins the file with the text the bytecode was compiled from (a run that is not a batch on frozen files
-    /// holds it: [`holds_text`]), and its source is that text without another read, whatever the file holds by then.
-    #[test]
-    fn a_required_module_the_store_knows_is_loaded_from_its_bytecode_and_pins_the_text_it_was_compiled_from() {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let directory = std::env::temp_dir().join(format!("r-engine-unread-module-{}-{nanos}", std::process::id()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Unread.luau");
-        let path = file.to_string_lossy().into_owned();
-        let text = format!("return 'unread {nanos}'");
-        std::fs::write(&file, &text).unwrap();
-        settle();
-        // an engine that requires the module: (engine, VM, module, the module's value, source bytes read by the require)
-        let run = || {
-            let engine = Engine::new(crate::Options::default()).unwrap();
-            let lua = Lua::new();
-            crate::lua::start(&lua, &engine).unwrap();
-            let module = {
-                let mut state = engine.state.borrow_mut();
-                let class = engine.reflection.class_id("ModuleScript").unwrap();
-                let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Unread");
-                state.dom.at_mut(id).set_source_path(Some(Rc::from(path.as_str())));
-                id
-            };
-            let before = crate::files::source_bytes_read();
-            let value = match require(&lua, &engine, module).unwrap() {
-                LuaValue::String(value) => value.to_string_lossy(),
-                other => panic!("the module's value: {other:?}"),
-            };
-            let read = crate::files::source_bytes_read() - before;
-            (engine, lua, module, value, read)
-        };
-        let (first, _first_lua, _, value, read) = run();
-        assert_eq!((value, read), (format!("unread {nanos}"), text.len() as u64), "the first require reads and compiles the file");
-        let stored = store::for_engine(&first).is_some() && crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict());
-        if stored {
-            let (engine, _lua, module, value, read) = run();
-            // (once another test of this process shares compiled modules, an engine's read goes through the process's
-            // kept sources, which answer a one-shot process without looking at the file: nothing is read then)
-            assert!(value == format!("unread {nanos}") && (read == 0 || read == text.len() as u64), "the next engine loads the stored bytecode: {value} {read}");
-            assert_eq!(engine.modules.borrow().text_compiles, 0, "and compiles nothing");
-            assert!(engine.state.borrow().dom.at(module).pinned_file().is_some_and(|file| file.is_read()), "the module pins its file with the text");
-            // the file is written after the require: the module's source is the text it was loaded from, read no more
-            std::fs::write(&file, "return 'another text'").unwrap();
-            let before = crate::files::source_bytes_read();
-            assert_eq!(source_of(&engine, module), Some(text.clone().into_bytes()));
-            assert!(!source_lost(&engine, module));
-            assert_eq!(crate::files::source_bytes_read() - before, 0, "its source was read with the require");
-        }
-        let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// A batch on frozen files pins a required module's file unread. When that file is written all the same before
-    /// the text is first asked for, the text the module was loaded from is gone: the module's source is then lost, not
-    /// what the file holds now, and a chunk is neither compiled nor listed from the other text. (The deferred read is
-    /// asked for here by hand, as a batch's require leaves it: the process's frozen flag is not this test's to set.)
-    #[test]
-    fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new_one() {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let directory = std::env::temp_dir().join(format!("r-engine-lost-source-{}-{nanos}", std::process::id()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Pinned.luau");
-        let path = file.to_string_lossy().into_owned();
-        let text_a = b"return 'text a'";
-        std::fs::write(&file, text_a).unwrap();
-        let engine = Engine::new(crate::Options::default()).unwrap();
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).unwrap();
-        // (as a batch's require pins it: the file's name, length and digest, the text unread, with A's bytecode)
-        let read = load_file(&path, true, true, true, false, None).unwrap();
-        let Text::File(pinned) = read.text.clone() else { panic!("a file with bytecode is kept as its file") };
-        assert!(!pinned.is_read());
-        let module = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").unwrap();
-            let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Pinned");
-            let instance = state.dom.at_mut(id);
-            instance.set_source_path(Some(Rc::from(path.as_str())));
-            instance.set_pinned_file(Some(pinned.clone()));
-            instance.set_pinned_hash(read.hash);
-            id
-        };
-        engine.modules.borrow_mut().pinned_bytecode.insert(*pinned.digest(), read.bytecode.clone().unwrap());
-        // B takes A's place, the same length
-        std::fs::write(&file, b"return 'text b'").unwrap();
-        assert_eq!(source_of(&engine, module), None, "the file's new text is not the module's source");
-        assert!(source_lost(&engine, module));
-        assert_eq!(read_source(&engine, module).err(), Some(format!("Pinned: {SOURCE_LOST}")), "a harness's read raises it too");
-        let source: LuaResult<String> = lua.load("return (...).Source").call(instance_value(&lua, &engine, module).unwrap());
-        let message = source.expect_err("a Source read raises").to_string();
-        assert!(message.contains(SOURCE_LOST), "{message}");
-        // the module still loads, from the bytecode of the text it was pinned with
-        match require(&lua, &engine, module).unwrap() {
-            LuaValue::String(value) => assert_eq!(value.to_string_lossy(), "text a"),
-            other => panic!("the module's value: {other:?}"),
-        }
-        // and a compile that needs the text (its bytecode gone) fails instead of compiling the other text
-        let compiled = compile_named(&lua, &engine, module, ChunkText::File(&pinned), None, Vm::Game, false, "Pinned", None, "=Pinned");
-        assert!(compiled.is_err_and(|error| error.to_string().contains("was written after it was required")));
-        let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// A service's kept source answers for its file only in the state it was read in, by the file's whole stamp: an
-    /// edit of the same length whose modification time is put back, and another file of that length and time renamed
-    /// into its place, are both read again. A file whose stamp was fresh when it was read is read each time.
-    #[test]
-    fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
-        let folder = store_folder("live-stamp");
-        let directory = std::env::temp_dir().join(format!("r-engine-live-stamp-{}-{}", std::process::id(), crate::files::now_ticks()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Live.luau");
-        let path = file.to_string_lossy().into_owned();
-        let store = store::Store::open_at(folder.clone(), [12u8; 32]);
-        let compiled = CompiledSources { entries: Default::default() };
-        // (a service: sources kept between runs, each read checked against the file)
-        let read = || compiled.read_as(&path, true, false, Some(&store), true, false).unwrap();
-        let text = |read: &FileRead| read.text.bytes().expect("a held text").to_vec();
-        let value = |read: &FileRead| Lua::new().load(&**read.bytecode.as_ref().expect("bytecode")).eval::<String>().unwrap();
-        let set_modified = |file: &std::path::Path, time: std::time::SystemTime| std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
-        let read_bytes = crate::files::source_bytes_read;
-        let len = b"return 'live a'".len() as u64;
-        std::fs::write(&file, b"return 'live a'").unwrap();
-        // not settled (a modification time ahead of the clock, whatever the machine's pace): read each time
-        set_modified(&file, std::time::SystemTime::now() + std::time::Duration::from_secs(3600));
-        let before = read_bytes();
-        assert_eq!((text(&read()), text(&read())), (b"return 'live a'".to_vec(), b"return 'live a'".to_vec()));
-        assert_eq!(read_bytes() - before, 2 * len, "a file whose stamp was fresh when it was read is read again");
-        // settled: read once more, then kept
-        set_modified(&file, std::time::SystemTime::now() - std::time::Duration::from_secs(10));
-        settle();
-        read();
-        let before = read_bytes();
-        let kept = read();
-        assert_eq!((read_bytes() - before, text(&kept), value(&kept).as_str()), (0, b"return 'live a'".to_vec(), "live a"), "a settled file in the state it was read in is not read again");
-        if !crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict()) {
-            let _ = std::fs::remove_dir_all(&directory);
-            return;
-        }
-        // an edit of the same length, its modification time put back: the length and modification time are as before
-        let plain = crate::files::stamp(&file);
-        let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
-        std::fs::write(&file, b"return 'live b'").unwrap();
-        set_modified(&file, modified);
-        assert_eq!(crate::files::stamp(&file), plain, "the length and the modification time are as before the edit");
-        let edited = read();
-        assert_eq!((text(&edited), value(&edited).as_str()), (b"return 'live b'".to_vec(), "live b"), "the edited file is read and compiled again");
-        settle();
-        read();
-        let before = read_bytes();
-        assert_eq!((text(&read()), read_bytes() - before), (b"return 'live b'".to_vec(), 0));
-        // another file of the same length and modification time, renamed into its place
-        let other = directory.join("Other.luau");
-        std::fs::write(&other, b"return 'live c'").unwrap();
-        set_modified(&other, modified);
-        std::fs::rename(&other, &file).unwrap();
-        assert_eq!(crate::files::stamp(&file), plain, "the length and the modification time are as before the rename");
-        let replaced = read();
-        assert_eq!((text(&replaced), value(&replaced).as_str()), (b"return 'live c'".to_vec(), "live c"), "the file put in its place is read and compiled");
-        drop(store);
-        let _ = std::fs::remove_dir_all(&directory);
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// A read made ahead ([`Prefetch`]) is handed to a require only while its file is in the state it was read in: one
-    /// written since, the same length and its modification time put back, is dropped and read as it is.
-    #[test]
-    fn a_read_made_ahead_is_handed_over_only_for_the_file_as_it_was_read() {
-        let folder = store_folder("prefetch-stamp");
-        let directory = std::env::temp_dir().join(format!("r-engine-prefetch-stamp-{}-{}", std::process::id(), crate::files::now_ticks()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let set_modified = |file: &std::path::Path, time: std::time::SystemTime| std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
-        let files: Vec<std::path::PathBuf> = ["Same.luau", "Edited.luau", "Fresh.luau"].iter().map(|name| directory.join(name)).collect();
-        let paths: Vec<String> = files.iter().map(|file| file.to_string_lossy().into_owned()).collect();
-        for file in &files {
-            std::fs::write(file, b"return 'ahead a'").unwrap();
-            set_modified(file, std::time::SystemTime::now() - std::time::Duration::from_secs(10));
-        }
-        settle();
-        // (its stamp fresh when it is read ahead: a modification time ahead of the clock)
-        set_modified(&files[2], std::time::SystemTime::now() + std::time::Duration::from_secs(3600));
-        let prefetch = Prefetch::start_with(Some(store::Store::open_at(folder.clone(), [13u8; 32])), paths.clone());
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while prefetch.ready.lock().unwrap().len() < paths.len() {
-            assert!(std::time::Instant::now() < deadline, "the reads ahead never finished");
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        let plain = crate::files::stamp(&files[1]);
-        let modified = std::fs::metadata(&files[1]).unwrap().modified().unwrap();
-        std::fs::write(&files[1], b"return 'ahead b'").unwrap();
-        set_modified(&files[1], modified);
-        assert_eq!(crate::files::stamp(&files[1]), plain, "the length and the modification time are as before the edit");
-        let same = prefetch.take(&paths[0]).expect("an unchanged file's read is handed over");
-        assert_eq!(same.text.bytes().as_deref(), Some(&b"return 'ahead a'"[..]));
-        assert!(prefetch.take(&paths[0]).is_none(), "once");
-        if crate::files::file_stamp(&files[1]).is_some_and(|stamp| stamp.strict()) {
-            assert!(prefetch.take(&paths[1]).is_none(), "a file written since its read ahead is read again");
-        }
-        assert!(prefetch.take(&paths[2]).is_none(), "a read under a fresh stamp answers for nothing later");
-        let _ = std::fs::remove_dir_all(&directory);
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// A file's stamp is stored with its content's digest only when it was settled as the read began. A stamp that
-    /// was fresh then is not stored however long the hashing and the compile took afterwards: counted from the end of
-    /// the compile, a fresh stamp passed for settled, and a write within the same tick of the file system's clock
-    /// after the read would have been answered with the old content's bytecode from then on.
-    #[cfg(windows)]
-    #[test]
-    fn a_stamp_that_was_fresh_when_its_file_was_read_is_not_stored_however_long_the_compile_takes() {
-        let folder = store_folder("settle-start");
-        let directory = std::env::temp_dir().join(format!("r-engine-settle-start-{}-{}", std::process::id(), crate::files::now_ticks()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Slow.luau");
-        let path = file.to_string_lossy().into_owned();
-        let store = store::Store::open_at(folder.clone(), [14u8; 32]);
-        let settle_time = std::time::Duration::from_nanos(crate::files::FileStamp::SETTLE * 100);
-        // (a text whose compile outlasts the settle time several times over)
-        let mut proven = false;
-        for attempt in 0..6u32 {
-            let mut text = format!("local x = {attempt}\n");
-            for _ in 0..200_000 {
-                text.push_str("x = (x or 0) + 1\n");
-            }
-            text.push_str("return 'slow'");
-            std::fs::write(&file, &text).unwrap();
-            let began = std::time::Instant::now();
-            let read = load_file(&path, true, true, true, false, Some(&store)).unwrap();
-            let took = began.elapsed();
-            assert!(read.bytecode.is_some());
-            let Some(stamp) = crate::files::file_stamp(&file).filter(crate::files::FileStamp::strict) else { break };
-            assert_eq!(store.source_digest(&path, &stamp).is_some(), read.settled, "a stamp is stored exactly when it was settled as the read began");
-            // (a machine that paused between the write and the read: the stamp was settled by then, try again)
-            if read.settled || took < settle_time * 3 {
-                continue;
-            }
-            assert!(stamp.settled_at(crate::files::now_ticks()), "(by the end of the compile the stamp is older than the settle time)");
-            proven = true;
-            // a read that begins after the settle time stores it
-            let again = load_file(&path, true, true, true, false, Some(&store)).unwrap();
-            assert!(again.settled && store.source_digest(&path, &stamp) == Some(store::sha256(text.as_bytes())));
-            break;
-        }
-        let strict = crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict());
-        assert!(proven || !strict, "no attempt read the file under a fresh stamp and compiled for longer than the settle time");
-        drop(store);
-        let _ = std::fs::remove_dir_all(&directory);
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// A chunk whose functions tell everything a script can see of them    /// A chunk whose functions tell everything a script can see of them: values, upvalues, varargs, nested closures,
-    /// environments, errors with their lines, tracebacks and `debug.info`.
-    const LAZY_PROBE: &str = r##"
-local calls = 0
-local function counter()
-    local count = 0
-    return function(step)
-        count += step or 1
-        calls += 1
-        return count
-    end
-end
-local function sum(...)
-    local total = 0
-    for _, value in { ... } do
-        total += value
-    end
-    return total
-end
-local function fails(message)
-    error(message)
-end
-local function deep(depth)
-    if depth == 0 then
-        return debug.traceback("deep")
-    end
-    return (deep(depth - 1))
-end
-local function reads()
-    return marker
-end
-local module = {}
-function module.describe(out)
-    local next = counter()
-    table.insert(out, `count {next()} {next(4)} {next()} calls {calls}`)
-    table.insert(out, `sum {sum(1, 2, 3, 4)} {sum()}`)
-    local ok, message = pcall(fails, "boom")
-    table.insert(out, `error {ok} {message}`)
-    local ok2, message2 = pcall(fails, { code = 7 })
-    table.insert(out, `error value {ok2} {type(message2)} {message2.code}`)
-    table.insert(out, deep(3))
-    for _, f in { counter, sum, fails, deep, reads, module.describe } do
-        local source, line, name, arity, variadic = debug.info(f, "slna")
-        table.insert(out, `info {source} {line} {name} {arity} {variadic}`)
-    end
-    table.insert(out, `env {getfenv(reads) == getfenv(module.describe)} {reads()}`)
-    setfenv(reads, { marker = "replaced" })
-    table.insert(out, `setfenv {reads()} {getfenv(reads).marker} {getfenv(module.describe).marker}`)
-    local thread = coroutine.wrap(function(a)
-        local b = coroutine.yield(sum(a, 1))
-        return (deep(1)), b
-    end)
-    table.insert(out, `thread {thread(1)}`)
-    table.insert(out, `thread {select("#", thread(5))}`)
-    return #out
-end
-function module.never()
-    return "never called", counter, sum
-end
-return module
-"##;
-
-    /// What `LAZY_PROBE`'s `describe` writes when its chunk is loaded by `load`, in an environment whose `marker` is
-    /// "global" (and what the VM held for lazily loaded chunks before and after the calls)
-    fn probe_lines(lua: &Lua, load: impl FnOnce(&LuaTable) -> LuaResult<LuaFunction>) -> Vec<String> {
-        let env = lua.create_table().unwrap();
-        env.raw_set("marker", "global").unwrap();
-        let meta = lua.create_table().unwrap();
-        meta.raw_set("__index", lua.globals()).unwrap();
-        env.set_metatable(Some(meta)).unwrap();
-        let chunk = load(&env).unwrap();
-        let module: LuaTable = chunk.call(()).unwrap();
-        let out = lua.create_table().unwrap();
-        let count: usize = module.get::<LuaFunction>("describe").unwrap().call(&out).unwrap();
-        let lines: Vec<String> = out.sequence_values::<String>().map(Result::unwrap).collect();
-        assert_eq!(lines.len(), count);
-        lines
-    }
-
-    /// A lazily loaded chunk behaves, to a script, as the same bytecode loaded whole: values, upvalues, varargs,
-    /// environments (`getfenv`, `setfenv`), errors and their lines, tracebacks, `debug.info`, coroutines. Its functions
-    /// are built when they are first called: the VM holds the bytecode while one is unbuilt and no longer.
-    #[test]
-    fn a_lazily_loaded_chunk_behaves_as_one_loaded_whole_and_builds_its_functions_when_called() {
-        let bytecode = StoredBytes::from_vec(compiler().compile(LAZY_PROBE).unwrap());
-        let whole = {
-            let lua = Lua::new();
-            probe_lines(&lua, |env| lua.load(&*bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name("=Workspace.Probe").set_environment(env.clone()).into_function())
-        };
-        assert!(whole.iter().any(|line| line == "error false Workspace.Probe:19: boom"), "{whole:#?}");
-        assert!(whole.iter().any(|line| line.starts_with("deep\nWorkspace.Probe:23 function deep\nWorkspace.Probe:25 function deep\n")), "{whole:#?}");
-        assert!(whole.iter().any(|line| line == "info Workspace.Probe 3 counter 0 false"), "{whole:#?}");
-        assert!(whole.iter().any(|line| line == "setfenv replaced replaced global"), "{whole:#?}");
-
-        let lua = Lua::new();
-        let held = lazy_backings_here();
-        let lazy = probe_lines(&lua, |env| load_lazy(&lua, &bytecode, "=Workspace.Probe", env));
-        assert_eq!(lazy, whole);
-        // (`never` was not called: its stub, and so the VM's handle of the bytecode, is still there. This thread's
-        // count: the process's moves with the VMs of the tests that run beside this one.)
-        assert_eq!(lazy_backings_here() - held, 1, "this test's VM holds one buffer more than before");
-        drop(lua);
-        assert_eq!(lazy_backings_here() - held, 0);
-    }
-
-    /// The VM holds a lazily loaded chunk's bytecode itself, from the load until the chunk's last unbuilt function is
-    /// built or collected, and a VM that closes lets go of every buffer it held: no handle of the caller's is needed
-    /// (the bytes are read again, long after the caller dropped its own, when a function is first called), and none
-    /// stays behind.
-    #[test]
-    fn the_vm_holds_a_lazy_chunks_bytecode_until_no_unbuilt_function_is_left() {
-        // (this thread's count, which only this test's VMs move. The process's count moves with every VM that loads
-        // lazily on another thread, a `--native` engine of any test among them: read as a difference, it failed this
-        // test whenever one loaded or closed between two of its lines, and a lock on this test alone kept none out.)
-        const SOURCE: &str = "local function a() return 'a' end\nlocal function b() return 'b' .. a() end\nreturn { a = a, b = b, c = function() return 'c' end }";
-        let held = |before: isize| lazy_backings_here() - before;
-        let compiled = compiler().compile(SOURCE).unwrap();
-
-        // every function built: the VM lets go of the bytecode with the last
-        let before = lazy_backings_here();
-        let lua = Lua::new();
-        let module: LuaTable = {
-            let bytecode = StoredBytes::from_vec(compiled.clone());
-            let chunk = load_lazy(&lua, &bytecode, "=Lazy", &lua.globals()).unwrap();
-            // (the caller's own handle goes here: the VM's keeps the bytes)
-            drop(bytecode);
-            chunk.call(()).unwrap()
-        };
-        assert_eq!(held(before), 1, "three unbuilt functions hold the bytecode");
-        lua.gc_collect().unwrap();
-        // (the compiler inlined `a` into `b`: calling `b` builds `b` alone)
-        assert_eq!(module.get::<LuaFunction>("b").unwrap().call::<String>(()).unwrap(), "ba");
-        assert_eq!(module.get::<LuaFunction>("c").unwrap().call::<String>(()).unwrap(), "c");
-        assert_eq!(held(before), 1, "a is not built yet");
-        assert_eq!(module.get::<LuaFunction>("a").unwrap().call::<String>(()).unwrap(), "a");
-        assert_eq!(held(before), 0, "the last function was built: the bytecode is released");
-        assert_eq!(module.get::<LuaFunction>("b").unwrap().call::<String>(()).unwrap(), "ba");
-
-        // unbuilt functions that are collected release it too
-        let chunk = load_lazy(&lua, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &lua.globals()).unwrap();
-        let unused: LuaTable = chunk.call(()).unwrap();
-        assert_eq!(held(before), 1);
-        drop((chunk, unused));
-        lua.gc_collect().unwrap();
-        lua.gc_collect().unwrap();
-        assert_eq!(held(before), 0, "the chunk's functions were collected unbuilt");
-
-        // a chunk of one function needs its bytecode no more once it is loaded
-        let single = load_lazy(&lua, &StoredBytes::from_vec(compiler().compile("return 41 + 1").unwrap()), "=Single", &lua.globals()).unwrap();
-        assert_eq!((held(before), single.call::<i64>(()).unwrap()), (0, 42));
-
-        // bytes that are no bytecode: an error, as from a whole load, and nothing held
-        let broken = load_lazy(&lua, &StoredBytes::from_vec(b"\0=Broken:1: not bytecode".to_vec()), "=Broken", &lua.globals());
-        assert!(broken.is_err());
-        assert_eq!(held(before), 0);
-
-        // a VM that closes with unbuilt functions lets go of all of it
-        {
-            let closing = Lua::new();
-            let kept: Vec<LuaTable> = (0..3)
-                .map(|_| load_lazy(&closing, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &closing.globals()).unwrap().call(()).unwrap())
-                .collect();
-            assert_eq!(held(before), 3);
-            assert_eq!(kept[1].get::<LuaFunction>("a").unwrap().call::<String>(()).unwrap(), "a");
-            drop(kept);
-        }
-        assert_eq!(held(before), 0, "a closed VM holds no bytecode");
-        drop((module, single));
-        drop(lua);
-        assert_eq!(held(before), 0);
-    }
-
-    /// An engine whose modules load lazily requires a file-backed module to the same value, the same errors and the
-    /// same tracebacks as one that loads it whole; by default only a `--native` engine loads lazily, whose scripts'
-    /// Luau the work clock does not count.
-    #[test]
-    fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let directory = std::env::temp_dir().join(format!("r-engine-lazy-module-{}-{nanos}", std::process::id()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let file = directory.join("Lazy.luau");
-        let path = file.to_string_lossy().into_owned();
-        std::fs::write(&file, format!("-- {nanos}\n{LAZY_PROBE}")).unwrap();
-        let run = |lazy: Option<bool>, native: bool| {
-            let engine = Engine::new(crate::Options { native, ..Default::default() }).unwrap();
-            let lua = Lua::new();
-            crate::lua::start(&lua, &engine).unwrap();
-            if !native {
-                interpret_modules(&engine);
-            }
-            if let Some(lazy) = lazy {
-                set_lazy_chunks(&engine, lazy);
-            }
-            let module = {
-                let mut state = engine.state.borrow_mut();
-                let class = engine.reflection.class_id("ModuleScript").unwrap();
-                let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Lazy");
-                state.dom.at_mut(id).set_source_path(Some(Rc::from(path.as_str())));
-                id
-            };
-            let on = lazy_chunks(&engine);
-            let value = match require(&lua, &engine, module).unwrap() {
-                LuaValue::Table(value) => value,
-                other => panic!("the module's value: {other:?}"),
-            };
-            let out = lua.create_table().unwrap();
-            let count: usize = value.get::<LuaFunction>("describe").unwrap().call(&out).unwrap();
-            let lines: Vec<String> = out.sequence_values::<String>().map(Result::unwrap).collect();
-            assert_eq!(lines.len(), count);
-            (on, lines)
-        };
-        // (twice whole: the second engine loads the bytecode the first stored)
-        let (_, first) = run(Some(false), false);
-        let (whole_on, whole) = run(Some(false), false);
-        assert!(!whole_on);
-        assert_eq!(whole, first);
-        assert!(whole.iter().any(|line| line == "error false Lazy:20: boom"), "{whole:#?}");
-        let (lazy_on, lazy) = run(Some(true), false);
-        assert!(lazy_on, "an interpreting engine loads lazily when asked to");
-        assert_eq!(lazy, whole);
-        // (the default: an engine that counts its scripts' Luau loads whole, a `--native` one lazily)
-        if lazy_override().is_none() {
-            assert!(!run(None, false).0, "the default mode's work clock counts a script's instructions: whole loads");
-            #[cfg(feature = "jit")]
-            if unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-                let (native_on, native) = run(None, true);
-                assert!(native_on, "a --native engine loads lazily");
-                assert_eq!(native, whole);
-            }
-        }
-        let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    /// No engine loads lazily while a profile samples its thread: the profiling suite's, and as well the time and the
-    /// allocation profile of the older kind, which the rule left out (their listings then missed every function built
-    /// after its chunk was loaded).
-    #[test]
-    fn no_engine_loads_lazily_under_a_time_or_an_allocation_profile() {
-        let engine = Engine::new(crate::Options::default()).unwrap();
-        let lua = Lua::new();
-        crate::lua::start(&lua, &engine).unwrap();
-        interpret_modules(&engine);
-        set_lazy_chunks(&engine, true);
-        if crate::profiler::active() || crate::boundary::active() {
-            return;
-        }
-        assert!(lazy_chunks(&engine), "asked for, and no profile on this thread");
-        for (time, allocations) in [(true, false), (false, true), (true, true)] {
-            let before = crate::luau_profile::set_active_here(time, allocations);
-            let lazy = lazy_chunks(&engine);
-            crate::luau_profile::set_active_here(before.0, before.1);
-            assert!(!lazy, "a profile of the older kind (time {time}, allocations {allocations}) keeps loads whole");
-        }
-        assert!(lazy_chunks(&engine));
-    }
-
-    /// If a background worker panics while owning an in-flight engine Luau slot, waiting callers
-    /// wake up, the dead slot is removed, and the waiter compiles the chunk itself.
-    /// A single flight's owner that panics in its work answers its waiters with an error and frees the key: the waiter
-    /// returns (it waited for ever before), and the key's next run does its own work.
-    #[test]
-    fn a_single_flights_owner_that_panics_wakes_its_waiters_and_frees_the_key() {
-        let flight = std::sync::Arc::new(SingleFlight::<u32>::new());
-        let entered = std::sync::Arc::new(std::sync::Barrier::new(2));
-        let release = std::sync::Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
-        let owner = {
-            let (flight, entered, release) = (flight.clone(), entered.clone(), release.clone());
-            std::thread::spawn(move || {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    flight.run("key", || {
-                        entered.wait();
-                        let (lock, cvar) = &*release;
-                        let mut go = lock.lock().unwrap();
-                        while !*go {
-                            go = cvar.wait(go).unwrap();
-                        }
-                        drop(go);
-                        panic!("the owner's work panics");
-                    })
-                }))
-                .is_err()
-            })
-        };
-        entered.wait();
-        let waiter = {
-            let flight = flight.clone();
-            std::thread::spawn(move || flight.run("key", || Ok(7)))
-        };
-        // (the waiter is on the owner's flight before the owner panics: it finds the key in flight, since only the owner's
-        // end frees it; a waiter that came after the end would run its own work and answer 7, which the assertion refuses)
-        while std::sync::Arc::strong_count(flight.inflight.lock().unwrap().get("key").expect("the key is in flight")) < 3 {
-            std::thread::yield_now();
-        }
-        *release.0.lock().unwrap() = true;
-        release.1.notify_all();
-        assert!(owner.join().expect("the owner's thread"), "the owner's work panicked");
-        let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || sender.send(waiter.join()).ok());
-        let waited = receiver.recv_timeout(std::time::Duration::from_secs(20)).expect("the waiter returned").expect("the waiter's thread");
-        assert_eq!(waited, Err(FLIGHT_OWNER_UNWOUND.to_string()));
-        assert!(flight.inflight.lock().unwrap().is_empty(), "the key is free");
-        assert_eq!(flight.run("key", || Ok(9)), Ok(9), "the key's next run does its own work");
-    }
-
-    #[test]
-    fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
-        static TEST_SOURCE: &str = "return 42";
-        let key = engine_key(TEST_SOURCE);
-        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
-        let (release_tx, release_rx) = std::sync::mpsc::channel();
-        let owner = std::thread::spawn(move || {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let _ = ensure_engine_bytecode_with(TEST_SOURCE, false, None, |_| {
-                    entered_tx.send(()).unwrap();
-                    release_rx.recv().unwrap();
-                    panic!("simulated compiler panic");
-                });
-            }));
-        });
-        entered_rx.recv_timeout(std::time::Duration::from_secs(5)).expect("owner entered compile");
-        let (waiter_tx, waiter_rx) = std::sync::mpsc::channel();
-        let waiter = std::thread::spawn(move || {
-            let res = ensure_engine_bytecode_with(TEST_SOURCE, true, None, |src| {
-                engine_compiler().compile(src).map_err(|e| e.to_string())
-            });
-            let _ = waiter_tx.send(res);
-        });
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
-            let waiters_joined = ENGINE_INFLIGHT
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .iter()
-                .find(|(at, _)| *at == key)
-                .is_some_and(|(_, slot)| std::sync::Arc::strong_count(slot) >= 3);
-            if waiters_joined || std::time::Instant::now() >= deadline {
-                break;
-            }
-            std::thread::yield_now();
-        }
-        release_tx.send(()).unwrap();
-        let (bytecode, _) = waiter_rx
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .expect("waiter hung after owner panicked")
-            .expect("foreground fallback compile");
-        owner.join().unwrap();
-        waiter.join().unwrap();
-        assert_eq!(Lua::new().load(&*bytecode).eval::<i64>().unwrap(), 42);
-        let still_inflight = ENGINE_INFLIGHT
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .iter()
-            .any(|(at, _)| *at == key);
-        assert!(!still_inflight, "inflight entry leaked after panic");
-        forget_engine_bytecode(TEST_SOURCE);
-    }
-
-    /// Two compiled-in texts that start at one address are two chunks, each loaded as itself: one is the start of the
-    /// other. Kept by the address alone, the second to be made ready was answered with the first one's bytecode.
-    #[test]
-    fn engine_chunks_that_start_at_one_address_are_told_apart_by_their_length() {
-        static WHOLE: &str = "return 1 + 41";
-        let start: &'static str = &WHOLE[..8];
-        assert_eq!((start, start.as_ptr()), ("return 1", WHOLE.as_ptr()));
-        assert_ne!(engine_key(start), engine_key(WHOLE));
-        let binary = |bytecode: &StoredBytes| Lua::new().load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap();
-        for order in [[WHOLE, start], [start, WHOLE]] {
-            forget_engine_bytecode(WHOLE);
-            forget_engine_bytecode(start);
-            for source in order {
-                let (bytecode, _) = ensure_engine_bytecode(source, false, || None).unwrap();
-                assert_eq!(binary(&bytecode), if source.len() == WHOLE.len() { 42 } else { 1 }, "{source:?}");
-            }
-        }
-        forget_engine_bytecode(WHOLE);
-        forget_engine_bytecode(start);
-    }
-
-    /// Drops what the process keeps of the chunk `source`, as a new process starts with none
-    fn forget_engine_bytecode(source: &'static str) {
-        let key = engine_key(source);
-        if let Ok(mut kept) = ENGINE_BYTECODE.lock() {
-            kept.retain(|(at, ..)| *at != key);
-        }
-    }
-
-    /// A module store of its own in a new temporary folder, as a process opens the one of its state folder
-    fn store_folder(name: &str) -> std::path::PathBuf {
-        let folder = std::env::temp_dir().join(format!("r-engine-engine-chunks-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        folder
-    }
-
-    /// A chunk of the engine's own Luau that one process compiled is in the module store for the next, which compiles none
-    /// of it: its bytes are the ones the first compiled. A build with another engine compiler finds none of them, and nor
-    /// does a script with the chunk's text.
-    #[test]
-    fn an_engine_chunk_one_process_compiled_is_the_next_ones_from_the_module_store() {
-        static SOURCE: &str = "local stored = 40\nreturn stored + 2";
-        let folder = store_folder("kept");
-        let abi = [7u8; 32];
-        let compiles = std::cell::Cell::new(0);
-        let compile = |source: &'static str| {
-            compiles.set(compiles.get() + 1);
-            engine_compiler().compile(source).map_err(|error| error.to_string())
-        };
-        // the first process: its store holds nothing, so it compiles the chunk and puts it there
-        let first_store = store::Store::open_at(folder.clone(), abi);
-        let (first, first_stored) = ensure_engine_bytecode_with(SOURCE, false, Some(&first_store), &compile).unwrap();
-        assert_eq!(compiles.get(), 1);
-        assert!(!first_stored);
-        // (asked for again there: the copy the process keeps, no compile)
-        let (again, again_stored) = ensure_engine_bytecode_with(SOURCE, false, Some(&first_store), &compile).unwrap();
-        assert_eq!((compiles.get(), again.ptr_id(), again_stored), (1, first.ptr_id(), false));
-        first_store.flush();
-        // the next process (it keeps nothing yet, and opens the folder itself): the chunk is read, not compiled
-        forget_engine_bytecode(SOURCE);
-        let reads = engine_store_reads();
-        let second_store = store::Store::open_at(folder.clone(), abi);
-        let (second, second_stored) = ensure_engine_bytecode_with(SOURCE, false, Some(&second_store), &compile).unwrap();
-        assert_eq!(compiles.get(), 1, "a chunk the module store held was compiled again");
-        assert_eq!(&*second, &*first);
-        assert!(second_stored);
-        assert!(engine_store_reads() > reads);
-        assert_eq!(Lua::new().load(&*second).eval::<i64>().unwrap(), 42);
-        // its key is the engine compiler's: another compiler's digest names another entry, and so does a script's text
-        let key = engine_store_key(SOURCE, engine_compiler_digest());
-        assert_eq!(key.kind, store::KIND_ENGINE_BYTECODE);
-        assert!(second_store.get(&key).is_some());
-        assert!(second_store.get(&engine_store_key(SOURCE, &[0u8; 32])).is_none());
-        assert!(second_store.get(&store::key_for(store::KIND_STD_BYTECODE, SOURCE.as_bytes())).is_none());
-        assert!(second_store.get(&store::EntryKey { kind: store::KIND_STD_BYTECODE, ..key }).is_none());
-        // (with no store, a process compiles: R_ENGINE_MODULE_CACHE=0)
-        forget_engine_bytecode(SOURCE);
-        let (unstored, unstored_flag) = ensure_engine_bytecode_with(SOURCE, false, None, &compile).unwrap();
-        assert_eq!(compiles.get(), 2);
-        assert!(!unstored_flag);
-        assert_eq!(&*unstored, &*first);
-        forget_engine_bytecode(SOURCE);
-        // (the packs are mapped while anything reads them)
-        drop((first, again, second, unstored, first_store, second_store));
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// Stored bytes that do not load are not the engine's failure: the chunk is compiled from its text and loaded, and the
-    /// process keeps what it compiled from then on.
-    #[test]
-    fn an_engine_chunk_whose_stored_bytes_do_not_load_is_compiled_again() {
-        static SOURCE: &str = "local broken = 20\nreturn broken + 22";
-        let folder = store_folder("unloadable");
-        let abi = [9u8; 32];
-        // (bytecode whose version byte is 0 is a compile error's text, which no VM loads)
-        let unloadable: std::sync::Arc<[u8]> = std::sync::Arc::from(&b"\0not the engine's chunk"[..]);
-        let written = store::Store::open_at(folder.clone(), abi);
-        written.put(engine_store_key(SOURCE, engine_compiler_digest()), unloadable.clone());
-        written.flush();
-        drop(written);
-        forget_engine_bytecode(SOURCE);
-        let disk = store::Store::open_at(folder.clone(), abi);
-        let lua = Lua::new();
-        let compiles = engine_compiles();
-        let function = load_engine_luau_from(&lua, || Some(disk.clone()), SOURCE, "=r-interface.test", None).unwrap();
-        assert_eq!(function.call::<i64>(()).unwrap(), 42);
-        assert!(engine_compiles() > compiles);
-        let (kept, stored) = kept_engine_bytecode(engine_key(SOURCE)).unwrap();
-        assert!(!stored, "the process kept the stored bytes that did not load");
-        assert_ne!(&*kept, &*unloadable);
-        // (a second VM loads what the process compiled: no more compiles)
-        let compiles = engine_compiles_here();
-        let second = Lua::new();
-        let function = load_engine_luau_from(&second, || Some(disk.clone()), SOURCE, "=r-interface.test", None).unwrap();
-        assert_eq!(function.call::<i64>(()).unwrap(), 42);
-        assert_eq!(engine_compiles_here(), compiles);
-        forget_engine_bytecode(SOURCE);
-        drop((kept, disk));
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    /// Two concurrent loaders that both receive corrupt stored bytes must BOTH recover cleanly: when loader A
-    /// recompiles and flips the cached entry to `stored = false` before loader B handles its load failure,
-    /// loader B must still recognize that its own buffer came from the store and reuse the freshly compiled chunk.
-    #[test]
-    fn two_concurrent_loaders_both_recover_from_corrupt_stored_engine_bytecode() {
-        static SOURCE: &str = "local race = 19\nreturn race + 23";
-        let folder = store_folder("concurrent-corrupt");
-        let abi = [11u8; 32];
-        let unloadable: std::sync::Arc<[u8]> = std::sync::Arc::from(&b"\0corrupt stored engine bytecode"[..]);
-        let written = store::Store::open_at(folder.clone(), abi);
-        written.put(engine_store_key(SOURCE, engine_compiler_digest()), unloadable);
-        written.flush();
-        drop(written);
-        forget_engine_bytecode(SOURCE);
-        let disk = store::Store::open_at(folder.clone(), abi);
-
-        // Both loaders fetch the corrupt stored bytes before either recovers.
-        let (bc_a, from_store_a) = ensure_engine_bytecode(SOURCE, false, || Some(disk.clone())).unwrap();
-        let (bc_b, from_store_b) = ensure_engine_bytecode(SOURCE, false, || Some(disk.clone())).unwrap();
-        assert!(from_store_a && from_store_b);
-
-        // Loader A fails to load and recovers first, replacing ENGINE_BYTECODE with `stored = false`.
-        let lua_a = Lua::new();
-        assert!(lua_a.load(&*bc_a).set_mode(mlua::chunk::ChunkMode::Binary).into_function().is_err());
-        let recovered_a = recompile_engine_bytecode(SOURCE).unwrap();
-        assert_eq!(lua_a.load(&*recovered_a).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap(), 42);
-        assert_eq!(kept_engine_bytecode(engine_key(SOURCE)).map(|(_, s)| s), Some(false));
-
-        // Loader B now fails to load its stale `bc_b` and uses its own `from_store_b == true` flag to recover.
-        let lua_b = Lua::new();
-        assert!(lua_b.load(&*bc_b).set_mode(mlua::chunk::ChunkMode::Binary).into_function().is_err());
-        assert!(from_store_b, "loader B must know its own buffer came from the store");
-        let recovered_b = recompile_engine_bytecode(SOURCE).unwrap();
-        assert_eq!(recovered_a.ptr_id(), recovered_b.ptr_id(), "loader B reuses loader A's fresh compile");
-        assert_eq!(lua_b.load(&*recovered_b).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap(), 42);
-
-        forget_engine_bytecode(SOURCE);
-        drop((bc_a, bc_b, recovered_a, recovered_b, disk));
-        let _ = std::fs::remove_dir_all(&folder);
-    }
 }

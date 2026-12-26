@@ -31,7 +31,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind {
+pub enum Kind {
     Property,
     Method,
     Event,
@@ -40,12 +40,12 @@ enum Kind {
 /// A member the reflection data lists: the class that declares it, its name, what it is, and what its action (Read, Call, Listen)
 /// needs
 #[derive(Clone, Copy, Debug)]
-struct Listed {
+pub struct Listed {
     declaring: u32,
-    declaring_name: &'static str,
-    name: &'static str,
-    kind: Kind,
-    need: Caps,
+    pub declaring_name: &'static str,
+    pub name: &'static str,
+    pub kind: Kind,
+    pub need: Caps,
 }
 
 /// The capabilities `permits` asks of `action`; None when it permits no such action
@@ -78,7 +78,7 @@ fn find_exact(class: &str, name: &str) -> Option<Listed> {
 }
 
 /// [`find_exact`] for a key as a script wrote it: its own name, else (a client's rule) the name with its first letter upper-cased
-fn find(class: &str, key: &[u8]) -> Option<Listed> {
+pub fn find(class: &str, key: &[u8]) -> Option<Listed> {
     let key = std::str::from_utf8(key).ok()?;
     find_exact(class, key).or_else(|| {
         let first = key.chars().next().filter(char::is_ascii_lowercase)?;
@@ -168,30 +168,4 @@ fn function(lua: &Lua, engine: &Rc<Engine>, listed: Listed) -> LuaResult<LuaFunc
     })?;
     engine.lua.borrow_mut().listed.insert(key, function.clone());
     Ok(function)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// StudioService's members as data/reflection-security.json lists them: its methods and events (rbx-dom describes its properties
-    /// alone), a lower-case first letter, and what each action needs
-    #[test]
-    fn listed_members_are_the_reflection_data() {
-        let get_user_id = find("StudioService", b"GetUserId").unwrap();
-        assert_eq!((get_user_id.kind, get_user_id.declaring_name, get_user_id.name), (Kind::Method, "StudioService", "GetUserId"));
-        assert_eq!(get_user_id.need, reflection_data::caps_of("Plugin"));
-        assert_eq!(find("StudioService", b"getUserId").unwrap().name, "GetUserId");
-        assert_eq!(find("StudioService", b"CopyToClipboard").unwrap().need, reflection_data::caps_of("RobloxScript"));
-        let event = find("StudioService", b"OnSaveToRoblox").unwrap();
-        assert_eq!((event.kind, event.need), (Kind::Event, reflection_data::caps_of("RobloxScript")));
-        // (a superclass's member, by the class that declares it; a name nothing lists)
-        assert_eq!(find("StudioService", b"GetFullName").unwrap().declaring_name, "Instance");
-        assert!(find("StudioService", b"GetUserID").is_none());
-        assert!(find("StudioService", b"Nope").is_none());
-        assert!(find("StudioService", b"").is_none());
-        assert!(find("HttpRbxApiService", b"GetDocumentationUrl").is_none() && find("HttpRbxApiService", b"GetAsyncFullUrl").is_some());
-        // (a NotScriptable property permits no Read: no member to a script)
-        assert!(find("Model", b"WorldPivotData").is_none());
-    }
 }

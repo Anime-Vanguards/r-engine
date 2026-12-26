@@ -37,7 +37,7 @@ fn scratch(name: &str) -> PathBuf {
 /// copy loses its parent on removal and returns with the same identity and current attributes.
 #[test]
 fn workspace_streaming_tracks_additional_foci_per_player() {
-    let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/stream-out.rbxlx");
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/stream-out.rbxlx");
     let summary = run_pair(
         "stream-out",
         r##"

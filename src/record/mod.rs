@@ -75,22 +75,16 @@ pub mod prepare;
 pub mod run;
 #[cfg(feature = "cli")]
 pub mod batch_stream;
-mod handed;
-mod stream;
+pub mod handed;
+pub mod stream;
 
 pub use stream::{
     DeltaAction, DeltaCameraKey, DeltaFolder, DeltaInstance, DeltaMotion, DeltaMotionKey, DeltaRef, DeltaTarget, DeltaValue, LiveDeltaFrame, StreamOptions, Streamed,
     typed_delta_enabled,
 };
 
-#[cfg(test)]
-mod tests;
 
-#[cfg(test)]
-mod sound_log_tests;
 
-#[cfg(test)]
-mod stream_tests;
 
 use std::{cell::RefCell, path::Path, rc::{Rc, Weak}, sync::Arc};
 
@@ -402,7 +396,7 @@ enum Visibility {
     None,
 }
 
-struct Record {
+pub struct Record {
     id: InstanceId,
     class: ClassId,
     class_name: String,
@@ -413,10 +407,10 @@ struct Record {
     appear: u32,
     visibility: Visibility,
     /// The copy as it appeared: (property, value) as rbx-dom stores them, references separately
-    properties: Vec<(Ustr, Variant)>,
-    references: Vec<(Ustr, InstanceId)>,
+    pub properties: Vec<(Ustr, Variant)>,
+    pub references: Vec<(Ustr, InstanceId)>,
     /// Encoded values: as in the file, and as last recorded
-    file: FxHashMap<NameId, Json>,
+    pub file: FxHashMap<NameId, Json>,
     /// Compact 128-bit structural hashes of `file` values once streamed under `keep_none`,
     /// replacing owned `serde_json::Value` allocations while preserving unchanged-value checks.
     file_hashes: Box<[(NameId, [u64; 2])]>,
@@ -472,12 +466,12 @@ struct PlayerTrack {
 const SOUND_VERSION: u32 = 2;
 
 /// Sentinel index for optional side-table entries on [`SoundRow`] (`playback_region`, `loop_region`, `place`).
-const NO_INDEX: u32 = u32::MAX;
+pub const NO_INDEX: u32 = u32::MAX;
 
 /// A sound-log row's `event` kind (1 byte instead of a 16-byte `&str` slice).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-enum SoundEvent {
+pub enum SoundEvent {
     Play,
     Resume,
     Pause,
@@ -502,7 +496,7 @@ impl SoundEvent {
 
 /// Interned string table for sound log display paths and `soundId`s: keeps `SoundRow` free of per-row heap allocations
 /// and lets the JSON writer pre-escape each unique string once.
-struct SoundStrings {
+pub struct SoundStrings {
     list: Vec<String>,
     by_text: FxHashMap<String, u32>,
 }
@@ -521,7 +515,7 @@ impl SoundStrings {
         &self.list[id as usize]
     }
 
-    fn intern(&mut self, text: &str) -> u32 {
+    pub fn intern(&mut self, text: &str) -> u32 {
         if text.is_empty() {
             return 0;
         }
@@ -554,38 +548,38 @@ impl SoundStrings {
 /// Variable-length strings, optional regions and spatial place data live in side tables on [`Inner`] indexed by `u32`,
 /// so appending a row does zero heap allocations.
 #[derive(Clone, Copy)]
-struct SoundRow {
+pub struct SoundRow {
     /// Seconds on the recording's timeline (the frames' virtual clock) when the change happened
-    time: f64,
-    volume: f64,
-    group_volume: f64,
-    speed: f64,
-    position: f64,
+    pub time: f64,
+    pub volume: f64,
+    pub group_volume: f64,
+    pub speed: f64,
+    pub position: f64,
     /// The frame whose sample took it: the first drawn with it
-    frame: u32,
-    voice: u32,
+    pub frame: u32,
+    pub voice: u32,
     /// The Sound's full name at the change (`Inner::sound_strings` index)
-    sound: u32,
+    pub sound: u32,
     /// `soundId` (`Inner::sound_strings` index)
-    sound_id: u32,
+    pub sound_id: u32,
     /// `Inner::sound_regions` index, or [`NO_INDEX`]
-    playback_region: u32,
+    pub playback_region: u32,
     /// `Inner::sound_regions` index, or [`NO_INDEX`]
-    loop_region: u32,
+    pub loop_region: u32,
     /// `Inner::sound_places` index, or [`NO_INDEX`] on rows of a voice never heard from a part or an attachment
-    place: u32,
+    pub place: u32,
     /// `Inner::sound_graph` index ([`GraphExtra`]), or [`NO_INDEX`] on every row but those of an AudioPlayer's voice with `ears` or
     /// `effects`
-    graph: u32,
-    event: SoundEvent,
-    local: bool,
-    looped: bool,
+    pub graph: u32,
+    pub event: SoundEvent,
+    pub local: bool,
+    pub looped: bool,
 }
 
 /// What a spatial voice's emitter is: `None` (`"emitter":null`, flat now), a `BasePart`, or an `Attachment`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
-enum EmitterKind {
+pub enum EmitterKind {
     None = 0,
     BasePart = 1,
     Attachment = 2,
@@ -604,13 +598,13 @@ impl EmitterKind {
 
 /// A spatial voice's roll-off and SoundService settings, interned in `Inner::sound_roll_offs`.
 #[derive(Clone, Copy, Debug)]
-struct RollOff {
-    mode: &'static str,
-    min: f64,
-    max: f64,
-    scale: f64,
-    doppler: f64,
-    factor: f64,
+pub struct RollOff {
+    pub mode: &'static str,
+    pub min: f64,
+    pub max: f64,
+    pub scale: f64,
+    pub doppler: f64,
+    pub factor: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -640,13 +634,13 @@ impl RollOff {
 /// A spatial voice's row's `emitter` (`kind == EmitterKind::None`: `null`, flat now) and, with an emitter, its
 /// interned `roll_off` index (`Inner::sound_roll_offs`). Kept compact (40 bytes) for moving voices.
 #[derive(Clone, Copy)]
-struct RowPlace {
-    position: [f64; 3],
+pub struct RowPlace {
+    pub position: [f64; 3],
     /// The parent's full name (`Inner::sound_strings` index); unused when `kind == EmitterKind::None`.
-    path: u32,
+    pub path: u32,
     /// `Inner::sound_roll_offs` index, or [`NO_INDEX`] when `kind == EmitterKind::None`.
-    roll_off: u32,
-    kind: EmitterKind,
+    pub roll_off: u32,
+    pub kind: EmitterKind,
 }
 
 /// What an AudioPlayer's voice row carries beside a Sound's ([`graph_frame`]): `ears` (a spatial voice's share of the source in each
@@ -696,17 +690,15 @@ struct GraphNames {
     sound_id: u32,
 }
 
-#[cfg(test)]
-struct SoundRowSer<'a>(&'a SoundRow, &'a Inner);
+#[doc(hidden)]
+pub struct SoundRowSer<'a>(pub &'a SoundRow, pub &'a Inner);
 
-#[cfg(test)]
 struct EmitterSer<'a> {
     kind: &'static str,
     path: &'a str,
     position: [f64; 3],
 }
 
-#[cfg(test)]
 impl Serialize for EmitterSer<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
@@ -718,7 +710,6 @@ impl Serialize for EmitterSer<'_> {
     }
 }
 
-#[cfg(test)]
 impl Serialize for SoundRowSer<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
@@ -968,7 +959,7 @@ type TrackedList = Arc<[(NameId, Track, Option<NameId>)]>;
 /// lobby's 21,000 copied 12 MB each time it was full, 3 ms in the frame that added one (and full it was every 1,024 records, as
 /// each take gives back what a list holds spare).
 #[derive(Default)]
-struct Records {
+pub struct Records {
     /// Each full but the last, and made at its full size
     blocks: Vec<Vec<Record>>,
 }
@@ -995,7 +986,7 @@ impl Records {
         self.blocks.get_mut(index / Self::BLOCK)?.get_mut(index % Self::BLOCK)
     }
 
-    fn iter(&self) -> impl Iterator<Item = &Record> {
+    pub fn iter(&self) -> impl Iterator<Item = &Record> {
         self.blocks.iter().flatten()
     }
 
@@ -1028,7 +1019,7 @@ impl std::ops::IndexMut<usize> for Records {
 }
 
 #[derive(Default)]
-struct Inner {
+pub struct Inner {
     /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (key, record, shown)
     pseudo: FxHashMap<InstanceId, Vec<(u64, usize, bool)>>,
     /// Instances whose pseudo-instances the style pass changed since the last sample
@@ -1039,7 +1030,7 @@ struct Inner {
     fps: f64,
     /// The moments of frames 1.. when they are not every 1 / fps
     times: Option<FrameTimes>,
-    records: Records,
+    pub records: Records,
     by_id: FxHashMap<InstanceId, usize>,
     /// Per record: in the world at the last walk (what was drawn then)
     present: Vec<bool>,
@@ -1056,9 +1047,7 @@ struct Inner {
     /// The drawn camera at the last walk (None before the first): a walk after it changed keeps no segment
     segment_camera: Option<Option<InstanceId>>,
     /// Every walk lists the whole world, keeping no segment (a test's reference), and how many walks kept one (tests)
-    #[cfg(test)]
     whole_walks: bool,
-    #[cfg(test)]
     kept_walks: u32,
     /// Per slot, the walk that listed the instance in it before the PlayerGui's adorned GUIs were looked at (its generation and
     /// the walk's number: [`walk_world`]), kept for its buffer
@@ -1072,9 +1061,9 @@ struct Inner {
     sound_log: Vec<SoundRow>,
     sound_framed: usize,
     /// Side tables for [`SoundRow`]: interned paths/`soundId`s, optional regions, spatial place entries, and interned roll-off settings
-    sound_strings: SoundStrings,
+    pub sound_strings: SoundStrings,
     sound_regions: Vec<[f64; 2]>,
-    sound_places: Vec<RowPlace>,
+    pub sound_places: Vec<RowPlace>,
     sound_roll_offs: Vec<RollOff>,
     sound_roll_off_map: FxHashMap<RollOffKey, u32>,
     /// Bumped whenever any Sound's `RollOffMode`, `RollOffMinDistance`, or `RollOffMaxDistance` changes
@@ -1137,7 +1126,7 @@ struct Inner {
     /// A property of a Clouds in the Terrain was written since
     clouds_written: bool,
     /// The Terrain's voxels and look as the run changed them (a root Terrain in scene.rbxm, then its changes)
-    terrain: TerrainTrack,
+    pub terrain: TerrainTrack,
     warnings: Vec<String>,
     unsupported: FxHashSet<String>,
     /// Sibling names already used in the scene, by parent record (None: the file's roots)
@@ -1221,11 +1210,11 @@ struct Inner {
     /// The records changed since the last take, each once ([`Inner::touch`])
     touched: Vec<usize>,
     /// Streaming option: omit PlayerGui ScreenGuis (host draws screen GUI itself); adorned world GUIs inside them stay recorded
-    skip_screen_gui: bool,
+    pub skip_screen_gui: bool,
     /// A streaming recorder that keeps nothing a take handed over ([`Recorder::keep_no_history`])
     keep_none: bool,
     /// Enabled unless `R_ENGINE_TYPED_DELTA=0`: gates typed delta streaming, dirty skip, `needs_walk`, `drawn_cframe_cached`, and lazy `ActionRef`s
-    fast_paths: bool,
+    pub fast_paths: bool,
     /// Walks cost what changed since the last one: unchanged Workspace subtrees are kept after an Adornee was written too (only the
     /// PlayerGui's GUIs are drawn at their Adornee, and every walk lists those anew), and a look for world GUIs in a ScreenGui
     /// passes what held none and did not change since ([`Inner::gui_clear`]). On unless `R_ENGINE_RECORD_WALK_INCREMENTAL=0`,
@@ -1235,8 +1224,7 @@ struct Inner {
     /// the shape epoch of that look (a mark in it or later is a change since), and whether they were in a ScreenGui
     gui_clear: FxHashMap<InstanceId, (u32, bool)>,
     /// Instances the looks for world GUIs visited (tests)
-    #[cfg(test)]
-    gui_looked: u32,
+    pub gui_looked: u32,
     /// Shape epoch of the last completed `walk_world`
     walked_epoch: Option<u32>,
     /// Shape epoch at which `PlayerGui` was last verified to have no new world GUIs
@@ -1249,7 +1237,7 @@ struct Inner {
     /// Cached `Players` direct-child list and each player's `leaderstats` child from the last walk
     walked_players: Vec<(InstanceId, Option<InstanceId>)>,
     /// Top-level `PlayerGui` children that held no `SurfaceGuiBase`/`BillboardGui` at the given shape epoch
-    player_gui_no_world: FxHashMap<InstanceId, u32>,
+    pub player_gui_no_world: FxHashMap<InstanceId, u32>,
     /// Top-level `PlayerGui` children that held at least one `SurfaceGuiBase`/`BillboardGui` on the last walk
     player_gui_world_tops: FxHashSet<InstanceId>,
     /// Sorted copy of [`Inner::sampled`] maintained lazily so `sample_changes` does not collect + sort every frame
@@ -1295,7 +1283,7 @@ struct FrameIds {
 /// Records the Workspace of one engine (create it before the run builds anything, then call
 /// [`Recorder::sample`] after the harness starts and after every frame).
 pub struct Recorder {
-    inner: Rc<RefCell<Inner>>,
+    pub inner: Rc<RefCell<Inner>>,
 }
 
 impl Recorder {
@@ -1519,27 +1507,27 @@ impl Recorder {
 
     /// Walks the world every frame, as the recorder did before it skipped frames where nothing was
     /// parented (a test's reference).
-    #[cfg(test)]
-    pub(crate) fn walk_every_frame(&self) {
+    #[doc(hidden)]
+    pub fn walk_every_frame(&self) {
         self.inner.borrow_mut().walk_always = true;
     }
 
     /// Lists the whole world at every walk, as the recorder did before it kept the subtrees whose shape did not change (a test's
     /// reference)
-    #[cfg(test)]
-    pub(crate) fn walk_whole(&self) {
+    #[doc(hidden)]
+    pub fn walk_whole(&self) {
         self.inner.borrow_mut().whole_walks = true;
     }
 
     /// How many walks kept a subtree as the last walk listed it (tests)
-    #[cfg(test)]
-    pub(crate) fn kept_walks(&self) -> u32 {
+    #[doc(hidden)]
+    pub fn kept_walks(&self) -> u32 {
         self.inner.borrow().kept_walks
     }
 
     /// When the place's MaterialVariants were last listed, as the shape epoch of it; None where the recording follows none (tests)
-    #[cfg(test)]
-    pub(crate) fn materials_epoch(&self) -> Option<u32> {
+    #[doc(hidden)]
+    pub fn materials_epoch(&self) -> Option<u32> {
         self.inner.borrow().materials.as_ref().map(|track| track.epoch)
     }
 
@@ -1723,7 +1711,7 @@ fn write_events(path: &Path, events: &Json, inner: &Inner, lines: Option<std::fs
 /// Formats one listener entry (`    {"cframe":[12 numbers],"time":t}`) directly via [`write_json_f64`],
 /// byte-identical to `compact_line` of `{ cframe, time }`; `"cframe":null` with no listener.
 #[inline]
-fn write_listener_entry(buf: &mut Vec<u8>, time: f64, cframe: Option<&[f64; 12]>) {
+pub fn write_listener_entry(buf: &mut Vec<u8>, time: f64, cframe: Option<&[f64; 12]>) {
     buf.extend_from_slice(b"    {\"cframe\":");
     if let Some(cframe) = cframe {
         buf.push(b'[');
@@ -1788,7 +1776,7 @@ impl std::io::Write for Indent4Writer<'_> {
     }
 }
 
-fn indented_serialize<T: Serialize>(value: &T, out: &mut Vec<u8>) {
+pub fn indented_serialize<T: Serialize>(value: &T, out: &mut Vec<u8>) {
     let start = out.len();
     out.extend_from_slice(b"    ");
     let mut serializer = serde_json::Serializer::pretty(Indent4Writer(out));
@@ -1962,7 +1950,7 @@ impl Inner {
     }
 
     #[inline]
-    fn push_region(&mut self, region: Option<(f64, f64)>) -> u32 {
+    pub fn push_region(&mut self, region: Option<(f64, f64)>) -> u32 {
         match region {
             None => NO_INDEX,
             Some((start, end)) => {
@@ -1974,7 +1962,7 @@ impl Inner {
     }
 
     #[inline]
-    fn intern_roll_off(&mut self, ro: RollOff) -> u32 {
+    pub fn intern_roll_off(&mut self, ro: RollOff) -> u32 {
         let key = ro.key();
         if let Some(&idx) = self.sound_roll_off_map.get(&key) {
             return idx;
@@ -3796,7 +3784,7 @@ impl JsonHash {
 }
 
 /// [`JsonHash`] of `value`
-fn hash_json(value: &Json) -> [u64; 2] {
+pub fn hash_json(value: &Json) -> [u64; 2] {
     let mut hash = JsonHash::new();
     hash.value(value);
     hash.finish()
@@ -3812,7 +3800,7 @@ fn hash_uri(engine: &Engine, uri: &str) -> [u64; 2] {
 
 /// [`hash_json`] of `value` as [`to_json`] plays it back (None: it cannot), without making the JSON: an instance that appears has
 /// its every tracked value hashed and nothing else asked of it, and a ParticleEmitter's curves are lists of lists.
-fn hash_played(engine: &Engine, value: &Value) -> Option<[u64; 2]> {
+pub fn hash_played(engine: &Engine, value: &Value) -> Option<[u64; 2]> {
     let mut hash = JsonHash::new();
     match value {
         Value::Bool(b) => hash.bool(*b),
@@ -3938,7 +3926,7 @@ fn add_motion_with_cursor(record: &mut Record, frame: u32, cframe: Affine3A, war
 /// times the keys (an attachment that starts its own track ten minutes into a recording, on a part that moved all the
 /// while: 36,000 frames against 36,000 keys). A track's keys are in the order of their frames; one that is not is
 /// searched as before.
-fn carrier_history(motion: &[(u32, Affine3A)], rest: Option<Affine3A>, from: u32, to: u32) -> Option<Vec<(u32, Affine3A)>> {
+pub fn carrier_history(motion: &[(u32, Affine3A)], rest: Option<Affine3A>, from: u32, to: u32) -> Option<Vec<(u32, Affine3A)>> {
     if !motion.windows(2).all(|pair| pair[0].0 <= pair[1].0) {
         let at = |f: u32| motion.iter().rev().find(|(key, _)| *key <= f).map(|(_, cframe)| *cframe).or(rest);
         at(from)?;
@@ -3950,23 +3938,24 @@ fn carrier_history(motion: &[(u32, Affine3A)], rest: Option<Affine3A>, from: u32
     let mut history = Vec::with_capacity(to.saturating_sub(from) as usize);
     for f in from..to {
         while next < motion.len() && motion[next].0 <= f {
-            #[cfg(test)]
-            CARRIER_STEPS.with(|count| count.set(count.get() + 1));
+            if crate::testing::on() {
+                CARRIER_STEPS.with(|count| count.set(count.get() + 1));
+            }
             current = motion[next].1;
             next += 1;
         }
-        #[cfg(test)]
-        CARRIER_STEPS.with(|count| count.set(count.get() + 1));
+        if crate::testing::on() {
+            CARRIER_STEPS.with(|count| count.set(count.get() + 1));
+        }
         history.push((f, current));
     }
     Some(history)
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many steps this thread's [`carrier_history`] took over sorted keys: one per key it passed and one per frame it
     /// wrote, so a history costs its frames and keys
-    static CARRIER_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static CARRIER_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// An attachment or bone whose own track starts after it appeared (a Transform first set later, an
@@ -4608,8 +4597,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
     // none of the Workspace's: it places the PlayerGui's GUIs, listed anew below (`adorned`); under
     // R_ENGINE_RECORD_WALK_INCREMENTAL=0 a walk after one lists everything again too)
     let reuse = (inner.incremental || !inner.adornee_written) && inner.segment_camera == Some(inner.drawn_camera) && !crate::styles::has_pseudo(state);
-    #[cfg(test)]
-    let reuse = reuse && !inner.whole_walks;
+    let reuse = reuse && !(crate::testing::on() && inner.whole_walks);
     inner.segment_camera = Some(inner.drawn_camera);
 
     // What is in the world now, parents first: each instance, or a kept segment in its subtree's place
@@ -4730,8 +4718,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
         let adornee_name = engine.reflection.name_id("Adornee");
         let skip_screen_gui = inner.fast_paths && inner.skip_screen_gui;
         let look_once = skip_screen_gui && inner.incremental;
-        #[cfg(test)]
-        let look_once = look_once && !inner.whole_walks;
+        let look_once = look_once && !(crate::testing::on() && inner.whole_walks);
         let pg_children = state.dom.children_of(player_gui);
         if skip_screen_gui && !inner.player_gui_no_world.is_empty() {
             inner.player_gui_no_world.retain(|id, _| pg_children.iter().any(|c| c == id));
@@ -4863,8 +4850,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
         inner.walked_players_service = None;
         inner.walked_teams = None;
     }
-    #[cfg(test)]
-    {
+    if crate::testing::on() {
         check_walk(inner, state, engine, lighting, &now, &listed).unwrap_or_else(|problem| panic!("frame {frame}: {problem}"));
         inner.kept_walks += u32::from(now.iter().any(|entry| matches!(entry, Listed::Kept(_))));
     }
@@ -4979,8 +4965,7 @@ fn needs_walk(inner: &mut Inner, state: &State, engine: &Engine, lighting: Optio
     if !inner.fast_paths {
         return true;
     }
-    #[cfg(test)]
-    if inner.whole_walks {
+    if crate::testing::on() && inner.whole_walks {
         return true;
     }
     let Some(epoch) = inner.walked_epoch else {
@@ -5102,8 +5087,7 @@ fn clear_of_world_gui(inner: &mut Inner, state: &State, engine: &Engine, root: I
         if inner.gui_clear.get(&id).is_some_and(|&(looked, was_in_screen)| was_in_screen == in_screen && state.dom.shape_mark(id) < looked) {
             continue;
         }
-        #[cfg(test)]
-        {
+        if crate::testing::on() {
             inner.gui_looked += 1;
         }
         let class = state.dom.at(id).class;
@@ -5244,7 +5228,7 @@ fn keep_segment(inner: &mut Inner, found: &mut Vec<usize>, root: InstanceId, wal
 }
 
 /// A walk that lists the world as [`walk_world`] did before it kept segments, every instance looked at
-#[cfg(test)]
+#[doc(hidden)]
 fn walked_whole(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: Option<InstanceId>, listed_after: &[InstanceId]) -> Vec<InstanceId> {
     let world = engine.world();
     let mut now: Vec<InstanceId> = Vec::new();
@@ -5286,7 +5270,7 @@ fn walked_whole(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting:
 /// Holds a walk with kept segments ([`walk_world`]) to the walk of everything: the same list, and every instance of a kept segment
 /// recorded, in the world at the last walk, under the parent its record has and without pseudo-instances (looking at it would have
 /// changed nothing)
-#[cfg(test)]
+#[doc(hidden)]
 fn check_walk(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: Option<InstanceId>, now: &[Listed], listed: &[InstanceId]) -> Result<(), String> {
     let kept: Vec<InstanceId> = now.iter().filter_map(|entry| if let Listed::Kept(root) = entry { Some(*root) } else { None }).collect();
     if kept.is_empty() {
@@ -6374,13 +6358,13 @@ const TERRAIN_LOOK: [&str; 8] = ["Decoration", "GrassLength", "MaterialColors", 
 
 /// The Terrain as the run left it at each sample that changed it
 #[derive(Default)]
-struct TerrainTrack {
+pub struct TerrainTrack {
     /// The voxels' version at the last take
     version: Option<u64>,
     /// The properties at the last take
     last: Vec<(Ustr, Variant)>,
     /// What changed, by frame: the first take is the scene's Terrain, the rest are playback actions
-    takes: Vec<(u32, Vec<(Ustr, Variant)>)>,
+    pub takes: Vec<(u32, Vec<(Ustr, Variant)>)>,
     /// Some take held cells; a run whose Terrain never held any records no Terrain, but for the wind
     drawn: bool,
     /// The wind blew at some take: it carries particles whether or not there is terrain
@@ -6392,7 +6376,7 @@ struct TerrainTrack {
     handed_version: u64,
     /// The properties that changed since then, and the voxels
     changed: Vec<Ustr>,
-    changed_voxels: Option<Vec<u8>>,
+    pub changed_voxels: Option<Vec<u8>>,
     /// The moment of the last sample that changed one
     changed_at: f64,
 }
@@ -6535,7 +6519,7 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
 }
 
 /// A Terrain property as a playback action sets it: binary data (the voxels, MaterialColors) as base64 text
-fn terrain_json(value: &Variant) -> Option<Json> {
+pub fn terrain_json(value: &Variant) -> Option<Json> {
     Some(match value {
         Variant::Bool(flag) => json!(flag),
         Variant::Float32(number) => encode::number(f64::from(*number)),
@@ -6579,11 +6563,11 @@ fn terrain_sets(inner: &Inner, from: usize, reveal_look: bool) -> impl Iterator<
 /// How far a motion track's line may stray from a dropped key's position, in studs. A fixed distance: a bound that
 /// grew with the distance from the origin let a part 400 studs out stray 0.08 studs, which reads as a shake when the
 /// camera (keyed far more finely) follows that part.
-const MOTION_POSITION_STUDS: f64 = 2e-3;
+pub const MOTION_POSITION_STUDS: f64 = 2e-3;
 
 /// What a motion key's numbers may stray by: its position by a fixed distance, its rotation by a proportion.
 #[inline]
-fn motion_allowance(component: usize, value: f64) -> f64 {
+pub fn motion_allowance(component: usize, value: f64) -> f64 {
     if component < 3 { MOTION_POSITION_STUDS } else { 2e-4 * (1.0 + value.abs()) }
 }
 
@@ -6659,9 +6643,9 @@ struct StageAction<'a> {
 }
 
 #[derive(Serialize)]
-struct TweenKey<'a> {
-    at: f64,
-    value: &'a Json,
+pub struct TweenKey<'a> {
+    pub at: f64,
+    pub value: &'a Json,
 }
 
 #[derive(Serialize)]
@@ -6672,9 +6656,9 @@ struct TweenTrack<'a> {
 }
 
 #[derive(Serialize)]
-struct MotionKey {
-    at: f64,
-    cframe: [f64; 12],
+pub struct MotionKey {
+    pub at: f64,
+    pub cframe: [f64; 12],
 }
 
 #[derive(Serialize)]
@@ -6700,9 +6684,10 @@ struct StillMotionTrack<'a> {
 /// Whether the keys strictly between `anchor` and `index + 1` all lie on the straight line between those two, each
 /// within its allowance: the reducers' test, as it is written. Everything else in them only answers it sooner.
 #[inline]
-fn motion_fits(keys: &[MotionKey], anchor: usize, index: usize) -> bool {
-    #[cfg(test)]
-    REPLAYED.with(|count| count.set(count.get() + (index - anchor) as u64));
+pub fn motion_fits(keys: &[MotionKey], anchor: usize, index: usize) -> bool {
+    if crate::testing::on() {
+        REPLAYED.with(|count| count.set(count.get() + (index - anchor) as u64));
+    }
     let a = &keys[anchor].cframe;
     let b = &keys[index + 1].cframe;
     let ta = keys[anchor].at;
@@ -6718,8 +6703,9 @@ fn motion_fits(keys: &[MotionKey], anchor: usize, index: usize) -> bool {
 /// than the anchor's, fits nothing)
 #[inline]
 fn tween_fits(keys: &[TweenKey], values: &[Option<Vec<f64>>], anchor: usize, index: usize) -> bool {
-    #[cfg(test)]
-    REPLAYED.with(|count| count.set(count.get() + (index - anchor) as u64));
+    if crate::testing::on() {
+        REPLAYED.with(|count| count.set(count.get() + (index - anchor) as u64));
+    }
     let (a, b) = (&values[anchor], &values[index + 1]);
     let (ta, tb) = (keys[anchor].at, keys[index + 1].at);
     match (a, b) {
@@ -6737,15 +6723,14 @@ fn tween_fits(keys: &[TweenKey], values: &[Option<Vec<f64>>], anchor: usize, ind
 
 /// What a tween key's numbers may stray by: a proportion
 #[inline]
-fn tween_allowance(_component: usize, value: f64) -> f64 {
+pub fn tween_allowance(_component: usize, value: f64) -> f64 {
     1e-4 * (1.0 + value.abs())
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many between-keys this thread's reducers tested by the test itself ([`motion_fits`], [`tween_fits`]): what
     /// the cone could not answer
-    static REPLAYED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static REPLAYED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// What answers a reducer's test ([`motion_fits`]) for a run of keys after one anchor without testing every key between
@@ -6886,7 +6871,7 @@ impl Cone {
 /// Drops motion keys a straight line between their neighbours reproduces, directly on `[f64; 12]`. The keys kept are
 /// those [`motion_fits`] decides, key by key; a [`Cone`] answers it for all but the keys at the very edge of their
 /// allowance, so a track costs its length and not its length squared.
-fn reduce_motion(keys: Vec<MotionKey>) -> Vec<MotionKey> {
+pub fn reduce_motion(keys: Vec<MotionKey>) -> Vec<MotionKey> {
     if keys.len() <= 2 {
         return keys;
     }
@@ -6914,7 +6899,7 @@ fn reduce_motion(keys: Vec<MotionKey>) -> Vec<MotionKey> {
 
 /// Drops tween keys a straight line between their neighbours reproduces, without cloning `Json` values: the keys
 /// [`tween_fits`] decides, answered by a [`Cone`] as [`reduce_motion`]'s are.
-fn reduce_tween<'a>(keys: Vec<TweenKey<'a>>, values: &[Option<Vec<f64>>]) -> Vec<TweenKey<'a>> {
+pub fn reduce_tween<'a>(keys: Vec<TweenKey<'a>>, values: &[Option<Vec<f64>>]) -> Vec<TweenKey<'a>> {
     if keys.len() <= 2 {
         return keys;
     }
@@ -6953,8 +6938,8 @@ fn reduce_tween<'a>(keys: Vec<TweenKey<'a>>, values: &[Option<Vec<f64>>]) -> Vec
     kept
 }
 
-#[cfg(test)]
-fn reduce(keys: Vec<Json>, field: &str, allowance: fn(usize, f64) -> f64) -> Vec<Json> {
+#[doc(hidden)]
+pub fn reduce(keys: Vec<Json>, field: &str, allowance: fn(usize, f64) -> f64) -> Vec<Json> {
     if keys.len() <= 2 {
         return keys;
     }
@@ -7269,7 +7254,7 @@ fn write_fixed5(buf: &mut Vec<u8>, bits: u64) -> bool {
 /// Formats `f64` identically to `serde_json::Serializer::serialize_f64` (`CompactFormatter` + non-finite as `null`),
 /// fast-pathing common exact bit patterns and 5-decimal rounded values via [`write_fixed5`].
 #[inline]
-fn write_json_f64(buf: &mut Vec<u8>, value: f64) {
+pub fn write_json_f64(buf: &mut Vec<u8>, value: f64) {
     use serde_json::ser::Formatter;
     let bits = value.to_bits();
     if bits == 0.0f64.to_bits() {
@@ -7314,8 +7299,8 @@ fn write_sound_region(buf: &mut Vec<u8>, idx: u32, regions: &[[f64; 2]]) {
 /// A row of the sound log or an entry of the listener as events.json holds it: one line, four spaces in, compact
 /// (`serde_json::to_vec`'s bytes). The file around them stays pretty; a JSON reader sees the values a pretty row held (the
 /// same keys in the same order, the same numbers), in about 60 % of the bytes.
-#[cfg(test)]
-fn compact_line<T: Serialize>(value: &T, out: &mut Vec<u8>) {
+#[doc(hidden)]
+pub fn compact_line<T: Serialize>(value: &T, out: &mut Vec<u8>) {
     let start = out.len();
     out.extend_from_slice(b"    ");
     if serde_json::to_writer(&mut *out, value).is_err() {
@@ -7340,7 +7325,7 @@ enum EmitterCache {
 /// unique strings and caching repeated per-frame `(time, frame)`, `(groupVolume, playbackSpeed)`, `timePosition`, and
 /// `rollOff*`/`dopplerScale`/`distanceFactor` tails across adjacent rows, and per voice what its rows repeat (`voice` to
 /// `volume`'s key; the emitter prefix, and full emitter on repeated stationary place).
-struct SoundRowWriter {
+pub struct SoundRowWriter {
     escaped: Vec<Vec<u8>>,
     time_frame_key: Option<(u64, u32)>,
     time_frame_buf: Vec<u8>,
@@ -7361,7 +7346,7 @@ struct SoundRowWriter {
 }
 
 impl SoundRowWriter {
-    fn new(strings: &SoundStrings) -> Self {
+    pub fn new(strings: &SoundStrings) -> Self {
         let escaped = strings.list.iter().map(|s| serde_json::to_vec(s).unwrap_or_else(|_| b"\"\"".to_vec())).collect();
         SoundRowWriter {
             escaped,
@@ -7399,7 +7384,7 @@ impl SoundRowWriter {
         &mut table[at]
     }
 
-    fn write_row(&mut self, buf: &mut Vec<u8>, row: &SoundRow, inner: &Inner) {
+    pub fn write_row(&mut self, buf: &mut Vec<u8>, row: &SoundRow, inner: &Inner) {
         let tf_key = (row.time.to_bits(), row.frame);
         if self.time_frame_key != Some(tf_key) {
             self.time_frame_key = Some(tf_key);
@@ -7645,200 +7630,4 @@ fn summary(inner: &Inner, (errors, warns): (usize, usize), playback: &Playback, 
     extra.insert("unsupported".into(), json!(unsupported));
     extra.insert("activity".into(), Json::Array(activity.into_iter().map(|(frame, count)| json!({ "at": time_of(inner, frame), "count": count })).collect()));
     Json::Object(extra)
-}
-
-#[cfg(test)]
-mod sound_writer_tests {
-    use super::*;
-
-    /// Verifies that `SoundRowWriter` produces bytes identical to `compact_line(&SoundRowSer)` across every
-    /// event variant, region combination, spatial/null emitter, roll-off mode, escaped string, special float, and
-    /// cache hit/miss transition.
-    #[test]
-    fn sound_row_writer_matches_serde_json_byte_for_byte() {
-        let mut inner = Inner::default();
-        let s_plain = inner.sound_strings.intern("Workspace.Speaker.Tone");
-        let s_escaped = inner.sound_strings.intern("Workspace.\"Quote\"\\Slash\nLine\tTab\x01End");
-        let s_id = inner.sound_strings.intern("rbxassetid://9100000101");
-        let s_part = inner.sound_strings.intern("Workspace.Part\"1\"\\A");
-        let s_att = inner.sound_strings.intern("Workspace.Post.Bell");
-        let r0 = inner.push_region(Some((0.1, 0.4)));
-        let r1 = inner.push_region(Some((0.2, 0.33)));
-        let ro_part = inner.intern_roll_off(RollOff { mode: "Linear", min: 4.0, max: 40.0, scale: 1.0, doppler: 1.0, factor: 3.33 });
-        let ro_att = inner.intern_roll_off(RollOff { mode: "InverseTapered", min: 10.0, max: 10000.0, scale: 0.5, doppler: 2.0, factor: 10.0 });
-        let p_null = inner.sound_places.len() as u32;
-        inner.sound_places.push(RowPlace { position: [0.0; 3], path: 0, roll_off: NO_INDEX, kind: EmitterKind::None });
-        let p_part = inner.sound_places.len() as u32;
-        inner.sound_places.push(RowPlace { position: [0.0, -0.0, -20.12345], path: s_part, roll_off: ro_part, kind: EmitterKind::BasePart });
-        let p_att = inner.sound_places.len() as u32;
-        inner.sound_places.push(RowPlace { position: [f64::NAN, f64::INFINITY, f64::NEG_INFINITY], path: s_att, roll_off: ro_att, kind: EmitterKind::Attachment });
-
-        let rows = vec![
-            SoundRow {
-                time: 0.01667, volume: 0.5, group_volume: 1.0, speed: 1.0, position: 0.0,
-                frame: 1, voice: 1, sound: s_plain, sound_id: s_id,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: NO_INDEX, graph: NO_INDEX,
-                event: SoundEvent::Play, local: false, looped: false,
-            },
-            // Same (time, frame), (group_volume, speed), and flat: exercises cache hits.
-            SoundRow {
-                time: 0.01667, volume: 0.25, group_volume: 1.0, speed: 1.0, position: -0.0,
-                frame: 1, voice: 2, sound: s_escaped, sound_id: 0,
-                playback_region: r0, loop_region: r1, place: p_part, graph: NO_INDEX,
-                event: SoundEvent::Set, local: true, looped: true,
-            },
-            // Same roll_off and time/frame: exercises roll_off cache hit.
-            SoundRow {
-                time: 0.01667, volume: 1.0, group_volume: 1.0, speed: 1.0, position: 1.5,
-                frame: 1, voice: 3, sound: s_plain, sound_id: s_id,
-                playback_region: r0, loop_region: NO_INDEX, place: p_part, graph: NO_INDEX,
-                event: SoundEvent::Resume, local: false, looped: true,
-            },
-            // Changed (time, frame), (group_volume, speed), roll_off, and non-finite floats.
-            SoundRow {
-                time: 0.03333, volume: f64::NAN, group_volume: 0.5, speed: 2.0, position: f64::INFINITY,
-                frame: 2, voice: 4, sound: s_plain, sound_id: s_id,
-                playback_region: NO_INDEX, loop_region: r1, place: p_att, graph: NO_INDEX,
-                event: SoundEvent::Pause, local: false, looped: false,
-            },
-            SoundRow {
-                time: 0.05, volume: 0.0, group_volume: 0.5, speed: 2.0, position: 12.34567,
-                frame: 3, voice: 5, sound: s_escaped, sound_id: s_id,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_null, graph: NO_INDEX,
-                event: SoundEvent::Stop, local: false, looped: false,
-            },
-            SoundRow {
-                time: 0.06667, volume: 0.5, group_volume: 1.0, speed: 1.0, position: 2.0,
-                frame: 4, voice: 6, sound: s_plain, sound_id: s_id,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: NO_INDEX, graph: NO_INDEX,
-                event: SoundEvent::End, local: false, looped: false,
-            },
-            // Voice 2 again: renamed (head misses), in attachment (SeenOnce), repeated (Cached build), repeated again (Cached hit), then moved to part (cache invalidated).
-            SoundRow {
-                time: 0.08333, volume: 0.25, group_volume: 1.0, speed: 1.0, position: 0.5,
-                frame: 5, voice: 2, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_att, graph: NO_INDEX,
-                event: SoundEvent::Set, local: true, looped: true,
-            },
-            SoundRow {
-                time: 0.08333, volume: 0.2, group_volume: 1.0, speed: 1.0, position: 0.5,
-                frame: 5, voice: 2, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_att, graph: NO_INDEX,
-                event: SoundEvent::Set, local: true, looped: true,
-            },
-            SoundRow {
-                time: 0.08333, volume: 0.15, group_volume: 1.0, speed: 1.0, position: 0.5,
-                frame: 5, voice: 2, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_att, graph: NO_INDEX,
-                event: SoundEvent::Set, local: true, looped: true,
-            },
-            SoundRow {
-                time: 0.08333, volume: 0.1, group_volume: 1.0, speed: 1.0, position: 0.5,
-                frame: 5, voice: 2, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_part, graph: NO_INDEX,
-                event: SoundEvent::Set, local: true, looped: true,
-            },
-            // Voice 3 back in the part, its id gone (head misses on soundId alone), then flat (no emitter head)
-            SoundRow {
-                time: 0.1, volume: 1.0, group_volume: 1.0, speed: 1.0, position: 1.6,
-                frame: 6, voice: 3, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_part, graph: NO_INDEX,
-                event: SoundEvent::Set, local: false, looped: true,
-            },
-            SoundRow {
-                time: 0.1, volume: 1.0, group_volume: 1.0, speed: 1.0, position: 1.6,
-                frame: 6, voice: 3, sound: s_plain, sound_id: 0,
-                playback_region: NO_INDEX, loop_region: NO_INDEX, place: p_null, graph: NO_INDEX,
-                event: SoundEvent::Set, local: false, looped: true,
-            },
-        ];
-
-        let mut writer = SoundRowWriter::new(&inner.sound_strings);
-        for (i, row) in rows.iter().enumerate() {
-            let mut expected = Vec::new();
-            compact_line(&SoundRowSer(row, &inner), &mut expected);
-            let mut got = Vec::new();
-            writer.write_row(&mut got, row, &inner);
-            assert_eq!(
-                String::from_utf8_lossy(&got),
-                String::from_utf8_lossy(&expected),
-                "row {i} mismatch"
-            );
-            // (a reader of the row as it was written before, pretty, reads the same values)
-            let mut pretty = Vec::new();
-            indented_serialize(&SoundRowSer(row, &inner), &mut pretty);
-            assert_eq!(serde_json::from_slice::<Json>(&got).unwrap(), serde_json::from_slice::<Json>(&pretty).unwrap(), "row {i} reads otherwise");
-        }
-    }
-
-    /// Verifies `write_json_f64` (including `write_fixed5`) against `serde_json::to_vec` bit-for-bit across
-    /// every 5-decimal multiple in `[-10.0, 10.0]` (`2,000,001` values), large multiples up to `±1_000_000.0`,
-    /// ±1 ULP perturbations, subnormals, `-0.0`, NaN (both signs), ±inf, and extreme finite values.
-    #[test]
-    fn write_json_f64_matches_serde_json_bit_for_bit() {
-        let mut got = Vec::with_capacity(32);
-        let mut expected = Vec::with_capacity(32);
-        let mut check = |v: f64| {
-            got.clear();
-            expected.clear();
-            write_json_f64(&mut got, v);
-            serde_json::to_writer(&mut expected, &v).unwrap();
-            assert_eq!(
-                got, expected,
-                "write_json_f64 mismatch for v={v:?} (bits=0x{:016x}): got={} expected={}",
-                v.to_bits(),
-                String::from_utf8_lossy(&got),
-                String::from_utf8_lossy(&expected)
-            );
-        };
-        for k in -1_000_000i64..=1_000_000i64 {
-            check((k as f64) / 100_000.0);
-        }
-        let edges: &[f64] = &[
-            0.0, -0.0, 1.0, -1.0, 0.5, -0.5,
-            f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY,
-            f64::MIN_POSITIVE, -f64::MIN_POSITIVE, f64::from_bits(1), f64::from_bits((1u64 << 63) | 1),
-            f64::MAX, f64::MIN,
-            1e-6, -1e-6, 9e-6, -9e-6, 1e-5, -1e-5, 1.00001e-5, 9.99999e-5, 1e-4, -1e-4,
-            99_999.999_99, -99_999.999_99, 100_000.0, -100_000.0,
-            999_999.999_99, -999_999.999_99, 1_000_000.0, -1_000_000.0,
-            1_000_000.000_01, -1_000_000.000_01, 1e7, -1e7, 1e15, 1e16, 1e20, 1e-20,
-            1.0 / 3.0, -1.0 / 3.0, std::f64::consts::PI, -std::f64::consts::E,
-            0.01667, 0.03333, 3.33, 10_000.0,
-        ];
-        for &v in edges {
-            check(v);
-            if v.is_finite() {
-                let bits = v.to_bits();
-                if let Some(next) = bits.checked_add(1) {
-                    check(f64::from_bits(next));
-                }
-                if let Some(prev) = bits.checked_sub(1) {
-                    check(f64::from_bits(prev));
-                }
-            }
-        }
-    }
-
-    /// Verifies `write_listener_entry` matches `serde_json` (`compact_line`) byte-for-byte including special floats.
-    #[test]
-    fn write_listener_entry_matches_serde_json_byte_for_byte() {
-        #[derive(Serialize)]
-        struct Entry<'a> {
-            cframe: Option<&'a [f64; 12]>,
-            time: f64,
-        }
-        let cases: &[(f64, [f64; 12])] = &[
-            (0.0, [0.0, 1.0, -1.0, 0.5, -0.0, 10.12345, -20.54321, 0.00001, -0.00001, 1000.0, 0.0, 1.0]),
-            (0.01667, [1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
-            (f64::NAN, [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, -0.0, 1e-6, 1e7, 0.33333, -0.66667, 0.0, 1.0, -1.0, 0.5]),
-        ];
-        for (time, cframe) in cases.iter().map(|(time, cframe)| (*time, Some(cframe))).chain([(1.25, None)]) {
-            let mut expected = Vec::new();
-            compact_line(&Entry { cframe, time }, &mut expected);
-            let mut got = Vec::new();
-            write_listener_entry(&mut got, time, cframe);
-            assert_eq!(String::from_utf8_lossy(&got), String::from_utf8_lossy(&expected));
-        }
-    }
 }

@@ -483,28 +483,28 @@ pub enum ColdKey {
 /// Read-only per-class pricing tables derived solely from [`Reflection`]: shared across all engines using
 /// [`Reflection::shared`] so extra clients neither allocate (~50 KB each) nor recompute them at startup.
 #[derive(Default)]
-struct ClassPrices {
+pub struct ClassPrices {
     /// The first-touch price of each class ([`cold_touch`]) by ClassId: [`COLD_TOUCH`] until [`Touched::set_prices`]
-    prices: Vec<f64>,
+    pub prices: Vec<f64>,
     /// What each class's cold write extras are priced as ([`ColdKind`]), by ClassId
-    kinds: Vec<ColdKind>,
+    pub kinds: Vec<ColdKind>,
     /// By ClassId: [`first_cloned`], [`first_destroyed`], [`clone_cold`], [`destroy_live`]
-    class_prices: Vec<[f64; 4]>,
+    pub class_prices: Vec<[f64; 4]>,
     /// By ClassId, whether it hangs on a part a move carries ([`Touched::moved_cold`]) and whether it is a particle emitter
-    hangs: Vec<bool>,
-    emitters: Vec<bool>,
+    pub hangs: Vec<bool>,
+    pub emitters: Vec<bool>,
     /// By ClassId, what a move inside the DataModel costs an instance of it ([`reparented`])
-    reparented: Vec<f64>,
+    pub reparented: Vec<f64>,
     /// By ClassId, what entering or leaving the DataModel costs an instance of it ([`moved`])
-    moved: Vec<f64>,
+    pub moved: Vec<f64>,
     /// By ClassId, what cloning an instance of it costs ([`cloned`])
-    cloned: Vec<f64>,
+    pub cloned: Vec<f64>,
     world_root: Option<ClassId>,
     pivot_to: Option<crate::reflection::NameId>,
 }
 
 impl ClassPrices {
-    fn build(reflection: &Reflection) -> ClassPrices {
+    pub fn build(reflection: &Reflection) -> ClassPrices {
         use crate::reflection::class_flags as cf;
         let count = reflection.class_count();
         let gui_base_2d = reflection.class_id("GuiBase2d");
@@ -3857,7 +3857,7 @@ pub struct VmCounters {
 pub struct KeptCounters {
     counters: Box<VmCounters>,
     /// Whether the kept `ops` and `nativeops` hold counts past [`ACTIVE_OP_SLOTS`]
-    tails: [bool; 2],
+    pub tails: [bool; 2],
 }
 
 impl Default for KeptCounters {
@@ -3918,52 +3918,6 @@ impl KeptCounters {
     }
 }
 
-/// What [`KeptCounters`] keeps is all [`luau`] reads: counters filled with any numbers, slot by slot, price the same kept
-/// as whole, bit for bit, whether or not the slots past the VM's opcodes count, keep after keep.
-#[cfg(test)]
-#[test]
-fn the_kept_part_of_a_vms_counters_prices_as_the_whole() {
-    let slots = std::mem::size_of::<VmCounters>() / 8;
-    let mut seed = 0x5eed_0006u64;
-    let mut next = move || {
-        seed ^= seed >> 12;
-        seed ^= seed << 25;
-        seed ^= seed >> 27;
-        seed.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    };
-    let mut kept = KeptCounters::default();
-    let (mut with_tail, mut without) = (0, 0);
-    for round in 0..4000usize {
-        let mut live: VmCounters = unsafe { std::mem::zeroed() };
-        let words = unsafe { std::slice::from_raw_parts_mut(&mut live as *mut VmCounters as *mut u64, slots) };
-        // (counts of every size, and rounds whose counts are few)
-        let (shift, sparse) = ([0, 20, 40, 52][round % 4], round % 5 == 0);
-        for word in words.iter_mut() {
-            *word = if sparse && next() % 8 != 0 { 0 } else { next() >> shift };
-        }
-        // two rounds in three as a VM counts: nothing past its opcodes; and now and then no native instruction at all
-        if round % 3 != 0 {
-            live.ops[ACTIVE_OP_SLOTS..].fill(0);
-            live.nativeops[ACTIVE_OP_SLOTS..].fill(0);
-        } else if round % 2 == 0 {
-            live.ops[ACTIVE_OP_SLOTS..].fill(0);
-        }
-        if round % 7 == 0 {
-            live.nativeops.fill(0);
-        }
-        kept.keep(&live);
-        assert_eq!(kept.seconds().to_bits(), luau(&live).to_bits(), "round {round}");
-        if kept.tails[0] || kept.tails[1] {
-            with_tail += 1;
-        } else {
-            without += 1;
-        }
-    }
-    assert!(with_tail > 500 && without > 500, "{with_tail} with counts past the opcodes, {without} without");
-    let copied = 2 * ACTIVE_OP_SLOTS + (256 - FIRST_SPECIAL_SLOT) + 23;
-    assert_eq!((std::mem::size_of::<VmCounters>(), copied * 8), (6360, 1928), "what a keep copies of the struct");
-}
-
 unsafe extern "C-unwind" {
     pub fn lua_workcounters(state: *mut mlua::ffi::lua_State) -> *const VmCounters;
     fn lua_setworkexempt(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
@@ -4013,7 +3967,7 @@ unsafe extern "C" fn gc_clock(ud: *mut std::ffi::c_void) -> f64 {
 /// the counters see (an allocating fast call gives way to its C function while a step is due) and every memory reading a script
 /// takes. (Priced at [`luau`]'s, the parity bench's 24 new strings read -208 bytes: a step fell inside every round.)
 /// Number of leading opcode slots covering all Luau opcodes (`LOP__COUNT == 95`, bit 7 is `LUAU_INSN_COLD`).
-const ACTIVE_OP_SLOTS: usize = 96;
+pub const ACTIVE_OP_SLOTS: usize = 96;
 
 #[inline]
 fn sum_op_counts(counts: &[u64; 256]) -> u64 {
@@ -4539,29 +4493,3 @@ pub const USER_DOMAIN_TYPE: f64 = 19.0e-9;
 pub const DAMAGE_TAKEN: [f64; 2] = [0.06e-6, 0.31e-6];
 pub const WALK_ASKED: [f64; 2] = [0.08e-6, 0.34e-6];
 pub const WALK_ASKED_PART: [f64; 2] = [0.1e-6, 0.2e-6];
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn class_prices_table_matches_scalar_functions_bit_for_bit() {
-        let reflection = Reflection::shared().unwrap();
-        let table = ClassPrices::build(&reflection);
-        const HANGS: [&str; 8] = ["Attachment", "ParticleEmitter", "Beam", "Trail", "Light", "Decal", "Texture", "DataModelMesh"];
-        for class in 0..reflection.class_count() as ClassId {
-            let i = class as usize;
-            assert_eq!(table.kinds[i], ColdKind::of(&reflection, class), "kind mismatch for class {class}");
-            assert_eq!(table.prices[i].to_bits(), cold_touch(&reflection, class).to_bits(), "cold_touch mismatch for class {class}");
-            assert_eq!(table.class_prices[i][0].to_bits(), first_cloned(&reflection, class).to_bits());
-            assert_eq!(table.class_prices[i][1].to_bits(), first_destroyed(&reflection, class).to_bits());
-            assert_eq!(table.class_prices[i][2].to_bits(), clone_cold(&reflection, class).to_bits());
-            assert_eq!(table.class_prices[i][3].to_bits(), destroy_live(&reflection, class).to_bits());
-            assert_eq!(table.hangs[i], HANGS.iter().any(|k| reflection.is_a(class, k)));
-            assert_eq!(table.emitters[i], reflection.is_a(class, "ParticleEmitter"));
-            assert_eq!(table.reparented[i].to_bits(), reparented(&reflection, class).to_bits());
-            assert_eq!(table.moved[i].to_bits(), moved(&reflection, class).to_bits());
-            assert_eq!(table.cloned[i].to_bits(), cloned(&reflection, class).to_bits());
-        }
-    }
-}

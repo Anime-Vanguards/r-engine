@@ -1,10 +1,10 @@
+pub use r_engine_test_help::meshes_collision::tests::*;
 use super::*;
 use crate::world::physics::collide::Pose;
 use crate::{Options, lua};
 use mlua::Lua;
 use rbx_dom_weak::{InstanceBuilder, WeakDom, types as dom};
 
-pub(crate) const SHEET_HULL: &str = "Q1NHUEhTCAAAAAEAKLUv/SCgVQIAlAIBAAAACAAAAAwXBGDAwJqZGb4AAEDAAADAQJqZGT4AAEBAP7UKQD7AQA4gwDAYPRj4kitj2275ZGyD4r5APxhBEAAH8ME26BE=";
 const UNION_DEFAULT: &str = "Q1NHUEhTCAAAAAYAKLUv/WAEAHUDANQDAgAAABAAAAAYAAAACAAAAAwALsBAwAAAwL9AQAAAwD8p7lMLtxsAAAA/AAAAwD/AQIAAwL8APwA/wL+AvxegcNRGxvoGACsg2g5OXJIjcdApLwDZnLf4ub/vy34Yk9PD6Bx4lrXWCdeZwzBT";
 
 fn tetra(engine: &Engine, class: &str, with_mass: bool) -> InstanceId {

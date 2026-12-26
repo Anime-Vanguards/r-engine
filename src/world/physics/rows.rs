@@ -32,7 +32,7 @@ pub struct Connection {
 }
 
 /// The world's 240 Hz grid. A callback can start a coarse step that ends after the callback.
-pub(super) struct FineClock {
+pub struct FineClock {
     pub frame_first: usize,
     pub next: usize,
     pub first_slots: Option<usize>,
@@ -87,7 +87,7 @@ impl FineClock {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Schedule {
+pub struct Schedule {
     pub first: usize,
     pub count: usize,
     pub slice: usize,
@@ -96,7 +96,7 @@ pub(super) struct Schedule {
 
 /// A measured initial rate ends on this fine tick. Subsequent steps keep its phase.
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
-pub(super) struct RateChange {
+pub struct RateChange {
     pub tick: usize,
     pub before: usize,
 }
@@ -116,7 +116,7 @@ impl RateChange {
 
 /// The assembly's normal stride and any measured change of physical rate.
 #[derive(Clone, Copy)]
-pub(super) struct Clock {
+pub struct Clock {
     pub stride: usize,
     pub rate_change: Option<RateChange>,
 }
@@ -158,7 +158,7 @@ impl Clock {
         [(early, starts(first, before, early)), (self.stride, starts(first + before, count - before, self.stride))]
     }
 
-    pub(super) fn emission_mask(self, frame: Schedule) -> u8 {
+    pub fn emission_mask(self, frame: Schedule) -> u8 {
         let phase = self.phase();
         let mask = |stride| match stride { 1 => 0b1111, 2 => 0b0101 << (phase & 1), _ => 1 << (phase & 3) };
         let mut result = mask(self.stride);
@@ -168,7 +168,7 @@ impl Clock {
 }
 
 impl Schedule {
-    fn starts_translation_pair(self, rate_change: Option<RateChange>) -> bool {
+    pub fn starts_translation_pair(self, rate_change: Option<RateChange>) -> bool {
         let clock = Clock::new(2, rate_change);
         self.slice + 1 < self.count && clock.starting(self.first + self.slice) == Some(2)
     }
@@ -177,7 +177,7 @@ impl Schedule {
         WorldStarts { first: self.first, ends: if fixed { [self.count; 4] } else { [self.count, 0, 0, 0] } }
     }
 
-    fn cadence(self, clock: Clock) -> Cadence {
+    pub fn cadence(self, clock: Clock) -> Cadence {
         let tick = self.first + self.slice;
         let intervals = clock.intervals(self.first, self.count);
         Cadence { dt: clock.stride_at(tick) as f32 / 240.0, steps: intervals.iter().map(|(_, count)| count).sum(),
@@ -221,7 +221,7 @@ impl DriveSample {
 }
 
 #[derive(Default)]
-pub(super) struct DriveSamples {
+pub struct DriveSamples {
     by_body: Vec<usize>,
     active: Vec<DriveSample>,
 }
@@ -296,9 +296,9 @@ impl DriveSamples {
 /// Numeric slice indices on which at least one physical island starts a step in this frame.
 #[derive(Clone, Copy, Debug)]
 pub struct WorldStarts {
-    first: usize,
+    pub first: usize,
     // Each residue contributes a prefix.
-    ends: [usize; 4],
+    pub ends: [usize; 4],
 }
 
 impl WorldStarts {
@@ -324,7 +324,7 @@ impl WorldStarts {
         }).sum()
     }
 
-    fn include(&mut self, clock: Clock, slices: usize) {
+    pub fn include(&mut self, clock: Clock, slices: usize) {
         let phase = clock.phase();
         for (residue, end) in self.ends.iter_mut().enumerate() {
             let from_phase = residue.wrapping_sub(phase);
@@ -338,7 +338,7 @@ impl WorldStarts {
 
 /// Shared by the sources on the simulation thread. Worlds without clock consumers never walk the awake list here.
 #[derive(Default)]
-pub(super) struct WorldClock {
+pub struct WorldClock {
     fixed: Cell<bool>,
     cached: Cell<Option<WorldStarts>>,
 }
@@ -391,7 +391,7 @@ pub struct Row {
     pub max_impulse: f32,
     pub impulse: f32,
     /// One for scalar rows, two or three on the first row of a vector limit, zero on its remaining rows.
-    pub(super) magnitude_axes: u8,
+    pub magnitude_axes: u8,
 }
 
 impl Row {
@@ -631,7 +631,7 @@ pub fn wake(state: &mut State, part: InstanceId) {
 }
 
 #[derive(Default)]
-pub(super) struct Sources {
+pub struct Sources {
     pub world_clock: WorldClock,
     list: Vec<Box<dyn Source>>,
     initialized: usize,
@@ -742,285 +742,5 @@ impl Sources {
                 }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::rc::Rc;
-    use crate::{NameId, Options, RunContext, world::frame};
-
-    #[derive(Default)]
-    struct Observed {
-        impulses: Vec3,
-        published: Vec3,
-        frames: usize,
-    }
-
-    struct OffsetDrive {
-        part: InstanceId,
-        cframe: NameId,
-        dimensions: usize,
-        speed: f32,
-        observed: Rc<RefCell<Observed>>,
-    }
-
-    impl Source for OffsetDrive {
-        fn active(&self) -> bool { true }
-
-        fn connections(&mut self, step: &Step<'_>, out: &mut Vec<Connection>) {
-            if let Some(body) = step.body(self.part) { out.push(Connection { owner: self.part, bodies: [body; 2] }); }
-        }
-
-        fn emit(&mut self, step: &Step<'_>, out: &mut Vec<Row>) {
-            let body = step.body(self.part).unwrap();
-            let cadence = step.cadence(body);
-            if !cadence.first_slice { return; }
-            assert_eq!(step.frame_dt, 1.0 / 60.0);
-            let first = out.len();
-            let offset = Vec3::new(1.0, 1.0, 0.0);
-            for &axis in &[Vec3::X, Vec3::Y, Vec3::Z][..self.dimensions] {
-                let jacobian = Jacobian { linear: axis, angular: offset.cross(axis) };
-                let mut row = Row::single(body, jacobian, self.speed * axis.x, [-1.0, 1.0]);
-                row.mechanism = Some(self.part);
-                out.push(row);
-            }
-            step.limit_magnitude(out, first, 16.0 * cadence.dt);
-        }
-
-        fn solved(&mut self, rows: &[Row]) {
-            let mut observed = self.observed.borrow_mut();
-            for (i, row) in rows.iter().enumerate() { observed.impulses[i] = row.impulse; }
-        }
-
-        fn end_frame(&mut self, state: &mut State) {
-            let mut observed = self.observed.borrow_mut();
-            observed.published = frame::affine_of(state.dom.raw_get(self.part, self.cframe)).translation.into();
-            observed.frames += 1;
-        }
-    }
-
-    #[test]
-    fn rigid_physics_offset_disk_and_sphere_publish_free_and_limited_impulses() {
-        for (dimensions, speed) in [(2, 100.0), (3, 100.0), (2, 1.0), (3, 1.0), (2, 0.02), (3, 0.02)] {
-            let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, ..Options::default() }).unwrap();
-            let lua = mlua::Lua::new();
-            crate::lua::start(&lua, &engine).unwrap();
-            crate::world::tests::run(&lua, &engine, r#"
-                workspace.Gravity = 0
-                local p = Instance.new("Part")
-                p.Name, p.Size, p.CanCollide = "Driven", Vector3.one * 2, false
-                p.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0)
-                p.Position, p.Parent = Vector3.zero, workspace
-            "#);
-            let part = engine.state.borrow().dom.find_child(engine.world().workspace, b"Driven").unwrap();
-            // This projection covers one coarse physical interval on an already-live body.
-            crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
-            let observed = Rc::new(RefCell::new(Observed::default()));
-            register(&engine, OffsetDrive { part, cframe: engine.reflection.name_id("CFrame").unwrap(), dimensions, speed, observed: observed.clone() });
-            crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
-
-            let sample = observed.borrow();
-            let impulse = sample.impulses;
-            let radius = 16.0 / 60.0;
-            // The point's XY inverse effective mass is [[5,-3],[-3,5]] / 16.
-            let free = Vec3::new(5.0, 3.0, 0.0) * speed;
-            if free.length() <= radius {
-                assert!(impulse.distance(free) < 1e-6, "{impulse:?}");
-            } else {
-                // Both 0.747 offset-cube-limits takes distinguish a bounded point
-                // solve from normalizing the free impulse. With equal XY diagonals
-                // the remaining point-speed error is normal to the impulse circle.
-                let point_speed = Vec3::new(5.0 * impulse.x - 3.0 * impulse.y,
-                    5.0 * impulse.y - 3.0 * impulse.x, 0.0) / 16.0;
-                let remaining = Vec3::X * speed - point_speed;
-                assert!((impulse.length() - radius).abs() < 1e-6);
-                assert!(impulse.normalize().distance(remaining.normalize()) < 1e-6, "{impulse:?}");
-                if speed == 1.0 {
-                    // planeLate and vectorLate have the same measured one-start
-                    // momentum change on their 8-unit mass at PH4.
-                    let measured = Vec3::new(0.03329604, 0.001658812, 0.0) * 8.0;
-                    assert!(impulse.distance(measured) < 0.00004, "{impulse:?}");
-                }
-            }
-            assert!(sample.published.distance(impulse / (8.0 * 60.0)) < 1e-7);
-            assert_eq!(sample.frames, 1);
-        }
-    }
-}
-
-#[cfg(test)]
-mod support_tests {
-    use super::*;
-    use crate::{Engine, Options, lua, world::tests::run};
-
-    #[test]
-    fn humanoid_translation_pairs_respect_the_birth_deadline_and_callback_end() {
-        let change = Some(RateChange { tick: 4, before: 1 });
-        let starts = |first, count| (0..count).map(|slice|
-            Schedule { first, count, slice, frame_dt: count as f32 / 240.0 }.starts_translation_pair(change)
-        ).collect::<Vec<_>>();
-        assert_eq!(starts(2, 4), [false, false, true, false]);
-        assert_eq!(starts(3, 3), [false, true, false]);
-        assert_eq!(starts(6, 3), [true, false, false]);
-        assert_eq!(starts(9, 1), [false]);
-    }
-
-    struct Suspension {
-        rider: InstanceId,
-        links: Vec<(BodyId, BodyId)>,
-    }
-
-    impl Source for Suspension {
-        fn active(&self) -> bool { true }
-
-        fn connections(&mut self, step: &Step<'_>, out: &mut Vec<Connection>) {
-            if let Some(body) = step.body(self.rider).filter(|&id| step.awake(id)) {
-                out.push(Connection { owner: self.rider, bodies: [body; 2] });
-            }
-        }
-
-        fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>) {
-            self.links.clear();
-            let Some(rider) = step.body(self.rider).filter(|&id| step.awake(id)) else { return };
-            let pos = step.centre(rider);
-            let mut floor = None;
-            step.visit_geometry(rider, pos - Vec3::new(0.1, 3.1, 0.1), pos - Vec3::new(-0.1, 2.9, -0.1), |piece| {
-                assert_ne!(piece.body, rider);
-                if step.inverse_mass(piece.body) == 0.0 { floor = Some(piece.body); }
-            });
-            if let Some(floor) = floor {
-                rows.push(Row::point([floor, rider], [Vec3::ZERO; 2], Vec3::Y, 0.0, [0.0, f32::INFINITY]));
-                self.links.push((rider, floor));
-            }
-        }
-
-        fn supports(&self) -> &[(BodyId, BodyId)] { &self.links }
-    }
-
-    #[test]
-    fn rigid_physics_source_support_survives_reindex_and_wakes_across_a_gap() {
-        let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
-        lua::start(&lua, &engine).unwrap();
-        run(&lua, &engine, r#"
-            local floor = Instance.new("Part")
-            floor.Name, floor.Size, floor.Position, floor.Anchored = "Support", Vector3.new(12, 1, 12), Vector3.new(0, -0.5, 0), true
-            floor.Parent = workspace
-            local rider = Instance.new("Part")
-            rider.Name, rider.Size, rider.Position, rider.Parent = "Rider", Vector3.one, Vector3.new(0, 3, 0), workspace
-        "#);
-        let rider = engine.state.borrow().dom.find_child(engine.world().workspace, b"Rider").unwrap();
-        register(&engine, Suspension { rider, links: Vec::with_capacity(1) });
-        run(&lua, &engine, r#"
-            local step = game:GetService("RunService").PostSimulation
-            local rider, floor = workspace.Rider, workspace.Support
-            for i = 1, 90 do step:Wait() end
-            assert(workspace:GetNumAwakeParts() == 0 and math.abs(rider.Position.Y - 3) < 0.05, "rider did not sleep over the gap")
-            local far = Instance.new("Part")
-            far.Anchored, far.Position, far.Parent = true, Vector3.new(80, 80, 80), workspace
-            step:Wait()
-            assert(workspace:GetNumAwakeParts() == 0, "an unrelated part woke the rider")
-            floor.Position += Vector3.new(30, 0, 0)
-            for i = 1, 5 do step:Wait() end
-            assert(rider.AssemblyLinearVelocity.Y < -1 and rider.Position.Y < 2.9, "support moved without waking the rider")
-            rider.Position, rider.AssemblyLinearVelocity = Vector3.new(30, 3, 0), Vector3.zero
-            for i = 1, 90 do step:Wait() end
-            assert(workspace:GetNumAwakeParts() == 0, "rider did not sleep on the moved floor")
-            floor:Destroy()
-            for i = 1, 5 do step:Wait() end
-            assert(rider.AssemblyLinearVelocity.Y < -1 and rider.Position.Y < 2.9, "support removed without waking the rider")
-        "#);
-    }
-}
-
-#[cfg(test)]
-mod clock_tests {
-    use super::{Clock, FineClock, RateChange, Schedule, WorldStarts};
-
-    #[test]
-    fn a_mature_rope_edit_preserves_the_first_deadline_and_coarse_phase() {
-        // The mature slack rope in both Studio 0.747 residue pairs was enabled at PH9.
-        for (first, mixed) in [(33, &[1, 1, 1, 4][..]), (35, &[1, 4][..])] {
-            let birth = Some(RateChange { tick: 4, before: 1 });
-            let mut change = RateChange::hold_fine(first, birth);
-            for offset in [4, 20, 48] {
-                change = RateChange::hold_fine(first + offset, Some(change));
-            }
-            let clock = Clock::new(4, Some(change));
-            assert!((first..first + 60).all(|tick| clock.starting(tick) == Some(1)));
-            let starts: Vec<_> = (first + 60..first + 64).filter_map(|tick| clock.starting(tick)).collect();
-            assert_eq!(starts, mixed);
-            let next = RateChange::hold_fine(first + 80, Some(change));
-            assert_eq!(next.tick - change.tick, 80);
-        }
-    }
-
-    #[test]
-    fn world_starts_include_each_islands_phase_and_rate_changes() {
-        let clocks = [
-            Clock::new(4, Some(RateChange { tick: 5, before: 1 })),
-            Clock::new(4, Some(RateChange { tick: 14, before: 2 })),
-            Clock::new(2, Some(RateChange { tick: 19, before: 1 })),
-            Clock::new(4, None),
-        ];
-        for first in 0..24 {
-            for slices in [0, 1, 3, 4, 9, 24, 97] {
-                for mask in 1..16 {
-                    let mut starts = WorldStarts { first, ends: [0; 4] };
-                    let active = clocks.iter().enumerate().filter(|(index, _)| mask & (1 << index) != 0).map(|(_, c)| c);
-                    for &clock in active.clone() { starts.include(clock, slices); }
-                    let expected: Vec<_> = (0..slices).filter(|slice| active.clone().any(|c| c.starting(first + slice).is_some())).collect();
-                    assert_eq!(starts.iter().len(), expected.len());
-                    assert!(starts.iter().eq(expected));
-                    assert!(!starts.contains(slices));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn one_world_interval_can_start_different_physical_steps() {
-        for (residue, opportunities, spring, flight) in [
-            (2, 4, vec![1, 1, 2], vec![1, 1, 4]),
-            (1, 4, vec![1, 1, 1, 2], vec![1, 1, 1, 4]),
-            (3, 3, vec![1, 2], vec![1, 4]),
-        ] {
-            let mut world = FineClock::new(Some(residue), None);
-            let dgt = f64::from(residue) / 240.0;
-            let frame = world.increment(opportunities as f64 / 240.0, false);
-            let change = RateChange { tick: frame.first + FineClock::birth_prefix(Some(dgt), frame.first), before: 1 };
-            let intervals = |stride| {
-                let body = Clock::new(stride, Some(change));
-                (frame.first..frame.first + frame.count).filter_map(|tick| body.starting(tick)).collect::<Vec<_>>()
-            };
-            assert_eq!(frame.count, opportunities);
-            assert_eq!(intervals(1), vec![1; opportunities]);
-            assert_eq!(intervals(2), spring);
-            assert_eq!(intervals(4), flight);
-        }
-    }
-
-    #[test]
-    fn rigid_physics_fine_and_coarse_starts_share_one_gravity_wake_clock() {
-        let clock = Clock::new(4, Some(RateChange { tick: 62, before: 2 }));
-        let observed = |first| (0..4).filter_map(|slice| {
-            let frame = Schedule { first, count: 4, slice, frame_dt: 1.0 / 60.0 };
-            let cadence = frame.cadence(clock);
-            if cadence.first_slice {
-                assert_ne!(clock.emission_mask(frame) & (1 << ((first + slice) & 3)), 0);
-                assert_eq!(clock.starting(first + slice), Some((cadence.dt * 240.0) as usize));
-                Some((slice, cadence.dt, cadence.steps))
-            } else { None }
-        }).collect::<Vec<_>>();
-        assert_eq!(observed(56), [(0, 1.0 / 120.0, 2), (2, 1.0 / 120.0, 2)]);
-        assert_eq!(observed(60), [(0, 1.0 / 120.0, 2), (2, 1.0 / 60.0, 2)]);
-        assert_eq!(observed(64), [(2, 1.0 / 60.0, 1)]);
-
-        let torque = Clock::new(4, Some(RateChange { tick: 3, before: 1 }));
-        assert_eq!(torque.intervals(0, 4), [(1, 3), (4, 1)]);
-        assert_eq!(torque.intervals(4, 4), [(1, 0), (4, 1)]);
-        assert_eq!((0..4).filter_map(|tick| torque.starting(tick)).collect::<Vec<_>>(), [1, 1, 1, 4]);
     }
 }

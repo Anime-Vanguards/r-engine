@@ -25,7 +25,7 @@ pub(super) struct Footprint {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Observation {
+pub struct Observation {
     pub floor: Option<Surface>,
     pub walk_plane: Option<WalkPlane>,
     pub wall_floor: Option<f32>,

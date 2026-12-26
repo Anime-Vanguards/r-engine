@@ -1,0 +1,12 @@
+/// Turns `r_engine::testing` on before `main`. It stands in this program's own code, so no linker leaves it out
+/// (tests/mode finds a test crate that lacks these lines).
+#[used]
+#[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".init_array"))]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
+static TESTS_ARE_ON: extern "C" fn() = r_engine_test_mode::start;
+
+#[test]
+fn the_switch_of_the_tests_is_on() {
+    assert!(r_engine::testing::on(), "checks only tests make are silent in this program");
+}

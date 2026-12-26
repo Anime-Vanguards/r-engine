@@ -23,10 +23,10 @@ use super::{
 };
 use ignore_paths::{IgnoreRule, LeftOut};
 
-pub(crate) mod data_files;
-pub(crate) mod ignore_paths;
+pub mod data_files;
+pub mod ignore_paths;
 pub mod json_model;
-mod localization_csv;
+pub mod localization_csv;
 #[cfg(feature = "bundles")]
 pub mod model_assets;
 pub mod plan;
@@ -95,7 +95,7 @@ pub struct ProjectState {
     ignored: Option<Rc<[IgnoreRule]>>,
     /// While roots mount over one another ([`begin_root_listings`]): the children each directory's listings made, by the
     /// names of the entries that made them, so that a later root's entries take their places among an earlier root's
-    listed: Option<Box<RootListings>>,
+    pub listed: Option<Box<RootListings>>,
     /// The names of what a Rojo tree node's `$path` made below its instance, kept for the node's child nodes: one of those names
     /// is another instance ([`mount_at`], [`RojoNode::beside_path`])
     rojo_made: FxHashMap<InstanceId, FxHashSet<Box<[u8]>>>,
@@ -113,31 +113,31 @@ pub struct ProjectState {
 /// names of the entries that made them, in Rojo's order ([`sort_listing`]). Kept in one arena, so that a directory's listing
 /// allocates nothing of its own: a project of two roots lists thousands of directories, nearly all of them once.
 #[derive(Default)]
-struct RootListings {
+pub struct RootListings {
     /// Every listing's entries, by its number
-    listings: Vec<std::sync::Arc<[String]>>,
+    pub listings: Vec<std::sync::Arc<[String]>>,
     /// (listing, entry index, child): each directory's run in Rojo's order
-    made: Vec<(u32, u32, InstanceId)>,
+    pub made: Vec<(u32, u32, InstanceId)>,
     /// Each directory's run of `made` (start, length)
-    runs: FxHashMap<InstanceId, (u32, u32)>,
+    pub runs: FxHashMap<InstanceId, (u32, u32)>,
     /// Lists for a directory's entries while it mounts, one for each directory being mounted on the way down
-    spare: Vec<Vec<(u32, InstanceId)>>,
+    pub spare: Vec<Vec<(u32, InstanceId)>>,
 }
 
 thread_local! {
     /// The tables of this thread's last mount over several roots, emptied, for its next one ([`begin_root_listings`]): a
     /// batch's or a service's worker mounts job after job, and every mount made three tables of 400 KiB together, grew
     /// them and handed them to the pool to free
-    static SPARE_ROOT_LISTINGS: std::cell::Cell<Option<Box<RootListings>>> = const { std::cell::Cell::new(None) };
+    pub static SPARE_ROOT_LISTINGS: std::cell::Cell<Option<Box<RootListings>>> = const { std::cell::Cell::new(None) };
 }
 
 impl RootListings {
     /// How many directories' runs and listings the tables start with room for: a project of two roots lists thousands
     const DIRECTORIES: usize = 4096;
     /// How many children's entries
-    const CHILDREN: usize = 16384;
+    pub const CHILDREN: usize = 16384;
     /// A mount that grew a table past this many times its first size does not leave it to its thread
-    const KEPT_GROWTH: usize = 8;
+    pub const KEPT_GROWTH: usize = 8;
 
     /// Empty tables. They are the long-lived heap's (alloc.rs): a thread keeps them across its runs
     fn new() -> Box<Self> {
@@ -270,7 +270,7 @@ const STUDIO_INDEX_MAGIC: &[u8; 8] = b"REESTUD1";
 const STUDIO_INDEX_TRAILER: &[u8; 8] = b"ENDSTUD1";
 const STUDIO_INDEX_VERSION: u32 = 2;
 const STUDIO_INDEX_HEADER_BYTES: usize = 48;
-const STUDIO_INDEX_MAX_FILES: usize = 16;
+pub const STUDIO_INDEX_MAX_FILES: usize = 16;
 
 enum StudioBytes {
     Mapped(std::sync::Arc<plan::Mapping>),
@@ -587,7 +587,7 @@ impl StudioIndex {
         Self::from_bytes(StudioBytes::Owned { words: words.into_boxed_slice(), byte_len: encoded.len() })
     }
 
-    fn open_mapped(path: &Path) -> Option<StudioIndex> {
+    pub fn open_mapped(path: &Path) -> Option<StudioIndex> {
         if let Some(mapping) = plan::Mapping::open(path) {
             return Self::from_bytes(StudioBytes::Mapped(mapping));
         }
@@ -597,13 +597,13 @@ impl StudioIndex {
     }
 
     #[inline]
-    fn node_count(&self) -> usize {
+    pub fn node_count(&self) -> usize {
         self.node_count as usize
     }
 
     /// Node `node`'s name (1-based).
     #[inline]
-    fn name(&self, node: u32) -> &[u8] {
+    pub fn name(&self, node: u32) -> &[u8] {
         let idx = node as usize - 1;
         let ends = self.bytes.u32_slice(self.name_ends_off, self.node_count as usize);
         let end = ends[idx] as usize;
@@ -613,7 +613,7 @@ impl StudioIndex {
 
     /// Node `node`'s class name (1-based).
     #[inline]
-    fn class_name(&self, node: u32) -> &str {
+    pub fn class_name(&self, node: u32) -> &str {
         let cls = self.bytes.u32_slice(self.node_classes_off, self.node_count as usize)[node as usize - 1] as usize;
         let ends = self.bytes.u32_slice(self.class_ends_off, self.class_count as usize);
         let end = ends[cls] as usize;
@@ -643,7 +643,7 @@ impl StudioIndex {
 
     /// Pre-indexed 1-based node ids of stand-in ModuleScript packages.
     #[inline]
-    fn stand_ins(&self) -> &[u32] {
+    pub fn stand_ins(&self) -> &[u32] {
         self.bytes.u32_slice(self.stand_ins_off, self.stand_in_count)
     }
 }
@@ -822,7 +822,7 @@ impl Default for MountCounts {
     }
 }
 
-fn find_child(state: &State, parent: InstanceId, name: &str) -> Option<InstanceId> {
+pub fn find_child(state: &State, parent: InstanceId, name: &str) -> Option<InstanceId> {
     state.dom.find_child(parent, name.as_bytes())
 }
 
@@ -1067,7 +1067,7 @@ fn batch_read_json(path: &str) -> Option<std::sync::Arc<serde_json::Value>> {
     parsed
 }
 
-fn kept_read_json(path: &str) -> Option<std::sync::Arc<serde_json::Value>> {
+pub fn kept_read_json(path: &str) -> Option<std::sync::Arc<serde_json::Value>> {
     use std::sync::{Arc, OnceLock, RwLock};
     type Entry = (Option<crate::files::Stamp>, Option<Arc<serde_json::Value>>);
     static CACHE: OnceLock<RwLock<FxHashMap<String, Entry>>> = OnceLock::new();
@@ -1192,7 +1192,7 @@ pub fn load_hierarchy(path: &str) -> Option<std::sync::Arc<HierarchySnapshot>> {
 /// Partial trailing bytes are buffered across `update` calls so arbitrary read boundaries hash identically
 /// to a single-shot buffer.
 #[derive(Clone, Copy)]
-struct Hash128 {
+pub struct Hash128 {
     a: u64,
     b: u64,
     len: u64,
@@ -1201,7 +1201,7 @@ struct Hash128 {
 }
 
 impl Hash128 {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let mut h = Hash128 {
             a: 0x9e37_79b9_7f4a_7c15,
             b: 0xc2b2_ae3d_27d4_eb4f,
@@ -1251,7 +1251,7 @@ impl Hash128 {
         }
     }
 
-    fn update(&mut self, mut bytes: &[u8]) {
+    pub fn update(&mut self, mut bytes: &[u8]) {
         self.len = self.len.wrapping_add(bytes.len() as u64);
         if self.tail_len > 0 {
             let need = 8 - self.tail_len as usize;
@@ -1277,7 +1277,7 @@ impl Hash128 {
         }
     }
 
-    fn finish(mut self) -> (u64, u64) {
+    pub fn finish(mut self) -> (u64, u64) {
         self.flush_tail();
         let mut a = self.a ^ self.len;
         let mut b = self.b.wrapping_add(self.len.rotate_left(17));
@@ -1302,7 +1302,7 @@ pub(crate) fn hash_payload_64(bytes: &[u8]) -> u64 {
     a ^ b.rotate_left(7)
 }
 
-fn hash_bytes_128(bytes: &[u8]) -> (u64, u64) {
+pub fn hash_bytes_128(bytes: &[u8]) -> (u64, u64) {
     let mut h = Hash128::new();
     h.update(bytes);
     h.finish()
@@ -1417,7 +1417,7 @@ pub(crate) fn sweep_immutable_store_dir(dir: &Path, ext: &str, max_files: usize)
     }
 }
 
-fn studio_cache_file(dir: &Path, hash: (u64, u64)) -> PathBuf {
+pub fn studio_cache_file(dir: &Path, hash: (u64, u64)) -> PathBuf {
     dir.join(format!("v{STUDIO_INDEX_VERSION}-{:016x}{:016x}.studio", hash.0, hash.1))
 }
 
@@ -1426,11 +1426,11 @@ fn studio_cache_file(dir: &Path, hash: (u64, u64)) -> PathBuf {
 /// into `write_dir` on miss, corrupt file, or older version). Never retains [`HierarchySnapshot`]
 /// in memory, and never caches a recent mtime stamp that could hide a same-tick edit after the
 /// recency window closes.
-fn load_studio_index_in(path: &str, read_dirs: &[PathBuf], write_dir: Option<&Path>) -> Option<std::sync::Arc<StudioIndex>> {
+pub fn load_studio_index_in(path: &str, read_dirs: &[PathBuf], write_dir: Option<&Path>) -> Option<std::sync::Arc<StudioIndex>> {
     load_studio_index_in_at(path, read_dirs, write_dir, std::time::SystemTime::now)
 }
 
-fn load_studio_index_in_at(
+pub fn load_studio_index_in_at(
     path: &str,
     read_dirs: &[PathBuf],
     write_dir: Option<&Path>,
@@ -1574,14 +1574,14 @@ pub fn project_setting(roots: &[String], key: &str) -> Option<serde_json::Value>
 // Filesystem scan (same listing order and directory checks as the Luau scan)
 
 #[derive(Clone)]
-pub(crate) struct ScanNode {
+pub struct ScanNode {
     pub(crate) path: String,
     /// In Rojo's order ([`sort_listing`]); shared with what a mount keeps of it ([`RootListings`])
-    pub(crate) entries: std::sync::Arc<[String]>,
+    pub entries: std::sync::Arc<[String]>,
     /// The entries' stamps from the listing, when a process keeps compiled modules (they check
     /// a module file is unchanged without a query per file)
     pub(crate) stamps: Vec<Option<crate::files::Stamp>>,
-    pub(crate) dirs: FxHashMap<String, ScanNode>,
+    pub dirs: FxHashMap<String, ScanNode>,
     /// Entries that are links back to a directory on the way down to them (the entry, that directory's
     /// path): not listed, since the directory would hold itself without end
     pub(crate) loops: Vec<(String, String)>,
@@ -1667,7 +1667,7 @@ pub(crate) fn scan_dir_tree(path: String) -> ScanNode {
 }
 
 /// Lists a directory tree (directories checked and scanned in parallel; listing order kept).
-fn scan(path: String) -> ScanNode {
+pub fn scan(path: String) -> ScanNode {
     scan_below(path, None)
 }
 
@@ -1800,33 +1800,16 @@ fn scan_below(path: String, up: Option<&Above>) -> ScanNode {
     ScanNode { path, entries: entries.into(), stamps, dirs, loops, linked, unlisted: false, approx_instances, meta_files }
 }
 
-#[test]
-fn a_scan_lists_dot_directories_but_not_what_a_git_directory_below_holds() {
-    let root = std::env::temp_dir().join(format!("r-engine-dot-scan-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    for file in [".hidden/value.luau", ".git/x.luau", ".git/objects/ab/cdef"] {
-        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
-        std::fs::write(root.join(file), "return 1").unwrap();
-    }
-    let path = root.to_string_lossy().replace('\\', "/");
-    let node = scan(path.clone());
-    assert_eq!(node.dirs.get(".hidden").map(|dir| dir.entries.to_vec()), Some(vec!["value.luau".to_string()]));
-    assert_eq!(node.dirs.get(".git").map(|git| (git.entries.len(), git.dirs.len())), Some((0, 0)), "nothing below a .git is listed");
-    // (a .git mounted itself is listed: its mount names it)
-    assert!(scan(format!("{path}/.git")).dirs.contains_key("objects"));
-    std::fs::remove_dir_all(&root).unwrap();
-}
-
 /// One scan per key for a whole batch (`r-engine run --batch` keeps the filesystem frozen): the first thread that asks for a
 /// key makes its value, the threads that ask meanwhile wait for it, and every later one is answered with what was kept.
-struct ScanFlights<V> {
-    slots: std::sync::Mutex<FxHashMap<String, ScanSlot<V>>>,
+pub struct ScanFlights<V> {
+    pub slots: std::sync::Mutex<FxHashMap<String, ScanSlot<V>>>,
 }
 
 /// A key's flight: where it stands, and what its waiters wait on
 type ScanSlot<V> = std::sync::Arc<(std::sync::Mutex<ScanFlight<V>>, std::sync::Condvar)>;
 
-enum ScanFlight<V> {
+pub enum ScanFlight<V> {
     /// Its owner is scanning
     Running,
     /// Scanned: the value kept for the batch
@@ -1865,13 +1848,13 @@ impl<V> Drop for ScanOwner<'_, V> {
 }
 
 impl<V: Clone> ScanFlights<V> {
-    fn new() -> Self {
+    pub fn new() -> Self {
         ScanFlights { slots: std::sync::Mutex::new(FxHashMap::default()) }
     }
 
     /// The value of `key`: made now by `make` when no thread made it yet (`keep` gives the copy kept for the batch, in
     /// the heap that outlives the run: crate::alloc), else the kept one, waited for while its owner scans.
-    fn run(&self, key: &str, make: impl Fn() -> V, keep: impl Fn(&V) -> V) -> V {
+    pub fn run(&self, key: &str, make: impl Fn() -> V, keep: impl Fn(&V) -> V) -> V {
         use std::sync::{Arc, Condvar, Mutex};
         loop {
             let (slot, owner) = {
@@ -1907,60 +1890,6 @@ impl<V: Clone> ScanFlights<V> {
             }
         }
     }
-}
-
-/// A flight whose owner panics in its scan wakes its waiters, which scan for themselves, and leaves the key free for
-/// the runs after it.
-#[test]
-fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let flights: std::sync::Arc<ScanFlights<u32>> = std::sync::Arc::new(ScanFlights::new());
-    let (started, wait_started) = std::sync::mpsc::channel();
-    let owner = {
-        let flights = flights.clone();
-        std::thread::spawn(move || {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                flights.run(
-                    "root",
-                    || {
-                        started.send(()).unwrap();
-                        // (until the waiters wait on this flight's slot: its map entry, this owner and the two of them)
-                        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-                        while flights.slots.lock().unwrap().get("root").is_some_and(|slot| std::sync::Arc::strong_count(slot) < 4) && std::time::Instant::now() < deadline {
-                            std::thread::sleep(std::time::Duration::from_millis(2));
-                        }
-                        panic!("the scan panics (expected by this test)")
-                    },
-                    |made: &u32| *made,
-                )
-            }))
-            .is_err()
-        })
-    };
-    wait_started.recv().unwrap();
-    let scans = std::sync::Arc::new(AtomicUsize::new(0));
-    let waiters: Vec<_> = (0..2)
-        .map(|_| {
-            let (flights, scans) = (flights.clone(), scans.clone());
-            std::thread::spawn(move || {
-                flights.run(
-                    "root",
-                    || {
-                        scans.fetch_add(1, Ordering::SeqCst);
-                        7
-                    },
-                    |made| *made,
-                )
-            })
-        })
-        .collect();
-    assert!(owner.join().unwrap(), "the owner's scan panicked");
-    for waiter in waiters {
-        assert_eq!(waiter.join().unwrap(), 7, "a waiter of a flight whose owner panicked gets a value");
-    }
-    assert_eq!(scans.load(Ordering::SeqCst), 1, "one of the waiters scanned, the other waited for it");
-    assert_eq!(flights.run("root", || unreachable!("the key is kept"), |made| *made), 7);
-    assert_eq!(flights.slots.lock().unwrap().len(), 1);
 }
 
 /// Single-flight directory scan cache used while `r-engine run --batch` keeps the filesystem frozen:
@@ -2152,7 +2081,7 @@ fn listed_now(path: String) -> std::sync::Arc<ScanNode> {
 /// answered only when nothing below changed before it was asked for: a change whose writer's call has returned is always
 /// seen ([`Watch`]).
 #[cfg(windows)]
-mod kept_listing {
+pub mod kept_listing {
     use super::{FxHashMap, ScanNode, scan};
     use std::ffi::c_void;
     use std::fs::File;
@@ -2315,7 +2244,7 @@ mod kept_listing {
         id(&std::fs::OpenOptions::new().access_mode(0).share_mode(7).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(path).ok()?)
     }
 
-    pub(super) fn listed(path: String) -> Arc<ScanNode> {
+    pub fn listed(path: String) -> Arc<ScanNode> {
         let Some(id) = directory_id(&path) else { return Arc::new(scan(path)) };
         let kept = KEPT.get_or_init(|| crate::alloc::long_lived(Default::default));
         if let Ok(mut map) = kept.lock() {
@@ -2341,176 +2270,9 @@ mod kept_listing {
         shared
     }
 
-    #[test]
-    fn a_kept_listing_follows_every_change_below_it() {
-        let root = std::env::temp_dir().join(format!("r-engine-kept-listing-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let _ = std::fs::remove_dir_all(root.with_extension("old"));
-        let path = root.to_string_lossy().replace('\\', "/");
-        std::fs::create_dir_all(root.join("Folder")).unwrap();
-        std::fs::write(root.join("Folder/a.luau"), "return 1").unwrap();
-        let names = |node: &ScanNode| node.dirs["Folder"].entries.to_vec();
-        assert_eq!(names(&listed(path.clone())), ["a.luau"]);
-        assert_eq!(names(&listed(path.clone())), ["a.luau"]);
-        std::fs::write(root.join("Folder/b.luau"), "return 2").unwrap();
-        assert_eq!(names(&listed(path.clone())), ["a.luau", "b.luau"]);
-        std::fs::remove_file(root.join("Folder/a.luau")).unwrap();
-        assert_eq!(names(&listed(path.clone())), ["b.luau"]);
-        std::fs::rename(&root, root.with_extension("old")).unwrap();
-        std::fs::create_dir_all(root.join("Folder")).unwrap();
-        assert!(names(&listed(path.clone())).is_empty());
-        std::fs::remove_dir_all(&root).unwrap();
-        std::fs::remove_dir_all(root.with_extension("old")).unwrap();
-    }
-
-    #[cfg(test)]
     unsafe extern "system" {
-        fn GetCurrentThread() -> *mut c_void;
-        fn SetThreadPriority(thread: *mut c_void, priority: i32) -> i32;
-    }
-    #[cfg(test)]
-    const PRIORITY_IDLE: i32 = -15;
-    #[cfg(test)]
-    const PRIORITY_NORMAL: i32 = 0;
-    #[cfg(test)]
-    const PRIORITY_HIGHEST: i32 = 2;
-
-    /// A folder of its own for a test, `Folder/a.luau` in it: its path and the one listed
-    #[cfg(test)]
-    fn folder(tag: &str) -> (std::path::PathBuf, String) {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("r-engine-kept-{tag}-{}-{nanos}", std::process::id()));
-        std::fs::create_dir_all(root.join("Folder")).unwrap();
-        std::fs::write(root.join("Folder/a.luau"), "return 1").unwrap();
-        let path = root.to_string_lossy().replace('\\', "/");
-        (root, path)
-    }
-
-    /// The folder's listing, listed until it is kept: the first listing of a folder just written closes directories whose
-    /// times the file system then reports, and that listing's watch is done with
-    #[cfg(test)]
-    fn kept(path: &str) -> Arc<ScanNode> {
-        let mut node = listed(path.to_string());
-        for _ in 0..100 {
-            let again = listed(path.to_string());
-            if Arc::ptr_eq(&node, &again) {
-                break;
-            }
-            node = again;
-        }
-        node
-    }
-
-    /// A change is seen at the first look after it, whatever the thread that listed the directory does. Here that thread
-    /// is kept from running from before the change until after the look: at idle priority on one processor, where a
-    /// thread far above it never waits. (A `FindFirstChangeNotificationW` watch, which the thread that opened it signals,
-    /// saw nothing: `left: ["a.luau"]`.)
-    #[test]
-    fn a_kept_listing_sees_a_change_while_the_thread_that_listed_does_not_run() {
-        use std::sync::atomic::{AtomicBool, Ordering};
-        unsafe extern "system" {
-            fn GetCurrentProcess() -> *mut c_void;
-            fn GetProcessAffinityMask(process: *mut c_void, process_mask: *mut usize, system_mask: *mut usize) -> i32;
-            fn SetThreadAffinityMask(thread: *mut c_void, mask: usize) -> usize;
-        }
-        let (mut processors, mut system) = (0usize, 0usize);
-        assert_ne!(unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut processors, &mut system) }, 0);
-        if processors.count_ones() < 2 {
-            return; // (the thread that never waits would keep this one from running too)
-        }
-        let processor = 1usize << processors.ilog2();
-        let (root, path) = folder("starved");
-        let names = |node: &ScanNode| node.dirs["Folder"].entries.to_vec();
-        let (listed_send, listed_now) = std::sync::mpsc::channel();
-        let (end, ended) = std::sync::mpsc::channel::<()>();
-        let lister = {
-            let path = path.clone();
-            std::thread::spawn(move || {
-                unsafe { SetThreadAffinityMask(GetCurrentThread(), processor) };
-                listed_send.send(kept(&path)).unwrap();
-                let _ = ended.recv();
-            })
-        };
-        assert_eq!(names(&listed_now.recv().unwrap()), ["a.luau"]);
-        unsafe { SetThreadPriority(lister.as_raw_handle().cast(), PRIORITY_IDLE) };
-        let (spinning, stop) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-        let spinner = {
-            let (spinning, stop) = (spinning.clone(), stop.clone());
-            std::thread::spawn(move || {
-                unsafe { SetThreadAffinityMask(GetCurrentThread(), processor) };
-                unsafe { SetThreadPriority(GetCurrentThread(), PRIORITY_HIGHEST) };
-                spinning.store(true, Ordering::SeqCst);
-                while !stop.load(Ordering::SeqCst) {
-                    std::hint::spin_loop();
-                }
-            })
-        };
-        while !spinning.load(Ordering::SeqCst) {
-            std::thread::yield_now();
-        }
-        std::fs::write(root.join("Folder/b.luau"), "return 2").unwrap();
-        let seen = names(&listed(path));
-        stop.store(true, Ordering::SeqCst);
-        spinner.join().unwrap();
-        unsafe { SetThreadPriority(lister.as_raw_handle().cast(), PRIORITY_NORMAL) };
-        end.send(()).unwrap();
-        lister.join().unwrap();
-        assert_eq!(seen, ["a.luau", "b.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    /// A change is seen at the first look after it, however many threads looked before it and run on: more than there are
-    /// processors here. (A port with a thread limit, the default one included, saw nothing: `left: ["a.luau"]`.)
-    #[test]
-    fn a_kept_listing_sees_a_change_while_the_threads_that_looked_run_on() {
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-        let (root, path) = folder("running");
-        let names = |node: &ScanNode| node.dirs["Folder"].entries.to_vec();
-        kept(&path);
-        let threads = std::thread::available_parallelism().map_or(1, |count| count.get()) + 4;
-        let (looked, stop) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
-        let lookers: Vec<_> = (0..threads)
-            .map(|_| {
-                let (path, looked, stop) = (path.clone(), looked.clone(), stop.clone());
-                std::thread::spawn(move || {
-                    listed(path);
-                    looked.fetch_add(1, Ordering::SeqCst);
-                    // (it runs on, or is ready to, and takes no processor from anything else)
-                    unsafe { SetThreadPriority(GetCurrentThread(), PRIORITY_IDLE) };
-                    while !stop.load(Ordering::SeqCst) {
-                        std::hint::spin_loop();
-                    }
-                })
-            })
-            .collect();
-        while looked.load(Ordering::SeqCst) < threads {
-            std::thread::yield_now();
-        }
-        std::fs::write(root.join("Folder/b.luau"), "return 2").unwrap();
-        let seen = names(&listed(path));
-        stop.store(true, Ordering::SeqCst);
-        for looker in lookers {
-            unsafe { SetThreadPriority(looker.as_raw_handle().cast(), PRIORITY_NORMAL) };
-            looker.join().unwrap();
-        }
-        assert_eq!(seen, ["a.luau", "b.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    /// A listing is kept past the end of the thread that made it (a service's job runs on a thread of its own), and
-    /// follows the changes made after it.
-    #[test]
-    fn a_kept_listing_outlives_the_thread_that_listed() {
-        let (root, path) = folder("ended");
-        let on_a_thread = || {
-            let path = path.clone();
-            std::thread::spawn(move || listed(path)).join().unwrap()
-        };
-        // (a few tries: anything else on the machine that touches the folder has it listed again)
-        assert!((0..20).any(|_| Arc::ptr_eq(&on_a_thread(), &on_a_thread())), "a listing made by a thread that ended is answered again");
-        std::fs::rename(root.join("Folder/a.luau"), root.join("Folder/c.luau")).unwrap();
-        assert_eq!(on_a_thread().dirs["Folder"].entries.to_vec(), ["c.luau"]);
-        std::fs::remove_dir_all(&root).unwrap();
+        pub fn GetCurrentThread() -> *mut c_void;
+        pub fn SetThreadPriority(thread: *mut c_void, priority: i32) -> i32;
     }
 }
 
@@ -4167,17 +3929,17 @@ pub struct Mount {
     pub segments: Vec<String>,
     pub target: MountTarget,
     /// What a Rojo project file's `globIgnorePaths` leave out of a directory ([`crate::rojo::Tree`])
-    pub(crate) ignored: Vec<IgnoreRule>,
+    pub ignored: Vec<IgnoreRule>,
     /// The `emitLegacyScripts` of the Rojo project file that maps the path ([`crate::rojo::Tree`]; true for `--mount`): false makes
     /// `.server` / `.client` files Scripts with RunContext Server / Client ([`ScriptKind::class`])
-    pub(crate) emit_legacy_scripts: bool,
+    pub emit_legacy_scripts: bool,
     /// What the Rojo project tree node the mount stands for brings to it ([`crate::rojo::Tree`]; nothing for `--mount`)
-    pub(crate) node: RojoNode,
+    pub node: RojoNode,
 }
 
 /// What a Rojo project tree's node brings to its mount ([`Mount::node`])
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct RojoNode {
+pub struct RojoNode {
     /// The `$properties` and `$attributes` of the nodes the mounted instance stands for, given to it in order once it is mounted
     /// ([`apply_node_values`]): a `$path`ed project file's root's, then the node's own
     pub values: Vec<std::sync::Arc<json_model::NodeValues>>,
@@ -4197,7 +3959,7 @@ pub(crate) struct RojoNode {
 
 /// A Rojo project node's `$className` beside its `$path`, and the project file that gives it ([`Mount::class`])
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NodeClass {
+pub struct NodeClass {
     pub class_name: String,
     pub file: String,
 }
@@ -5265,7 +5027,7 @@ pub(crate) fn archive_notes(report: &r_object_archive::Report) -> Vec<String> {
 }
 
 /// A standalone binary or XML model or place.
-fn decode_scene(bytes: &[u8]) -> Result<WeakDom, String> {
+pub fn decode_scene(bytes: &[u8]) -> Result<WeakDom, String> {
     if bytes.starts_with(b"<roblox!") {
         // Files from a newer Studio can store a property as a type our reflection database doesn't
         // expect (2026-09: Tags written as a SharedString); rbx_binary rejects the whole file. Retry
@@ -5604,7 +5366,7 @@ fn migrate_compatibility(engine: &Engine, lighting: InstanceId) {
 /// clamped to 0-5, from 0.5 up 3.135266 + (0.5605744 - 3.135266) / (1 + (b / 92.74922)^3.400255)^3365850, below it b x 1.44611366946,
 /// in float32 throughout (`1 + ...` rounded before the outer power: in double 1 would give 1.84, not 1.98125). (r-object's
 /// scene/environment.rs compatibility_brightness is the same.)
-pub(crate) fn compatibility_brightness(brightness: f32) -> f32 {
+pub fn compatibility_brightness(brightness: f32) -> f32 {
     let b = brightness.clamp(0.0, 5.0);
     if b >= 0.5 {
         let inner: f32 = 1.0 + (b / 92.749_22_f32).powf(3.400_255);
@@ -5699,7 +5461,7 @@ fn snapshot_plan_norm(path: &Path) -> String {
     norm
 }
 
-fn snapshot_plan_path(engine: &Engine, path: &Path) -> Option<PathBuf> {
+pub fn snapshot_plan_path(engine: &Engine, path: &Path) -> Option<PathBuf> {
     if !snapshot_plan_cache_enabled() {
         return None;
     }
@@ -5731,7 +5493,7 @@ fn snapshot_share_plan_enabled() -> bool {
 /// A place saves a service under its instance name, but GetService identifies it by class. A renamed
 /// Workspace must still give the run's Workspace its SignalBehavior. Below a service, keep matching the
 /// children of a model export by name and class.
-fn snapshot_service(engine: &Engine, parent: InstanceId, name: &str, class: &str) -> Option<InstanceId> {
+pub fn snapshot_service(engine: &Engine, parent: InstanceId, name: &str, class: &str) -> Option<InstanceId> {
     let class_id = engine.reflection.class_id(class).filter(|&id| engine.reflection.class(id).service)?;
     if parent == engine.world().game {
         return services::find_service(engine, parent, class);
@@ -5749,12 +5511,12 @@ struct SnapshotRoot {
     plan: std::sync::Arc<ModelPlan>,
 }
 
-struct SnapshotPlan {
+pub struct SnapshotPlan {
     roots: Vec<SnapshotRoot>,
 }
 
 impl SnapshotPlan {
-    fn from_dom(reflection: &Reflection, dom: &WeakDom, compact: bool) -> SnapshotPlan {
+    pub fn from_dom(reflection: &Reflection, dom: &WeakDom, compact: bool) -> SnapshotPlan {
         let roots = dom
             .root()
             .children()
@@ -5965,7 +5727,7 @@ impl SnapshotPlan {
         }
     }
 
-    fn instantiate(&self, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
+    pub fn instantiate(&self, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
         let mut result = Vec::new();
         for root in &self.roots {
             if root.is_service && let Some(existing) = snapshot_service(engine, parent, &root.name, &root.class) {
@@ -6084,7 +5846,7 @@ pub fn load_snapshot(engine: &Engine, path: &Path, parent: InstanceId) -> Result
     Ok(instantiate_snapshot(engine, parent, &dom))
 }
 
-fn instantiate_snapshot(engine: &Engine, parent: InstanceId, dom: &WeakDom) -> Vec<InstanceId> {
+pub fn instantiate_snapshot(engine: &Engine, parent: InstanceId, dom: &WeakDom) -> Vec<InstanceId> {
     let mut result = Vec::new();
     for &root in dom.root().children() {
         let source = dom.get_by_ref(root).unwrap();
@@ -6162,573 +5924,4 @@ pub fn find_module_by_path(engine: &Engine, path: &str) -> Option<InstanceId> {
 
 pub fn repo_path(engine: &Engine, relative: &str) -> PathBuf {
     engine.options.repo.join(relative)
-}
-
-#[cfg(test)]
-mod root_listing_tests {
-    use super::*;
-    use crate::{Emulator, Options, mount::ProjectSpec};
-
-    /// This thread's spare tables: where their children's entries are kept and whether every table is empty
-    fn spare() -> Option<(*const (u32, u32, InstanceId), bool)> {
-        let tables = SPARE_ROOT_LISTINGS.take()?;
-        let seen = (tables.made.as_ptr(), tables.made.is_empty() && tables.runs.is_empty() && tables.listings.is_empty() && tables.spare.is_empty());
-        SPARE_ROOT_LISTINGS.set(Some(tables));
-        Some(seen)
-    }
-
-    /// A thread's mounts over several roots use the same tables one after another, emptied in between: a second mount of
-    /// two roots that share a directory orders its children as the first did (as one listing of both roots' entries
-    /// would), in the first mount's tables. Tables a mount grew far past their first size are freed, and the next mount
-    /// starts with new ones.
-    #[test]
-    fn a_threads_mounts_reuse_their_listing_tables_emptied() {
-        let dir = std::env::temp_dir().join(format!("r-engine-root-listings-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        for (root, names) in [("a", ["Alpha", "Epsilon", "Gamma"]), ("b", ["Beta", "Delta", "Zeta"])] {
-            let shared = dir.join(root).join("ReplicatedStorage/Shared");
-            std::fs::create_dir_all(&shared).unwrap();
-            for name in names {
-                std::fs::write(shared.join(format!("{name}.luau")), "return 1").unwrap();
-            }
-        }
-        let roots: Vec<String> = ["a", "b"].iter().map(|root| dir.join(root).to_string_lossy().replace('\\', "/")).collect();
-        let mount = || {
-            let spec = ProjectSpec { roots: roots.clone(), ..ProjectSpec::default() };
-            let emulator = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
-            emulator
-                .run(
-                    "Check",
-                    r#"
-                    local Names = {}
-                    for _, Child in game:GetService("ReplicatedStorage").Shared:GetChildren() do
-                        table.insert(Names, Child.Name)
-                    end
-                    assert(table.concat(Names, " ") == "Alpha Beta Delta Epsilon Gamma Zeta", table.concat(Names, " "))
-                    "#,
-                )
-                .unwrap();
-        };
-        assert!(spare().is_none(), "a thread has no tables before its first mount");
-        mount();
-        let (first, emptied) = spare().expect("the first mount's tables stay with its thread");
-        assert!(emptied);
-        mount();
-        let (second, emptied) = spare().expect("and the second's");
-        assert!(emptied);
-        assert_eq!(first, second, "the second mount filled the first's tables");
-
-        let engine = Engine::new(Options::default()).unwrap();
-        begin_root_listings(&engine);
-        engine.state.borrow_mut().project.listed.as_mut().unwrap().made.reserve(RootListings::KEPT_GROWTH * RootListings::CHILDREN + 1);
-        end_root_listings(&engine);
-        assert!(spare().is_none(), "tables grown that far are not kept");
-        mount();
-        assert!(spare().is_some_and(|(_, emptied)| emptied));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-#[cfg(test)]
-mod studio_index_tests {
-    use super::*;
-    use crate::{Emulator, Options, mount::ProjectSpec};
-
-    fn unique_dir(tag: &str) -> PathBuf {
-        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("r-engine-studio-{tag}-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    fn sample_json(extra_child: &str) -> String {
-        format!(
-            r#"{{"nodes":[
-                {{"name":"Place","className":"DataModel","parent":-1}},
-                {{"name":"ReplicatedStorage","className":"ReplicatedStorage","parent":0}},
-                {{"name":"Packages","className":"Folder","parent":1}},
-                {{"name":"ui-labs","className":"ModuleScript","parent":2}},
-                {{"name":"Workspace","className":"Workspace","parent":0}},
-                {{"name":"{extra_child}","className":"Part","parent":4}},
-                {{"name":"HiddenScript","className":"Script","parent":4}}
-            ]}}"#
-        )
-    }
-
-    fn load_studio_index_test(path: &str, cache: &Path) -> Option<std::sync::Arc<StudioIndex>> {
-        load_studio_index_in(path, &[cache.to_path_buf()], Some(cache))
-    }
-
-    #[test]
-    fn studio_index_store_rejects_truncated_bitflip_and_older_version_files() {
-        let dir = unique_dir("corrupt");
-        let cache = dir.join("cache");
-        std::fs::create_dir_all(&cache).unwrap();
-        let snap = dir.join("Place.json");
-        let json = sample_json("ArenaA");
-        std::fs::write(&snap, &json).unwrap();
-        let snap_str = snap.to_string_lossy().replace('\\', "/");
-        let hash = hash_bytes_128(json.as_bytes());
-        let cached = studio_cache_file(&cache, hash);
-
-        // 1) Truncated file (writer died halfway)
-        std::fs::write(&cached, b"REESTUD1\x02\x00\x00\x00truncated").unwrap();
-        assert!(StudioIndex::open_mapped(&cached).is_none());
-        let rebuilt = load_studio_index_test(&snap_str, &cache).expect("rebuilds over truncated file");
-        assert_eq!(rebuilt.node_count(), 7);
-        assert_eq!(rebuilt.stand_ins(), &[4]);
-        assert_eq!(rebuilt.class_name(6), "Part");
-        assert_eq!(rebuilt.name(6), b"ArenaA");
-        // Disk file is now valid and directly mappable.
-        let remapped = StudioIndex::open_mapped(&cached).expect("rebuilt cache maps cleanly");
-        assert_eq!(remapped.name(6), b"ArenaA");
-
-        // 2) Same-length bit flip inside payload (name bytes) must be caught by checksum
-        let mut flipped = std::fs::read(&cached).unwrap();
-        let pos = flipped.windows(6).position(|w| w == b"ArenaA").expect("ArenaA in payload");
-        flipped[pos] ^= 0x01;
-        let flipped_file = dir.join("bitflip.studio");
-        std::fs::write(&flipped_file, &flipped).unwrap();
-        assert!(StudioIndex::open_mapped(&flipped_file).is_none(), "same-length bit flip must fail checksum");
-
-        // 3) Older layout version in header (v1 / v0 / old magic)
-        for bad_ver in [0u32, 1u32] {
-            let mut old_ver = std::fs::read(&cached).unwrap();
-            old_ver[8..12].copy_from_slice(&bad_ver.to_le_bytes());
-            let older_file = dir.join(format!("old-ver-{bad_ver}.studio"));
-            std::fs::write(&older_file, &old_ver).unwrap();
-            assert!(StudioIndex::open_mapped(&older_file).is_none(), "version {bad_ver} must be rejected");
-        }
-        let mut old_magic = std::fs::read(&cached).unwrap();
-        old_magic[..8].copy_from_slice(b"REESTUD0");
-        let older_magic_file = dir.join("old-magic.studio");
-        std::fs::write(&older_magic_file, &old_magic).unwrap();
-        assert!(StudioIndex::open_mapped(&older_magic_file).is_none(), "old magic must be rejected");
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn studio_index_store_is_safe_under_concurrent_writers() {
-        let dir = unique_dir("concurrent");
-        let cache = dir.join("cache");
-        let snap = dir.join("Place.json");
-        std::fs::write(&snap, sample_json("ArenaC")).unwrap();
-        let snap_str = snap.to_string_lossy().replace('\\', "/");
-
-        let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
-        let mut handles = Vec::new();
-        for _ in 0..8 {
-            let b = barrier.clone();
-            let s = snap_str.clone();
-            let c = cache.clone();
-            handles.push(std::thread::spawn(move || {
-                b.wait();
-                let idx = load_studio_index_test(&s, &c).expect("concurrent load succeeds");
-                assert_eq!(idx.node_count(), 7);
-                assert_eq!(idx.name(6), b"ArenaC");
-                assert_eq!(idx.class_name(6), "Part");
-                assert_eq!(idx.stand_ins(), &[4]);
-            }));
-        }
-        for h in handles {
-            h.join().unwrap();
-        }
-        // Verify no leftover temporary files remain beside the immutable store file.
-        let leftover_tmp: Vec<_> = std::fs::read_dir(&cache)
-            .unwrap()
-            .flatten()
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
-            .collect();
-        assert!(leftover_tmp.is_empty(), "leftover tmp files: {leftover_tmp:?}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn studio_index_store_invalidates_same_tick_edit_immediately_and_after_window() {
-        let dir = unique_dir("same-tick");
-        let cache = dir.join("cache");
-        let snap = dir.join("Place.json");
-        let first = sample_json("Arena1");
-        let second = sample_json("Arena2");
-        let third = sample_json("Arena3");
-        assert_eq!(first.len(), second.len());
-        assert_eq!(first.len(), third.len());
-
-        std::fs::write(&snap, &first).unwrap();
-        let orig_mtime = std::fs::metadata(&snap).unwrap().modified().unwrap();
-        let snap_str = snap.to_string_lossy().replace('\\', "/");
-        let idx1 = load_studio_index_test(&snap_str, &cache).unwrap();
-        assert_eq!(idx1.name(6), b"Arena1");
-
-        // Overwrite immediately with identical byte length AND identical mtime (exact same-tick edit).
-        std::fs::write(&snap, &second).unwrap();
-        std::fs::File::options().write(true).open(&snap).unwrap().set_modified(orig_mtime).unwrap();
-        let idx2 = load_studio_index_test(&snap_str, &cache).unwrap();
-        assert_eq!(idx2.name(6), b"Arena2", "immediate same-tick edit must not return stale data");
-
-        // Rewrite again with identical length + original mtime, then query past the 2 s recency window.
-        // Because the recent stamp was never cached, the lookup after the window must STILL see Arena3.
-        std::fs::write(&snap, &third).unwrap();
-        std::fs::File::options().write(true).open(&snap).unwrap().set_modified(orig_mtime).unwrap();
-        let after_window = std::time::SystemTime::now() + std::time::Duration::from_secs(3);
-        let idx3 = load_studio_index_in_at(&snap_str, &[cache.clone()], Some(&cache), || after_window).unwrap();
-        assert_eq!(idx3.name(6), b"Arena3", "same-tick edit observed after recency window must not return stale data");
-
-        // A cold build lasting over 2 s must sample the clock again after the build so a file whose
-        // mtime is recent at build completion is not cached against the old content's hash.
-        let slow_first = sample_json("Slow01");
-        let slow_second = sample_json("Slow02");
-        assert_eq!(slow_first.len(), slow_second.len());
-        let slow_snap = dir.join("SlowPlace.json");
-        let slow_str = slow_snap.to_string_lossy().replace('\\', "/");
-        std::fs::write(&slow_snap, &slow_first).unwrap();
-        let build_start = std::time::SystemTime::now() - std::time::Duration::from_secs(3);
-        let build_end = std::time::SystemTime::now();
-        let mut ticks = [build_start, build_end].into_iter();
-        let idx_slow1 = load_studio_index_in_at(&slow_str, &[cache.clone()], Some(&cache), || ticks.next().unwrap_or(build_end)).unwrap();
-        assert_eq!(idx_slow1.name(6), b"Slow01");
-        let slow_mtime = std::fs::metadata(&slow_snap).unwrap().modified().unwrap();
-        std::fs::write(&slow_snap, &slow_second).unwrap();
-        std::fs::File::options().write(true).open(&slow_snap).unwrap().set_modified(slow_mtime).unwrap();
-        let idx_slow2 = load_studio_index_in_at(&slow_str, &[cache.clone()], Some(&cache), || after_window).unwrap();
-        assert_eq!(idx_slow2.name(6), b"Slow02", "post-build recency check must use post-build time");
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn studio_index_store_sweeps_old_generations() {
-        let dir = unique_dir("sweep");
-        let cache = dir.join("cache");
-        let snap = dir.join("Place.json");
-        let snap_str = snap.to_string_lossy().replace('\\', "/");
-
-        for i in 0..20u32 {
-            std::fs::write(&snap, sample_json(&format!("Gen{i:03}"))).unwrap();
-            let idx = load_studio_index_test(&snap_str, &cache).unwrap();
-            assert_eq!(idx.name(6), format!("Gen{i:03}").as_bytes());
-        }
-        let studio_files: Vec<_> = std::fs::read_dir(&cache)
-            .unwrap()
-            .flatten()
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".studio"))
-            .collect();
-        assert!(
-            studio_files.len() <= STUDIO_INDEX_MAX_FILES,
-            "expected at most {STUDIO_INDEX_MAX_FILES} .studio files, found {}",
-            studio_files.len()
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn hash128_streaming_matches_single_shot() {
-        let sample: Vec<u8> = (0..1027).map(|i| ((i * 37 + 11) & 0xff) as u8).collect();
-        let expected = hash_bytes_128(&sample);
-        for chunk_size in [1usize, 3, 7, 8, 9, 13, 64, 500] {
-            let mut h = Hash128::new();
-            for chunk in sample.chunks(chunk_size) {
-                h.update(chunk);
-            }
-            assert_eq!(h.finish(), expected, "chunk_size={chunk_size}");
-        }
-    }
-
-    #[test]
-    fn studio_index_reads_shared_dir_without_writing_to_it() {
-        let dir = unique_dir("shared-ro");
-        let shared = dir.join("shared");
-        let isolated = dir.join("isolated");
-        let snap = dir.join("Place.json");
-        std::fs::write(&snap, sample_json("SharedHit")).unwrap();
-        let snap_str = snap.to_string_lossy().replace('\\', "/");
-
-        // Populate shared store once.
-        let idx1 = load_studio_index_test(&snap_str, &shared).unwrap();
-        assert_eq!(idx1.name(6), b"SharedHit");
-
-        // Now load using isolated write_dir + read-only shared_dir with a fresh file copy (different path key).
-        let snap2 = dir.join("PlaceCopy.json");
-        std::fs::write(&snap2, sample_json("SharedHit")).unwrap();
-        let snap2_str = snap2.to_string_lossy().replace('\\', "/");
-        let idx2 = load_studio_index_in(&snap2_str, &[isolated.clone(), shared.clone()], Some(&isolated)).unwrap();
-        assert_eq!(idx2.name(6), b"SharedHit");
-        // Isolated dir was NOT even created because the read-only shared dir hit!
-        assert!(!isolated.exists(), "shared hit should not need to write into isolated dir");
-
-        // Miss in shared dir writes ONLY to isolated dir, never to shared dir.
-        let snap3 = dir.join("PlaceMiss.json");
-        std::fs::write(&snap3, sample_json("IsolatedOnly")).unwrap();
-        let snap3_str = snap3.to_string_lossy().replace('\\', "/");
-        let shared_before: Vec<_> = std::fs::read_dir(&shared).unwrap().flatten().map(|e| e.file_name()).collect();
-        let idx3 = load_studio_index_in(&snap3_str, &[isolated.clone(), shared.clone()], Some(&isolated)).unwrap();
-        assert_eq!(idx3.name(6), b"IsolatedOnly");
-        let shared_after: Vec<_> = std::fs::read_dir(&shared).unwrap().flatten().map(|e| e.file_name()).collect();
-        assert_eq!(shared_before, shared_after, "override miss must never write to shared dir");
-        assert!(isolated.exists(), "override miss must write to isolated dir");
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn studio_index_cold_and_warm_mount_stand_ins_and_materialize_identically() {
-        let dir = unique_dir("parity");
-        let cache = dir.join("cache");
-        let place_root = dir.join("place_src");
-        std::fs::create_dir_all(place_root.join("ReplicatedStorage/Packages")).unwrap();
-        std::fs::create_dir_all(place_root.join("Workspace/ArenaX")).unwrap();
-        std::fs::write(place_root.join("Workspace/ArenaX/Child.luau"), "return 1").unwrap();
-        std::fs::create_dir_all(dir.join(SNAPSHOTS_DIR)).unwrap();
-        std::fs::write(dir.join(SNAPSHOTS_DIR).join("Place.json"), sample_json("ArenaX")).unwrap();
-        std::fs::write(
-            dir.join(PLACES_FILE),
-            r#"{"environments":[{"name":"Place","projectFile":"place_src/default.project.json"}]}"#,
-        )
-        .unwrap();
-
-        let root_str = place_root.to_string_lossy().replace('\\', "/");
-        let mut results = Vec::new();
-        for _pass in 0..2 {
-            // Pass 0 builds `.studio` cold; pass 1 hits the mmapped `.studio` file warm.
-            let mut opts = Options::default();
-            opts.repo = cache.clone();
-            let spec = ProjectSpec { roots: vec![root_str.clone()], ..ProjectSpec::default() };
-            let emu = Emulator::start(Engine::new(opts).unwrap(), &spec).unwrap();
-            emu.run(
-                "Check",
-                r#"
-                local pkgs = game:GetService("ReplicatedStorage"):FindFirstChild("Packages")
-                assert(pkgs and pkgs:FindFirstChild("ui-labs"), "stand-in ui-labs missing")
-                local arena = workspace:FindFirstChild("ArenaX")
-                assert(arena and arena.ClassName == "Part", "implicit dir should take Part class from hierarchy")
-                assert(workspace:FindFirstChild("HiddenScript") == nil, "Studio-only non-standin script must stay absent")
-                print("ok", arena.ClassName, pkgs["ui-labs"].ClassName)
-                "#,
-            )
-            .unwrap();
-            let out: Vec<String> = emu.output().into_iter().map(|l| format!("{}:{}", l.kind, l.message)).collect();
-            results.push(out);
-        }
-        assert_eq!(results[0], results[1], "cold vs warm mmap mount must match");
-        assert!(results[0].iter().any(|l| l == "print:ok Part ModuleScript"), "unexpected output: {:?}", results[0]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn find_module_by_path_matches_case_and_separators() {
-        let dir = unique_dir("find-module");
-        let root = dir.join("src");
-        std::fs::create_dir_all(root.join("ReplicatedStorage/UI")).unwrap();
-        let file = root.join("ReplicatedStorage/UI/Button.luau");
-        std::fs::write(&file, "return 1").unwrap();
-        let spec = ProjectSpec { roots: vec![root.to_string_lossy().replace('\\', "/")], ..ProjectSpec::default() };
-        let emu = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
-        let forward = file.to_string_lossy().replace('\\', "/");
-        let backward = forward.replace('/', "\\");
-        let upper = forward.to_ascii_uppercase();
-        let a = find_module_by_path(&emu.engine, &forward).expect("forward path");
-        assert_eq!(find_module_by_path(&emu.engine, &backward), Some(a));
-        assert_eq!(find_module_by_path(&emu.engine, &upper), Some(a));
-        assert_eq!(find_module_by_path(&emu.engine, &format!("{forward}.missing")), None);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn kept_read_json_does_not_cache_failed_parses() {
-        let dir = unique_dir("kept-json");
-        let file = dir.join("config.json");
-        let path_str = file.to_string_lossy().replace('\\', "/");
-        // Missing file returns None and later creation invalidates the cached absence.
-        assert!(kept_read_json(&path_str).is_none());
-        // Write invalid JSON of exact length 11, then replace with valid JSON of the same length
-        // immediately (can share the same filesystem timestamp tick).
-        std::fs::write(&file, "{broken   !").unwrap();
-        assert!(kept_read_json(&path_str).is_none(), "malformed JSON must return None");
-        std::fs::write(&file, r#"{"ok":true}"#).unwrap();
-        let parsed = kept_read_json(&path_str).expect("valid JSON after failed parse must not stay cached as None");
-        assert_eq!(parsed["ok"], serde_json::json!(true));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_renamed_workspace_gives_edit_its_saved_signal_behavior() {
-        // The same Deferred token as tools/parity/places/bare.rbxlx, with a different service name.
-        let place = decode_scene(br#"<roblox version="4">
-            <Item class="Workspace" referent="RBX0">
-                <Properties>
-                    <string name="Name">World</string>
-                    <token name="SignalBehavior2">2</token>
-                </Properties>
-                <Item class="Folder" referent="RBX1"><Properties><string name="Name">Marker</string></Properties></Item>
-            </Item>
-        </roblox>"#).unwrap();
-        for planned in [false, true] {
-            let em = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
-            let engine = &em.engine;
-            let game = engine.world().game;
-            if planned {
-                SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(engine, game);
-            } else {
-                instantiate_snapshot(engine, game, &place);
-            }
-            let call = em.run("Signals", r#"
-                local Label = Instance.new("TextLabel")
-                Label:GetPropertyChangedSignal("Text"):Connect(function() print("changed") end)
-                Label.Text = "Updated"
-                print("returned")
-            "#).unwrap();
-            assert!(call.is_finished().unwrap());
-            let lines: Vec<_> = em.output().into_iter().filter(|line| line.kind == "print").map(|line| line.message).collect();
-            assert_eq!(lines, ["returned", "changed"], "planned={planned}");
-            let state = engine.state.borrow();
-            let workspace = engine.world().workspace;
-            assert!(find_child(&state, workspace, "Marker").is_some());
-            let class = state.dom.at(workspace).class;
-            assert_eq!(state.dom.children_of(game).iter().filter(|&&id| state.dom.at(id).class == class).count(), 1);
-        }
-    }
-
-    #[test]
-    fn a_renamed_service_merges_by_class_only_at_the_game_root() {
-        let place = decode_scene(br#"<roblox version="4">
-            <Item class="StarterPlayer" referent="RBX0">
-                <Properties>
-                    <string name="Name">ReplicatedStorage</string>
-                    <float name="CameraMaxZoomDistance">73</float>
-                </Properties>
-                <Item class="Folder" referent="RBX1"><Properties><string name="Name">Marker</string></Properties></Item>
-            </Item>
-        </roblox>"#).unwrap();
-        for planned in [false, true] {
-            let em = Emulator::start(Engine::new(Options::default()).unwrap(), &ProjectSpec::default()).unwrap();
-            let engine = &em.engine;
-            let game = engine.world().game;
-            let starter = services::find_service(engine, game, "StarterPlayer").unwrap();
-            let storage = services::find_service(engine, game, "ReplicatedStorage").unwrap();
-            if planned {
-                SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(engine, game);
-            } else {
-                instantiate_snapshot(engine, game, &place);
-            }
-            assert_eq!(snapshot_service(engine, game, "ReplicatedStorage", "StarterPlayer"), Some(starter));
-            assert_eq!(snapshot_service(engine, storage, "ReplicatedStorage", "StarterPlayer"), None);
-            let call = em.run("Mounted", r#"
-                local player = game:GetService("StarterPlayer")
-                print(player.CameraMaxZoomDistance, player.Marker.ClassName)
-                print(game:GetService("ReplicatedStorage"):FindFirstChild("Marker") == nil)
-            "#).unwrap();
-            assert!(call.is_finished().unwrap());
-            let lines: Vec<_> = em.output().into_iter().filter(|line| line.kind == "print").map(|line| line.message).collect();
-            assert_eq!(lines, ["73 Folder", "true"], "planned={planned}");
-        }
-    }
-
-    #[test]
-    fn snapshot_plan_disk_cache_roundtrip_and_invalidation() {
-        use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{self as dom, Variant}};
-
-        let dir = unique_dir("snapshot-plan-cache");
-        let repo = dir.join("repo");
-        std::fs::create_dir_all(repo.join(".cache")).unwrap();
-        let place = dir.join("world.rbxl");
-
-        let write_place = |part_name: &str, http_enabled: bool| {
-            let mut tree = WeakDom::new(InstanceBuilder::new("DataModel"));
-            let root = tree.root_ref();
-            let ws = tree.insert(
-                root,
-                InstanceBuilder::new("Workspace")
-                    .with_name("Workspace")
-                    .with_property("AirDensity", Variant::Float32(0.25))
-                    .with_property("GlobalWind", dom::Vector3::new(1.0, 2.0, 3.0))
-                    .with_property("TouchesUseCollisionGroups", Variant::Bool(true)),
-            );
-            let p1 = tree.insert(
-                ws,
-                InstanceBuilder::new("Part")
-                    .with_name(part_name)
-                    .with_property("Size", dom::Vector3::new(4.0, 5.0, 6.0))
-                    .with_property("Capabilities", Variant::SecurityCapabilities(dom::SecurityCapabilities::from_bits(7))),
-            );
-            let p2 = tree.insert(ws, InstanceBuilder::new("Part").with_name("AnchorPart"));
-            tree.insert(
-                p1,
-                InstanceBuilder::new("WeldConstraint")
-                    .with_name("Join")
-                    .with_property("Part0", Variant::Ref(p1))
-                    .with_property("Part1", Variant::Ref(p2)),
-            );
-            tree.insert(ws, InstanceBuilder::new("ObjectValue").with_name("WsRef").with_property("Value", Variant::Ref(ws)));
-            tree.insert(ws, InstanceBuilder::new("ObjectValue").with_name("EmptyRef").with_property("Value", Variant::Ref(dom::Ref::none())));
-            tree.insert(
-                ws,
-                InstanceBuilder::new("Terrain")
-                    .with_name("Terrain")
-                    .with_property("MaterialColors", Variant::MaterialColors(dom::MaterialColors::new())),
-            );
-            let sg = tree.insert(root, InstanceBuilder::new("StarterGui").with_name("StarterGui"));
-            tree.insert(
-                sg,
-                InstanceBuilder::new("TextLabel")
-                    .with_name("Banner")
-                    .with_property("FontFace", Variant::Font(dom::Font::new("rbxasset://fonts/families/GothamSSm.json", dom::FontWeight::Bold, dom::FontStyle::Normal))),
-            );
-            tree.insert(
-                root,
-                InstanceBuilder::new("HttpService")
-                    .with_name("HttpService")
-                    .with_property("HttpEnabled", Variant::Bool(http_enabled)),
-            );
-            let mut encoded = Vec::new();
-            rbx_binary::to_writer(&mut encoded, &tree, tree.root().children()).unwrap();
-            std::fs::write(&place, &encoded).unwrap();
-        };
-
-        write_place("SlabA", true);
-        let run_once = || {
-            let options = Options { repo: repo.clone(), physics: true, ..Options::default() };
-            let engine = Engine::new(options).unwrap();
-            let spec = ProjectSpec { snapshots: vec![place.to_string_lossy().replace('\\', "/")], ..ProjectSpec::default() };
-            let emu = Emulator::start(engine, &spec).unwrap();
-            let call = emu
-                .run(
-                    "Inspect",
-                    r#"
-                    local slab = workspace:FindFirstChild("SlabA") or workspace:FindFirstChild("SlabB_Updated")
-                    assert(slab, "slab missing")
-                    local join = slab:FindFirstChild("Join")
-                    assert(join and join.Part0 == slab and join.Part1 == workspace:FindFirstChild("AnchorPart"), "weld refs wrong")
-                    assert(workspace:FindFirstChild("WsRef").Value == nil, "service root ref should stay nil")
-                    assert(workspace:FindFirstChild("EmptyRef").Value == nil, "empty ref should stay nil")
-                    local banner = game:GetService("StarterGui"):FindFirstChild("Banner")
-                    assert(banner and banner.ClassName == "TextLabel", "banner missing")
-                    print(slab.Name, workspace.GlobalWind.X, workspace.GlobalWind.Y, workspace.GlobalWind.Z, game:GetService("HttpService").HttpEnabled)
-                    "#,
-                )
-                .unwrap();
-            assert!(call.is_finished().unwrap(), "inspect script failed");
-            let out: Vec<String> = emu.output().into_iter().map(|l| format!("{}:{}", l.kind, l.message)).collect();
-            (emu.engine.clone(), out)
-        };
-
-        // Pass 1: cold miss populates <state>/snapshot-plans/*.splan
-        let (eng1, out1) = run_once();
-        let cache_file = snapshot_plan_path(&eng1, &place).expect("snapshot cache path");
-        assert!(cache_file.exists(), "snapshot plan cache file should be created at {}", cache_file.display());
-
-        // Pass 2: warm mmap hit produces identical DataModel state
-        let (_, out2) = run_once();
-        assert_eq!(out1, out2);
-        assert!(out1.iter().any(|l| l == "print:SlabA 1 2 3 true"), "unexpected output: {:?}", out1);
-
-        // Pass 3: modifying the snapshot invalidates the cached .splan
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        write_place("SlabB_Updated", false);
-        let (_, out3) = run_once();
-        assert!(out3.iter().any(|l| l == "print:SlabB_Updated 1 2 3 false"), "stale snapshot cache used: {:?}", out3);
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 }

@@ -83,9 +83,6 @@ use crate::{
     value::Value,
 };
 
-#[cfg(test)]
-#[path = "humanoid_tests.rs"]
-mod tests;
 
 // Enum.HumanoidStateType's values
 pub(super) const FALLING_DOWN: u8 = 0;
@@ -227,7 +224,7 @@ struct Corpse {
 /// The engine's Humanoids (State.humanoids).
 #[derive(Default)]
 pub struct Humanoids {
-    pub(super) control: Option<super::physics::humanoid::Handle>,
+    pub control: Option<super::physics::humanoid::Handle>,
     pub(super) seats: Option<super::physics::humanoid::seat::Seats>,
     pub(super) scales: super::physics::humanoid::scale::Changes,
     /// The Humanoids whose death broke their joints, while they stay dead in the Workspace ([`corpses`])
@@ -363,8 +360,8 @@ fn newest_limb(state: &mut State, reflection: &Reflection, names: &Names, holder
 }
 
 /// The parts listed as the limb beside an earlier one of their name.
-#[cfg(test)]
-pub(super) fn doubled_limbs(state: &State) -> Vec<InstanceId> {
+#[doc(hidden)]
+pub fn doubled_limbs(state: &State) -> Vec<InstanceId> {
     state.humanoids.newest.iter().map(|&(_, part)| part).collect()
 }
 
@@ -1448,7 +1445,7 @@ fn move_in(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: 
 }
 
 /// MoveDirection and the analog strength consumed by the physics controller.
-fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
+pub fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
     if !direction.is_finite() {
         return WalkInput::default();
     }
@@ -1473,7 +1470,7 @@ fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
 
 /// A direction relative to a camera that looks along `look`: x to the right of the look flattened to the ground, -z along it, y
 /// dropped; none when the look is straight up or down.
-fn camera_turned(look: Vec3, direction: Vec3) -> Vec3 {
+pub fn camera_turned(look: Vec3, direction: Vec3) -> Vec3 {
     let squared = look.x * look.x + look.z * look.z;
     if squared <= 0.0 {
         return Vec3::ZERO;

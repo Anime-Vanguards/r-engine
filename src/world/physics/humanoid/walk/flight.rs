@@ -12,16 +12,16 @@ const MOVING: f32 = 1.0;
 /// The most a rider's sweep may turn in the frame, radians: Bounds::walker stops growing at 2.
 const TURN: f32 = 0.5;
 
-struct Waiting {
+pub struct Waiting {
     id: BodyId,
     body: Body,
     intervals: [(usize, usize); 2],
 }
 
-pub(in crate::world::physics) struct Flights {
-    enabled: bool,
-    riders: Vec<bool>,
-    waiting: Vec<Waiting>,
+pub struct Flights {
+    pub enabled: bool,
+    pub riders: Vec<bool>,
+    pub waiting: Vec<Waiting>,
 }
 
 impl Flights {
@@ -82,39 +82,8 @@ impl Flights {
     }
 }
 
-fn fly(input: Input, body: Body, intervals: [(usize, usize); 2], g: Vec3) -> (Motion, Vec3, Vec3) {
+pub fn fly(input: Input, body: Body, intervals: [(usize, usize); 2], g: Vec3) -> (Motion, Vec3, Vec3) {
     let mut ticks = intervals.into_iter().flat_map(|(stride, count)| std::iter::repeat_n(stride, count));
     gravity::flight_steps::<true>(input, Some(body), (|_: Quat, _: Vec3| g, |_: Quat, _: Vec3, _: f32| None), None,
         &mut FlightDrift::default(), None, |_, _| Some((ticks.next()? as f32 / 240.0, 0.0)))
-}
-
-#[test]
-fn walking_batch_waiting_flights_stay_inside_their_sweep() {
-    use glam::Mat3;
-    use super::H;
-    // Tilted turns of a body with very unequal moments, over every mix of strides a 60 Hz frame can have.
-    let mut flights = Flights { enabled: true, riders: Vec::new(), waiting: Vec::new() };
-    let g = Vec3::NEG_Y * 196.2;
-    let mut waited = 0;
-    for k in 0..4000u32 {
-        let at = |n: u32, scale: f32| ((k + 1).wrapping_mul(2_654_435_761).rotate_left(n) % 2001) as f32 * 0.001 * scale - scale;
-        let axes = Mat3::from_quat(Quat::from_xyzw(at(3, 1.0), at(7, 1.0), at(11, 1.0), 1.0).normalize());
-        let inertia = axes * Mat3::from_diagonal(Vec3::new(4.0, 40.0, 90.0)) * axes.transpose();
-        let input = Input { linear: Vec3::new(at(1, 40.0), at(5, 2.0), at(9, 40.0)),
-            spin: Vec3::new(at(13, 1.0), at(17, 1.0), at(21, 1.0)), ..Input::default() };
-        let body = Body { mass: 12.6, centre: Vec3::ZERO, inertia };
-        let intervals = [[(4, 1), (4, 0)], [(1, 4), (4, 0)], [(2, 1), (1, 2)]][(k % 3) as usize];
-        let Some((bound, linear, spin)) = flights.wait((0, body), input, 3.0, intervals, [4.0 * H; 2], g) else { continue };
-        waited += 1;
-        let flown = fly(input, body, intervals, g);
-        let bits = |v: Vec3| v.to_array().map(f32::to_bits);
-        assert_eq!((bits(linear), bits(spin)), (bits(flown.1), bits(flown.2)), "start {k}");
-        assert!(flown.0.omega.length() <= bound.omega.length(), "turn {k}");
-        // Bounds::walker pads by the radius times the turn: what the bound adds to the flight's own pad must hold the rise.
-        let pad = 3.0 * (bound.omega.length() - flown.0.omega.length()) * 4.0 * H + 1.0e-5;
-        let (lo, hi) = (bound.moved.min(Vec3::ZERO) - pad, bound.moved.max(Vec3::ZERO) + pad);
-        let moved = flown.0.moved;
-        assert!(moved.cmpge(lo).all() && moved.cmple(hi).all(), "sweep {k}: {moved:?} outside {lo:?} {hi:?}");
-    }
-    assert!(waited > 1000, "{waited}");
 }

@@ -29,7 +29,7 @@ impl Support {
 }
 
 #[derive(Default)]
-pub(super) struct Sleep {
+pub struct Sleep {
     group: Vec<BodyId>,
     head: Vec<BodyId>,
     next: Vec<BodyId>,
@@ -51,7 +51,7 @@ impl Sleep {
     pub fn sleeping(&self, id: BodyId) -> bool { self.group[id] != NONE }
 
     /// Puts one awake assembly to sleep by itself.
-    #[cfg(test)]
+    #[doc(hidden)]
     pub fn sleep_assembly(&mut self, bodies: &mut Bodies, id: BodyId) {
         debug_assert!(!self.sleeping(id));
         self.group[id] = id;

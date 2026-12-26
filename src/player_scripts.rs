@@ -77,14 +77,10 @@ const ORDER: &[(&str, &[&str])] = &[
 /// `%LOCALAPPDATA%/Roblox/Versions/*` holding Studio, else macOS's `RobloxStudio.app` (its `Contents/Resources`). Only a
 /// folder whose `ExtraContent/scripts/PlayerScripts` is there counts.
 pub fn install() -> Option<PathBuf> {
-    #[cfg(test)]
-    {
-        tests::INSTALL.with(|root| root.borrow().clone())
+    if crate::testing::on() {
+        return INSTALL.with(|root| root.borrow().clone());
     }
-    #[cfg(not(test))]
-    {
-        install_with(&|name| crate::env_track::var_os_named(name), std::env::consts::OS)
-    }
+    install_with(&|name| crate::env_track::var_os_named(name), std::env::consts::OS)
 }
 
 /// [`install`] with the environment `var` gives on `os`
@@ -380,22 +376,8 @@ pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()>
     }
     Ok(())
 }
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use std::cell::RefCell;
-    use std::path::PathBuf;
-
-    thread_local! {
-        /// The install a test's runs find (a test makes its own: never the machine's)
-        pub(crate) static INSTALL: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-    }
-
-    /// Runs `f` with `root` as the install every run on this thread finds
-    pub(crate) fn with_install<T>(root: Option<PathBuf>, f: impl FnOnce() -> T) -> T {
-        let before = INSTALL.with(|install| install.replace(root));
-        let out = f();
-        INSTALL.with(|install| *install.borrow_mut() = before);
-        out
-    }
+thread_local! {
+    /// The install a test's runs find (a test makes its own: never the machine's)
+    pub static INSTALL: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
+

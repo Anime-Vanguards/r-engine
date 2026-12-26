@@ -26,35 +26,23 @@ pub(crate) mod content_provider;
 pub(crate) mod core_settings;
 pub(crate) mod documented;
 mod spawn_teams;
-#[cfg(test)]
-mod core_settings_tests;
-#[cfg(test)]
-mod context_actions_tests;
 pub mod pathfinding;
-#[cfg(test)]
-mod pathfinding_tests;
 pub mod physics;
 pub(crate) mod players;
 pub mod query;
 pub(crate) mod collections;
-pub(crate) mod reflection_data;
+pub mod reflection_data;
 pub mod reflection_service;
-mod script_editor;
+pub mod script_editor;
 pub mod settings;
 pub mod starting;
 pub mod studio_view;
-#[cfg(test)]
-mod starting_tests;
 pub mod teams;
 pub(crate) mod tools;
 mod text_filter;
 mod text_focus;
-#[cfg(test)]
-mod text_filter_tests;
 pub mod tween;
 pub mod video_frame;
-#[cfg(test)]
-mod video_frame_tests;
 
 use std::{
     cell::{Cell, RefCell},
@@ -162,8 +150,8 @@ impl Behaviors {
     }
 
     /// The methods with a Luau behaviour
-    #[cfg(test)]
-    pub(crate) fn lua_methods(&self) -> Vec<(ClassId, NameId)> {
+    #[doc(hidden)]
+    pub fn lua_methods(&self) -> Vec<(ClassId, NameId)> {
         self.methods.iter().filter(|(_, method)| matches!(method, Method::Lua(_))).map(|(&key, _)| key).collect()
     }
 
@@ -206,12 +194,12 @@ impl Behaviors {
     }
 
     /// Whether the behaviour registered for `class`'s method `name` refuses code that may not call the method
-    pub(crate) fn is_guarded(&self, class: ClassId, name: NameId) -> bool {
+    pub fn is_guarded(&self, class: ClassId, name: NameId) -> bool {
         self.guarded.contains(&(class, name))
     }
 
     /// Whether the behaviour [`Self::find_method_or_alias`] finds for `class`'s method `name` has its arguments checked for it
-    pub(crate) fn is_checked(&self, reflection: &Reflection, class: ClassId, name: NameId) -> bool {
+    pub fn is_checked(&self, reflection: &Reflection, class: ClassId, name: NameId) -> bool {
         if self.checked.is_empty() {
             return false;
         }
@@ -266,14 +254,14 @@ impl Behaviors {
     }
 
     /// Every (class, name) a method behaviour is registered for (tests: the reflection's list of behaviour-only members).
-    #[cfg(test)]
-    pub(crate) fn method_keys(&self) -> Vec<(ClassId, NameId)> {
+    #[doc(hidden)]
+    pub fn method_keys(&self) -> Vec<(ClassId, NameId)> {
         self.methods.keys().copied().collect()
     }
 
     /// Every (class, name) a getter behaviour is registered for.
-    #[cfg(test)]
-    pub(crate) fn getter_keys(&self) -> Vec<(ClassId, NameId)> {
+    #[doc(hidden)]
+    pub fn getter_keys(&self) -> Vec<(ClassId, NameId)> {
         self.getters.keys().copied().collect()
     }
 }
@@ -2021,7 +2009,7 @@ fn install_topbar(engine: &Rc<Engine>) {
 }
 
 /// StarterGui:SetCoreGuiEnabled changed what is enabled: the bar reads chat's state at the next frame ([`TopBar`]).
-fn note_chat(engine: &Engine, enabled: bool, all: bool) {
+pub fn note_chat(engine: &Engine, enabled: bool, all: bool) {
     let mut state = engine.state.borrow_mut();
     let frame = state.sched.frame;
     let bar = &mut state.topbar;
@@ -2513,7 +2501,7 @@ pub enum GamepadBrand {
 /// measured via the public scripting API (`Enum.KeyCode:GetEnumItems()`) in a disposable Windows Studio session on 2026-12-22,
 /// identical across all 292 items in Edit, Play client and Play server. Returns `None` when a connected gamepad brand is set
 /// (unmeasured: the caller reports `missing` and answers the empty stand-in).
-pub(crate) fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
+pub fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
     if gamepad.is_some() {
         return None;
     }
@@ -3074,7 +3062,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
 }
 
 /// What a client's HttpService:GetAsync, PostAsync or RequestAsync raises (a Studio play test's client, recorded: see their behaviour)
-pub(crate) fn client_http_refusal(member: &str) -> &'static str {
+pub fn client_http_refusal(member: &str) -> &'static str {
     if member == "PostAsync" { "API Disabled in RCC Channel" } else { "Http requests can only be executed by game server" }
 }
 

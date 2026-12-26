@@ -78,7 +78,7 @@ impl Summaries {
 
 /// The area of the convex patch the points span, in the plane across `normal`: 0 for fewer than three points ("0 for a patch of
 /// fewer than three points, such as an edge or corner contact")
-pub(super) fn patch_area(points: impl Iterator<Item = Vec3>, normal: Vec3) -> f32 {
+pub fn patch_area(points: impl Iterator<Item = Vec3>, normal: Vec3) -> f32 {
     let mut flat = [glam::Vec2::ZERO; 4];
     let (u, v) = normal.any_orthonormal_pair();
     let mut len = 0;
@@ -162,17 +162,4 @@ pub(crate) fn deliver(lua: &Lua, engine: &Engine) -> LuaResult<bool> {
         scene.summaries.found = found;
     }
     Ok(!fired.is_empty())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn collision_summary_patch_area_spans_the_points_in_any_order() {
-        let square = [Vec3::new(0.0, 1.0, 0.0), Vec3::new(2.0, 1.0, 2.0), Vec3::new(2.0, 1.0, 0.0), Vec3::new(0.0, 1.0, 2.0)];
-        assert!((patch_area(square.iter().copied(), Vec3::Y) - 4.0).abs() < 1e-4);
-        assert!((patch_area(square[..3].iter().copied(), Vec3::NEG_Y) - 2.0).abs() < 1e-4);
-        assert_eq!(patch_area(square[..2].iter().copied(), Vec3::Y), 0.0);
-    }
 }

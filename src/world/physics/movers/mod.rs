@@ -7,7 +7,7 @@ mod forces;
 mod properties;
 mod registry;
 mod rocket;
-mod startup;
+pub mod startup;
 mod velocity;
 
 use std::rc::Rc;
@@ -222,5 +222,3 @@ fn install_orientation(engine: &Rc<Engine>) {
     }));
 }
 
-#[cfg(test)]
-mod tests;

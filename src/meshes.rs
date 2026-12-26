@@ -66,7 +66,7 @@ use crate::{
     value::{ContentValue, Str, Value},
 };
 
-const VERTEX: u64 = 1;
+pub const VERTEX: u64 = 1;
 const NORMAL: u64 = 2;
 const COLOR: u64 = 3;
 const UV: u64 = 4;
@@ -119,7 +119,7 @@ fn wrong_kind(kind: u64, id: i64) -> Flow {
 /// out again, the last freed first, under its next generation, and the Get* lists read a dense array where a new item
 /// goes at the end and a removed one's place is taken by the last one.
 #[derive(Clone, Debug)]
-struct Slots<T> {
+pub struct Slots<T> {
     items: Vec<Option<T>>,
     /// Per slot, how often it was freed: the generation its ids carry
     generations: Vec<u32>,
@@ -162,7 +162,7 @@ impl<T> Slots<T> {
         self.places[slot as usize] = self.listed.len() as u32;
         self.listed.push(slot);
     }
-    fn add(&mut self, item: T) -> u32 {
+    pub fn add(&mut self, item: T) -> u32 {
         let slot = self.take();
         self.put(slot, item);
         slot
@@ -210,7 +210,7 @@ impl<T> Slots<T> {
         self.listed.len()
     }
     /// The id of live slot `slot`.
-    fn id(&self, kind: u64, slot: u32) -> f64 {
+    pub fn id(&self, kind: u64, slot: u32) -> f64 {
         make_id(kind, self.generations.get(slot as usize).copied().unwrap_or(0), slot)
     }
     /// The live slot `id` names, when it is of `kind` and of the slot's current generation.
@@ -274,7 +274,7 @@ struct Bone {
 
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
-    positions: Slots<Vec3>,
+    pub positions: Slots<Vec3>,
     /// None: automatic (the faces' normal)
     normals: Slots<Option<Vec3>>,
     colors: Slots<([f32; 3], f32)>,
@@ -1079,7 +1079,7 @@ fn bone_position(bones: &Slots<Bone>, index: u32) -> Vec3 {
 
 /// The engine's meshes, the parts bound to them and the meshes changed since their last snapshot.
 #[derive(Default)]
-pub(crate) struct MeshExtension {
+pub struct MeshExtension {
     meshes: RefCell<FxHashMap<InstanceId, Mesh>>,
     users: RefCell<FxHashMap<InstanceId, Vec<InstanceId>>>,
     /// Each bound part's mesh
@@ -1088,7 +1088,7 @@ pub(crate) struct MeshExtension {
     names: RefCell<Option<Rc<Names>>>,
     /// Decoded asset meshes by what their content id names ([`asset_key`]; cached per engine for session wait parity)
     #[cfg_attr(not(feature = "meshes"), allow(dead_code))]
-    assets: RefCell<FxHashMap<String, Arc<Mesh>>>,
+    pub assets: RefCell<FxHashMap<String, Arc<Mesh>>>,
     /// Asset keys already fetched in this engine whose decoded `Arc<Mesh>` was shed during standby compaction,
     /// preserving exact `fetching()` and `CreateEditableMeshAsync` first-fetch wait parity.
     seen_assets: RefCell<FxHashSet<String>>,
@@ -1105,14 +1105,14 @@ impl crate::Extension for MeshExtension {
     }
 }
 
-fn asset_seen(engine: &Engine, key: &str) -> bool {
+pub fn asset_seen(engine: &Engine, key: &str) -> bool {
     let ext = extension(engine);
     ext.assets.borrow().contains_key(key) || ext.seen_assets.borrow().contains(key)
 }
 
 /// Sheds decoded asset meshes held per engine and per process before a standby process parks,
 /// recording shed keys in `seen_assets` so session wait parity stays identical on wake.
-pub(crate) fn compact_for_standby(engine: &Engine) {
+pub fn compact_for_standby(engine: &Engine) {
     #[cfg(feature = "meshes")]
     {
         if let Some(ext) = engine.extension::<MeshExtension>() {
@@ -1136,7 +1136,7 @@ pub(crate) fn compact_for_standby(engine: &Engine) {
     let _ = engine;
 }
 
-fn extension(engine: &Engine) -> &MeshExtension {
+pub fn extension(engine: &Engine) -> &MeshExtension {
     engine.extension_or_insert_with(MeshExtension::default)
 }
 
@@ -1218,7 +1218,7 @@ fn sequence(table: &LuaTable) -> Vec<LuaValue> {
 
 /// The vertex a BatchAdd face names (measured: the client's errors for an id of another kind, a number that is no id,
 /// and a vertex that is gone).
-fn face_vertex(m: &Mesh, value: &LuaValue) -> Result<u32, Flow> {
+pub fn face_vertex(m: &Mesh, value: &LuaValue) -> Result<u32, Flow> {
     let id = match value {
         LuaValue::Number(n) => id_of_number(*n),
         LuaValue::Integer(n) => i64::from(*n),
@@ -1275,7 +1275,7 @@ fn slots_of<T>(slots: &Slots<T>, kind: u64, ids: &[i64]) -> Vec<u32> {
 /// An int64 argument as the client casts one (measured: a number rounds half away from zero, a numeric string reads as
 /// its number and a boolean as 1 or 0; another string is "Unable to cast string to int64", nil "Argument 2 missing or
 /// nil"; other values unmeasured, cast errors naming their type).
-fn int64_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
+pub fn int64_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
     let value = args.get(at);
     let number = match value {
         LuaValue::Nil => return Err(err(format!("Argument {at} missing or nil"))),
@@ -1309,7 +1309,7 @@ fn check_kind(id: i64, kind: u64) -> Result<(), Flow> {
 
 /// Element `index` (from 1) of an id array a per-vertex batch reads: a number, a numeric string, else "<method>: <name>
 /// at index <index> is not a number" (measured; an id plus 0.5 reads the id).
-fn element_id(lua: &Lua, value: &LuaValue, method: &str, name: &str, index: usize) -> Result<i64, Flow> {
+pub fn element_id(lua: &Lua, value: &LuaValue, method: &str, name: &str, index: usize) -> Result<i64, Flow> {
     let number = match value {
         LuaValue::Integer(n) => return Ok(i64::from(*n)),
         LuaValue::Number(n) => Some(*n),
@@ -1432,7 +1432,7 @@ fn content_uri(value: &LuaValue) -> Option<String> {
 /// What the mesh content id `uri` names, as the decoded meshes are kept by: a local file's path, else the asset version
 /// a client reads ([`crate::content_id::asset`]: two spellings of one version are one mesh), else the id as written
 /// (each kind marked, so `rbxassetid://N?version=2`, which loads nothing, is not version 2's key).
-fn asset_key(engine: &Engine, uri: &str) -> String {
+pub fn asset_key(engine: &Engine, uri: &str) -> String {
     match engine.options.local_file(uri) {
         Some(path) => format!("file {}", path.display()),
         None => crate::content_id::asset(uri).map_or_else(|| format!("unread {uri}"), |asset| format!("asset {}", asset.file_stem())),
@@ -1497,7 +1497,7 @@ fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &
 /// Whether the mesh asset `uri` is on its way (a live engine: [`load_asset`] reads it once it is not). `again`: one that failed
 /// is tried again.
 #[cfg(feature = "meshes")]
-pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     if engine.options.local_file(uri).is_some() || asset_seen(engine, &asset_key(engine, uri)) {
         return false;
     }
@@ -3670,8 +3670,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
 }
 
-#[cfg(test)]
-pub(crate) fn test_mesh_bytes(extent: f32, faces: usize) -> Vec<u8> {
+#[doc(hidden)]
+pub fn test_mesh_bytes(extent: f32, faces: usize) -> Vec<u8> {
     let mut mesh = Mesh::default();
     let a = mesh.positions.add(Vec3::ZERO);
     let b = mesh.positions.add(Vec3::new(extent, 0.0, 0.0));
@@ -3683,52 +3683,4 @@ pub(crate) fn test_mesh_bytes(extent: f32, faces: usize) -> Vec<u8> {
         mesh.faces.add(Face { count: 3, vertices: [a, b, c, 0], normals: [n, n, n, 0], colors: [color, color, color, 0], uvs: [uv, uv, uv, 0], stamps: [1, 2, 3, 0] });
     }
     encode(&mesh)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// mlua hands a whole Luau number over as its Integer when it fits one, else as a Number. Its Integer is 64 bits on
-    /// most targets but 32 on wasm32 (a browser build), where every id past 2^31 (each EditableMesh id) arrives as a
-    /// Number: the id readers give the same id from either.
-    #[test]
-    fn mesh_ids_read_the_same_from_an_integer_or_a_number() {
-        let lua = Lua::new();
-        let engine = Engine::new(crate::Options::default()).expect("engine");
-        let mut mesh = Mesh::default();
-        let vertex = mesh.positions.add(Vec3::ZERO);
-        let vertex_id = mesh.positions.id(VERTEX, vertex) as i64;
-        assert!(vertex_id > i64::from(i32::MAX), "a vertex id is past 32 bits: {vertex_id}");
-        let ids = [0, 1, -1, i64::from(i32::MAX), i64::from(i32::MAX) + 1, i64::from(i32::MIN), vertex_id, (7 << 32) | 0xffff_ffff, 1 << 53, -(1 << 53), 1 << 62, i64::MIN];
-        let mut integers = 0;
-        for id in ids {
-            let number = LuaValue::Number(id as f64);
-            assert_eq!(int64_arg(&lua, &engine, &Args::new(LuaMultiValue::from_iter([number.clone()])), 0).ok(), Some(id), "int64 {id}");
-            assert_eq!(element_id(&lua, &number, "M", "ids", 1).ok(), Some(id), "element {id}");
-            let vertex_of_number = face_vertex(&mesh, &number).ok();
-            assert_eq!(vertex_of_number, (id == vertex_id).then_some(vertex), "face vertex {id}");
-            // (the Integer arm only where this target's Integer holds the id)
-            let Some(integer) = id.try_into().ok().map(LuaValue::Integer) else { continue };
-            integers += 1;
-            assert_eq!(int64_arg(&lua, &engine, &Args::new(LuaMultiValue::from_iter([integer.clone()])), 0).ok(), Some(id), "int64 {id}");
-            assert_eq!(element_id(&lua, &integer, "M", "ids", 1).ok(), Some(id), "element {id}");
-            assert_eq!(face_vertex(&mesh, &integer).ok(), vertex_of_number, "face vertex {id}");
-        }
-        assert!(integers >= 5, "{integers} ids as Integers");
-    }
-
-    #[cfg(feature = "meshes")]
-    #[test]
-    fn compact_for_standby_sheds_decoded_meshes_and_preserves_seen_keys() {
-        let engine = Engine::new(crate::Options::default()).expect("engine");
-        let uri = "rbxassetid://999888777";
-        let key = asset_key(&engine, uri);
-        extension(&engine).assets.borrow_mut().insert(key.clone(), Arc::new(Mesh::default()));
-        assert!(asset_seen(&engine, &key));
-        compact_for_standby(&engine);
-        assert!(extension(&engine).assets.borrow().is_empty());
-        assert!(asset_seen(&engine, &key), "shed key must remain marked seen for wait parity");
-        assert!(!fetching(&engine, uri, false), "shed key must not appear as fetching");
-    }
 }

@@ -18,8 +18,8 @@ use rbx_dom_weak::{
 };
 use rustc_hash::FxHashMap;
 
-mod codec;
-mod store;
+pub mod codec;
+pub mod store;
 
 pub(crate) use store::Mapping;
 use store::{Array, Pod};
@@ -37,7 +37,7 @@ use crate::{
 /// A range of one of a plan's arrays.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Span {
+pub struct Span {
     start: u32,
     len: u32,
 }
@@ -62,7 +62,7 @@ enum PropertyPlan {
 /// One instance of a [`ModelPlan`] (preorder).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-struct PlanNode {
+pub struct PlanNode {
     class: ClassId,
     /// The parent's index ([`NO_PARENT`]: a root, made a child of the instantiation's parent)
     parent: u32,
@@ -86,7 +86,7 @@ unsafe impl Pod for PlanNode {}
 /// [`NODE_REF`] and the node it references.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-struct Prop {
+pub struct Prop {
     name: NameId,
     value: u32,
 }
@@ -106,7 +106,7 @@ impl PlanNode {
 
 /// A property value as a plan keeps it.
 #[derive(Clone, Debug)]
-enum PlanVal {
+pub enum PlanVal {
     Nil,
     Bool(bool),
     Number(f64),
@@ -296,7 +296,7 @@ enum UnmodeledValue {
 /// the random part's two halves) or 1 with a distinct value's index.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-struct UnmodeledEntry {
+pub struct UnmodeledEntry {
     /// In the table's names
     name: Span,
     kind: u32,
@@ -336,8 +336,8 @@ pub struct Given {
 
 /// A plan's unmodeled values (instances made of the plan share it).
 #[derive(Debug, Default)]
-struct UnmodeledTable {
-    entries: Array<UnmodeledEntry>,
+pub struct UnmodeledTable {
+    pub entries: Array<UnmodeledEntry>,
     values: Box<[FlatVariant]>,
     /// Names and string values
     text: Array<u8>,
@@ -441,9 +441,9 @@ impl FlatVariant {
 /// runs many engines converts a model file once.
 #[derive(Debug)]
 pub struct ModelPlan {
-    nodes: Array<PlanNode>,
+    pub nodes: Array<PlanNode>,
     /// (property, value) of every node: an index into `values`, or [`NODE_REF`] and a node
-    props: Array<Prop>,
+    pub props: Array<Prop>,
     /// The distinct property values
     values: Array<RawVal>,
     /// The distinct values of other datatypes ([`PlanVal::Other`])
@@ -456,7 +456,7 @@ pub struct ModelPlan {
     tags: Array<Span>,
     extras: Array<PlanExtra>,
     /// What the model file held that the engine does not model, kept to write instances back out
-    unmodeled: Arc<UnmodeledTable>,
+    pub unmodeled: Arc<UnmodeledTable>,
     /// Unknown classes imported as Folder, reported by each instantiation
     warnings: Vec<String>,
     /// The nodes with tags (a lazy import makes them at once: CollectionService finds them)
@@ -658,7 +658,7 @@ fn put_f32s(key: &mut Vec<u8>, values: &[f32]) {
 }
 
 /// A plan value's bits in `key` (cleared first); false for a value that is not shared.
-fn value_key(value: &PlanVal, key: &mut Vec<u8>) -> bool {
+pub fn value_key(value: &PlanVal, key: &mut Vec<u8>) -> bool {
     key.clear();
     match value {
         PlanVal::Nil => key.push(0),
@@ -721,7 +721,7 @@ fn value_key(value: &PlanVal, key: &mut Vec<u8>) -> bool {
 }
 
 /// An unmodeled value's bits in `key` (cleared first); false for one that is not shared.
-fn variant_key(variant: &Variant, key: &mut Vec<u8>) -> bool {
+pub fn variant_key(variant: &Variant, key: &mut Vec<u8>) -> bool {
     key.clear();
     match variant {
         Variant::String(s) => {
@@ -1277,7 +1277,7 @@ impl ModelPlan {
     }
 
     /// The bytes its arrays hold (a mapped plan's are its file's pages), which is nearly all of it
-    pub(crate) fn held_bytes(&self) -> usize {
+    pub fn held_bytes(&self) -> usize {
         fn of<T>(items: &[T]) -> usize {
             std::mem::size_of_val(items)
         }
@@ -1300,7 +1300,7 @@ impl ModelPlan {
 
     /// Whether every node ends as [`ModelPlan::end`] needs it: an import looks before it makes anything, and has the
     /// model converted again when not.
-    pub(crate) fn whole(&self) -> bool {
+    pub fn whole(&self) -> bool {
         let count = self.nodes.len() as u32;
         self.nodes.iter().enumerate().all(|(index, node)| node.end > index as u32 && node.end <= count)
     }
@@ -1333,7 +1333,7 @@ impl ModelPlan {
     /// ConvertLune makes them; returns the roots.
     /// Instantiates the plan with shared [`PlanProps`] so unchanged nodes without instance references
     /// read properties and attributes through the memory-mapped plan instead of owned vectors.
-    pub(crate) fn instantiate_shared(self: &Arc<Self>, engine: &Engine, parent: Option<InstanceId>) -> Vec<InstanceId> {
+    pub fn instantiate_shared(self: &Arc<Self>, engine: &Engine, parent: Option<InstanceId>) -> Vec<InstanceId> {
         self.instantiate_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))))
     }
 
@@ -1696,7 +1696,7 @@ impl Unmodeled {
     }
 
     /// Borrow a saved physics stream in place, including when its plan is memory-mapped.
-    pub(crate) fn bytes(&self, name: &str) -> Option<&[u8]> {
+    pub fn bytes(&self, name: &str) -> Option<&[u8]> {
         match self.field(name)? {
             FlatVariant::SharedString(span) | FlatVariant::BinaryString(span) => Some(&self.table.text[span.range()]),
             _ => None,
@@ -2255,50 +2255,4 @@ fn full_dom_name(model: &WeakDom, referent: Ref) -> String {
 /// ConvertLune for `roots` of a decoded model.
 pub fn convert_instances(engine: &Engine, model: &WeakDom, roots: &[Ref], parent: Option<InstanceId>) -> Vec<InstanceId> {
     Arc::new(ModelPlan::new(&engine.reflection, model, roots)).instantiate(engine, parent)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A plan is a few arrays that cross threads; its values are distinct by their bits.
-    #[test]
-    fn plans_are_shared_and_values_distinct_by_bits() {
-        fn shared<T: Send + Sync>() {}
-        shared::<ModelPlan>();
-        let mut key = Vec::new();
-        assert!(value_key(&PlanVal::Number(0.0), &mut key));
-        let zero = key.clone();
-        assert!(value_key(&PlanVal::Number(-0.0), &mut key));
-        assert_ne!(zero, key, "-0 is not 0");
-        assert!(!variant_key(&Variant::Ray(dom::Ray::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Vector3::new(1.0, 0.0, 0.0))), &mut key), "floats a key leaves out");
-    }
-
-    /// Shared plan instantiation attaches `Props::Plan` backed by `Rc<PlanProps>` while preserving
-    /// unmodeled properties on the instantiated instances.
-    #[test]
-    fn instantiate_shared_uses_plan_props_and_preserves_unmodeled() {
-        use rbx_dom_weak::{InstanceBuilder, types::BinaryString};
-
-        let dom = WeakDom::new(
-            InstanceBuilder::new("DataModel")
-                .with_child(
-                    InstanceBuilder::new("Part")
-                        .with_name("PlainPart")
-                        .with_property("Transparency", Variant::Float32(0.5)),
-                )
-                .with_child(
-                    InstanceBuilder::new("MeshPart")
-                        .with_name("CollMesh")
-                        .with_property("PhysicalConfigData", Variant::BinaryString(BinaryString::from(b"CSGPHS".to_vec()))),
-                ),
-        );
-
-        let engine = Engine::new(crate::Options::default()).unwrap();
-        let plan = Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
-        let ids = plan.instantiate_shared(&engine, None);
-        let state = engine.state.borrow();
-        assert!(matches!(state.dom.at(ids[0]).props(), crate::dom::Props::Plan(..)), "instantiate_shared uses Props::Plan");
-        assert!(state.dom.at(ids[1]).cold().unmodeled.as_ref().and_then(|u| u.bytes("PhysicalConfigData")).is_some());
-    }
 }

@@ -97,7 +97,7 @@ pub(crate) struct ParentPseudo {
 }
 
 /// A rule as a cascade applies it
-pub(crate) struct Compiled {
+pub struct Compiled {
     pub rule: InstanceId,
     /// The groups that style the matched instance
     pub groups: Box<[Group]>,
@@ -111,7 +111,7 @@ pub(crate) struct Compiled {
 
 /// A linked sheet's rules in cascade order, indexed by what their groups' last segment names
 #[derive(Default)]
-pub(crate) struct Cascade {
+pub struct Cascade {
     /// The sheets it read and whether each was in the DataModel then (a move of one outside the pass's hooks drops it)
     pub members: Vec<(InstanceId, bool)>,
     pub rules: Vec<Compiled>,
@@ -215,7 +215,7 @@ impl Cascade {
 
 /// A rule's parse and values as last read, kept while its Selector and PropertiesSerialize hold the same bytes (Str::ptr_eq)
 #[derive(Default)]
-pub(crate) struct RuleCache {
+pub struct RuleCache {
     selector: Option<(Str, Rc<Selector>)>,
     props: Option<(Str, Rc<[(Str, Value)]>)>,
     transitions: Option<(Str, Rc<transition::Compiled>)>,
@@ -223,7 +223,7 @@ pub(crate) struct RuleCache {
 
 /// An instance's styled values and the link they came from
 #[derive(Clone, Debug)]
-pub(crate) struct Entry {
+pub struct Entry {
     pub link: InstanceId,
     /// 64-bit bloom mask of styled `NameId`s in `values` (`1u64 << (name & 63)`): rejects unstyled reads in 2 instructions
     pub mask: u64,
@@ -289,7 +289,7 @@ impl Entry {
 /// Per-instance styled store keyed by arena slot (`InstanceId::index`) with dense contiguous entries.
 /// Empty runs allocate nothing; lookups take two array loads and a generation check with zero hashing.
 #[derive(Default)]
-pub(crate) struct StyleStore {
+pub struct StyleStore {
     sparse: Vec<u32>,
     entries: Vec<(InstanceId, Entry)>,
 }
@@ -300,7 +300,8 @@ impl StyleStore {
         self.entries.is_empty()
     }
 
-    #[cfg(test)]
+    #[doc(hidden)]
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -394,7 +395,7 @@ pub(crate) type RunKey = (InstanceId, Option<u64>, NameId);
 /// Running transitions kept in exact start order so [`step`] iterates without allocating or sorting,
 /// while point lookups, frees, and per-instance removal stay O(1) when an instance has none.
 #[derive(Default)]
-pub(crate) struct RunningSet {
+pub struct RunningSet {
     slots: Vec<Option<Running>>,
     by_key: FxHashMap<RunKey, usize>,
     per_instance: FxHashMap<InstanceId, u32>,
@@ -602,7 +603,7 @@ impl PassScratch {
 }
 
 /// The signals a client's passes owe an instance this frame: whether it entered or left a link's reach, the styled names changed
-pub(crate) struct HeldSignals {
+pub struct HeldSignals {
     id: InstanceId,
     reach: bool,
     names: Vec<NameId>,
@@ -610,7 +611,7 @@ pub(crate) struct HeldSignals {
 
 /// What the pass keeps between frames ([`super::Styles::pass`])
 #[derive(Default)]
-pub(crate) struct Pass {
+pub struct Pass {
     /// A StyleLink exists (the dom's count, at the last pass): the hooks note changes only then
     pub live: bool,
     /// Restyle everything a link reaches (the first pass with a link, the last without one)
@@ -1962,7 +1963,7 @@ fn run_selectors_only(
 
 /// The pass (scheduler.rs: a playing client's and edit mode's after the render-step bindings and tween step, a
 /// server's after its resumptions): what changed since the last one
-pub(crate) fn pass(engine: &Rc<Engine>) {
+pub fn pass(engine: &Rc<Engine>) {
     if !pass_pending(&mut engine.state.borrow_mut(), engine.options.server()) {
         return;
     }

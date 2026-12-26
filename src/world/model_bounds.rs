@@ -26,10 +26,9 @@ pub(crate) fn enabled() -> bool {
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_NATIVE_MODEL_BOUNDS, &ENABLED, |value| value != Some("0"))
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many method calls the native bodies answered on this thread
-    pub(super) static ANSWERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub static ANSWERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Puts the native bodies in the place of services.luau's, each with the Luau one for what it leaves. The methods stay what they were,
@@ -53,8 +52,9 @@ pub(crate) fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             };
             match native {
                 Some(answer) => {
-                    #[cfg(test)]
-                    ANSWERED.with(|answered| answered.set(answered.get() + 1));
+                    if crate::testing::on() {
+                        ANSWERED.with(|answered| answered.set(answered.get() + 1));
+                    }
                     Ok(LuaMultiValue::from_vec(answer))
                 }
                 None => luau.call::<LuaMultiValue>(args),
@@ -122,7 +122,7 @@ fn vector(v: Vec3) -> LuaValue {
 
 /// A CFrame as the scripts' arithmetic takes it: its position and its rotation by rows
 #[derive(Clone, Copy)]
-pub(crate) struct Frame {
+pub struct Frame {
     position: Vec3,
     rotation: Rot,
 }
@@ -316,7 +316,7 @@ fn is_part(engine: &Engine, id: InstanceId) -> bool {
 }
 
 /// services.luau `GetPivotInner` of a part or a Model
-pub(crate) fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
+pub fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
     let names = Names::of(engine)?;
     let pivot = if is_part(engine, id) {
         part_pivot(&engine.state.borrow(), &names, id)?
@@ -336,7 +336,7 @@ fn loose_pivot(parts: &[Part]) -> Frame {
 }
 
 /// services.luau `GetBoundingBoxInner` of a Model: the box's centre and size, about the model's pivot
-pub(crate) fn bounding_box(engine: &Engine, model: InstanceId) -> Option<(Frame, Vec3)> {
+pub fn bounding_box(engine: &Engine, model: InstanceId) -> Option<(Frame, Vec3)> {
     if !is_model(engine, model) {
         return None;
     }

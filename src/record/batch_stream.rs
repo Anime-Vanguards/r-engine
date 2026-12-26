@@ -37,7 +37,7 @@ use crate::lua::modules;
 /// One job of the stream
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Job {
+pub struct Job {
     id: String,
     args: Vec<String>,
     #[serde(default)]
@@ -131,7 +131,7 @@ struct Shared {
     out: Mutex<Box<dyn Write + Send>>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -198,7 +198,7 @@ pub fn cli(args: &[String], host: &Host) -> i32 {
 }
 
 /// The stream of the jobs `input` gives, their lines written to `out` by `workers` workers (the module's doc); its exit code
-fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dyn Write + Send>, workers: usize, host: &Host, old_path: bool) -> i32 {
+pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dyn Write + Send>, workers: usize, host: &Host, old_path: bool) -> i32 {
     // (every job's wall clock starts at the hour the stream did, unless R_INTERFACE_EPOCH or a frozen clock sets one: scheduler.rs pin_hour)
     let hour = crate::scheduler::wall_hour_millis();
     let shared = Arc::new(Shared { queue: Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), ready: Condvar::new(), out: Mutex::new(out) });
@@ -322,7 +322,7 @@ fn work(shared: &Shared, host: &Host, old_path: bool) -> bool {
 }
 
 /// A job run here: its line, and whether it panicked
-fn run_job(mut job: Job, host: &Host) -> (String, bool) {
+pub fn run_job(mut job: Job, host: &Host) -> (String, bool) {
     let started = Instant::now();
     let cpu_started = crate::watchdog::thread_cpu_seconds();
     let env = match crate::env_track::Job::new(job.env_overrides.iter().map(|(name, value)| (name.as_str(), value.as_deref()))) {
@@ -334,8 +334,7 @@ fn run_job(mut job: Job, host: &Host) -> (String, bool) {
         let _env = crate::env_track::enter(Some(env.clone()));
         let _threads = crate::world::physics::enter_job(job.max_threads.unwrap_or(1));
         catch_unwind(AssertUnwindSafe(|| {
-            #[cfg(test)]
-            if job.id.starts_with("test-panic") {
+            if crate::testing::on() && job.id.starts_with("test-panic") {
                 panic!("a test's panic");
             }
             super::run::batch_job(&job.args, harness, job.dependencies, host, started)
@@ -444,6 +443,3 @@ fn run_as_batch(job: &Job) -> String {
     }
 }
 
-#[cfg(test)]
-#[path = "batch_stream_tests.rs"]
-mod tests;

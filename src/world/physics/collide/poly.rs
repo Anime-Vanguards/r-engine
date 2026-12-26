@@ -2,7 +2,7 @@ use super::{Pose, Shape};
 use glam::{DMat3, DVec3, Vec3};
 use std::collections::{BTreeMap, BTreeSet};
 #[path = "cloud.rs"]
-mod cloud;
+pub mod cloud;
 
 const BOX_FACES: [&[u32]; 6] = [&[1, 5, 6, 2], &[0, 3, 7, 4], &[4, 7, 6, 5], &[0, 1, 2, 3], &[3, 2, 6, 7], &[0, 4, 5, 1]];
 // Studio 0.747, query_wedges: the wedge's high edge is at +Z. The corner wedge has its apex at (+X,+Y,-Z).
@@ -195,7 +195,7 @@ pub(super) fn face(i: usize) -> u32 {
 
 /// A body's orthonormal frame, with the face normals and scaled half-axes of a box or wedge computed once.
 /// `Placed::normal` and `Placed::vertex` read these instead of recomputing the same products on every call.
-pub(super) struct Frame {
+pub struct Frame {
     rot: DMat3,
     /// `rot * local_normal(i)` for a box, wedge or corner wedge.
     normals: [DVec3; 6],
@@ -267,7 +267,7 @@ fn corner(shape: &Shape, i: u32) -> u32 {
 
 /// All geometric arithmetic takes place relative to one body. A faraway world origin never enters a dot product.
 #[derive(Clone, Copy)]
-pub(super) struct Placed<'a> {
+pub struct Placed<'a> {
     pub shape: &'a Shape,
     pub rot: DMat3,
     pub center: DVec3,

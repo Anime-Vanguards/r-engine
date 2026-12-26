@@ -12,32 +12,28 @@ use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State};
 use crate::project::Unmodeled;
 use crate::world::{frame, physics::collide::{Hull, Pose, Shape}};
 
-mod created;
-pub(crate) mod query;
-pub(crate) mod ray;
-mod saved;
+pub mod created;
+pub mod query;
+pub mod ray;
+pub mod saved;
 use created::{Created, Fidelity};
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-pub(crate) use tests::SHEET_HULL;
 
 /// One convex piece in the original part coordinates. The bounds can lie outside Size / 2.
-pub(crate) struct Piece {
+pub struct Piece {
     pub hull: Arc<Hull>,
     pub centre: Vec3,
     pub half: Vec3,
 }
 
 impl Piece {
-    fn new(vertices: &[Vec3]) -> Option<Self> {
+    pub fn new(vertices: &[Vec3]) -> Option<Self> {
         let hull = Hull::from_points(vertices)?;
         let (min, max) = hull.vertices().iter().fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
             |(min, max), &v| (min.min(v), max.max(v)));
         Some(Self { hull: Arc::new(hull), centre: (min + max) * 0.5, half: (max - min) * 0.5 })
     }
 
-    fn sheet_contact_scale(&self, size: Vec3, original: Vec3, mut scale: Vec3) -> Vec3 {
+    pub fn sheet_contact_scale(&self, size: Vec3, original: Vec3, mut scale: Vec3) -> Vec3 {
         let thin = original.cmple(Vec3::splat(0.001)) & (self.half * 2.0).cmpgt(original);
         if thin.bitmask().count_ones() != 1 { return scale; }
         let axis = thin.bitmask().trailing_zeros() as usize;
@@ -52,24 +48,24 @@ impl Piece {
 }
 
 #[derive(Clone, Copy)]
-struct Moments {
-    volume: f32,
-    centre: Vec3,
-    diag: Vec3,
+pub struct Moments {
+    pub volume: f32,
+    pub centre: Vec3,
+    pub diag: Vec3,
     /// xy, xz, yz entries of the inertia about the centre, at unit density.
-    cross: Vec3,
+    pub cross: Vec3,
 }
 
 #[derive(Clone, Copy)]
-enum Bounds {
+pub enum Bounds {
     Part,
     Local { min: Vec3, max: Vec3 },
 }
 
 #[derive(Clone, Copy)]
-struct Mass {
-    moments: Moments,
-    bounds: Option<Bounds>,
+pub struct Mass {
+    pub moments: Moments,
+    pub bounds: Option<Bounds>,
 }
 
 fn box_squares(size: Vec3) -> Vec3 {
@@ -86,7 +82,7 @@ fn physical_box(size: Vec3) -> (f32, Mat3, Vec3) {
 }
 
 impl Mass {
-    fn scaled(self, size: Vec3, scale: Vec3, density: f32, box_mass: bool) -> (f32, Mat3, Vec3) {
+    pub fn scaled(self, size: Vec3, scale: Vec3, density: f32, box_mass: bool) -> (f32, Mat3, Vec3) {
         // A tetrahedron saved with InitialSize (2,0,2) weighs 8 at Size (2,2,2) and
         // 0.2 at (2,0.001,2), while its collision surface remains the tetrahedron.
         let (volume, tensor, centre) = if box_mass {
@@ -144,7 +140,7 @@ impl Moments {
         (volume > 0.0).then_some(result)
     }
 
-    fn scaled(self, scale: Vec3) -> (f32, Mat3, Vec3) {
+    pub fn scaled(self, scale: Vec3) -> (f32, Mat3, Vec3) {
         // The diagonal of the centered second moment scales componentwise with squared length.
         // Studio takes the float32 half-trace before subtracting each diagonal. On the saved
         // 6-by-3 sheet the resulting Ixx is 57.174622 at a thickness scale of 50.
@@ -162,10 +158,10 @@ fn stream(file: &Unmodeled) -> Option<&[u8]> {
 }
 
 #[derive(Default)]
-struct Streams {
+pub struct Streams {
     // Every instance of an interned SharedString in a model plan borrows the same byte slice.
     by_address: FxHashMap<(usize, usize), Weak<Surface>>,
-    by_content: FxHashMap<u64, Vec<Weak<Surface>>>,
+    pub by_content: FxHashMap<u64, Vec<Weak<Surface>>>,
 }
 
 type CreatedMeshes = RefCell<FxHashMap<(Rc<str>, Fidelity), Weak<Source>>>;
@@ -177,13 +173,13 @@ struct FileStream {
     pool: Weak<RefCell<Streams>>,
 }
 
-struct Surface {
+pub struct Surface {
     file: Option<FileStream>,
     bounds: OnceCell<Option<(Vec3, Vec3)>>,
     /// None is the stored BLOCK or an unreadable stream. An empty slice is a decoded empty surface.
     /// Wrapped in `RefCell<Option<_>>` so idle standby can shed decoded hulls from `Input::File`
     /// surfaces and decode them lazily again on demand.
-    pieces: RefCell<Option<Option<Rc<[Piece]>>>>,
+    pub pieces: RefCell<Option<Option<Rc<[Piece]>>>>,
     /// The pieces' box tree for rays, made at the first ray that asks ([`ray_geometry`]; None: a few pieces)
     tree: RefCell<Option<Option<Rc<ray::PieceTree>>>>,
 }
@@ -217,7 +213,7 @@ enum Input {
 #[derive(Clone)]
 pub struct Binding(Rc<Source>);
 
-pub(crate) fn binding(state: &State, part: InstanceId) -> Option<Binding> {
+pub fn binding(state: &State, part: InstanceId) -> Option<Binding> {
     let meshes = state.mesh_collision.as_ref()?;
     meshes.source(state, part).map(Binding)
 }
@@ -274,7 +270,7 @@ pub(crate) fn cached(state: &State, part: InstanceId) -> Option<Binding> {
     state.mesh_collision.as_ref()?.parts.borrow().get(part.index as usize)?.clone().map(Binding)
 }
 
-pub(crate) fn receive(state: &mut State, part: InstanceId, source: Binding) {
+pub fn receive(state: &mut State, part: InstanceId, source: Binding) {
     if let Some(meshes) = &state.mesh_collision {
         meshes.put(part, source.0);
         changed(state, part);
@@ -318,7 +314,7 @@ impl Source {
 }
 
 /// Only engines with mesh physics enabled install this cache. A size change reuses the same pieces.
-pub(crate) struct Meshes {
+pub struct Meshes {
     reflection: Arc<Reflection>,
     triangle_mesh: ClassId,
     initial_size: NameId,
@@ -327,7 +323,7 @@ pub(crate) struct Meshes {
     empty: OnceCell<Rc<Source>>,
     /// Streams have an internal fidelity byte. Equal bytes across imported plans share one hull set.
     /// Weak entries let the last clone release its source plan and decoded geometry.
-    surfaces: OnceCell<Rc<RefCell<Streams>>>,
+    pub surfaces: OnceCell<Rc<RefCell<Streams>>>,
     created: OnceCell<Rc<CreatedMeshes>>,
 }
 
@@ -399,7 +395,7 @@ impl Meshes {
     /// Drops decoded convex hulls and ray piece trees cached on file-backed [`Surface`]s so an idle
     /// standby process returns them to the OS. Active physics colliders keep their own `Arc<Hull>`s;
     /// any later query or lazy collider expansion decodes the surface identically from its `FileStream`.
-    pub(crate) fn shed_decoded(&self) {
+    pub fn shed_decoded(&self) {
         let Some(streams) = self.surfaces.get() else { return };
         let pool = streams.borrow();
         let clear = |weak: &Weak<Surface>| {
@@ -447,7 +443,7 @@ impl Streams {
 }
 
 /// Scaled local mass, centered inertia and center. The caller supplies the material's density.
-pub(crate) fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option<(f32, Mat3, Vec3)> {
+pub fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option<(f32, Mat3, Vec3)> {
     let meshes = state.mesh_collision.as_ref()?;
     let source = meshes.source(state, part)?;
     let mass = *source.mass.get_or_init(|| {
@@ -514,7 +510,7 @@ pub(crate) fn deferred_bounds(state: &State, part: InstanceId, size: Vec3) -> Op
     Some(((lo + hi) * 0.5, (hi - lo) * 0.5))
 }
 
-pub(crate) fn geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<[Piece]>, Vec3)> {
+pub fn geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<[Piece]>, Vec3)> {
     let (_, pieces, scale) = surface_geometry(state, part, size)?;
     Some((pieces, scale))
 }
@@ -524,7 +520,7 @@ type RayGeometry = (Rc<[Piece]>, Option<Rc<ray::PieceTree>>, Vec3);
 
 /// [`geometry`] with its pieces' box tree for rays ([`ray::PieceTree`]: made at the first ray that asks and kept with the
 /// surface; None for a few pieces)
-fn ray_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<RayGeometry> {
+pub fn ray_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<RayGeometry> {
     let (surface, pieces, scale) = surface_geometry(state, part, size)?;
     let tree = if let Some(cached) = surface.tree.borrow().as_ref() {
         cached.clone()
@@ -559,7 +555,7 @@ fn surface_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<S
     Some((surface.clone(), pieces?, scale))
 }
 
-pub(crate) fn colliders(state: &State, part: InstanceId, size: Vec3, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) -> bool {
+pub fn colliders(state: &State, part: InstanceId, size: Vec3, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) -> bool {
     let Some((pieces, mut scale)) = geometry(state, part, size) else { return false; };
     if let [piece] = &*pieces
         && let Some(meshes) = &state.mesh_collision
@@ -582,7 +578,7 @@ pub(crate) fn box_half(state: &State, part: InstanceId, half: Vec3) -> Vec3 {
     }
 }
 
-pub(crate) fn fidelity_name(state: &State, part: InstanceId) -> Option<&'static str> {
+pub fn fidelity_name(state: &State, part: InstanceId) -> Option<&'static str> {
     let meshes = state.mesh_collision.as_ref()?;
     match &meshes.source(state, part)?.input {
         Input::Empty => Some("Box"),
@@ -637,7 +633,7 @@ fn created_from<I: Iterator<Item = [Vec3; 3]>>(engine: &Engine, state: &State, p
     meshes.put(part, source);
 }
 
-pub(crate) fn apply(state: &mut State, source: InstanceId, target: InstanceId) {
+pub fn apply(state: &mut State, source: InstanceId, target: InstanceId) {
     if let Some(meshes) = &state.mesh_collision {
         let source = meshes.source(state, source).unwrap_or_else(|| meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone());
         meshes.put(target, source);

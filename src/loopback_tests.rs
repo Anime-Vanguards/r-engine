@@ -58,7 +58,7 @@ fn has(lines: &[String], wanted: &str) -> bool {
 /// says it for both sides, and only with physics on
 #[test]
 fn a_place_that_asks_for_the_other_solver_is_warned_about_once() {
-    let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physics-fluid.rbxlx");
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fluid.rbxlx");
     let harness = r#"return { Server = function() end, Client = function() print("@done") end }"#;
     for (physics, expected) in [("on", 1), ("off", 0)] {
         let summary = run_pair("other-solver", harness, None, &["--physics", physics, "--snapshot", &place.to_string_lossy()]);

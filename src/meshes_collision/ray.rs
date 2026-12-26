@@ -106,7 +106,7 @@ pub(crate) fn intersect(state: &State, solid: &Solid, origin: Vec3, direction: V
 /// piece's distance and cast for a ray that passes far from it (tests: a compound's every piece against its culled
 /// ones); with a `tree` of the pieces as well ([`PieceTree`]), only the pieces under its nodes the ray or the start's
 /// box test keeps are looked at, those tests the same, in the same order.
-pub(super) fn pieces_ray(geometry: &[Piece], tree: Option<&PieceTree>, scale: DVec3, (o, d): (DVec3, DVec3), (start, path): (DVec3, DVec3), cull: bool) -> Option<(f64, DVec3, DVec3)> {
+pub fn pieces_ray(geometry: &[Piece], tree: Option<&PieceTree>, scale: DVec3, (o, d): (DVec3, DVec3), (start, path): (DVec3, DVec3), cull: bool) -> Option<(f64, DVec3, DVec3)> {
     let point = ColliderShape::Ball { r: 0.0 };
     let surface = |piece: &Piece| ColliderShape::Hull { hull: piece.hull.clone(), scale: scale.as_vec3() };
     // (finite numbers only: a node's box holds its pieces' boxes widened, and no test makes a NaN from them)
@@ -156,7 +156,7 @@ pub(super) fn pieces_ray(geometry: &[Piece], tree: Option<&PieceTree>, scale: DV
 /// passes lies under nodes that pass. The pieces found are tested as before, in their order. Made for more than twice
 /// [`PieceTree::LEAF`] pieces whose boxes are all finite, for a finite ray and scale (a NaN passes a test a node's box
 /// would not).
-pub(crate) struct PieceTree {
+pub struct PieceTree {
     /// Depth first: a node's first child right after it
     nodes: Vec<TreeNode>,
     /// The pieces' indices, a leaf's a run of them
@@ -175,7 +175,7 @@ impl PieceTree {
     /// Pieces in a leaf at most
     const LEAF: usize = 4;
 
-    pub(crate) fn new(pieces: &[Piece]) -> Option<Self> {
+    pub fn new(pieces: &[Piece]) -> Option<Self> {
         if pieces.len() <= 2 * Self::LEAF {
             return None;
         }
@@ -234,7 +234,7 @@ impl PieceTree {
     }
 
     /// The pieces under the nodes whose widened boxes the ray `start` + `path` meets, in index order
-    pub(super) fn met(&self, scale: DVec3, start: DVec3, path: DVec3) -> Vec<u32> {
+    pub fn met(&self, scale: DVec3, start: DVec3, path: DVec3) -> Vec<u32> {
         self.pieces(|low, high| {
             let (low, high) = reach_box(low, high, scale, start, path);
             meets(low, high, start, path)

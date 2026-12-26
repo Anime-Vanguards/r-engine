@@ -24,9 +24,6 @@ use glam::{Affine3A, Vec3A};
 
 use crate::{Engine, InstanceId, State, Value, instance as core, scheduler::Phase};
 
-#[cfg(test)]
-#[path = "default_listener_tests.rs"]
-mod tests;
 
 /// A client's default listener (State.default_listener)
 #[derive(Default)]

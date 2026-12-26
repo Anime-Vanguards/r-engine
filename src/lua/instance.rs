@@ -903,8 +903,8 @@ pub fn write_source(engine: &Engine, id: InstanceId, bytes: &[u8]) {
 /// For a test that makes its scripts in Luau: `__setSource(Script, Text)` and `__readSource(Script)` in the shared globals, the
 /// Source write and read of code allowed them ([`write_source`], lua/modules.rs read_source), as the code a test runs is a game
 /// script's, which a play run refuses the property. Reads raise what the getter raises.
-#[cfg(test)]
-pub(crate) fn install_test_source_access(lua: &Lua, engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_test_source_access(lua: &Lua, engine: &Rc<Engine>) {
     let globals = engine.lua.borrow().shared.clone().expect("shared globals");
     let script = |value: &LuaValue| instance_id(value).ok_or_else(|| LuaError::runtime("a script expected"));
     let e = engine.clone();
@@ -1118,7 +1118,7 @@ pub(crate) mod write_flags {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct WritePlan {
+pub struct WritePlan {
     /// Changed-write price by where the instance is ([`write_place`]): `[out of the DataModel, in it, out of it under a layer
     /// collector, in it under one]`, a part's and a Camera's third its price in the Workspace (cost.rs write_by_place), scaled by
     /// `place_write_scale`.
@@ -1133,7 +1133,7 @@ pub(crate) struct WritePlan {
 pub(crate) const EMPTY_WRITE_PLAN: WritePlan = WritePlan { price: [0.0; 4], replicated: [0.0, 0.0], flags: 0, part_changes: 0 };
 
 /// Computes the static write plan for `(class, name)` on `engine` (called once per `(ClassId, NameId)` on cache miss).
-pub(crate) fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
+pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     use crate::reflection::{KClass, class_flags as cf};
     use write_flags as wf;
     let reflection = &engine.reflection;
@@ -1255,7 +1255,7 @@ pub(crate) fn volume_for(engine: &Engine, id: InstanceId, name: NameId, number: 
 }
 
 /// [`script_set_property`] with a precomputed [`WritePlan`] from `raw::Member`.
-pub(crate) fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId, value: Value, plan: &WritePlan) -> bool {
+pub fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId, value: Value, plan: &WritePlan) -> bool {
     if plan.flags & write_flags::PRE_STORE != 0 {
         return script_set_property_pre_store(engine, id, name, value, plan);
     }

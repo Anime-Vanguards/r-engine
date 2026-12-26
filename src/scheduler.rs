@@ -754,7 +754,7 @@ pub(crate) fn wall_hour_millis() -> f64 {
 /// clock stops it: a `--batch`'s workers pin the hour the batch started in (record/run.rs batch_cli), so a job that starts later,
 /// after a slow one or a host's wait, reads the same hour. On this thread alone, and only until it drops: the process's later runs
 /// take their own hour.
-pub(crate) fn pin_hour(hour: f64) -> HourPin {
+pub fn pin_hour(hour: f64) -> HourPin {
     HourPin(PINNED_HOUR.with(|cell| cell.replace(Some(hour))))
 }
 
@@ -765,7 +765,7 @@ pub(crate) fn pinned_hour() -> Option<f64> {
 }
 
 /// [`pin_hour`]'s pin: the thread's hour before it comes back when it drops
-pub(crate) struct HourPin(Option<f64>);
+pub struct HourPin(Option<f64>);
 
 impl Drop for HourPin {
     fn drop(&mut self) {
@@ -3814,7 +3814,7 @@ fn heartbeat(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64) -> LuaResult<(
 }
 
 /// Start before interpreted scripts run, so work before the first render has a cold-code frame too.
-pub(crate) fn start_cold_tracking(lua: &Lua, engine: &Engine) {
+pub fn start_cold_tracking(lua: &Lua, engine: &Engine) {
     let ready = {
         let state = engine.state.borrow();
         !state.sched.cold_tracking && state.sched.vm_counters.is_some()
@@ -4451,10 +4451,9 @@ pub fn run_until(lua: &Lua, engine: &Rc<Engine>, until: f64) -> LuaResult<()> {
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// The frames [`skip_idle`] skipped on this thread (advance_tests.rs)
-    pub(crate) static SKIPPED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static SKIPPED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Context.Advance (record/run.rs): while the harness waits in it, skips as many of the frames of `deltas` (each frame's length, in
@@ -4483,8 +4482,9 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         if skipped == 0 {
             return 0;
         }
-        #[cfg(test)]
-        SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
+        if crate::testing::on() {
+            SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
+        }
         // The work clock over frames with no work in them (frame_idle: none waits), in closed form: each frame's start takes in what
         // the last one left (begin_frame_work), a running game's opens on its own time (open_frame) and its readings find it there
         if sched.runs_on_work() {
@@ -4538,7 +4538,7 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
 ///
 /// Returns how many frames may go before the next collection of parentless instances, or None for a frame that does something.
 /// A client's frame and an edit run's are never skipped.
-pub(crate) fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
+pub fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
     if !engine.options.server() || engine.options.physics || engine.peer.borrow().is_some() || engine.loopback().is_some() {
         return None;
     }

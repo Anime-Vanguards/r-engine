@@ -147,7 +147,7 @@ pub enum DeltaValue {
 }
 
 impl DeltaValue {
-    pub(super) fn from_json(value: &Json) -> Self {
+    pub fn from_json(value: &Json) -> Self {
         match value {
             Json::Null => Self::Null,
             Json::Bool(b) => Self::Bool(*b),
@@ -700,7 +700,7 @@ fn grew(record: &Record, cursor: &Cursor) -> bool {
 fn collect_grown(inner: &Inner, stream: &Stream, from: usize, to: usize, mut touched: Vec<usize>) -> Vec<usize> {
     touched.retain(|&index| index < from);
     touched.sort_unstable();
-    if cfg!(any(test, debug_assertions)) {
+    if cfg!(debug_assertions) || crate::testing::on() {
         for index in 0..from {
             assert!(
                 touched.binary_search(&index).is_ok() || !grew(&inner.records[index], &stream.cursors[index]),
@@ -1216,7 +1216,7 @@ fn collect_motion(
             entries.push(DeltaMotion { record_id: index as u32, physics_from: None, keys_start: start, keys_len: 1 });
         }
     }
-    if cfg!(any(test, debug_assertions)) {
+    if cfg!(debug_assertions) || crate::testing::on() {
         for index in 0..to {
             assert!(stream.in_motion.contains(&index) || pin_of(inner, index).is_none(), "record {index} was left unpinned");
         }

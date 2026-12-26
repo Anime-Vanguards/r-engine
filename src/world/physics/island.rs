@@ -2,7 +2,7 @@
 use super::body::BodyId;
 
 #[derive(Default)]
-pub(super) struct Islands {
+pub struct Islands {
     parent: Vec<BodyId>,
     pub quiet: Vec<bool>,
     pub stride: Vec<usize>,

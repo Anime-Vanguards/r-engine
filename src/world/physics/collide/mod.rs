@@ -17,21 +17,15 @@
 use std::sync::Arc;
 use glam::{Mat3, Vec3};
 
-mod sphere;
+pub mod sphere;
 mod boxes;
-mod contacts;
-mod cylinder;
-mod poly;
-mod proximity;
+pub mod contacts;
+pub mod cylinder;
+pub mod poly;
+pub mod proximity;
 pub(crate) use proximity::{closest_features, point_cast, point_cast_axis, proximity, query_primitive, Proximity};
 mod sat;
-mod support;
-#[cfg(test)]
-mod reference;
-#[cfg(test)]
-mod differential;
-#[cfg(test)]
-mod tests;
+pub mod support;
 
 pub use poly::Hull;
 

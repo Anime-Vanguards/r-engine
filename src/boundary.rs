@@ -162,13 +162,13 @@ struct MemberStat {
 }
 
 #[derive(Default, Clone)]
-struct Phase {
+pub struct Phase {
     name: String,
     seconds: f64,
     /// the physical frames the phase ran in, and how many there are (a frame the phase was marked in the middle of counts
     /// once for each phase it ran in)
-    frames: u64,
-    frame_ids: FxHashSet<u64>,
+    pub frames: u64,
+    pub frame_ids: FxHashSet<u64>,
     stats: FxHashMap<(u32, u32), Stat>,
     members: FxHashMap<u32, MemberStat>,
     /// seconds the Instance API charged, and the part of it a crossing accounts for
@@ -181,7 +181,7 @@ struct Phase {
 impl Phase {
     /// Notes that the phase ran in this physical frame, which counts once however often the phase is marked in it.
     /// Frame 0 is the count before the first render, not a frame, so it is never recorded.
-    fn ran_in_frame(&mut self, frame: u64) {
+    pub fn ran_in_frame(&mut self, frame: u64) {
         if frame == 0 {
             return;
         }
@@ -1145,31 +1145,4 @@ pub fn finish() -> Option<String> {
         Err(error) => eprintln!("Encoding boundary profile: {error}"),
     }
     Some(text)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_phase_never_counts_frame_zero() {
-        let mut phase = Phase::default();
-
-        phase.ran_in_frame(0);
-
-        assert_eq!(phase.frames, 0);
-        assert!(phase.frame_ids.is_empty());
-    }
-
-    #[test]
-    fn a_phase_counts_a_frame_once_however_often_it_is_marked_in_it() {
-        let mut phase = Phase::default();
-
-        phase.ran_in_frame(1);
-        phase.ran_in_frame(1);
-        phase.ran_in_frame(2);
-
-        assert_eq!(phase.frames, 2);
-        assert_eq!(phase.frame_ids, FxHashSet::from_iter([1, 2]));
-    }
 }

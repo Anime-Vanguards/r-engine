@@ -250,6 +250,8 @@ fn is_batch(argv: &[String]) -> bool {
 }
 
 fn main() {
+    // (a program linked with the tests' switch, tests/mode, is none to record, land or compare with)
+    assert!(!r_engine::testing::on(), "this program was linked with the switch of the tests (tests/mode)");
     #[cfg(not(feature = "dhat-heap"))]
     heap::commit_as_filled();
     #[cfg(all(windows, target_env = "msvc", target_arch = "x86_64", not(feature = "dhat-heap")))]

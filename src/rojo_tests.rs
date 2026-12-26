@@ -347,7 +347,7 @@ fn a_rojo_project_folder_is_the_place_root_for_studio_names() {
 /// gives, and the game's places never go through `rojo build` (they are published from Studio), so the value Roblox holds is
 /// the project's)
 fn properties_data() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/rojo-properties")
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/rojo-properties")
 }
 
 fn copy_tree(from: &Path, to: &Path) {

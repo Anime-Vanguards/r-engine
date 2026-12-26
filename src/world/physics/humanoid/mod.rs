@@ -1,17 +1,15 @@
 //! The legacy Humanoid supplies inputs and owns events before Stepped. This source
 //! reads those inputs after PreSimulation and applies impulses to the same bodies as contacts.
-mod activity;
+pub mod activity;
 mod floor;
 mod climb;
-mod motion;
+pub mod motion;
 pub(in crate::world) mod ragdoll;
 pub(in crate::world) mod scale;
 pub(in crate::world) mod seat;
-pub(super) mod steady;
-pub(super) mod walk;
-pub(super) mod translation;
-#[cfg(test)]
-mod tests;
+pub mod steady;
+pub mod walk;
+pub mod translation;
 
 use std::{cell::RefCell, rc::Rc};
 use glam::Vec3;
@@ -45,7 +43,7 @@ impl Names {
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
-pub(in crate::world) struct WalkInput {
+pub struct WalkInput {
     pub direction: Vec3,
     pub strength: f32,
 }
@@ -67,8 +65,8 @@ pub(in crate::world) struct Input {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct Drive {
-    root: InstanceId, state: u8, can_support: bool, walk: WalkInput, speed: f32, size: Vec3,
+pub struct Drive {
+    pub root: InstanceId, pub state: u8, can_support: bool, pub walk: WalkInput, speed: f32, size: Vec3,
     clearance: f32, rotates: bool, slope_cos: f32, launch: f32, is_r15: bool, gravity: f32,
 }
 
@@ -103,13 +101,13 @@ fn material_reach(is_r15: bool, tracking: bool, clearance: f32, root_height: f32
 }
 
 #[derive(Clone, Copy, Default)]
-pub(in crate::world) struct Feedback {
-    ground: bool,
+pub struct Feedback {
+    pub ground: bool,
     airborne: f32,
     age: f32,
-    speed: f32,
-    spin: f32,
-    upright: f32,
+    pub speed: f32,
+    pub spin: f32,
+    pub upright: f32,
     sampled: bool,
     pub(in crate::world) seat: Option<InstanceId>,
     pub(in crate::world) ladder: bool,
@@ -141,37 +139,37 @@ impl Feedback {
     }
 }
 
-struct Rig {
+pub struct Rig {
     id: InstanceId,
     holder: InstanceId,
-    drive: Drive,
+    pub drive: Drive,
     sensor: Sensor,
-    feedback: Feedback,
+    pub feedback: Feedback,
     launch_pending: bool,
     jumped_from_climb: bool,
-    floor: Option<EnumItemId>,
+    pub floor: Option<EnumItemId>,
     material_frame: Option<u64>,
     walk_plane: Option<floor::WalkPlane>,
     saw_air: bool,
     touchdown_brake: bool,
     in_range: bool,
-    floor_part: Option<InstanceId>,
+    pub floor_part: Option<InstanceId>,
     sensed_floor: Option<InstanceId>,
-    floor_offset: Vec3,
-    floor_velocity: Vec3,
+    pub floor_offset: Vec3,
+    pub floor_velocity: Vec3,
     planar_floor_velocity: Vec3,
-    relative: Vec3,
-    support_speed: Option<f32>,
+    pub relative: Vec3,
+    pub support_speed: Option<f32>,
     impulse_lift: Option<(usize, Option<InstanceId>, f32)>,
     lowering: Option<InstanceId>,
     onset: bool,
     pair_speed: Option<f32>,
-    turning: motion::Turning,
+    pub turning: motion::Turning,
     settings_dirty: bool,
-    input_frame: u64,
+    pub input_frame: u64,
     changed: bool,
     reported_speed: f32,
-    binding: activity::Binding,
+    pub binding: activity::Binding,
     first_observation: Option<(floor::Observation, Option<climb::Ladder>)>,
     /// The frame the rider's body was last read in.
     parts_frame: Option<u64>,
@@ -231,15 +229,15 @@ impl Rig {
     }
 }
 
-pub(in crate::world) struct Controllers {
+pub struct Controllers {
     names: Names,
-    rigs: Vec<Rig>,
+    pub rigs: Vec<Rig>,
     slots: Vec<usize>,
     holders: Vec<usize>,
-    activity: activity::Activity,
-    steady: steady::Steady,
-    walkers: walk::Batch,
-    translation: translation::Groups,
+    pub activity: activity::Activity,
+    pub steady: steady::Steady,
+    pub walkers: walk::Batch,
+    pub translation: translation::Groups,
     changed: Vec<InstanceId>,
 }
 
@@ -811,7 +809,7 @@ fn single_linear(body: BodyId, axis: Vec3, target: f32, limits: [f32; 2]) -> Row
     Row::single(body, Jacobian { linear: axis, angular: Vec3::ZERO }, target, limits)
 }
 
-fn single_angular(body: BodyId, axis: Vec3, target: f32) -> Row {
+pub fn single_angular(body: BodyId, axis: Vec3, target: f32) -> Row {
     Row::single(body, Jacobian { linear: Vec3::ZERO, angular: axis }, target, [f32::NEG_INFINITY, f32::INFINITY])
 }
 

@@ -64,19 +64,19 @@ fn blob(state: &State, id: InstanceId, name: NameId) -> Option<&Str> {
 }
 
 /// A rule's values, as its PropertiesSerialize holds them (sorted by name; an entry of a type the engine cannot hold is its bytes)
-pub(crate) fn properties(state: &State, reflection: &Reflection, rule: InstanceId) -> Table {
+pub fn properties(state: &State, reflection: &Reflection, rule: InstanceId) -> Table {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, rule, names.properties).map_or_else(Vec::new, |bytes| codec::decode_table(reflection, bytes.as_bytes()))
 }
 
 /// A rule's transitions, as its PropertyTransitionsSerialize holds them (`*` the default)
-pub(crate) fn transitions(state: &State, rule: InstanceId) -> Transitions {
+pub fn transitions(state: &State, rule: InstanceId) -> Transitions {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, rule, names.transitions).map_or_else(Vec::new, |bytes| codec::decode_transitions(bytes.as_bytes()))
 }
 
 /// A query's conditions, as its ConditionsSerialize holds them
-pub(crate) fn conditions(state: &State, reflection: &Reflection, query: InstanceId) -> Table {
+pub fn conditions(state: &State, reflection: &Reflection, query: InstanceId) -> Table {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, query, names.conditions).map_or_else(Vec::new, |bytes| codec::decode_table(reflection, bytes.as_bytes()))
 }

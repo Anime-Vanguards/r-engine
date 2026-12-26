@@ -266,7 +266,7 @@ fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMu
 /// The VM the running thread's innermost script frame runs in (C functions and the engine's own Luau skipped): the Studio VM for a
 /// thread of it (lua/vms.rs), else the one its environment's metatable names (an Actor VM's: lua/vms.rs env_realm, which believes
 /// only the metatables an engine made), the game's for the game's scripts; None when no script frame runs.
-pub(super) fn caller_vm(lua: &Lua) -> Option<Vm> {
+pub fn caller_vm(lua: &Lua) -> Option<Vm> {
     use mlua::ffi;
     // SAFETY: the running thread's state, valid while the callback runs; each frame's function is pushed and popped again
     unsafe {
@@ -459,9 +459,9 @@ fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member: &st
 /// [`TOPIC_BYTE`].
 const MESSAGE_ARGUMENTS: f64 = 65e-9;
 const MESSAGE_ARGUMENT: f64 = 16e-9;
-pub(crate) const MESSAGE_TABLE: f64 = 105e-9;
-pub(crate) const MESSAGE_FIRST_TABLE: f64 = 45e-9;
-pub(crate) const MESSAGE_ITEM: f64 = 15e-9;
+pub const MESSAGE_TABLE: f64 = 105e-9;
+pub const MESSAGE_FIRST_TABLE: f64 = 45e-9;
+pub const MESSAGE_ITEM: f64 = 15e-9;
 pub(crate) const MESSAGE_ENTRY: f64 = 82e-9;
 /// Each byte of a string or a buffer SendMessage copies, and [`MESSAGE_FIRST_BYTE`] more for each of its first 1,000; a string that is
 /// an argument itself has its bytes copied twice (a 0.747 playing client, four sessions of 15-sample medians of 20 to 200

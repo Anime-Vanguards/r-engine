@@ -77,9 +77,6 @@ use crate::{
     world::sound_rules as rules,
 };
 
-#[cfg(test)]
-#[path = "audio_tests.rs"]
-mod tests;
 
 const INPUT: &[&str] = &["Input"];
 const OUTPUT: &[&str] = &["Output"];

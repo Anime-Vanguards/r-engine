@@ -96,7 +96,7 @@ pub(crate) fn loader(engine: &Engine) -> &RefCell<Loader> {
 /// Turns keyframe loading on for `engine` (before scripts load animations), and decodes the clips it has on disk ahead ([`warm`]).
 pub fn enable(engine: &Engine, loading: Loading) {
     enable_cold(engine, loading.clone());
-    if !cfg!(test) && warming() {
+    if !crate::testing::on() && warming() {
         warm(engine, &loading);
     }
 }
@@ -342,20 +342,20 @@ fn clip_store(engine: &Engine) -> Option<Arc<crate::lua::modules::store::Store>>
 
 /// [`clip_from_file`] with the clips kept in `store`, decoded by `make` when it does not hold the file's (tests: a process's
 /// first decode, and another process's read of what it stored)
-#[cfg(test)]
-pub(super) fn clip_from_file_stored(engine: &Engine, path: &Path, store: Arc<crate::lua::modules::store::Store>, make: impl FnOnce(&WeakDom) -> Result<Clip, String>) -> Result<Arc<Clip>, String> {
+#[doc(hidden)]
+pub fn clip_from_file_stored(engine: &Engine, path: &Path, store: Arc<crate::lua::modules::store::Store>, make: impl FnOnce(&WeakDom) -> Result<Clip, String>) -> Result<Arc<Clip>, String> {
     kept_stored(engine, &Kept::default(), path, Some((&STORED_CLIPS, store)), make).map(|(clip, _)| clip)
 }
 
 /// [`warm_files`] (tests)
-#[cfg(test)]
-pub(super) fn files_to_warm(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
+#[doc(hidden)]
+pub fn files_to_warm(directories: &[PathBuf], budget: u64) -> Vec<PathBuf> {
     warm_files(directories, budget)
 }
 
 /// `files` decoded as [`warm`] decodes them, into a cache of their own, and each one's clip there (tests)
-#[cfg(test)]
-pub(super) fn warmed(files: &[PathBuf]) -> Vec<Option<Arc<Clip>>> {
+#[doc(hidden)]
+pub fn warmed(files: &[PathBuf]) -> Vec<Option<Arc<Clip>>> {
     let cache = Kept::default();
     warm_into(&cache, files, None);
     let kept = cache.lock().unwrap();
@@ -363,8 +363,8 @@ pub(super) fn warmed(files: &[PathBuf]) -> Vec<Option<Arc<Clip>>> {
 }
 
 /// How often `threads` threads asking at once for `path`'s clip in one cache decode it, each decode taking a while (tests)
-#[cfg(test)]
-pub(super) fn decodes_at_once(path: &Path, threads: usize) -> usize {
+#[doc(hidden)]
+pub fn decodes_at_once(path: &Path, threads: usize) -> usize {
     let cache: Kept<Clip> = Kept::default();
     let decodes = std::sync::atomic::AtomicUsize::new(0);
     let ready = std::sync::Barrier::new(threads);
@@ -636,7 +636,7 @@ pub const NOT_VALID: &str = "KeyframeSequence loaded is not valid.";
 pub const NEVER: &str = "never";
 
 /// What an AnimationId plays ([`resolve`])
-pub(crate) enum Plays {
+pub enum Plays {
     Nothing,
     Clip(Arc<Clip>),
     /// The clip of the file of this name, which is on its way (crate::fetches)
@@ -645,7 +645,7 @@ pub(crate) enum Plays {
 
 /// What the AnimationId `uri` plays: Nothing when there is nothing to load (an empty id, or loading
 /// is off), Err when it could not load. `again`: as [`locate`]'s.
-pub(crate) fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String> {
+pub fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String> {
     {
         let slot = loader(engine).borrow();
         if let Some(kept) = slot.snapshots.get(uri.trim()) {

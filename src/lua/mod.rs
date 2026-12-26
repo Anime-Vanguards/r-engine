@@ -9,10 +9,10 @@
 
 pub mod actors;
 pub mod light_keys;
-pub(crate) mod arguments;
+pub mod arguments;
 pub mod bindable;
 pub mod builtins;
-pub(crate) mod capabilities;
+pub mod capabilities;
 pub mod cfunction;
 pub mod convert;
 pub mod curve_keys;
@@ -21,7 +21,7 @@ pub mod globals;
 pub mod holders;
 pub mod instance;
 pub mod leaks;
-pub(crate) mod listed_members;
+pub mod listed_members;
 pub mod loading;
 pub mod modules;
 pub mod normalize;
@@ -29,21 +29,15 @@ pub mod raw;
 pub mod refs;
 pub mod shared_table;
 pub mod secret;
-pub(crate) mod sides;
-pub(crate) mod stand_ins;
+pub mod sides;
+pub mod stand_ins;
 pub mod stubs;
-pub(crate) mod thread_safety;
+pub mod thread_safety;
 pub mod types;
 pub mod users;
 pub mod vector_methods;
 pub mod vms;
 
-#[cfg(test)]
-mod datatype_tests;
-#[cfg(test)]
-mod realm_tests;
-#[cfg(test)]
-mod volume_tests;
 
 use std::rc::Rc;
 
@@ -329,7 +323,7 @@ pub(crate) fn create_boxed_val2(
 }
 
 /// Typed thin wrapper over [`create_boxed_fn`] for cold callbacks.
-pub(crate) fn lua_fn<A, R, F>(lua: &Lua, function: F) -> LuaResult<LuaFunction>
+pub fn lua_fn<A, R, F>(lua: &Lua, function: F) -> LuaResult<LuaFunction>
 where
     A: FromLuaMulti,
     R: IntoLuaMulti,

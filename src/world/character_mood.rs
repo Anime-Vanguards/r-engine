@@ -47,14 +47,10 @@ use crate::{
     value::Value,
 };
 
-#[cfg(test)]
-#[path = "character_mood_tests.rs"]
-mod tests;
 
-#[cfg(test)]
 thread_local! {
     /// The looks this thread's engines made (the tests' count)
-    static LOOKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static LOOKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// How long after the load the track plays, in seconds (measured)
@@ -274,8 +270,9 @@ enum Act {
 
 /// Compares the own character with what the last look found, and does what the changes ask for (module documentation, "Changes").
 fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
-    #[cfg(test)]
-    LOOKS.with(|looks| looks.set(looks.get() + 1));
+    if crate::testing::on() {
+        LOOKS.with(|looks| looks.set(looks.get() + 1));
+    }
     let mut acts: Vec<Act> = Vec::new();
     {
         let mut state = engine.state.borrow_mut();

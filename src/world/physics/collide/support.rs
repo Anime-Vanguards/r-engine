@@ -17,7 +17,7 @@ fn support(a: Placed<'_>, b: Placed<'_>, n: DVec3) -> Vertex {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Witness {
+pub struct Witness {
     pub a: DVec3,
     pub b: DVec3,
     pub n: DVec3,
@@ -186,7 +186,7 @@ pub(super) fn point_cast(target: Placed<'_>, start: DVec3, path: DVec3) -> Optio
     None
 }
 
-pub(super) fn query(a: Placed<'_>, b: Placed<'_>, margin: f64, separated: &mut bool) -> Option<Witness> {
+pub fn query(a: Placed<'_>, b: Placed<'_>, margin: f64, separated: &mut bool) -> Option<Witness> {
     let eps = ((a.radius() + b.radius()) * 2e-12).max(1e-14);
     for start in [(b.center - a.center).normalize_or(DVec3::Y), DVec3::X, DVec3::Y, DVec3::Z, DVec3::ONE.normalize()] {
         let found = from_axis(a, b, margin, eps, start, separated);

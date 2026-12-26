@@ -13,7 +13,7 @@ struct Member {
 
 /// The stored joint order is breadth-first. A reverse pass completes a child before its parent.
 #[derive(Default)]
-pub(crate) struct CompoundMass {
+pub struct CompoundMass {
     members: Vec<Member>,
     order: Vec<usize>,
 }
@@ -32,12 +32,12 @@ pub(super) fn shifted(inertia: Mat3, r: Vec3, mass: f32) -> Mat3 {
 impl CompoundMass {
     pub(crate) fn clear(&mut self) { self.members.clear(); }
 
-    pub(in crate::world) fn push(&mut self, edge: Option<(usize, Affine3A)>, own_centre: Vec3, own_mass: f32, order: SiblingOrder) {
+    pub fn push(&mut self, edge: Option<(usize, Affine3A)>, own_centre: Vec3, own_mass: f32, order: SiblingOrder) {
         self.members.push(Member { edge, order, own_centre, own_mass, centre: Vec3::ZERO, mass: 0.0 });
     }
 
     /// Combined mass, root-local center, and its offset from the root part's own center of mass.
-    pub(crate) fn reduce(&mut self) -> (f32, Vec3, Vec3) {
+    pub fn reduce(&mut self) -> (f32, Vec3, Vec3) {
         for member in &mut self.members { member.mass = 0.0; member.centre = Vec3::ZERO; }
         // Each contiguous group contains the children of one parent in the stored joint tree.
         self.order.clear();
@@ -117,22 +117,5 @@ impl CompoundMass {
             tensors[parent] += shifted(rotated, offset, member.mass);
         }
         tensors.first().copied().unwrap_or(Mat3::ZERO)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sibling_priority_selects_the_recorded_sum() {
-        for (priorities, bits) in [([-10, -20, -30], 18.416_666_f32.to_bits()), ([-20, -30, -10], 18.416_668_f32.to_bits())] {
-            let mut compound = CompoundMass::default();
-            compound.push(None, Vec3::ZERO, 4.0 / 3.0, SiblingOrder { priority: 100, released: 0 });
-            for (mass, priority) in [6.25, 4.0 / 3.0, 9.5].into_iter().zip(priorities) {
-                compound.push(Some((0, Affine3A::IDENTITY)), Vec3::ZERO, mass, SiblingOrder { priority, released: 0 });
-            }
-            assert_eq!(compound.reduce().0.to_bits(), bits);
-        }
     }
 }

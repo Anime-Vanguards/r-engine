@@ -138,10 +138,10 @@ fn advance_26(units: i64, x_scale: i64) -> i64 {
     ((units * x_scale + 32).div_euclid(64) + 512).div_euclid(1024)
 }
 
-const WEIGHTS: [&str; 9] = ["Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Heavy"];
+pub const WEIGHTS: [&str; 9] = ["Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Heavy"];
 
 /// A face's place among its family's 18: FontWeight by FontStyle
-fn slot(weight: &str, style: &str) -> Option<usize> {
+pub fn slot(weight: &str, style: &str) -> Option<usize> {
     let style = match style {
         "Normal" => 0,
         "Italic" => 1,
@@ -152,19 +152,19 @@ fn slot(weight: &str, style: &str) -> Option<usize> {
 
 /// A family file's faces: the table of each of its 18 slots it has a face for, and the size its faces are set at (LegacyArial's
 /// 1.5 times the TextSize)
-struct Family {
+pub struct Family {
     slots: [Option<usize>; 18],
     size: f64,
 }
 
-struct Fonts {
+pub struct Fonts {
     tables: Vec<Table>,
     /// by `rbxasset://fonts/families/<name>.json`
     families: HashMap<String, Family>,
-    source_sans: usize,
+    pub source_sans: usize,
 }
 
-fn fonts() -> &'static Fonts {
+pub fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     FONTS.get_or_init(|| {
         let mut file: File = serde_json::from_slice(include_bytes!("../data/text-fonts.json")).expect("data/text-fonts.json");
@@ -231,8 +231,8 @@ fn table(index: usize) -> &'static Table {
 /// A face as it measures: its table and the size its family sets it at
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sized {
-    table: usize,
-    size: f64,
+    pub table: usize,
+    pub size: f64,
 }
 
 /// How a Font face measures: [`Sized`], or `Err` with what its load raises once done (a family file a client does not have, an
@@ -283,7 +283,7 @@ pub fn face_sized(family: &str, weight: f64, style: &str) -> Sized {
 }
 
 /// [`face`] of a family and its weight and style names
-fn face_named(named: &str, weight: &str, style: &str) -> Face {
+pub fn face_named(named: &str, weight: &str, style: &str) -> Face {
     let source_sans = Sized { table: fonts().source_sans, size: 1.0 };
     let own = || format!("{named} {weight} {style}");
     match cloud_id(named) {
@@ -342,7 +342,7 @@ fn picked<'a>(faces: &'a [String], weight: &str, style: &str) -> Option<&'a str>
 }
 
 /// What a family that is a content id names, as a client reads it (measured, Studio 0.747, 2026-12-03).
-enum CloudId {
+pub enum CloudId {
     /// an asset id, as the family its loads are of: the text with spaces around the id dropped (a zero or `+` before the id, a tab or
     /// `&version=` after it, load again), a www.roblox.com/asset URL's `rbxassetid://<id>` (an assetdelivery URL's loads again on a
     /// client, not here)
@@ -356,7 +356,7 @@ enum CloudId {
 /// A family read as a cloud content id: `rbxassetid://<id>` (the scheme in lower case, at the very start; the id after spaces and a
 /// `+`, up to an `&`), or an `http://` or `https://` URL (in any case) with an `id=`. None for another text, which a client reads as
 /// a family file's path: another scheme (`foo://`, `RBXASSETID://`), whitespace before it, or none.
-fn cloud_id(named: &str) -> Option<CloudId> {
+pub fn cloud_id(named: &str) -> Option<CloudId> {
     // (a family file's path, which every Enum.Font face has, is none: one compare per call, no search)
     if named.starts_with("rbxasset://") {
         return None;
@@ -394,7 +394,7 @@ pub(crate) fn family_path(named: &str) -> Option<&'static str> {
 /// case, `\` as `/`, empty and `.` parts skipped, `..` a step back, spaces at the end dropped (measured, Studio 0.747:
 /// "roboto.json", "Roboto.json ", "../families/Roboto.json", "fonts//families" and "fontsamilies" read Roboto; "RBXASSET://"
 /// and "Roboto" raise).
-fn family_file(named: &str) -> Option<(&'static str, &'static Family)> {
+pub fn family_file(named: &str) -> Option<(&'static str, &'static Family)> {
     let families = &fonts().families;
     if let Some((path, family)) = families.get_key_value(named) {
         return Some((path, family));
@@ -760,8 +760,5 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
 mod rich;
 
 #[path = "text_measure_cloud.rs"]
-mod cloud;
+pub mod cloud;
 
-#[cfg(test)]
-#[path = "text_measure_tests.rs"]
-mod tests;

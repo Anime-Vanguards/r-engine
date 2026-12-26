@@ -61,7 +61,7 @@
 //! With physics enabled, part_body uses a mesh's saved mass properties or those of its EditableMesh.
 //! A mesh-less part and a saved mesh without mass fields take their mass and inertia from Size.
 
-mod compound;
+pub mod compound;
 pub(super) use compound::CompoundMass;
 
 use std::rc::Rc;
@@ -77,7 +77,7 @@ use rbx_dom_weak::types::Variant;
 use crate::{ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State, reflection::EnumItemId, value::Value};
 
 /// Names and classes, resolved once at install.
-pub(super) struct Setup {
+pub struct Setup {
     anchored: NameId,
     can_collide: NameId,
     cframe: NameId,
@@ -123,7 +123,7 @@ pub(super) struct Setup {
 const PART_PAGE: usize = 128;
 
 #[derive(Default)]
-struct PartMap<T> {
+pub struct PartMap<T> {
     pages: Vec<Option<Box<[u32; PART_PAGE]>>>,
     rows: Vec<(InstanceId, T)>,
 }
@@ -136,13 +136,13 @@ impl<T> PartMap<T> {
         (self.rows[row].0 == *id).then_some(row)
     }
 
-    fn get(&self, id: &InstanceId) -> Option<&T> { self.index(id).map(|row| &self.rows[row].1) }
+    pub fn get(&self, id: &InstanceId) -> Option<&T> { self.index(id).map(|row| &self.rows[row].1) }
     fn contains_key(&self, id: &InstanceId) -> bool { self.index(id).is_some() }
-    fn is_empty(&self) -> bool { self.rows.is_empty() }
+    pub fn is_empty(&self) -> bool { self.rows.is_empty() }
     fn len(&self) -> usize { self.rows.len() }
-    fn keys(&self) -> impl Iterator<Item = &InstanceId> { self.rows.iter().map(|(id, _)| id) }
+    pub fn keys(&self) -> impl Iterator<Item = &InstanceId> { self.rows.iter().map(|(id, _)| id) }
 
-    fn remove(&mut self, id: &InstanceId) -> Option<T> {
+    pub fn remove(&mut self, id: &InstanceId) -> Option<T> {
         let row = self.index(id)?;
         let slot = id.index as usize;
         self.pages[slot / PART_PAGE].as_mut()?[slot % PART_PAGE] = 0;
@@ -156,7 +156,7 @@ impl<T> PartMap<T> {
 }
 
 impl<T: Default> PartMap<T> {
-    fn get_or_default(&mut self, id: InstanceId) -> &mut T {
+    pub fn get_or_default(&mut self, id: InstanceId) -> &mut T {
         let slot = id.index as usize;
         let page = slot / PART_PAGE;
         if page >= self.pages.len() { self.pages.resize_with(page + 1, || None); }
@@ -174,35 +174,13 @@ impl<T: Default> PartMap<T> {
         value
     }
 
-    fn insert(&mut self, id: InstanceId, value: T) { *self.get_or_default(id) = value; }
-}
-
-#[cfg(test)]
-mod part_map_tests {
-    use super::*;
-
-    #[test]
-    fn published_motion_follows_a_reused_slot_and_a_moved_dense_row() {
-        let a = InstanceId { index: 3, generation: 1 };
-        let b = InstanceId { index: 100_003, generation: 7 };
-        let next = InstanceId { generation: 8, ..b };
-        let mut map = PartMap::<u8>::default();
-        map.insert(a, 2);
-        map.insert(b, 5);
-        assert_eq!(map.remove(&a), Some(2));
-        assert_eq!(map.get(&b), Some(&5));
-        assert_eq!(*map.get_or_default(next), 0);
-        assert_eq!(map.remove(&b), None);
-        assert_eq!(map.keys().copied().collect::<Vec<_>>(), [next]);
-        assert_eq!(map.remove(&next), Some(0));
-        assert!(map.is_empty());
-    }
+    pub fn insert(&mut self, id: InstanceId, value: T) { *self.get_or_default(id) = value; }
 }
 
 /// The free-fall state of one engine (in [`State`]).
 #[derive(Default)]
 pub struct Gravity {
-    pub(super) setup: Option<Rc<Setup>>,
+    pub setup: Option<Rc<Setup>>,
     // The last unshared CFrame removed by write-back. Script and recorder snapshots retain their own values.
     frame_spare: Option<Rc<Variant>>,
     /// Whether the parts already in the Workspace at the first step have been listed
@@ -258,8 +236,8 @@ impl Gravity {
     }
 
     /// As while a step is under way.
-    #[cfg(test)]
-    pub(crate) fn set_stepping(&mut self, on: bool) {
+    #[doc(hidden)]
+    pub fn set_stepping(&mut self, on: bool) {
         self.stepping = on;
     }
 
@@ -917,7 +895,7 @@ fn inverse_inertia(inertia: Mat3) -> Mat3 {
 
 /// An assembly's mass, centre of mass and inertia about it (world axes).
 #[derive(Clone, Copy)]
-pub(super) struct Body {
+pub struct Body {
     pub mass: f32,
     pub centre: Vec3,
     pub inertia: Mat3,
@@ -949,7 +927,7 @@ pub(super) fn flight_momentum(body: &Body, spin: Vec3) -> Option<(Mat3, Vec3)> {
 
 /// The body of an assembly's parts (`assembly`, its root first: joints::assembly_parts), each counted as the assembly reads count
 /// it (a Massless part but the root weighs nothing), its centre worked out about the root as they work it out (joints::mass_centre).
-pub(super) fn body_of(state: &State, setup: &Setup, assembly: &[InstanceId]) -> Body {
+pub fn body_of(state: &State, setup: &Setup, assembly: &[InstanceId]) -> Body {
     body_with_scratch(state, setup, assembly, &mut Vec::new(), |i, p| local_mass(state, setup, i, p))
 }
 
@@ -1422,7 +1400,7 @@ struct PendingImpulse {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Input {
+pub struct Input {
     pub linear: Vec3,
     pub spin: Vec3,
     pub push: Vec3,
@@ -1457,7 +1435,7 @@ pub(super) fn take_motion<const RIGID: bool>(state: &mut State, setup: &Setup, c
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Motion {
+pub struct Motion {
     pub linear: Vec3,
     pub omega: Vec3,
     pub moved: Vec3,
@@ -1478,7 +1456,7 @@ pub(super) struct SinglePartFlight {
 
 /// Last physical translation, retained if a faster step starts before its end.
 #[derive(Clone, Copy, Default)]
-pub(super) struct FlightDrift {
+pub struct FlightDrift {
     start: Vec3,
     dt: f32,
 }

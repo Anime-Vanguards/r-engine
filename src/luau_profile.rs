@@ -49,10 +49,9 @@ use rustc_hash::FxHashMap;
 
 /// The profiles share process-wide switches (a guard's drop turns them all off): a test that starts one
 /// holds this lock until its guard drops (`claim`), so two tests never run a profile at once.
-#[cfg(test)]
-pub(crate) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[doc(hidden)]
+pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[cfg(test)]
 thread_local! {
     static CLAIMED: RefCell<Option<std::sync::MutexGuard<'static, ()>>> = const { RefCell::new(None) };
 }
@@ -60,8 +59,10 @@ thread_local! {
 /// Starting a profile on this thread takes `TEST_LOCK` for the guard's life. A test that started one without
 /// the lock (the allocation profile of record/tests.rs) turned the switches off under the work-clock profile
 /// test that ran beside it: its stacks were never sampled and 'microseconds profiled' read 0.
-#[cfg(test)]
 fn claim() {
+    if !crate::testing::on() {
+        return;
+    }
     CLAIMED.with(|claimed| {
         let mut claimed = claimed.borrow_mut();
         if claimed.is_none() {
@@ -70,21 +71,17 @@ fn claim() {
     });
 }
 
-#[cfg(not(test))]
-fn claim() {}
-
-#[cfg(test)]
-pub(crate) fn claimed() -> bool {
+#[doc(hidden)]
+pub fn claimed() -> bool {
     CLAIMED.with(|claimed| claimed.borrow().is_some())
 }
 
-#[cfg(test)]
 fn release() {
+    if !crate::testing::on() {
+        return;
+    }
     CLAIMED.with(|claimed| claimed.borrow_mut().take());
 }
-
-#[cfg(not(test))]
-fn release() {}
 
 static TICKS: AtomicU64 = AtomicU64::new(0);
 static ENABLED: AtomicUsize = AtomicUsize::new(0);
@@ -184,15 +181,15 @@ fn c_calls_seen() {
 
 /// The ticker's count (a millisecond a tick since it started)
 #[inline]
-pub(crate) fn ticks() -> u64 {
-    #[cfg(test)]
-    if let Some(manual) = MANUAL_TICKS.with(std::cell::Cell::get) {
+pub fn ticks() -> u64 {
+    if crate::testing::on()
+        && let Some(manual) = MANUAL_TICKS.with(std::cell::Cell::get)
+    {
         return manual;
     }
     TICKS.load(Ordering::Relaxed)
 }
 
-#[cfg(test)]
 thread_local! {
     /// A test's own clock for the suite's host time on its thread (`manual_ticks`): what the bookings see in place of the ticker's
     static MANUAL_TICKS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
@@ -203,27 +200,27 @@ thread_local! {
 /// Makes the test clock (`manual_ticks`) tick once every `every` safepoints of the interpreter on this thread (None: only when
 /// the test moves it): samples land on every kind of safepoint in turn, a loop's edge as often as a call, as a millisecond
 /// ticker's would, and exactly the same way each run
-#[cfg(test)]
-pub(crate) fn ticks_every(every: Option<u64>) {
+#[doc(hidden)]
+pub fn ticks_every(every: Option<u64>) {
     SAFEPOINT_TICKS.with(|ticks| ticks.set(every.map(|every| (every.max(1), 0))));
 }
 
 /// Makes the suite's host time on this thread read a clock the test moves (`advance_ticks`), from tick 1, instead of the ticker
 /// (`None` gives it back): a test's bookings are then exact, whatever the machine's load
-#[cfg(test)]
-pub(crate) fn manual_ticks(on: bool) {
+#[doc(hidden)]
+pub fn manual_ticks(on: bool) {
     MANUAL_TICKS.with(|manual| manual.set(on.then_some(1)));
 }
 
 /// Moves this thread's test clock (`manual_ticks`) on by `ticks`
-#[cfg(test)]
-pub(crate) fn advance_ticks(ticks: u64) {
+#[doc(hidden)]
+pub fn advance_ticks(ticks: u64) {
     MANUAL_TICKS.with(|manual| manual.set(manual.get().map(|now| now + ticks)));
 }
 
 /// The tick host time last booked at ([`TIME_SEEN`])
 #[inline]
-pub(crate) fn seen() -> u64 {
+pub fn seen() -> u64 {
     TIME_SEEN.with(Cell::get)
 }
 
@@ -286,10 +283,7 @@ pub(crate) fn start_suite_ticker() -> u64 {
     if LOCAL_SUITE_TIME.with(Cell::get) {
         stop_suite_ticker();
     }
-    #[cfg(test)]
-    let manual = MANUAL_TICKS.with(Cell::get).is_some();
-    #[cfg(not(test))]
-    let manual = false;
+    let manual = crate::testing::on() && MANUAL_TICKS.with(Cell::get).is_some();
     let base = ticks();
     if !manual {
         let mut shared = SUITE_TICKER_SHARED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -405,8 +399,8 @@ pub fn active_here() -> bool {
 
 /// Test hook: this thread's time and allocation profile switches as given, without a profile behind them; what they
 /// were before.
-#[cfg(test)]
-pub(crate) fn set_active_here(time: bool, allocations: bool) -> (bool, bool) {
+#[doc(hidden)]
+pub fn set_active_here(time: bool, allocations: bool) -> (bool, bool) {
     (LOCAL_ENABLED.with(|enabled| enabled.replace(time)), LOCAL_ALLOC_ENABLED.with(|enabled| enabled.replace(allocations)))
 }
 
@@ -449,14 +443,14 @@ fn begin_time(beside: Option<&str>) -> bool {
 
 /// Starts the time profile on this thread: host time from a 1 ms ticker, or the work clock's charges
 /// (`work_clock`), written to `path` when a [`ProfileGuard`] drops.
-pub(crate) fn begin_time_at(path: PathBuf, work_clock: bool, microseconds: bool) -> bool {
+pub fn begin_time_at(path: PathBuf, work_clock: bool, microseconds: bool) -> bool {
     claim();
     start_time(path, work_clock, microseconds)
 }
 
 /// Test hook: a second profile of one test, on another thread, while its own thread holds [`TEST_LOCK`] for both
-#[cfg(test)]
-pub(crate) fn begin_time_unclaimed(path: PathBuf) -> bool {
+#[doc(hidden)]
+pub fn begin_time_unclaimed(path: PathBuf) -> bool {
     start_time(path, false, false)
 }
 
@@ -518,7 +512,7 @@ fn begin_allocations_from_env(beside: Option<&str>) -> bool {
 
 /// Starts the allocation profile on this thread: bytes to `path`, counts to `path.counts`, one
 /// sample per `step` bytes allocated (1: every allocation). Written when a [`ProfileGuard`] drops.
-pub(crate) fn begin_allocations(path: PathBuf, step: u64) {
+pub fn begin_allocations(path: PathBuf, step: u64) {
     claim();
     ALLOCATIONS.with(|allocations| {
         *allocations.borrow_mut() = Some(Allocations {
@@ -755,15 +749,16 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
 unsafe extern "C-unwind" fn sampling_interrupt(state: *mut mlua::ffi::lua_State, gc: i32) {
     if gc < 0 {
         sample(state);
-        #[cfg(test)]
-        SAFEPOINT_TICKS.with(|ticks| {
-            if let Some((every, seen)) = ticks.get() {
-                ticks.set(Some((every, seen + 1)));
-                if (seen + 1) % every == 0 {
-                    advance_ticks(1);
+        if crate::testing::on() {
+            SAFEPOINT_TICKS.with(|ticks| {
+                if let Some((every, seen)) = ticks.get() {
+                    ticks.set(Some((every, seen + 1)));
+                    if (seen + 1) % every == 0 {
+                        advance_ticks(1);
+                    }
                 }
-            }
-        });
+            });
+        }
         // (the suite's host time and counters: a compare of the ticker with the tick last booked, and nothing more until it moves)
         if suite_time_active() {
             let in_c = c_calls_follow(state);
@@ -823,7 +818,7 @@ fn callbacks(lua: &mlua::Lua) -> *mut mlua::ffi::lua_Callbacks {
 }
 
 /// Points `lua`'s `onallocate` callback at the allocation profile of the thread it runs on.
-pub(crate) fn hook_allocations(lua: &mlua::Lua) {
+pub fn hook_allocations(lua: &mlua::Lua) {
     unsafe { (*callbacks(lua)).onallocate = Some(allocating) };
 }
 
@@ -833,7 +828,7 @@ const SERVER: &str = "(loopback server)";
 /// [`install`] for the VM of a loopback pair's server on the client's thread, whose stacks go into the client's profile under [`SERVER`]. Not
 /// in a work-clock profile, which reads one VM's clock, the client's; nor beside the profiling suite or a boundary profile, which take one
 /// VM's interrupts. (A server on a thread of its own has its own profile: [`begin_beside`].)
-pub(crate) fn install_server(lua: &mlua::Lua) {
+pub fn install_server(lua: &mlua::Lua) {
     let (time, allocations) = (LOCAL_ENABLED.with(Cell::get), LOCAL_ALLOC_ENABLED.with(Cell::get));
     if !time && !allocations {
         return;
@@ -888,7 +883,7 @@ fn engine_row(phase: &str, name: &str) -> String {
 pub struct ProfileGuard;
 
 /// Folded lines, largest first.
-fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u64)> {
+pub fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u64)> {
     let mut rows: Vec<_> = rows.map(|(stack, weight)| (stack, weight.round() as u64)).collect();
     rows.retain(|row| row.1 > 0);
     crate::sort::by(&mut rows, |a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
@@ -897,7 +892,7 @@ fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u64)>
 
 /// Writes `stack weight` lines to `path` as they go (the profile of a long run is tens of MB: it was
 /// built as one string first, at the end of the run).
-fn write_folded<'a>(path: &std::path::Path, rows: impl IntoIterator<Item = (&'a str, u64)>) -> std::io::Result<()> {
+pub fn write_folded<'a>(path: &std::path::Path, rows: impl IntoIterator<Item = (&'a str, u64)>) -> std::io::Result<()> {
     use std::io::Write;
     let mut out = std::io::BufWriter::with_capacity(1 << 16, std::fs::File::create(path)?);
     for (stack, weight) in rows {
@@ -947,26 +942,5 @@ impl Drop for ProfileGuard {
             }
         });
         release();
-    }
-}
-
-#[cfg(test)]
-mod folded_tests {
-    use super::*;
-
-    /// A profile file lists `stack weight` lines, the largest first and equal weights by stack, rounded,
-    /// without the ones that round to 0; the allocation profile writes both files from one map.
-    #[test]
-    fn folded_files_list_stacks_largest_first() {
-        let mut stacks: FxHashMap<String, (f64, f64)> = FxHashMap::default();
-        stacks.insert("b;c".into(), (10.4, 2.0));
-        stacks.insert("a".into(), (9.6, 0.4));
-        stacks.insert("z".into(), (3.5, 1.0));
-        let path = std::env::temp_dir().join(format!("r-engine-folded-test-{}", std::process::id()));
-        write_folded(&path, folded(stacks.iter().map(|(stack, (bytes, _))| (stack.as_str(), *bytes)))).unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "a 10\nb;c 10\nz 4\n");
-        write_folded(&path, folded(stacks.iter().map(|(stack, (_, counts))| (stack.as_str(), *counts)))).unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "b;c 2\nz 1\n");
-        let _ = std::fs::remove_file(&path);
     }
 }

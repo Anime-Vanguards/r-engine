@@ -10,7 +10,7 @@
 use serde_json::Value as Json;
 
 /// Infallible byte-buffer JSON writer supporting both compact and 2-space pretty output.
-pub(super) struct JsonWriter {
+pub struct JsonWriter {
     buf: Vec<u8>,
     pretty: bool,
     depth: usize,
@@ -25,13 +25,13 @@ impl JsonWriter {
         Self { buf: Vec::new(), pretty: true, depth: 0 }
     }
 
-    pub(super) fn to_string<T: WriteJson + ?Sized>(value: &T) -> String {
+    pub fn to_string<T: WriteJson + ?Sized>(value: &T) -> String {
         let mut w = Self::compact();
         value.write_json(&mut w);
         w.finish()
     }
 
-    pub(super) fn to_string_pretty<T: WriteJson + ?Sized>(value: &T) -> String {
+    pub fn to_string_pretty<T: WriteJson + ?Sized>(value: &T) -> String {
         let mut w = Self::pretty();
         value.write_json(&mut w);
         w.finish()
@@ -135,13 +135,12 @@ impl JsonWriter {
     }
 
     #[inline(never)]
-    pub(super) fn object(&mut self) -> ObjectWriter<'_> {
+    pub fn object(&mut self) -> ObjectWriter<'_> {
         self.buf.push(b'{');
         self.depth += 1;
         ObjectWriter {
             w: self,
             first: true,
-            #[cfg(any(test, debug_assertions))]
             last: String::new(),
         }
     }
@@ -154,18 +153,20 @@ impl JsonWriter {
     }
 }
 
-pub(super) struct ObjectWriter<'a> {
+pub struct ObjectWriter<'a> {
     pub(super) w: &'a mut JsonWriter,
     first: bool,
     /// The key written last. serde_json's maps wrote every object's keys sorted, so test and debug builds check that each
     /// key sorts after the one before it: a field declared out of order, or two of the same name, would change the output.
-    #[cfg(any(test, debug_assertions))]
     last: String,
 }
 
 impl<'a> ObjectWriter<'a> {
-    #[cfg(any(test, debug_assertions))]
+    #[inline]
     fn sorted_after_last(&mut self, key: &str) {
+        if !(cfg!(debug_assertions) || crate::testing::on()) {
+            return;
+        }
         assert!(self.first || key > self.last.as_str(), "JSON key {key:?} comes after {:?}: an object's keys go in sorted order", self.last);
         self.last.clear();
         self.last.push_str(key);
@@ -175,7 +176,6 @@ impl<'a> ObjectWriter<'a> {
     #[inline(never)]
     pub(super) fn begin_field(&mut self, key: &str) {
         debug_assert!(key.bytes().all(|b| b >= 0x20 && b != b'"' && b != b'\\'));
-        #[cfg(any(test, debug_assertions))]
         self.sorted_after_last(key);
         if !self.first {
             self.w.buf.push(b',');
@@ -192,7 +192,6 @@ impl<'a> ObjectWriter<'a> {
     /// Writes a dynamic field key with full JSON string escaping.
     #[inline(never)]
     pub(super) fn begin_field_escaped(&mut self, key: &str) {
-        #[cfg(any(test, debug_assertions))]
         self.sorted_after_last(key);
         if !self.first {
             self.w.buf.push(b',');
@@ -206,13 +205,13 @@ impl<'a> ObjectWriter<'a> {
     }
 
     #[inline(always)]
-    pub(super) fn field<T: WriteJson + ?Sized>(&mut self, key: &str, value: &T) {
+    pub fn field<T: WriteJson + ?Sized>(&mut self, key: &str, value: &T) {
         self.begin_field(key);
         value.write_json(self.w);
     }
 
     #[inline(never)]
-    pub(super) fn end(self) {
+    pub fn end(self) {
         self.w.depth -= 1;
         if self.w.pretty && !self.first {
             self.w.write_indent();
@@ -254,7 +253,7 @@ impl<'a> ArrayWriter<'a> {
     }
 }
 
-pub(super) trait WriteJson {
+pub trait WriteJson {
     fn write_json(&self, w: &mut JsonWriter);
 }
 
@@ -402,7 +401,7 @@ impl<A: WriteJson, B: WriteJson, C: WriteJson> WriteJson for (A, B, C) {
 /// Sorted key-value list serialized as a JSON object with keys in ascending order.
 /// Avoids monomorphizing `BTreeMap` across one-shot schema maps.
 #[derive(Clone, Debug)]
-pub(super) struct SortedMap<K, V>(pub(super) Vec<(K, V)>);
+pub struct SortedMap<K, V>(pub(super) Vec<(K, V)>);
 
 impl<K, V> Default for SortedMap<K, V> {
     fn default() -> Self {
@@ -411,7 +410,7 @@ impl<K, V> Default for SortedMap<K, V> {
 }
 
 impl<K: Ord, V> SortedMap<K, V> {
-    pub(super) fn new() -> Self {
+    pub fn new() -> Self {
         Self(Vec::new())
     }
 
@@ -477,6 +476,8 @@ impl<K: AsRef<str>, V: WriteJson> WriteJson for SortedMap<K, V> {
 /// Defines a JSON-serializable struct and implements [`WriteJson`] with `#[inline(never)]`.
 /// Fields are serialized in declaration order (must be strict ASCII ascending to match `BTreeMap`).
 /// Supports `#[skip_none]` (omits `Option` fields when `None`) and `#[rename = "..."]` per field.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! json_struct_acc {
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]) => {
         $($smeta)*
@@ -488,35 +489,35 @@ macro_rules! json_struct_acc {
         #[skip_none] #[rename = $key:literal] $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $field : $ty,] $($($rest)*)?
+            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
         );
     };
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
         #[rename = $key:literal] #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $field : $ty,] $($($rest)*)?
+            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
         );
     };
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
         #[skip_none] $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $field : $ty,] $($($rest)*)?
+            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
         );
     };
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
         #[rename = $key:literal] $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $field : $ty,] $($($rest)*)?
+            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
         );
     };
     (@def [$($smeta:tt)*] [$vis:vis] [$name:ident] [$($lt:lifetime)?] [$($fields:tt)*]
         $field:ident : $ty:ty $(, $($rest:tt)*)?
     ) => {
         $crate::profiler::json_writer::json_struct_acc!(
-            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $field : $ty,] $($($rest)*)?
+            @def [$($smeta)*] [$vis] [$name] [$($lt)?] [$($fields)* $vis $field : $ty,] $($($rest)*)?
         );
     };
 
@@ -549,6 +550,8 @@ macro_rules! json_struct_acc {
     };
 }
 
+#[doc(hidden)]
+#[macro_export]
 macro_rules! json_struct {
     ($(#[$smeta:meta])* $vis:vis struct $name:ident $(<$lt:lifetime>)? { $($body:tt)* }) => {
         $crate::profiler::json_writer::json_struct_acc!(
@@ -566,87 +569,5 @@ macro_rules! json_struct {
     };
 }
 
-pub(super) use json_struct;
-pub(super) use json_struct_acc;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    json_struct! {
-        struct Sample<'a> {
-            a_bool: bool,
-            b_empty_arr: Vec<u64>,
-            c_empty_map: SortedMap<String, u64>,
-            d_floats: Vec<f64>,
-            e_ints: Vec<i64>,
-            f_map: SortedMap<String, u64>,
-            #[skip_none]
-            g_absent: Option<u64>,
-            #[skip_none]
-            h_null_inner: Option<Option<u64>>,
-            i_str: &'a str,
-            #[rename = "type"]
-            ty: &'a str,
-        }
-    }
-
-    #[test]
-    fn compact_and_pretty_match_serde_json_byte_for_byte() {
-        let sample = Sample {
-            a_bool: true,
-            b_empty_arr: Vec::new(),
-            c_empty_map: SortedMap::new(),
-            d_floats: vec![0.0, -0.0, 1.5, f64::NAN, f64::INFINITY],
-            e_ints: vec![0, 1, -1, i64::MIN, i64::MAX],
-            f_map: SortedMap::from([("a\"b\\c\n".to_string(), 42), ("z".to_string(), 0)]),
-            g_absent: None,
-            h_null_inner: Some(None),
-            i_str: "hello \"world\"\n\t\x08\u{0001}😀",
-            ty: "table",
-        };
-        let expected = json!({
-            "a_bool": true,
-            "b_empty_arr": [],
-            "c_empty_map": {},
-            "d_floats": [0.0, -0.0, 1.5, null, null],
-            "e_ints": [0, 1, -1, i64::MIN, i64::MAX],
-            "f_map": {"a\"b\\c\n": 42, "z": 0},
-            "h_null_inner": null,
-            "i_str": "hello \"world\"\n\t\x08\u{0001}😀",
-            "type": "table",
-        });
-        assert_eq!(JsonWriter::to_string(&sample), serde_json::to_string(&expected).unwrap());
-        assert_eq!(JsonWriter::to_string_pretty(&sample), serde_json::to_string_pretty(&expected).unwrap());
-    }
-
-    json_struct! {
-        struct OutOfOrder {
-            b: u64,
-            a: u64,
-        }
-    }
-
-    json_struct! {
-        struct RenamedOntoAnother {
-            kind: u64,
-            #[rename = "kind"]
-            ty: u64,
-        }
-    }
-
-    /// A field declared out of order, or renamed onto another's name, writes keys a sorted map never would: the
-    /// writer refuses it in tests and debug builds.
-    #[test]
-    fn keys_out_of_order_are_refused() {
-        for written in [
-            std::panic::catch_unwind(|| JsonWriter::to_string(&OutOfOrder { b: 1, a: 2 })),
-            std::panic::catch_unwind(|| JsonWriter::to_string(&RenamedOntoAnother { kind: 1, ty: 2 })),
-        ] {
-            let problem = written.expect_err("written unsorted");
-            let text = problem.downcast_ref::<String>().map(String::as_str).unwrap_or_default();
-            assert!(text.contains("an object's keys go in sorted order"), "{text}");
-        }
-    }
-}
+pub use json_struct;
+pub use json_struct_acc;

@@ -41,7 +41,7 @@ pub mod caches;
 pub mod cpu;
 pub mod diff;
 pub mod hw;
-mod json_writer;
+pub mod json_writer;
 pub mod memory;
 pub mod prices;
 pub mod report;
@@ -721,15 +721,13 @@ pub fn kinds() -> Kinds {
 
 static NEXT_SESSION_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-#[cfg(test)]
 thread_local! {
     static TEST_CACHES_LOCK: RefCell<Option<(usize, std::sync::RwLockReadGuard<'static, ()>)>> = const { RefCell::new(None) };
 }
 
-#[cfg(test)]
+#[doc(hidden)]
 struct TestCachesGuard;
 
-#[cfg(test)]
 impl TestCachesGuard {
     fn acquire() -> Self {
         TEST_CACHES_LOCK.with(|slot| {
@@ -746,7 +744,6 @@ impl TestCachesGuard {
     }
 }
 
-#[cfg(test)]
 impl Drop for TestCachesGuard {
     fn drop(&mut self) {
         let _ = TEST_CACHES_LOCK.try_with(|slot| {
@@ -766,7 +763,6 @@ impl Drop for TestCachesGuard {
 pub struct Session {
     id: u64,
     finished: bool,
-    #[cfg(test)]
     _caches_guard: Option<TestCachesGuard>,
 }
 
@@ -825,8 +821,7 @@ impl Session {
         if config.kinds.has(Kinds::BOUNDARY) {
             crate::boundary::begin(crate::boundary::Config { out: config.out.join("boundary.json"), top: config.top, phase: config.phases.clone() });
         }
-        #[cfg(test)]
-        let caches_guard = config.kinds.has(Kinds::CACHES).then(TestCachesGuard::acquire);
+        let caches_guard = (crate::testing::on() && config.kinds.has(Kinds::CACHES)).then(TestCachesGuard::acquire);
         if config.kinds.has(Kinds::CACHES) {
             caches::begin();
         }
@@ -877,7 +872,6 @@ impl Session {
         Session {
             id,
             finished: false,
-            #[cfg(test)]
             _caches_guard: caches_guard,
         }
     }
@@ -1385,10 +1379,9 @@ pub fn frame_end(engine: &Engine) {
     });
 }
 
-#[cfg(test)]
 thread_local! {
     /// The tick the safepoint's work last ran for (a test's view of it)
-    pub(crate) static LAST_SAFEPOINT: Cell<u64> = const { Cell::new(0) };
+    pub static LAST_SAFEPOINT: Cell<u64> = const { Cell::new(0) };
 }
 
 /// The interrupt at a non-GC safepoint where the ticker moved (luau_profile.rs compares it first): a host time sample
@@ -1397,8 +1390,9 @@ thread_local! {
 /// `state` is a live thread of the VM the profile runs on.
 pub unsafe fn safepoint(state: *mut lua_State, ticks: u64) {
     crate::luau_profile::set_suite_seen(ticks);
-    #[cfg(test)]
-    LAST_SAFEPOINT.with(|last| last.set(ticks));
+    if crate::testing::on() {
+        LAST_SAFEPOINT.with(|last| last.set(ticks));
+    }
     with_state(|s| {
         let phase = s.phase;
         if let Some(time) = s.time.as_mut() {

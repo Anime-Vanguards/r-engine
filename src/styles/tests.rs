@@ -47,7 +47,7 @@ fn run(source: &str) -> Vec<String> {
 }
 
 fn model_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join("styles").join("styles.rbxm")
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("styles").join("styles.rbxm")
 }
 
 /// Every style blob of the model file as the client wrote it (tests/data/styles/blobs.txt): (class, name, property, bytes)

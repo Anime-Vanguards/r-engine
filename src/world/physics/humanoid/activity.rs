@@ -6,7 +6,7 @@ use super::{Controllers, RUNNING, rows::{BodyChange, BodyChangeKind, BodyId, Ste
 use super::super::Physics;
 
 #[derive(Default)]
-pub(super) struct Binding {
+pub struct Binding {
     pub body: Option<BodyId>,
     awake_slot: Option<usize>,
     pending: bool,
@@ -20,7 +20,7 @@ struct Riders {
 }
 
 #[derive(Default)]
-pub(super) struct Activity {
+pub struct Activity {
     by_body: Vec<Riders>,
     publish: Vec<BodyId>,
     by_root: Vec<Vec<InstanceId>>,

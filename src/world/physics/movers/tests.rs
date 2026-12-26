@@ -10,7 +10,7 @@ fn play_with_stepping(source: &str, fixed: bool) {
     let lua = mlua::Lua::new();
     crate::lua::start(&lua, &engine).unwrap();
     if fixed {
-        let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physics-fixed.rbxlx");
+        let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
         crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
     }
     let setup = r#"

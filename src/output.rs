@@ -427,22 +427,3 @@ fn temporary_file() -> std::io::Result<std::fs::File> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A loopback session of several clients: each verbose line says whose it is (a client's by its user id, the server's);
-    /// a run of one client's lines stay as they were
-    #[test]
-    fn a_session_of_several_clients_says_whose_each_verbose_line_is() {
-        capture();
-        let mut client = Output { verbose: true, side: Some("client"), user_id: Some(93), ..Default::default() };
-        client.add("print", "hello".into(), None, 0.0);
-        let mut server = Output { verbose: true, side: Some("server"), several: true, ..Default::default() };
-        server.add("warn", "careful".into(), None, 0.0);
-        let mut alone = Output { verbose: true, side: Some("server"), ..Default::default() };
-        alone.add("print", "one client".into(), None, 0.0);
-        assert_eq!(take_captured(), "[client 93] hello\n[server] [warn] careful\none client\n");
-    }
-}

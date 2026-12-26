@@ -19,44 +19,40 @@
 //! CFrame times its own); their change events fire after the CFrame's.
 
 pub mod aero;
-mod box_cast;
+pub mod box_cast;
 pub mod broadphase;
 pub mod camera;
-pub(crate) mod character_mood;
-pub(crate) mod default_listener;
-pub(crate) mod character_sounds;
-pub(crate) mod csg;
-mod convex;
+pub mod character_mood;
+pub mod default_listener;
+pub mod character_sounds;
+pub mod csg;
+pub mod convex;
 mod camera_fov;
 pub(crate) mod camera_moves;
-mod faces;
+pub mod faces;
 pub mod frame;
 pub mod gravity;
 pub mod grid;
 pub mod humanoid;
 pub mod interact;
 pub mod joints;
-pub(crate) mod model_bounds;
+pub mod model_bounds;
 pub mod mouse;
-pub(crate) mod navigation;
+pub mod navigation;
 pub(crate) mod ownership;
 pub(crate) mod part_sensor;
-mod parts;
+pub mod parts;
 pub mod physics;
 pub mod query;
-mod region;
+pub mod region;
 pub mod sound;
-pub(crate) mod sound_rules;
+pub mod sound_rules;
 pub mod terrain;
-pub(crate) mod terrain_saved;
-mod terrain_cells;
-mod terrain_colors;
+pub mod terrain_saved;
+pub mod terrain_cells;
+pub mod terrain_colors;
 pub mod wireframe;
 
-#[cfg(test)]
-mod model_bounds_tests;
-#[cfg(test)]
-mod tests;
 
 use std::rc::Rc;
 

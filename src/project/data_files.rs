@@ -34,7 +34,7 @@ use yaml_rust2::Yaml;
 
 /// How deeply a data file may nest. `rojo build` 7.6.1 builds every file this deep (a client compiles none past 255 levels)
 /// and overflows its stack from about 1,300 levels (objects) to 1,700 (TOML arrays); r-engine refuses a file past this.
-pub(crate) const MAX_DEPTH: usize = 1000;
+pub const MAX_DEPTH: usize = 1000;
 
 /// Nesting past this is parsed on a thread of its own, with the stack the deepest file needs
 const SHALLOW: usize = 128;
@@ -43,7 +43,7 @@ const SHALLOW: usize = 128;
 /// nesting past [`SHALLOW`]): that source is what a client runs, and it doesn't compile ([`json_module_source`]). Its numbers
 /// keep subnormals, as Rojo's do: the source Rojo writes holds them, and a client's compiler reads them as they are (a 0.747
 /// client and server: `4.9406564584124654e-324` written out in 326 digits is 2^-1074, which its `%.17g` prints as 0).
-pub(crate) fn json_module(bytes: &[u8]) -> Result<Option<serde_json::Value>, String> {
+pub fn json_module(bytes: &[u8]) -> Result<Option<serde_json::Value>, String> {
     let value = read_json(bytes)?;
     // (a NUL is `\u0000` in strict JSON, a raw byte or that escape in JSONC: no source without either holds one)
     let maybe_nul = bytes.contains(&0) || memchr_find(bytes, b"\\u0000");
@@ -55,7 +55,7 @@ pub(crate) fn json_module(bytes: &[u8]) -> Result<Option<serde_json::Value>, Str
 }
 
 /// The Luau source `rojo build` writes for a JSON module (`return ...`)
-pub(crate) fn json_module_source(bytes: &[u8]) -> Result<String, String> {
+pub fn json_module_source(bytes: &[u8]) -> Result<String, String> {
     json_source(read_json(bytes)?)
 }
 
@@ -76,7 +76,7 @@ fn json_source_now(value: serde_json::Value) -> Result<String, String> {
 /// Strict JSON reads through serde_json at its speed, as jsonc-parser would read it; anything else, any `\u` escape of a
 /// surrogate and any long number through jsonc-parser itself. In the default float mode, as Rojo reads it, whatever mode a
 /// script's call runs in.
-pub(crate) fn read_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
+pub fn read_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
     crate::lua::float_mode::default_mode(|| read_json_now(bytes))
 }
 
@@ -119,7 +119,7 @@ fn jsonc_value(value: jsonc_parser::ast::Value) -> serde_json::Value {
 
 /// Whether strict JSON text has a number r-engine's serde_json may read as another double than Rojo's does ([`rojo_number`]): one
 /// with an exponent, more than 15 digits and a fraction, or more digits than a u64 holds
-fn has_long_number(json: &[u8]) -> bool {
+pub fn has_long_number(json: &[u8]) -> bool {
     let mut at = 0;
     while at < json.len() {
         match json[at] {
@@ -155,7 +155,7 @@ fn has_long_number(json: &[u8]) -> bool {
 /// that fits 64 bits is itself; any other is its first digits, as many as fit a u64, as a double, times or over a power of
 /// ten: the nearest double for up to 15 digits, often the next one for 17 (`422.85714285714283` reads 422.8571428571428, as
 /// `rojo build` 7.6.1 writes it). None for what it refuses: no JSON number, or one out of a double's range.
-fn rojo_number(text: &[u8]) -> Option<serde_json::Number> {
+pub fn rojo_number(text: &[u8]) -> Option<serde_json::Number> {
     let (positive, digits) = match text {
         [b'-', rest @ ..] => (false, rest),
         _ => (true, text),
@@ -254,7 +254,7 @@ fn powers_of_ten() -> &'static [f64; 309] {
 /// A JSON file read as [`read_json`] reads it, as strict JSON text that keeps its keys in the file's order (a reader that
 /// takes them in that order: a project file's tree, rojo.rs): the file's own text when it is strict JSON, else the value
 /// jsonc-parser read written out (each string and number as jsonc-parser converts it)
-pub(crate) fn read_json_text(bytes: &[u8]) -> Result<std::borrow::Cow<'_, str>, String> {
+pub fn read_json_text(bytes: &[u8]) -> Result<std::borrow::Cow<'_, str>, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| format!("File is not valid UTF-8 ({error})"))?;
     if serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok() && !has_surrogate_escape(bytes) {
         return Ok(std::borrow::Cow::Borrowed(text));
@@ -312,7 +312,7 @@ pub(crate) fn read_json_as<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Resu
 }
 
 /// The Luau source `rojo build` writes for a TOML file, or its reason to refuse it (toml's error)
-pub(crate) fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
+pub fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
     if bracket_depth(bytes) > MAX_DEPTH {
         return Err(too_deep());
     }
@@ -325,7 +325,7 @@ pub(crate) fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
 }
 
 /// The Luau source `rojo build` writes for a YAML file, or its reason to refuse it (as Rojo says it)
-pub(crate) fn yaml_module_source(bytes: &[u8]) -> Result<String, String> {
+pub fn yaml_module_source(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "File was not valid UTF-8".to_string())?;
     let text = text.to_string();
     on_deep_stack(true, move || crate::lua::float_mode::default_mode(|| {
@@ -439,7 +439,7 @@ fn bracket_depth(bytes: &[u8]) -> usize {
 }
 
 /// How deeply a JSON value nests (a scalar is 0), without recursion
-fn json_depth(value: &serde_json::Value) -> usize {
+pub fn json_depth(value: &serde_json::Value) -> usize {
     let mut deepest = 0;
     let mut stack = vec![(value, 0usize)];
     while let Some((value, depth)) = stack.pop() {
@@ -678,89 +678,4 @@ fn is_identifier(text: &str) -> bool {
     const KEYWORDS: [&str; 21] = ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"];
     let mut chars = text.chars();
     matches!(chars.next(), Some(first) if first.is_ascii_alphabetic() || first == '_') && chars.all(|c| c.is_ascii_alphanumeric() || c == '_') && !KEYWORDS.contains(&text)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sources_are_written_as_rojo_writes_them() {
-        // (each source as `rojo build` 7.6.1 wrote it into the module's Source)
-        let toml = toml_module_source(b"b = [1, 2.5, \"x\"]\na = { \"end\" = 1, ok = true, \"\" = nan }\nc = []\nd = [{ k = 1 }, { j = -inf }]\n").unwrap();
-        assert_eq!(toml, "return {\n\ta = {\n\t\t[\"\"] = 0/0,\n\t\t[\"end\"] = 1,\n\t\tok = true,\n\t},\n\tb = {1, 2.5, \"x\"},\n\tc = {},\n\td = {{\n\t\tk = 1,\n\t}, {\n\t\tj = -math.huge,\n\t}},\n}");
-        assert_eq!(toml_module_source(b"").unwrap(), "return {\n}");
-        let yaml = yaml_module_source(b"z: 1\n1: [~, \"q\\\"\\t\"]\n{a: 1}: x\n").unwrap();
-        assert_eq!(yaml, "return {\n\tz = 1,\n\t[1] = {nil, \"q\\\"\\t\"},\n\t[{\n\t\ta = 1,\n\t}] = \"x\",\n}");
-        assert_eq!(json_module_source(b"[1e300, -0, 0.1, \"a\\u0000b\"]").unwrap(), format!("return {{{}, -0, 0.1, \"a\0b\"}}", 1e300));
-        assert_eq!(json_module_source(b"null").unwrap(), "return nil");
-    }
-
-    #[test]
-    fn json_reads_as_rojo_reads_it_and_refuses_what_it_refuses() {
-        let read = |text: &str| read_json(text.as_bytes());
-        assert_eq!(read("// c\n{a: 1, 'b': 'x', c: [1 2,], d: 0x10, e: +1, f: 1e400,} /* end */").unwrap(), serde_json::json!({"a": 1, "b": "x", "c": [1, 2], "d": 16, "e": 1, "f": "1e400"}));
-        assert_eq!(read("{\"a\": \"x\ty\"}").unwrap(), serde_json::json!({"a": "x\ty"}));
-        assert_eq!(read("").unwrap_err(), "File contains no JSON value");
-        assert_eq!(read("// only\n").unwrap_err(), "File contains no JSON value");
-        assert_eq!(read("{\"a\": NaN}").unwrap_err(), "JSONC parse error (Unexpected token on line 1 column 7)");
-        assert_eq!(read("1 2").unwrap_err(), "JSONC parse error (Text cannot contain more than one JSON value on line 1 column 3)");
-        assert_eq!(read("\u{feff}{}").unwrap_err(), "JSONC parse error (Unexpected token on line 1 column 1)");
-        // (strict JSON serde_json reads, which jsonc-parser 0.27.0 refuses)
-        assert_eq!(read("{\"a\": \"\\ud83d\\ude00\"}").unwrap_err(), "JSONC parse error (Invalid unicode escape sequence. 'd83d' is not a valid UTF8 character on line 1 column 8)");
-        assert!(read_json(&[b'"', 0xff, b'"']).unwrap_err().starts_with("File is not valid UTF-8"));
-        let deep = format!("{}{}", "[".repeat(MAX_DEPTH + 1), "]".repeat(MAX_DEPTH + 1));
-        assert!(read(&deep).unwrap_err().contains("nests more than 1000 levels"));
-        let deep = format!("{}{}", "[".repeat(MAX_DEPTH), "]".repeat(MAX_DEPTH));
-        assert_eq!(json_depth(&read(&deep).unwrap()), MAX_DEPTH);
-        assert!(json_module(deep.as_bytes()).unwrap().is_none());
-        assert!(json_module(b"{\"a\": \"x\\u0000\"}").unwrap().is_none());
-        assert!(json_module(b"{\"a\": \"x\\\\u0000\"}").unwrap().is_some());
-        // (a project file's keys in the file's order)
-        assert_eq!(read_json_text(b"{\"z\": 1, \"a\": 2}").unwrap(), "{\"z\": 1, \"a\": 2}");
-        assert_eq!(read_json_text(b"{z: 0x10, 'a': [1e400, +1,], /* c */}").unwrap(), "{\"z\":16,\"a\":[\"1e400\",1]}");
-    }
-
-    /// Numbers as Rojo's serde_json reads them (without `float_roundtrip`): fifteen digits exactly, more as their first digits
-    /// times a power of ten (each as `rojo build` 7.6.1 wrote it into a JSON module's source)
-    #[test]
-    fn numbers_read_as_rojos_serde_json_reads_them() {
-        // (a double shown as Rust shows it, which no serde_json release changes: 1.0.154 shows 1.8446744073709552e+19)
-        let shown = |number: serde_json::Number| match (number.as_u64(), number.as_i64(), number.as_f64()) {
-            (Some(whole), _, _) => whole.to_string(),
-            (None, Some(whole), _) => whole.to_string(),
-            (None, None, double) => format!("{:?}", double.unwrap()),
-        };
-        let read = |text: &str| rojo_number(text.as_bytes()).map(shown);
-        assert_eq!(read("422.85714285714283").as_deref(), Some("422.8571428571428"));
-        assert_eq!(read("1e-23").as_deref(), Some("1.0000000000000001e-23"));
-        assert_eq!(read("4.9406564584124654e-324").as_deref(), Some("5e-324"));
-        assert_eq!(read("18446744073709551615").as_deref(), Some("18446744073709551615"));
-        assert_eq!(read("-9223372036854775808").as_deref(), Some("-9223372036854775808"));
-        assert_eq!(read("18446744073709551616").as_deref(), Some("1.8446744073709552e19"));
-        assert_eq!(read("-0").as_deref(), Some("-0.0"));
-        assert_eq!(read("1e400"), None);
-        assert_eq!(read("1e-400").as_deref(), Some("0.0"));
-        assert_eq!(read("01"), None);
-        assert_eq!(read("1."), None);
-        // (a document with a long number reads through jsonc-parser, as Rojo's does; one without through serde_json)
-        assert!(has_long_number(br#"{"a": 1e5}"#) && has_long_number(b"[0.1234567890123456]") && has_long_number(b"[123456789012345678901]"));
-        assert!(!has_long_number(br#"{"1e5": 123456789012345678, "b": "0.12345678901234567"}"#));
-        assert_eq!(read_json(b"[422.85714285714283, 0.1]").unwrap(), serde_json::json!([422.8571428571428, 0.1]));
-        assert_eq!(json_module_source(b"[1e-23]").unwrap(), "return {0.000000000000000000000010000000000000001}");
-    }
-
-    #[test]
-    fn toml_and_yaml_refuse_what_rojo_refuses_in_its_words() {
-        assert_eq!(toml_module_source(b"a = 9223372036854775808\n").unwrap_err(), "invalid number at line 1 column 5");
-        assert_eq!(toml_module_source(b"a = 1\na = 2\n").unwrap_err(), "duplicate key: `a` at line 1 column 1");
-        assert_eq!(yaml_module_source(b"").unwrap_err(), "all YAML documents must contain a document");
-        assert_eq!(yaml_module_source(b"a: 1\n---\nb: 2\n").unwrap_err(), "Rojo does not currently support multiple documents in a YAML file");
-        assert_eq!(yaml_module_source(b"a: 9007199254740993\n").unwrap_err(), "the integer '9007199254740993' cannot be losslessly converted into a Luau number");
-        assert_eq!(yaml_module_source(b"a: -9007199254740993\n").unwrap(), "return {\n\ta = -9007199254740992,\n}");
-        assert_eq!(yaml_module_source(b"a: !!int abc\n").unwrap_err(), "Rojo cannot convert YAML to Luau because of a parsing error");
-        assert_eq!(yaml_module_source(b"~: x\n").unwrap_err(), "a mapping key is null (Rojo crashes: nil cannot be a table key)");
-        assert_eq!(yaml_module_source(b"a: 1\nb: 2\na: 3\n").unwrap_err(), "String(\"a\"): duplicated key in mapping at byte 13 line 3 column 4");
-        assert_eq!(yaml_module_source(&[b'a', b':', b' ', 0xff]).unwrap_err(), "File was not valid UTF-8");
-    }
 }

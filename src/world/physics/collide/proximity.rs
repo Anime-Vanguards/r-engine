@@ -4,7 +4,7 @@ use std::sync::{Arc, OnceLock};
 use super::{contacts, cylinder, poly, sat, support, Pose, Shape};
 
 /// Signed witness distance and a certified lower limit on separation along the outward target normal.
-pub(crate) struct Proximity {
+pub struct Proximity {
     pub distance: f64,
     pub plane_gap: f64,
     pub normal: DVec3,
@@ -66,7 +66,7 @@ pub(crate) fn point_cast(shape: &Shape, pose: &Pose, origin: DVec3, path: DVec3)
 }
 
 /// Both shapes are placed relative to the target. A moving ball of radius zero is a point ray.
-pub(crate) fn proximity(
+pub fn proximity(
     a: &Shape, pa: &Pose, offset: DVec3, b: &Shape, pb: &Pose,
 ) -> Option<Proximity> {
     boundary_distance(a, pa, offset, b, pb, false)

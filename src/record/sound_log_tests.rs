@@ -37,7 +37,7 @@ fn scratch(name: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let cache = crate::state_dir(&dir).join("sounds");
     std::fs::create_dir_all(&cache).unwrap();
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join("sounds");
+    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sounds");
     for (file, id) in TONES {
         std::fs::copy(data.join(file), cache.join(id.to_string())).unwrap();
     }
@@ -100,7 +100,7 @@ fn near(value: f64, wanted: f64, what: &str) {
 /// rewrites it), and it holds every row kind, a loop, both regions, a seek, a group and two voices on one path.
 #[test]
 fn the_shared_fixture_is_what_the_recorder_writes() {
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join("sound-log");
+    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sound-log");
     let source = std::fs::read_to_string(data.join("harness.luau")).unwrap();
     let (events, summary) = record_file("fixture", &source, 1.5, &[]);
     let fixture = data.join("events.json");
@@ -173,7 +173,7 @@ fn seamless(rows: &[Json], lengths: &[(&str, f64)]) -> usize {
 /// listener (a renderer's mixer reads it)
 #[test]
 fn the_spatial_fixture_is_what_the_recorder_writes() {
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join("sound-log").join("spatial");
+    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests").join("data").join("sound-log").join("spatial");
     let source = std::fs::read_to_string(data.join("harness.luau")).unwrap();
     let (events, _) = record_file("spatial", &source, 1.5, &[]);
     let fixture = data.join("events.json");

@@ -616,10 +616,9 @@ fn changed(state: &mut State, input: &InputActions, names: &Names, id: InstanceI
     }
 }
 
-#[cfg(test)]
 thread_local! {
     /// How many times `reachable` walked the DataModel on this thread (tests)
-    pub(crate) static DELIVER_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static DELIVER_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// A device's key or mouse button (`key`, a KeyCode item: MouseLeftButton, MouseRightButton and MouseMiddleButton for the
@@ -1030,8 +1029,9 @@ fn composite(state: &State, input: &InputActions, names: &Names, binding: Instan
 /// The actions device input reaches, grouped by context in delivery order: (context, its actions), an action without a
 /// context under None last.
 fn reachable(state: &State, input: &InputActions, names: &Names) -> Vec<(Option<InstanceId>, Vec<InstanceId>)> {
-    #[cfg(test)]
-    DELIVER_WALKS.with(|walks| walks.set(walks.get() + 1));
+    if crate::testing::on() {
+        DELIVER_WALKS.with(|walks| walks.set(walks.get() + 1));
+    }
     let Some(game) = state.collection.game else { return Vec::new() };
     let mut found: Vec<(Option<InstanceId>, InstanceId)> = Vec::new();
     let mut stack: Vec<(InstanceId, Option<InstanceId>)> = state.dom.children_of(game).iter().rev().map(|&child| (child, None)).collect();

@@ -9,7 +9,7 @@ pub(in crate::world) mod reports;
 type PartPair = (InstanceId, InstanceId);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum TouchSample { Start, Step, Published }
+pub enum TouchSample { Start, Step, Published }
 
 fn ordered(a: InstanceId, b: InstanceId) -> PartPair {
     (a.min(b), a.max(b))
@@ -35,7 +35,7 @@ impl TouchNames {
     }
 }
 
-pub(super) struct Events {
+pub struct Events {
     names: Option<TouchNames>,
     groups: Option<NameId>,
     blast: Option<BlastNames>,
@@ -46,14 +46,14 @@ pub(super) struct Events {
     pub spent: Vec<InstanceId>,
     pub changed_parts: Vec<InstanceId>,
     owners: FxHashMap<SignalId, InstanceId>,
-    interested: FxHashSet<InstanceId>,
+    pub interested: FxHashSet<InstanceId>,
     /// The Humanoids whose Touched has a listener ([`sync_humanoid`])
     humanoids: FxHashSet<InstanceId>,
     /// Their characters' parts, each with its Humanoid: watched as a listened part is, though they have no TouchInterest
     limbs: FxHashMap<InstanceId, InstanceId>,
     /// A listening Humanoid or a part of its character moved since [`refresh_limbs`] last looked
     limbs_moved: bool,
-    touches: TouchPairs,
+    pub touches: TouchPairs,
     /// A loopback session's touches of the parts a player owns
     reports: reports::Reports,
 }
@@ -438,7 +438,7 @@ pub(super) fn refresh_limbs(engine: &Engine) {
 /// Studio 0.747, measure-constraints/pair-collision: enabling the constraint on a resting
 /// pair releases the moving part. Unrelated pairs in the same scene keep their contacts.
 #[derive(Default)]
-pub(super) struct Exclusions {
+pub struct Exclusions {
     pairs: Vec<PartPair>,
     next: Vec<PartPair>,
 }
@@ -527,16 +527,16 @@ pub(in crate::world) fn finish_placements(scene: &mut super::Physics, mut separa
     }
 }
 
-const BOTH_ENDS: u8 = 0b11;
+pub const BOTH_ENDS: u8 = 0b11;
 
 /// Only observed pairs acquire an edge. Their moving endpoints put them on the
 /// next frame's check list. Contacts between two resting bodies stay in place.
 #[derive(Default)]
-pub(super) struct TouchPairs {
+pub struct TouchPairs {
     adjacent: Vec<Vec<Link>>,
     edges: Vec<Touch>,
-    free: Vec<usize>,
-    check: Vec<usize>,
+    pub free: Vec<usize>,
+    pub check: Vec<usize>,
     next: Vec<usize>,
     early_end_frame: Option<u64>,
     placements: Vec<usize>,
@@ -649,7 +649,7 @@ impl TouchPairs {
         })
     }
 
-    fn gap(&mut self, pair: PartPair, depth: f32, frame: u64, sensor: bool, can_report: bool) {
+    pub fn gap(&mut self, pair: PartPair, depth: f32, frame: u64, sensor: bool, can_report: bool) {
         let Some(edge) = self.find([pair.0, pair.1]) else { return };
         let touch = &mut self.edges[edge];
         if !sensor && touch.early_end_frame != Some(frame) { return; }
@@ -1010,110 +1010,4 @@ fn explode(engine: &Engine, names: BlastNames, blast: InstanceId) {
             gravity::blast_impulse(&mut state, &engine.reflection, &setup, part, impulse, twist);
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rigid_physics_reports_a_coarse_impact_on_the_pairs_next_physical_start() {
-        use super::super::{body::Collider, collide::{Pose, Shape}, contact::Material};
-        let part = |index| InstanceId { index, generation: 1 };
-        let mut bodies = Bodies::default();
-        for (i, stride) in [1, 4].into_iter().enumerate() {
-            let id = part(i as u32 + 1);
-            let pose = Pose { pos: Vec3::Y * i as f32 * 1.125, ..Pose::IDENTITY };
-            let mass = crate::world::gravity::Body { mass: 1.0, centre: pose.pos, inertia: glam::Mat3::IDENTITY };
-            let body = bodies.add(part(3), &[id], mass, i == 0);
-            bodies.meta[body].stride = stride;
-            bodies.shapes.push(Collider { body, part: id, serial: id.index, entered: 0, shape: Shape::Ball { r: 0.5 }, floor_geometry: crate::world::physics::body::FloorGeometry::Collider, local: Pose::IDENTITY,
-                from_body: Pose::IDENTITY, pose, part_index: i, centre: pose.pos, half: Vec3::splat(0.5), group: 0, mask: 0,
-                collidable: true, can_touch: true, interested: true, deferred_mesh: false, material: Material::from_properties([1.0; 6]) });
-        }
-        let mut events = Events::new(&Reflection::shared().unwrap());
-        let mut broad = Broad::default();
-        let tick = |index| Some(Substep { index, dt: 1.0 / 240.0, gravity: Vec3::ZERO });
-        broad.touch_pairs.push(Pair(0, 1));
-        events.sample(&bodies, &broad, 78, TouchSample::Start, tick(312));
-        bodies.shapes[1].pose.pos.y = 0.75;
-        for fine in 313..316 { events.sample(&bodies, &broad, 78, TouchSample::Step, tick(fine)); }
-        events.sample(&bodies, &broad, 78, TouchSample::Published, None);
-        events.touches.finish(78, |_| true);
-        assert!(events.touches.transitions.is_empty());
-        events.sample(&bodies, &broad, 79, TouchSample::Start, tick(316));
-        assert_eq!(events.touches.transitions, [(true, (part(1), part(2)), BOTH_ENDS)]);
-    }
-
-    #[test]
-    fn rigid_physics_distinguishes_a_placed_overlap_from_an_incoming_impact() {
-        let pair = (InstanceId { index: 4, generation: 1 }, InstanceId { index: 5, generation: 1 });
-        let mut touches = TouchPairs::default();
-        touches.observe(pair, 1, false, true, TouchSample::Start);
-        touches.gap(pair, -0.1, 1, false, true);
-        touches.finish(1, |_| true);
-        assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
-
-        touches.transitions.clear();
-        touches.observe(pair, 4, false, true, TouchSample::Published);
-        touches.finish(4, |_| true);
-        assert!(touches.transitions.is_empty());
-        touches.observe(pair, 5, false, true, TouchSample::Start);
-        touches.gap(pair, -0.1, 5, false, true);
-        touches.finish(5, |_| true);
-        assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS)]);
-        touches.finish(6, |_| false);
-        assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
-
-        touches.transitions.clear();
-        touches.observe(pair, 9, false, true, TouchSample::Start);
-        touches.finish(9, |_| true);
-        assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS), (false, pair, BOTH_ENDS)]);
-
-        touches.transitions.clear();
-        touches.observe(pair, 10, false, true, TouchSample::Start);
-        touches.observe(pair, 10, false, true, TouchSample::Published);
-        touches.finish(10, |_| true);
-        assert_eq!(touches.transitions, [(true, pair, BOTH_ENDS)]);
-    }
-
-    #[test]
-    fn changing_a_pivot_rechecks_only_its_resting_touch_pair() {
-        let part = |index| InstanceId { index, generation: 1 };
-        let (base, pivot, neighbour) = (part(1), part(2), part(3));
-        let mut events = Events::new(&Reflection::shared().unwrap());
-        events.interested.insert(base);
-        events.touches.observe((base, pivot), 1, true, true, TouchSample::Start);
-        events.touches.observe((base, neighbour), 1, true, true, TouchSample::Start);
-        events.touches.finish(1, |_| false);
-        events.touches.transitions.clear();
-        // On re-enable the direct pivot drops out of signal sampling; its other neighbour stays asleep.
-        events.pivot_changed(pivot, base);
-        events.touches.finish(2, |_| false);
-        assert_eq!(events.touches.transitions, [(false, (base, pivot), BOTH_ENDS)]);
-        assert_eq!(events.changed_parts, [base]);
-    }
-
-    #[test]
-    fn rigid_physics_only_rechecks_awake_and_invalidated_touch_pairs() {
-        let part = |index| InstanceId { index, generation: 1 };
-        let (floor, a, b) = (part(8), part(3), part(12));
-        let mut pairs = TouchPairs::default();
-        pairs.observe((floor, a), 1, true, true, TouchSample::Start);
-        pairs.observe((b, floor), 1, true, true, TouchSample::Start);
-        pairs.finish(1, |_| false);
-        assert!(pairs.check.is_empty());
-        pairs.transitions.clear();
-        pairs.check_part(b, false);
-        pairs.observe((b, floor), 2, true, true, TouchSample::Start);
-        pairs.finish(2, |p| p == b);
-        assert_eq!(pairs.check.len(), 1);
-        pairs.finish(3, |_| false);
-        assert_eq!(pairs.transitions, [(false, (b, floor), BOTH_ENDS)]);
-        pairs.transitions.clear();
-        pairs.check_part(floor, false);
-        pairs.finish(4, |_| false);
-        assert_eq!(pairs.transitions, [(false, (floor, a), BOTH_ENDS)]);
-        assert_eq!(pairs.free.len(), 2);
-    }
 }

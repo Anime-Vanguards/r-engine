@@ -4,7 +4,7 @@ use super::WalkInput;
 
 /// standing-dimensions: either R6 leg can set the height. The R15 fixture's leg lengths
 /// did not affect clearance; its positive HipHeight was measured for roots 1–4 studs tall.
-pub(super) fn clearance(root_height: f32, hip: f32, legs: [f32; 2]) -> f32 {
+pub fn clearance(root_height: f32, hip: f32, legs: [f32; 2]) -> f32 {
     root_height * 0.5 + legs[0].max(legs[1]) + hip
 }
 
@@ -25,13 +25,13 @@ pub(super) fn turn_decay(dt: f32) -> [f32; 2] {
 
 /// standing-height: after the first moving sample, this spring fits the 1-, 2- and
 /// 4-stud raises within 0.000006 stud per recorded interval (four 0.747 traces).
-pub(super) fn support_speed(error: f32, relative: f32, dt: f32) -> f32 {
+pub fn support_speed(error: f32, relative: f32, dt: f32) -> f32 {
     relative + spring_acceleration(error, relative) * dt
 }
 
 pub(super) fn spring_acceleration(error: f32, relative: f32) -> f32 { 3000.0 * error - 110.0 * relative }
 
-pub(super) fn touchdown_speed(error: f32, relative: f32, dt: f32) -> f32 {
+pub fn touchdown_speed(error: f32, relative: f32, dt: f32) -> f32 {
     relative + spring_acceleration(error, relative).max(-150.0 * relative) * dt
 }
 
@@ -51,28 +51,28 @@ pub(super) fn pulls_down(error: f32, velocity: f32, target: f32, dt: f32) -> boo
 
 /// walking and jump-arc/air-stop: the small-error velocity gain is 0.625 at 240 Hz.
 /// Saturated air braking is 143 studs/s²; the floor limit varies with contact friction.
-pub(super) fn drive_speed(current: Vec3, target: Vec3, acceleration: f32, dt: f32) -> Vec3 {
+pub fn drive_speed(current: Vec3, target: Vec3, acceleration: f32, dt: f32) -> Vec3 {
     let correction = (target - current) * (150.0 * dt).min(1.0);
     current + correction.clamp_length_max(acceleration * dt)
 }
 
-pub(super) const AIR_ACCELERATION: f32 = 143.0;
+pub const AIR_ACCELERATION: f32 = 143.0;
 
 /// rig-comparison and both corner walks: AutoRotate holds the signed error for a
 /// scheduler frame. On a level floor a 90-degree turn used 120 Hz and the
 /// 122–180-degree turns used 240 Hz for at least 60 fine ticks in the high-turn sweeps.
 #[derive(Clone, Copy, Default)]
-pub(super) struct Turning {
+pub struct Turning {
     frame: Option<u64>,
     error: f32,
     paired_speed: Option<f32>,
-    fine_ticks: u8,
+    pub fine_ticks: u8,
     fine: bool,
 }
 
 impl Turning {
-    #[cfg(test)]
-    pub(super) fn snapshot(self) -> [u32; 6] {
+    #[doc(hidden)]
+    pub fn snapshot(self) -> [u32; 6] {
         let frame = self.frame.unwrap_or(u64::MAX);
         [frame as u32, (frame >> 32) as u32, self.error.to_bits(), self.paired_speed.map_or(u32::MAX, f32::to_bits),
             self.fine_ticks.into(), self.fine.into()]
@@ -143,7 +143,7 @@ pub(super) fn upright_speed(tilt: Vec3, spin: Vec3, supported: bool, dt: f32, de
 
 /// slopes-steps: at 15, 30, 40 and 45 degrees the uphill speed along the surface
 /// was WalkSpeed, leaving WalkSpeed * cos(incline) horizontally. The limit includes equality.
-pub(super) fn walk_velocity(walk: WalkInput, speed: f32, normal: Vec3, slope_cos: f32) -> Vec3 {
+pub fn walk_velocity(walk: WalkInput, speed: f32, normal: Vec3, slope_cos: f32) -> Vec3 {
     let flat = walk.scaled().with_y(0.0);
     if normal.y <= 0.0 || flat == Vec3::ZERO { return Vec3::ZERO; }
     if normal == Vec3::Y { return walk.velocity(speed).with_y(0.0); }
@@ -158,87 +158,6 @@ pub(super) fn walk_velocity(walk: WalkInput, speed: f32, normal: Vec3, slope_cos
 
 /// jump-arc and jump-gravity: the default power launches at 53, and height mode
 /// follows sqrt(2gh). Gravity resumes on subsequent substeps.
-pub(super) fn launch_speed(power_mode: bool, setting: f32, gravity: f32) -> f32 {
+pub fn launch_speed(power_mode: bool, setting: f32, gravity: f32) -> f32 {
     if power_mode { setting.max(0.0) * 1.06 } else { (2.0 * gravity.max(0.0) * setting.max(0.0)).sqrt() }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn humanoid_touchdown_braking_matches_a_moving_jump_and_a_vertical_drop() {
-        let h = 1.0 / 240.0;
-        // Position intervals from the two fixed-client R15 jumps and a normal-server R6 drop.
-        for (mut y, mut v, groups, expected_y, expected_v) in [
-            (2.696144, -54.092525, &[2, 2][..], 2.6770744, 4.900694),
-            (2.7087593, -47.783726, &[1, 1, 1, 1, 1][..], 2.6773338, 7.5979023),
-        ] {
-            for &n in groups {
-                for _ in 0..n { v = touchdown_speed(3.0 - y, v, h); }
-                y += n as f32 * h * v;
-            }
-            assert!((y - expected_y).abs() < 0.000005);
-            assert!((v - expected_v).abs() < 0.0001);
-        }
-    }
-
-    #[test]
-    fn humanoid_straight_advance_preserves_the_next_turns_pair_phase() {
-        let h = 1.0 / 240.0;
-        let decay = [(-0.051295_f32 * h).exp(), (-0.051295_f32 * 2.0 * h).exp()];
-        for leading in [1, 2] {
-            for remaining in 1..=7 {
-                let mut ordinary = Turning::default();
-                let mut skipped = Turning::default();
-                for t in [&mut ordinary, &mut skipped] {
-                    for _ in 0..leading { assert_eq!(t.speed(1, 0.0, 0.0, h, true, decay), 0.0); }
-                }
-                assert!(skipped.can_skip_straight());
-                skipped.skip_straight(remaining);
-                for _ in 0..remaining { ordinary.speed(1, 0.0, 0.0, h, true, decay); }
-                assert_eq!(skipped.speed(2, 1.0, 0.0, h, true, decay).to_bits(), ordinary.speed(2, 1.0, 0.0, h, true, decay).to_bits());
-            }
-        }
-    }
-
-    #[test]
-    fn humanoid_motion_matches_the_measured_inputs_and_velocities() {
-        assert_eq!(clearance(2.0, 1.0, [2.0, 3.0]), 5.0);
-        assert_eq!(clearance(2.0, 1.0, [3.0, 2.0]), 5.0);
-        assert_eq!(clearance(4.0, 2.0, [0.0; 2]), 4.0);
-        let mut speed = Vec3::X * 16.0;
-        for _ in 0..12 { speed = drive_speed(speed, Vec3::ZERO, AIR_ACCELERATION, 1.0 / 240.0); }
-        assert!((speed.x - 8.849995).abs() < 0.00002);
-        let n = Vec3::new(-0.5, 30_f32.to_radians().cos(), 0.0);
-        let input = WalkInput { direction: Vec3::X, strength: 1.0 };
-        let walk = walk_velocity(input, 16.0, n, n.y);
-        assert!((walk.x - 13.8564).abs() < 0.0001 && (walk.y - 8.0).abs() < 0.0001);
-        assert_eq!(walk_velocity(input, 16.0, n, 29_f32.to_radians().cos()), Vec3::ZERO);
-        let h: f32 = 1.0 / 240.0;
-        let decay = [(-0.051295 * h).exp(), (-0.051295 * 2.0 * h).exp()];
-        let (mut yaw, mut spin) = (-std::f32::consts::FRAC_PI_2, 0.0);
-        let mut turn = Turning::default();
-        for _ in 0..4 {
-            spin = turn.speed(33, yaw, spin, h, true, decay);
-            yaw -= h * spin;
-        }
-        assert!((yaw + 1.3817564).abs() < 0.000001 && (spin + 12.21283).abs() < 0.00001);
-        let (mut yaw, mut spin) = (std::f32::consts::PI, 0.0);
-        turn.reset();
-        for _ in 0..4 {
-            spin = turn.speed(15, yaw, spin, h, true, decay);
-            yaw -= h * spin;
-        }
-        assert!((spin - 22.21552).abs() < 0.00002);
-        assert_eq!(turn.fine_ticks, 56);
-        assert!((launch_speed(true, 50.0, 196.2) - 53.0).abs() < 0.00001);
-        let mut y = 37.512_676;
-        let mut v = 60.815_5;
-        for _ in 0..4 {
-            v = support_speed(39.0 - y, v, 1.0 / 240.0);
-            y += v / 240.0;
-        }
-        assert!((y - 38.19865).abs() < 0.00001 && (v - 31.916824).abs() < 0.0001);
-    }
 }

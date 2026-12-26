@@ -110,32 +110,32 @@ impl Unit {
 /// No unit (an entry's unit while it has none, a free unit's first part)
 const NONE: u32 = u32::MAX;
 
-#[cfg(test)]
 thread_local! {
     /// How many times an index has walked the Workspace on this thread (tests)
-    pub(crate) static WORKSPACE_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static WORKSPACE_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// Every walk is the notes' walk of every cell in range where that is small enough to finish (tests: the grid's answers
     /// against it)
-    pub(crate) static SCAN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub static SCAN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// How many parts the queries have taken from an index on this thread (tests)
-    pub(crate) static TAKEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static TAKEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many times [`sort_by_order`] has ordered by the trie with one node for each list ([`Trie::keyed`]) on this thread (tests)
-    pub(crate) static KEYED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static KEYED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// How many instances the walks of what moved have looked at, taking the Workspace's log, on this thread (tests)
-    pub(crate) static SYNC_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static SYNC_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many times a WorldModel's index has walked its world on this thread (tests)
-    pub(crate) static MODEL_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static MODEL_WALKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// How many instances the WorldModel indexes' walks of what moved have looked at on this thread (tests)
-    pub(crate) static MODEL_SYNC_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub static MODEL_SYNC_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Counts what a query took ([`TAKEN`], tests)
 fn taken(_count: usize) {
-    #[cfg(test)]
-    TAKEN.with(|taken| taken.set(taken.get() + _count as u64));
+    if crate::testing::on() {
+        TAKEN.with(|taken| taken.set(taken.get() + _count as u64));
+    }
 }
 
-#[cfg(test)]
+#[doc(hidden)]
 fn scan() -> bool {
     SCAN.with(|scan| scan.get())
 }
@@ -1960,8 +1960,9 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
         // (the subtree's parts each after their descendants, as a subtree comes in)
         post_order(&state.dom, id, once, &mut seen, &mut walk, &mut order, |_, _| true);
         for &node in &order {
-            #[cfg(test)]
-            SYNC_VISITS.with(|visits| visits.set(visits.get() + 1));
+            if crate::testing::on() {
+                SYNC_VISITS.with(|visits| visits.set(visits.get() + 1));
+            }
             let (class, indexed) = {
                 let instance = state.dom.at(node);
                 (instance.class, instance.flags & flags::INDEXED != 0)
@@ -2070,8 +2071,9 @@ fn open_model(state: &mut State, engine: &Engine, names: Names, model: InstanceI
     if log.written.is_empty() {
         log.written = written;
     }
-    #[cfg(test)]
-    MODEL_SYNC_VISITS.with(|visits| visits.set(visits.get() + looked as u64));
+    if crate::testing::on() {
+        MODEL_SYNC_VISITS.with(|visits| visits.set(visits.get() + looked as u64));
+    }
     (world, looked, 0)
 }
 
@@ -2101,11 +2103,9 @@ fn post_order(dom: &Dom, id: InstanceId, once: bool, seen: &mut FxHashSet<Instan
 /// filed, filed in the walk's order (each part after its descendants); entries whose parts are no longer in it taken out. A part
 /// already filed or waiting keeps its place. How many instances it visited and how many parts it filed.
 fn walk_world(state: &mut State, engine: &Engine, names: Names, world: u32, root: InstanceId) -> (usize, usize) {
-    #[cfg(test)]
-    if root == engine.world().workspace {
-        WORKSPACE_WALKS.with(|walks| walks.set(walks.get() + 1));
-    } else {
-        MODEL_WALKS.with(|walks| walks.set(walks.get() + 1));
+    if crate::testing::on() {
+        let walks = if root == engine.world().workspace { &WORKSPACE_WALKS } else { &MODEL_WALKS };
+        walks.with(|walks| walks.set(walks.get() + 1));
     }
     let mut walk = std::mem::take(&mut state.spatial.walk);
     let mut order = std::mem::take(&mut state.spatial.order);
@@ -2256,10 +2256,8 @@ pub(crate) fn walk_box(state: &mut State, world: u32, lo: Vec3, hi: Vec3, first:
     let slots = index.units.len();
     let WorldIndex { grid, entries: held, parts, units, loose, .. } = index;
     let give = |out: &mut Vec<(InstanceId, Entry)>, unit: u32| out.extend(units[unit as usize].parts().map(|entry| (parts[entry as usize], held[entry as usize])));
-    #[cfg_attr(not(test), allow(unused_mut))]
     let mut walked = None;
-    #[cfg(test)]
-    if scan() && grid::count_walk(lo, hi, grid.top(sched.frame)) <= 2_000_000 {
+    if crate::testing::on() && scan() && grid::count_walk(lo, hi, grid.top(sched.frame)) <= 2_000_000 {
         let (order, reference) = grid.walk_box_reference(lo, hi, sched.frame, slots, first);
         for unit in order {
             give(out, unit);
@@ -2321,12 +2319,9 @@ pub(crate) fn walk_ray(state: &mut State, world: u32, origin: Vec3, direction: V
     let before = out.len();
     let slots = index.units.len();
     let WorldIndex { grid, entries: held, parts, units, loose, .. } = index;
-    #[cfg_attr(not(test), allow(unused_mut))]
     let mut found = Vec::new();
-    #[cfg_attr(not(test), allow(unused_mut))]
     let mut done = false;
-    #[cfg(test)]
-    if scan() && grid::count_ray(origin, direction, grid.top(sched.frame)) <= 2_000_000 {
+    if crate::testing::on() && scan() && grid::count_ray(origin, direction, grid.top(sched.frame)) <= 2_000_000 {
         let (cells, order) = grid.walk_ray_reference(origin, direction, sched.frame, slots);
         *passed = cells;
         found = order;
@@ -2379,32 +2374,32 @@ pub(crate) fn placed_parts(engine: &Engine, out: &mut Vec<InstanceId>) {
 }
 
 /// How many indexes the engine holds (tests)
-#[cfg(test)]
-pub(crate) fn worlds(state: &State) -> usize {
+#[doc(hidden)]
+pub fn worlds(state: &State) -> usize {
     state.spatial.by_root.len()
 }
 
 /// How many parts the world's index holds (tests)
-#[cfg(test)]
+#[doc(hidden)]
 pub(crate) fn held(state: &State, world: u32) -> usize {
     state.spatial.index(world).len()
 }
 
 /// How many parts wait for the world of `root` (tests)
-#[cfg(test)]
-pub(crate) fn waiting(state: &State, root: InstanceId) -> usize {
+#[doc(hidden)]
+pub fn waiting(state: &State, root: InstanceId) -> usize {
     state.spatial.world(root).map_or(0, |world| state.spatial.index(world).waiting)
 }
 
 /// How many units the wait of the world of `root` has room for (tests: a burst's list is not kept)
-#[cfg(test)]
-pub(crate) fn wait_capacity(state: &State, root: InstanceId) -> usize {
+#[doc(hidden)]
+pub fn wait_capacity(state: &State, root: InstanceId) -> usize {
     state.spatial.world(root).map_or(0, |world| state.spatial.index(world).wait.capacity())
 }
 
 /// Whether the world's index holds what a walk of its world finds: the same parts, each with the entry the dom gives it now, in a
 /// unit filed as its parts file it now or waiting; its units, wait, loose list and grid sound (tests)
-#[cfg(test)]
+#[doc(hidden)]
 pub(crate) fn check_world(engine: &Engine, root: InstanceId) -> Result<(), String> {
     let world = open(engine, root).0.ok_or("no index")?;
     {
@@ -2554,8 +2549,9 @@ pub fn sort_by_order<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, part_of
             Some(order) => (order, steps),
             // (two instances at one place in the trie with the same number: the trie that keeps one node for both)
             None => {
-                #[cfg(test)]
-                KEYED.with(|keyed| keyed.set(keyed.get() + 1));
+                if crate::testing::on() {
+                    KEYED.with(|keyed| keyed.set(keyed.get() + 1));
+                }
                 let (trie, steps) = Trie::keyed(dom, root, items.iter().map(&part_of));
                 (trie.order().expect("one node for each list"), steps)
             }
@@ -2765,8 +2761,8 @@ impl Trie {
 
 /// [`sort_by_order`] as it was first written, each item's list of numbers made and the lists compared (tests: the order it
 /// must keep)
-#[cfg(test)]
-pub(crate) fn sort_by_order_lists<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, part_of: impl Fn(&T) -> InstanceId) {
+#[doc(hidden)]
+pub fn sort_by_order_lists<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, part_of: impl Fn(&T) -> InstanceId) {
     if items.len() < 2 {
         return;
     }

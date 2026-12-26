@@ -35,25 +35,25 @@ use crate::{
 };
 
 #[derive(Debug, Default)]
-struct Compound {
+pub struct Compound {
     /// Every class filter must hold (a space between filters does not start a new step: "Part Part" is one)
-    classes: Vec<String>,
-    names: Vec<String>,
-    tags: Vec<String>,
-    properties: Vec<(String, bool, Option<String>)>,
-    not: Vec<Vec<Selector>>,
-    has: Vec<Vec<Selector>>,
+    pub classes: Vec<String>,
+    pub names: Vec<String>,
+    pub tags: Vec<String>,
+    pub properties: Vec<(String, bool, Option<String>)>,
+    pub not: Vec<Vec<Selector>>,
+    pub has: Vec<Vec<Selector>>,
 }
 
 #[derive(Debug)]
-struct Step {
-    child_only: bool,
-    compound: Compound,
+pub struct Step {
+    pub child_only: bool,
+    pub compound: Compound,
 }
 
 #[derive(Debug)]
-pub(super) struct Selector {
-    steps: Vec<Step>,
+pub struct Selector {
+    pub steps: Vec<Step>,
 }
 
 fn is_word(byte: u8) -> bool {
@@ -235,7 +235,7 @@ impl Parser<'_> {
 }
 
 /// The selectors of a query; an empty (or blank) query has none.
-fn parse_list(text: &[u8]) -> Result<Vec<Selector>, String> {
+pub fn parse_list(text: &[u8]) -> Result<Vec<Selector>, String> {
     if text.iter().all(|byte| byte.is_ascii_whitespace()) {
         return Ok(Vec::new());
     }
@@ -658,59 +658,4 @@ fn selector(lua: &Lua, engine: &Engine, args: &crate::lua::Args) -> Result<Vec<u
         return crate::lua::raise_at_caller(format!("missing argument #2{to} (string expected)"));
     }
     crate::lua::raise_at_caller(format!("invalid argument #2{to} (string expected, got {})", crate::lua::typeof_value(engine, value)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(text: &str) -> Vec<Selector> {
-        parse_list(text.as_bytes()).unwrap()
-    }
-
-    fn error(text: &str) -> String {
-        parse_list(text.as_bytes()).err().unwrap()
-    }
-
-    /// The grammar and the messages Studio gave (an empty test place, 2026-10-23, a handler_order probe).
-    #[test]
-    fn parses_selectors_as_studio_does() {
-        let list = parse("Frame#Main>.Tagged[Visible = true], TextLabel:not(#Skip)");
-        assert_eq!(list.len(), 2);
-        assert_eq!(list[0].steps.len(), 2);
-        assert_eq!(list[0].steps[0].compound.classes, ["Frame"]);
-        assert_eq!(list[0].steps[0].compound.names, ["Main"]);
-        assert!(list[0].steps[1].child_only);
-        assert_eq!(list[0].steps[1].compound.tags, ["Tagged"]);
-        assert_eq!(list[0].steps[1].compound.properties, vec![("Visible".to_string(), false, Some("true".to_string()))]);
-        assert_eq!(list[1].steps[0].compound.not.len(), 1);
-        // spaces never make a step: "Model > Part" is a child step, "Part Part" one step with two classes
-        assert!(parse("A > B")[0].steps[1].child_only && parse("A  >  B")[0].steps[1].child_only && !parse("A >> B")[0].steps[1].child_only);
-        assert_eq!(parse("Part Part")[0].steps.len(), 1);
-        assert_eq!(parse("Model :has(> Part)")[0].steps[0].compound.has.len(), 1);
-        assert!(parse("").is_empty() && parse("  ").is_empty());
-        for (text, message) in [
-            ("*", "Expected at least one filter"),
-            (",Part", "Expected at least one filter"),
-            ("Part,,Part", "Expected at least one filter"),
-            ("Part >", "Expected at least one filter"),
-            ("Part >> >> Part", "Expected at least one filter"),
-            ("Part,", "Expected at least one combinator or a filter"),
-            ("Part:not(", "Expected at least one combinator or a filter"),
-            ("Part:not()", "Expected at least one filter"),
-            ("#", "Expected identifier for a name"),
-            (".", "Expected identifier for a tag name"),
-            (":", "Expected identifier for a pseudo-class name"),
-            ("Part:bad(1)", "Pseudo-class 'bad' filter is not supported"),
-            ("Part[", "Expected identifier for a property name"),
-            ("[Anchored]", "comparison operator expected after property name"),
-            ("Part[Anchored ~= true]", "comparison operator expected after property name"),
-            ("Part[Anchored == false]", "Expected a property value"),
-            ("Part[Name='P']", "Expected a property value"),
-            ("Part[Anchored = false", "Expected ']' to complete a property filter"),
-            ("Part)", "Unexpected trailing character: ')'"),
-        ] {
-            assert_eq!(error(text), message, "{text}");
-        }
-    }
 }

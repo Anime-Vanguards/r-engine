@@ -457,8 +457,8 @@ impl Measured {
         Measured { curve, lengths: std::cell::OnceCell::new() }
     }
 
-    #[cfg(test)]
-    pub(crate) fn of(curve: Curve) -> Measured {
+    #[doc(hidden)]
+    pub fn of(curve: Curve) -> Measured {
         Measured::new(curve)
     }
 

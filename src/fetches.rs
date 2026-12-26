@@ -62,13 +62,13 @@ pub(crate) type Prepare = Box<dyn FnOnce(&Path) + Send>;
 pub type Download = dyn Fn(&str, &Path) -> Result<(), String> + Send + Sync;
 
 #[derive(Default)]
-pub(crate) struct Fetches {
-    live: RefCell<Option<Live>>,
+pub struct Fetches {
+    pub live: RefCell<Option<Live>>,
 }
 
 impl crate::Extension for Fetches {}
 
-struct Live {
+pub struct Live {
     /// Downloads run beside the frames: from [`begin`] on
     begun: bool,
     /// The files a replayed run asked for and did not have (None: a run of its own)
@@ -79,9 +79,9 @@ struct Live {
     /// The files asked for since [`asked`] was last read
     asked: Vec<String>,
     /// A test's downloads, in the place of the host's
-    download: Option<Arc<Download>>,
+    pub download: Option<Arc<Download>>,
     /// The fetchers its downloads run on: the process's, or a test's own ([`tests::begin_for_test`])
-    fetchers: Arc<Fetchers>,
+    pub fetchers: Arc<Fetchers>,
 }
 
 enum Known {
@@ -328,7 +328,7 @@ struct Request {
 /// engines ([`process_fetchers`]); an engine under test has its own, so no test waits for another test's downloads (two tests
 /// whose downloads each waited until four of them ran at once shared the process's four fetchers and waited for good).
 #[derive(Default)]
-struct Fetchers {
+pub struct Fetchers {
     pool: Mutex<Pool>,
     /// A request was queued
     more: Condvar,
@@ -436,32 +436,4 @@ fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
 pub(crate) fn by_host(download: &Download, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
     std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
     download(uri, cached)
-}
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-
-    /// Live fetches whose downloads are `download`, on fetchers of the engine's own: tests run side by side in one process, and
-    /// one whose downloads are held must not hold another's
-    pub(crate) fn begin_for_test(engine: &Engine, mode: Mode, download: impl Fn(&str, &Path) -> Result<(), String> + Send + Sync + 'static) {
-        prepare(engine);
-        begin(engine, mode);
-        let mut slot = engine.extension::<Fetches>().unwrap().live.borrow_mut();
-        let live = slot.as_mut().unwrap();
-        live.download = Some(Arc::new(download));
-        live.fetchers = Arc::new(Fetchers::default());
-    }
-
-    /// Takes arrivals until `count` files arrived
-    pub(crate) fn take_all(engine: &Engine, count: usize) -> Vec<Arrival> {
-        let started = std::time::Instant::now();
-        let mut arrived = Vec::new();
-        while arrived.len() < count {
-            arrived.extend(take(engine));
-            assert!(started.elapsed() < Duration::from_secs(20), "{} of {count} files arrived", arrived.len());
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        arrived
-    }
 }

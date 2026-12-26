@@ -125,24 +125,22 @@ pub fn harness_module(module: &str) -> bool {
 /// user's): the harness's code is then r-engine's tool code too
 pub const TOOL_HARNESS_ENV: &str = "R_ENGINE_PROFILE_TOOL_HARNESS";
 
-#[cfg(test)]
+#[doc(hidden)]
 static TOOL_HARNESS_ENV_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
-#[cfg(test)]
 thread_local! {
     static TOOL_HARNESS_WRITE_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Reads [`TOOL_HARNESS_ENV`] without racing tests that temporarily set it.
 pub(crate) fn tool_harness_enabled() -> bool {
-    #[cfg(test)]
-    let _guard = (!TOOL_HARNESS_WRITE_HELD.with(std::cell::Cell::get)).then(|| TOOL_HARNESS_ENV_LOCK.read().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    let _guard = (crate::testing::on() && !TOOL_HARNESS_WRITE_HELD.with(std::cell::Cell::get)).then(|| TOOL_HARNESS_ENV_LOCK.read().unwrap_or_else(|poisoned| poisoned.into_inner()));
     std::env::var_os(TOOL_HARNESS_ENV).is_some_and(|value| value == "1")
 }
 
 /// Runs `body` with [`TOOL_HARNESS_ENV`] set to `"1"`, holding exclusive access over readers in tests.
-#[cfg(test)]
-pub(crate) fn with_tool_harness_env<R>(body: impl FnOnce() -> R) -> R {
+#[doc(hidden)]
+pub fn with_tool_harness_env<R>(body: impl FnOnce() -> R) -> R {
     struct Guard<'a> {
         _lock: std::sync::RwLockWriteGuard<'a, ()>,
     }
@@ -216,14 +214,14 @@ fn reported_phases(chosen: Option<&str>, phases: &[String]) -> Vec<u32> {
 }
 
 /// Names of functions by id: Luau functions, C functions and the engine's steps
-struct Names<'a> {
-    vm: Option<&'a vm::Results>,
-    steps: Vec<String>,
-    outside: Vec<String>,
+pub struct Names<'a> {
+    pub vm: Option<&'a vm::Results>,
+    pub steps: Vec<String>,
+    pub outside: Vec<String>,
     /// Each module's short name, qualified where two would share one
-    shorts: FxHashMap<String, String>,
+    pub shorts: FxHashMap<String, String>,
     /// Cached [`tool_harness_enabled`] value for this report write
-    tool_harness: bool,
+    pub tool_harness: bool,
 }
 
 impl Names<'_> {
@@ -389,7 +387,7 @@ struct Inlined {
 
 /// Per-line figures (a function's line)
 #[derive(Clone, Debug, Default)]
-struct LineFigures {
+pub struct LineFigures {
     insns: u64,
     /// The work of the line's own instructions, and of the C functions it called (their own: what a Luau function a C function
     /// called did is that function's lines'): the two are the line's self work, and every line's add up to the scripts' work
@@ -408,17 +406,17 @@ struct LineFigures {
     cold: f64,
     collector: f64,
     /// Its figures in each phase that ran it
-    phases: FxHashMap<u32, LinePhase>,
+    pub phases: FxHashMap<u32, LinePhase>,
 }
 
 /// A line's figures in one phase
 #[derive(Clone, Copy, Debug, Default)]
-struct LinePhase {
-    insns: u64,
-    work: f64,
-    c_work: f64,
-    cold: f64,
-    total_work: f64,
+pub struct LinePhase {
+    pub insns: u64,
+    pub work: f64,
+    pub c_work: f64,
+    pub cold: f64,
+    pub total_work: f64,
 }
 
 impl LinePhase {
@@ -430,7 +428,7 @@ impl LinePhase {
 
 impl LineFigures {
     /// The line's figures summed over the phases in `phases`
-    fn within(&self, phases: &[u32]) -> LinePhase {
+    pub fn within(&self, phases: &[u32]) -> LinePhase {
         let mut matched: Vec<(u32, &LinePhase)> = self
             .phases
             .iter()
@@ -816,7 +814,7 @@ fn add_time(model: &mut Model, stack: &[memory::Frame], cpu: f64, wall: f64) {
 thread_local! {
     /// What the clock multiplied script work by in the run being written (Scheduler::price_scale: a phone's factor, a timing check's):
     /// the profile's milliseconds are the clock's, the units os.clock advanced in
-    static SCALE: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+    pub static SCALE: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
 }
 
 /// The scale of the run being written
@@ -825,7 +823,7 @@ fn price_scale() -> f64 {
 }
 
 /// A row's code work on each side, in the run's device units.
-fn row_sides_ms(row: &Row) -> Option<(f64, f64)> {
+pub fn row_sides_ms(row: &Row) -> Option<(f64, f64)> {
     row.sides.map(|(game, harness)| (game * price_scale(), harness * price_scale()))
 }
 
@@ -840,7 +838,7 @@ fn add_sides(first: Option<(f64, f64)>, second: Option<(f64, f64)>) -> Option<(f
 // without building intermediate `serde_json::Value` trees.
 
 json_struct! {
-    struct EmptyObject {}
+    pub struct EmptyObject {}
 }
 
 json_struct! {
@@ -1395,7 +1393,8 @@ json_struct! {
 }
 
 json_struct! {
-    struct BuiltinNodeJson {
+    #[doc(hidden)]
+    pub struct BuiltinNodeJson {
         calls: u64,
         decline_charged_us: f64,
         declines: SortedMap<&'static str, u64>,
@@ -1408,7 +1407,8 @@ json_struct! {
 }
 
 json_struct! {
-    struct BuiltinSiteJson {
+    #[doc(hidden)]
+    pub struct BuiltinSiteJson {
         calls: u64,
         decline_charged_us: f64,
         declines: SortedMap<&'static str, u64>,
@@ -1431,7 +1431,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct BuiltinJson {
+    pub struct BuiltinJson {
         advice: SortedMap<&'static str, &'static str>,
         calls: u64,
         decline_charged_ns: Option<f64>,
@@ -1721,7 +1721,7 @@ json_struct! {
     }
 }
 
-enum TimelineAboutJson {
+pub enum TimelineAboutJson {
     Detailed {
         host_ms: &'static str,
         instances_in_datamodel: &'static str,
@@ -1750,7 +1750,7 @@ impl WriteJson for TimelineAboutJson {
     }
 }
 
-struct TimelineRow {
+pub struct TimelineRow {
     frame: u64,
     seconds: f64,
     phase: u32,
@@ -1805,7 +1805,7 @@ impl WriteJson for TimelineRow {
     }
 }
 
-struct CompactTimelineRow(u64, f64, u32, f64, u8, Option<f64>, Option<f64>, f64);
+pub struct CompactTimelineRow(u64, f64, u32, f64, u8, Option<f64>, Option<f64>, f64);
 
 impl WriteJson for CompactTimelineRow {
     #[inline(never)]
@@ -1823,7 +1823,7 @@ impl WriteJson for CompactTimelineRow {
     }
 }
 
-enum TimelineRowsJson {
+pub enum TimelineRowsJson {
     Detailed(Vec<TimelineRow>),
     Compact(Vec<CompactTimelineRow>),
 }
@@ -1838,7 +1838,7 @@ impl WriteJson for TimelineRowsJson {
     }
 }
 
-struct FunctionStatRow(i32, f64, u64, f64, u64);
+pub struct FunctionStatRow(i32, f64, u64, f64, u64);
 
 impl WriteJson for FunctionStatRow {
     #[inline(never)]
@@ -1853,7 +1853,7 @@ impl WriteJson for FunctionStatRow {
     }
 }
 
-struct NodeFrameRow {
+pub struct NodeFrameRow {
     index: usize,
     nodes: Vec<(usize, f64)>,
 }
@@ -1871,7 +1871,7 @@ impl WriteJson for NodeFrameRow {
     }
 }
 
-struct SiteFrameRow(usize, &'static str, i32, usize, usize, f64);
+pub struct SiteFrameRow(usize, &'static str, i32, usize, usize, f64);
 
 impl WriteJson for SiteFrameRow {
     #[inline(never)]
@@ -1887,7 +1887,7 @@ impl WriteJson for SiteFrameRow {
     }
 }
 
-struct IssueStatRow(String, u64, f64, u64, f64);
+pub struct IssueStatRow(String, u64, f64, u64, f64);
 
 impl WriteJson for IssueStatRow {
     #[inline(never)]
@@ -1902,7 +1902,7 @@ impl WriteJson for IssueStatRow {
     }
 }
 
-struct ReplacementFrameRow(usize, String, f64);
+pub struct ReplacementFrameRow(usize, String, f64);
 
 impl WriteJson for ReplacementFrameRow {
     #[inline(never)]
@@ -1915,7 +1915,7 @@ impl WriteJson for ReplacementFrameRow {
     }
 }
 
-struct FunctionContextRow {
+pub struct FunctionContextRow {
     function: i32,
     node: usize,
     ranges: Vec<(u64, u64)>,
@@ -1936,7 +1936,7 @@ impl WriteJson for FunctionContextRow {
 }
 
 json_struct! {
-    struct TimelineJson {
+    pub struct TimelineJson {
         about: TimelineAboutJson,
         columns: &'static [&'static str],
         #[skip_none]
@@ -2050,14 +2050,14 @@ impl WriteJson for CpuSectionJson<'_> {
 }
 
 json_struct! {
-    struct FoldedLeftOutJson {
+    pub struct FoldedLeftOutJson {
         stacks: usize,
         sum: i64,
     }
 }
 
 json_struct! {
-    struct CounterAttributionJson {
+    pub struct CounterAttributionJson {
         calls: usize,
         calls_booked_to_callers: usize,
         folded_left_out: SortedMap<String, FoldedLeftOutJson>,
@@ -2075,7 +2075,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterRunJson {
+    pub struct CounterRunJson {
         counts: SortedMap<String, i64>,
         rates: SortedMap<&'static str, f64>,
         seconds: f64,
@@ -2083,7 +2083,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterReadingsJson {
+    pub struct CounterReadingsJson {
         calls: usize,
         count: usize,
         matched: usize,
@@ -2094,7 +2094,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterTraceJson {
+    pub struct CounterTraceJson {
         lost_buffers: u32,
         lost_events: u32,
         switches: u64,
@@ -2103,7 +2103,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterThreadJson<'a> {
+    pub struct CounterThreadJson<'a> {
         counts: SortedMap<String, i64>,
         id: u32,
         name: Option<&'a str>,
@@ -2113,14 +2113,14 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterPhaseJson {
+    pub struct CounterPhaseJson {
         counts: SortedMap<String, i64>,
         phase: String,
         rates: SortedMap<&'static str, f64>,
     }
 }
 
-struct CounterFrameRow {
+pub struct CounterFrameRow {
     frame: u64,
     phase: u32,
     host_ms: f64,
@@ -2146,14 +2146,14 @@ impl WriteJson for CounterFrameRow {
 }
 
 json_struct! {
-    struct CounterFramesJson {
+    pub struct CounterFramesJson {
         columns: Vec<String>,
         rows: Vec<CounterFrameRow>,
     }
 }
 
 json_struct! {
-    struct CounterFunctionJson {
+    pub struct CounterFunctionJson {
         id: i32,
         key: String,
         kind: &'static str,
@@ -2169,7 +2169,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CounterLineJson {
+    pub struct CounterLineJson {
         calls: bool,
         function: i32,
         line: i32,
@@ -2183,7 +2183,7 @@ json_struct! {
 }
 
 json_struct! {
-    struct CountersJson<'a> {
+    pub struct CountersJson<'a> {
         about: Vec<Option<&'static str>>,
         amd: Vec<Option<&'static str>>,
         #[skip_none]
@@ -2340,7 +2340,7 @@ const DETAILED_TIMELINE_COLUMNS: &[&str] = &[
     "frame", "seconds", "phase", "host_ms", "work_ms", "instructions", "heap_bytes", "allocated_bytes", "allocations", "gc_steps", "gc_ms", "gc_freed", "instances_in_datamodel", "instances_outside", "instances_destroyed", "connections", "threads_made", "cycles", "part", "game_ms", "harness_ms", "collector_ms",
 ];
 
-const COMPACT_TIMELINE_COLUMNS: &[&str] = &["frame", "seconds", "phase", "work_ms", "part", "game_ms", "harness_ms", "collector_ms"];
+pub const COMPACT_TIMELINE_COLUMNS: &[&str] = &["frame", "seconds", "phase", "work_ms", "part", "game_ms", "harness_ms", "collector_ms"];
 
 /// A timeline row as profile.json stores it, its values in the order of the timeline's `columns`. `host`: the frame's host time
 /// (ms) and cycles
@@ -2388,7 +2388,7 @@ fn compact_timeline_row(row: &Row) -> CompactTimelineRow {
 }
 
 /// Milliseconds of the work clock as the run's clock ran (`seconds` at desktop prices times the run's scale)
-fn ms(seconds: f64) -> f64 {
+pub fn ms(seconds: f64) -> f64 {
     seconds * 1e3 * price_scale()
 }
 
@@ -4759,21 +4759,21 @@ fn payers_json(names: &Names, payers: &[vm::Payer]) -> Vec<ColdPayerJson> {
 }
 
 /// A row of the summary's table of cold charges by object
-struct ColdRow {
-    cost: f64,
-    kind: String,
-    name: String,
-    charges: u64,
+pub struct ColdRow {
+    pub cost: f64,
+    pub kind: String,
+    pub name: String,
+    pub charges: u64,
     /// Charges in frames where other code touched the object too
-    shared: u64,
+    pub shared: u64,
     /// The line that paid most
-    first_payer: String,
+    pub first_payer: String,
 }
 
 /// The rows' total cost, then the rows sorted for display: the dearest first, ties by kind and name. The total is added in the
 /// order the rows were listed in, before the sort: profile.json keeps this sum unrounded, and a sum in display order can
 /// differ from it in its last bits.
-fn sum_then_sort_cold_rows(rows: &mut [ColdRow]) -> f64 {
+pub fn sum_then_sort_cold_rows(rows: &mut [ColdRow]) -> f64 {
     let total = rows.iter().map(|row| row.cost).sum();
     crate::sort::by(rows, |a, b| b.cost.total_cmp(&a.cost).then(a.kind.cmp(&b.kind)).then(a.name.cmp(&b.name)));
     total
@@ -5056,7 +5056,7 @@ fn compact_signed(value: f64) -> String {
 /// one (an estimate where calls were sampled; a stack whose estimate falls below zero cannot be in a folded file, so
 /// the summary lists those and profile.json says what the folded files left out)
 #[inline(never)]
-fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &mut String, folded: &mut Vec<(String, Vec<(String, u64)>)>) -> CountersJson<'a> {
+pub fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &mut String, folded: &mut Vec<(String, Vec<(String, u64)>)>) -> CountersJson<'a> {
     use hw::{Figures, counters as known};
     let n = hw.names.len();
     let whole = |value: f64| -> i64 { value.round() as i64 };
@@ -5460,7 +5460,7 @@ fn code_hash_tables() -> &'static CodeHashTables {
 /// predicts (the VM patches it into the instruction's C field), and the loader's GETUDATAKS / SETUDATAKS / NAMECALLUDATA
 /// forms, which read as the GETTABLEKS / SETTABLEKS / NAMECALL they stand for (the profile writes the plain form once a
 /// site runs). A second word (an aux) is hashed as it is. Line numbers live outside the code, so a move changes nothing
-fn code_hash(function: &vm::Function) -> Option<String> {
+pub fn code_hash(function: &vm::Function) -> Option<String> {
     if function.code.is_empty() {
         return None;
     }
@@ -5623,7 +5623,7 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// The work a source edit adds that the VM's fast-path counterfactual does not hold. Explicit optional arguments change
 /// setup and prototype size outside the builtin itself. The rule for pricing them is kept here, in one place.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct FixWork {
+pub struct FixWork {
     /// The warm instructions the edit adds to every declined call, in seconds over all the calls
     pub instructions: f64,
     /// The cold instructions the edit adds, in seconds; unknown when the replacement's executed PCs are unavailable
@@ -5638,7 +5638,7 @@ fn interpreted_op_ns(opcode_name: &str) -> f64 {
 
 /// What advising explicit arguments adds to a builtin's call, or None when the advice has no measured cost
 /// (`name` is the builtin and `op` the opcode of the call site)
-pub(super) fn builtin_extra_work(name: &str, op: u8, declined_calls: u64) -> Option<FixWork> {
+pub fn builtin_extra_work(name: &str, op: u8, declined_calls: u64) -> Option<FixWork> {
     if declined_calls == 0 {
         return Some(FixWork { instructions: 0.0, cold: Some(0.0) });
     }
@@ -5801,7 +5801,7 @@ fn function_contexts(vm_results: &vm::Results, rows: &[Row], scope: &[u32], cold
 /// counterfactual. The prototype cost belongs to the site as a whole: dividing it between callers would turn an exact
 /// overlap into an estimate.
 #[inline(never)]
-fn price_builtin_fixes(vm_results: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, builtins: &mut Option<Option<Vec<BuiltinJson>>>, timeline: &mut Option<TimelineJson>) {
+pub fn price_builtin_fixes(vm_results: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, builtins: &mut Option<Option<Vec<BuiltinJson>>>, timeline: &mut Option<TimelineJson>) {
     let active_frames = active_frames_by_function(timeline.as_ref());
     let whole = whole_frame_work(rows);
     let heavy_from_ms = frame_budget_ms(fps) * HEAVY_FRAME_SHARE;
@@ -5866,7 +5866,7 @@ type FrameSides = (f64, f64);
 /// phases, before the timeline drops detail, so what the viewer lists and how severe it grades never depends on which
 /// frames the timeline happened to keep.
 #[inline(never)]
-fn write_issue_summaries(vm: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, timeline: &mut Option<TimelineJson>) {
+pub fn write_issue_summaries(vm: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, timeline: &mut Option<TimelineJson>) {
     let Some(timeline) = timeline.as_mut() else {
         return;
     };
@@ -6050,7 +6050,7 @@ struct FunctionFrames {
 /// whole frames. Retention is by frame, never by part or by a function's mean, so a phase mark cannot hide an event.
 /// Returns the function summaries, the heavy frames' node work and their sites' savings, as the profile stores them.
 #[inline(never)]
-fn frame_evidence(rows: &[Row], scope: &[u32], fps: f64) -> (Vec<FunctionStatRow>, Vec<NodeFrameRow>, Vec<SiteFrameRow>) {
+pub fn frame_evidence(rows: &[Row], scope: &[u32], fps: f64) -> (Vec<FunctionStatRow>, Vec<NodeFrameRow>, Vec<SiteFrameRow>) {
     let whole = whole_frame_work(rows);
     let mut by_function: FxHashMap<i32, FunctionFrames> = FxHashMap::default();
     for row in rows.iter().filter(|row| scope.contains(&row.phase)) {
@@ -6100,380 +6100,4 @@ pub fn html(profile_json: &str) -> String {
     // (`</` cannot end the script element the data sits in)
     let data = profile_json.replace("</", "<\\/");
     TEMPLATE.replacen("/*PROFILE_DATA*/null", &data, 1)
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn op(name: &str) -> u32 {
-        vm::OPCODES.iter().position(|op| *op == name).unwrap() as u32
-    }
-
-    /// A function's code hash stays as compiled whatever a run made of it: the slot a GETTABLEKS predicts (its C byte,
-    /// which the VM patches) and the loader's GETUDATAKS form hash as the plain instruction; its lines, which a move
-    /// changes, are not in it; a changed operand is
-    #[test]
-    fn a_code_hash_ignores_what_a_run_patches_and_where_the_function_lies() {
-        let function = |words: Vec<u32>, line: i32| vm::Function { code: words, line, lines: vec![line; 4], ..vm::Function::default() };
-        // GETTABLEKS A=1 B=0 C=slot, aux 7; then RETURN
-        let get = |opcode: u32, slot: u32| (slot << 24) | (1 << 8) | opcode;
-        let ret = op("RETURN") | (1 << 16);
-        let loaded = code_hash(&function(vec![get(op("GETTABLEKS"), 0), 7, ret], 10)).unwrap();
-        assert_eq!(code_hash(&function(vec![get(op("GETTABLEKS"), 5), 7, ret], 10)).unwrap(), loaded, "a predicted slot");
-        assert_eq!(code_hash(&function(vec![get(op("GETUDATAKS"), 3), 7, ret], 10)).unwrap(), loaded, "the loader's form");
-        assert_eq!(code_hash(&function(vec![get(op("GETTABLEKS"), 0), 7, ret], 13)).unwrap(), loaded, "moved three lines");
-        assert_ne!(code_hash(&function(vec![get(op("GETTABLEKS"), 0), 8, ret], 10)).unwrap(), loaded, "another key");
-        assert!(code_hash(&vm::Function::default()).is_none());
-    }
-
-    #[test]
-    fn cold_object_total_keeps_listing_order_before_display_sort() {
-        let smallest = 200e-9;
-        let largest = 2500e-9;
-        let middle = 1400e-9;
-        let mut rows = Vec::new();
-        for cost in [smallest, largest, middle] {
-            rows.push(ColdRow {
-                cost,
-                kind: "table".into(),
-                name: String::new(),
-                charges: 1,
-                shared: 0,
-                first_payer: String::new(),
-            });
-        }
-        let total = sum_then_sort_cold_rows(&mut rows);
-        // Added in the order listed (200, 2500, 1400 ns), the three come to exactly this double
-        let expected_total_ms = 0.0041f64;
-        assert_eq!(ms(total).to_bits(), expected_total_ms.to_bits());
-        assert_eq!(rows[0].cost, largest);
-        assert_eq!(rows[1].cost, middle);
-        assert_eq!(rows[2].cost, smallest);
-    }
-
-    /// A hardware-counter profile cut short by the service's slice limit says so, with the seconds captured, in its
-    /// summary and in profile.json
-    #[test]
-    fn a_cut_short_counter_profile_warns_in_its_summary_and_json() {
-        let config = Config::new(super::super::Kinds::HW, std::path::PathBuf::new());
-        let run = Run::default();
-        let collector = memory::Collector::default();
-        let cpu = cpu::Report::default();
-        let sources = FxHashMap::default();
-        let hw = hw::Report { names: vec!["cycles".into()], cut_short: Some(12.345), ..Default::default() };
-        let input = Input {
-            config: &config,
-            run: &run,
-            elapsed: 0.0,
-            vm: None,
-            attribution: None,
-            allocations: None,
-            time: None,
-            phases: &[],
-            marks: &[],
-            rows: &[],
-            snapshots: &[],
-            collector: &collector,
-            caches: &[],
-            facts: super::super::caches::Facts::default(),
-            cpu: &cpu,
-            cpu_frames: &[],
-            hw: Some(&hw),
-            sources: &sources,
-            end_work: 0.0,
-            end: None,
-            boundary: None,
-            phase_timing: None,
-            phase_tree: None,
-            warnings: &[],
-            price_scale: 1.0,
-            device: "desktop",
-        };
-        let names = Names { vm: None, steps: Vec::new(), outside: Vec::new(), shorts: FxHashMap::default(), tool_harness: false };
-        let mut summary = String::new();
-        let report = counters(&input, &hw, &names, &mut summary, &mut Vec::new());
-        let json: Json = serde_json::from_str(&JsonWriter::to_string(&report)).unwrap();
-        assert_eq!(json["cut_short"], json!(12.345));
-        assert!(summary.contains("WARNING: hardware-counter profile CUT SHORT after 12.345 s"), "{summary}");
-    }
-}
-
-#[cfg(test)]
-mod frame_tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn to_json<T: WriteJson>(value: &T) -> Json {
-        let text = JsonWriter::to_string(value);
-        let parsed: Json = serde_json::from_str(&text).unwrap();
-        assert_eq!(serde_json::to_string(&parsed).unwrap(), text, "serialized keys must be ASCII-sorted");
-        parsed
-    }
-
-    fn empty_timeline() -> Option<TimelineJson> {
-        Some(TimelineJson {
-            about: TimelineAboutJson::Compact { work_ms: "" },
-            columns: COMPACT_TIMELINE_COLUMNS,
-            function_contexts: None,
-            function_stats: None,
-            issue_stats: None,
-            node_frames: None,
-            replacement_frames: None,
-            rows: TimelineRowsJson::Compact(Vec::new()),
-            site_frames: None,
-        })
-    }
-
-    #[test]
-    fn issue_summaries_keep_small_sort_peaks_across_unrelated_retention_changes() {
-        let mut vm = vm::Results { functions: vec![vm::Function::default(); 8], cfunctions: vec!["table.sort".into()], ..Default::default() };
-        vm.functions[7].lines = vec![12];
-        vm.nodes = vec![
-            vm::Node { parent: -1, function: -1, ..Default::default() },
-            vm::Node { parent: 0, function: 7, ..Default::default() },
-            vm::Node { parent: 1, function: -2, callpc: 0, ..Default::default() },
-        ];
-        for other in [7.063333, 7.063343, 20.0] {
-            let mut event = row(30, 1, 1.27 + other);
-            event.functions = vec![(7, 1.27, false), (6, other, false)];
-            event.nodes = vec![(2, 1.27)];
-            let mut timeline = empty_timeline();
-            write_issue_summaries(&vm, &[event], &[1], 60.0, &mut timeline);
-            let timeline_json = to_json(&timeline.unwrap());
-            let sort = timeline_json["issue_stats"].as_array().unwrap().iter().find(|stat| stat[0] == "sort:7:12").unwrap();
-            assert_eq!(sort[1], 1);
-            assert_eq!(sort[2], 1270.0);
-            assert_eq!(sort[3], 30);
-            assert_eq!(sort[4], if other == 20.0 { 1270.0 } else { 0.0 });
-        }
-    }
-
-    /// A row of one frame's work in one phase, all of it in function 7 under call-tree node 3
-    fn row(frame: u64, phase: u32, ms: f64) -> Row {
-        Row { frame, phase, work_ms: ms, sides: Some((ms, 0.0)), functions: vec![(7, ms, false)], nodes: vec![(3, ms)], ..Row::default() }
-    }
-
-    /// The `function_stats` row of a function: [function, total us, active frames, largest frame us, that frame]
-    fn stats_row(function: i32, total_ms: f64, active_frames: u64, largest_ms: f64, frame: u64) -> Json {
-        json!([function, total_ms * 1000.0, active_frames, largest_ms * 1000.0, frame])
-    }
-
-    #[test]
-    fn summaries_retain_the_120_fps_event_and_combine_phase_parts() {
-        // an event of 0.3 ms at 120 fps (an 8.3 ms frame): too small to keep node detail, so only its summary is kept
-        let event_ms = 0.30094479;
-        let rows = vec![row(30, 1, event_ms)];
-        let (stats, nodes, _) = frame_evidence(&rows, &[1], 120.0);
-        assert_eq!(to_json(&stats), json!([stats_row(7, event_ms, 1, event_ms, 30)]));
-        assert_eq!(to_json(&nodes), json!([]));
-
-        // a frame a phase mark split in two: its parts are one active frame, and their work adds up
-        let first_part_ms = 0.30365224;
-        let second_part_ms = 0.30094479;
-        let rows = vec![row(120, 1, first_part_ms), row(120, 2, second_part_ms)];
-        let (stats, nodes, _) = frame_evidence(&rows, &[1, 2], 60.0);
-        let stats = to_json(&stats);
-        let whole_frame_us = (first_part_ms + second_part_ms) * 1000.0;
-        assert_eq!(stats[0][2], 1);
-        assert!((stats[0][1].as_f64().unwrap() - whole_frame_us).abs() < 1e-9);
-        assert!((stats[0][3].as_f64().unwrap() - whole_frame_us).abs() < 1e-9);
-        assert_eq!(stats[0][4], 120);
-        assert_eq!(to_json(&nodes), json!([]));
-    }
-
-    #[test]
-    fn heavy_frames_keep_every_node_and_every_phase_part_at_the_recorded_fps() {
-        // A frame is heavy from half the frame budget: 8.3 ms at 60 fps, 4.2 ms at 120 fps. Frame 2 is two parts of 4.2 ms,
-        // which together are heavy at both rates. Frame 1's 5 ms is heavy only at 120 fps.
-        let rows = vec![row(1, 1, 5.0), row(2, 1, 4.2), row(2, 2, 4.2)];
-        // (a heavy row lists its index, then each node and its work in us)
-        let (_, at_sixty, _) = frame_evidence(&rows, &[1, 2], 60.0);
-        assert_eq!(to_json(&at_sixty), json!([[1, 3, 4200.0], [2, 3, 4200.0]]));
-        let (_, at_one_twenty, _) = frame_evidence(&rows, &[1, 2], 120.0);
-        assert_eq!(to_json(&at_one_twenty), json!([[0, 3, 5000.0], [1, 3, 4200.0], [2, 3, 4200.0]]));
-    }
-
-    #[test]
-    fn heavy_frames_keep_the_sites_net_work_beside_their_context_nodes() {
-        let mut heavy = row(60, 1, 30.0);
-        let saving_ms = 20.0;
-        heavy.sites.push(super::super::SiteWork { kind: "builtin", function: 7, pc: 12, node: 3, saving_ms });
-        let (_, _, sites) = frame_evidence(&[heavy], &[1], 60.0);
-        assert_eq!(to_json(&sites), json!([[0, "builtin", 7, 12, 3, saving_ms * 1000.0]]));
-    }
-
-    #[test]
-    fn frame_evidence_and_issue_peaks_use_the_devices_units() {
-        // (a device scale other than 1, as a timing check's clock factor gives the clock)
-        let scale = 2.5;
-        let desktop_scale = SCALE.with(|value| value.replace(scale));
-        // Frame 1 is two parts of 2 ms, frame 2 one part of 2 ms. A cache site saved 0.8 ms in frame 1's first part.
-        let mut rows = vec![row(1, 1, 2.0), row(1, 2, 2.0), row(2, 1, 2.0)];
-        rows[0].sites.push(super::super::SiteWork { kind: "cache", function: 7, pc: 12, node: 3, saving_ms: 0.8 });
-        let scope = [1, 2];
-        let fps = 60.0;
-
-        // Frame 1 is heavy at that scale (4 ms desktop is over half of 16.7 ms once scaled); frame 2 is below half its budget.
-        let (stats, nodes, sites) = frame_evidence(&rows, &scope, fps);
-        let function_us = 6_000.0 * scale;
-        let largest_frame_us = 4_000.0 * scale;
-        let part_us = 2_000.0 * scale;
-        let site_saving_us = 800.0 * scale;
-        assert_eq!(to_json(&stats), json!([[7, function_us, 2, largest_frame_us, 1]]));
-        assert_eq!(to_json(&nodes), json!([[0, 3, part_us], [1, 3, part_us]]));
-        assert_eq!(to_json(&sites), json!([[0, "cache", 7, 12, 3, site_saving_us]]));
-
-        let mut timeline = empty_timeline();
-        write_issue_summaries(&vm::Results::default(), &rows, &scope, fps, &mut timeline);
-        let timeline_json = to_json(&timeline.unwrap());
-        let issue_stats = timeline_json["issue_stats"].as_array().unwrap();
-        let function_issue = issue_stats.iter().find(|stat| stat[0] == "function:7").unwrap();
-        assert_eq!(function_issue, &json!(["function:7", 2, largest_frame_us, 1, 0.0]));
-        assert_eq!(row_sides_ms(&rows[0]), Some((2.0 * scale, 0.0)));
-        SCALE.with(|value| value.set(desktop_scale));
-    }
-
-    #[test]
-    fn substring_replacement_prices_the_added_argument_instructions() {
-        let op = |name: &str| vm::OPCODES.iter().position(|candidate| *candidate == name).unwrap() as u8;
-        let declined_calls = 600_000;
-        let extra = |builtin: &str, opcode: &str| builtin_extra_work(builtin, op(opcode), declined_calls).unwrap();
-        // `string.sub(s, 2)` gains an explicit end, one LENGTH instruction in each call, and a LOADN more where the start is
-        // a constant
-        assert!((extra("string.sub", "FASTCALL2K").instructions - 0.001758).abs() < 1e-12);
-        assert!((extra("string.sub", "FASTCALL2").instructions - 0.001470).abs() < 1e-12);
-        // `string.byte(s)` gains an explicit index: no nominal added warm instruction in a call
-        assert_eq!(extra("string.byte", "FASTCALL1").instructions, 0.0);
-        // Added words do not establish the replacement's executed instructions, even with an active-frame count.
-        assert_eq!(extra("string.sub", "FASTCALL2K").cold, None);
-        assert_eq!(extra("string.byte", "FASTCALL1").cold, None);
-        // a call shape the rewrite does not apply to has no measured cost
-        assert!(builtin_extra_work("string.sub", op("FASTCALL"), 1).is_none());
-    }
-
-    #[test]
-    fn builtin_setup_needs_the_replacements_executed_instructions_for_cold_work() {
-        let op = vm::OPCODES.iter().position(|name| *name == "FASTCALL2K").unwrap() as u32;
-        let function = 7;
-        let line = 12;
-        let first_context_node = 3;
-        let second_context_node = 5;
-        let mut vm_results = vm::Results { functions: vec![vm::Function::default(); 8], ..vm::Results::default() };
-        let builtin = (0..256).find(|id| vm::builtin_name(*id) == Some("string.sub")).unwrap() as u32;
-        // (two string.sub calls in the function, each a FASTCALL2K and its argument word, on the same source line)
-        let code = op | (builtin << 8);
-        vm_results.functions[function].code = vec![code, 0, code, 0];
-        vm_results.functions[function].lines = vec![line; 4];
-        vm_results.nodes = vec![vm::Node::default(); 6];
-        vm_results.nodes[first_context_node].function = function as i32;
-        vm_results.nodes[second_context_node].function = function as i32;
-        // Frame 1 is heavy and has two parts, one in each phase; the function runs in both, under the first node and under
-        // the second. It runs in frame 2 as well (under the first node), which is light. Frame 3 is a phase outside the
-        // report.
-        let mut parts = vec![row(1, 1, 10.0), row(1, 2, 10.0), row(2, 1, 1.0), row(3, 9, 12.0)];
-        parts[1].nodes = vec![(second_context_node, 10.0)];
-        let (stats, _, _) = frame_evidence(&parts, &[1, 2], 60.0);
-        let mut timeline = empty_timeline();
-        timeline.as_mut().unwrap().function_stats = Some(stats);
-        let mut builtins = Some(Some(vec![BuiltinJson {
-            advice: SortedMap::new(),
-            calls: 1000,
-            decline_charged_ns: None,
-            decline_charged_us: 30.0,
-            decline_charged_us_per_frame: 0.0,
-            declines: SortedMap::from([("args", 1000)]),
-            fast: 0,
-            fast_equivalent_ns: None,
-            fast_equivalent_us: 5.0,
-            fast_equivalent_us_per_frame: 0.0,
-            id: builtin as i32,
-            name: "string.sub".into(),
-            sites: vec![BuiltinSiteJson {
-                calls: 1000,
-                decline_charged_us: 30.0,
-                declines: SortedMap::from([("args", 1000)]),
-                fallback_end_pc: None,
-                fast: 0,
-                fast_equivalent_us: 5.0,
-                fix_cold_us: None,
-                fix_cost_exact: None,
-                fix_instructions_us: None,
-                fix_unpriced: None,
-                function: function as i32,
-                line,
-                nodes: Some(vec![
-                    BuiltinNodeJson { calls: 600, decline_charged_us: 10.0, declines: SortedMap::from([("args", 600)]), fast: 0, fast_equivalent_us: 2.0, fix_instructions_us: None, node: first_context_node as i32 },
-                    BuiltinNodeJson { calls: 400, decline_charged_us: 20.0, declines: SortedMap::from([("args", 400)]), fast: 0, fast_equivalent_us: 3.0, fix_instructions_us: None, node: second_context_node as i32 },
-                ]),
-                pc: 0,
-            }],
-        }]));
-        price_builtin_fixes(&vm_results, &parts, &[1, 2], 60.0, &mut builtins, &mut timeline);
-        let builtins_json = to_json(&builtins.unwrap().unwrap());
-        let timeline_json = to_json(&timeline.unwrap());
-        let site = &builtins_json[0]["sites"][0];
-        // 1000 declined calls at the warm cost of a LENGTH and a LOADN each
-        assert!((site["fix_instructions_us"].as_f64().unwrap() - 2.93).abs() < 1e-12);
-        // Neither dead compiled copies nor the prototype's active frames establish which replacement PCs would run.
-        assert_eq!(site["fix_cold_us"], Json::Null);
-        assert!(site["fix_unpriced"].as_str().unwrap().contains("executed instructions"));
-        assert_eq!(site["fast_equivalent_us"], 5.0);
-        assert_eq!(site["nodes"][0]["fast_equivalent_us"], 2.0);
-        // (a context is [function, node, first frame, last frame]: the frames the node ran in, in the reported phases)
-        assert_eq!(timeline_json["function_contexts"], json!([]));
-        assert_eq!(timeline_json["replacement_frames"], json!([]));
-    }
-
-    #[test]
-    fn line_figures_within_sums_phases_in_ascending_id_order() {
-        let mut line = LineFigures::default();
-        for (phase, value) in [(0u32, 0.2_f64), (1, 0.1), (2, 0.3)] {
-            line.phases.insert(phase, LinePhase { insns: 1, work: value, c_work: value, cold: value, total_work: value });
-        }
-        let expected = ((0.2_f64 + 0.1) + 0.3).to_bits();
-        let summed = line.within(&[0, 1, 2]);
-        assert_eq!(summed.work.to_bits(), expected);
-        assert_eq!(summed.c_work.to_bits(), expected);
-        assert_eq!(summed.cold.to_bits(), expected);
-        assert_eq!(summed.total_work.to_bits(), expected);
-
-        let mut line2 = LineFigures::default();
-        for (phase, value) in [(0u32, 0.1_f64), (1, 0.2), (2, 0.3)] {
-            line2.phases.insert(phase, LinePhase { insns: 1, work: value, c_work: value, cold: value, total_work: value });
-        }
-        let expected2 = ((0.1_f64 + 0.2) + 0.3).to_bits();
-        let summed2 = line2.within(&[0, 1, 2]);
-        assert_eq!(summed2.work.to_bits(), expected2);
-        assert_eq!(summed2.c_work.to_bits(), expected2);
-        assert_eq!(summed2.cold.to_bits(), expected2);
-        assert_eq!(summed2.total_work.to_bits(), expected2);
-    }
-
-    #[test]
-    fn write_issue_summaries_sums_frame_work_in_ascending_frame_order() {
-        // Ascending frame order (0, 1, 2) sums game = (0.2 + 0.1) + 0.3 = 0.6000000000000001,
-        // crossing >= 0.01 * (game + harness) when harness = 59.4_f64.next_up() so the harness is
-        // separated and frame 0 (0.2 ms game) is not a hitch. Hash iteration order (0, 2, 1) sums
-        // (0.2 + 0.3) + 0.1 = 0.6 < 0.01 * (game + harness), merging harness work into frame 0
-        // (59.6 ms > 16.67 ms budget) and falsely reporting a 200 us hitch peak.
-        let harness = f64::from_bits(0x404d_b333_3333_3334);
-        let mut r0 = row(0, 1, 0.2);
-        r0.sides = Some((0.2, harness));
-        let mut r1 = row(1, 1, 0.1);
-        r1.sides = Some((0.1, 0.0));
-        let mut r2 = row(2, 1, 0.3);
-        r2.sides = Some((0.3, 0.0));
-        let rows = [r0, r1, r2];
-
-        let mut timeline = empty_timeline();
-        write_issue_summaries(&vm::Results::default(), &rows, &[1], 60.0, &mut timeline);
-        let timeline_json = to_json(&timeline.unwrap());
-        let issue_stats = timeline_json["issue_stats"].as_array().unwrap();
-        let function_issue = issue_stats.iter().find(|stat| stat[0] == "function:7").unwrap();
-        assert_eq!(function_issue[4], json!(0.0), "ascending frame sum separates harness work: {function_issue}");
-    }
 }

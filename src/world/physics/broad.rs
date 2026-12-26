@@ -3,7 +3,7 @@ use glam::Vec3;
 use super::{body::{Bodies, BodyId, Collider, FloorGeometry}, collide::Pose, events::Exclusions, parallel, sleep::Sleep};
 
 #[derive(Clone, Copy, Default, PartialEq)]
-pub(super) struct Bounds { pub lo: Vec3, pub hi: Vec3 }
+pub struct Bounds { pub lo: Vec3, pub hi: Vec3 }
 
 impl Bounds {
     /// Whether no two regions overlap, but for the pairs that `apart` says cannot meet.
@@ -65,7 +65,7 @@ impl Bounds {
     fn area(self) -> f32 { let d = self.hi - self.lo; d.x * d.y + d.x * d.z + d.y * d.z }
     pub fn join(self, other: Self) -> Self { Self { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) } }
     pub fn meets(self, b: Self) -> bool { self.overlaps(b) }
-    fn overlaps(self, b: Self) -> bool { self.lo.cmple(b.hi).all() && b.lo.cmple(self.hi).all() }
+    pub fn overlaps(self, b: Self) -> bool { self.lo.cmple(b.hi).all() && b.lo.cmple(self.hi).all() }
     fn contains(self, b: Self) -> bool { self.lo.cmple(b.lo).all() && self.hi.cmpge(b.hi).all() }
 
     pub fn of_collider(shape: &Collider) -> Self { Self::of(shape) }
@@ -90,7 +90,7 @@ impl Bounds {
         bounds.finite().then_some(bounds)
     }
 
-    fn swept(self, moved: Vec3, pad: f32) -> Self {
+    pub fn swept(self, moved: Vec3, pad: f32) -> Self {
         let pad = Vec3::splat(pad);
         Self { lo: self.lo + moved.min(Vec3::ZERO) - pad, hi: self.hi + moved.max(Vec3::ZERO) + pad }
     }
@@ -102,12 +102,12 @@ struct Proxy { slot: usize, bounds: Bounds }
 const NONE: usize = usize::MAX;
 
 #[derive(Clone, Copy)]
-struct Node {
+pub struct Node {
     bounds: Bounds,
     parent: usize,
     left: usize,
     right: usize,
-    height: u32,
+    pub height: u32,
 }
 
 impl Node {
@@ -116,9 +116,9 @@ impl Node {
     }
 }
 
-struct Tree {
-    nodes: Vec<Node>,
-    root: usize,
+pub struct Tree {
+    pub nodes: Vec<Node>,
+    pub root: usize,
     leaves: Vec<usize>,
     spare: Vec<usize>,
 }
@@ -238,7 +238,7 @@ impl Tree {
         self.refit(p.parent);
     }
 
-    fn set(&mut self, slot: usize, bounds: Bounds) {
+    pub fn set(&mut self, slot: usize, bounds: Bounds) {
         let leaf = self.leaves.get(slot).copied().unwrap_or(NONE);
         if leaf == NONE {
             let leaf = self.allocate(Node::leaf(slot, bounds));
@@ -257,13 +257,13 @@ impl Tree {
         }
     }
 
-    fn remove(&mut self, slot: usize) {
+    pub fn remove(&mut self, slot: usize) {
         let Some(entry) = self.leaves.get_mut(slot) else { return };
         let leaf = std::mem::replace(entry, NONE);
         if leaf != NONE { self.detach(leaf); self.spare.push(leaf); }
     }
 
-    fn overlaps(&self, bounds: Bounds, mut found: impl FnMut(usize)) {
+    pub fn overlaps(&self, bounds: Bounds, mut found: impl FnMut(usize)) {
         if self.root != NONE { self.query(self.root, bounds, &mut found); }
     }
 
@@ -276,7 +276,7 @@ impl Tree {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Pair(pub usize, pub usize);
+pub struct Pair(pub usize, pub usize);
 
 impl Pair {
     pub(super) fn touch_order(self, bodies: &Bodies) -> [&Collider; 2] {
@@ -303,8 +303,8 @@ struct BroadChunk {
 }
 
 #[derive(Default)]
-pub(super) struct Broad {
-    pub(super) pivots: super::constraints::PivotPairs,
+pub struct Broad {
+    pub pivots: super::constraints::PivotPairs,
     pub exclusions: Exclusions,
     fixed: Tree,
     resting: Tree,
@@ -315,8 +315,8 @@ pub(super) struct Broad {
     epoch: u64,
     scratch: Vec<Proxy>,
     chunks: Vec<BroadChunk>,
-    #[cfg(test)]
-    pub(super) last_chunks: usize,
+    #[doc(hidden)]
+    pub last_chunks: usize,
     pub pairs: Vec<Pair>,
     /// Solid pairs between the two parts of an enabled pivot. They get no contact rows and no Touched, but their
     /// overlap still counts where a contact pair's would: the stepping rate and the bodies' near state. Studio 0.747
@@ -682,8 +682,7 @@ impl Broad {
         } else {
             parallel::ChunkPlan { workers: 1, chunks: 1 }
         };
-        #[cfg(test)]
-        { self.last_chunks = 0; }
+        if crate::testing::on() { self.last_chunks = 0; }
         if plan.workers >= 2 {
             self.find_parallel::<WATCHED>(bodies, plan, respect_groups);
         } else {
@@ -766,94 +765,6 @@ impl Broad {
             if WATCHED { self.touch_pairs.extend_from_slice(&chunk.touch_pairs); }
             self.wake.extend_from_slice(&chunk.wake);
         }
-        #[cfg(test)]
-        { self.last_chunks = chunk_count; }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn humanoid_mesh_floor_bounds_follow_the_moving_welded_member() {
-        use glam::{Mat3, Quat};
-        use crate::{InstanceId, world::gravity::Body};
-        use super::super::{body::{MeshFloor, Pieces}, collide::Shape, contact::Material};
-
-        let id = |index| InstanceId { index, generation: 1 };
-        let (world, root, sheet) = (id(0), id(1), id(2));
-        let offset = Pose { pos: Vec3::X * 3.0, rot: Mat3::IDENTITY };
-        let half = Vec3::splat(0.5);
-        let mut pieces = Pieces::default();
-        pieces.poses.extend([Pose::IDENTITY, offset]);
-        pieces.ranges.extend([0..0, 0..1]);
-        pieces.colliders.push(Collider {
-            part: sheet, serial: sheet.index, entered: 0, body: 0, part_index: 1, collidable: true, can_touch: true, interested: false,
-            deferred_mesh: false,
-            shape: Shape::Box { half }, local: Pose::IDENTITY,
-            pose: offset, from_body: offset, centre: Vec3::ZERO, half, group: 0, mask: 0,
-            material: Material::from_properties([0.0; 6]),
-            floor_geometry: FloorGeometry::Mesh(Box::new(MeshFloor { size: 2.0 * half, centre: 15.0 * Vec3::Y, half })),
-        });
-        let mass = || Body { mass: 1.0, centre: Vec3::ZERO, inertia: Mat3::IDENTITY };
-        let mut bodies = Bodies::default();
-        let support = bodies.install(None, world, &[root, sheet], mass(), None, &mut pieces);
-        let owner = bodies.add(world, &[id(3)], mass(), true);
-        let other_world = bodies.add(id(4), &[id(5)], mass(), true);
-        let mut broad = Broad::default();
-        broad.topology(&bodies);
-        broad.prepare_geometry(&bodies);
-
-        let hits = |broad: &Broad, bodies: &Bodies, owner, point: Vec3| {
-            let (mut physical, mut sensor) = (0, 0);
-            let d = Vec3::splat(0.01);
-            broad.visit_geometry(bodies, owner, point - d, point + d, |_| physical += 1);
-            broad.visit_floor_geometry(bodies, owner, point - d, point + d, |_| sensor += 1);
-            (physical, sensor)
-        };
-        let top = offset.pos + 15.0 * Vec3::Y;
-        assert_eq!(hits(&broad, &bodies, owner, top), (0, 1));
-        assert_eq!(hits(&broad, &bodies, owner, offset.pos), (1, 1));
-        assert_eq!(hits(&broad, &bodies, support, top), (0, 0));
-        assert_eq!(hits(&broad, &bodies, other_world, top), (0, 0));
-        bodies.pos[support] = Vec3::X * 50.0;
-        bodies.rot[support] = Quat::from_rotation_x(0.5);
-        bodies.rot_mat[support] = Mat3::from_quat(bodies.rot[support]);
-        bodies.place_shapes(support);
-        broad.prepare_geometry(&bodies);
-        let moved = bodies.pos[support] + bodies.rot_mat[support] * top;
-        assert_eq!(hits(&broad, &bodies, owner, top), (0, 0));
-        assert_eq!(hits(&broad, &bodies, owner, moved), (0, 1));
-        broad.remove(bodies.meta[support].shapes.clone());
-        bodies.retire(support, false);
-        broad.prepare_geometry(&bodies);
-        assert_eq!(hits(&broad, &bodies, owner, moved), (0, 0));
-    }
-
-    #[test]
-    fn rigid_physics_static_tree_tracks_local_edits_and_reuses_leaves() {
-        let bounds = |x: f32, z: f32| Bounds { lo: Vec3::new(x, -1.0, z), hi: Vec3::new(x + 1.0, 1.0, z + 1.0) };
-        let mut tree = Tree::default();
-        let mut entries: Vec<_> = (0..256).map(|id| Some(bounds((id % 16) as f32 * 2.0, (id / 16) as f32 * 2.0))).collect();
-        for (id, b) in entries.iter().enumerate() { tree.set(id, b.unwrap()); }
-        let allocated = tree.nodes.len();
-        for k in 0..180 {
-            let id = (k * 73) % entries.len();
-            if k % 5 == 0 { tree.remove(id); entries[id] = None; }
-            else {
-                let b = bounds((k * 3 % 30) as f32, (k * 11 % 31) as f32);
-                tree.set(id, b);
-                entries[id] = Some(b);
-            }
-            let region = bounds((k % 17) as f32, (k % 9) as f32).swept(Vec3::splat(4.0), 0.0);
-            let mut found = Vec::new();
-            tree.overlaps(region, |i| found.push(i));
-            found.sort_unstable();
-            let expected: Vec<_> = entries.iter().enumerate().filter_map(|(i, b)| b.filter(|b| b.overlaps(region)).map(|_| i)).collect();
-            assert_eq!(found, expected);
-        }
-        assert_eq!(tree.nodes.len(), allocated);
-        assert!(tree.nodes[tree.root].height < 16);
+        if crate::testing::on() { self.last_chunks = chunk_count; }
     }
 }

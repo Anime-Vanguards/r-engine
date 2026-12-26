@@ -1,6 +1,7 @@
 //! Script-level checks of the 3D world: part and attachment CFrame views, Workspace.Terrain, the
 //! spatial queries and the calls reported as world events.
 
+pub use r_engine_test_help::world::tests::*;
 use std::{cell::RefCell, rc::Rc};
 
 use mlua::prelude::*;
@@ -10,54 +11,6 @@ use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
 };
-
-#[inline(never)]
-pub(super) fn start() -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
-}
-
-/// The frames [`run`] steps a waiting script through before it fails the test: a minute of 60 frames a second
-const RUN_FRAMES: u32 = 3600;
-
-/// Compiles `source` once into a reusable Luau function in a fresh ModuleScript environment,
-/// avoiding per-round DOM creation and Luau parsing when called repeatedly through [`call`].
-#[inline(never)]
-fn compile(lua: &Lua, engine: &Rc<Engine>, source: &str) -> LuaFunction {
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    // (a play run's game script, which a test's Luau is, may not write or read Source: __setSource and __readSource do)
-    engine_lua::instance::install_test_source_access(lua, engine);
-    let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile")
-}
-
-/// Runs a compiled function to its end through the scheduler, stepping frames while it waits.
-fn call(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: impl IntoLuaMulti) {
-    call_multi(lua, engine, function, args.into_lua_multi(lua).expect("args"));
-}
-
-#[inline(never)]
-fn call_multi(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: LuaMultiValue) {
-    let running = engine_lua::globals::call(lua, engine, function.clone(), args).expect("call");
-    let mut frames = 0;
-    loop {
-        match running.outcome().unwrap() {
-            CallOutcome::Finished(_) => return,
-            CallOutcome::Failed(message, trace) => panic!("test script failed: {message}\n{}", trace.unwrap_or_default()),
-            CallOutcome::Pending if frames < RUN_FRAMES => {
-                crate::scheduler::step(lua, engine, None).expect("step");
-                frames += 1;
-            }
-            CallOutcome::Pending => panic!("test script did not finish: still waiting after {frames} frames"),
-        }
-    }
-}
 
 /// Exposes `shared.Wrap(Inner, Depth, Kind?)` backed by direct DOM attachment, avoiding tens of
 /// thousands of Luau `Instance.new` wrapper allocations when building deep-chain test fixtures.
@@ -82,15 +35,6 @@ fn register_wrap(lua: &Lua, engine: &Rc<Engine>) {
         .expect("wrap");
     let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared globals").get("shared").expect("shared");
     shared.set("Wrap", wrap).expect("shared.Wrap");
-}
-
-/// Runs `source` as a script to its end: while it waits (task.wait, an event's Wait) the engine steps frames, one at a time,
-/// until it finishes, and the test fails when it is still waiting after [`RUN_FRAMES`] (what follows a wait would otherwise
-/// never run, its asserts passing unchecked). Panics with the script's error.
-#[inline(never)]
-pub(super) fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) {
-    let function = compile(lua, engine, source);
-    call(lua, engine, &function, ());
 }
 
 #[inline(never)]
@@ -1658,36 +1602,6 @@ fn bulk_moves_and_reported_calls() {
 #[inline(never)]
 fn check_running(mode: &str, source: &str, seconds: f64) {
     check_with(Options { mode: mode.into(), ..Options::default() }, source, seconds);
-}
-
-/// Runs `source` in an engine of `options` for `seconds` of frames; panics unless it finished cleanly.
-#[inline(never)]
-pub(super) fn check_with(options: Options, source: &str, seconds: f64) {
-    check_with_phase(options, None, source, seconds);
-}
-
-fn check_with_phase(options: Options, phase: Option<u8>, source: &str, seconds: f64) {
-    let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    if let Some(phase) = phase { super::physics::set_test_clock(&engine, Some(phase), None); }
-    let script = {
-        let mut state = engine.state.borrow_mut();
-        let class = engine.reflection.class_id("ModuleScript").unwrap();
-        crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
-    let prelude = "local function near(a, b) return (a.Position - b.Position).Magnitude < 1e-3 and a.XVector:Dot(b.XVector) > 0.99999 and a.YVector:Dot(b.YVector) > 0.99999 end\n";
-    let function = lua.load(format!("{prelude}{source}")).set_name("=Test").set_environment(env).into_function().expect("compile");
-    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
-    crate::scheduler::run_until(&lua, &engine, seconds).expect("run");
-    match call.outcome().unwrap() {
-        CallOutcome::Failed(message, trace) => panic!("test script failed: {message}\n{}", trace.unwrap_or_default()),
-        CallOutcome::Pending => panic!("test script did not finish"),
-        CallOutcome::Finished(_) => {}
-    }
 }
 
 #[test]
@@ -8161,7 +8075,7 @@ fn rigid_physics_row_sources_share_stable_physical_steps_and_obey_serialized_fix
         let lua = Lua::new();
         let mut project = crate::mount::ProjectSpec::default();
         if fixed {
-            let place = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physics-fixed.rbxlx");
+            let place = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
             project.snapshots.push(place.to_string_lossy().into_owned());
         }
         crate::mount::mount_project(&lua, &engine, &project, std::time::Instant::now()).unwrap();
@@ -8260,7 +8174,7 @@ fn rigid_physics_drive_samples_precede_script_impulses_for_one_position_interval
         let lua = Lua::new();
         engine_lua::start(&lua, &engine).unwrap();
         if fixed {
-            let saved = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physics-fixed.rbxlx");
+            let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
             crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
         }
         run(&lua, &engine, r#"
@@ -11299,15 +11213,6 @@ fn camera_field_of_view_stays_within_its_limits() {
         "#,
         1.0,
     );
-}
-
-/// A playing client's engine (one Heartbeat a frame, a playing client's render step).
-#[inline(never)]
-pub(super) fn start_play() -> (Lua, Rc<Engine>) {
-    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
-    engine_lua::start(&lua, &engine).expect("start");
-    (lua, engine)
 }
 
 /// DiagonalFieldOfView and MaxAxisFieldOfView as a playing client reads and writes them (Studio 0.748, to the bit:

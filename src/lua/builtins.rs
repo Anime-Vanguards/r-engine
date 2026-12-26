@@ -144,7 +144,7 @@ pub(super) unsafe fn push_requiring_env(state: *mut ffi::lua_State) -> bool {
 
 /// The VM a require on `state` reads ([`push_requiring_env`]'s environment, by its metatable: lua/vms.rs env_realm), for the cached
 /// path when Actor VMs exist and the thread is not a Studio one
-pub(super) unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta: *const std::ffi::c_void) -> super::vms::Vm {
+pub unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta: *const std::ffi::c_void) -> super::vms::Vm {
     unsafe {
         ffi::luaL_checkstack(state, 6, c"require".as_ptr());
         super::raw::stack_checked(state, 0, || {
@@ -161,7 +161,7 @@ pub(super) unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta:
 /// private marker for the harness's own code, an Actor's whole key, true for the Studio VM); `false` for the script when no
 /// function is on the stack. A thread of the Studio VM requires from it whatever the function's environment (lua/vms.rs: its
 /// trusted context, which a `setfenv` does not move).
-pub(super) unsafe fn push_caller(state: *mut ffi::lua_State, api: Option<&super::raw::Api>, need_script: bool, need_private: bool) {
+pub unsafe fn push_caller(state: *mut ffi::lua_State, api: Option<&super::raw::Api>, need_script: bool, need_private: bool) {
     unsafe {
         ffi::luaL_checkstack(state, 8, c"require".as_ptr());
         super::raw::stack_checked(state, 2, || {

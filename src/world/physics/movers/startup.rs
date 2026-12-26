@@ -9,7 +9,7 @@ fn sweep_count(dt: f32) -> i32 {
     14 + 6 * (240.0 * dt).round().clamp(1.0, 4.0) as i32
 }
 
-pub(super) fn initial_gyro_increment(request: Vec3, cap: Vec3, dt: f32, from_rest: bool) -> Vec3 {
+pub fn initial_gyro_increment(request: Vec3, cap: Vec3, dt: f32, from_rest: bool) -> Vec3 {
     let rho = INITIAL_RELAXATION;
     let sweeps = sweep_count(dt);
     let tail = rho.powi(sweeps - 1);

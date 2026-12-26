@@ -22,15 +22,13 @@
 //!   write or move runs a pass that sets its SelectorError alone).
 
 mod cast;
-mod codec;
+pub mod codec;
 mod lists;
-mod pseudo;
-mod query;
-mod resolve;
-mod rules;
-mod selector;
-#[cfg(test)]
-mod tests;
+pub mod pseudo;
+pub mod query;
+pub mod resolve;
+pub mod rules;
+pub mod selector;
 mod transition;
 
 use std::rc::Rc;
@@ -50,7 +48,7 @@ pub(crate) use rules::{conditions, properties, transitions};
 
 /// The style classes and members, by id
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Names {
+pub struct Names {
     pub rule: ClassId,
     pub sheet: ClassId,
     pub derive: ClassId,
@@ -99,7 +97,7 @@ pub(crate) struct Names {
 /// What the engine keeps of styles beside the instances' own values ([`State::styles`])
 pub struct Styles {
     /// The style classes' ids (None: the reflection has no styles)
-    pub(crate) names: Option<Names>,
+    pub names: Option<Names>,
     /// Cached `Interactable` NameId (`NameId::MAX` before install) for the 1-compare guard in `instance::notify_changed`
     pub(crate) interactable: NameId,
     /// Cached `GuiState` NameId, likewise ([`gui_state_changing`])
@@ -116,9 +114,9 @@ pub struct Styles {
     /// The styled properties of each class
     pub(crate) styled: Option<Rc<cast::Styled>>,
     /// The pass's changes, store and caches
-    pub(crate) pass: resolve::Pass,
+    pub pass: resolve::Pass,
     /// The StyleQueries' activation
-    pub(crate) queries: query::Queries,
+    pub queries: query::Queries,
     /// The names and parents of the pseudo-instances' keys ([`Styles::pseudo_key`]), by the key's high half less one
     pseudo_variants: std::cell::RefCell<Vec<(Option<crate::value::Str>, Option<u64>)>>,
 }
