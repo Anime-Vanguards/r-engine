@@ -1489,6 +1489,91 @@ fn a_player_gui_window_is_recorded_under_its_adornee() {
     assert_eq!(playback["play"], true, "a recording of play");
 }
 
+/// A SurfaceGui or BillboardGui of the world that lies in its own Adornee is recorded without one, and a PlayerGui's, which is recorded in
+/// its Adornee, with it: what draws the recording can tell them apart, as Studio draws a ViewportFrame in the second alone. An Adornee
+/// that names something else stays. The playback follows a GUI that is moved between the two, and one whose Adornee is written.
+#[test]
+fn a_gui_that_lies_in_its_adornee_is_recorded_without_one() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local function Block(Name)
+            local Block = Instance.new("Part")
+            Block.Name = Name
+            Block.Parent = workspace
+            return Block
+        end
+        local A, B = Block("A"), Block("B")
+        local Hook = Instance.new("Attachment")
+        Hook.Name = "Hook"
+        Hook.Parent = A
+        local function Gui(Class, Name, Adornee, Parent)
+            local Gui = Instance.new(Class)
+            Gui.Name = Name
+            Gui.Adornee = Adornee
+            Gui.Parent = Parent
+            return Gui
+        end
+        Gui("SurfaceGui", "Own", A, A)
+        Gui("BillboardGui", "OwnTag", A, A)
+        Gui("BillboardGui", "OnHook", Hook, Hook)
+        Gui("SurfaceGui", "Other", B, A)
+        Gui("SurfaceGui", "Players", A, PlayerGui)
+        Gui("BillboardGui", "PlayersTag", Hook, PlayerGui)
+        local In = Gui("SurfaceGui", "In", A, PlayerGui)
+        local Out = Gui("SurfaceGui", "Out", A, A)
+        local Away = Gui("SurfaceGui", "Away", A, A)
+        local Written = Gui("SurfaceGui", "Written", nil, A)
+        local Back = Gui("SurfaceGui", "Back", B, A)
+        task.delay(0.1, function()
+            In.Parent = A
+            Out.Parent = PlayerGui
+            Away.Parent = B
+            Written.Adornee = A
+            Back.Parent = nil
+            Back.Adornee = A
+        end)
+        task.delay(0.15, function()
+            Written.Adornee = B
+            Back.Parent = A
+        end)
+        "#,
+        12,
+    );
+    let named = |path: &[&str]| match instance(&scene, path).properties.get(&rbx_dom_weak::ustr("Adornee")) {
+        Some(Variant::Ref(target)) => scene.get_by_ref(*target).map(|target| target.name.to_string()),
+        _ => None,
+    };
+    for (path, adornee) in [
+        (&["A", "Own"][..], None),
+        (&["A", "OwnTag"], None),
+        (&["A", "Hook", "OnHook"], None),
+        (&["A", "Other"], Some("B")),
+        (&["A", "Players"], Some("A")),
+        (&["A", "Hook", "PlayersTag"], Some("Hook")),
+        (&["A", "In"], Some("A")),
+        (&["A", "Out"], None),
+        (&["A", "Away"], None),
+        (&["A", "Written"], None),
+        (&["A", "Back"], Some("B")),
+    ] {
+        assert_eq!(named(path).as_deref(), adornee, "{path:?}");
+    }
+    let written = |target: &str| -> Vec<(f64, Option<String>)> {
+        find(&playback["actions"], |a| a["target"] == target && a["set"].get("Adornee").is_some()).iter().map(|a| (a["at"].as_f64().unwrap(), a["set"]["Adornee"].as_str().map(str::to_string))).collect()
+    };
+    let to = |at: f64, adornee: Option<&str>| vec![(at, adornee.map(str::to_string))];
+    assert_eq!(written("A.In"), to(0.1, None), "into the part: {playback}");
+    assert_eq!(written("A.Out"), to(0.1, Some("A")), "into the PlayerGui: {playback}");
+    assert_eq!(written("A.Away"), to(0.1, Some("A")), "into another part: {playback}");
+    assert!(!find(&playback["actions"], |a| a["target"] == "A.Away" && a["at"] == 0.1 && a["parent"] == "B").is_empty(), "{playback}");
+    assert_eq!(written("A.Written"), to(0.15, Some("B")), "{playback}");
+    assert_eq!(written("A.Back").last(), to(0.15, None).last(), "out of the world and back: {playback}");
+    for still in ["A.Own", "A.OwnTag", "A.Hook.OnHook", "A.Other", "A.Players", "A.Hook.PlayersTag"] {
+        assert_eq!(written(still), [], "{still}");
+    }
+}
+
 /// What a ViewportFrame's camera holds draws in the frame, as an item icon builds one by cloning its model into the frame's
 /// CurrentCamera: a part or a model under the CurrentCamera, a part under another Camera of the frame, under a camera in a
 /// Folder or a WorldModel of the frame, in a ScreenGui or in a SurfaceGui in the Workspace, there from the start or cloned in
