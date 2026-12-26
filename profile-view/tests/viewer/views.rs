@@ -14,9 +14,10 @@ use r_engine_profile_view::{
 const COLS: u16 = 120;
 const ROWS: u16 = 40;
 
+// The Source title pads the full path before the snapshot masks it. Keep the profile-view prefix in both snapshot tests.
 #[test]
 fn every_view_matches_its_snapshot() {
-    let temp = Temp::new("views");
+    let temp = Temp::new("profile-view-views");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
     for view in [View::Overview, View::Flame, View::Calls, View::Source, View::Alloc, View::Heap, View::Timeline, View::Caches, View::Issues] {
         let mut app = open(&[&dir]);
@@ -65,7 +66,7 @@ const PATHS: &[(&str, &str)] = &[
 
 #[test]
 fn key_paths_match_their_snapshots() {
-    let temp = Temp::new("paths");
+    let temp = Temp::new("profile-view-paths");
     let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
     for (name, keys) in PATHS {
         let mut app = open(&[&dir]);
