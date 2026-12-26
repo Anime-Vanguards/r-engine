@@ -43,14 +43,16 @@ pub fn begin_for_test(engine: &Engine, mode: Mode, download: impl Fn(&str, &Path
 
 /// Takes arrivals until `count` files arrived
 pub fn take_all(engine: &Engine, count: usize) -> Vec<Arrival> {
-    let started = std::time::Instant::now();
     let mut arrived = Vec::new();
-    while arrived.len() < count {
+    // (given up after 20,000 looks, 20 s at least: a PC that holds everything up holds the count up as well)
+    for _ in 0..20_000 {
         arrived.extend(take(engine));
-        assert!(started.elapsed() < Duration::from_secs(20), "{} of {count} files arrived", arrived.len());
+        if arrived.len() >= count {
+            return arrived;
+        }
         std::thread::sleep(Duration::from_millis(1));
     }
-    arrived
+    panic!("{} of {count} files arrived", arrived.len());
 }
 
     }

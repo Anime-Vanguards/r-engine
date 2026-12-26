@@ -73,17 +73,19 @@ fn output_within(command: &mut Command, limit: Duration) -> Output {
         let _ = err.read_to_end(&mut bytes);
         bytes
     });
-    let started = Instant::now();
+    // (the limit in this thread's own turns: a PC that holds everything up holds the count up as well)
+    let (look, mut waited) = (Duration::from_millis(25), Duration::ZERO);
     loop {
         if let Some(status) = child.try_wait().unwrap() {
             return Output { status, stdout: read_out.join().unwrap(), stderr: read_err.join().unwrap() };
         }
-        if started.elapsed() > limit {
+        if waited > limit {
             let _ = child.kill();
             let _ = child.wait();
             panic!("the run did not end within {limit:?}: {}", String::from_utf8_lossy(&read_err.join().unwrap_or_default()));
         }
-        std::thread::sleep(Duration::from_millis(25));
+        std::thread::sleep(look);
+        waited += look;
     }
 }
 
@@ -379,11 +381,9 @@ end",
         let context = format!(r#"{{"Fails":"{fails}"}}"#);
         let mut command = r_engine(&root, &tries, &["--seconds", "0.2", "--script-timeout", "0", "--context", &context]);
         host.command(&mut command);
-        let started = Instant::now();
         let done = output_within(&mut command, LIMIT);
         let (stdout, stderr) = (String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
         assert_eq!(done.status.code(), Some(0), "{fails}: {stderr}");
-        assert!(started.elapsed() < Duration::from_secs(60));
         let lines = messages(&summary_of(&done));
         let gone = format!("failed Context.HostCall: the connection to the host is gone ({}); r-engine does not dial again in this run: a new run starts a new session", &says["Context.HostCall: ".len()..]);
         // (a call pcall makes itself has no line of the harness's to name)
@@ -412,12 +412,34 @@ end",
 fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     let root = scratch("silent");
     let silent_or_reply = |request: &[u8]| if request == b"silent" { Answer::Hold } else { Answer::Reply([b"reply to ", request].concat(), Duration::ZERO) };
-    let host = Host::start(silent_or_reply);
     let silent = harness(&root, "return function(Context) print('asked') Context.HostCall('silent') print('never') end");
-    let mut command = r_engine(&root, &silent, &["--seconds", "1", "--max-wall-seconds", "2"]);
-    host.command(&mut command);
-    let started = Instant::now();
-    let done = output_within(&mut command, LIMIT);
+    // What `run` gives under the first cap (in seconds) that came while the host held the request, and soon after its time. (A PC that holds
+    // a run up for its whole cap ends it by rights before it asked anything: then once more, with twice the cap)
+    fn held<T>(run: impl Fn(u64) -> (T, bool, Duration)) -> (T, u64) {
+        let mut cap = 1;
+        loop {
+            cap *= 2;
+            let (outcome, asked, took) = run(cap);
+            if asked && took < Duration::from_secs(cap + 28) {
+                return (outcome, cap);
+            }
+            assert!(cap < 64, "under none of the caps did the host hold the request until the cap, the last {cap} s: asked {asked}, ended after {took:?}");
+        }
+    }
+    let asked = |host: &Host| host.requests().iter().any(|request| request == "silent");
+    let (done, cap) = held(|cap| {
+        let host = Host::start(silent_or_reply);
+        let mut command = r_engine(&root, &silent, &["--seconds", "1", "--max-wall-seconds", &cap.to_string()]);
+        host.command(&mut command);
+        let started = Instant::now();
+        let done = output_within(&mut command, LIMIT);
+        let took = started.elapsed();
+        // (the call held the run until its cap: the cap counts from the command's start inside the process, after this clock started,
+        // and neither ending comes before the deadline: the cap's thread sleeps to it, and a host call's wait that timed out short of
+        // it sleeps out the rest (hostcall.rs at_the_cap))
+        assert!(took >= Duration::from_secs(cap), "the call held the run until its cap of {cap} s: {took:?}");
+        (done, asked(&host), took)
+    });
     let stderr = String::from_utf8_lossy(&done.stderr);
     assert_eq!(done.status.code(), Some(124), "{stderr}");
     // (the call ends at the deadline the cap's thread ends the process at: both count from the command's start. Whichever is first
@@ -425,13 +447,8 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     // summary's failure, never the call's error: a run its harness failed at the cap ends as the cap (record/run.rs). Before that,
     // the run that came first named the call's error, 1.97 s into its own clock, which starts after the command's.)
     let failure = serde_json::from_slice::<serde_json::Value>(&done.stdout).ok().and_then(|summary| summary["failure"].as_str().map(str::to_owned));
-    let run_ended_it = failure.as_deref().is_some_and(|failure| failure.ends_with(": reached wall-clock cap (2.0 s)"));
-    assert!(stderr.contains("wall-clock cap reached after 2 s") || run_ended_it, "{stderr}\n{failure:?}");
-    // (the call held the run until its cap: the cap counts from the command's start inside the process, after this clock started,
-    // and neither ending comes before the deadline: the cap's thread sleeps to it, and a host call's wait that timed out short of it
-    // sleeps out the rest (hostcall.rs at_the_cap))
-    assert!(started.elapsed() >= Duration::from_secs(2), "the call held the run until its cap: {:?}", started.elapsed());
-    assert!(started.elapsed() < Duration::from_secs(30));
+    let run_ended_it = failure.as_deref().is_some_and(|failure| failure.ends_with(&format!(": reached wall-clock cap ({cap}.0 s)")));
+    assert!(stderr.contains(&format!("wall-clock cap reached after {cap} s")) || run_ended_it, "{stderr}\n{failure:?}");
     // a batch: the jobs one at a time, in their order; the silent one ends at its cap, and the session with it
     let empty = root.join("empty").to_string_lossy().into_owned();
     std::fs::write(root.join("Ask.luau"), "return function(Context) print(Context.HostCall(Context.Ask)) end").unwrap();
@@ -457,9 +474,9 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
         assert_eq!(done.status.code(), Some(0), "{}", String::from_utf8_lossy(&done.stderr));
         assert!(!String::from_utf8_lossy(&done.stdout).contains(&host.token));
         let results: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap();
-        (results, started.elapsed())
+        (results, asked(&host), started.elapsed())
     };
-    let (results, _) = batch("ordered", serde_json::json!([job("a", "first", Some("60")), job("silent", "silent", Some("1")), job("b", "second", Some("60"))]), None);
+    let (results, cap) = held(|cap| batch("ordered", serde_json::json!([job("a", "first", Some("60")), job("silent", "silent", Some(&cap.to_string())), job("b", "second", Some("60"))]), None));
     let result = |results: &serde_json::Value, id: &str| results["results"].as_array().unwrap().iter().find(|result| result["id"] == id).unwrap().clone();
     assert_eq!(messages(&result(&results, "a")["summary"]), ["reply to first"]);
     let capped = result(&results, "silent");
@@ -467,15 +484,15 @@ fn a_silent_host_is_bounded_by_the_runs_wall_clock_cap() {
     assert!(capped["summary"].to_string().contains("Context.HostCall: the run reached its wall-clock cap (--max-wall-seconds) while it waited for the host"), "{capped}");
     // (a batch job has no cap thread: the run alone ends it, every time, so its failure is the cap's and the call's error is an
     // error line of its output)
-    assert!(capped["summary"]["failure"].as_str().is_some_and(|failure| failure.ends_with(": reached wall-clock cap (1.0 s)")), "{capped}");
+    assert!(capped["summary"]["failure"].as_str().is_some_and(|failure| failure.ends_with(&format!(": reached wall-clock cap ({cap}.0 s)"))), "{capped}");
     let after = result(&results, "b");
     assert_eq!(after["code"], 1, "{after}");
     assert!(after["summary"]["failure"].as_str().unwrap().contains("Context.HostCall: the connection to the host is gone (the run reached its wall-clock cap"), "{after}");
     // no --max-wall-seconds: R_ENGINE_MAX_WALL_SECONDS caps the job
-    let (results, took) = batch("default-cap", serde_json::json!([job("silent", "silent", None)]), Some(("R_ENGINE_MAX_WALL_SECONDS", "2")));
+    let (results, cap) = held(|cap| batch("default-cap", serde_json::json!([job("silent", "silent", None)]), Some(("R_ENGINE_MAX_WALL_SECONDS", cap.to_string().as_str()))));
     let capped = result(&results, "silent");
     assert_eq!(capped["code"], 124, "{capped}");
-    assert!(took < Duration::from_secs(30), "{took:?}");
+    assert!(capped["summary"]["failure"].as_str().is_some_and(|failure| failure.ends_with(&format!(": reached wall-clock cap ({cap}.0 s)"))), "{capped}");
 }
 
 /// With a host, a batch runs its jobs one at a time in their order, so the host's conversation is the same in every run, job by

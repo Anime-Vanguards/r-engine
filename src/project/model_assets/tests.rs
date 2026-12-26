@@ -1306,8 +1306,11 @@ fn a_loaded_models_kept_plan_makes_what_its_file_does() {
     assert!(Arc::ptr_eq(&made, &loaded_plan(&engine.reflection, &file).unwrap()), "kept in memory");
     let content = crate::lua::modules::store::sha256(&bytes);
     let cache = loaded_plan_file(&file, &loaded_key(&content));
-    let waited = std::time::Instant::now();
-    while !cache.is_file() && waited.elapsed() < Duration::from_secs(20) {
+    // (4,000 looks, 20 s at least: a PC that holds everything up holds the count up as well)
+    for _ in 0..4000 {
+        if cache.is_file() {
+            break;
+        }
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(loaded_before(&directory), std::slice::from_ref(&file), "known to a later run");

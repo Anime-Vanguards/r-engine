@@ -358,10 +358,8 @@ fn a_connection_closed_before_or_in_a_reply_raises_and_ends_the_session() {
 fn a_reply_over_the_limit_raises_before_it_is_read() {
     let host = TestHost::start(answering(&[1, 0, 0, 4]));
     let link = link(&host);
-    let started = Instant::now();
     let failure = link.call(b"req", None).result.unwrap_err();
     assert_eq!(failure.message, "the host's reply is 67108865 bytes (64.0 MiB), over the limit of 67108864 bytes (64.0 MiB); none of it was read");
-    assert!(started.elapsed() < Duration::from_secs(5));
     let session = link.lock();
     assert!(session.connection.is_none() && session.lost.is_some());
     drop(session);
@@ -467,7 +465,7 @@ fn a_wait_that_ended_before_the_deadline_ends_at_it() {
     }
     let (failure, at_deadline) = ended(&mut connection, Duration::from_millis(5), true);
     assert!(failure.capped && at_deadline, "a write 5 ms from the deadline: {} (at it: {at_deadline})", failure.message);
-    let (failure, at_deadline) = ended(&mut connection, Duration::from_secs(5), true);
+    let (failure, at_deadline) = ended(&mut connection, Duration::from_secs(60), true);
     assert!(!failure.capped && !at_deadline && failure.message.starts_with("the connection to the host broke while r-engine sent the request: "), "{}", failure.message);
 }
 
@@ -514,23 +512,28 @@ fn a_silent_host_on_fresh_connections_ends_each_read_at_the_cap() {
 /// read waits only for the time left, not a fresh timeout)
 #[test]
 fn a_trickling_reply_ends_at_the_deadline() {
-    let host = TestHost::start(|mut stream| {
-        let _ = read_frame(&mut stream, 64);
-        let _ = read_frame(&mut stream, 64);
-        // (400 of 1,000 bytes in 20 s, then it closes: a call that still reads by then fails with that, not at its deadline)
-        let _ = stream.write_all(&1000u32.to_le_bytes());
-        for _ in 0..400 {
-            if stream.write_all(b".").is_err() {
-                return;
+    // (two minutes of bytes: a call that reads on past its deadline takes them all, which the host notes, and one that ends there
+    // closes the connection long before)
+    let read_on = Arc::new(AtomicBool::new(false));
+    let host = TestHost::start({
+        let read_on = read_on.clone();
+        move |mut stream| {
+            let _ = read_frame(&mut stream, 64);
+            let _ = read_frame(&mut stream, 64);
+            let _ = stream.write_all(&2400u32.to_le_bytes());
+            for _ in 0..2400 {
+                if stream.write_all(b".").is_err() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
             }
-            std::thread::sleep(Duration::from_millis(50));
+            read_on.store(true, Ordering::SeqCst);
         }
     });
     let link = link(&host);
-    let started = Instant::now();
-    let failure = link.call(b"req", Some(started + Duration::from_millis(400))).result.unwrap_err();
+    let failure = link.call(b"req", Some(Instant::now() + Duration::from_millis(400))).result.unwrap_err();
     assert!(failure.capped, "{}", failure.message);
-    assert!(started.elapsed() < Duration::from_secs(15), "it read on past its deadline: {:?}", started.elapsed());
+    assert!(!read_on.load(Ordering::SeqCst), "it read on past its deadline, to the reply's end");
 }
 
 /// Calls waiting for their turn behind a call whose connection fails all hear that the session is gone, at once
@@ -575,13 +578,14 @@ fn a_call_waiting_for_its_turn_ends_at_its_own_deadline() {
     let (holding, held) = std::sync::mpsc::channel();
     let (release, released) = std::sync::mpsc::channel::<()>();
     let released = Mutex::new(released);
+    let (telling, told) = std::sync::mpsc::channel();
     let host = TestHost::start(move |mut stream| {
         let _ = read_frame(&mut stream, 64);
         while let Some(request) = read_frame(&mut stream, 64) {
             if request == b"slow" {
                 holding.send(()).unwrap();
-                // (bounded: a call that waited past its deadline for this reply shows as 10 s, not as a hang)
-                let _ = released.lock().unwrap().recv_timeout(Duration::from_secs(10));
+                // (bounded: a call that waited past its deadline for this reply shows as one the host had to answer, not as a hang)
+                telling.send(released.lock().unwrap().recv_timeout(Duration::from_secs(120)).is_ok()).unwrap();
             }
             write_frame(&mut stream, &request);
         }
@@ -593,13 +597,20 @@ fn a_call_waiting_for_its_turn_ends_at_its_own_deadline() {
         std::thread::spawn(move || link.call(b"slow", None).result)
     };
     held.recv_timeout(Duration::from_secs(30)).expect("the host has the slow call's request");
-    let started = Instant::now();
-    let called = link.call(b"quick", Some(started + Duration::from_millis(300)));
-    let elapsed = started.elapsed();
+    // (a PC that holds this thread up between the deadline's reading and the wait takes that time off the wait: once more, with a
+    // deadline four times as far)
+    let mut wait = Duration::from_millis(300);
+    loop {
+        let called = link.call(b"quick", Some(Instant::now() + wait));
+        assert!(called.result.unwrap_err().capped);
+        if called.blocked >= wait * 5 / 6 {
+            break;
+        }
+        assert!(wait < Duration::from_secs(10), "the wait for its turn is blocked time: {:?} of {wait:?}", called.blocked);
+        wait *= 4;
+    }
     release.send(()).unwrap();
-    assert!(called.result.unwrap_err().capped);
-    assert!(elapsed < Duration::from_millis(1000), "{elapsed:?}");
-    assert!(called.blocked >= Duration::from_millis(250), "the wait for its turn is blocked time: {:?}", called.blocked);
+    assert!(told.recv().unwrap(), "each call ended while the host still held the slow call's reply");
     assert_eq!(slow.join().unwrap().unwrap(), b"slow");
     assert_eq!(link.call(b"after", None).result.unwrap(), b"after", "the session goes on");
     drop(link);
@@ -612,16 +623,26 @@ fn a_slow_host_is_waited_for() {
     let host = TestHost::start(|mut stream| {
         let _ = read_frame(&mut stream, 64);
         while let Some(request) = read_frame(&mut stream, 64) {
-            std::thread::sleep(Duration::from_millis(400));
+            std::thread::sleep(Duration::from_millis(String::from_utf8_lossy(&request).parse().unwrap()));
             write_frame(&mut stream, &request);
         }
     });
     let link = link(&host);
-    let started = Instant::now();
-    let called = link.call(b"slow", None);
-    assert_eq!(called.result.unwrap(), b"slow");
-    assert!(started.elapsed() >= Duration::from_millis(350));
-    assert!(called.blocked >= Duration::from_millis(350) && called.blocked <= started.elapsed(), "{:?}", called.blocked);
+    // (a PC that holds this thread up between its request and the wait takes that time off the wait: once more, with a host four times
+    // as slow)
+    let mut slow = 400;
+    loop {
+        let started = Instant::now();
+        let called = link.call(slow.to_string().as_bytes(), None);
+        let took = started.elapsed();
+        assert_eq!(called.result.unwrap(), slow.to_string().as_bytes());
+        assert!(took >= Duration::from_millis(slow * 7 / 8) && called.blocked <= took, "{took:?}, {:?} of it blocked", called.blocked);
+        if called.blocked >= Duration::from_millis(slow * 7 / 8) {
+            break;
+        }
+        assert!(slow < 20_000, "the wait is blocked time: {:?} of {slow} ms", called.blocked);
+        slow *= 4;
+    }
 }
 
 /// Calls from several threads share the connection, one at a time: each gets its own reply

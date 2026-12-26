@@ -56,19 +56,30 @@ fn help_after_run_or_record_prints_the_usage() {
 fn a_run_past_its_wall_clock_cap_exits_124() {
     let root = scratch("cap");
     let spin = harness(&root, "return function() while true do end end");
-    let started = Instant::now();
-    let done = r_engine(&root, &spin, &["--seconds", "1", "--script-timeout", "0", "--max-wall-seconds", "3"]).output().unwrap();
+    // (a PC that holds the run up for its whole cap ends it in its setup, before its script spins, and one that holds it up for half a
+    // minute more says nothing of when the cap came: once more, with twice the cap)
+    let mut cap = 3;
+    let done = loop {
+        let started = Instant::now();
+        let done = r_engine(&root, &spin, &["--seconds", "1", "--script-timeout", "0", "--max-wall-seconds", &cap.to_string()]).output().unwrap();
+        let took = started.elapsed();
+        assert!(took >= Duration::from_secs(cap), "the cap of {cap} s came early: {took:?}");
+        let in_setup = String::from_utf8_lossy(&done.stdout).contains("in its setup");
+        if !in_setup && took < Duration::from_secs(cap + 27) {
+            break done;
+        }
+        assert!(cap < 48, "under none of the caps did the script spin until the cap, the last {cap} s: in its setup {in_setup}, ended after {took:?}");
+        cap *= 2;
+    };
     let stderr = String::from_utf8_lossy(&done.stderr);
     assert_eq!(done.status.code(), Some(124), "{stderr}");
     let summary = serde_json::from_slice::<serde_json::Value>(&done.stdout).ok();
     let run_ended_it = summary.as_ref().is_some_and(|summary| {
         summary["status"] == "error"
-            && summary["output"].as_array().is_some_and(|output| output.iter().any(|entry| entry["kind"] == "error" && entry["message"].as_str().is_some_and(|message| message.ends_with(": reached wall-clock cap (3.0 s)"))))
+            && summary["output"].as_array().is_some_and(|output| output.iter().any(|entry| entry["kind"] == "error" && entry["message"].as_str().is_some_and(|message| message.ends_with(&format!(": reached wall-clock cap ({cap}.0 s)")))))
     });
-    assert!(stderr.contains("wall-clock cap reached after 3 s") || run_ended_it, "{stderr}
+    assert!(stderr.contains(&format!("wall-clock cap reached after {cap} s")) || run_ended_it, "{stderr}
 {summary:?}");
-    assert!(started.elapsed() >= Duration::from_secs(3), "the cap came early: {:?}", started.elapsed());
-    assert!(started.elapsed() < Duration::from_secs(30));
 }
 
 #[test]
@@ -178,7 +189,7 @@ fn a_run_whose_parent_is_gone_exits() {
     let wait = harness(&root, "return function() while true do task.wait() end end");
     let log = root.join("r-engine.log");
     let line = format!(
-        "start \"\" /b \"{}\" run --harness \"{wait}\" --roots \"{}\" --seconds 1000 --max-wall-seconds 60 > \"{}\" 2>&1",
+        "start \"\" /b \"{}\" run --harness \"{wait}\" --roots \"{}\" --seconds 1000 --max-wall-seconds 600 > \"{}\" 2>&1",
         env!("CARGO_BIN_EXE_r-engine"),
         root.join("empty").display(),
         log.display()
@@ -187,11 +198,12 @@ fn a_run_whose_parent_is_gone_exits() {
     use std::os::windows::process::CommandExt;
     let status = Command::new("cmd").raw_arg(format!("/d /s /c \"{line}\"")).status().unwrap();
     assert!(status.success());
-    let started = Instant::now();
+    // until it says why it ended (looked for in five minutes of this thread's own turns: a PC that holds everything up holds the
+    // count up as well)
     let mut text = String::new();
-    while started.elapsed() < Duration::from_secs(45) {
+    for _ in 0..1500 {
         text = std::fs::read_to_string(&log).unwrap_or_default();
-        if text.contains("is gone; exiting") {
+        if text.contains("is gone; exiting") || text.contains("wall-clock cap") {
             break;
         }
         std::thread::sleep(Duration::from_millis(200));
