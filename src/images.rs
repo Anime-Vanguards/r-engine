@@ -469,15 +469,32 @@ pub fn draw_transformed(target: &mut [u8], area: Area, kind: Blend, source: Sour
 pub static NEXT: AtomicU64 = AtomicU64::new(0);
 static PRUNED: AtomicBool = AtomicBool::new(false);
 
+/// The folder of EditableImages' snapshots (r-object draws them without mipmaps, as Roblox does)
+const SNAPSHOTS: &str = "editable-images";
+/// The folder of data-model copies' snapshots (CreateDataModelContentAsync: r-object draws them with mipmaps, as Roblox does)
+const COPY_SNAPSHOTS: &str = "editable-images/copies";
+
 /// Writes `rgba` (width × height pixels) as a new PNG snapshot and returns its path. Snapshots
 /// older than a day are removed the first time a process writes one.
 pub fn save(engine: &Engine, width: u32, height: u32, rgba: &[u8]) -> Result<PathBuf, String> {
+    save_in(engine, SNAPSHOTS, width, height, rgba)
+}
+
+/// [`save`] for the copy CreateDataModelContentAsync makes of an EditableImage, in a folder of its own.
+pub fn save_copy(engine: &Engine, width: u32, height: u32, rgba: &[u8]) -> Result<PathBuf, String> {
+    save_in(engine, COPY_SNAPSHOTS, width, height, rgba)
+}
+
+fn save_in(engine: &Engine, folder: &str, width: u32, height: u32, rgba: &[u8]) -> Result<PathBuf, String> {
     // (its name counts the process's snapshots: a run made ahead could not name it as the job would)
     files::note_unchecked("an image was written");
-    let directory = crate::state_dir(&engine.options.repo).join("editable-images");
+    let state = crate::state_dir(&engine.options.repo);
     if !PRUNED.swap(true, Ordering::Relaxed) {
-        prune(&directory);
+        for folder in [SNAPSHOTS, COPY_SNAPSHOTS] {
+            prune(&state.join(folder));
+        }
     }
+    let directory = state.join(folder);
     std::fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     if rgba.len() != width as usize * height as usize * 4 {
         return Err(format!("{} bytes for a {width}x{height} image", rgba.len()));

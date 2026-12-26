@@ -2867,6 +2867,59 @@ fn an_editable_image_reaches_every_image_content_property() {
     assert_eq!(&read(decal_sets[1]["set"]["TextureContent"].as_str().unwrap()).rgba[..4], &[0, 0, 250, 255]);
 }
 
+/// A data-model copy of an EditableImage is recorded as a snapshot in a folder of its own: a 0.751 client draws the copy with
+/// mipmaps, and the image itself, or one made from the copy, without (studio-automation parity-inbox-129), and r-object tells them apart
+/// by the folder. Copies of an unchanged image share a file, which a later write leaves as it is.
+#[test]
+fn a_data_model_copy_of_an_image_has_a_folder_of_its_own() {
+    let (playback, _, _, _) = record(
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
+        local function Fill(Color)
+            Image:DrawRectangle(Vector2.zero, Image.Size, Color, 0, Enum.ImageCombineType.Overwrite)
+        end
+        Fill(Color3.fromRGB(10, 20, 30))
+        local Parts = {}
+        for _, Name in { "Image", "Copy", "Again", "Loaded", "Later" } do
+            Parts[Name] = Instance.new("MeshPart")
+            Parts[Name].Name = Name
+            Parts[Name].Parent = workspace
+        end
+        task.delay(0.1, function()
+            local function Copied()
+                local _, Made = AssetService:CreateDataModelContentAsync(Content.fromObject(Image))
+                return Made
+            end
+            local First = Copied()
+            Parts.Image.TextureContent = Content.fromObject(Image)
+            Parts.Copy.TextureContent = First
+            Parts.Again.TextureContent = Copied()
+            Parts.Loaded.TextureContent = Content.fromObject(AssetService:CreateEditableImageAsync(First))
+            Fill(Color3.fromRGB(0, 0, 250))
+            Parts.Later.TextureContent = Copied()
+        end)
+        "#,
+        30,
+    );
+    let first = |name: &str| {
+        let sets = find(&playback["actions"], |a| a["target"] == name && a["set"]["TextureContent"].is_string());
+        sets.first().unwrap_or_else(|| panic!("{name}: {}", playback["actions"]))["set"]["TextureContent"].as_str().unwrap().to_string()
+    };
+    let [image, copy, again, loaded, later] = ["Image", "Copy", "Again", "Loaded", "Later"].map(first);
+    for (name, uri, copied, texel) in [
+        ("image", &image, false, [10, 20, 30, 255]),
+        ("copy", &copy, true, [10, 20, 30, 255]),
+        ("loaded", &loaded, false, [10, 20, 30, 255]),
+        ("later copy", &later, true, [0, 0, 250, 255]),
+    ] {
+        assert!(uri.contains("/editable-images/") && uri.contains("/editable-images/copies/") == copied, "{name}: {uri}");
+        let file = std::fs::read(uri.strip_prefix("file://").unwrap()).unwrap();
+        assert_eq!(&crate::images::decode(&file).unwrap().rgba[..4], &texel, "{name}: {uri}");
+    }
+    assert_eq!(copy, again, "copies of an unchanged image share a file");
+}
+
 /// DrawCircle and DrawLine draw (anti-aliased unless AntiAliasing is Disabled, as a 0.747 client covers their edges) and
 /// DrawImageTransformed places a scaled, turned image by its pivot.
 #[test]

@@ -524,20 +524,20 @@ local function ImagePixels(Image)
 end
 
 -- A snapshot of the image as it is now, as a map's content (nil when it could not be written): one
--- file until the image is written again, whatever shows it.
-local function Snapshot(Image)
-	local Data = ImageData(Image)
-	if Data.Snapshot then
-		return Data.Snapshot
+-- file until the image is written again, whatever shows it, and one for its data-model copies (Copied).
+local function Snapshot(Image, Copied)
+	local Data, Kept = ImageData(Image), if Copied then "CopySnapshot" else "Snapshot"
+	if Data[Kept] then
+		return Data[Kept]
 	end
 	local Width, Height = ImageSize(Image)
-	local Path, Problem = R.SaveImage(Width, Height, ImagePixels(Image))
+	local Path, Problem = R.SaveImage(Width, Height, ImagePixels(Image), Copied)
 	if not Path then
 		warn(`EditableImage: its pixels could not be kept for the render ({Problem})`)
 		return nil
 	end
-	Data.Snapshot = Content.fromUri(`file://{Path}`)
-	return Data.Snapshot
+	Data[Kept] = Content.fromUri(`file://{Path}`)
+	return Data[Kept]
 end
 
 local function TakeSnapshots()
@@ -566,6 +566,7 @@ local function Written(Image)
 	local Data = ImageData(Image)
 	Data.Source = nil
 	Data.Snapshot = nil
+	Data.CopySnapshot = nil
 	if Data.Users and next(Data.Users) ~= nil then
 		SnapshotsDue[Image] = true
 		if not SnapshotScheduled then
@@ -1005,7 +1006,9 @@ Method("AssetService", "CreateEditableImageAsync", function(_, Source, Settings)
 	local Image = CreateEditableImage(if Pixels then { Size = Vector2.new(Width, Height) } else Settings, true)
 	if not Image then return nil end
 	local Data = ImageData(Image)
-	Data.Source = Uri
+	-- (a data-model copy's own file is drawn with mipmaps, which an image made from the copy has not: it shows a snapshot of its own)
+	local Copied = typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Opaque and string.sub(Uri or "", 1, 7) == "file://"
+	Data.Source = if Copied then nil else Uri
 	Data.Pixels = Pixels R.PixelBytes(Image, if Pixels then buffer.len(Pixels) else 0)
 	return Image
 end)
@@ -1071,7 +1074,7 @@ Method("AssetService", "CreateDataModelContentAsync", function(_, Source)
 		end
 	elseif Object and Object.ClassName == "EditableImage" then
 		local Data = ImageData(Object)
-		local Drawn = if Data.Source then Content.fromUri(Data.Source) else Snapshot(Object)
+		local Drawn = if Data.Source then Content.fromUri(Data.Source) else Snapshot(Object, true)
 		Uri = if Drawn then Drawn.Uri else ""
 	else
 		error("The input content type is not supported by AssetService::CreateDataModelContentAsync yet!", 0)
@@ -1105,36 +1108,54 @@ local function Unshow(Self, Sibling)
 		ImageData(Self).Shown[Sibling] = nil
 	end
 end
-local Wrapped = {}
-for ClassName, Properties in IMAGE_CONTENT do
-	for Property, Sibling in Properties do
-		ContentSetter(ClassName, Property, function(Self, Value)
-			Unshow(Self, Sibling)
-			if typeof(Value) ~= "Content" or Value.SourceType ~= Enum.ContentSourceType.Object then
-				return Value
+local TakesImages
+do
+	local Wrapped = {}
+	function TakesImages(ClassName, Properties)
+		for Property, Sibling in Properties do
+			ContentSetter(ClassName, Property, function(Self, Value)
+				Unshow(Self, Sibling)
+				local Kind = if typeof(Value) == "Content" then Value.SourceType else nil
+				if Kind == Enum.ContentSourceType.Opaque then
+					-- a data-model copy of an image (a mesh's draws nothing here): no later write reaches it
+					local Uri = R.OpaqueUri(Value)
+					if Uri == "" or string.find(Uri, "/mesh-copies/", 1, true) then
+						return Value
+					end
+					local Shown = ImageData(Self).Shown or {}
+					Shown[Sibling] = Value
+					ImageData(Self).Shown = Shown
+					R.ShowsImage(Self)
+					return Content.fromUri(Uri)
+				elseif Kind ~= Enum.ContentSourceType.Object then
+					return Value
+				end
+				local Image = Value.Object
+				if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
+					return Value
+				end
+				local Data = ImageData(Image)
+				local Shown = ImageData(Self).Shown or {}
+				Shown[Sibling] = Image
+				ImageData(Self).Shown = Shown
+				Data.Users = Data.Users or {}
+				Data.Users[R.ShowsImage(Self)] = true
+				return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
+			end)
+			R.ContentGetter(ClassName, Property, function(Self, Value)
+				local Shown = ShownImage(Self, Sibling)
+				return if not Shown then Value elseif typeof(Shown) == "Content" then Shown else Content.fromObject(Shown)
+			end)
+			if not Wrapped[ClassName .. "." .. Sibling] then
+				Wrapped[ClassName .. "." .. Sibling] = true
+				ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end, true)
+				R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
 			end
-			local Image = Value.Object
-			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
-				return Value
-			end
-			local Data = ImageData(Image)
-			local Shown = ImageData(Self).Shown or {}
-			Shown[Sibling] = Image
-			ImageData(Self).Shown = Shown
-			Data.Users = Data.Users or {}
-			Data.Users[R.ShowsImage(Self)] = true
-			return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
-		end)
-		R.ContentGetter(ClassName, Property, function(Self, Value)
-			local Image = ShownImage(Self, Sibling)
-			return if Image then Content.fromObject(Image) else Value
-		end)
-		if not Wrapped[ClassName .. "." .. Sibling] then
-			Wrapped[ClassName .. "." .. Sibling] = true
-			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end, true)
-			R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
 		end
 	end
+end
+for ClassName, Properties in IMAGE_CONTENT do
+	TakesImages(ClassName, Properties)
 end
 
 -- Lighting: the sun and moon by ClockTime (a view of TimeOfDay's second, services/clock.rs) and GeographicLatitude: the sun circles the Z
@@ -3491,6 +3512,9 @@ R.OnImageClone(function(Original, Copy)
 	ImageData(Copy).Shown = Shown
 	local Slot = R.ShowsImage(Copy)
 	for _, Image in Shown do
+		if typeof(Image) == "Content" then
+			continue -- (a data-model copy's: nothing writes it)
+		end
 		local Data = ImageData(Image)
 		Data.Users = Data.Users or {}
 		Data.Users[Slot] = true
@@ -5257,36 +5281,8 @@ end)
 -- Content.fromObject written to either reads back as that Content (a Studio 0.751 play test's client, recording
 -- eng-api-2/studio-untested/parity/studio_untested_client; the pages say "Only asset URIs are supported", which Studio does not
 -- enforce on a write). Here at the end, so no line above moves.
-for ClassName, Properties in { BackpackItem = { TextureContent = "TextureId" }, ClickDetector = { CursorIconContent = "CursorIcon" } } do
-	for Property, Sibling in Properties do
-		ContentSetter(ClassName, Property, function(Self, Value)
-			Unshow(Self, Sibling)
-			if typeof(Value) ~= "Content" or Value.SourceType ~= Enum.ContentSourceType.Object then
-				return Value
-			end
-			local Image = Value.Object
-			if typeof(Image) ~= "Object" or not Image:IsA("EditableImage") then
-				return Value
-			end
-			local Data = ImageData(Image)
-			local Shown = ImageData(Self).Shown or {}
-			Shown[Sibling] = Image
-			ImageData(Self).Shown = Shown
-			Data.Users = Data.Users or {}
-			Data.Users[R.ShowsImage(Self)] = true
-			return (if Data.Source then Content.fromUri(Data.Source) else Snapshot(Image)) or Value
-		end)
-		R.ContentGetter(ClassName, Property, function(Self, Value)
-			local Image = ShownImage(Self, Sibling)
-			return if Image then Content.fromObject(Image) else Value
-		end)
-		if not Wrapped[ClassName .. "." .. Sibling] then
-			Wrapped[ClassName .. "." .. Sibling] = true
-			ContentSetter(ClassName, Sibling, function(Self, Value) Unshow(Self, Sibling) return Value end, true)
-			R.ContentGetter(ClassName, Sibling, function(Self, Value) return if ShownImage(Self, Sibling) then "" else Value end)
-		end
-	end
-end
+TakesImages("BackpackItem", { TextureContent = "TextureId" })
+TakesImages("ClickDetector", { CursorIconContent = "CursorIcon" })
 -- Player:LoadCharacterWithAvatarRulesAsync: "It can only be called from the server." (Player's reference page; a server loads, server.luau)
 Method("Player", "LoadCharacterWithAvatarRulesAsync", function()
 	if R.Side == "client" then

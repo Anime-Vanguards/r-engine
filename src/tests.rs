@@ -21652,6 +21652,50 @@ fn image_properties_read_an_editable_images_content_back() {
     );
 }
 
+/// An image property given the copy CreateDataModelContentAsync makes of an EditableImage reads that Opaque Content back and its string
+/// id "", on a clone too, until either property is written (a 0.751 client, nine classes, two takes: studio-automation
+/// parity-inbox-129, readback).
+#[test]
+fn image_properties_read_an_images_data_model_copy_back() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(2, 2) })
+        task.spawn(function()
+            local _, Copy = AssetService:CreateDataModelContentAsync(Content.fromObject(Image))
+            for ClassName, Pair in {
+                ImageLabel = { "ImageContent", "Image" }, ImageButton = { "HoverImageContent", "HoverImage" }, MeshPart = { "TextureContent", "TextureID" },
+                Decal = { "TextureContent", "Texture" }, Beam = { "TextureContent", "Texture" }, Trail = { "TextureContent", "Texture" },
+                ParticleEmitter = { "TextureContent", "Texture" }, SpecialMesh = { "TextureContent", "TextureId" }, ClickDetector = { "CursorIconContent", "CursorIcon" },
+            } do
+                local Property, Sibling = Pair[1], Pair[2]
+                local Made = Instance.new(ClassName)
+                Made[Sibling] = "rbxassetid://1"
+                Made[Property] = Copy
+                local Read = Made[Property]
+                assert(Read == Copy and Read.SourceType == Enum.ContentSourceType.Opaque and Read.Uri == nil and Read.Object == nil, ClassName .. " reads the copy")
+                assert(Made[Sibling] == "", ClassName .. "'s string id")
+                local Clone = Made:Clone()
+                assert(Clone[Property] == Copy and Clone[Sibling] == "", ClassName .. "'s clone")
+                Made[Sibling] = "rbxassetid://2"
+                assert(Made[Property].Uri == "rbxassetid://2" and Made[Sibling] == "rbxassetid://2", ClassName .. " drops it for a string id")
+                Made[Property] = Copy
+                Made[Property] = Content.none
+                assert(Made[Property] == Content.none and Made[Sibling] == "", ClassName .. " drops it for none")
+                assert(Clone[Property] == Copy, ClassName .. "'s clone keeps its own")
+            end
+            print("done")
+        end)
+        "#,
+    );
+    scheduler::run_until(&lua, &engine, 0.5).unwrap();
+    let lines = lines(&engine);
+    assert!(lines.iter().any(|line| line == "print: done"), "{lines:?}");
+}
+
 /// A game script's access to a property whose Read permit needs a capability it lacks raises naming that capability, before a child of
 /// the property's name is looked for and before a written value is cast (reflection.rs CAPABILITY_PROPERTIES; measured in Roblox
 /// 0.747, a client and a server: tools/parity/probes/capability_properties.luau, capability_property_names.luau): a write names the

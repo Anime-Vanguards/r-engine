@@ -1198,9 +1198,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "SaveImage",
-        super::lua_fn(lua, move |_, (width, height, pixels): (u32, u32, mlua::Buffer)| match crate::images::save(&e, width, height, &pixels.to_vec()) {
-            Ok(path) => Ok((Some(path.to_string_lossy().replace('\\', "/")), None)),
-            Err(error) => Ok((None, Some(error))),
+        super::lua_fn(lua, move |_, (width, height, pixels, copy): (u32, u32, mlua::Buffer, Option<bool>)| {
+            let save = if copy == Some(true) { crate::images::save_copy } else { crate::images::save };
+            Ok(match save(&e, width, height, &pixels.to_vec()) {
+                Ok(path) => (Some(path.to_string_lossy().replace('\\', "/")), None),
+                Err(error) => (None, Some(error)),
+            })
         })?,
     )?;
     // One pixel of an EditableImage draw (crate::images::combine): the source's channels in 0-1 combined by an ImageCombineType's
