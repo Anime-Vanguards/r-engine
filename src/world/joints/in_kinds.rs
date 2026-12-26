@@ -770,14 +770,13 @@ pub fn turn_z(angle: f32) -> Affine3A {
     Affine3A::from_mat3(glam::Mat3::from_cols(glam::Vec3::new(cos, sin, 0.0), glam::Vec3::new(-sin, cos, 0.0), glam::Vec3::Z))
 }
 
-/// A Motor6D's stored Transform (`value`) as its joint turns by it: the rotation taken through the engine's quaternion and back
+/// A Motor6D's stored Transform as its joint turns by it: the rotation taken through the engine's quaternion and back
 /// (project/received.rs through_quaternion), the position as stored. Studio 0.751, a play test's client and server alike
 /// (tools/parity/probes/part_rules.luau, part_tree_kinds.luau): a Transform of CFrame.Angles(0.3, 0, 0) turns Part1 by cosine
 /// 0.955336452 where the CFrame holds 0.955336511, and after a C0 turned by 0.2 a turn of 0.5 reads cos 0.87758255, not the matrix
 /// product's 0.87758261.
 #[doc(hidden)]
-pub fn motor_transform(value: Option<&Value>) -> Affine3A {
-    let transform = frame::affine_of(value);
+pub fn through_quaternion(transform: Affine3A) -> Affine3A {
     if transform.matrix3 == glam::Mat3A::IDENTITY {
         return transform;
     }

@@ -1167,6 +1167,7 @@ fn copy_one(
     if class == state.sounds.sound_class() {
         crate::world::sound::copied(state, original, copy);
     }
+    crate::world::joints::in_engine::copied(state, copy);
     state.dom.refresh_name(reflection, copy);
     map.push((original, copy));
     Some(copy)

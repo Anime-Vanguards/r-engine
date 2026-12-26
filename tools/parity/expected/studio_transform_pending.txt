@@ -1,0 +1,38 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording studio_transform_pending-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+Motor6D written: 0 0 0 then 5 0 0
+Motor6D written, disabled and enabled: 0 0 0 | 0 0 0 then 5 0 0
+Motor6D written, base moved: 0 0 0 then 5 0 0
+Motor6D written, pivoted: 0 0 0 then 5 0 0
+Motor6D written, joint out and back: 0 0 0 then 5 0 0
+Motor6D written, rig out and back: 0 0 0 then 5 0 0
+Motor6D applied, disabled and enabled: 5 0 0 then 5 0 0
+Motor6D applied, rig out and back: 5 0 0 | 5 0 0 then 5 0 0
+Motor6D applied, another written, base moved: 5 0 0 then 0 3 0
+Motor6D applied, reset, base moved: Transform reset | 5 0 0 | 5 0 0 then 0 0 0
+Motor6D applied, reset, rig out and back: 5 0 0 then 0 0 0
+Motor6D applied, another written outside, back 5 steps later: 5 0 0 | 5 0 0 then 0 3 0
+Motor6D applied, another written while disabled, enabled 5 steps later: 5 0 0 | 5 0 0 then 0 3 0
+Motor6D written outside, put in: 0 0 0 | 0 0 0 | 0 0 0 then 5 0 0
+AnimationConstraint written: 0 0 0 then 5 0 0
+AnimationConstraint written, disabled and enabled: 0 0 0 | 0 0 0 then 5 0 0
+AnimationConstraint written, base moved: 0 0 0 then 5 0 0
+AnimationConstraint written, pivoted: 0 0 0 then 5 0 0
+AnimationConstraint written, joint out and back: 0 0 0 then 5 0 0
+AnimationConstraint written, rig out and back: 0 0 0 then 5 0 0
+AnimationConstraint applied, disabled and enabled: 5 0 0 then 5 0 0
+AnimationConstraint applied, rig out and back: 5 0 0 | 5 0 0 then 5 0 0
+AnimationConstraint applied, another written, base moved: 5 0 0 then 0 3 0
+AnimationConstraint applied, reset, base moved: Transform reset | 5 0 0 | 5 0 0 then 0 0 0
+AnimationConstraint applied, reset, rig out and back: 5 0 0 then 0 0 0
+AnimationConstraint applied, another written outside, back 5 steps later: 5 0 0 | 5 0 0 then 0 3 0
+AnimationConstraint applied, another written while disabled, enabled 5 steps later: 5 0 0 | 5 0 0 then 0 3 0
+AnimationConstraint written outside, put in: 0 0 0 | 0 0 0 | 0 0 0 then 5 0 0
+Motor6D written, C0: 0 3 0 then 5 3 0
+Motor6D written, C1: 0 -3 0 then 5 -3 0
+Motor6D written, Part1 off and back: 0 0 0 then 5 0 0
+Motor6D applied, C0: 5 3 0 then 5 3 0
+Motor6D applied, another written, C0: 5 3 0 then 0 3 9
+Motor6D written, C0 before the step: 0 3 0 then 5 3 0
+AnimationConstraint applied, cloned, clone put in: Transform kept | 0 0 0 | 0 0 0 then 5 0 0
+AnimationConstraint written, Attachment0 off and back: 0 0 0 then 5 0 0

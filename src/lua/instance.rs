@@ -1299,12 +1299,17 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let mut state = engine.state.borrow_mut();
         // (a value that was the default stays what it was: no Changed)
         let differed = differs_from_default(&state, id, name);
+        // (a joint's parts stay where its Transform put them until the simulation step, as after a write)
+        let held = crate::world::joints::in_engine::held_by(&state, id, name);
         if state.dom.at_mut(id).unstore(name).is_some() && differed {
             if name == K::Name as NameId {
                 state.dom.refresh_name(&engine.reflection, id);
             }
             state.dom.bump_version(id);
             core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, None);
+            if let Some(held) = held {
+                crate::world::joints::in_engine::hold_transform(&mut state, id, held);
+            }
         }
         Ok(none())
     })));

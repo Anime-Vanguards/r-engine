@@ -125,9 +125,9 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_kinds::world::joints::in_kinds::{Kind, inverse, motor_transform, turn_z};
+    pub(crate) use r_engine_kinds::world::joints::in_kinds::{Kind, inverse, turn_z};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, is_anchored, parts_of, setup_of, world_root};
+    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, motor_pose, parts_of, setup_of, world_root};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::value::Value;
     #[allow(unused_imports)]

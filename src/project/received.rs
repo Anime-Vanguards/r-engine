@@ -242,7 +242,7 @@ fn quat_from_rot(r: &Rot) -> [f32; 4] {
 }
 
 /// A rotation taken through the engine's quaternion and back ([`quat_from_rot`], [`rot_from_quat`]), in single precision: how a
-/// Motor6D's Transform turns its joint (world/joints.rs motor_transform)
+/// Motor6D's Transform turns its joint (world/joints.rs motor_pose)
 pub fn through_quaternion(rows: Rot) -> Rot {
     rot_from_quat(quat_from_rot(&rows))
 }

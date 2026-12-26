@@ -94,7 +94,7 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
                     let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
                     let class = state.dom.at(joint).class;
                     let transform = match setup.motor6d {
-                        Some(motor) if reflection.class(class).is_a(motor) => motor_transform(state.dom.raw_get(joint, setup.transform)),
+                        Some(motor) if reflection.class(class).is_a(motor) => motor_pose(state, &setup, joint),
                         _ => Affine3A::IDENTITY,
                     };
                     // (a legacy motor's turn, the way it turns from the side nearer the root: legacy_angle, across; measured, a Position
@@ -294,5 +294,16 @@ impl Shapes {
             Shape::Block
         };
         super::super::faces::Body { rot, pos, half, shape }
+    }
+}
+
+/// Writes a Transform (a Motor6D's, a Bone's or an AnimationConstraint's) without a Changed event. A joint's parts stay placed by the
+/// Transform it had until the simulation step applies the written one, whatever places them again before that ([`applied_transform`]).
+#[doc(hidden)]
+pub fn write_transform(state: &mut State, reflection: &Reflection, hooks: &Hooks, joint: InstanceId, name: NameId, value: Value) {
+    let was = held_transform(state, joint, name);
+    if core::raw_set_unsignalled(state, reflection, hooks, joint, name, value) {
+        property_changed(state, reflection, hooks, joint, name, None);
+        hold_transform(state, joint, was);
     }
 }

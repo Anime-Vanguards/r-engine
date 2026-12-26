@@ -117,7 +117,7 @@ pub use r_engine_kinds::world::joints::in_kinds;
 pub use r_engine_engine::world::joints::in_engine;
 pub(crate) mod in_physics;
 use in_kinds::{
-    Body, Centre, Hang, KEEPING, Kind, Later, Memo, Moving, PairLinks, STEPS, clean_flip, counted, inverse, keeping, motor_transform, pair_key,
+    Body, Centre, Hang, KEEPING, Kind, Later, Memo, Moving, PairLinks, STEPS, clean_flip, counted, inverse, keeping, pair_key,
     pair_order, step, turn_z,
 };
 pub use in_kinds::Point;
@@ -127,12 +127,12 @@ pub(crate) use in_engine::{
     grid_root, is_anchored, link_count, mass_centre, root_first,
 };
 use in_engine::{
-    Assemblies, Assembly, Component, KeptRoots, Setup, across_edge, alive, anchored, assemblies_of,
+    Assemblies, Assembly, Component, KeptRoots, Setup, across_edge, alive, anchored, applied_transform, assemblies_of,
     attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld, drop_flipped,
     edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic, link_in,
-    linked_pair, list_logged, listed_now, members, note_turning, order_from, parts_of, reference,
-    refresh_attached, refresh_centres, reindex, relink, root_rank, scan_and_take, setup_of, sibling_order,
-    take_homes, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
+    linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of, reference,
+    refresh_attached, refresh_centres, reindex, relink, root_rank, scan_and_take, setup_of, sibling_order, stepped_again,
+    take_homes, takes_steps, tree_path, untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
 };
 pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
 use crate::world::joints::in_physics::JointsInPhysics as _;
@@ -483,8 +483,9 @@ fn forget(state: &mut State, id: InstanceId) {
         *slot = 0;
     }
     if let Some(slot) = joints.pending_mark.get_mut(id.index as usize) {
-        *slot = 0;
+        *slot = [0; 2];
     }
+    joints.waiting.remove(&id);
     joints.turning.remove(&id);
     if !joints.attachments_of.is_empty() {
         if let Some(was) = joints.attachments_of.remove(&id) {
@@ -501,11 +502,11 @@ fn forget(state: &mut State, id: InstanceId) {
     }
 }
 
-/// [`across`] for an attached joint: its attachments' CFrames its C0 and C1, its Transform (the identity while it places its parts
-/// at rest: [`kinematic_changed`]), Attachment0's part its Part0.
+/// [`across`] for an attached joint: its attachments' CFrames its C0 and C1, its Transform the applied one
+/// ([`applied_transform`]), Attachment0's part its Part0.
 fn attached_across(state: &State, setup: &Setup, joint: InstanceId, from: InstanceId) -> Affine3A {
     let [c0, c1] = attachments(state, setup, joint).map(|attachment| attachment.map_or(Affine3A::IDENTITY, |attachment| hung(state, setup, attachment)));
-    let transform = if state.joints.resting == Some(joint) { Affine3A::IDENTITY } else { frame::affine_of(state.dom.raw_get(joint, setup.transform)) };
+    let transform = applied_transform(state, setup, joint);
     if attached_parts(state, setup, joint)[0] == Some(from) {
         c0 * transform * inverse(&c1)
     } else if is_rigid_constraint(state, setup, joint) {
@@ -1314,7 +1315,7 @@ fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: Instance
             let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
             let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
             let transform = match setup.motor6d {
-                Some(motor) if reflection.class(class).is_a(motor) => motor_transform(state.dom.raw_get(joint, setup.transform)),
+                Some(motor) if reflection.class(class).is_a(motor) => motor_pose(state, setup, joint),
                 _ => Affine3A::IDENTITY,
             };
             match legacy_angle(state, reflection, setup, joint) {
@@ -1568,6 +1569,9 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             return;
         }
         let name = if attachment { setup.part0 } else { name };
+        if name == setup.enabled {
+            stepped_again(state, &setup, id);
+        }
         if Some(name) == setup.current_angle {
             note_turning(state, reflection, &setup, id);
         }
@@ -1702,13 +1706,12 @@ fn kinematic_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
     let flips = relink(state, reflection, setup, joint);
     drop_flipped(&mut state.joints, &flips);
     if linked_pair(&state.joints, joint).is_some() {
+        transform_written(state, setup, joint);
+        state.joints.hold(joint, Affine3A::IDENTITY, true);
         if state.joints.quiet == 0 && state.joints.batch == 0 {
             let seeds: Vec<InstanceId> = parts_of(state, setup, joint).into_iter().flatten().collect();
-            state.joints.resting = Some(joint);
             settle_from_roots(state, reflection, hooks, setup, &seeds);
-            state.joints.resting = None;
         }
-        transform_written(state, setup, joint);
     }
 }
 
@@ -2748,6 +2751,7 @@ pub fn moved_home(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
         let class = state.dom.at(node).class;
         let kind = setup.kind(class);
         if kind != Kind::Other {
+            stepped_again(state, &setup, node);
             let flips = reindex(state, reflection, &setup, node, false);
             match clean_flip(&flips) {
                 Some((first, second, true)) if open => started.push((node, [first, second])),
@@ -3351,7 +3355,8 @@ impl Drop for Unpriced<'_> {
 /// Whether the simulation step's joints have nothing to do: no Transform changed, no legacy motor turns (scheduler.rs skip_idle)
 #[doc(hidden)]
 pub fn idle(state: &State) -> bool {
-    state.joints.pending.is_empty() && state.joints.turning.is_empty()
+    let joints = &state.joints;
+    joints.pending.is_empty() && joints.turning.is_empty()
 }
 
 /// The deferred Motor6D.Transform batch: each changed motor's assembly settles from its root, every part placed where its joints put
@@ -3369,6 +3374,13 @@ pub fn step_transforms(engine: &Engine) {
         state.joints.clear_pending_marks();
         return;
     };
+    // (a joint outside every world or disabled is passed over: it goes on placing its parts by what it had, there and when it is back)
+    for place in 0..state.joints.pending.len() {
+        let joint = state.joints.pending[place];
+        if let Some(applied) = state.joints.applied[place] && alive(&state, joint) && !takes_steps(&state, &setup, joint) {
+            state.joints.waiting.insert(joint, applied);
+        }
+    }
     let mut motors = std::mem::take(&mut state.joints.pending);
     state.joints.clear_pending_marks();
     ensure_scanned(&mut state, &engine.reflection, &setup);
