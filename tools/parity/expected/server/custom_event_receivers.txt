@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/custom_event_receivers/20261225T172741Z-c23d
+# captured: 2026-12-25
+receiver destroyed: source nil
+receiver destroyed: value 0
+receiver destroyed: receivers Two Three
+receiver destroyed: taken out: receivers Three value 0
+receiver destroyed: heard One=0 Two=0 Three=0.5
+receiver destroyed: source set again Event receivers Three One
+event destroyed: heard One=0 Two=0 Three=0
+event destroyed: source nil value 0 receivers 
+event destroyed: written: value 0 heard 
+event taken out: source nil value 0 receivers  heard One=0 Two=0 Three=0
+tree destroyed: source nil value 0 receivers 
+clone: source nil value 0 receivers 
+clone: the first's receivers One Two Three
+clone: given its event: value 0.25
+attached again: the same source: receivers One Two Three heard 
+attached again: off and on: receivers Two Three One heard One=0 One=0.25
+camera: new 0 20 20 look 0 -0.707106829 -0.707106829
+camera: cframe written 4 5 6 look -0.47942555 -0 -0.87758255
+camera: pivoted: pivot 1 2 3 look -0 -0 -1
+camera: pivoted: cframe 1 2 3 look -0 -0 -1
+camera: pivoted: focus 4 5 0 look -0 -0 -1
+camera: pivoted: part 10 0 0 look -0 -0 -1
+camera: pivoted: fired CFrame CoordinateFrame
+camera: cframe written again 7 8 9 look -0 -0 -1

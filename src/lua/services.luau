@@ -212,14 +212,14 @@ end
 local function GetPivotInner(Self)
 	if Self:IsA("BasePart") then
 		return RawGet(Self, "CFrame") * RawGet(Self, "PivotOffset")
-	end
+	elseif Self:IsA("Camera") then return RawGet(Self, "CFrame") end -- (measured: custom_event_receivers.luau)
 	-- Measured (Studio 2026-10-16): a model's PrimaryPart, else its stored WorldPivotData (files,
 	-- clones, PivotTo and WorldPivot writes set it), else the centre of its parts while it is unset.
-	local Primary = if Self:IsA("Model") then RawGet(Self, "PrimaryPart") else nil
+	local Primary = RawGet(Self, "PrimaryPart")
 	if Primary then
 		return GetPivotInner(Primary)
 	end
-	local Stored = if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else (R.Kept(Self) or {}).Pivot
+	local Stored = RawGet(Self, "WorldPivotData", true)
 	if Stored then
 		return Stored
 	end
@@ -236,16 +236,13 @@ Method("PVInstance", "GetPivot", Priced(function(Self)
 	Charge(Cost.ModelQuery) R.Placed(Self) -- (a part's pivot, a model's PrimaryPart's, is a placed read: world/gravity.rs placed_read)
 	return GetPivotInner(Self)
 end))
--- A non-part PVInstance's stored pivot: a model's WorldPivotData, any other's the emulator's own.
+-- A model's stored pivot: its WorldPivotData. (A PVInstance is a part, a model or a Camera, whose pivot is its CFrame;
+-- neither of the other two keeps one of its own.)
 local function StorePivot(Self, Pivot)
-	if Self:IsA("Model") then
-		RawSet(Self, "WorldPivotData", Pivot, "unsignalled") -- (no Changed here, but a server's reaches its clients)
-	else
-		R.Kept(Self, true).Pivot = Pivot
-	end
+	RawSet(Self, "WorldPivotData", Pivot, "unsignalled") -- (no Changed here, but a server's reaches its clients)
 end
 local function StoredPivot(Self)
-	return if Self:IsA("Model") then RawGet(Self, "WorldPivotData", true) else (R.Kept(Self) or {}).Pivot
+	return RawGet(Self, "WorldPivotData", true)
 end
 -- Moves many parts as one step: the assemblies they belong to settle once it is done (world/joints.rs),
 -- instead of each write carrying its whole assembly along.
@@ -290,6 +287,9 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 			Below = MoveDescendants(Self, Delta)
 		end)
 		Charge(Cost.PivotSingle + Below * if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose)
+	elseif Self:IsA("Camera") then
+		Self.CFrame = Target -- (measured, custom_event_receivers.luau: its Focus and a part below it stay where they are)
+		Charge(Cost.PivotSingle)
 	else
 		local Pivot = GetPivotInner(Self) R.PivotBegin(Self, Pivot)
 		local Stored = StoredPivot(Self)

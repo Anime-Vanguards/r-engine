@@ -237,6 +237,16 @@
 			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
 		}
 	],
+	"custom_event_receivers": [
+		{
+			"line": "clone: source nil",
+			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
+		},
+		{
+			"line": "clone: given its event: value 0.25",
+			"why": "a clone of a CustomEventReceiver has no Source, so writing its event gives it the value; r-engine's has that Source already; open as CUSTOM-EVENT-CLONES"
+		}
+	],
 	"kept_values": [
 		{
 			"line": "event clone a receiver's clone: source nil",
@@ -261,14 +271,6 @@
 		{
 			"line": "description clone ",
 			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "camera pivot ",
-			"why": "a Camera's pivot is its CFrame; r-engine keeps one of its own; open as CAMERA-PIVOT"
-		},
-		{
-			"line": "camera clone pivot ",
-			"why": "a Camera's pivot is its CFrame; r-engine keeps one of its own; open as CAMERA-PIVOT"
 		}
 	],
 	"grid_limits": [

@@ -5233,6 +5233,38 @@ fn what_a_script_gives_an_instance_outlives_its_userdata() {
     "#);
 }
 
+/// A Camera's pivot is its CFrame: GetPivot reads it, whatever is below the camera, and PivotTo writes it as a script's write does, moving
+/// neither its Focus nor a part below it. A clone's is its own (measured, custom_event_receivers.luau and kept_values.luau).
+#[test]
+fn a_cameras_pivot_is_its_cframe() {
+    assert_script(
+        r#"
+        local Camera = Instance.new("Camera")
+        Camera.Parent = workspace
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.CFrame = CFrame.new(10, 0, 0)
+        Part.Parent = Camera
+        assert(Camera:GetPivot() == Camera.CFrame and Camera:GetPivot().Position == Vector3.new(0, 20, 20), "a new one")
+        Camera.CFrame = CFrame.new(4, 5, 6) * CFrame.Angles(0, 0.5, 0)
+        Camera.Focus = CFrame.new(4, 5, 0)
+        assert(Camera:GetPivot() == Camera.CFrame, "after a write of CFrame")
+        task.wait()
+        local Fired = {}
+        Camera.Changed:Connect(function(Property) table.insert(Fired, Property) end)
+        Camera:PivotTo(CFrame.new(1, 2, 3))
+        task.wait()
+        assert(Camera.CFrame == CFrame.new(1, 2, 3) and Camera:GetPivot() == CFrame.new(1, 2, 3), "after PivotTo")
+        assert(Camera.Focus == CFrame.new(4, 5, 0) and Part.CFrame == CFrame.new(10, 0, 0), "its Focus and its part")
+        table.sort(Fired)
+        assert(table.concat(Fired, " ") == "CFrame CoordinateFrame", table.concat(Fired, " "))
+        assert(Camera:Clone():GetPivot() == CFrame.new(1, 2, 3), "a clone's")
+        Camera.CFrame = CFrame.new(7, 8, 9)
+        assert(Camera:GetPivot() == CFrame.new(7, 8, 9), "a write of CFrame after it")
+        "#,
+    );
+}
+
 /// A CustomEvent or a CustomEventReceiver that leaves the game, destroyed, taken out or with a tree of its own, lets go of the other: the
 /// receiver reads no Source and 0, its SourceValueChanged says so, and the event neither lists nor fires it. A Source written
 /// afterwards holds, and the same Source written again keeps the receiver's place (measured, custom_event_receivers.luau).

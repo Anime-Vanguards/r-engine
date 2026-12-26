@@ -141,6 +141,16 @@
 			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
 		}
 	],
+	"custom_event_receivers": [
+		{
+			"line": "clone: source nil",
+			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
+		},
+		{
+			"line": "clone: given its event: value 0.25",
+			"why": "a clone of a CustomEventReceiver has no Source, so writing its event gives it the value; r-engine's has that Source already; open as CUSTOM-EVENT-CLONES"
+		}
+	],
 	"kept_values": [
 		{
 			"line": "event clone a receiver's clone: source nil",
@@ -165,14 +175,6 @@
 		{
 			"line": "description clone ",
 			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "camera pivot ",
-			"why": "a Camera's pivot is its CFrame; r-engine keeps one of its own; open as CAMERA-PIVOT"
-		},
-		{
-			"line": "camera clone pivot ",
-			"why": "a Camera's pivot is its CFrame; r-engine keeps one of its own; open as CAMERA-PIVOT"
 		}
 	],
 	"grid_welds": [
