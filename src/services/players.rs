@@ -172,12 +172,7 @@ pub fn is_character(state: &State, id: InstanceId, name: NameId) -> bool {
 /// out on a server, where a write of an instance is also a spawn ([`Spawn`]). Returns whether the value changed.
 #[doc(hidden)]
 pub fn write_character(engine: &Engine, player: InstanceId, value: Value) -> bool {
-    let server = {
-        let mut state = engine.state.borrow_mut();
-        // (a character a script gives a joining player takes the place of the one its join would load)
-        state.collection.departures.loads.retain(|load| load.player != player || load.after.is_some());
-        state.collection.departures.server
-    };
+    let server = engine.state.borrow().collection.departures.server;
     let spawn = if server && matches!(value, Value::Instance(_)) { Spawn::Spawn } else { Spawn::No };
     if spawn == Spawn::Spawn {
         materialize_templates(engine, player);
@@ -388,6 +383,11 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
     };
     if held == wanted {
         return false;
+    }
+    // Only a character a script supplies replaces the join's automatic spawn. Writing the initial nil is a no-op
+    // (loopback/character_write.luau: unchanged Character; loopback/character_join.luau: the automatic load).
+    if spawn == Spawn::Spawn {
+        state.collection.departures.loads.retain(|load| load.player != player || load.after.is_some());
     }
     let old = held.filter(|&old| state.dom.get(old).is_some());
     if let Some(old) = old {

@@ -320,6 +320,12 @@ pub mod services {
         pub use r_engine::services::collections::*;
         mod tests;
     }
+    pub mod players {
+        pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
+        pub use r_engine::services::players::*;
+        mod tests;
+    }
 }
 pub mod signal {
     pub use r_engine::signal::*;

@@ -751,6 +751,7 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::services::players::in_engine::kicked_itself;
+        pub use r_engine_lualib::services::players::in_lualib::join;
     }
     pub use r_engine_guiserv::services::text_focus;
     pub mod tools {

@@ -585,8 +585,8 @@ pub mod services {
         pub use r_engine_services::services::players::*;
         #[doc(hidden)]
         pub mod in_lualib;
-        
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        pub use crate::services::players::in_lualib::join;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
