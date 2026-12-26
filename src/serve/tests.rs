@@ -730,6 +730,7 @@ fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
 /// ready within [`WAIT_FOR_PREPARED`].
 #[inline(never)]
 fn idle_service(workers: usize) -> Service {
+    let nonce = token::nonce().unwrap();
     Service {
         queue: Mutex::new(VecDeque::new()),
         queued: Condvar::new(),
@@ -749,8 +750,8 @@ fn idle_service(workers: usize) -> Service {
         build: String::new(),
         env: String::new(),
         workers,
-        nonce: "nonce".into(),
-        proof: token::proof(&"ab".repeat(32), 0, "nonce"),
+        proof: token::proof(&"ab".repeat(32), 0, &nonce),
+        nonce,
     }
 }
 
@@ -788,21 +789,22 @@ fn a_request_needs_the_services_proof_told_from_its_head() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let secret = "cd".repeat(32);
-    let server = answering(listener, 7, &secret, "fresh");
+    let [fresh, stale] = [(); 2].map(|()| token::nonce().unwrap());
+    let server = answering(listener, 7, &secret, &fresh);
     let huge = 1u64 << 30;
     let job = |extra: &str| format!("POST /job HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-R-Engine: 1\r\n{extra}Content-Type: application/json\r\nContent-Length: {huge}\r\n\r\n");
     // (a service that waited for the body would answer nothing: it closes the connection once its reads run out of time)
     let (status, answer) = answer_to(port, &job(""));
     assert_eq!(status, 403);
     assert!(answer["error"].as_str().unwrap().contains("so update it"), "{answer}");
-    assert_eq!(answer["nonce"], "fresh");
-    for wrong in [token::proof(&"ef".repeat(32), port, "fresh"), token::proof(&secret, port.wrapping_add(1), "fresh"), token::proof(&secret, port, "stale"), "x".into()] {
+    assert_eq!(answer["nonce"], fresh);
+    for wrong in [token::proof(&"ef".repeat(32), port, &fresh), token::proof(&secret, port.wrapping_add(1), &fresh), token::proof(&secret, port, &stale), "x".into()] {
         let (status, answer) = answer_to(port, &job(&format!("{}: {wrong}\r\n", token::HEADER)));
         assert_eq!(status, 403);
         assert!(answer["error"].as_str().unwrap().contains("not this service's"), "{answer}");
     }
     // a web page's plain POST, which cannot carry X-R-Engine, even with the proof
-    let good = token::proof(&secret, port, "fresh");
+    let good = token::proof(&secret, port, &fresh);
     let page = format!("POST /job HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://page.example\r\n{}: {good}\r\nContent-Type: text/plain\r\nContent-Length: {huge}\r\n\r\n", token::HEADER);
     let (status, answer) = answer_to(port, &page);
     assert_eq!(status, 403);
@@ -821,12 +823,13 @@ fn a_stale_records_proof_is_refused_where_another_service_listens() {
     let secret = token::ensure(&services_dir(&state)).unwrap();
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
-    let server = answering(listener, 2, &secret, "fresh");
-    let stale = ServiceInfo { port, pid: 1, build: "b".into(), env: "e".into(), started: 0, source: None, nonce: "stale".into() };
+    let [fresh, stale] = [(); 2].map(|()| token::nonce().unwrap());
+    let server = answering(listener, 2, &secret, &fresh);
+    let stale = ServiceInfo { port, pid: 1, build: "b".into(), env: "e".into(), started: 0, source: None, nonce: stale };
     // (however late the service's thread gets its turn to answer)
     let hour = Duration::from_secs(3600);
     assert!(client::health_within(&state, &stale, hour).is_none(), "a stale record's proof is refused");
-    let fresh = ServiceInfo { nonce: "fresh".into(), ..stale };
+    let fresh = ServiceInfo { nonce: fresh, ..stale };
     assert_eq!(client::health_within(&state, &fresh, hour).map(|health| health["ok"].clone()), Some(json!(true)));
     server.join().unwrap();
 }

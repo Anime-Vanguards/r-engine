@@ -15,14 +15,15 @@ fn hmac_matches_the_standard() {
 #[test]
 fn a_proof_names_its_port_and_nonce() {
     let token = "ab".repeat(32);
-    let proof = super::proof(&token, 4180, "n1");
+    let [first, second] = [(); 2].map(|()| nonce().unwrap());
+    let proof = super::proof(&token, 4180, &first);
     assert_eq!(proof.len(), 64);
-    assert!(same(&proof, &super::proof(&token, 4180, "n1")));
-    assert!(!same(&proof, &super::proof(&token, 4181, "n1")));
-    assert!(!same(&proof, &super::proof(&token, 4180, "n2")));
-    assert!(!same(&proof, &super::proof(&"cd".repeat(32), 4180, "n1")));
+    assert!(same(&proof, &super::proof(&token, 4180, &first)));
+    assert!(!same(&proof, &super::proof(&token, 4181, &first)));
+    assert!(!same(&proof, &super::proof(&token, 4180, &second)));
+    assert!(!same(&proof, &super::proof(&"cd".repeat(32), 4180, &first)));
     assert!(!same(&proof, &proof[..63]));
-    // the proof other clients make (Python's hmac, Node's createHmac) for the same token, port and nonce
+    // the proof other clients make (Python's hmac, Node's createHmac) for one token, port and nonce, fixed so the answer is known
     assert_eq!(super::proof(&"ab".repeat(32), 4180, "n1"), "25fb76a3ee413e5946c069eb73cf15337af5512c36e40d9714e43a325db199e7");
 }
 
