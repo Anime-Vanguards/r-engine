@@ -882,6 +882,134 @@ fn an_r15_bodys_meshes_keep_the_size_they_were_made_at() {
     assert!(lines.iter().any(|line| line.starts_with("print: loaded UpperTorso 2.00000 1.60000 1.00000 / ")), "{lines:?}");
 }
 
+#[test]
+fn humanoid_description_body_properties_reset_only_the_named_field() {
+    run(RunContext::Server, r#"
+        for _, Part in {"Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"} do
+            local Color = Part .. "Color"
+            for _, Field in {Part, Color} do
+                local D = Instance.new("HumanoidDescription")
+                D:ResetPropertyToDefault(Field)
+                local Child = D:FindFirstChildOfClass("BodyPartDescription")
+                assert(Child and Child.BodyPart.Name == Part and not D:IsPropertyModified(Field))
+                D[Part], D[Color] = 17, Color3.new(1, 0, 0)
+                assert(D:IsPropertyModified(Part) and D:IsPropertyModified(Color))
+                D:ResetPropertyToDefault(Field)
+                assert(Child.AssetId == (if Field == Part then 0 else 17))
+                assert(Child.Color == (if Field == Color then Color3.new() else Color3.new(1, 0, 0)))
+                assert(D:IsPropertyModified(Part) == (Field ~= Part) and D:IsPropertyModified(Color) == (Field ~= Color))
+                D:ResetPropertyToDefault(if Field == Part then Color else Part)
+                assert(#D:GetChildren() == 1 and Child.Parent == D and Child.AssetId == 0 and Child.Color == Color3.new())
+                assert(not D:IsPropertyModified(Part) and not D:IsPropertyModified(Color))
+            end
+        end
+    "#, 0.1);
+}
+
+#[test]
+fn humanoid_description_body_properties_see_unopened_model_children() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Color3, Enum}};
+    let (lua, engine) = start(RunContext::Server);
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    for name in ["ReadFirst", "WriteFirst"] {
+        let desc = dom.insert(dom.root_ref(), InstanceBuilder::new("HumanoidDescription").with_name(name));
+        dom.insert(desc, InstanceBuilder::new("BodyPartDescription").with_property("BodyPart", Enum::from_u32(0))
+            .with_property("AssetId", 73_i64).with_property("Color", Color3::new(1.0, 0.0, 0.0)));
+    }
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    let storage = engine.state.borrow().dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
+    plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage);
+    run_in(&lua, &engine, r#"
+        local Storage = game:GetService("ReplicatedStorage")
+        local A, B = Storage.ReadFirst, Storage.WriteFirst
+        assert(A.Head == 73 and A.HeadColor == Color3.new(1, 0, 0))
+        B.HeadColor = Color3.new(0, 1, 0)
+        assert(#B:GetChildren() == 1 and B.Head == 73 and B.HeadColor == Color3.new(0, 1, 0))
+    "#, 0.1);
+}
+
+/// Studio 0.751.0.7511605, Play server: writing a body colour or asset id creates the part description before any rig exists.
+#[test]
+fn humanoid_description_body_properties_follow_the_first_matching_child() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        print("blank", #D:GetChildren(), D.Head, D.HeadColor)
+        D.HeadColor = Color3.new()
+        local First = D:FindFirstChildOfClass("BodyPartDescription")
+        print("black", #D:GetChildren(), First and First.BodyPart.Name)
+        D.Head = 17
+        D.HeadColor = Color3.new(0, 0, 1)
+        print("reuse", #D:GetChildren(), First and First.AssetId, First and First.Color)
+        local Other = Instance.new("BodyPartDescription")
+        Other.BodyPart, Other.AssetId, Other.Color = Enum.BodyPart.Head, 29, Color3.new(0, 1, 1)
+        Other.Parent = D
+        D.Head = 13
+        print("duplicate", D.Head, D.HeadColor, First and First.AssetId, Other.AssetId)
+        if First then First.Parent = nil end
+        print("next", D.Head, D.HeadColor)
+        Other.Color = Color3.new(1, 1, 0)
+        local Players = game:GetService("Players")
+        local Rig = Players:CreateHumanoidModelFromDescription(D, Enum.HumanoidRigType.R15)
+        Other.Parent = nil
+        print("detached", D.Head, D.HeadColor)
+        local Copy = Rig.Humanoid:GetAppliedDescription()
+        print("copy", Copy.Head, Copy.HeadColor, #Copy:GetChildren(), Rig.Head.Color)
+        D.LeftArm = 0
+        D.TorsoColor = Color3.new(1, 1, 1)
+        local R6 = Players:CreateHumanoidModelFromDescriptionAsync(D, Enum.HumanoidRigType.R6)
+        print("r6", #D:GetChildren(), #R6.Humanoid.HumanoidDescription:GetChildren(), R6.Torso.Color)
+        "#,
+        0.1,
+    );
+    for expected in [
+        "print: blank 0 0 0, 0, 0",
+        "print: black 1 Head",
+        "print: reuse 1 17 0, 0, 1",
+        "print: duplicate 13 0, 0, 1 13 29",
+        "print: next 29 0, 1, 1",
+        "print: detached 0 0, 0, 0",
+        "print: copy 29 1, 1, 0 1 1, 1, 0",
+        "print: r6 2 2 1, 1, 1",
+    ] {
+        assert!(has(&lines, expected), "{expected}: {lines:?}");
+    }
+    let missing: Vec<_> = lines.iter().filter(|line| line.contains("the description's assets:")).collect();
+    assert_eq!(missing.len(), 1, "{lines:?}");
+    assert!(missing[0].contains("assets: Head)"), "{missing:?}");
+}
+
+/// Studio 0.751.0.7511605, Deferred: a new part announces the colour before ChildAdded, a changed one after its own change.
+#[test]
+fn humanoid_description_body_properties_signal_with_their_part() {
+    let lines = run(
+        RunContext::Client,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        local Events = {}
+        local function Note(Name) table.insert(Events, Name) end
+        D.ChildAdded:Connect(function() Note("+") end)
+        D.ChildRemoved:Connect(function() Note("-") end)
+        D.Changed:Connect(Note)
+        D:GetPropertyChangedSignal("HeadColor"):Connect(function() Note("color") end)
+        D.HeadColor = Color3.new(1, 0, 0)
+        local Part = D:FindFirstChildOfClass("BodyPartDescription")
+        if Part then
+            Part.Changed:Connect(Note)
+            D.HeadColor = Color3.new(1, 0, 0)
+            D.HeadColor = Color3.new()
+            Part.AssetId = 17
+            Part.Parent = nil
+        end
+        task.wait()
+        print(table.concat(Events, " "))
+        "#,
+        0.1,
+    );
+    assert!(has(&lines, "print: HeadColor color + Color HeadColor color AssetId Head - Head HeadColor color Parent"), "{lines:?}");
+}
+
 /// Players:CreateHumanoidModelFromDescription(Async) makes the measured rigs (rigs.luau; tools/parity/probes/loopback/
 /// description_rigs.luau): R6 the default R6 rig (its Head the PrimaryPart, the standard Motor6Ds, Animate and Body Colors), R15
 /// the default R15 body with its AnimationConstraint joints, both named Player; InsertService:LoadAsset, LoadAssetVersion and

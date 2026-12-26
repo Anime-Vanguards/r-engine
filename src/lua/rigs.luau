@@ -1330,31 +1330,6 @@ local function ResetBody(Model)
 	end
 end
 
--- The BodyPartDescription children a Humanoid's kept description holds, one for each colour that is not the blank description's black
--- (Studio 0.751, client and server: humanoid_descriptions.luau, the "changes" lines)
-local BODY_PARTS = {
-	{ "Head", "HeadColor" }, { "Torso", "TorsoColor" }, { "LeftArm", "LeftArmColor" }, { "RightArm", "RightArmColor" },
-	{ "LeftLeg", "LeftLegColor" }, { "RightLeg", "RightLegColor" },
-}
-local function DescribeParts(Description)
-	local Had = {}
-	for _, X in Description:GetChildren() do
-		if X:IsA("BodyPartDescription") then
-			Had[X.BodyPart] = X
-		end
-	end
-	for _, Entry in BODY_PARTS do
-		local Part, Color = (Enum.BodyPart :: any)[Entry[1]], Description[Entry[2]]
-		if Had[Part] then
-			Had[Part].Color = Color
-		elseif Color ~= BLACK then
-			local Made = Create("BodyPartDescription")
-			Made.BodyPart, Made.Color = Part, Color
-			R.SetParent(Made, Description)
-		end
-	end
-end
-
 -- Humanoid:ApplyDescription, ApplyDescriptionAsync, ApplyDescriptionReset and ApplyDescriptionResetAsync with what a description
 -- holds that needs no asset. Measured in a 0.747 server and a playing client, alike, two takes of each
 -- (tools/parity/probes/humanoid_descriptions.luau): the call does not yield; a Humanoid out of the DataModel raises
@@ -1363,7 +1338,7 @@ end
 -- there and new ones when not, and its automatic scaling sizes the body from them (none when AutomaticScalingEnabled is off; an R6
 -- Humanoid has no scale values). The model's BodyColors (a new "Body Colors" when it has none) and each body part take the
 -- description's six colours, black too. The Humanoid's HumanoidDescription is replaced by a copy of the description named
--- HumanoidDescription, with a BodyPartDescription for each colour (DescribeParts). ApplyDescriptionReset builds an R15 body's default
+-- HumanoidDescription, including the body part descriptions its properties created (derived.rs). ApplyDescriptionReset builds an R15 body's default
 -- parts again first (ResetBody). What needs an asset (body parts, accessories, clothes, animations, the face) is reported, not
 -- loaded; so is the R6 body ApplyDescriptionReset builds again, which was not measured.
 function Rigs.ApplyDescription(Humanoid, Description, Method)
@@ -1424,7 +1399,13 @@ function Rigs.ApplyDescription(Humanoid, Description, Method)
 	end
 	local Copy = Description:Clone()
 	Copy.Name = "HumanoidDescription"
-	DescribeParts(Copy)
+	-- A saved description can still carry colours directly. Write those through the same views as a script so Apply
+	-- keeps its part descriptions too, without replacing a child the file already supplied.
+	for _, Limb in { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } do
+		local Field = Limb .. "Color"
+		local Saved = RawGet(Copy, Field, true)
+		if Saved and Saved ~= BLACK and Saved == Copy[Field] then Copy[Field] = Saved end
+	end
 	Copy.Parent = Humanoid
 	-- "Fires when the Humanoid finishes applying a HumanoidDescription to the character, at the end of
 	-- Humanoid:ApplyDescriptionAsync() or Humanoid:ApplyDescriptionResetAsync()" (Roblox's reference)
