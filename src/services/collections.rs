@@ -35,11 +35,18 @@ use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise_plain},
 pub use r_engine_engine::services::collections::in_engine;
 #[doc(hidden)]
 pub use r_engine_world::services::collections::in_world;
-pub(crate) use in_engine::Collection;
+pub(crate) use in_engine::{Collection, Collections};
+use in_engine::note_handle_visit;
+#[doc(hidden)]
+pub use in_engine::visit_instance_refs;
+pub(crate) use in_world::property_changed;
 use in_world::{CHANGED, CHECK, CHECK_SUBTREE, below, defer};
 const FIRST_ADDED: f64 = 2.0;
 const DESTROYED: f64 = 3.0;
 const ROOT_DESTROYED: f64 = 5.0;
+
+
+thread_local! { pub static HANDLE_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
 
 /// `id` gained or lost a tag (after CollectionService's signals for it)
 pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
@@ -48,6 +55,9 @@ pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
+        if crate::testing::on() {
+            note_handle_visit();
+        }
         if !collection.destroyed && !collection.disabled && below(state, id, collection.root) {
             let matching = query::tags_match(state, id, &collection.selectors);
             let again = matching && (collection.untagged.contains(&id) || !collection.held.contains_key(&id));
@@ -59,7 +69,8 @@ pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
             } else if !matching {
                 collection.untagged.insert(id);
             }
-            defer(state, CHECK, index + 1, id, None);
+            let collection_id = collection.id;
+            defer(state, CHECK, collection_id, id, None);
         }
     }
 }
@@ -72,8 +83,11 @@ pub fn attribute_changed(state: &mut State, id: InstanceId, name: &[u8]) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
+        if crate::testing::on() {
+            note_handle_visit();
+        }
         if !collection.destroyed && !collection.disabled && collection.attributes.iter().any(|attribute| attribute == name) && below(state, id, collection.root) {
-            defer(state, CHECK, index + 1, id, None);
+            defer(state, CHECK, collection.id, id, None);
         }
     }
 }
@@ -85,8 +99,11 @@ pub(crate) fn destroyed(state: &mut State, id: InstanceId) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
+        if crate::testing::on() {
+            note_handle_visit();
+        }
         if !collection.destroyed && collection.root == id {
-            defer(state, ROOT_DESTROYED, index + 1, id, None);
+            defer(state, ROOT_DESTROYED, collection.id, id, None);
         }
     }
 }
@@ -111,17 +128,18 @@ fn one(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaMultiValue> {
 /// A queued collection job (scheduler.rs run_job)
 pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args: &[Value]) -> LuaResult<()> {
     let (Some(Value::Number(kind)), Some(Value::Number(id))) = (args.first(), args.get(1)) else { return Ok(()) };
-    let (kind, index) = (*kind, *id as usize - 1);
-    let (selectors, root, destroyed, disabled) = {
-        let state = engine.state.borrow();
-        let Some(collection) = state.collection.handles.list.get(index) else { return Ok(()) };
-        (collection.selectors.clone(), collection.root, collection.destroyed, collection.disabled)
-    };
+    let (kind, collection_id) = (*kind, *id as usize);
     if kind == DESTROYED {
         let (gone, removed) = {
             let mut state = engine.state.borrow_mut();
-            let collection = &mut state.collection.handles.list[index];
-            (std::mem::take(&mut collection.gone), collection.removed.clone())
+            let handles = &mut state.collection.handles;
+            if let Some(collection) = handles.live_mut(collection_id) {
+                (std::mem::take(&mut collection.gone), collection.removed.clone())
+            } else if let Some(pending) = handles.take_pending_removed(collection_id) {
+                (pending.gone, pending.removed)
+            } else {
+                return Ok(());
+            }
         };
         if let Some(removed) = removed {
             for id in gone {
@@ -130,27 +148,30 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
         }
         return Ok(());
     }
-    if destroyed || (disabled && kind != ROOT_DESTROYED) {
+    if kind == ROOT_DESTROYED {
+        let mut state = engine.state.borrow_mut();
+        state.collection.handles.retire_live(collection_id, false);
         return Ok(());
     }
-    match kind {
-        ROOT_DESTROYED => {
-            let mut state = engine.state.borrow_mut();
-            let handles = &mut state.collection.handles;
-            let collection = &mut handles.list[index];
-            collection.destroyed = true;
-            collection.empty();
-            handles.live -= 1;
+    let (selectors, root) = {
+        let state = engine.state.borrow();
+        let Some(collection) = state.collection.handles.live(collection_id) else { return Ok(()) };
+        if collection.disabled {
+            return Ok(());
         }
+        (collection.selectors.clone(), collection.root)
+    };
+    match kind {
         FIRST_ADDED => {
             let (members, added) = {
                 let state = engine.state.borrow();
-                let collection = &state.collection.handles.list[index];
+                let Some(collection) = state.collection.handles.live(collection_id) else { return Ok(()) };
                 (collection.listed(), collection.added.clone())
             };
             if let Some(added) = added {
                 for id in members {
-                    if engine.state.borrow().collection.handles.list[index].held.contains_key(&id) && matches_now(lua, engine, id, &selectors, root)? {
+                    let still_held = engine.state.borrow().collection.handles.live(collection_id).is_some_and(|collection| collection.held.contains_key(&id));
+                    if still_held && matches_now(lua, engine, id, &selectors, root)? {
                         call(lua, engine, &added, one(lua, engine, id)?)?;
                     }
                 }
@@ -160,7 +181,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             let Some(Value::String(property)) = args.get(2) else { return Ok(()) };
             let (held, changed) = {
                 let state = engine.state.borrow();
-                let collection = &state.collection.handles.list[index];
+                let Some(collection) = state.collection.handles.live(collection_id) else { return Ok(()) };
                 (collection.held.contains_key(&instance), collection.changed.clone())
             };
             if let Some(changed) = changed
@@ -187,7 +208,10 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             let mut checked = Ok(());
             for node in nodes {
                 let now = match matches_now(lua, engine, node, &selectors, root) {
-                    Ok(now) => now && (joinable || node != instance || engine.state.borrow().collection.handles.list[index].held.contains_key(&node)),
+                    Ok(now) => now
+                        && (joinable
+                            || node != instance
+                            || engine.state.borrow().collection.handles.live(collection_id).is_some_and(|collection| collection.held.contains_key(&node))),
                     Err(error) => {
                         checked = Err(error);
                         break;
@@ -195,7 +219,9 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
                 };
                 let mut state = engine.state.borrow_mut();
                 let outside = !now && !below(&state, node, root);
-                let collection = &mut state.collection.handles.list[index];
+                let Some(collection) = state.collection.handles.live_mut(collection_id) else {
+                    break;
+                };
                 if outside {
                     collection.connected.remove(&node);
                     collection.untagged.remove(&node);
@@ -212,7 +238,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
             checked?;
             let (added, removed) = {
                 let state = engine.state.borrow();
-                let collection = &state.collection.handles.list[index];
+                let Some(collection) = state.collection.handles.live(collection_id) else { return Ok(()) };
                 (collection.added.clone(), collection.removed.clone())
             };
             if let Some(removed) = removed {
@@ -236,11 +262,16 @@ fn gone() -> Flow {
 
 /// The live collection `id` (a handle's), else "Collection does not exist"
 fn live(state: &State, id: usize) -> Result<&Collection, Flow> {
-    state.collection.handles.list.get(id.wrapping_sub(1)).filter(|collection| !collection.destroyed).ok_or_else(gone)
+    state.collection.handles.live(id).ok_or_else(gone)
+}
+
+fn live_mut(state: &mut State, id: usize) -> Result<&mut Collection, Flow> {
+    state.collection.handles.live_mut(id).ok_or_else(gone)
 }
 
 /// CreateCollection(query, root) past its casts: the collection's id, its first members found as QueryDescendants finds them
-fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -> Result<usize, Flow> {
+#[doc(hidden)]
+pub fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -> Result<usize, Flow> {
     let selectors = match query::parse_collection(query_text) {
         Ok(selectors) => Rc::new(selectors),
         Err(message) => return raise_plain(message),
@@ -254,7 +285,10 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
     let mut state = engine.state.borrow_mut();
     let made = state.signals.next_serial();
     let handles = &mut state.collection.handles;
+    handles.next_id += 1;
+    let id = handles.next_id;
     handles.list.push(Collection {
+        id,
         query: query_text.to_vec(),
         selectors,
         root,
@@ -274,7 +308,6 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
         attributes: attributes.into_iter().map(String::into_bytes).collect(),
     });
     handles.live += 1;
-    let id = handles.list.len();
     defer(&mut state, FIRST_ADDED, id, root, None);
     Ok(id)
 }
@@ -285,10 +318,10 @@ fn create(lua: &Lua, engine: &Rc<Engine>, query_text: &[u8], root: InstanceId) -
 fn set_enabled(lua: &Lua, engine: &Rc<Engine>, id: usize, enabled: bool) -> Result<(), Flow> {
     let (selectors, root) = {
         let mut state = engine.state.borrow_mut();
-        if live(&state, id)?.disabled != enabled {
+        let collection = live_mut(&mut state, id)?;
+        if collection.disabled != enabled {
             return Ok(());
         }
-        let collection = &mut state.collection.handles.list[id - 1];
         if !enabled {
             collection.disabled = true;
             let members = collection.empty();
@@ -301,8 +334,11 @@ fn set_enabled(lua: &Lua, engine: &Rc<Engine>, id: usize, enabled: bool) -> Resu
     };
     let members = query::collect_once(lua, engine, root, &selectors)?;
     let mut state = engine.state.borrow_mut();
+    let Some(index) = state.collection.handles.live_index(id) else {
+        return Err(gone());
+    };
     let made = state.signals.next_serial();
-    let collection = &mut state.collection.handles.list[id - 1];
+    let collection = &mut state.collection.handles.list[index];
     collection.disabled = false;
     collection.made = made;
     members.into_iter().for_each(|member| collection.join(member));
@@ -326,16 +362,12 @@ fn matching(lua: &Lua, engine: &Rc<Engine>, id: usize) -> Result<Vec<InstanceId>
     Ok(found)
 }
 
-fn destroy(engine: &Engine, id: usize) -> Result<(), Flow> {
+#[doc(hidden)]
+pub fn destroy(engine: &Engine, id: usize) -> Result<(), Flow> {
     let mut state = engine.state.borrow_mut();
-    live(&state, id)?;
-    let handles = &mut state.collection.handles;
-    let collection = &mut handles.list[id - 1];
-    collection.destroyed = true;
-    let members = collection.empty();
-    collection.gone.extend(members);
-    handles.live -= 1;
-    let root = collection.root;
+    let Some(root) = state.collection.handles.retire_live(id, true) else {
+        return Err(gone());
+    };
     defer(&mut state, DESTROYED, id, root, None);
     Ok(())
 }
@@ -349,9 +381,13 @@ fn collections_of(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId) -> Resul
             .handles
             .list
             .iter()
-            .enumerate()
-            .filter(|(_, collection)| !collection.destroyed && collection.held.contains_key(&instance))
-            .map(|(index, collection)| (index + 1, collection.selectors.clone(), collection.root))
+            .filter(|collection| {
+                if crate::testing::on() {
+                    note_handle_visit();
+                }
+                !collection.destroyed && collection.held.contains_key(&instance)
+            })
+            .map(|collection| (collection.id, collection.selectors.clone(), collection.root))
             .collect()
     };
     let mut found = Vec::new();
@@ -436,10 +472,10 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
         "CollectionCallback",
         crate::lua::lua_fn(lua, move |lua, (id, name, function): (usize, String, LuaFunction)| {
             let mut state = e.state.borrow_mut();
-            if let Err(error) = live(&state, id) {
-                return answer(lua, Err::<LuaValue, _>(error));
-            }
-            let collection = &mut state.collection.handles.list[id - 1];
+            let collection = match live_mut(&mut state, id) {
+                Ok(collection) => collection,
+                Err(error) => return answer(lua, Err::<LuaValue, _>(error)),
+            };
             match name.as_str() {
                 "OnAdded" => collection.added = Some(function),
                 "OnRemoved" => collection.removed = Some(function),

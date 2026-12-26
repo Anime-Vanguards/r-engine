@@ -28,11 +28,12 @@ pub fn below(state: &State, id: InstanceId, root: InstanceId) -> bool {
 /// OnChanged for a property `name` of `id`, queued among the Changed handlers the same change queued (from `mark` on): before those
 /// connected before the collection's own connection to the member
 fn defer_changed(state: &mut State, reflection: &crate::reflection::Reflection, index: usize, id: InstanceId, name: NameId, mark: usize) {
-    let args = vec![Value::Number(CHANGED), Value::Number((index + 1) as f64), Value::String(crate::value::Str::from(reflection.name(name)))];
+    let collection = &state.collection.handles.list[index];
+    let args = vec![Value::Number(CHANGED), Value::Number(collection.id as f64), Value::String(crate::value::Str::from(reflection.name(name)))];
     let Some(changed) = crate::instance::existing_event(state, id, K::Changed as NameId) else {
         return state.sched.defer(JobTarget::Collection(id), args);
     };
-    let serial = state.collection.handles.list[index].serial_of(state, id);
+    let serial = collection.serial_of(state, id);
     // (a value object's Changed gives its value, the others' the property's name)
     let valued = crate::instance::is_value_object(reflection, state.dom.at(id).class);
     let text = reflection.name(name);
@@ -55,11 +56,14 @@ pub fn property_changed(state: &mut State, reflection: &crate::reflection::Refle
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
+        if crate::testing::on() {
+            note_handle_visit();
+        }
         if collection.destroyed || collection.disabled {
             continue;
         }
-        let root = collection.root;
-        let inside = below(state, id, root);
+        let collection_id = collection.id;
+        let inside = below(state, id, collection.root);
         let changed = collection.changed.is_some();
         if name == K::Parent as NameId {
             let held = !collection.held.is_empty();
@@ -72,16 +76,16 @@ pub fn property_changed(state: &mut State, reflection: &crate::reflection::Refle
                 // (the moved instance joins only if it matched as it moved: one given its tag later joins after that change's
                 // signals; what is below it is looked at when the job runs)
                 let joinable = inside && query::may_match(state, reflection, id, &collection.selectors);
-                let mut args = vec![Value::Number(CHECK_SUBTREE), Value::Number((index + 1) as f64), Value::Bool(joinable)];
+                let mut args = vec![Value::Number(CHECK_SUBTREE), Value::Number(collection_id as f64), Value::Bool(joinable)];
                 args.shrink_to_fit();
                 state.sched.defer(JobTarget::Collection(id), args);
             }
         } else if inside && collection.properties.contains(&name) {
-            defer(state, CHECK, index + 1, id, None);
+            defer(state, CHECK, collection_id, id, None);
         }
         if inside && changed {
             if name == K::Parent as NameId {
-                defer(state, CHANGED, index + 1, id, Some(reflection.name(name)));
+                defer(state, CHANGED, collection_id, id, Some(reflection.name(name)));
             } else {
                 defer_changed(state, reflection, index, id, name, mark);
             }

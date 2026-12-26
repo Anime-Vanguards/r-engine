@@ -310,6 +310,11 @@ pub mod services {
         pub use r_engine::value::Value;
         pub(crate) mod tests;
     }
+    pub mod collections {
+        pub use r_engine::Engine;
+        pub use r_engine::services::collections::*;
+        mod tests;
+    }
 }
 pub mod signal {
     pub use r_engine::signal::*;
