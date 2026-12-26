@@ -29,6 +29,39 @@ pub fn image_cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) -> LuaR
     Ok(())
 }
 
+/// The CustomEvents and CustomEventReceivers of `id`'s subtree, which is about to leave the DataModel: each lets go of what it is
+/// attached to ([`events_leave`]). None in a run that never attached a receiver, or for a tree outside the DataModel.
+#[doc(hidden)]
+pub fn leaving_events(engine: &Engine, id: InstanceId) -> Vec<InstanceId> {
+    if engine.lua.borrow().event_leaves.is_none() {
+        return Vec::new();
+    }
+    let state = engine.state.borrow();
+    if state.dom.get(id).is_none() || !crate::services::in_data_model(&state, id) {
+        return Vec::new();
+    }
+    let classes = ["CustomEvent", "CustomEventReceiver"].map(|name| engine.reflection.class_id(name));
+    let mut found: Vec<InstanceId> = classes.contains(&Some(state.dom.at(id).class)).then_some(id).into_iter().collect();
+    found.extend(state.dom.descendants_where(id, |instance| classes.contains(&Some(instance.class))));
+    found
+}
+
+/// services.luau `R.EventLeaves` of each of `events` ([`leaving_events`]). Muted: the leaving's price is the call's.
+#[doc(hidden)]
+pub fn events_leave(engine: &Engine, events: Vec<InstanceId>) {
+    if events.is_empty() {
+        return;
+    }
+    let Some(hook) = engine.lua.borrow().event_leaves.clone() else { return };
+    let Some(lua) = raw::engine_lua(engine) else { return };
+    let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+    for id in events {
+        if let Err(error) = instance_value(&lua, engine, id).and_then(|item| hook.call::<()>(item)) {
+            engine.warn(format!("CustomEvent: {error}"));
+        }
+    }
+}
+
 /// server.luau's R.AutoLoad (a server run's only): the character load the engine makes itself, for Players.CharacterAutoLoads
 /// (services/players.rs network_step)
 pub fn auto_load(lua: &Lua) -> Option<LuaFunction> {

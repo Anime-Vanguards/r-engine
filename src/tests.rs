@@ -5233,6 +5233,73 @@ fn what_a_script_gives_an_instance_outlives_its_userdata() {
     "#);
 }
 
+/// A CustomEvent or a CustomEventReceiver that leaves the game, destroyed, taken out or with a tree of its own, lets go of the other: the
+/// receiver reads no Source and 0, its SourceValueChanged says so, and the event neither lists nor fires it. A Source written
+/// afterwards holds, and the same Source written again keeps the receiver's place (measured, custom_event_receivers.luau).
+#[test]
+fn an_event_and_its_receivers_let_go_when_one_leaves_the_game() {
+    assert_script(
+        r#"
+        local Heard = {}
+        local function Make()
+            local Parent = Instance.new("Folder")
+            Parent.Parent = workspace
+            local Event = Instance.new("CustomEvent")
+            Event.Parent = Parent
+            local List = {}
+            for _, Name in { "One", "Two", "Three" } do
+                local Receiver = Instance.new("CustomEventReceiver")
+                Receiver.Name = Name
+                Receiver.Source = Event
+                Receiver.Parent = Parent
+                Receiver.SourceValueChanged:Connect(function(Value) table.insert(Heard, `{Name}={Value}`) end)
+                List[Name] = Receiver
+            end
+            Event:SetValue(0.25)
+            task.wait()
+            table.clear(Heard)
+            return Event, List, Parent
+        end
+        local function Say(Event, Receiver)
+            task.wait()
+            local Names = {}
+            for Index, Item in Event:GetAttachedReceivers() do Names[Index] = Item.Name end
+            local Text = `{Receiver.Source} {Receiver:GetCurrentValue()} [{table.concat(Names, " ")}] {table.concat(Heard, " ")}`
+            table.clear(Heard)
+            return Text
+        end
+        local function Same(Got, Want) assert(Got == Want, Got) end
+        local Event, List = Make()
+        List.One:Destroy()
+        Same(Say(Event, List.One), "nil 0 [Two Three] One=0")
+        List.Two.Parent = nil
+        Event:SetValue(0.5)
+        Same(Say(Event, List.Two), "nil 0 [Three] Two=0 Three=0.5")
+        List.One.Source = Event
+        Same(Say(Event, List.Three), "CustomEvent 0.5 [Three One] ")
+        Event, List = Make()
+        Event:Destroy()
+        Same(Say(Event, List.One), "nil 0 [] One=0 Two=0 Three=0")
+        Event:SetValue(0.75)
+        Same(Say(Event, List.One), "nil 0 [] ")
+        Event, List = Make()
+        Event.Parent = nil
+        Event:SetValue(0.75)
+        Same(Say(Event, List.Two), "nil 0 [] One=0 Two=0 Three=0")
+        local Parent
+        Event, List, Parent = Make()
+        Parent:Destroy()
+        Same(Say(Event, List.Three):sub(1, 9), "nil 0 [] ")
+        Event, List = Make()
+        List.One.Source = Event
+        Same(Say(Event, List.One), "CustomEvent 0.25 [One Two Three] ")
+        List.One.Source = nil
+        List.One.Source = Event
+        Same(Say(Event, List.One), "CustomEvent 0.25 [Two Three One] One=0 One=0.25")
+        "#,
+    );
+}
+
 /// What is kept for an instance goes with it, and an event forgets the receivers that were freed: their slots, which other instances
 /// have since, are no receivers of its.
 #[test]

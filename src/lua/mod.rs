@@ -216,6 +216,9 @@ pub struct LuaRefs {
     /// values scripts give instances, by slot (stubs.rs R.Kept), and the instances it keeps something of
     pub kept: Option<LuaTable>,
     pub keeps: rustc_hash::FxHashSet<crate::InstanceId>,
+    /// What the engine's Luau does for a CustomEvent or a CustomEventReceiver that leaves the DataModel, once a receiver was
+    /// attached (stubs.rs events_leave)
+    pub event_leaves: Option<LuaFunction>,
 }
 
 impl Engine {

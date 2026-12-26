@@ -709,6 +709,8 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
         Some(parent) => project::model_assets::before_parent(engine, id, parent),
         None => project::model_assets::before_leaving(engine, id),
     }
+    let leaves = parent.is_none_or(|parent| !crate::services::in_data_model(&engine.state.borrow(), parent));
+    let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     let (moved, is_part) = state.dom.get(id).map_or((false, false), |instance| {
@@ -723,6 +725,9 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
             crate::boundary::add_cost(seconds);
         }
     }
+    drop(state);
+    drop(hooks);
+    super::super::stubs::events_leave(engine, leaving);
     Ok(())
 }
 
@@ -832,6 +837,8 @@ pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: O
         state.sched.charge(cold);
         crate::boundary::add_cost(cold);
     }
+    // (before the destroy cuts the connections: a destroyed receiver's handler hears that it lost its event)
+    super::super::stubs::events_leave(engine, super::super::stubs::leaving_events(engine, id));
     let outer = engine.state.borrow_mut().dom.begin_destroy_call();
     let destroyed = destroy_subtree(engine, id, later);
     engine.state.borrow_mut().dom.end_destroy_call(outer);

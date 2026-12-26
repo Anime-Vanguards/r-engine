@@ -284,6 +284,16 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             }
         })?,
     )?;
+    // what the engine's Luau does for a CustomEvent or a CustomEventReceiver that leaves the DataModel (events_leave), given at a run's
+    // first attached receiver
+    let e = engine.clone();
+    r.set(
+        "OnEventLeaves",
+        super::lua_fn(lua, move |_, hook: LuaFunction| {
+            e.lua.borrow_mut().event_leaves = Some(hook);
+            Ok(())
+        })?,
+    )?;
     let e = engine.clone();
     r.set(
         "OnImageClone",

@@ -143,10 +143,6 @@
 	],
 	"kept_values": [
 		{
-			"line": "event receivers, one destroyed B C",
-			"why": "a receiver that is destroyed or taken out of the game lets go of its event; r-engine keeps it attached; open as CUSTOM-EVENT-LEAVING"
-		},
-		{
 			"line": "event clone a receiver's clone: source nil",
 			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
 		},

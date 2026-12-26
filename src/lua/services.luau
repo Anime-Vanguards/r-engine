@@ -2887,8 +2887,8 @@ end)
 
 -- CustomEvent / CustomEventReceiver: SetValue keeps a value between 0 and 1 (a float32; a boolean is 1 or 0, a numeric string its
 -- number, NaN kept); a receiver reads its source's value (0 with none), and its SourceValueChanged fires with the value it reads
--- when that changes, by a SetValue or a new Source (attached to an event whose value is still 0, nothing; detached, 0). (A
--- SetValue to the same value fires nothing: not measured.)
+-- when that changes, by a SetValue or a new Source (attached to an event whose value is still 0, nothing; detached, 0; the same Source
+-- again keeps its place). (A SetValue to the same value fires nothing: not measured.)
 local function EventValue(Event)
 	return if Event then (R.Kept(Event) or {}).Value or 0 else 0
 end
@@ -2900,10 +2900,10 @@ end
 local AttachOrder = 0
 ContentSetter("CustomEventReceiver", "Source", function(Self, Value)
 	local Previous = RawGet(Self, "Source")
-	if Previous then
-		Receivers(Previous)[R.Slot(Self)] = nil
-	end
+	if Previous == Value then return Value end
+	if Previous then Receivers(Previous)[R.Slot(Self)] = nil end
 	if typeof(Value) == "Instance" and Value:IsA("CustomEvent") then
+		if AttachOrder == 0 then R.OnEventLeaves(R.EventLeaves) end
 		AttachOrder += 1
 		Receivers(Value)[R.Slot(Self)] = AttachOrder
 	end
@@ -2928,17 +2928,17 @@ local function Attached(Event)
 	for Index, Entry in List do List[Index] = Entry[1] end
 	return List
 end
+-- An event or a receiver that leaves the game, destroyed or taken out of it, lets go of the other, which SourceValueChanged tells as
+-- any detaching (measured: custom_event_receivers.luau); a Source written afterwards holds
+R.EventLeaves = function(Item)
+	for _, Receiver in if Item:IsA("CustomEvent") then Attached(Item) else { Item } do
+		Receiver.Source = nil
+	end
+end
 Method("CustomEvent", "SetValue", function(Self, Value)
-	if Value == nil then
-		error("Argument 1 missing or nil", 0)
-	elseif type(Value) == "boolean" then
-		Value = if Value then 1 else 0
-	else
-		Value = Cast.float(Value, 1)
-	end
-	if Value == Value then
-		Value = math.clamp(Value, 0, 1)
-	end
+	if Value == nil then error("Argument 1 missing or nil", 0) end
+	Value = if type(Value) == "boolean" then (if Value then 1 else 0) else Cast.float(Value, 1)
+	if Value == Value then Value = math.clamp(Value, 0, 1) end
 	Value = Float32(Value)
 	local Before = EventValue(Self)
 	R.Kept(Self, true).Value = Value
