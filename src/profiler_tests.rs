@@ -42,12 +42,21 @@ fn start() -> (Lua, Rc<Engine>) {
 /// Runs `source` as a script (chunk `=name`) on a scheduler thread; its output lines
 #[inline(never)]
 fn run(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str) -> Vec<String> {
+    run_with(lua, engine, name, source, &[])
+}
+
+/// [`run`], the script with `functions` of the test's beside its globals
+#[inline(never)]
+fn run_with(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, functions: &[(&str, &LuaFunction)]) -> Vec<String> {
     let script = {
         let mut state = engine.state.borrow_mut();
         let class = engine.reflection.class_id("ModuleScript").unwrap();
         crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
     };
     let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
+    for (name, function) in functions {
+        env.raw_set(*name, *function).expect("a function of the test's");
+    }
     let function = lua.load(source).set_name(format!("={name}")).set_environment(env).into_function().expect("compile");
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let Err(message) = call.finish(lua, engine) {
@@ -1304,17 +1313,25 @@ result = total
     assert!(functions.iter().all(|f| !f["name"].as_str().is_some_and(|name| name.ends_with("tiny")) || f["self"]["cycles"].as_i64() == Some(0)), "{summary}");
 }
 
-/// Runs `source` (a chunk named `name`) under the mock counters (each reading takes the thread's cycle count, so the
-/// booking splits real cycles), then `frames` frames: each function's own cycles by name, the attribution, the summary
+/// Runs `source` (a chunk named `name`) under the mock counters, then `frames` frames: each function's own cycles by name, the
+/// attribution, the summary. The counters run on the test's own clock: the script says what its functions cost by
+/// `spend(microseconds)`, and nothing else moves it but the readings' own cost, so every run books the same.
 #[inline(never)]
 fn booked_cycles(name: &str, source: &str, frames: usize) -> (std::collections::HashMap<String, f64>, serde_json::Value, String) {
     profiler::hw::TEST_MODE.with(|mode| mode.set(Some("mock")));
+    let _clock = profiler::hw::simulated_cycles();
     let (lua, engine) = start();
+    let spend = lua
+        .create_function(|_, us: f64| {
+            profiler::hw::spend(us);
+            Ok(())
+        })
+        .unwrap();
     let profile_dir = crate::test_temp::Temp::new(name);
     let config = Config { print: false, ..Config::new(Kinds::HW, profile_dir.join("out")) };
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
-    run(&lua, &engine, name, source);
+    run_with(&lua, &engine, name, source, &[("spend", &spend)]);
     for _ in 0..frames {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
@@ -1330,33 +1347,9 @@ fn booked_cycles(name: &str, source: &str, frames: usize) -> (std::collections::
     (own, json["counters"]["attribution"].clone(), summary)
 }
 
-/// One run of [`booked_cycles`]: each function's own cycles by name, and the attribution
-type BookedRun = (std::collections::HashMap<String, f64>, serde_json::Value);
-
-/// [`booked_cycles`] three times, for checks that compare the own cycles of functions that each run for some 50 ms: each run's
-/// own cycles by name and attribution, and the summaries. The mock counts the run thread's real cycles, which take in whatever
-/// lands on the thread while a function runs (interrupts; on a virtual machine, the stretches its host runs something else,
-/// which the thread's cycle count goes on counting), so one stretch of a few milliseconds moves a ratio of two functions by
-/// 15 % or more (measured on an idle desktop: 3 runs in 24 of the coroutine test read one function 14 % high, by 28 million
-/// cycles, the others within 1 %). A booking error is in every run and such a stretch in one, so the checks take the median of
-/// each ratio over the runs.
-#[inline(never)]
-fn booked_cycles_three_times(name: &str, source: &str, frames: usize) -> (Vec<BookedRun>, String) {
-    let mut runs = Vec::new();
-    let mut summaries = Vec::new();
-    for _ in 0..3 {
-        let (own, attribution, summary) = booked_cycles(name, source, frames);
-        runs.push((own, attribution));
-        summaries.push(summary);
-    }
-    (runs, summaries.join("\n"))
-}
-
-/// The median of each run's `ratio` of its own cycles by name ([`booked_cycles_three_times`])
-fn median_ratio(runs: &[BookedRun], ratio: impl Fn(&dyn Fn(&str) -> f64) -> f64) -> f64 {
-    let mut ratios: Vec<f64> = runs.iter().map(|(own, _)| ratio(&|name: &str| own.get(name).copied().unwrap_or(0.0))).collect();
-    crate::sort::by(&mut ratios, f64::total_cmp);
-    ratios[ratios.len() / 2]
+/// `name`'s own cycles ([`booked_cycles`]); none booked, none
+fn cycles_of(own: &std::collections::HashMap<String, f64>, name: &str) -> f64 {
+    own.get(name).copied().unwrap_or(0.0)
 }
 
 /// A function calling itself four deep, its calls sampled one in several: each call is drawn on its own, so the
@@ -1364,112 +1357,86 @@ fn median_ratio(runs: &[BookedRun], ratio: impl Fn(&dyn Fn(&str) -> f64) -> f64)
 /// calls gave (the nested call and its caller never sampled together)
 #[test]
 fn hardware_counters_book_a_recursive_function_its_own() {
-    // (25 us calls against the 100 us threshold: one call in four is sampled once learned, however fast or loaded the host)
+    // (25 us calls against the 100 us threshold, whatever they call: one call in four is sampled once learned)
     let _fixed_call_length = profiler::hw::fixed_call_us(25.0);
     let (own, attribution, summary) = booked_cycles(
         "rec",
         "local work = {}
-function work.f(n, k)
+function work.f(n, us)
 	if n > 0 then
-		work.f(n - 1, k)
+		work.f(n - 1, us)
 	end
-	local x = 0
-	for i = 1, k do
-		x += i % 7
-	end
-	return x
+	spend(us)
 end
 local function main()
-	local total = 0
 	for round = 1, 3000 do
-		total += work.f(3, 3000)
+		work.f(3, 25)
 	end
-	return total
 end
-result = main()
+main()
 ",
         0,
     );
-    let (f, main) = (own.get("f").copied().unwrap_or(0.0), own.get("main").copied().unwrap_or(0.0));
+    let (f, main) = (cycles_of(&own, "f"), cycles_of(&own, "main"));
     let calls = attribution["calls"].as_u64().unwrap();
     assert!(calls < 9000, "f's 12,000 calls sampled one in several: {calls} read\n{summary}");
     assert!(f > 0.0 && main > -0.05 * f && main < 0.05 * f, "f {f}, its caller's loop {main}\n{summary}");
 }
 
-/// A coroutine's body runs between the readings where it resumes and yields: its loop is its own, as the same loop in
-/// a function called beside it is that function's, and the code resuming it keeps next to nothing (each ratio the median of
-/// three runs: [`booked_cycles_three_times`])
+/// A coroutine's body runs between the readings where it resumes and yields: its work is its own, as the same work in
+/// a function called beside it is that function's, and the code resuming it keeps next to nothing
 #[test]
 fn hardware_counters_book_a_coroutine_its_own() {
-    let (runs, summary) = booked_cycles_three_times(
+    let (own, attribution, summary) = booked_cycles(
         "co",
         "local work = {}
-function work.compute(n)
-	local x = 0
-	for i = 1, n do
-		x += i % 7
-	end
-	return x
+function work.compute(us)
+	spend(us)
 end
-local function generator(n)
+local function generator(us)
 	while true do
-		local x = 0
-		for i = 1, n do
-			x += i % 7
-		end
-		n = coroutine.yield(x)
+		spend(us)
+		us = coroutine.yield()
 	end
 end
 local body = coroutine.wrap(generator)
 local function main()
-	local total = 0
 	for round = 1, 600 do
-		total += body(8000)
-		total += work.compute(8000)
+		body(60)
+		work.compute(60)
 	end
-	return total
 end
-result = main()
+main()
 ",
         0,
     );
-    for (own, attribution) in &runs {
-        assert!(attribution["switch_readings"].as_u64().unwrap() >= 1000, "a reading where the coroutine resumes and yields: {attribution}");
-        assert!(own.get("compute").is_some_and(|&compute| compute > 0.0), "the called loop's own cycles\n{summary}");
-    }
-    let looped = median_ratio(&runs, |own| own("generator") / own("compute"));
-    let resuming = median_ratio(&runs, |own| own("main").abs() / own("compute"));
-    assert!((looped - 1.0).abs() < 0.25, "the coroutine's loop against the same loop called: {looped}\n{summary}");
-    assert!(resuming < 0.15, "the code resuming it against the called loop: {resuming}\n{summary}");
+    assert!(attribution["switch_readings"].as_u64().unwrap() >= 1000, "a reading where the coroutine resumes and yields: {attribution}");
+    let compute = cycles_of(&own, "compute");
+    assert!(compute > 0.0, "the called function's own cycles\n{summary}");
+    let (looped, resuming) = (cycles_of(&own, "generator") / compute, cycles_of(&own, "main").abs() / compute);
+    assert!((looped - 1.0).abs() < 0.25, "the coroutine's work against the same work called: {looped}\n{summary}");
+    assert!(resuming < 0.15, "the code resuming it against the called function: {resuming}\n{summary}");
 }
 
-/// Two threads the engine resumes each frame, one running its loop inline, one calling a function with the same loop:
-/// each thread's stretch is its own, whichever thread's reading closed it (each ratio the median of three runs:
-/// [`booked_cycles_three_times`])
+/// Two threads the engine resumes each frame, one working inline, one calling a function that does the same work: each
+/// thread's stretch is its own, whichever thread's reading closed it
 #[test]
 fn hardware_counters_book_each_thread_its_own() {
-    let (runs, summary) = booked_cycles_three_times(
+    let (own, attribution, summary) = booked_cycles(
         "task",
         "local work = {}
-function work.compute(n)
-	local x = 0
-	for i = 1, n do
-		x += i % 7
-	end
-	return x
+function work.compute(us)
+	spend(us)
 end
 local function inlineLoop()
 	while true do
-		local x = 0
-		for i = 1, 30000 do
-			x += i % 7
-		end
+		spend(240)
 		task.wait()
 	end
 end
 local function callingLoop()
 	while true do
-		work.compute(30000)
+		work.compute(240)
 		task.wait()
 	end
 end
@@ -1478,14 +1445,12 @@ task.spawn(callingLoop)
 ",
         60,
     );
-    for (own, attribution) in &runs {
-        assert!(attribution["switch_readings"].as_u64().unwrap() >= 200, "{attribution}");
-        assert!(own.get("compute").is_some_and(|&compute| compute > 0.0), "the called loop's own cycles\n{summary}");
-    }
-    let inline = median_ratio(&runs, |own| own("inlineLoop") / own("compute"));
-    let calling = median_ratio(&runs, |own| own("callingLoop").abs() / own("compute"));
-    assert!((inline - 1.0).abs() < 0.25, "the inline loop against the called one: {inline}\n{summary}");
-    assert!(calling < 0.15, "the calling thread's own against the called loop: {calling}\n{summary}");
+    assert!(attribution["switch_readings"].as_u64().unwrap() >= 200, "{attribution}");
+    let compute = cycles_of(&own, "compute");
+    assert!(compute > 0.0, "the called function's own cycles\n{summary}");
+    let (inline, calling) = (cycles_of(&own, "inlineLoop") / compute, cycles_of(&own, "callingLoop").abs() / compute);
+    assert!((inline - 1.0).abs() < 0.25, "the inline work against the called: {inline}\n{summary}");
+    assert!(calling < 0.15, "the calling thread's own against the called function: {calling}\n{summary}");
 }
 
 /// A function whose first call is short and the rest long is sampled from its first calls on (one short call decides
@@ -1495,33 +1460,27 @@ fn hardware_counters_sample_a_function_whose_first_calls_were_short() {
     let source = |short: usize| {
         format!(
             "local work = {{}}
-function work.process(n)
-	local x = 0
-	for i = 1, n do
-		x += i % 7
-	end
-	return x
+function work.process(us)
+	spend(us)
 end
 local function main()
-	local total = 0
 	for i = 1, {short} do
-		total += work.process(10)
+		work.process(0.1)
 	end
 	for round = 1, 300 do
-		total += work.process(30000)
+		work.process(240)
 	end
-	return total
 end
-result = main()
+main()
 "
         )
     };
     let (own, _, summary) = booked_cycles("sticky", &source(1), 0);
-    let (process, main) = (own.get("process").copied().unwrap_or(0.0), own.get("main").copied().unwrap_or(0.0));
+    let (process, main) = (cycles_of(&own, "process"), cycles_of(&own, "main"));
     assert!(process > 0.0 && main.abs() < 0.05 * process, "one short call first: process {process}, its caller {main}\n{summary}");
     // (ten short calls: none sampled after the fourth; the 64th call after it is measured, long, and sampling resumes)
     let (own, _, summary) = booked_cycles("sticky-10", &source(10), 0);
-    let (process, main) = (own.get("process").copied().unwrap_or(0.0), own.get("main").copied().unwrap_or(0.0));
+    let (process, main) = (cycles_of(&own, "process"), cycles_of(&own, "main"));
     assert!(process > 0.6 * (process + main), "ten short calls first: process {process}, its caller {main}\n{summary}");
 }
 
@@ -1533,30 +1492,25 @@ fn hardware_counters_keep_a_functions_long_first_calls_when_it_shrinks() {
     let source = |tiny: usize| {
         format!(
             "local work = {{}}
-function work.build(n)
-	local x = 0
-	for i = 1, n do
-		x += i % 7
-	end
-	return x
+function work.build(us)
+	spend(us)
 end
 function work.main()
-	local total = work.build(600000) + work.build(600000)
+	work.build(4800)
+	work.build(4800)
 	for _ = 1, {tiny} do
-		total += work.build(1)
+		work.build(0.05)
 	end
-	return total
 end
-result = work.main()
+work.main()
 "
         )
     };
     let (alone, _, _) = booked_cycles("shrink-alone", &source(0), 0);
     let (shrunk, attribution, summary) = booked_cycles("shrink", &source(20_000), 0);
-    // (the mock's cycles are the thread's own, which move a quarter from run to run on a busy machine; decided at the
-    // run's end, the function kept none of them)
-    let (builds, kept) = (alone.get("build").copied().unwrap_or(0.0), shrunk.get("build").copied().unwrap_or(0.0));
-    assert!(builds > 0.0 && kept > 0.5 * builds, "the two builds: {builds} alone, {kept} before 20,000 tiny calls\n{summary}");
+    // (decided at the run's end, the function kept none of them)
+    let (builds, kept) = (cycles_of(&alone, "build"), cycles_of(&shrunk, "build"));
+    assert!(builds > 0.0 && kept > 0.9 * builds, "the two builds: {builds} alone, {kept} before 20,000 tiny calls\n{summary}");
     assert!(attribution["unsampled_functions"].as_u64().unwrap() >= 1, "by the end it is too short to sample: {attribution}");
 }
 
@@ -1568,57 +1522,36 @@ fn hardware_counters_read_recursion_whole_after_threads_died_in_it() {
     let source = |before: &str| {
         format!(
             "local work = {{}}
-function work.f(depth, n, fail)
+function work.f(depth, us, fail)
 	if depth > 0 then
-		work.f(depth - 1, n, fail)
+		work.f(depth - 1, us, fail)
 	end
-	local x = 0
-	for i = 1, n do
-		x += i % 7
-	end
+	spend(us)
 	if fail == \"error\" and depth == 0 then
 		error(\"down\")
 	elseif fail == \"yield\" and depth == 0 then
 		coroutine.yield()
 	end
-	return x
 end
 function work.main()
-	local total = 0
 	for _ = 1, 3000 do
-		total += work.f(3, 3000)
+		work.f(3, 25)
 	end
-	return total
 end
 {before}
-result = work.main()
+work.main()
 "
         )
     };
-    let died = "for _ = 1, 3 do\n\tcoroutine.resume(coroutine.create(function()\n\t\twork.f(3, 3000, \"error\")\n\tend))\nend";
-    let closed = "for _ = 1, 3 do\n\tlocal co = coroutine.create(function()\n\t\twork.f(3, 3000, \"yield\")\n\tend)\n\tcoroutine.resume(co)\n\tcoroutine.close(co)\nend";
-    let (_, mut clean, _) = booked_cycles("rec-clean", &source(""), 0);
+    let died = "for _ = 1, 3 do\n\tcoroutine.resume(coroutine.create(function()\n\t\twork.f(3, 25, \"error\")\n\tend))\nend";
+    let closed = "for _ = 1, 3 do\n\tlocal co = coroutine.create(function()\n\t\twork.f(3, 25, \"yield\")\n\tend)\n\tcoroutine.resume(co)\n\tcoroutine.close(co)\nend";
+    let (_, clean, _) = booked_cycles("rec-clean", &source(""), 0);
     for (name, before) in [("rec-died", died), ("rec-closed", closed)] {
-        // Pair with a fresh clean baseline on retry so a single host load spike affecting adaptive stride does not
-        // flake the ratio while keeping both thresholds strict.
-        let mut last = None;
-        for attempt in 0..3 {
-            if attempt > 0 {
-                clean = booked_cycles("rec-clean", &source(""), 0).1;
-            }
-            let (own, after, summary) = booked_cycles(name, &source(before), 0);
-            let (calls_clean, calls_after) = (clean["calls"].as_u64().unwrap() as f64, after["calls"].as_u64().unwrap() as f64);
-            let (f, main) = (own.get("f").copied().unwrap_or(0.0), own.get("main").copied().unwrap_or(0.0));
-            if calls_after > 0.7 * calls_clean && f > 0.0 && main.abs() < 0.06 * f {
-                last = None;
-                break;
-            }
-            last = Some((calls_after, calls_clean, f, main, summary));
-        }
-        if let Some((calls_after, calls_clean, f, main, summary)) = last {
-            assert!(calls_after > 0.7 * calls_clean, "{name}: calls read {calls_after}, {calls_clean} without\n{summary}");
-            assert!(f > 0.0 && main.abs() < 0.06 * f, "{name}: f {f}, its caller {main}\n{summary}");
-        }
+        let (own, after, summary) = booked_cycles(name, &source(before), 0);
+        let (calls_clean, calls_after) = (clean["calls"].as_u64().unwrap() as f64, after["calls"].as_u64().unwrap() as f64);
+        let (f, main) = (cycles_of(&own, "f"), cycles_of(&own, "main"));
+        assert!(calls_after > 0.7 * calls_clean, "{name}: calls read {calls_after}, {calls_clean} without\n{summary}");
+        assert!(f > 0.0 && main.abs() < 0.06 * f, "{name}: f {f}, its caller {main}\n{summary}");
     }
 }
 

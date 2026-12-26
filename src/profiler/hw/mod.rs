@@ -315,6 +315,39 @@ thread_local! {
     pub static TEST_MODE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
     /// A test's call length in microseconds for this thread (`fixed_call_us`): what sampling sees in place of the measured one
     static TEST_CALL_US: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+    /// A test's own clock for this thread, in cycles (`simulated_cycles`)
+    static TEST_CYCLES: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Simulated cycles in a microsecond, and what a reading costs of them
+const SIMULATED_CYCLES_US: f64 = 4_000.0;
+const SIMULATED_READING: u64 = 800;
+
+/// Runs this thread's mock on a clock of the test's own until the returned guard drops: the clock moves by what [`spend`] is
+/// told and by [`SIMULATED_READING`] a reading, and the mock counts its cycles and times its readings by it. The bookings, the
+/// calls' lengths and the pace of the sampling are then the same in every run. The thread's real cycles take in whatever lands on
+/// it (interrupts; on a virtual machine, the stretches its host runs something else), and one such stretch in a sampled call
+/// counts once for every call it stands for.
+#[doc(hidden)]
+pub fn simulated_cycles() -> impl Drop {
+    struct Restore(Option<u64>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TEST_CYCLES.with(|clock| clock.set(self.0));
+        }
+    }
+    Restore(TEST_CYCLES.with(|clock| clock.replace(Some(0))))
+}
+
+/// `us` microseconds of work on the test's own clock ([`simulated_cycles`])
+#[doc(hidden)]
+pub fn spend(us: f64) {
+    TEST_CYCLES.with(|clock| clock.set(Some(clock.get().expect("simulated_cycles") + (us * SIMULATED_CYCLES_US) as u64)));
+}
+
+/// What the test's own clock shows on this thread, where one runs
+fn test_cycles() -> Option<u64> {
+    crate::testing::on().then(|| TEST_CYCLES.with(std::cell::Cell::get)).flatten()
 }
 
 /// Makes every call on this thread read `us` microseconds long to the sampling, and keeps the threshold at its initial value
@@ -473,7 +506,11 @@ impl Session {
                 cycles.push(mock_cycles());
                 // (the mock's slices end a tick after their reading: each reading gets a tick of its own)
                 let last = self.readings.last().map_or(i64::MIN, |reading| reading.at);
-                client::qpc().max(last.saturating_add(2))
+                let now = mock_ticks(self.frequency);
+                if let Some(cycles) = test_cycles() {
+                    TEST_CYCLES.with(|clock| clock.set(Some(cycles + SIMULATED_READING)));
+                }
+                now.max(last.saturating_add(2))
             }
             None => return,
         };
@@ -719,10 +756,21 @@ impl Session {
 /// charge the sampled call for time spent waiting for a CPU on a busy machine.
 #[doc(hidden)]
 pub fn mock_cycles() -> u64 {
+    if let Some(cycles) = test_cycles() {
+        return cycles;
+    }
     #[cfg(windows)]
     { super::cpu::thread_cycles() }
     #[cfg(not(windows))]
     { (crate::watchdog::thread_cpu_seconds().unwrap_or_default() * 1e9) as u64 }
+}
+
+/// When a mock reading is taken, in ticks of the performance counter (`frequency` a second)
+fn mock_ticks(frequency: i64) -> i64 {
+    if let Some(cycles) = test_cycles() {
+        return (cycles as f64 / SIMULATED_CYCLES_US * 1e-6 * frequency as f64) as i64;
+    }
+    client::qpc()
 }
 
 /// The mock's counters for a window of `cycles` of the thread's cycles: each a fixed share of them
