@@ -219,8 +219,8 @@ pub fn install(engine: &Rc<Engine>) {
     hooks.instance_freed.push(Box::new(|state, id| {
         state.ownership.forget(id);
         let gravity = &mut state.gravity;
-        if gravity.listed.remove(&id) {
-            gravity.loose.retain(|&part| part != id);
+        if gravity.listed.remove(&id) && gravity.loose.len() >= gravity.listed.len().saturating_mul(2) {
+            gravity.compact_loose();
         }
         gravity.flight.remove(&id);
         gravity.steered.remove(&id);
@@ -426,7 +426,8 @@ pub(super) fn within_reach(state: &mut State, setup: &Setup, component: &[Instan
 /// Whether the simulation step has no part to list, drop or move (scheduler.rs skip_idle). `still` records the last step's result;
 /// `record::run` only asks after a quiet frame, so the next step would find what the last one found (and hold anchored assemblies
 /// where their roots are, unchanged).
-pub(crate) fn idle(state: &State) -> bool {
+#[doc(hidden)]
+pub fn idle(state: &State) -> bool {
     let gravity = &state.gravity;
     gravity.setup.is_none() || (gravity.scanned && gravity.impulses.is_empty() && gravity.still)
 }
@@ -459,6 +460,7 @@ pub fn step(engine: &Engine, delta: f64) {
     let dt = delta as f32;
     let mut candidates = std::mem::take(&mut state.gravity.step_candidates);
     candidates.clear();
+    state.gravity.compact_loose();
     candidates.extend_from_slice(&state.gravity.loose);
     let mut visited = std::mem::take(&mut state.gravity.step_visited);
     state.gravity.step_epoch = state.gravity.step_epoch.wrapping_add(1);
@@ -525,8 +527,7 @@ pub fn step(engine: &Engine, delta: f64) {
             gravity.listed.remove(&part);
             gravity.left_flight(part);
         }
-        let listed = &gravity.listed;
-        gravity.loose.retain(|part| listed.contains(part));
+        gravity.compact_loose();
     }
     candidates.clear();
     if candidates.capacity() <= 4096 {

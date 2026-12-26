@@ -438,9 +438,16 @@ pub use r_engine_test_help::world::tests::*;
         pub(crate) mod tests;
     }
     pub mod gravity {
+        pub use ::mlua::prelude::Lua;
+        pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
         pub use r_engine::dom::InstanceId;
+        pub use r_engine::value::Value;
+        pub use r_engine::world::frame;
         pub use r_engine::world::gravity::*;
+        pub use ::glam::Vec3;
         pub(crate) mod part_map_tests;
+        mod tests;
         pub mod compound {
             pub use ::glam::Affine3A;
             pub use ::glam::Vec3;

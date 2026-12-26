@@ -301,6 +301,19 @@ impl Gravity {
         self.flight.remove(&part);
         self.bounded.remove(&part);
     }
+
+    /// Drops entries no longer in `listed` from `loose`, keeping order. Called from `instance_freed` once dead entries reach half
+    /// of `loose` (including when `listed` empties, keeping `loose.is_empty() == listed.is_empty()`) and before each step walks it.
+    #[doc(hidden)]
+    pub fn compact_loose(&mut self) {
+        if self.listed.is_empty() {
+            self.loose.clear();
+        } else if self.loose.len() != self.listed.len() {
+            let listed = &self.listed;
+            self.loose.retain(|part| listed.contains(part));
+            debug_assert_eq!(self.loose.len(), self.listed.len());
+        }
+    }
 }
 
 /// A free assembly's spin decays this much a second: 0.99913 a 60 Hz frame (notes/macro flyprobe.luau: a 2-stud cube spun at
