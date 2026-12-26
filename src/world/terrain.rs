@@ -122,7 +122,8 @@ pub struct Voxels {
     /// Non-empty cells in all chunks
     #[doc(hidden)]
     pub filled: u64,
-    /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves
+    /// Bumped by every change to a cell or a slot: the recorder takes the voxels again when it moves, and an identical FillBlock is
+    /// skipped while it hasn't
     #[doc(hidden)]
     pub version: u64,
     /// Version after the last FillBlock, and the exact block and material it applied

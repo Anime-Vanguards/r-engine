@@ -388,18 +388,11 @@ pub fn draw_image(target: &mut [u8], area: Area, kind: Blend, source: Source, or
     // the pixel loop because it can read pixels written earlier in the same draw.
     if let Some(rgba) = source.rgba
         && kind == CombineType::Overwrite.into()
-        && origin.iter().all(|n| n.fract() == 0.0 && n.abs() <= u32::MAX as f64)
-        && area.x1 as f64 >= origin[0] && area.y1 as f64 >= origin[1]
-        && area.x2 as f64 - origin[0] <= source.width as f64 && area.y2 as f64 - origin[1] <= source.height as f64
+        && let Some(from) = Area::new(source.width, source.width * source.height * 4, [area.x1 as f64 - origin[0], area.y1 as f64 - origin[1], area.x2 as f64 - origin[0], area.y2 as f64 - origin[1]])
     {
-        let (u, v) = ((area.x1 as f64 - origin[0]) as usize, (area.y1 as f64 - origin[1]) as usize);
-        let width = area.x2 - area.x1;
-        let height = area.y2 - area.y1;
-        let (rows, len) = if width == source.width && width == area.width { (1, width * height * 4) } else { (height, width * 4) };
-        for row in 0..rows {
-            let from = ((v + row) * source.width + u) * 4;
-            let to = area.offset(area.x1, area.y1 + row);
-            target[to..to + len].copy_from_slice(&rgba[from..from + len]);
+        for row in 0..area.y2 - area.y1 {
+            let read = &rgba[from.offset(from.x1, from.y1 + row)..from.offset(from.x2, from.y1 + row)];
+            target[area.offset(area.x1, area.y1 + row)..area.offset(area.x2, area.y1 + row)].copy_from_slice(read);
         }
         return;
     }
