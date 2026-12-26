@@ -13,6 +13,7 @@ use glam::IVec3;
 use glam::Vec3;
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
+use std::sync::Arc;
 use std::sync::OnceLock;
 use super::super::camera;
 
@@ -517,18 +518,28 @@ pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiVa
         return raise("Region is too large");
     }
     let Some(class) = engine.reflection.class_id("TerrainRegion") else { return Ok(values([LuaValue::Nil])) };
-    let mut cells = vec![Cell::EMPTY; cell_total(size) as usize];
-    {
+    let copied = {
         let voxels = &engine.state.borrow().terrain;
-        for x in 0..size.x {
-            for y in 0..size.y {
-                for z in 0..size.z {
-                    let at = IVec3::new(x, y, z);
-                    cells[index(at, size)] = voxels.get(lo + at);
+        let (start, end) = voxels.occupied_bounds(lo, size);
+        let mut cells = Vec::with_capacity(cell_total((end - start).max(IVec3::ZERO)) as usize);
+        for x in start.x..end.x {
+            for y in start.y..end.y {
+                // Both layouts keep Z contiguous. Look up each chunk once per row, even at unaligned corners.
+                let mut z = start.z;
+                while z < end.z {
+                    let (key, at) = split(lo + IVec3::new(x, y, z));
+                    let n = (end.z - z).min(CHUNK - (lo.z + z).rem_euclid(CHUNK)) as usize;
+                    if let Some(chunk) = voxels.chunks.get(&key) {
+                        cells.extend_from_slice(&chunk.cells[at..at + n]);
+                    } else {
+                        cells.resize(cells.len() + n, Cell::EMPTY);
+                    }
+                    z += n as i32;
                 }
             }
         }
-    }
+        Arc::new(Copied { size, start, end, cells })
+    };
     let id = {
         let mut state = engine.state.borrow_mut();
         let id = crate::instance::create_named(&mut state, &engine.reflection, class, "TerrainRegion");
@@ -536,7 +547,7 @@ pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiVa
             let vector = rbx_dom_weak::types::Vector3::new(size.x as f32, size.y as f32, size.z as f32);
             crate::instance::raw_set_silent(&mut state, &engine.reflection, id, name, Value::Vector3(vector));
         }
-        state.terrain.regions.insert(id, Copied { size, cells });
+        state.terrain.regions.insert(id, copied);
         id
     };
     Ok(values([crate::lua::instance_value(lua, engine, id)?]))
@@ -557,14 +568,35 @@ pub fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow>
     let size = store(engine).regions.get(&region).map_or(IVec3::ZERO, |copied| copied.size);
     room_guard(engine, corner, size)?;
     edit(engine, |voxels| {
-        let Some(Copied { size, cells }) = voxels.regions.get(&region).map(|copied| Copied { size: copied.size, cells: copied.cells.clone() }) else { return };
-        for x in 0..size.x {
-            for y in 0..size.y {
-                for z in 0..size.z {
-                    let at = IVec3::new(x, y, z);
-                    let cell = cells[index(at, size)];
-                    if !cell.is_empty() || paste_empty {
-                        voxels.set(corner + at, cell);
+        let Some(copy) = voxels.regions.get(&region).cloned() else { return };
+        let (mut start, mut end) = (copy.start, copy.end);
+        // Air only changes cells already there. Include those in the same x-major walk so changes keep their order.
+        let mut erase = false;
+        if paste_empty {
+            let (first, past) = voxels.occupied_bounds(corner, copy.size);
+            erase = first.cmplt(past).all();
+            start = start.min(first);
+            end = end.max(past);
+        }
+        let extent = copy.end - copy.start;
+        for x in start.x..end.x {
+            for y in start.y..end.y {
+                let row = if (copy.start.x..copy.end.x).contains(&x) && (copy.start.y..copy.end.y).contains(&y) {
+                    let first = index(IVec3::new(x - copy.start.x, y - copy.start.y, 0), extent);
+                    &copy.cells[first..first + extent.z as usize]
+                } else {
+                    &[]
+                };
+                if erase {
+                    for z in start.z..end.z {
+                        let cell = row.get((z - copy.start.z) as usize).copied().unwrap_or(Cell::EMPTY);
+                        voxels.set(corner + IVec3::new(x, y, z), cell);
+                    }
+                } else {
+                    for (offset, &cell) in row.iter().enumerate() {
+                        if !cell.is_empty() {
+                            voxels.set(corner + IVec3::new(x, y, copy.start.z + offset as i32), cell);
+                        }
                     }
                 }
             }
@@ -610,6 +642,9 @@ pub fn variant_exists(engine: &Engine, terrain: crate::InstanceId, base: EnumIte
 pub trait VoxelsInSound: ::core::marker::Sized {
     /// Whether filling every cell from `lo` to `hi` (both included) keeps the Terrain within `most` chunks
     fn has_room(&self, lo: IVec3, hi: IVec3, most: i64) -> bool;
+    /// The bounds of the chunks that meet a region, clipped to it and relative to its corner. With none, (size, zero)
+    /// makes an empty range on each axis and takes no part in a union with another box in the region.
+    fn occupied_bounds(&self, corner: IVec3, size: IVec3) -> (IVec3, IVec3);
 }
 
 impl VoxelsInSound for Voxels {
@@ -623,5 +658,39 @@ impl VoxelsInSound for Voxels {
         let left = most - self.chunks.len() as i64;
         // (the ones it holds there already are counted only where that decides it)
         met <= left || met - self.chunks.keys().filter(|key| key.cmpge(first).all() && key.cmple(last).all()).count() as i64 <= left
+    }
+
+    fn occupied_bounds(&self, corner: IVec3, size: IVec3) -> (IVec3, IVec3) {
+        let (mut start, mut end) = (size, IVec3::ZERO);
+        if self.chunks.is_empty() || size.min_element() == 0 {
+            return (start, end);
+        }
+        let first = split(corner).0;
+        let last = split(corner + size - IVec3::ONE).0;
+        let mut include = |key: IVec3| {
+            let at = key * CHUNK - corner;
+            start = start.min(at.max(IVec3::ZERO));
+            end = end.max((at + IVec3::splat(CHUNK)).min(size));
+        };
+        // Walk the smaller of the terrain's hash table and the region's chunk grid.
+        if self.chunks.capacity() < cell_total(last - first + IVec3::ONE) as usize {
+            for &key in self.chunks.keys() {
+                if key.cmpge(first).all() && key.cmple(last).all() {
+                    include(key);
+                }
+            }
+        } else {
+            for x in first.x..=last.x {
+                for y in first.y..=last.y {
+                    for z in first.z..=last.z {
+                        let key = IVec3::new(x, y, z);
+                        if self.chunks.contains_key(&key) {
+                            include(key);
+                        }
+                    }
+                }
+            }
+        }
+        (start, end)
     }
 }

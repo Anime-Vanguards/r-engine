@@ -140,7 +140,7 @@ pub struct Voxels {
     slots: Vec<(u8, Option<Slot>)>,
     /// The cells each TerrainRegion CopyRegion made holds, by the region's instance
     #[doc(hidden)]
-    pub regions: FxHashMap<crate::InstanceId, Copied>,
+    pub regions: FxHashMap<crate::InstanceId, Arc<Copied>>,
     /// The blocks of 32³ cells ([`block`]) a cell was filled in since the last Clear, the cells emptied since too: where a server's
     /// Clear empties its clients' ([`Voxels::receive`])
     blocks: FxHashSet<IVec3>,
@@ -191,7 +191,12 @@ pub struct Copied {
     /// Its SizeInCells
     #[doc(hidden)]
     pub size: IVec3,
-    /// Its cells, x-major ([`index`])
+    /// Only the box from start to end (relative, end excluded) can hold anything. Outside it the snapshot is Air.
+    #[doc(hidden)]
+    pub start: IVec3,
+    #[doc(hidden)]
+    pub end: IVec3,
+    /// The box's cells, x-major ([`index`])
     #[doc(hidden)]
     pub cells: Vec<Cell>,
 }

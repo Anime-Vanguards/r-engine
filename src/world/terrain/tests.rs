@@ -5,6 +5,8 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
+#[allow(unused_imports)]
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
@@ -598,6 +600,61 @@ fn a_mean_takes_its_fuller_half_and_the_upper_one_first() {
     ] {
         assert_eq!(mean_material(eight.map(|(material, steps)| (steps, material))), material, "{eight:?}");
     }
+}
+
+#[test]
+fn copied_regions_omit_empty_margins() {
+    let (lua, engine) = super::super::tests::start();
+    super::super::tests::run(
+        &lua,
+        &engine,
+        r#"
+            local T, I, V = workspace.Terrain, Vector3int16.new, Vector3.new
+            local bounds = Region3int16.new(I(-33, -17, -31), I(30, 46, 32))
+            local function write(x, m, o)
+                local p = V(x, 1, 2) * 4
+                T:WriteVoxels(Region3.new(p, p + V(4, 4, 4)), 4, {{{m}}}, {{{o}}})
+            end
+            local function check(x, m, o)
+                local p = V(x, 1, 2) * 4
+                local a, b = T:ReadVoxels(Region3.new(p, p + V(4, 4, 4)), 4)
+                assert(a[1][1][1] == m and b[1][1][1] == o)
+            end
+            local air, rock, water = Enum.Material.Air, Enum.Material.Rock, Enum.Material.Water
+            local empty = T:CopyRegion(bounds)
+            write(-34, rock, 1) -- just outside, in the first chunk
+            write(-1, water, 0.5)
+            write(-2, rock, 1/256)
+            local copy = T:CopyRegion(bounds)
+            assert(copy.SizeInCells == V(64, 64, 64))
+            write(-1, rock, 1)
+            local dest = I(66, -17, -31)
+            write(66, rock, 1)
+            write(129, water, 1)
+            write(130, rock, 1)
+            T:PasteRegion(copy, dest, false)
+            check(66, rock, 1)
+            check(97, rock, 1/256)
+            check(98, water, 0.5)
+            check(129, water, 1)
+            T:PasteRegion(copy, dest, true)
+            check(66, air, 0)
+            check(98, water, 0.5)
+            check(129, air, 0)
+            check(130, rock, 1)
+            T:PasteRegion(empty, dest, true)
+            check(97, air, 0)
+            check(98, air, 0)
+            check(130, rock, 1)
+            T:Clear()
+            T:PasteRegion(copy, dest, true)
+            check(97, rock, 1/256)
+            check(98, water, 0.5)
+            "#,
+    );
+    let state = engine.state.borrow();
+    let stored: usize = state.terrain.regions.values().map(|region| region.cells.len()).sum();
+    assert!(stored <= 3 * CHUNK_CELLS, "stored {stored} cells for two sparse regions");
 }
 
 /// Terrain:CopyRegion "Stores a chunk of terrain into a TerrainRegion object so it can be loaded back later"; TerrainRegion
